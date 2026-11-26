@@ -55,6 +55,22 @@ export function formatBytes(bytes, text) {
   return number.replace('.', separator) + ' ' + text(units[unit]);
 }
 
+// MemTotal is what the kernel keeps after firmware, integrated graphics and its own page tables
+// take their share, so 32 GB of modules read as ~30.5 GB. Round up to the nearest size modules
+// add up to (powers of two and one and a half times them) and keep the available figure beside it.
+export function formatMemory(bytes, text) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return text('Unknown');
+  const gib = 1024 ** 3;
+  let installed = gib;
+  while (installed < bytes) {
+    if (installed >= 2 * gib && installed * 1.5 >= bytes) installed *= 1.5;
+    else installed *= 2;
+  }
+  const total = formatBytes(installed, text);
+  const available = formatBytes(bytes, text);
+  return total === available ? total : text('{total} ({available} available)', { total, available });
+}
+
 // "2 d 5 h": the two largest units, minutes only under a day.
 export function formatUptime(seconds, text) {
   if (!Number.isFinite(seconds) || seconds < 0) return text('Unknown');

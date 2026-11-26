@@ -904,7 +904,7 @@ ShellRoot {
                 controller.openPage("about");
                 wait(300);
                 root.check("about-lists-device-facts", root.findNamed(page, "settings-about-hostname") !== null
-                    && root.findBy(page, function(candidate) { return candidate.text === "31.3 GB"; }) !== null
+                    && root.findBy(page, function(candidate) { return candidate.text === "32 GB (31.3 GB available)"; }) !== null
                     && root.findBy(page, function(candidate) { return candidate.text === "1 h 2 min"; }) !== null);
 
                 // Bar menus: speed (built ahead of time) by default, memory on request; saved in interface.

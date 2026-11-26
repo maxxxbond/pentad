@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appOptions, categoryLabel, formatBytes, formatUptime, idleTimeoutOptions, systemError, timezoneOptions } from '../../quickshell/logic/settings-system.mjs';
-import { catalogTranslator, markedText } from './i18n-helpers.mjs';
+import { appOptions, categoryLabel, formatBytes, formatMemory, formatUptime, idleTimeoutOptions, systemError, timezoneOptions } from '../../quickshell/logic/settings-system.mjs';
+import { catalogTranslator, englishText, markedText } from './i18n-helpers.mjs';
 
 const en = source => source;
 const tr = catalogTranslator({ 'decimal mark|.': ',', GB: 'Gx', d: 'dx', h: 'hx', min: 'mx' }).text;
@@ -12,6 +12,17 @@ test('memory reads in binary units with the language decimal mark', () => {
   assert.equal(formatBytes(16 * 1024 ** 3, en), '16 GB');
   assert.equal(formatBytes(512, en), '512 B');
   assert.equal(formatBytes(null, markedText), '[Unknown]');
+});
+
+test('memory shows the installed size with what the kernel keeps available', () => {
+  const memory = catalogTranslator({ 'decimal mark|.': ',', GB: 'Gx',
+    '{total} ({available} available)': '{total} ({available} avx)' }).text;
+  assert.equal(formatMemory(31939876 * 1024, englishText), '32 GB (30.5 GB available)');
+  assert.equal(formatMemory(31939876 * 1024, memory), '32 Gx (30,5 Gx avx)');
+  assert.equal(formatMemory(23.4 * 1024 ** 3, englishText), '24 GB (23.4 GB available)');
+  assert.equal(formatMemory(7.6 * 1024 ** 3, englishText), '8 GB (7.6 GB available)');
+  assert.equal(formatMemory(16 * 1024 ** 3, englishText), '16 GB');
+  assert.equal(formatMemory(null, markedText), '[Unknown]');
 });
 
 test('uptime keeps the two largest units', () => {

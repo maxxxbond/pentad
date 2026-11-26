@@ -210,7 +210,7 @@ Item {
             }
             ValueRow {
                 label: root.t("Memory")
-                value: aboutCard.info && aboutCard.info.memory ? SystemText.formatBytes(aboutCard.info.memory, root.t) : ""
+                value: aboutCard.info && aboutCard.info.memory ? SystemText.formatMemory(aboutCard.info.memory, root.t) : ""
             }
             ValueRow {
                 label: root.t("Session")
