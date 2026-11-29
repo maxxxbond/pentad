@@ -57,7 +57,7 @@ The shell has five sections, and every widget lives in one of them. The logo is 
 
 ## Capture, transform, route
 
-Most of a working day is moving something from where it is to where it needs to be, and sometimes changing it on the way: a screenshot into a comment, a clip into an editor, a file to a teammate. Pentad makes that one move.
+Most of a working day is moving something from where it is to where it needs to be, and sometimes changing it on the way: a screenshot into a comment, a clip into an editor, a file to a teammate. Pentad lets you do it in one step.
 
 <p align="center">
 <picture>

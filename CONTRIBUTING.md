@@ -1,6 +1,6 @@
 # Contributing to Pentad
 
-Thank you for helping. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Pick an open issue, or propose a focused improvement first: a visual fix, a documentation correction or a test scenario report is always useful.
+Thank you for helping. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Pick an open issue, or propose a focused improvement first. Visual fixes, documentation corrections and test scenario reports are always useful.
 
 ## Reporting problems
 
@@ -8,7 +8,7 @@ Bugs and feature ideas go through the issue templates. Search existing issues fi
 
 ## Widget authors and designers
 
-Pentad aims to make it practical to create a useful widget with a coherent visual language. Geist is the primary UI typeface; shared components provide geometry, interaction states and accessibility, and authors are free in composition, content and visualization within those rules. All widgets and menus follow the [shared popup interaction standard](docs/development/popups.md): clicks inside keep the window open, an outside press closes it immediately, and there are no hover-dismiss timers. See [controls](docs/development/controls.md) for the component contract.
+Writing a useful widget that looks like the rest of Pentad should be easy. Geist is the main UI typeface. The shared components handle geometry, interaction states and accessibility, and within those rules you decide the composition, content and visuals. All widgets and menus follow the [shared popup interaction standard](docs/development/popups.md): clicks inside keep the window open, an outside press closes it immediately, and there are no hover-dismiss timers. See [controls](docs/development/controls.md) for the component contract.
 
 Local experiments need no approval. The widget contract is experimental and not a stable public SDK; changes to it must update its contract documentation and compatibility notes together.
 

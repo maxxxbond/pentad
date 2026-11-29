@@ -1,6 +1,6 @@
 # Quickshell control standard
 
-The implemented core consists of independent capability definitions, service state, templates and placement. The full menu editor remains a later step.
+So far the standard covers capability definitions, service state, templates and placement, each independent of the others. The full menu editor comes later.
 
 Visual rules for widget authors (icons, shape, motion, typography) are in [widgets.md](widgets.md).
 
