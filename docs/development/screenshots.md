@@ -1,6 +1,6 @@
 # Native screenshot editor
 
-Pentad provides a native Quickshell/QML region selector and annotation editor.
+Pentad has its own region selector and annotation editor, written in Quickshell/QML.
 Left-click the bar screenshot button to capture and edit a region. Right-click
 it for quick-copy mode and screenshot settings. CLI entry points are
 `pentad screenshot edit`, `copy`, `window`, `monitor`, and `settings`, with the
