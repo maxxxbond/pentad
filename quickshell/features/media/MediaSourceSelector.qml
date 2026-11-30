@@ -5,7 +5,7 @@ import "../../theme"
 import "../../logic/artwork.mjs" as Artwork
 
 // A carousel of audio sources: the current one sits in a tonal capsule, its
-// neighbours are blurred and fade towards the edges. Switching slides the whole
+// neighbours stay sharp in a muted colour and only blur once they slide out. Switching slides the whole
 // strip by one slot, so a neighbour glides into the capsule instead of the
 // labels blinking out and back in. Hovering a side brings that neighbour into
 // focus instead of painting a box behind it.
@@ -40,6 +40,8 @@ Item {
     property bool initialized: false
     // The current source stays visible with a single player; switching affordances need two.
     readonly property bool switchable: !!players && players.length > 1
+    // With two sources both neighbours would name the same player; it shows on the right only.
+    readonly property bool pair: !!players && players.length === 2
 
     width: parent ? parent.width : 420
     height: 28
@@ -66,6 +68,15 @@ Item {
         if (index < 0) index = 0;
         var item = players[(index + offset % players.length + players.length) % players.length];
         return item ? Artwork.formatPlayerName(item.name) : "";
+    }
+
+    // Theme tokens are colour strings; Qt.lighter(…, 1) turns them into colours with channels.
+    function mix(fromToken, toToken, amount) {
+        var from = Qt.lighter(fromToken, 1);
+        var to = Qt.lighter(toToken, 1);
+        var t = Math.max(0, Math.min(1, amount));
+        return Qt.rgba(from.r + (to.r - from.r) * t, from.g + (to.g - from.g) * t,
+            from.b + (to.b - from.b) * t, from.a + (to.a - from.a) * t);
     }
 
     function engagedAt(offset) {
@@ -185,7 +196,8 @@ Item {
     }
 
     // One name on the strip. Its look follows its distance from the capsule:
-    // sharp and solid in the middle, blurred and faint one slot out, gone at two.
+    // full text colour in the middle, sharp and muted one slot out, blurring
+    // away between one and two slots.
     component SlideLabel: Item {
         id: label
         required property var host
@@ -193,13 +205,17 @@ Item {
         readonly property real slot: offset + host.shift
         readonly property real distance: Math.abs(slot)
         readonly property real centre: Math.max(0, 1 - distance)
+        readonly property real outside: Math.max(0, Math.min(1, distance - 1))
         property real focusLevel: host.engagedAt(offset) ? 1 : 0
-        readonly property real restOpacity: distance <= 1 ? 0.36 + 0.64 * centre : 0.36 * Math.max(0, 2 - distance)
+        // A pair keeps its left side empty at rest; a label there is only seen while it slides.
+        readonly property real pairFactor: !host.pair ? 1 : Math.abs(offset) > 1 ? 0
+            : offset < 0 ? Math.min(1, Math.abs(host.shift)) : 1
+        readonly property real restOpacity: (1 - outside) * pairFactor
         Behavior on focusLevel { NumberAnimation { duration: label.host.hoverDuration; easing.type: Easing.OutCubic } }
         width: host.labelWidth
         height: host.height
         x: host.trackWidth / 2 + slot * host.slotSpacing - width / 2 - offset * 4 * focusLevel
-        visible: distance < 2 && labelText.text !== ""
+        visible: distance < 2 && labelText.text !== "" && restOpacity > 0
 
         Item {
             id: labelSource
@@ -212,7 +228,7 @@ Item {
                 leftPadding: 14
                 rightPadding: 14
                 text: label.host.nameAt(label.offset)
-                color: Theme.tokens.text
+                color: label.host.mix(Theme.tokens.textMuted, Theme.tokens.text, Math.max(label.centre, label.focusLevel))
                 font.family: Theme.tokens.fontFamily
                 renderType: Text.NativeRendering
                 font.pixelSize: Metrics.textCaption
@@ -227,8 +243,8 @@ Item {
             source: labelSource
             blurEnabled: true
             blurMax: 6
-            blur: 0.5 * (1 - label.centre) * (1 - label.focusLevel)
-            opacity: Math.max(label.restOpacity, 0.9 * label.focusLevel)
+            blur: 0.5 * label.outside
+            opacity: label.restOpacity
         }
     }
 
@@ -271,7 +287,7 @@ Item {
         SlideLabel { host: root; offset: 1 }
         SlideLabel { host: root; offset: 2 }
     }
-    // Opaque around the capsule, transparent towards both arrows.
+    // Opaque across the slots, transparent only right at both arrows.
     Rectangle {
         id: stripFade
         anchors.fill: strip
@@ -280,8 +296,8 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 0.3; color: "white" }
-            GradientStop { position: 0.7; color: "white" }
+            GradientStop { position: 0.06; color: "white" }
+            GradientStop { position: 0.94; color: "white" }
             GradientStop { position: 1; color: "transparent" }
         }
     }
