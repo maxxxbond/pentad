@@ -69,6 +69,7 @@ print(text.plural(count, "{count} file", "{count} files"))
 - `plural` names the plural rule: `one-other` (English, German and most others), `zero-one-other` (0 and 1 take the singular, as in French), `east-slavic`, `west-slavic` (Czech, Slovak), `polish` or `none` (Chinese, Japanese and others without plural forms). The forms a plural message gives are the CLDR categories the rule returns: `one`, `few`, `many`, `other`. A missing form falls back to `other`, then to English. Ask for a new rule in an issue if your language needs one.
 - `"context|text"` is the translation of `text` for one context. Without it, the plain `"text"` translation is used.
 - A translation may use only the placeholders of its English text. Plural forms may always use `{count}`.
+- Keep tool names short: the tool drawer's tiles break lines between words only, so one word must fit a tile (about ten letters).
 - `keywords` add search words to a Settings page (`page:<id>`) or row (`item:<key>`), separated by commas. The English label and the translated label are searched anyway.
 - Dates: `date|<Month>` is a month name as it stands in a date ("5 March" in some languages is a different form than "March"), `short date|<Mon>` the short one, and the two `{month} {day}` messages set the order.
 
