@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
+import Quickshell.Wayland
 import qs.components
 import qs.theme
 import '../media'
@@ -38,24 +40,39 @@ Item {
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
     readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
-    // The karaoke overhang lives in its own popup: Hyprland gave the bar no pointer below its 40 px,
-    // however tall the layer surface and its input mask were. The bar keeps only its own height.
+    // The karaoke overhang lives in its own layer surface on the bar's layer: Hyprland gave the bar
+    // no pointer below its 40 px, however tall the surface and its input mask were. It is not an
+    // xdg popup, because Hyprland draws popups above every layer, the screenshot overlay included.
     readonly property var inputRegion: null
     readonly property alias overhangSurface: expandedSurface
     readonly property alias overhangRegion: contourRegion
-    readonly property bool islandHovered: expanded ? expandedHover.hovered : hover.hovered
+    readonly property alias overhangWindow: overhang
+    // 0 is the resting pill, 1 the karaoke overhang. One value drives the island width, the overhang
+    // depth and the cross-fade, so the island and the overhang grow as one shape.
+    property real expandProgress: expanded ? 1 : 0
+    Behavior on expandProgress { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
+    readonly property real expandedWidth: 360
+    readonly property real barHeight: services.config.documents.layout.barHeight
+    // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
+    // short grace keeps that crossing from reading as a leave.
+    readonly property bool pointerInside: hover.hovered || expandedHover.hovered
+    property bool islandHovered: false
+    onPointerInsideChanged: {
+        if (pointerInside) { hoverGrace.stop(); islandHovered = true; }
+        else if (expanded) hoverGrace.restart();
+        else islandHovered = false;
+    }
+    Timer { id: hoverGrace; interval: 120; onTriggered: root.islandHovered = root.pointerInside }
     property real hoverProgress: islandHovered ? 1 : 0
     Behavior on hoverProgress { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
     readonly property real renderedHeight: implicitHeight
     // Where the island sits in its window. Reading every ancestor's position makes this follow the bar's
-    // relayout: expanding widens the island, and the bar recentres it only after the overhang has shown.
+    // relayout: expanding widens the island and the bar recentres it.
     readonly property point windowOrigin: {
         let offsets = 0;
         for (let item = root; item; item = item.parent) offsets += item.x + item.y;
         return isFinite(offsets) ? root.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
-    // A popup anchored to an item does not follow the item when it moves; move it along.
-    onWindowOriginChanged: if (overhang.visible) overhang.anchor.updateAnchor()
     readonly property real overhangHeight: focusCard.implicitHeight + 2 * Metrics.attachedRim
     readonly property var playbackClock: PlaybackClock.createPlaybackClock()
     property double now: Date.now()
@@ -82,8 +99,8 @@ Item {
         wheelPending = 0;
         cycleSource(delta < 0 ? 1 : -1);
     }
-    implicitWidth: !player ? (timerState.status === 'idle' ? Metrics.logo : 240) : expanded ? 360 : 240
-    implicitHeight: expanded ? services.config.documents.layout.barHeight : player ? 32 : Metrics.logo
+    implicitWidth: !player ? (timerState.status === 'idle' ? Metrics.logo : 240) : 240 + (expandedWidth - 240) * expandProgress
+    implicitHeight: player ? 32 + (barHeight - 32) * expandProgress : Metrics.logo
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
         if (acquiredServices.media) acquiredServices.media.release(acquiredConsumerId);
@@ -142,13 +159,13 @@ Item {
         radius: Metrics.radiusPill
         color: root.islandHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
         border.width: 0
-        visible: !!root.player && !root.expanded
+        opacity: 1 - root.expandProgress
+        visible: !!root.player && opacity > 0
         Behavior on color { ColorAnimation { duration: Theme.tokens.reducedMotion ? 0 : 140 } }
     }
     MouseArea {
         anchors.fill: parent
         objectName: 'island-menu-trigger'
-        enabled: !root.expanded
         acceptedButtons: Qt.LeftButton
         onPressed: root.activated()
         onWheel: function(wheel) { root.handleWheel(wheel) }
@@ -188,7 +205,8 @@ Item {
         x: 8
         width: 20
         height: parent.height
-        visible: !!root.player && !root.expanded
+        opacity: 1 - root.expandProgress
+        visible: !!root.player && opacity > 0
         Row {
             objectName: 'stereo-equalizer-left'
             anchors.left: parent.left
@@ -220,8 +238,8 @@ Item {
         anchors.rightMargin: 8
         width: 20
         height: parent.height
-        opacity: 1 - root.hoverProgress
-        visible: !!root.player && !root.expanded && opacity > 0
+        opacity: (1 - root.hoverProgress) * (1 - root.expandProgress)
+        visible: !!root.player && opacity > 0
         Row {
             objectName: 'stereo-equalizer-right'
             anchors.centerIn: parent
@@ -249,7 +267,7 @@ Item {
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
-        opacity: root.hoverProgress
+        opacity: root.hoverProgress * (1 - root.expandProgress)
         visible: !!root.player && !root.expanded && opacity > 0
         transform: Translate { x: 8 * (1 - root.hoverProgress) }
         MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Previous'; glyph: 'skip_previous'; enabled: !!root.player && root.player.canPrevious; onClicked: root.services.media.command(root.player.id, 'previous') }
@@ -270,8 +288,8 @@ Item {
         width: Math.max(0, root.width - x - 36 - 54 * root.hoverProgress)
         // The marquee clips, so its box keeps the full glyph height; overlap the boxes instead.
         spacing: -3
-        visible: !!root.player && !root.expanded
-        opacity: root.switchProgress
+        opacity: root.switchProgress * (1 - root.expandProgress)
+        visible: !!root.player && opacity > 0
         transform: Translate { x: 14 * root.switchDirection * (1 - root.switchProgress) }
         PentadMarquee {
             width: parent.width
@@ -298,33 +316,62 @@ Item {
             elide: Text.ElideRight
         }
     }
-    PopupWindow {
+    PanelWindow {
         id: overhang
         objectName: 'island-overhang-window'
-        visible: root.expanded && root.visible
-        grabFocus: false
+        readonly property var hostWindow: root.QsWindow.window
+        screen: hostWindow ? hostWindow.screen : null
+        visible: root.expandProgress > 0 && root.visible
         color: 'transparent'
-        implicitWidth: Math.max(1, Math.ceil(root.width))
+        // The window spans the bar strip under the island and the overhang below it, at the island's
+        // full expanded width, so it never resizes while the island grows; the shape grows inside it.
+        anchors { top: true; left: true }
+        exclusionMode: ExclusionMode.Ignore
+        exclusiveZone: 0
+        WlrLayershell.namespace: 'pentad-island-overhang'
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        implicitWidth: Math.ceil(root.expandedWidth)
         implicitHeight: Math.max(1, Math.ceil(root.overhangHeight))
-        anchor.item: root
-        anchor.rect.x: 0
-        anchor.rect.y: 0
-        anchor.rect.width: 1
-        anchor.rect.height: 1
-        anchor.edges: Edges.Top | Edges.Left
-        anchor.gravity: Edges.Bottom | Edges.Right
+        // The bar window sits at the output's top left, so a point in it is a point on the output.
+        margins.left: Math.round(root.windowOrigin.x + (root.width - root.expandedWidth) / 2)
+        margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
         mask: SurfaceRegion { id: contourRegion; surface: expandedSurface }
         ContinuousSurface {
             id: expandedSurface
             objectName: 'island-outer-surface'
-            visible: root.expanded
+            visible: root.expandProgress > 0
+            x: (overhang.width - width) / 2
             y: 0
             width: root.width
-            height: root.overhangHeight
+            height: root.barHeight + (root.overhangHeight - root.barHeight) * root.expandProgress
             extent: Metrics.attachedRadius
             concaveShoulder: Metrics.attachedShoulder
-            joinOffset: root.implicitHeight
-            fill: Theme.tokens.surface
+            joinOffset: root.barHeight
+            // The full contour, bar strip included, keeps the pointer and the input mask; only the part
+            // below the bar is painted, so the shoulders leave the bar's bottom edge instead of laying a
+            // second strip over the bar.
+            fill: 'transparent'
+            clipContent: false
+            Item {
+                objectName: 'island-overhang-paint'
+                y: expandedSurface.joinOffset
+                width: parent.width
+                height: Math.max(0, parent.height - y)
+                clip: true
+                opacity: root.expandProgress
+                Shape {
+                    y: -expandedSurface.joinOffset
+                    width: expandedSurface.width
+                    height: expandedSurface.height
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: Theme.tokens.surface
+                        strokeColor: 'transparent'
+                        PathSvg { path: expandedSurface.contour || 'M 0 0' }
+                    }
+                }
+            }
             MouseArea {
                 anchors.fill: parent
                 objectName: 'island-expanded-menu-trigger'
@@ -340,7 +387,7 @@ Item {
                 y: Math.max(0, (parent.height - implicitHeight) / 2)
                 width: parent.width - 2 * x
                 spacing: 4
-                opacity: 1 - root.hoverProgress
+                opacity: (1 - root.hoverProgress) * Math.max(0, 2 * root.expandProgress - 1)
                 visible: opacity > 0
                 transform: Translate { y: -4 * root.hoverProgress }
                 Text {
@@ -377,7 +424,7 @@ Item {
             KaraokeFocusCard {
                 id: focusCard
                 objectName: 'island-focus-card'
-                opacity: root.hoverProgress
+                opacity: root.hoverProgress * Math.max(0, 2 * root.expandProgress - 1)
                 visible: opacity > 0
                 scale: 0.97 + 0.03 * root.hoverProgress
                 x: expandedSurface.cornerGeometry.shoulder + Metrics.attachedRim

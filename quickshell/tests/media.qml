@@ -129,7 +129,7 @@ ShellRoot {
     function findNamedItem(item, name) {
         if (!item) return null;
         if (item.objectName === name) return item;
-        // The island's karaoke overhang is a popup window, outside the visual tree.
+        // The island's karaoke overhang is its own layer window, outside the visual tree.
         const items = (item.children || []).concat(item.overhangSurface ? [item.overhangSurface] : []);
         for (let index = 0; index < items.length; index++) {
             const found = findNamedItem(items[index], name);
@@ -208,6 +208,14 @@ ShellRoot {
         id: steps
         interval: 180; running: true; repeat: true
         property int step: 0
+        property int settleTicks: 0
+        // Holds the current step for a few more ticks until an animation has settled; the island
+        // reveal and the hover grace outlast one tick.
+        function waitFor(settled) {
+            if (!settled && settleTicks < 10) { settleTicks++; step--; return true; }
+            settleTicks = 0;
+            return false;
+        }
         onTriggered: {
             step++;
             if (step === 1) {
@@ -240,6 +248,7 @@ ShellRoot {
                 root.firstPlacement = component.createObject(root, { instanceId: 'first', settings: { preferredId: 'fixture.a' }, services: root.fixtureServices });
                 root.secondPlacement = component.createObject(root, { instanceId: 'second', settings: { preferredId: 'fixture.b' }, services: root.fixtureServices });
             } else if (step === 2) {
+                if (waitFor(island.expandProgress === 1)) return;
                 root.checkCardLayout();
                 root.checks.push({ name: 'karaoke-overhang', passed: island.expanded && island.overhangHeight > island.implicitHeight
                     && island.renderedHeight === island.implicitHeight && island.inputRegion === null });
@@ -340,6 +349,7 @@ ShellRoot {
                     root.pointer.mouseMove(island.overhangSurface, 1, island.overhangHeight - 1, 0, Qt.NoButton, Qt.NoModifier);
                 }
             } else if (step === 11) {
+                if (waitFor(!root.findNamedItem(island, 'island-focus-card').visible)) return;
                 root.checks.push({ name: 'leaving-island-restores-lyrics',
                     passed: !root.findNamedItem(island, 'island-focus-card').visible
                         && root.findNamedItem(island, 'island-lyrics').visible });
