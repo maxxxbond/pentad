@@ -11,11 +11,14 @@ QtObject {
     readonly property string apiVersion: "1"
     readonly property var state: ({ kind: "ready", phase: "Q05" })
     property var calendarSources: []
+    // English is the main language. The Ukrainian string is an optional translation:
+    // when it is missing or empty, English is shown instead.
     function text(uk, en) {
+        const translated = typeof uk === "string" && uk !== "" ? uk : en;
         const language = container.config.documents.interface.language;
-        if (language === "uk") return uk;
+        if (language === "uk") return translated;
         if (language === "en") return en;
-        return Qt.locale().name.toLowerCase().indexOf("uk") === 0 ? uk : en;
+        return Qt.locale().name.toLowerCase().indexOf("uk") === 0 ? translated : en;
     }
     readonly property Hyprland hyprland: Hyprland {
         preview: container.preview

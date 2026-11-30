@@ -93,3 +93,14 @@ test('new control constraints are enforced', () => {
   const p = valid(); p[0].sections[0].collapsible = 'yes';
   assert.match(errorsOf(p), /collapsible must be a boolean/);
 });
+test('English labels are required and Ukrainian ones are optional', () => {
+  const untranslated = valid();
+  delete untranslated[0].labelUk;
+  delete untranslated[0].sections[0].items[0].labelUk;
+  untranslated[0].sections[0].items[1].options[0].labelUk = '';
+  assert.deepEqual(validateCatalog(untranslated), { ok: true });
+  const noEnglish = valid();
+  delete noEnglish[0].sections[0].items[0].labelEn;
+  assert.match(errorsOf(noEnglish), /requires labelEn/);
+  assert.match(errorsOf(withItem({ kind: 'select', control: 'segmented', options: [{ value: 'a', labelUk: 'А' }] })), /options must contain \{value,labelEn\}/);
+});

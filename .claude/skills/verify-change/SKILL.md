@@ -44,7 +44,7 @@ The hook `.claude/hooks/guard-desktop.mjs` enforces most of this table. When it 
    timeout 25 /usr/lib/qt6/bin/qmllint "$f" 2>&1 | grep -c Warning
    ```
    Report new warnings in the changed lines; ignore pre-existing noise. A new file has no HEAD copy; read its warnings and look for unresolved ids or properties you introduced. Lint never catches `name: name` (a property bound to itself, which leaves it `undefined`); grep new instances for that pattern.
-5. **Text and manifests.** Every new user-visible string is a `services.text("Українська", "English")` pair or a `labelUk`/`labelEn` pair, with natural Ukrainian. `quickshell/catalogs/*.json` is not loaded at runtime; if it changed anyway, confirm `en.json` and `uk.json` have identical key sets. If a `manifest.json` changed, the scratch build in step 6 validates it.
+5. **Text and manifests.** Every new user-visible string has English: `services.text("Українська", "English")` or `labelEn`. Ukrainian is optional (`""` or a missing `labelUk` falls back to English); when present, it reads as natural Ukrainian. `quickshell/catalogs/*.json` is not loaded at runtime; if it changed anyway, confirm `en.json` and `uk.json` have identical key sets. If a `manifest.json` changed, the scratch build in step 6 validates it.
 6. **Scratch build.** `node scripts/build-quickshell.mjs --output "$SCRATCH/qs-build"`; it validates every built-in manifest and entry file. Delete the scratch build afterwards.
 7. **UI behaviour.** Check quiet mode first, the way the guard hook does: `pgrep -x cs2`, `test -e ~/.cache/pentad-focus`, and a Steam game as a `reaper` process whose command line contains `SteamLaunch`:
    ```sh

@@ -33,9 +33,9 @@ Adjust the templates to the request:
 
 ## Text and translations
 
-- In QML, write visible strings as `root.tr('Українська', 'English')`; it delegates to `services.text(uk, en)`.
-- Add `"widget.<name>.title"` to **both** `quickshell/catalogs/en.json` and `uk.json`, next to the other `widget.*.title` keys. The two catalogs must keep identical key sets.
-- If the Ukrainian title isn't given, ask for it. Don't guess translations silently.
+- English is required; Ukrainian is an optional translation. In QML, write visible strings as `root.tr('Українська', 'English')`, or `root.tr('', 'English')` without a translation; it delegates to `services.text(uk, en)`, which shows English when the Ukrainian string is empty.
+- Add `"widget.<name>.title"` to both `quickshell/catalogs/en.json` and `uk.json`, next to the other `widget.*.title` keys. The two catalogs must keep identical key sets, so without a translation put the English title in `uk.json` too.
+- If the Ukrainian title isn't given, leave the translation out. Don't guess translations silently.
 
 ## Default placement (only on request)
 

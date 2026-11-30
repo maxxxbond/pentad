@@ -17,7 +17,7 @@ This file holds what every task needs. Details live in `docs/agents/`; read a pa
 5. **Reuse before you build.** Shared components, services, theme tokens and `logic/` helpers exist; extend them instead of copying.
 6. **Ask about what the user owns; decide the rest.** Scope, visible design direction, public contracts, dependencies and anything hard to undo are the user's. For everything else, pick the sensible default and state it.
 7. **Everything committed will be public.** No secrets, personal data, personal paths or real-desktop screenshots in code, fixtures, docs or commit messages.
-8. **Language.** Reply in the language the user writes in. Code, comments, docs and commit messages are English. Every user-visible string ships in Ukrainian and English.
+8. **Language.** Reply in the language the user writes in. Code, comments, docs and commit messages are English. Every user-visible string ships in English; a Ukrainian translation is optional.
 
 ## How to work
 

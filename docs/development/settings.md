@@ -97,10 +97,10 @@ Validation reuses `validateSettings` from `plugin-manifest.mjs`: `manifestFor(pa
 
 Copy rules (checked by `tests/quickshell/settings-copy.test.mjs`):
 
-- every Uk/En pair (groups, pages, tabs, sections, items, options) is non-empty;
-- Ukrainian differs from English, except for an explicit allow-list in the test (proper names: `Spotlight`, and `English` as a language name in its own spelling);
+- every English string (groups, pages, tabs, sections, items, options) is non-empty; Ukrainian is an optional translation, and a missing or empty one falls back to English;
+- a Ukrainian translation, when present, differs from English, except for an explicit allow-list in the test (proper names: `Spotlight`, and `English` as a language name in its own spelling), and contains Cyrillic;
 - no name is longer than 32 characters in either language;
-- help texts (`helpUk`/`helpEn`) exist only as a pair.
+- a Ukrainian help text (`helpUk`) has an English one (`helpEn`).
 
 Texts go through `services.text(uk, en)`; the `@pentad/i18n` catalogs (`packages/i18n/src/locales/{en,uk}.json`) are not used for this window, as for the rest of the Quickshell interface (decision: the JSON catalogs were not changed).
 

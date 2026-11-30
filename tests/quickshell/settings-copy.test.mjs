@@ -91,18 +91,28 @@ test('the collector sees groups, pages, sections, items and options', () => {
   assert.ok(entries.some((e) => e.kind === 'help'));
 });
 
-test('every Uk/En pair is a non-empty string', () => {
-  const bad = entries.filter((e) => [e.uk, e.en].some((s) => typeof s !== 'string' || s.trim() === ''));
+// English is required. Ukrainian is an optional translation: a missing or empty
+// Ukrainian string falls back to English at runtime, so the Ukrainian checks
+// below apply only to strings that have a translation.
+const translated = (e) => typeof e.uk === 'string' && e.uk.trim() !== '';
+
+test('every English string is non-empty', () => {
+  const bad = entries.filter((e) => typeof e.en !== 'string' || e.en.trim() === '');
   assert.deepEqual(bad.map((e) => e.where), []);
 });
 
-test('help texts come in pairs', () => {
-  const bad = entries.filter((e) => e.kind === 'help' && !!e.uk !== !!e.en);
+test('a Ukrainian translation, when given, is a string', () => {
+  const bad = entries.filter((e) => e.uk !== undefined && typeof e.uk !== 'string');
+  assert.deepEqual(bad.map((e) => e.where), []);
+});
+
+test('a Ukrainian help text has an English one', () => {
+  const bad = entries.filter((e) => e.kind === 'help' && translated(e) && !e.en);
   assert.deepEqual(bad.map((e) => e.where), []);
 });
 
 test('Ukrainian differs from English unless allow-listed', () => {
-  const bad = entries.filter((e) => e.uk === e.en && !SAME_IN_BOTH.has(e.en));
+  const bad = entries.filter((e) => translated(e) && e.uk === e.en && !SAME_IN_BOTH.has(e.en));
   assert.deepEqual(bad.map((e) => `${e.where}: ${e.en}`), []);
 });
 
@@ -112,11 +122,11 @@ test('the allow-list has no stale entries', () => {
 });
 
 test(`no label exceeds ${MAX_LABEL} characters in either language`, () => {
-  const bad = entries.filter((e) => e.kind === 'label' && (e.uk.length > MAX_LABEL || e.en.length > MAX_LABEL));
+  const bad = entries.filter((e) => e.kind === 'label' && ((translated(e) && e.uk.length > MAX_LABEL) || e.en.length > MAX_LABEL));
   assert.deepEqual(bad.map((e) => `${e.where}: ${e.uk} / ${e.en}`), []);
 });
 
 test('Ukrainian copy contains Cyrillic unless allow-listed', () => {
-  const bad = entries.filter((e) => !/[Ѐ-ӿ]/.test(e.uk) && !SAME_IN_BOTH.has(e.uk));
+  const bad = entries.filter((e) => translated(e) && !/[Ѐ-ӿ]/.test(e.uk) && !SAME_IN_BOTH.has(e.uk));
   assert.deepEqual(bad.map((e) => `${e.where}: ${e.uk}`), []);
 });

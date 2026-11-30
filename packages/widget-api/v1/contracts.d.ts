@@ -215,6 +215,7 @@ export interface WidgetServices {
   readonly apiVersion: '1';
   readonly preview: boolean;
   readonly safeMode: boolean;
+  /** Returns the string for the interface language. `en` is required; `uk` is an optional translation, and an empty one falls back to `en`. */
   text(uk: string, en: string): string;
   readonly audio: AudioMixerService;
   readonly media: MediaService;

@@ -56,10 +56,10 @@ User data: config documents in `$XDG_CONFIG_HOME/pentad/*.json`, state (notifica
 
 ## Text and translations
 
-- What runs: `services.text("Українська", "English")` in QML (some views wrap it as `tr`), and paired `labelUk`/`labelEn` fields in manifests and the settings catalog. The language follows `interface.language` (`uk`/`en`), then `Qt.locale()`.
+- What runs: `services.text("Українська", "English")` in QML (some views wrap it as `tr`), and `labelEn` (required) with `labelUk` (optional) in manifests and the settings catalog. English is the main language; Ukrainian is an optional translation, and an empty or missing one falls back to English. The language follows `interface.language` (`uk`/`en`), then `Qt.locale()`.
 - `quickshell/catalogs/en.json` and `uk.json` are built and shipped but **no QML or `.mjs` file loads them** (checked 2026-10-22). Manifest `labelKey` values are shown raw. Do not add strings there unless the task is to wire them up.
-- `tests/quickshell/settings-copy.test.mjs` checks the settings catalog pairs (non-empty, Ukrainian differs from English and contains Cyrillic, length limits). Nothing checks other pairs automatically, so check them in review.
-- Write natural Ukrainian, not a word-for-word translation. If you are not confident in a Ukrainian string, say so in the report instead of guessing silently.
+- `tests/quickshell/settings-copy.test.mjs` checks the settings catalog copy (English is non-empty; a Ukrainian translation, when present, differs from English and contains Cyrillic; length limits). Nothing checks other strings automatically, so check them in review.
+- If you add a Ukrainian translation, write natural Ukrainian, not a word-for-word translation. If you are not confident in it, leave it out (English is shown) or say so in the report instead of guessing silently.
 
 ## Design contract (summary)
 
