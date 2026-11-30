@@ -1,0 +1,107 @@
+# Releases. Every push to main updates one open "release" pull request with the next version and its
+# changelog, worked out from the Conventional Commit subjects since the last release (fix: patch, feat: minor,
+# a breaking change: major, or minor before 1.0). Merging that pull request tags vX.Y.Z and publishes the
+# GitHub release; the jobs below then attach the release tarball and update the pentad and pentad-git AUR
+# packages. Run the workflow by hand with a tag to publish an existing release again, for example after
+# adding the AUR key. docs/development/releasing.md has the details.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish again (for example v0.1.0)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  version:
+    needs: release-please
+    if: always() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - id: tag
+        env:
+          TAG: ${{ needs.release-please.outputs.tag || inputs.tag }}
+        run: |
+          [[ $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+  tarball:
+    needs: version
+    if: always() && needs.version.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the version in package.json
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: test "$(node -p 'require("./package.json").version')" = "$VERSION"
+      - run: node scripts/package-release.mjs --output dist/release
+      - name: Attach the tarball to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release upload "$TAG" dist/release/* --clobber
+
+  aur:
+    needs: [version, tarball]
+    if: always() && needs.tarball.result == 'success'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [pentad, pentad-git]
+    env:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+    steps:
+      - name: Skip without the AUR key
+        id: key
+        run: |
+          if [ -n "$AUR_SSH_PRIVATE_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::AUR_SSH_PRIVATE_KEY is not set, so the AUR was not updated."; fi
+      - if: steps.key.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - if: steps.key.outputs.ready == 'true'
+        run: packaging/aur/publish.sh "${{ matrix.package }}" "${{ needs.version.outputs.version }}"

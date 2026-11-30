@@ -83,7 +83,16 @@ makepkg -si
 
 `makepkg` updates the `pkgver` line from git; do not commit that change.
 
-For the AUR, use `packaging/aur/PKGBUILD`, which clones `source=("git+https://github.com/maxxxbond/pentad.git")` and builds from `$srcdir` rather than the local checkout. Build it with `makepkg -si`, and regenerate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO` before every push to the AUR. Both PKGBUILDs install through the same `packaging/install.sh` with `DESTDIR`/`PREFIX`, so the install layout and dependency list stay identical.
+## AUR packages
+
+`packaging/aur/` holds the two AUR packages. Edit them here, never on the AUR: the release workflow overwrites the AUR copies.
+
+- `pentad/PKGBUILD` builds the latest release from its tag's source archive (`$url/archive/refs/tags/v$pkgver.tar.gz`). It needs Node.js only to build.
+- `pentad-git/PKGBUILD` builds the newest commit on `main`; `pkgver()` names it after the version and commit, so it needs no update on the AUR when `main` moves. It provides and conflicts with `pentad`.
+
+Both build the runtime with `scripts/build-quickshell.mjs` in `build()` and install it through `packaging/install.sh --runtime`, so the layout matches the other install methods. Their `depends` and `optdepends` must equal those in `packaging/arch/PKGBUILD`; `tests/tooling/test_packaging_aur.py` checks that.
+
+`packaging/aur/publish.sh <package> <version>` publishes one of them. It runs as root in an `archlinux:base-devel` container, sets `pkgver` and `pkgrel=1`, fills in the checksum with `updpkgsums`, builds the package as an unprivileged user to prove it works, regenerates `.SRCINFO`, and pushes `PKGBUILD` and `.SRCINFO` to `ssh://aur@aur.archlinux.org/<package>.git` with the key in `AUR_SSH_PRIVATE_KEY`. `AUR_REMOTE` points it at another repository and `AUR_DRY_RUN=1` stops before the push. The Packaging workflow runs it against a local repository on every pull request that touches packaging or the build. [Releasing](../docs/development/releasing.md) describes when it runs.
 
 ## Release tarball
 
@@ -91,4 +100,4 @@ For the AUR, use `packaging/aur/PKGBUILD`, which clones `source=("git+https://gi
 node scripts/package-release.mjs [--output DIRECTORY]
 ```
 
-It writes `pentad-<version>.tar.gz` and a `.sha256` file to `dist/release/` by default. The tarball contains the prebuilt `runtime/`, `scripts/pentad`, `packaging/install.sh`, the README and the licenses, so users install it with `packaging/install.sh` and no build tools. It is reproducible: file times come from the last commit, or from `SOURCE_DATE_EPOCH`. Publishing a release stays a maintainer decision.
+It writes `pentad-<version>.tar.gz` and a `.sha256` file to `dist/release/` by default. The tarball contains the prebuilt `runtime/`, `scripts/pentad`, `packaging/install.sh`, the README and the licenses, so users install it with `packaging/install.sh` and no build tools. It is reproducible: file times come from the last commit, or from `SOURCE_DATE_EPOCH`. The release workflow attaches it and its checksum to every GitHub release.
