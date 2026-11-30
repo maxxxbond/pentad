@@ -31,10 +31,13 @@ SettingsRow {
     property string requestId: ""
     property bool failed: false
     readonly property bool blocked: controller.pendingId !== ""
-    readonly property string labelText: t(item.labelUk, item.labelEn)
+    readonly property string labelText: t(item.label, item.labelArgs)
+    // Languages are listed by their own names, so they are not translated.
+    readonly property var languageOptions: item.optionsFrom === "interface-languages" && services && services.i18n
+        ? services.i18n.languages.map(function(language) { return { value: language.code, label: language.name }; }) : []
     readonly property var optionList: (item.options || []).map(function(option) {
-        return { value: option.value, label: field.t(option.labelUk, option.labelEn) };
-    })
+        return { value: option.value, label: field.t(option.label, option.context ? { context: option.context } : undefined) };
+    }).concat(languageOptions)
 
     // Reset support. SettingsRow may not declare `modified`/`resetRequested` yet, so both are feature-checked.
     readonly property bool rowHasModified: typeof field.modified !== "undefined"
@@ -63,8 +66,8 @@ SettingsRow {
         n = Math.min(hi, Math.max(lo, n));
         return item.kind === "integer" ? Math.round(n) : Math.round(n * 1000) / 1000;
     }
-    function t(uk, en) {
-        return services && services.text ? services.text(uk, en) : (en !== undefined ? en : uk);
+    function t(source, args) {
+        return services && services.text ? services.text(source, args) : source;
     }
     function optionIndex(value) {
         for (let i = 0; i < optionList.length; i++) if (optionList[i].value === value) return i;
@@ -103,13 +106,13 @@ SettingsRow {
     function zoneLabel(zones) {
         return zones.map(function(id) {
             const zone = Pentads.zoneOf(id);
-            return zone ? field.t(zone.labelUk, zone.labelEn) : id;
+            return zone ? field.t(zone.label) : id;
         }).join(" · ");
     }
 
     label: isAction || fullBleed ? "" : labelText
-    infoAccessibleName: t("Про цей параметр", "About this setting")
-    helpText: !fullBleed && (item.helpUk !== undefined || item.helpEn !== undefined) ? t(item.helpUk, item.helpEn) : ""
+    infoAccessibleName: t("About this setting")
+    helpText: !fullBleed && (item.help !== undefined) ? t(item.help) : ""
     pending: hasDesired && requestId !== "" && controller.pendingId === requestId
     error: failed
     errorText: failed ? controller.error : ""
@@ -295,8 +298,8 @@ SettingsRow {
                 capsule: Metrics.settingsFieldCapsule
                 fill: Theme.tokens.surfaceOverlay
                 accessibleName: field.labelText
-                placeholderText: field.item.placeholderUk !== undefined || field.item.placeholderEn !== undefined
-                    ? field.t(field.item.placeholderUk, field.item.placeholderEn) : ""
+                placeholderText: field.item.placeholder !== undefined
+                    ? field.t(field.item.placeholder) : ""
                 text: field.displayed === undefined ? "" : String(field.displayed)
                 error: field.failed
                 enabled: !field.blocked
@@ -317,8 +320,8 @@ SettingsRow {
         SettingsFontField {
             value: field.displayed === undefined ? "" : String(field.displayed)
             accessibleName: field.labelText
-            searchPlaceholder: field.t("Фільтр шрифтів", "Filter fonts")
-            emptyText: field.t("Нічого не знайдено", "No font matches")
+            searchPlaceholder: field.t("Filter fonts")
+            emptyText: field.t("No font matches")
             enabled: !field.blocked
             onCommitted: function(family) { field.change(family); }
         }
@@ -329,8 +332,8 @@ SettingsRow {
         SettingsColorField {
             accessibleName: field.labelText
             value: field.displayed === undefined ? "" : String(field.displayed)
-            invalidText: field.t("Потрібен колір #RRGGBB.", "Use a 6-digit hex color, like #869677.")
-            customLabel: field.t("Власний", "Custom")
+            invalidText: field.t("Use a 6-digit hex color, like #869677.")
+            customLabel: field.t("Custom")
             enabled: !field.blocked
             onCommitted: function(color) { field.change(color); }
         }
@@ -340,12 +343,11 @@ SettingsRow {
         id: chipsControl
         SettingsChipSet {
             choices: (field.item.choices || []).map(function(choice) {
-                return { value: choice.value, label: field.t(choice.labelUk, choice.labelEn) };
+                return { value: choice.value, label: field.t(choice.label) };
             })
             value: field.displayed
             sentinel: field.item.sentinel !== undefined ? String(field.item.sentinel) : "auto"
-            sentinelLabel: field.t(field.item.sentinelUk !== undefined ? field.item.sentinelUk : "Авто",
-                field.item.sentinelEn !== undefined ? field.item.sentinelEn : "Auto")
+            sentinelLabel: field.t(field.item.sentinelLabel !== undefined ? field.item.sentinelLabel : "Auto")
             accessibleName: field.labelText
             enabled: !field.blocked
             onActivated: function(value) { field.change(value); }
@@ -356,7 +358,7 @@ SettingsRow {
         id: cardsControl
         SettingsOptionCards {
             options: (field.item.options || []).map(function(option) {
-                return { value: option.value, label: field.t(option.labelUk, option.labelEn), art: option.art !== undefined ? option.art : field.item.art };
+                return { value: option.value, label: field.t(option.label), art: option.art !== undefined ? option.art : field.item.art };
             })
             value: field.displayed
             accessibleName: field.labelText
@@ -370,13 +372,13 @@ SettingsRow {
         SettingsShortcutField {
             value: field.displayed === undefined ? "" : String(field.displayed)
             accessibleName: field.labelText
-            recordLabel: field.t("Записати", "Record")
-            cancelLabel: field.t("Скасувати", "Cancel")
-            clearLabel: field.t("Очистити", "Clear")
-            pressText: field.t("Натисніть клавіші", "Press keys")
-            disabledText: field.t("Вимкнено", "Off")
-            modifierText: field.t("Додайте модифікатор: Super або Alt.", "Add a modifier, like Super or Alt.")
-            invalidText: field.t("Цю клавішу не можна призначити.", "That key cannot be bound.")
+            recordLabel: field.t("Record")
+            cancelLabel: field.t("Cancel")
+            clearLabel: field.t("Clear")
+            pressText: field.t("Press keys")
+            disabledText: field.t("Off")
+            modifierText: field.t("Add a modifier, like Super or Alt.")
+            invalidText: field.t("That key cannot be bound.")
             requireModifier: field.item.requireModifier !== false
             clearable: field.item.clearable === true
             enabled: !field.blocked
@@ -423,10 +425,10 @@ SettingsRow {
                 : wallpaper ? wallpaper.pathFor(target) : ""
             screens: wallpaper ? wallpaper.outputs : []
             folderLabel: wallpaper ? wallpaper.document.directory : ""
-            allScreensLabel: field.t("Усі екрани", "All screens")
-            randomLabel: field.t("Випадкові", "Random")
-            chooseLabel: field.t("Вибрати файл…", "Choose file…")
-            emptyTitle: field.t("У папці немає зображень", "No images in this folder")
+            allScreensLabel: field.t("All screens")
+            randomLabel: field.t("Random")
+            chooseLabel: field.t("Choose file…")
+            emptyTitle: field.t("No images in this folder")
             function apply(path) {
                 if (field.blocked) return;
                 if (target === "") field.change(WallpaperRules.collapseHome(path, home));
@@ -449,8 +451,8 @@ SettingsRow {
             candidates: wallpaper ? wallpaper.candidates : []
             value: field.displayed === undefined ? "" : String(field.displayed)
             accessibleName: field.labelText
-            emptyText: wallpaper && wallpaper.sharedPath === "" ? field.t("Спершу виберіть шпалери", "Choose a wallpaper first")
-                : field.t("Нейтральні кольори", "Neutral colors")
+            emptyText: wallpaper && wallpaper.sharedPath === "" ? field.t("Choose a wallpaper first")
+                : field.t("Neutral colors")
             enabled: !field.blocked
             onActivated: function(hex) { field.change(hex); }
         }

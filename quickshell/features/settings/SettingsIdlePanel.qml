@@ -23,7 +23,7 @@ Item {
         extent: Metrics.radiusCard
     }
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function refresh() {
         if (!system) return;
         refreshing = true;
@@ -54,14 +54,12 @@ Item {
                 readonly property int seconds: root.idleState && root.idleState.ok ? root.idleState[modelData] : 0
                 readonly property var choices: SystemText.idleTimeoutOptions(seconds, root.t)
                 width: rows.width
-                label: modelData === "display" ? root.t("Вимикати екран через", "Turn off screen after")
-                    : root.t("Переводити в сон через", "Sleep after")
+                label: modelData === "display" ? root.t("Turn off screen after")
+                    : root.t("Sleep after")
                 helpText: modelData === "display"
-                    ? root.t("Час від останньої активності. Вимикає дисплеї; рух миші або клавіша вмикає їх знову. Таймер блокування не змінюється.",
-                        "Time since last activity. Turns displays off; mouse or keyboard activity wakes them. The lock timer stays unchanged.")
-                    : root.t("Час від останньої активності. Наявна команда сну зберігається. Інші правила hypridle не змінюються.",
-                        "Time since last activity. Keeps the existing sleep command and other hypridle rules.")
-                infoAccessibleName: root.t("Про цей параметр", "About this setting")
+                    ? root.t("Time since last activity. Turns displays off; mouse or keyboard activity wakes them. The lock timer stays unchanged.")
+                    : root.t("Time since last activity. Keeps the existing sleep command and other hypridle rules.")
+                infoAccessibleName: root.t("About this setting")
                 pending: root.pendingRequest !== "" && root.pendingAction === modelData
                 error: root.failure !== "" && root.pendingAction === modelData
                 errorText: error ? root.failure : ""
@@ -76,7 +74,7 @@ Item {
                     textRole: "label"
                     valueRole: "value"
                     currentIndex: timerRow.choices.findIndex(function(option) { return option.value === timerRow.seconds; })
-                    displayText: root.idleState && root.idleState.ok ? timerBox.currentText : root.t("Недоступно", "Unavailable")
+                    displayText: root.idleState && root.idleState.ok ? timerBox.currentText : root.t("Unavailable")
                     accessibleName: timerRow.label
                     enabled: root.ready && !root.services.safeMode && !root.refreshing && root.pendingRequest === ""
                     onActivated: function(index) {
@@ -93,7 +91,7 @@ Item {
         SettingsRow {
             visible: !root.ready || !!(root.system && root.system.idleRestartRequired)
             width: rows.width
-            label: root.t("Стан", "Status")
+            label: root.t("Status")
             // The status and its action share the row's line: the text ends where the button begins.
             Item {
                 id: status
@@ -108,11 +106,10 @@ Item {
                     anchors.right: parent.right
                     anchors.rightMargin: status.actionWidth
                     anchors.verticalCenter: parent.verticalCenter
-                    text: !root.idleState ? root.t("Завантаження…", "Loading…")
+                    text: !root.idleState ? root.t("Loading…")
                         : !root.idleState.ok ? SystemText.systemError(root.idleState.reason, root.t)
-                        : !root.idleState.available ? root.t("Потрібен hypridle", "Requires hypridle")
-                        : root.t("Збережено. Перезапустіть hypridle або увійдіть у сеанс знову.",
-                            "Saved. Restart hypridle or sign in again.")
+                        : !root.idleState.available ? root.t("Requires hypridle")
+                        : root.t("Saved. Restart hypridle or sign in again.")
                     color: Theme.tokens.textMuted
                     wrapMode: Text.WordWrap
                 }
@@ -124,7 +121,7 @@ Item {
                     visible: !root.ready
                     controlHeight: Metrics.controlSmall
                     restFill: Theme.tokens.surfaceOverlay
-                    text: root.t("Оновити", "Refresh")
+                    text: root.t("Refresh")
                     enabled: !root.refreshing && root.pendingRequest === ""
                     onClicked: root.refresh()
                 }

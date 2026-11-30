@@ -10,6 +10,7 @@ import { wallpaperDefaults, parseWallpaper } from './wallpaper.mjs';
 import { defaultQuickMenu, validateMenuLayout, supportsTemplate, builtinDefinitions } from './control-model.mjs';
 import { barMenuModes } from './menu-prebuild.mjs';
 import { modelsDefaults, parseModels } from './models.mjs';
+import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 
 export const slots = widgetSlots;
@@ -118,7 +119,7 @@ export function parseDocument(name, text) {
         }
       }
     } else if (name === 'interface') {
-      if (!['auto', 'uk', 'en'].includes(value.language)) throw new Error('Invalid language');
+      if (value.language !== 'auto' && !isLanguageCode(value.language)) throw new Error('Invalid language');
       if (!['auto', 'monday', 'sunday', 'saturday'].includes(value.firstDayOfWeek)) throw new Error('Invalid first day of week');
       if (typeof value.levelOverlay !== 'boolean') throw new Error('Invalid level overlay toggle');
       if (!Number.isInteger(value.notificationTimeout) || value.notificationTimeout < 2 || value.notificationTimeout > 30)

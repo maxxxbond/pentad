@@ -15,7 +15,7 @@ Item {
     readonly property bool failed: !auth.busy && auth.state.notice !== "" && (auth.state.notice !== "pam" || auth.state.pamError)
     readonly property bool visibleAnswer: auth.asking && auth.state.promptVisible
     readonly property string placeholder: auth.asking && auth.state.prompt !== "" ? auth.state.prompt
-        : context.text("Пароль", "Password")
+        : context.text("Password")
 
     implicitWidth: Metrics.lockCardWidth - 2 * Metrics.activityPadding * 2
     implicitHeight: Metrics.controlLarge + Metrics.statusGap
@@ -204,7 +204,7 @@ Item {
             focusPolicy: Qt.NoFocus
             restFill: Theme.tokens.surfaceOverlay
             requestedEnabled: root.length > 0 && !root.auth.busy
-            accessibleName: root.context.text("Розблокувати", "Unlock")
+            accessibleName: root.context.text("Unlock")
             onClicked: root.submit()
         }
     }

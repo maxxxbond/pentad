@@ -107,6 +107,7 @@ Item {
         wrapMode: Text.NoWrap
         textFormat: Text.PlainText
         color: Theme.tokens.textMuted
-        text: root.context.locale.toString(clock.date, root.context.ukrainian ? "dddd, d MMMM" : "dddd, MMMM d")
+        // The pattern is translatable: languages order the day and month differently.
+        text: root.context.locale.toString(clock.date, root.context.text("dddd, MMMM d", { context: "date pattern" }))
     }
 }

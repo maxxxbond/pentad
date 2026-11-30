@@ -8,10 +8,10 @@ Column {
     required property var services
     readonly property var session: services.session
     readonly property string action: session.state.action
-    readonly property string actionLabel: action === "logout" ? services.text("Вийти із сесії", "Log out")
-        : action === "reboot" ? services.text("Перезапустити ПК", "Restart PC")
-        : action === "poweroff" ? services.text("Вимкнути ПК", "Power off PC")
-        : services.text("Заблокувати", "Lock")
+    readonly property string actionLabel: action === "logout" ? services.text("Log out")
+        : action === "reboot" ? services.text("Restart PC")
+        : action === "poweroff" ? services.text("Power off PC")
+        : services.text("Lock")
     spacing: 12
 
     PentadText {
@@ -30,10 +30,10 @@ Column {
     }
 
     function errorText(reason) {
-        if (reason === "read-only") return services.text("Дії сесії вимкнені в цьому режимі.", "Session actions are disabled in this mode.");
+        if (reason === "read-only") return services.text("Session actions are disabled in this mode.");
         if (reason === "unavailable" || reason === "session-unavailable")
-            return services.text("Ця дія зараз недоступна.", "This action is currently unavailable.");
-        if (reason === "timeout") return services.text("Система не відповіла. Спробуйте ще раз.", "The system did not respond. Try again.");
-        return services.text("Не вдалося виконати дію. Спробуйте ще раз.", "Could not perform the action. Try again.");
+            return services.text("This action is currently unavailable.");
+        if (reason === "timeout") return services.text("The system did not respond. Try again.");
+        return services.text("Could not perform the action. Try again.");
     }
 }

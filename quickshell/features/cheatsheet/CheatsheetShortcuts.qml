@@ -40,8 +40,8 @@ Item {
     objectName: 'cheatsheet-shortcuts'
     implicitHeight: grid.y + grid.height
 
-    function tr(uk, en) {
-        return root.services.text(uk, en);
+    function tr(source, args) {
+        return root.services.text(source, args);
     }
     function logoKey(key) {
         return key === 'Super' && root.superIcon !== '';
@@ -80,7 +80,7 @@ Item {
         id: heading
         objectName: 'cheatsheet-shortcuts-title'
         width: root.width
-        text: root.tr('Ключові', 'Key shortcuts')
+        text: root.tr('Key shortcuts')
         role: 'section'
         font.weight: Font.DemiBold
         wrapMode: Text.NoWrap

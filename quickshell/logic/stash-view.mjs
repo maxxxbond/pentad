@@ -1,8 +1,9 @@
 import { shelfLocalUri } from './shelf.mjs';
+import { decimal, formatDate, orEnglish, weekdayNames } from './i18n.mjs';
 
 // View model for the Stash window and the quick tab. Qt-free, and without Intl or
-// toLocaleDateString: the QML JavaScript engine has no reliable locale support, so the
-// month and weekday names live in the tables below.
+// toLocaleDateString: the QML JavaScript engine has no reliable locale support. Text is
+// English and goes through `tr` (services.i18n, or English when it is missing).
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic', 'bmp', 'svg', 'tif', 'tiff'];
 const TONE_EXTENSIONS = {
@@ -12,27 +13,9 @@ const TONE_EXTENSIONS = {
     media: IMAGE_EXTENSIONS.concat(['mp3', 'flac', 'wav', 'ogg', 'opus', 'm4a', 'aac', 'mp4', 'mkv', 'webm', 'mov', 'avi']),
 };
 
-const MONTHS = {
-    uk: ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'],
-    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-};
-const MONTHS_SHORT = {
-    uk: ['січ', 'лют', 'бер', 'квіт', 'трав', 'черв', 'лип', 'серп', 'вер', 'жовт', 'лист', 'груд'],
-    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-};
-// Indexed by Date.getDay(): Sunday first.
-const WEEKDAYS = {
-    uk: ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота'],
-    en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-};
-const SIZE_UNITS = {
-    uk: ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'],
-    en: ['B', 'KB', 'MB', 'GB', 'TB'],
-};
+const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 const SECTION_ID = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function lang(language) { return language === 'uk' ? 'uk' : 'en'; }
 
 function pad2(value) { return (value < 10 ? '0' : '') + value; }
 
@@ -135,7 +118,7 @@ export function buildSections(entries, metadata, options) {
     const settings = options || {};
     const now = settings.now || new Date();
     const filter = settings.filter || 'all';
-    const language = lang(settings.language);
+    const tr = settings.tr;
     const pinned = [];
     const days = {};
     const dayOrder = [];
@@ -153,64 +136,55 @@ export function buildSections(entries, metadata, options) {
     }
     const sections = [];
     if (pinned.length)
-        sections.push({ id: 'pinned', title: dayTitle('pinned', now, language), photos: [], rows: newestFirst(pinned) });
+        sections.push({ id: 'pinned', title: dayTitle('pinned', now, tr), photos: [], rows: newestFirst(pinned) });
     // Ids are today, yesterday and zero-padded dates, so the dates sort as strings; newest first.
     const rank = id => id === 'today' ? 'z2' : id === 'yesterday' ? 'z1' : id;
     for (const id of dayOrder.sort((a, b) => (rank(a) < rank(b) ? 1 : -1))) {
         const sorted = newestFirst(days[id]);
         sections.push({
             id,
-            title: dayTitle(id, now, language),
+            title: dayTitle(id, now, tr),
             photos: sorted.filter(entry => entryType(entry, infoFor(entry, metadata)) === 'photo'),
             rows: sorted.filter(entry => entryType(entry, infoFor(entry, metadata)) !== 'photo'),
         });
     }
     if (earlier.length)
-        sections.push({ id: 'earlier', title: dayTitle('earlier', now, language), photos: [], rows: newestFirst(earlier) });
+        sections.push({ id: 'earlier', title: dayTitle('earlier', now, tr), photos: [], rows: newestFirst(earlier) });
     return sections;
 }
 
-export function dayTitle(sectionId, now, language) {
-    const code = lang(language);
-    const uk = code === 'uk';
-    if (sectionId === 'pinned') return uk ? 'Закріплене' : 'Pinned';
-    if (sectionId === 'today') return uk ? 'Сьогодні' : 'Today';
-    if (sectionId === 'yesterday') return uk ? 'Вчора' : 'Yesterday';
-    if (sectionId === 'earlier') return uk ? 'Раніше' : 'Earlier';
+export function dayTitle(sectionId, now, tr) {
+    const t = orEnglish(tr);
+    if (sectionId === 'pinned') return t.text('Pinned');
+    if (sectionId === 'today') return t.text('Today');
+    if (sectionId === 'yesterday') return t.text('Yesterday');
+    if (sectionId === 'earlier') return t.text('Earlier');
     const match = SECTION_ID.exec(sectionId || '');
     if (!match) return '';
     const today = now || new Date();
     const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
     const days = dayNumber(today) - dayNumber(date);
-    if (days === 0) return dayTitle('today', today, code);
-    if (days === 1) return dayTitle('yesterday', today, code);
-    if (days >= 2 && days <= 6) return WEEKDAYS[code][date.getDay()];
-    const month = MONTHS[code][date.getMonth()];
-    const sameYear = date.getFullYear() === today.getFullYear();
-    if (uk) return date.getDate() + ' ' + month + (sameYear ? '' : ' ' + date.getFullYear());
-    return month + ' ' + date.getDate() + (sameYear ? '' : ', ' + date.getFullYear());
+    if (days === 0) return dayTitle('today', today, t);
+    if (days === 1) return dayTitle('yesterday', today, t);
+    if (days >= 2 && days <= 6) return t.text(weekdayNames[date.getDay()]);
+    return formatDate(t, date, date.getFullYear() !== today.getFullYear(), false);
 }
 
 // A day section shows the clock. 'pinned' and 'recent' (the quick tab's flat list) mix days,
 // so they show the clock only for today and the date otherwise.
-export function rowTime(entry, sectionId, language, now) {
+export function rowTime(entry, sectionId, tr, now) {
     const date = entryDate(entry);
     if (!date) return '';
     const clock = pad2(date.getHours()) + ':' + pad2(date.getMinutes());
     if (sectionId !== 'pinned' && sectionId !== 'recent') return clock;
     const today = now || new Date();
     if (dayNumber(date) === dayNumber(today)) return clock;
-    const code = lang(language);
-    const month = MONTHS_SHORT[code][date.getMonth()];
-    const year = date.getFullYear() === today.getFullYear() ? '' : date.getFullYear();
-    if (code === 'uk') return date.getDate() + ' ' + month + (year ? ' ' + year : '');
-    return month + ' ' + date.getDate() + (year ? ', ' + year : '');
+    return formatDate(tr, date, date.getFullYear() !== today.getFullYear(), true);
 }
 
-export function formatSize(bytes, language) {
+export function formatSize(bytes, tr) {
     if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return '';
-    const code = lang(language);
-    const units = SIZE_UNITS[code];
+    const units = SIZE_UNITS;
     let value = bytes;
     let unit = 0;
     while (unit < units.length - 1 && Math.round(value) >= 1024) { value /= 1024; unit += 1; }
@@ -220,42 +194,33 @@ export function formatSize(bytes, language) {
         text = (Math.round(value * 10) / 10).toFixed(1);
         if (Number(text) >= 10) text = '10';
     } else text = String(Math.round(value));
-    return (code === 'uk' ? text.replace('.', ',') : text) + ' ' + units[unit];
+    return decimal(tr, text) + ' ' + orEnglish(tr).text(units[unit]);
 }
 
 function noteLines(text) {
     return typeof text === 'string' ? text.replace(/\s+$/, '').split(/\r?\n/).length : 1;
 }
 
-function linesWord(count, language) {
-    if (language !== 'uk') return count + (count === 1 ? ' line' : ' lines');
-    const hundreds = count % 100;
-    const last = count % 10;
-    const word = hundreds >= 11 && hundreds <= 14 ? 'рядків' : last === 1 ? 'рядок' : last >= 2 && last <= 4 ? 'рядки' : 'рядків';
-    return count + ' ' + word;
-}
-
 export function entrySubtitle(entry, info, options) {
     const settings = options || {};
-    const code = lang(settings.language);
-    const uk = code === 'uk';
+    const t = orEnglish(settings.tr);
     const type = entryType(entry, info);
     if (type === 'text') {
         const lines = noteLines(entry.text);
-        const note = uk ? 'Нотатка' : 'Note';
-        return lines > 1 ? note + ' · ' + linesWord(lines, code) : note;
+        const note = t.text('Note');
+        return lines > 1 ? note + ' · ' + t.plural(lines, '{count} line', '{count} lines') : note;
     }
     if (type === 'link') return urlHost(entry.uri);
-    if (entry.kind === 'image' && !entry.localUri) return uk ? 'Веб-фото · не завантажено' : 'Web photo · not downloaded';
-    if (info && info.available === false) return uk ? 'Оригінал не знайдено' : 'Original not found';
-    const size = formatSize(info ? info.size : undefined, code);
+    if (entry.kind === 'image' && !entry.localUri) return t.text('Web photo · not downloaded');
+    if (info && info.available === false) return t.text('Original not found');
+    const size = formatSize(info ? info.size : undefined, t);
     const segments = [];
     if (type === 'photo') {
-        segments.push(uk ? 'Фото' : 'Photo');
+        segments.push(t.text('Photo'));
         if (size) segments.push(size);
     } else {
         const path = localPath(shelfLocalUri(entry));
-        const kind = info && info.folder ? (uk ? 'Тека' : 'Folder') : pathExtension(path).toUpperCase();
+        const kind = info && info.folder ? t.text('Folder') : pathExtension(path).toUpperCase();
         if (kind) segments.push(kind);
         if (size && !(info && info.folder)) segments.push(size);
         if (path) segments.push(withHome(parentDirectory(path), settings.home));
@@ -279,31 +244,31 @@ export function typeBadge(entry, info) {
 }
 
 const FAILURE_TEXT = {
-    'too-large': { uk: 'Сховок переповнений. Приберіть щось, щоб додати нове.', en: 'Stash is full. Remove something to add more.' },
-    'item-too-large': { uk: 'Це завелике для Сховку.', en: 'This is too large for the Stash.' },
-    limit: { uk: 'Досягнуто 300 записів. Закріпіть важливе або приберіть зайве.', en: '300 items reached. Pin what matters or remove some.' },
-    'pin-limit': { uk: 'Можна закріпити до 50 записів.', en: 'You can pin up to 50 items.' },
+    'too-large': 'Stash is full. Remove something to add more.',
+    'item-too-large': 'This is too large for the Stash.',
+    limit: '300 items reached. Pin what matters or remove some.',
+    'pin-limit': 'You can pin up to 50 items.',
 };
 const CLIPBOARD_FAILURE_TEXT = {
-    empty: { uk: 'Буфер обміну порожній.', en: 'The clipboard is empty.' },
-    'clipboard-unavailable': { uk: 'Немає доступу до буфера обміну. Встановіть wl-clipboard.', en: "Can't reach the clipboard. Install wl-clipboard." },
-    'helper-failed': { uk: 'Не вдалося виконати дію з буфером обміну.', en: 'The clipboard action failed.' },
+    empty: 'The clipboard is empty.',
+    'clipboard-unavailable': "Can't reach the clipboard. Install wl-clipboard.",
+    'helper-failed': 'The clipboard action failed.',
 };
 // Refusals that are not failures to show: the Stash is read-only, or the command never ran.
 const SILENT_REASONS = ['', 'preview', 'read-only'];
 
 // The message for a Stash command refused by a store or item limit; '' for any other reason.
-export function stashFailureText(reason, language) {
+export function stashFailureText(reason, tr) {
     const text = Object.prototype.hasOwnProperty.call(FAILURE_TEXT, reason) ? FAILURE_TEXT[reason] : null;
-    return text ? text[lang(language)] : '';
+    return text ? orEnglish(tr).text(text) : '';
 }
 
 // The message for a failed paste or copy: the limits keep their own text, an empty or unreachable
 // clipboard says so, and every other failure of the clipboard helper reads the same.
-export function clipboardFailureText(reason, language) {
+export function clipboardFailureText(reason, tr) {
     if (SILENT_REASONS.includes(typeof reason === 'string' ? reason : '')) return '';
-    const limit = stashFailureText(reason, language);
+    const limit = stashFailureText(reason, tr);
     if (limit) return limit;
     const text = Object.prototype.hasOwnProperty.call(CLIPBOARD_FAILURE_TEXT, reason) ? CLIPBOARD_FAILURE_TEXT[reason] : CLIPBOARD_FAILURE_TEXT['helper-failed'];
-    return text[lang(language)];
+    return orEnglish(tr).text(text);
 }

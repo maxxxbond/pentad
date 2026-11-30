@@ -21,7 +21,7 @@ test('steps are Widget, Placement, Settings, Review with existing icons', () => 
   assert.deepEqual(steps.map((step) => step.id), ['widget', 'placement', 'settings', 'review']);
   const root = fileURLToPath(new URL('../../quickshell/assets/icons/', import.meta.url));
   for (const step of steps) {
-    assert.ok(step.labelUk && step.labelEn);
+    assert.ok(typeof step.label === 'string' && step.label.length > 0);
     assert.ok(existsSync(root + step.icon), step.icon);
     assert.equal(typeof step.validate, 'function');
   }

@@ -7,6 +7,7 @@ import qs.components
 import qs.services
 import qs.plugins
 import "../logic/models.mjs" as Models
+import "../logic/i18n.mjs" as I18nLogic
 
 // The chat on the model registry: the setup card and its one-click local Ollama setup, the
 // disclosure line, streaming through services.capabilities, a placement's own endpoint as an
@@ -17,7 +18,7 @@ ShellRoot {
     id: root
     readonly property string capture: Quickshell.env('PENTAD_ARTIFACT_PATH')
     readonly property string appearance: Quickshell.env('PENTAD_GALLERY_APPEARANCE') === 'light' ? 'light' : 'dark'
-    property string language: 'uk'
+    property bool translated: false
     property var checks: []
     property int step: 0
     property int ticks: 0
@@ -182,13 +183,13 @@ ShellRoot {
                 });
             else if (op === 'llm.chat') {
                 callbacks.onPartial({
-                    text: 'Привіт'
+                    text: 'Hello'
                 });
                 callbacks.onPartial({
-                    text: ' зі світу'
+                    text: ' from the world'
                 });
                 done({
-                    text: 'Привіт зі світу',
+                    text: 'Hello from the world',
                     finishReason: 'stop'
                 });
             } else if (op === 'text.translate')
@@ -276,8 +277,8 @@ ShellRoot {
         safeMode: false
         capabilities: root.capabilityService
         config: root.fakeConfig
-        localize: function (uk, en) {
-            return root.language === 'uk' ? uk : en;
+        localize: function (source, args) {
+            return root.fakeServices.text(source, args);
         }
     }
     property QtObject fakeServices: QtObject {
@@ -288,8 +289,11 @@ ShellRoot {
         readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
         readonly property var capabilities: root.capabilityService
         readonly property var chat: root.chatService
-        function text(uk, en) {
-            return root.language === 'uk' ? uk : en;
+        function text(source, args) {
+            return root.translated ? '[' + I18nLogic.format(source, args) + ']' : I18nLogic.english.text(source, args);
+        }
+        function plural(count, one, other, args) {
+            return root.translated ? '[' + I18nLogic.english.plural(count, one, other, args) + ']' : I18nLogic.english.plural(count, one, other, args);
         }
     }
     property Plugins registry: Plugins {
@@ -402,9 +406,9 @@ ShellRoot {
             const setup = findNamed(main, 'chat-setup');
             check('setup-card-when-no-chat-role', main.needsModel && !!setup && setup.visible, main.availability);
             check('composer-hidden-while-setup', !findNamed(main, 'chat-composer').visible);
-            check('registry-disclosure-before-setup', label('chat-main', 'chat-disclosure') === 'Моделі', label('chat-main', 'chat-disclosure'));
-            check('custom-local-disclosure', label('chat-custom', 'chat-disclosure') === 'Локально · llama3.2:3b', label('chat-custom', 'chat-disclosure'));
-            check('custom-cloud-disclosure', label('chat-remote', 'chat-disclosure') === 'Хмара · api.openai.com · gpt-4o', label('chat-remote', 'chat-disclosure'));
+            check('registry-disclosure-before-setup', label('chat-main', 'chat-disclosure') === 'Models', label('chat-main', 'chat-disclosure'));
+            check('custom-local-disclosure', label('chat-custom', 'chat-disclosure') === 'Local · llama3.2:3b', label('chat-custom', 'chat-disclosure'));
+            check('custom-cloud-disclosure', label('chat-remote', 'chat-disclosure') === 'Cloud · api.openai.com · gpt-4o', label('chat-remote', 'chat-disclosure'));
             check('move-offered-only-for-custom', !findNamed(main, 'chat-move-to-models').visible && findNamed(view('chat-remote'), 'chat-move-to-models').visible);
             check('nothing-starts-at-rest', fakeWorker.requests.length === 0, fakeWorker.requests);
             snapshot(findNamed(hostColumn, 'card-chat-main'), 'setup-card');
@@ -428,14 +432,14 @@ ShellRoot {
             if (ticks < 2)
                 return false;
             const main = view('chat-main');
-            check('broken-models-replaces-quick-setup', main.needsModel && !findNamed(main, 'chat-setup').visible && label('chat-main', 'chat-status') === 'Файл моделей містить помилку — виправте models.json.', label('chat-main', 'chat-status'));
+            check('broken-models-replaces-quick-setup', main.needsModel && !findNamed(main, 'chat-setup').visible && label('chat-main', 'chat-status') === 'The models file has an error — fix models.json.', label('chat-main', 'chat-status'));
             main.connectLocal();
             findNamed(view('chat-remote'), 'chat-move-to-models').clicked();
             return next();
         }, function () {
             return wait(view('chat-main').actionMessage !== '' && view('chat-remote').actionMessage !== '' && !view('chat-main').setupBusy && !view('chat-remote').setupBusy, 'broken-models-refuses-writes', () => JSON.stringify([view('chat-main').actionMessage, view('chat-remote').actionMessage]));
         }, function () {
-            const broken = 'Файл моделей містить помилку — виправте models.json.';
+            const broken = 'The models file has an error — fix models.json.';
             check('broken-models-refuses-writes', fakeConfig.saved.length === 0 && view('chat-main').actionMessage === broken && view('chat-remote').actionMessage === broken && settingsOf('chat-remote').modelSource !== 'registry', [fakeConfig.saved, view('chat-main').actionMessage, view('chat-remote').actionMessage]);
             // The same guard for the layout write: nothing is imported when the placement cannot follow.
             fakeConfig.documentStates = {
@@ -452,7 +456,7 @@ ShellRoot {
         }, function () {
             return wait(view('chat-remote').actionMessage.indexOf('layout.json') >= 0 && !view('chat-remote').setupBusy, 'broken-layout-refuses-the-move', () => view('chat-remote').actionMessage);
         }, function () {
-            check('broken-layout-refuses-the-move', fakeConfig.saved.length === 0 && fakeConfig.documents.models.providers.length === 0 && requestsFor('llm.models').length === 0 && view('chat-remote').actionMessage === 'Файл розкладки містить помилку — виправте layout.json.' && settingsOf('chat-remote').modelSource !== 'registry', [fakeConfig.saved, view('chat-remote').actionMessage]);
+            check('broken-layout-refuses-the-move', fakeConfig.saved.length === 0 && fakeConfig.documents.models.providers.length === 0 && requestsFor('llm.models').length === 0 && view('chat-remote').actionMessage === 'The layout file has an error — fix layout.json.' && settingsOf('chat-remote').modelSource !== 'registry', [fakeConfig.saved, view('chat-remote').actionMessage]);
             fakeConfig.documentStates = {
                 layout: {
                     kind: 'ready'
@@ -476,7 +480,7 @@ ShellRoot {
             check('move-to-models-imports-endpoint', models.providers.length === 1 && models.providers[0].id === 'openai' && models.providers[0].credentialEnv === 'OPENAI_API_KEY' && models.roles.chat === '', models);
             check('move-saves-models-then-layout', JSON.stringify(fakeConfig.saved) === JSON.stringify(['models', 'layout']), fakeConfig.saved);
             check('moved-placement-keeps-its-endpoint-keys', moved.baseUrl === 'https://api.openai.com/v1' && moved.apiKeyEnv === 'OPENAI_API_KEY' && moved.model === 'gpt-4o', moved);
-            return wait(label('chat-remote', 'chat-disclosure') === 'Хмара · api.openai.com · gpt-4o' && view('chat-remote').registrySource, 'moved-placement-discloses-registry-route', () => label('chat-remote', 'chat-disclosure'));
+            return wait(label('chat-remote', 'chat-disclosure') === 'Cloud · api.openai.com · gpt-4o' && view('chat-remote').registrySource, 'moved-placement-discloses-registry-route', () => label('chat-remote', 'chat-disclosure'));
         }, function () {
             check('remote-role-never-warms', requestsFor('llm.warm').length === 0, fakeWorker.requests);
             fakeWorker.ollamaUp = false;
@@ -509,7 +513,7 @@ ShellRoot {
             check('quick-setup-adds-local-ollama', !!local && local.kind === 'ollama' && local.baseUrl === 'http://127.0.0.1:11434', models.providers);
             check('quick-setup-retries-once-on-conflict', fakeConfig.conflicts === 1 && fakeConfig.reloads === 1, [fakeConfig.conflicts, fakeConfig.reloads]);
             check('quick-setup-lists-local-ollama-only', requestsFor('llm.models').every(item => item.payload.provider.baseUrl === 'http://127.0.0.1:11434' && item.payload.provider.kind === 'ollama' && item.payload.provider.credential === ''), requestsFor('llm.models'));
-            return wait(!view('chat-main').needsModel && label('chat-main', 'chat-disclosure') === 'Локально · qwen3.5:9b', 'local-disclosure-after-setup', () => label('chat-main', 'chat-disclosure'));
+            return wait(!view('chat-main').needsModel && label('chat-main', 'chat-disclosure') === 'Local · qwen3.5:9b', 'local-disclosure-after-setup', () => label('chat-main', 'chat-disclosure'));
         }, function () {
             if (ticks < 4)
                 return false;
@@ -524,10 +528,10 @@ ShellRoot {
             const warms = requestsFor('llm.warm');
             check('warm-once-per-presentation', warms.length === 1 && warms[0].payload.model === 'qwen3.5:9b' && warms[0].payload.provider.kind === 'ollama', warms);
             const composer = findNamed(view('chat-main'), 'chat-composer');
-            composer.text = 'П';
-            composer.text = 'Пр';
+            composer.text = 'H';
+            composer.text = 'He';
             composer.text = '';
-            view('chat-main').session.send('Привіт');
+            view('chat-main').session.send('Hello');
             return next();
         }, function () {
             const main = view('chat-main');
@@ -537,11 +541,11 @@ ShellRoot {
             const calls = requestsFor('llm.chat');
             const payload = calls.length ? calls[0].payload : {};
             check('typing-does-not-warm', requestsFor('llm.warm').length === 1, requestsFor('llm.warm').length);
-            check('registry-chat-streams-partials', main.chatState.messages[1].content === 'Привіт зі світу' && main.chatState.messages[1].status === 'complete', main.chatState);
+            check('registry-chat-streams-partials', main.chatState.messages[1].content === 'Hello from the world' && main.chatState.messages[1].status === 'complete', main.chatState);
             check('registry-chat-routes-to-role', calls.length === 1 && payload.model === 'qwen3.5:9b' && payload.provider.baseUrl === 'http://127.0.0.1:11434' && payload.think === false && JSON.stringify(payload.messages) === JSON.stringify([
                 {
                     role: 'user',
-                    content: 'Привіт'
+                    content: 'Hello'
                 }
             ]), payload);
             snapshot(findNamed(hostColumn, 'card-chat-main'), 'chat-local');
@@ -580,7 +584,7 @@ ShellRoot {
         }, function () {
             check('warm-again-on-next-presentation', requestsFor('llm.warm').length === 2);
             const translate = view('translate-main');
-            findNamed(translate, 'translate-tool-source').text = 'Привіт';
+            findNamed(translate, 'translate-tool-source').text = 'Hello';
             translate.translate();
             return next();
         }, function () {
@@ -588,7 +592,7 @@ ShellRoot {
             return wait(translate.result === 'Hello' && translate.jobId === '', 'translate-through-capability', () => JSON.stringify([translate.result, translate.message]));
         }, function () {
             const calls = requestsFor('text.translate');
-            check('translate-through-capability', calls.length === 1 && calls[0].payload.text === 'Привіт' && calls[0].payload.target === 'uk', calls);
+            check('translate-through-capability', calls.length === 1 && calls[0].payload.text === 'Hello' && calls[0].payload.target === 'en', calls);
             capabilityService.safeMode = true;
             view('translate-main').translate();
             return next();
@@ -597,19 +601,19 @@ ShellRoot {
             return wait(translate.message !== '' && translate.jobId === '', 'translate-safe-mode-message', () => translate.message);
         }, function () {
             const translate = view('translate-main');
-            check('translate-safe-mode-message', translate.message === 'У безпечному режимі переклад вимкнено: він надсилає текст у мережу.' && requestsFor('text.translate').length === 1, translate.message);
+            check('translate-safe-mode-message', translate.message === 'Translation is off in safe mode: it sends the text over the network.' && requestsFor('text.translate').length === 1, translate.message);
             check('chat-warm-denied-in-safe-mode', capabilityService.warm('llm.chat', 'chat-main', {
                 role: 'chat'
             }).reason === 'safe-mode');
             snapshot(findNamed(hostColumn, 'card-translate-main'), 'translate-safe-mode');
             capabilityService.safeMode = false;
-            language = 'en';
+            translated = true;
             return next();
         }, function () {
             if (ticks < 2)
                 return false;
-            check('english-disclosure', label('chat-main', 'chat-disclosure') === 'Local · qwen3.5:9b' && label('chat-remote', 'chat-disclosure') === 'Cloud · api.openai.com · gpt-4o', [label('chat-main', 'chat-disclosure'), label('chat-remote', 'chat-disclosure')]);
-            language = 'uk';
+            check('translated-disclosure', label('chat-main', 'chat-disclosure').indexOf('[Local]') === 0 && label('chat-remote', 'chat-disclosure').indexOf('[Cloud]') === 0, [label('chat-main', 'chat-disclosure'), label('chat-remote', 'chat-disclosure')]);
+            translated = false;
             return next();
         }, function () {
             if (ticks < 2)

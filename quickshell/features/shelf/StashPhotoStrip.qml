@@ -112,8 +112,8 @@ Item {
             height: root.tileHeight
             focusPolicy: Qt.TabFocus
             text: root.expanded ? '' : '+' + (root.photos.length - root.shownCount)
-            Accessible.name: root.expanded ? root.services.text('Згорнути фото', 'Collapse photos')
-                : root.services.text('Показати всі фото', 'Show all photos')
+            Accessible.name: root.expanded ? root.services.text('Collapse photos')
+                : root.services.text('Show all photos')
             onClicked: root.expandRequested()
             background: ContinuousSurface {
                 extent: Metrics.radiusPopover - 6

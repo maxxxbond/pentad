@@ -136,7 +136,7 @@ Item {
                 spacing: 8
                 PentadText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.services.text("Сповіщення", "Notifications")
+                    text: root.services.text("Notifications")
                     role: "section"
                     font.weight: Font.DemiBold
                     wrapMode: Text.NoWrap
@@ -162,7 +162,7 @@ Item {
                         role: "caption"
                         font.weight: Font.DemiBold
                         color: Theme.tokens.text
-                        Accessible.name: root.services.text("Непрочитані: ", "Unread: ") + text
+                        Accessible.name: root.services.text("Unread: ") + text
                     }
                 }
             }
@@ -171,7 +171,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.notificationState.history.length > 0
-                text: root.services.text("Очистити все", "Clear all")
+                text: root.services.text("Clear all")
                 controlHeight: 26
                 leftPadding: 10
                 rightPadding: 10
@@ -211,8 +211,8 @@ Item {
             width: parent.width
             visible: root.notificationState.status !== "available"
             text: root.notificationState.status === "another-server"
-                ? root.services.text("Працює інша служба сповіщень · показано збережену історію", "Another notification service is active · showing saved history")
-                : root.services.text("Служба сповіщень недоступна · показано збережену історію", "Notification service unavailable · showing saved history")
+                ? root.services.text("Another notification service is active · showing saved history")
+                : root.services.text("Notification service unavailable · showing saved history")
             color: Theme.tokens.textMuted
             role: "caption"
             wrapMode: Text.Wrap
@@ -284,8 +284,8 @@ Item {
                             rightPadding: 8
                             text: group.modelData.app
                             accessibleName: group.modelData.app + " · " + group.modelData.records.length
-                                + root.services.text(" сповіщень", " notifications")
-                                + (group.expanded ? root.services.text(", згорнути", ", collapse") : root.services.text(", розгорнути", ", expand"))
+                                + root.services.text(" notifications")
+                                + (group.expanded ? root.services.text(", collapse") : root.services.text(", expand"))
                             contentItem: Row {
                                 spacing: 6
                                 Text {
@@ -341,7 +341,7 @@ Item {
                             controlHeight: 26
                             iconSource: Qt.resolvedUrl("../../assets/icons/material/notifications/close-symbolic.svg")
                             iconSize: Metrics.panelIcon
-                            accessibleName: root.services.text("Очистити сповіщення: ", "Clear ") + group.modelData.app
+                            accessibleName: root.services.text("Clear ") + group.modelData.app
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
                                 color: clearGroup.down || clearGroup.hovered ? Qt.alpha(Theme.tokens.text, 0.10) : "transparent"
@@ -385,8 +385,8 @@ Item {
                 PentadText {
                     width: parent.width
                     text: root.notificationState.status === "available"
-                        ? root.services.text("Немає сповіщень", "No notifications")
-                        : root.services.text("Немає збережених сповіщень", "No saved notifications")
+                        ? root.services.text("No notifications")
+                        : root.services.text("No saved notifications")
                     role: "caption"
                     color: Theme.tokens.textMuted
                     horizontalAlignment: Text.AlignHCenter

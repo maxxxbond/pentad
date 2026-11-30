@@ -37,7 +37,7 @@ function harness({ available = true, preview = false, safeMode = false } = {}) {
 
   const state = {
     Rules, tailscaleRequest: '', tailscaleError: '',
-    services: { desktop: service, text: (uk, en) => en, popups: { close: () => events.push('close-menu') } },
+    services: { desktop: service, text: source => source, popups: { close: () => events.push('close-menu') } },
   };
   state.root = state;
   const g = vm.createContext(state);

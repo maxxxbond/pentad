@@ -278,7 +278,7 @@ ShellRoot {
                 const expanded = Object.assign({}, root.registry.catalog);
                 for (let i = 0; i < 300; i++) {
                     const manifest = Object.assign({}, root.registry.catalog['pentad.json'].manifest, { id: 'fixture.tool-' + i,
-                        name: 'Інструмент ' + String(i).padStart(3, '0') + ' — перевірка довгих українських назв' });
+                        name: 'Tool ' + String(i).padStart(3, '0') + ' — a check of long tool names' });
                     expanded[manifest.id] = { manifest: manifest, builtin: true };
                 }
                 root.registry.catalog = expanded;

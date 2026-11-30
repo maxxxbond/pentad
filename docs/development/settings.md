@@ -56,17 +56,17 @@ IPC: the `settings` command in `quickshell/shell/IpcBridge.qml` with the payload
 ## Catalog contract
 
 ```
-Page   = { id, group: 'personalization'|'devices'|'shell'|'behavior'|'system', icon, labelUk, labelEn, keywords: string[], tabs?: Tab[], sections: Section[] }
-Tab    = { id, labelUk, labelEn }
-Section= { id, tab?: string, collapsible?: boolean, untitled?: boolean, labelUk, labelEn, helpUk?, helpEn?, items: Item[] }
+Page   = { id, group: 'personalization'|'devices'|'shell'|'behavior'|'system', icon, label, keywords: string[], tabs?: Tab[], sections: Section[] }
+Tab    = { id, label }
+Section= { id, tab?: string, collapsible?: boolean, untitled?: boolean, label, help?, items: Item[] }
 Item   = { key: string,            // unique within the page; also the manifest field key
            kind: 'text'|'integer'|'number'|'boolean'|'select'|'color',   // data type, as in plugin-manifest.mjs
            control: 'toggle'|'segmented'|'dropdown'|'slider'|'stepper'|'text'|'font'|'color'|'options'|'cards'|'shortcut'|'list'|'chips'|'catalog'|'panel'|'button'|'link'|'value'
                   |'modelsHero'|'modelProviders'|'modelRoles'|'installedModels'|'modelGrants'|'modelWorker',
            document: 'theme'|'layout'|'interface'|'spotlight'|'notifications'|'session'|'wallpaper'|'models',
            path: string,           // a dotted path inside the document
-           labelUk, labelEn, helpUk?, helpEn?, keywords?: string[],   // no icon: a row starts with its label
-           options?: {value, labelUk, labelEn}[], min?, max?, step?, default?,
+           label, help?, keywords?: string[],   // English; no icon: a row starts with its label
+           options?: {value, label}[], min?, max?, step?, default?,
            unit?: string,          // slider/stepper only: the unit next to the numeric field
            prefix?: string,        // text only: a prefix before the field
            art?: string,           // cards: the preview key (also allowed in options[i].art)
@@ -84,7 +84,7 @@ The newer controls:
 - `shortcut`: keycaps and a record button (`kind: 'text'`); a modifier is required, except for `F<n>` and `Print`; Esc cancels; `default` must be a valid shortcut.
 - `list`: a reorderable list with a per-item switch (`kind: 'select'`; drag or Alt+Up/Down); it is not projected in `manifestFor` (the value is an array), and items cannot be removed.
 - `font`: a choice of installed families (`kind: 'text'`): the button shows the current family in its own face, and the popup has a filter and a list of `Qt.fontFamilies()`, each row in its own font.
-- `chips`: multi-select with chips (`kind: 'select'`, `choices: {value, labelUk, labelEn}[]` required, `sentinel`/`sentinelUk`/`sentinelEn` set the "Auto" chip); the value is a sentinel string or a non-empty array of codes in selection order (`logic/settings-chips.mjs`: `toggleChoice`, `isSentinel`, `selectedChoices`); used for `spotlight.emoji.languages`.
+- `chips`: multi-select with chips (`kind: 'select'`, `choices: {value, label}[]` required, `sentinel` and `sentinelLabel` set the "Auto" chip); the value is a sentinel string or a non-empty array of codes in selection order (`logic/settings-chips.mjs`: `toggleChoice`, `isSentinel`, `selectedChoices`); used for `spotlight.emoji.languages`.
 - `panel`: a live device panel (`panel: 'wifi'|'bluetooth'|'bluetooth-devices'|'bluetooth-nearby'|'sound'|'mixer'|'power'|'brightness'|'datetime'|'default-apps'|'about'|'idle'|'network-overview'|'network-known-wifi'|'network-wired'|'network-tethering'|'network-hotspot'|'network-vpn'`, list in `panels` of `settings-schema.mjs`), drawn by `SettingsDevicePanel.qml` (system panels by `SettingsSystemPanel.qml`, `network-*` panels by `SettingsNetworkPanel.qml`). It has no `document`/`path`, is full-bleed with no caption, and is skipped by `manifestFor` and the default checks. Wi-Fi, sound and the mixer reuse `NetworkControls`, `AudioControls` and `ApplicationMixer`; power and brightness are rows on one card (`logic/settings-devices.mjs`). Panels are destroyed with the page, so the Wi-Fi scan and the mixer probes stop when it is left; brightness borrows the bar windows' adapters and never releases them. Bluetooth goes through `services.quickSettings` (`pairBluetoothDevice`, `forgetBluetoothDevice`, `setBluetoothDiscovering`); the nearby card scans only while it exists and only stops a scan it started. Pairing has no agent yet, so devices that ask for a PIN fail with a message.
 
 The Network page's `network-*` panels read and change NetworkManager through `services.networkSettings` (`services/NetworkSettings.qml`), which runs `tools/pentad_network.py` (JSON on stdin, `nmcli`/`mmcli` with argument arrays). Each panel acquires the service while it exists; while held, `nmcli monitor` triggers a re-read and a 15 s timer catches link speed and signal, so nothing runs with the page closed. Panels: status (the link that carries the internet, connectivity, active VPNs, addresses on demand), saved Wi-Fi with joining a hidden network, Ethernet devices, internet from a phone (USB tethering detected by the `rndis_host`/`cdc_ether`/`cdc_ncm`/`cdc_eem`/`ipheth` driver, Bluetooth PAN for paired phones, mobile broadband through ModemManager with an APN form), a Wi-Fi hotspot, and VPN (WireGuard and, with the plugin, OpenVPN profiles imported from a file chosen through the portal or dropped on the card; links NetworkManager only observes, such as Tailscale, are listed read-only). A row opens `SettingsNetworkDetails.qml` in place: live addresses, auto-connect, the saved Wi-Fi password on request, metered, IPv4/IPv6 method and manual addresses, DNS (automatic, Cloudflare, Google, Quad9, AdGuard or custom), MAC address mode, and hold-to-forget. Pure grouping, labels and form validation live in `logic/network-settings.mjs`. Secrets never reach a command line: the helper writes them to `nmcli connection edit` on stdin. Safe mode reads only; preview runs nothing.
@@ -93,16 +93,14 @@ The Network page's `network-*` panels read and change NetworkManager through `se
 - Row: `SettingsField` binds `modified` (the value differs from `default`) and `resetRequested()` (commits `default`) only if `SettingsRow` declares them.
 - The catalog does not yet contain `cards`/`shortcut`/`list` entries: there are no matching keys in `parseDocument`; the shortcut rows of the "Shortcuts" page remain a read-only view.
 
-Validation reuses `validateSettings` from `plugin-manifest.mjs`: `manifestFor(page)` projects the data items onto `settingsFields` (`label` = `labelEn`). Type checks are not duplicated.
+Validation reuses `validateSettings` from `plugin-manifest.mjs`: `manifestFor(page)` projects the data items onto `settingsFields` (the English `label`). Type checks are not duplicated.
 
 Copy rules (checked by `tests/quickshell/settings-copy.test.mjs`):
 
-- every Uk/En pair (groups, pages, tabs, sections, items, options) is non-empty;
-- Ukrainian differs from English, except for an explicit allow-list in the test (proper names: `Spotlight`, and `English` as a language name in its own spelling);
-- no name is longer than 32 characters in either language;
-- help texts (`helpUk`/`helpEn`) exist only as a pair.
+- every label (groups, pages, tabs, sections, items, options) is non-empty English;
+- no name is longer than 32 characters, in English or in any catalog's translation.
 
-Texts go through `services.text(uk, en)`; the `@pentad/i18n` catalogs (`packages/i18n/src/locales/{en,uk}.json`) are not used for this window, as for the rest of the Quickshell interface (decision: the JSON catalogs were not changed).
+The window shows labels, help and keywords through `services.text`, so they are translated by the catalogs in `quickshell/catalogs/`; a missing translation shows the English text. A catalog can add search words for a page or row under `keywords` (see [translations](translations.md)).
 
 ## The `models` document
 
@@ -113,8 +111,8 @@ The Models page (`id: 'models'`, group Behavior) is backed by `services/ModelSet
 ## How to add a page or an item
 
 1. Make sure the key exists in `parseDocument` in `logic/config.mjs` and in `defaults/*.json`. Keys are not invented.
-2. An item on an existing page: add an `Item` object to the `items` of the right section in `settings-catalog.mjs` (there is a `toggle(...)` helper for a switch). Set `labelUk` and `labelEn`; for `select`/`segmented`/`dropdown`, `options`; for `slider`, `min < max` and `step > 0`; `default` must match `defaults/*.json`.
-3. A new page: add a `Page` with a unique `id`, a `group` from the five groups, an `icon` (a path relative to `quickshell/assets/icons/`, and the file must exist) and `keywords` in both languages. A new group needs changes to `groups` (`settings-schema.mjs`) and `groupCaptions`.
+2. An item on an existing page: add an `Item` object to the `items` of the right section in `settings-catalog.mjs` (there is a `toggle(...)` helper for a switch). Set an English `label` (and `help` if it needs one); for `select`/`segmented`/`dropdown`, `options`; for `slider`, `min < max` and `step > 0`; `default` must match `defaults/*.json`.
+3. A new page: add a `Page` with a unique `id`, a `group` from the five groups, an `icon` (a path relative to `quickshell/assets/icons/`, and the file must exist) and English `keywords`. A new group needs changes to `groups` (`settings-schema.mjs`) and `groupCaptions`.
 4. A hidden item: `visibleWhen: { key, equals }` with a key from the same page.
 5. An action (`button`/`link`): set `action` and add a branch to `SettingsController.runAction`.
 6. Run `node --test tests/quickshell/settings-*.test.mjs`. The schema, search and copy tests will check the catalog; no QML change is needed.
@@ -192,7 +190,7 @@ The pure module is kept for future multi-step editors; no QML uses it at the mom
 
 | Function | Action |
 | --- | --- |
-| `createFlow(steps, draft)` | `{ steps, draft, index: 0, errors: [] }`; `step = { id, icon, labelUk, labelEn, isNew?, validate(draft): string[] }` |
+| `createFlow(steps, draft)` | `{ steps, draft, index: 0, errors: [] }`; `step = { id, icon, label, isNew?, validate(draft): string[] }` |
 | `setDraft(flow, patch)` | merges `patch` into the draft and clears `errors` |
 | `canContinue(flow)` | `true` if there are steps and the current step's `validate` returns an empty array |
 | `next(flow)` | with errors, stays on the step and returns `errors`; otherwise moves on; on the last step the state does not change |

@@ -169,7 +169,7 @@ ShellRoot {
             overlay.reviewAudio(root.audioState([{ key: "zoom", label: "Zoom", icon: "", muted: false }], false, 0.6));
             root.check("capture-wins-over-a-same-update-level-change",
                 overlay.shown && overlay.kind === "capture" && overlay.discreteText === "Zoom"
-                    && overlay.message === overlay.tr("Слухає мікрофон", "Listening to the microphone"),
+                    && overlay.message === overlay.tr("Listening to the microphone"),
                 JSON.stringify({ shown: overlay.shown, kind: overlay.kind, label: overlay.discreteText, message: overlay.message }));
             // Muting right after: the mute confirmation replaces the capture card.
             overlay.reviewAudio(root.audioState([{ key: "zoom", label: "Zoom", icon: "", muted: true }], true, 0.6));

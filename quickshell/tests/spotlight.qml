@@ -105,7 +105,7 @@ ShellRoot {
             const detected = Intent.detectIntent('= 2 + 3');
             const math = Providers.evaluateExpression('2 + 3 * 4');
             const emoji = Providers.searchEmojiRecords(':fire', { en: [['🔥', 'fire', ['hot'], 'fire']] }, { languages: ['en'] });
-            const emojiLanguages = Providers.resolveEmojiLanguages({ layouts: ['ua,de'] });
+            const emojiLanguages = Providers.resolveEmojiLanguages({ layouts: ['us,dk'] });
             const session = new Dispatch.LauncherSession();
             session.open();
             const queryToken = session.beginQuery();
@@ -131,7 +131,7 @@ ShellRoot {
                         { name: 'qml-spotlight-math-parser-is-bounded', passed: math.success && math.result === 14
                             && !Providers.evaluateExpression('globalThis.process.exit()').success },
                         { name: 'qml-spotlight-emoji-provider-uses-injected-records', passed: emoji.length === 1
-                            && emoji[0].preview.content === '🔥' && emojiLanguages.indexOf('uk') >= 0 },
+                            && emoji[0].preview.content === '🔥' && emojiLanguages.indexOf('da') >= 0 },
                         { name: 'qml-spotlight-selection-tokens-reject-stale-results', passed: !!actionToken
                             && session.pending && !staleAccepted && session.current(cancelledToken)
                             && !session.endAction(actionToken) && wrappedSelection && returnedSelection },

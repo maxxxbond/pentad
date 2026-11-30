@@ -41,9 +41,9 @@ FocusScope {
     // Height of the first line (title or source header), matched to the buttons beside it.
     readonly property int band: variant === "line" ? iconSize : bold ? Metrics.controlSmall - 4 : Metrics.controlSmall - 6
     readonly property int thumbSize: 40
-    readonly property string appName: record.app || services.text("Невідома програма", "Unknown app")
+    readonly property string appName: record.app || services.text("Unknown app")
     readonly property var message: hidden
-        ? ({ headline: record.title || appName, detail: services.text("Вміст приховано", "Content hidden") })
+        ? ({ headline: record.title || appName, detail: services.text("Content hidden") })
         : Policy.notificationText(record)
     readonly property string appIconSource: {
         const icon = String(record.icon || "");
@@ -64,8 +64,8 @@ FocusScope {
     readonly property bool hasBody: message.detail !== "" || hasImage
     readonly property bool hasActions: buttons.length > 0 || (canReply && !replyOpen)
     readonly property var timeLabels: ({
-        now: services.text("щойно", "now"), minutes: services.text("хв", "min"),
-        hours: services.text("год", "h"), yesterday: services.text("Вчора", "Yesterday"),
+        now: services.text("now"), minutes: services.text("min"),
+        hours: services.text("h"), yesterday: services.text("Yesterday"),
         clock: function(date) { return Qt.formatTime(date, "HH:mm"); },
         date: function(date) { return Qt.formatDate(date, "d MMM"); }
     })
@@ -74,7 +74,7 @@ FocusScope {
     readonly property var splitEntries: buttons.map(function(button, index) {
         return { key: button.key, label: button.label, primary: index === 0, reply: false };
     }).concat(canReply && !replyOpen
-        ? [{ key: "", label: services.text("Відповісти", "Reply"), primary: buttons.length === 0, reply: true }] : [])
+        ? [{ key: "", label: services.text("Reply"), primary: buttons.length === 0, reply: true }] : [])
     readonly property bool replyRequested: !popup && canReply && services.notifications.replyRequest === record.key
     signal expandedChangedByUser(bool expanded)
     signal activated()
@@ -416,7 +416,7 @@ FocusScope {
                     visible: root.record.repeat > 1
                     color: Qt.alpha(Theme.tokens.text, 0.08)
                     Accessible.role: Accessible.StaticText
-                    Accessible.name: root.services.text("Повторів: ", "Repeats: ") + root.record.repeat
+                    Accessible.name: root.services.text("Repeats: ") + root.record.repeat
                     PentadText {
                         id: repeatLabel
                         anchors.centerIn: parent
@@ -475,15 +475,15 @@ FocusScope {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: root.engaged && (root.expanded || headlineLabel.truncated || detailLabel.truncated)
                             chevron: root.expanded ? "up" : "down"
-                            accessibleName: root.expanded ? root.services.text("Згорнути", "Collapse")
-                                : root.services.text("Розгорнути", "Expand")
+                            accessibleName: root.expanded ? root.services.text("Collapse")
+                                : root.services.text("Expand")
                             onClicked: root.toggleExpanded()
                         }
                         HeaderButton {
                             id: clearButton
                             anchors.verticalCenter: parent.verticalCenter
                             iconSource: Qt.resolvedUrl("../../assets/icons/material/notifications/close-symbolic.svg")
-                            accessibleName: root.services.text("Відхилити сповіщення", "Dismiss notification")
+                            accessibleName: root.services.text("Dismiss notification")
                             onClicked: root.dismiss()
                         }
                     }
@@ -562,7 +562,7 @@ FocusScope {
                     primary: root.buttons.length === 0
                     quiet: root.bold
                     glyph: Qt.resolvedUrl("../../assets/icons/material/notifications/reply-symbolic.svg")
-                    text: root.services.text("Відповісти", "Reply")
+                    text: root.services.text("Reply")
                     onClicked: root.openReply()
                 }
             }
@@ -579,8 +579,8 @@ FocusScope {
                     anchors.rightMargin: 8
                     height: parent.height
                     placeholderText: root.record.reply && root.record.reply.placeholder
-                        ? root.record.reply.placeholder : root.services.text("Відповідь…", "Reply…")
-                    accessibleName: root.services.text("Відповідь", "Reply")
+                        ? root.record.reply.placeholder : root.services.text("Reply…")
+                    accessibleName: root.services.text("Reply", { context: "reply field" })
                     maximumLength: 4096
                     onAccepted: root.sendReply()
                     Keys.onEscapePressed: { root.replyOpen = false; root.forceActiveFocus(); }
@@ -594,7 +594,7 @@ FocusScope {
                     iconSize: Metrics.panelIcon
                     ink: Theme.tokens.accent
                     requestedEnabled: replyField.text.trim() !== ""
-                    accessibleName: root.services.text("Надіслати", "Send")
+                    accessibleName: root.services.text("Send")
                     background: Rectangle {
                         radius: Math.min(width, height) / 2
                             color: Qt.alpha(Theme.tokens.text, sendButton.enabled ? (sendButton.hovered ? 0.16 : 0.11) : 0.06)

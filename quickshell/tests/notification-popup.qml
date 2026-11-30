@@ -4,6 +4,7 @@ import QtTest
 import qs.services
 import qs.features.notifications
 import qs.theme
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -49,7 +50,8 @@ ShellRoot {
         readonly property var config: root.services.config
         readonly property var notifications: root.fakeNotifications
         readonly property var hyprland: root.fakeHyprland
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     function check(name, passed, detail) {
@@ -160,7 +162,8 @@ ShellRoot {
                         readonly property var config: root.services.config
                         readonly property var notifications: galleryColumn.styleNotifications
                         readonly property var hyprland: root.fakeHyprland
-                        function text(uk, en) { return uk; }
+                        function text(source, args) { return I18nLogic.english.text(source, args); }
+                        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
                     }
                     objectName: "gallery-" + modelData
                     width: 296

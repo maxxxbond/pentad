@@ -195,7 +195,7 @@ Item {
                         textFormat: Text.PlainText
                         color: Theme.tokens.warning
                         visible: !root.showNotice && root.context.capsLock
-                        text: root.context.text("Увімкнено Caps Lock", "Caps Lock is on")
+                        text: root.context.text("Caps Lock is on")
                     }
                 }
 
@@ -208,21 +208,21 @@ Item {
                         context: root.context
                         visible: root.context.power.suspend
                         iconSource: Qt.resolvedUrl("../../assets/icons/material/sleep-symbolic.svg")
-                        label: root.context.text("Сон", "Sleep")
+                        label: root.context.text("Sleep")
                         onConfirmed: root.context.runPower("suspend")
                     }
                     LockPowerButton {
                         context: root.context
                         visible: root.context.power.reboot
                         iconSource: Qt.resolvedUrl("../../assets/icons/material/restart-symbolic.svg")
-                        label: root.context.text("Перезавантажити", "Restart")
+                        label: root.context.text("Restart")
                         onConfirmed: root.context.runPower("reboot")
                     }
                     LockPowerButton {
                         context: root.context
                         visible: root.context.power.poweroff
                         iconSource: Qt.resolvedUrl("../../assets/icons/material/power-symbolic.svg")
-                        label: root.context.text("Вимкнути", "Shut down")
+                        label: root.context.text("Shut down")
                         onConfirmed: root.context.runPower("poweroff")
                     }
                 }
@@ -242,7 +242,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             source: Qt.resolvedUrl("../../assets/icons/material/keyboard-symbolic.svg")
             pixelSize: Metrics.exposedIcon
-            accessibleName: root.context.text("Розкладка клавіатури", "Keyboard layout")
+            accessibleName: root.context.text("Keyboard layout")
         }
         PentadText {
             anchors.verticalCenter: parent.verticalCenter

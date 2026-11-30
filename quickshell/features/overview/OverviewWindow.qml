@@ -37,16 +37,16 @@ Item {
     readonly property bool movedHere: navigation.moveState?.kind === 'moved'
         && navigation.selectedWindow?.instanceId === navigation.moveState.ref?.instanceId
     focus: true
-    Accessible.name: tr('Огляд вікон', 'Window overview')
+    Accessible.name: tr('Window overview')
 
-    function tr(uk, en) { return services.text(uk, en); }
+    function tr(source, args) { return services.text(source, args); }
     function workspaceFor(id) {
         return workspaces.find(w => String(w.id) === String(id)) ||
             { id: String(id), name: String(id), monitor: anchorOutput?.name || '', virtual: true };
     }
     function workspaceLabel(id) {
         const workspace = workspaceFor(id);
-        const name = workspace.name && String(workspace.name) !== String(id) ? String(workspace.name) : tr('простір ', 'workspace ') + id;
+        const name = workspace.name && String(workspace.name) !== String(id) ? String(workspace.name) : tr('workspace ') + id;
         return String(workspace.monitor || '') && workspace.monitor !== anchorOutput?.name ? name + ' · ' + workspace.monitor : name;
     }
     function clientsFor(id) { return clients.filter(c => String(c.workspaceId) === String(id) && !c.pinned); }
@@ -177,7 +177,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, pager.x - x - 12)
             text: root.sceneGame ? root.sceneGame.title : root.sceneWorkspace.name && String(root.sceneWorkspace.name) !== root.sceneWorkspaceId
-                ? String(root.sceneWorkspace.name) : root.tr('Простір ', 'Workspace ') + root.sceneWorkspaceId
+                ? String(root.sceneWorkspace.name) : root.tr('Workspace ') + root.sceneWorkspaceId
             textFormat: Text.PlainText; font.pixelSize: 18; font.weight: Font.Medium
             wrapMode: Text.NoWrap; elide: Text.ElideRight
         }
@@ -206,8 +206,8 @@ Item {
                         visible: pageSlot.modelData !== 0
                         anchors.fill: parent; focusPolicy: Qt.NoFocus
                         enabled: pageSlot.modelData > 0 || root.pageStart > 1
-                        Accessible.name: pageSlot.modelData < 0 ? root.tr('Попередні простори', 'Previous workspaces')
-                            : root.tr('Наступні простори', 'Next workspaces')
+                        Accessible.name: pageSlot.modelData < 0 ? root.tr('Previous workspaces')
+                            : root.tr('Next workspaces')
                         onClicked: root.navigation.changePage(pageSlot.modelData)
                         contentItem: Item {
                             PentadChevron {
@@ -239,7 +239,7 @@ Item {
             id: pinnedButton
             required property var modelData
             width: Math.min(220, pinned.width); height: Math.max(0, pinned.height - 8); focusPolicy: Qt.NoFocus
-            Accessible.name: root.tr('Закріплено: ', 'Pinned: ') + String(modelData.title || modelData.appClass || '')
+            Accessible.name: root.tr('Pinned: ') + String(modelData.title || modelData.appClass || '')
             onClicked: {
                 root.navigation.selectWindow({address:modelData.address,instanceId:modelData.instanceId});
                 root.navigation.activateSelected();
@@ -280,9 +280,9 @@ Item {
         width: root.layout.width; height: root.layout.footerHeight
         verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
         text: root.navigation.error ? String(root.navigation.error)
-            : root.navigation.moveState?.kind === 'moving' ? root.tr('Переміщення…', 'Moving…')
-            : root.navigation.pickerOpen ? root.tr('Оберіть простір для переміщення', 'Choose a workspace to move to')
-            : root.movedHere ? root.tr('Переміщено: ', 'Moved to ') + root.workspaceLabel(root.navigation.moveState.destinationId)
+            : root.navigation.moveState?.kind === 'moving' ? root.tr('Moving…')
+            : root.navigation.pickerOpen ? root.tr('Choose a workspace to move to')
+            : root.movedHere ? root.tr('Moved to ') + root.workspaceLabel(root.navigation.moveState.destinationId)
             : root.navigation.selectedWindow ? String(root.navigation.selectedWindow.title || root.navigation.selectedWindow.appClass || '')
             : String(root.sceneWorkspace.monitor || '')
         textFormat: Text.PlainText; elide: Text.ElideRight; wrapMode: Text.NoWrap

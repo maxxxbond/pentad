@@ -4,6 +4,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.plugins
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -71,7 +72,8 @@ ShellRoot {
     }
     property QtObject fakeServices: QtObject {
         readonly property QtObject audio: audio
-        function text(ukrainian, english) { return english; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property var fakeRegistry: QtObject {
         property int revision: 0

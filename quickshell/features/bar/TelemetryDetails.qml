@@ -21,8 +21,8 @@ Item {
     implicitHeight: grid.height
 
     function slotX(slot) { return grid.cells[slot].x; }
-    function text(uk, en) {
-        return typeof services.text === "function" ? services.text(uk, en) : en;
+    function text(source, args) {
+        return typeof services.text === "function" ? services.text(source, args) : source;
     }
     function percent(ratio) {
         return Number.isFinite(ratio) ? Math.round(ratio * 100) + "%" : "—";
@@ -137,7 +137,7 @@ Item {
                 label: root.gpus.length > 1 && modelData ? "GPU " + modelData.id.replace(/^card/, "") : "GPU"
                 ratio: modelData ? modelData.load : null
                 detail: modelData && modelData.memory ? root.gb(modelData.memory.used) + "/" + root.gb(modelData.memory.total) + " GB" : "—"
-                description: modelData && modelData.memory ? "VRAM: " + detail : root.text("Датчики недоступні", "Sensors unavailable")
+                description: modelData && modelData.memory ? "VRAM: " + detail : root.text("Sensors unavailable")
             }
         }
         ResourceGauge {
@@ -146,7 +146,7 @@ Item {
             ratio: root.memory && root.memory.total > 0 ? root.memory.used / root.memory.total : null
             detail: root.memory ? root.gb(root.memory.used) + "/" + root.gb(root.memory.total) + " GB" : "—"
             description: detail + (root.memory ? " · " + root.gb(root.memory.total - root.memory.used)
-                + root.text(" GB вільно", " GB free") : "")
+                + root.text(" GB free") : "")
         }
         Item {
             id: networkCell
@@ -201,8 +201,8 @@ Item {
                                 wrapMode: Text.NoWrap
                                 text: Telemetry.compactDetailByteRate(root.value
                                     ? parent.receiving ? root.value.rxBytesPerSecond : root.value.txBytesPerSecond : null)
-                                Accessible.name: (parent.receiving ? root.text("Отримання: ", "Download: ")
-                                    : root.text("Надсилання: ", "Upload: ")) + Telemetry.byteRate(root.value
+                                Accessible.name: (parent.receiving ? root.text("Download: ")
+                                    : root.text("Upload: ")) + Telemetry.byteRate(root.value
                                         ? parent.receiving ? root.value.rxBytesPerSecond : root.value.txBytesPerSecond : null)
                             }
                         }
@@ -213,7 +213,7 @@ Item {
                 y: 80
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.text("Мережа", "Network")
+                text: root.text("Network")
                 role: "caption"
                 color: Theme.tokens.textMuted
             }

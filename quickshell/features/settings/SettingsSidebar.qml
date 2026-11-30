@@ -23,14 +23,14 @@ FocusScope {
         return Object.keys(Catalog.groupCaptions).map(function(group) {
             return {
                 group: group,
-                caption: root.services.text(Catalog.groupCaptions[group].uk, Catalog.groupCaptions[group].en),
+                caption: root.services.text(Catalog.groupCaptions[group]),
                 pages: flat.filter(function(page) { return page.group === group; }),
             };
         }).filter(function(entry) { return entry.pages.length > 0; });
     }
 
     implicitWidth: preferredWidth
-    Accessible.name: services.text("Налаштування", "Settings")
+    Accessible.name: services.text("Settings")
     Accessible.role: Accessible.PageTabList
 
     function focusSearch() {
@@ -39,7 +39,7 @@ FocusScope {
         search.selectAll();
     }
     function pageLabel(page) {
-        return services.text(page.labelUk, page.labelEn);
+        return services.text(page.label);
     }
     function select(pageId) {
         services.settings.openPage(pageId);
@@ -108,8 +108,8 @@ FocusScope {
             capsule: Metrics.settingsFieldCapsule
             leftPadding: Metrics.space3 + Metrics.statusIcon + Metrics.space1
             rightPadding: root.collapsed ? Metrics.space3 : Metrics.space6 + Metrics.space2
-            placeholderText: root.services.text("Пошук", "Search")
-            accessibleName: root.services.text("Пошук у налаштуваннях", "Search settings")
+            placeholderText: root.services.text("Search")
+            accessibleName: root.services.text("Search settings")
             text: root.services.settings.query
             onTextEdited: root.services.settings.setQuery(text)
             onActiveFocusChanged: if (!activeFocus && text === "") root.searchExpanded = false
@@ -144,7 +144,7 @@ FocusScope {
             visible: root.collapsed && !root.searchExpanded
             width: Metrics.settingsRailItem
             collapsed: true
-            label: root.services.text("Пошук", "Search")
+            label: root.services.text("Search")
             iconSource: root.iconRoot + "material/media/search-symbolic.svg"
             active: root.services.settings.query !== ""
             onClicked: root.focusSearch()

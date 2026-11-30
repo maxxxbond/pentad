@@ -4,16 +4,17 @@
 //
 // Written for the QML JavaScript engine too: no object spread, no structuredClone, no `??`, no
 // optional chaining.
+import { english } from './i18n.mjs';
 
 // The most rows the strip lists; the rest are counted as "+N".
 export const MAX_ROWS = 12;
 export const MAX_COLUMNS = 3;
 // Submap names are clipped like keybinds.mjs clips them, so a long name still finds its group.
 const MAX_NAME = 40;
-const LUA_TEXT = ['Функція Lua без опису', 'Lua function without a description'];
+const LUA_TEXT = 'Lua function without a description';
 
 function translator(text) {
-    return typeof text === 'function' ? text : function(uk, en) { return text === 'uk' ? uk : en; };
+    return typeof text === 'function' ? text : english.text;
 }
 
 // The submap name from Hyprland's `submap>>NAME` event, as plain text: control characters become
@@ -38,13 +39,13 @@ function isBind(bind) {
 // case-insensitively against the `kind: 'submap'` groups. A bind without a description reads as
 // its dispatcher, the way parseBinds wrote it, with `described` false. Lua binds without a
 // description have nothing to read, so they are left out unless the submap has nothing else.
-// `options.text` is the shell's translation function, or 'uk' / 'en'.
+// `options.text` is the shell's translation function; without it the text is English.
 export function submapHint(groups, name, options) {
     const tr = translator(options ? options.text : null);
     const shown = submapName(name);
     const requested = options && Number.isInteger(options.limit) && options.limit > 0 ? options.limit : MAX_ROWS;
     const limit = Math.min(requested, 100);
-    const result = { title: shown ? tr('Режим клавіш: ' + shown, 'Submap: ' + shown) : '', rows: [], overflow: 0, total: 0 };
+    const result = { title: shown ? tr('Submap: {name}', { name: shown }) : '', rows: [], overflow: 0, total: 0 };
     if (!shown) return result;
     const wanted = shown.toLowerCase();
     const group = (Array.isArray(groups) ? groups : []).find(function(item) {
@@ -56,7 +57,7 @@ export function submapHint(groups, name, options) {
         const unreadable = !!bind.lua && !bind.described;
         return {
             keys: bind.keys.filter(function(key) { return typeof key === 'string'; }),
-            description: unreadable ? tr(LUA_TEXT[0], LUA_TEXT[1]) : typeof bind.description === 'string' ? bind.description : '',
+            description: unreadable ? tr(LUA_TEXT) : typeof bind.description === 'string' ? bind.description : '',
             described: !!bind.described && !unreadable,
         };
     });

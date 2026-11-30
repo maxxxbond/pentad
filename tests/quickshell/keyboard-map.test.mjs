@@ -8,8 +8,8 @@ import {
 import { filterBinds, parseBinds } from '../../quickshell/logic/keybinds.mjs';
 import { groupsFor } from '../../quickshell/logic/cheatsheets.mjs';
 import { SAMPLE_BINDS } from '../../quickshell/logic/keybinds-sample.mjs';
+import { markedText } from './i18n-helpers.mjs';
 
-const uk = (ukText, enText) => ukText;
 
 function entry(keys, description, extra) {
     return Object.assign({ keys, description, described: true, lua: false, submap: '' }, extra || {});
@@ -200,8 +200,8 @@ test('a layer holds exactly the binds with its modifiers, outside submaps, in co
 });
 
 test('group headings follow the translation function', () => {
-    assert.equal(layer(groups(), ['Super'], uk).keys.left[0].group, 'Вікна');
-    assert.equal(layer(groups(), ['Super'], uk).keys.q[0].group, 'Apps');
+    assert.equal(layer(groups(), ['Super'], markedText).keys.left[0].group, '[Windows]');
+    assert.equal(layer(groups(), ['Super'], markedText).keys.q[0].group, 'Apps');
 });
 
 test('layers lists the modifier sets by use', () => {

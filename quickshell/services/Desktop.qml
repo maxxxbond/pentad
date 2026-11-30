@@ -619,7 +619,7 @@ QtObject {
         // Asking which engine to use happens in the overlay, beside the chosen area.
         const engines = kind === "image-search" && !forcedEngine && Tools.searchPlan(config).kind === "ask"
             ? Tools.searchPlan(config).engines.map(function(engine) { return { id: engine.id, name: engine.name }; }) : [];
-        if (!controller.pick(requestId, { label: Tools.pickLabel(kind, function(uk, en) { return en; }), scale: zoom, engines: engines })) {
+        if (!controller.pick(requestId, { label: Tools.pickLabel(kind, function(source) { return source; }), scale: zoom, engines: engines })) {
             delete pendingPicks[requestId];
             fail("busy", "The screenshot overlay is busy");
         }

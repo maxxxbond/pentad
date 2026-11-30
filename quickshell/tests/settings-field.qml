@@ -48,7 +48,7 @@ ShellRoot {
                 controller: controller
                 documents: ({ notifications: { dnd: false } })
                 item: ({ key: "dnd", kind: "boolean", control: "toggle", document: "notifications", path: "dnd",
-                    labelUk: "Не турбувати", labelEn: "Do not disturb", default: false })
+                    label: "Do not disturb", default: false })
             }
             SettingsField {
                 id: decimalField
@@ -56,7 +56,7 @@ ShellRoot {
                 controller: controller
                 documents: ({ layout: { lat: 50.5 } })
                 item: ({ key: "lat", kind: "number", control: "stepper", document: "layout", path: "lat",
-                    labelUk: "Широта", labelEn: "Latitude", default: 0, min: -90, max: 90, step: 0.5 })
+                    label: "Latitude", default: 0, min: -90, max: 90, step: 0.5 })
             }
             SettingsField {
                 id: cardsField
@@ -64,8 +64,8 @@ ShellRoot {
                 controller: controller
                 documents: ({ theme: { appearance: "dark", accent: "#869677" } })
                 item: ({ key: "appearance", kind: "select", control: "cards", document: "theme", path: "appearance",
-                    labelUk: "Тема", labelEn: "Theme", default: "dark",
-                    options: [{ value: "dark", labelUk: "Темна", labelEn: "Dark" }, { value: "light", labelUk: "Світла", labelEn: "Light" }] })
+                    label: "Theme", default: "dark",
+                    options: [{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }] })
             }
             SettingsField {
                 id: colorField
@@ -73,7 +73,7 @@ ShellRoot {
                 controller: controller
                 documents: ({ theme: { accent: "#869677" } })
                 item: ({ key: "accent", kind: "color", control: "color", document: "theme", path: "accent",
-                    labelUk: "Акцент", labelEn: "Accent", default: "#869677" })
+                    label: "Accent", default: "#869677" })
             }
             SettingsOptionList {
                 id: list

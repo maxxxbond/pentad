@@ -26,7 +26,7 @@ Item {
     PentadText {
         x: 12; height: 24
         verticalAlignment: Text.AlignVCenter
-        text: root.services.text('Емодзі', 'Emoji')
+        text: root.services.text('Emoji')
         role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
     }
     GridView {
@@ -87,8 +87,8 @@ Item {
             anchors.centerIn: parent; width: Math.max(0, parent.width - 24)
             horizontalAlignment: Text.AlignHCenter
             visible: grid.count === 0
-            text: root.spotlight.searchPending ? root.services.text('Шукаємо…', 'Searching…')
-                : root.services.text('Спробуйте іншу назву емодзі', 'Try another emoji name')
+            text: root.spotlight.searchPending ? root.services.text('Searching…')
+                : root.services.text('Try another emoji name')
             color: Theme.tokens.textMuted
         }
     }
@@ -131,7 +131,7 @@ Item {
             width: Math.max(0, Math.min(148, parent.width - (root.wide ? 0 : 92))); height: 36
             focusPolicy: Qt.NoFocus
             enabled: !root.spotlight.pending && !!root.spotlight.selectedResult
-            Accessible.name: root.services.text('Копіювати емодзі', 'Copy emoji')
+            Accessible.name: root.services.text('Copy emoji')
             onClicked: root.spotlight.activate()
             contentItem: Item {
                 Row {
@@ -139,7 +139,7 @@ Item {
                     spacing: 8
                     PentadText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.services.text('Копіювати', 'Copy')
+                        text: root.services.text('Copy')
                         role: 'caption'; font.weight: Font.Medium
                     }
                     PentadIcon {

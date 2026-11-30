@@ -13,8 +13,8 @@ Loader {
             id: optionList
             enabled: !owner.blocked
             removable: owner.control !== "list"
-            removeLabel: owner.t("Видалити", "Remove")
-            moveHint: owner.t("Alt + стрілки змінюють порядок", "Alt + arrows reorder")
+            removeLabel: owner.t("Remove")
+            moveHint: owner.t("Alt + arrows reorder")
             readonly property var entries: owner.displayed
             function entryId(entry) {
                 if (typeof entry === "string") return entry;
@@ -41,7 +41,7 @@ Loader {
                     configurable: manifest !== null,
                 };
             })
-            configureLabel: owner.t("Налаштування", "Settings")
+            configureLabel: owner.t("Settings")
             onConfigure: function(id) { owner.controller.openWidget(id); }
             onReordered: function(ids) {
                 const byId = {};

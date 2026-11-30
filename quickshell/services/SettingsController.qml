@@ -147,7 +147,7 @@ QtObject {
         if (guardedDocuments.indexOf(item.document) >= 0) {
             const ready = ChatLogic.documentWritable(item.document, services.config.documentStates);
             if (!ready.ok) {
-                error = ChatLogic.documentFailureMessage(ready, function(uk, en) { return services.text(uk, en); }) || ready.reason;
+                error = ChatLogic.documentFailureMessage(ready, function(source, args) { return services.text(source, args); }) || ready.reason;
                 return '';
             }
         }

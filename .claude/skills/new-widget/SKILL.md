@@ -2,7 +2,7 @@
 name: new-widget
 description: Use when the user asks to create, add or scaffold a new built-in Pentad Quickshell widget under quickshell/widgets.
 disable-model-invocation: true
-argument-hint: <name> <slot> ["English title" "Українська назва"]
+argument-hint: <name> <slot> ["English title"]
 ---
 
 # Scaffolding a built-in Pentad widget
@@ -33,9 +33,9 @@ Adjust the templates to the request:
 
 ## Text and translations
 
-- In QML, write visible strings as `root.tr('Українська', 'English')`; it delegates to `services.text(uk, en)`.
-- Add `"widget.<name>.title"` to **both** `quickshell/catalogs/en.json` and `uk.json`, next to the other `widget.*.title` keys. The two catalogs must keep identical key sets.
-- If the Ukrainian title isn't given, ask for it. Don't guess translations silently.
+- Write every visible string in English. In QML use `root.tr('Open {name}', { name: value })`, which delegates to `services.text(source, args)`; for counts use `services.plural(count, '{count} item', '{count} items')`. Write whole sentences with `{name}` placeholders, never sentences glued from pieces.
+- The manifest `name`, `label` and `help` are English too; the host translates them.
+- Translations are optional and live in `quickshell/catalogs/<code>.json`, keyed by the English text. Do not add or guess translations unless the user gives them; a missing translation shows English. See `docs/development/translations.md`.
 
 ## Default placement (only on request)
 

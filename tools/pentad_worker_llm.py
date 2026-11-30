@@ -1121,7 +1121,7 @@ def op_translate(payload, ctx, call):
         raise LlmError('invalid-input', 'text must be a non-empty string of at most 256 KiB')
     for code in (target, source) if source else (target,):
         if not isinstance(code, str) or not _LANGUAGE.fullmatch(code):
-            raise LlmError('invalid-input', 'target and source must be language codes such as "uk" or "zh-CN"')
+            raise LlmError('invalid-input', 'target and source must be language codes such as "de" or "zh-CN"')
     return file_tool.translate(text, {'target': target, 'source': source})
 
 

@@ -24,7 +24,7 @@ Item {
     Accessible.name: accessibleName
     Accessible.role: Accessible.Graphic
     Accessible.description: Pentads.zones.filter(function(zone) { return root.active(zone.id); })
-        .map(function(zone) { return zone.labelEn; }).join(", ")
+        .map(function(zone) { return zone.label; }).join(", ")
 
     // A tonal plaque, no frame: the sections are told apart by fill alone.
     Rectangle {

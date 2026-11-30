@@ -82,10 +82,10 @@ Item {
     readonly property var detailRows: KeyboardMap.detailLines(root.activeBinds, root.detailMax)
     readonly property string activeCombo: root.activeKey ? KeyboardMap.comboLabel(root.heldMods, root.activeKey.label) : ''
     readonly property string summary: root.current.bound === 0 && root.current.unplaced === 0
-        ? root.tr('Нічого не прив’язано', 'Nothing is bound')
-        : root.tr('Прив’язано: ' + root.current.bound, root.current.bound + ' bound')
-            + (root.current.unplaced > 0 ? ' · ' + root.tr('поза клавіатурою: ' + root.current.unplaced, root.current.unplaced + ' not on the keyboard') : '')
-    readonly property string freeText: root.tr(root.activeCombo + ' — вільна', root.activeCombo + ' is free')
+        ? root.tr('Nothing is bound')
+        : root.tr('{count} bound', { count: root.current.bound })
+            + (root.current.unplaced > 0 ? ' · ' + root.tr('{count} not on the keyboard', { count: root.current.unplaced }) : '')
+    readonly property string freeText: root.tr('{combo} is free', { combo: root.activeCombo })
     readonly property string activeDescription: root.detailMode === 'binds'
         ? root.activeCombo + ': ' + root.activeBinds.map(function(bind) { return root.bindText(bind); }).join('; ')
         : root.detailMode === 'free' ? root.freeText : root.summary
@@ -101,8 +101,8 @@ Item {
     implicitWidth: KeyboardMap.boardMetrics(100000).width
     implicitHeight: detail.y + root.detailHeight
 
-    function tr(uk, en) {
-        return root.services.text(uk, en);
+    function tr(source, args) {
+        return root.services.text(source, args);
     }
     function hueOf(id) {
         const color = id ? root.hueColors[id] : '';
@@ -113,7 +113,7 @@ Item {
         return list ? list : [];
     }
     function bindText(bind) {
-        return bind.lua && !bind.described ? root.tr('Функція Lua без опису', 'Lua function without a description') : bind.description;
+        return bind.lua && !bind.described ? root.tr('Lua function without a description') : bind.description;
     }
     function keyLeft(entry) {
         return Math.round(entry.x * root.pitch);
@@ -212,7 +212,7 @@ Item {
         padding: 0
         activeFocusOnTab: true
         Accessible.role: Accessible.Grouping
-        Accessible.name: root.tr('Мапа клавіш', 'Key map')
+        Accessible.name: root.tr('Key map')
         Accessible.description: root.activeDescription
 
         onActiveFocusChanged: {

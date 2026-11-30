@@ -31,23 +31,23 @@ AttachedPopover {
         spacing: 4
         PentadButton {
             width: parent.width
-            text: menu.services.text("Обрати пристрій", "Choose device")
+            text: menu.services.text("Choose device")
             onPressed: { menu.close(); menu.detailsRequested("audio-" + menu.contextKind); }
         }
-        PentadText { text: menu.services.text("Вигляд", "Appearance"); role: "caption" }
+        PentadText { text: menu.services.text("Appearance"); role: "caption" }
         Flow {
             width: parent.width
             spacing: 4
             Repeater {
                 model: [
-                    { value: "range-horizontal", uk: "Горизонтально", en: "Horizontal" },
-                    { value: "range-vertical", uk: "Вертикально", en: "Vertical" },
-                    { value: "icon", uk: "Іконка", en: "Icon" },
-                    { value: "tile", uk: "Плитка", en: "Tile" }
+                    { value: "range-horizontal", label: "Horizontal" },
+                    { value: "range-vertical", label: "Vertical" },
+                    { value: "icon", label: "Icon" },
+                    { value: "tile", label: "Tile" }
                 ].filter(function(option) { return !menu.layoutManaged || option.value.indexOf("range-") === 0; })
                 PentadButton {
                     required property var modelData
-                    text: menu.services.text(modelData.uk, modelData.en)
+                    text: menu.services.text(modelData.label)
                     controlHeight: 28
                     checked: menu.presentation === modelData.value
                     requestedEnabled: !menu.appearanceRequest

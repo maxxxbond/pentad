@@ -25,18 +25,18 @@ Item {
     implicitWidth: 340
     implicitHeight: Math.min(320, (showHeader ? header.implicitHeight + 8 : 0) + Math.min(272, Math.max(44, streamColumn.implicitHeight)))
     Accessible.role: Accessible.Pane
-    Accessible.name: tr("Гучність застосунків", "Application volume")
+    Accessible.name: tr("Application volume")
 
-    function tr(uk, en) {
-        return services && typeof services.text === "function" ? services.text(uk, en) : en
+    function tr(source, args) {
+        return services && typeof services.text === "function" ? services.text(source, args) : source
     }
 
     function titleFor(stream) {
-        if (!stream) return tr("Невідомий потік", "Unknown stream")
+        if (!stream) return tr("Unknown stream")
         const app = String(stream.appName || "").trim()
         const label = String(stream.label || "").trim()
         const media = String(stream.mediaName || "").trim()
-        return app || label || media || tr("Аудіопотік", "Audio stream")
+        return app || label || media || tr("Audio stream")
     }
 
     function subtitleFor(stream) {
@@ -146,7 +146,7 @@ Item {
             let errors = Object.assign({}, root.localErrors)
             if (result && result.ok) delete errors[id]
             else errors[id] = result && (result.message || result.reason)
-                ? String(result.message || result.reason) : root.tr("Не вдалося змінити потік", "Could not update stream")
+                ? String(result.message || result.reason) : root.tr("Could not update stream")
             root.localErrors = errors
         }
     }
@@ -168,7 +168,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             PentadText {
-                text: root.tr("Гучність застосунків", "Application volume")
+                text: root.tr("Application volume")
                 role: "section"
                 width: parent.width - 30
                 anchors.verticalCenter: parent.verticalCenter
@@ -232,17 +232,16 @@ Item {
                                 iconButton: true
                                 iconButtonObjectName: "mixer-mute-" + streamRow.streamId
                                 iconButtonEnabled: !root.unavailable && !streamRow.streamData.pendingMute
-                                iconButtonName: root.tr(streamRow.streamData.muted ? "Увімкнути звук: " : "Вимкнути звук: ",
-                                    streamRow.streamData.muted ? "Unmute " : "Mute ") + streamRow.title
+                                iconButtonName: root.tr(streamRow.streamData.muted ? "Unmute {name}" : "Mute {name}", { name: streamRow.title })
                                 onIconPressed: root.requestMute(streamRow.streamId)
                                 muted: !!streamRow.streamData.muted
                                 label: streamRow.title
                                 valueText: Math.round(volumeControl.streamValue * 100) + "%"
                                 confirmedValue: Number(streamRow.streamData.volume)
-                                accessibleName: root.tr("Гучність: ", "Volume: ") + streamRow.title
+                                accessibleName: root.tr("Volume: ") + streamRow.title
                                 enabled: !root.unavailable
                                 Accessible.description: [streamRow.subtitle, streamRow.streamData.pendingVolume
-                                    ? root.tr("Виконується", "In progress") : "", streamRow.errorText, valueText].filter(function (part) {
+                                    ? root.tr("In progress") : "", streamRow.errorText, valueText].filter(function (part) {
                                     return part !== "";
                                 }).join(" · ")
                                 onMoved: function(next) { root.requestVolume(streamRow.streamId, next) }
@@ -278,8 +277,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         text: root.unavailable
-                            ? root.tr("Аудіо зараз недоступне", "Audio is unavailable")
-                            : root.tr("Немає активних аудіопотоків", "No active audio streams")
+                            ? root.tr("Audio is unavailable")
+                            : root.tr("No active audio streams")
                         role: "caption"
                         color: Theme.tokens.textMuted
                         wrapMode: Text.Wrap

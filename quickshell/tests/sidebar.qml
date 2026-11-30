@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import "../features/sidebar"
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -65,7 +66,8 @@ ShellRoot {
         readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
         readonly property var weather: root.weatherService
         readonly property var chat: root.chatService
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property QtObject fakeConfig: QtObject {
         property var layout: ({ widgets: root.placements })

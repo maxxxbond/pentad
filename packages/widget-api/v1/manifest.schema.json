@@ -39,7 +39,7 @@
     },
     "mimeTypes": { "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*/(?:[a-z0-9][a-z0-9!#$&^_.+-]*|\\*)$" } },
     "entryPath": { "type": "string", "minLength": 5, "pattern": "^(?!/)(?!.*(?:^|/)\\.?(?:/|$))(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*[\\\\%?#\\u0000])(?![A-Za-z][A-Za-z0-9+.-]*:).+\\.qml$" },
-    "option": { "type": "object", "required": ["value", "label"], "properties": { "value": { "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }] }, "label": { "type": "string" }, "labelUk": { "type": "string" }, "labelEn": { "type": "string" } }, "additionalProperties": true },
+    "option": { "type": "object", "required": ["value", "label"], "properties": { "value": { "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }] }, "label": { "type": "string" } }, "additionalProperties": true },
     "showWhen": {
       "type": "object", "required": ["key", "equals"],
       "properties": {
@@ -53,9 +53,8 @@
       "properties": {
         "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
         "label": { "type": "string" }, "labelKey": { "type": "string" },
-        "labelUk": { "type": "string" }, "labelEn": { "type": "string" },
-        "help": { "type": "string" }, "helpUk": { "type": "string" }, "helpEn": { "type": "string" },
-        "group": { "type": "string" }, "groupUk": { "type": "string" }, "groupEn": { "type": "string" },
+        "help": { "type": "string" },
+        "group": { "type": "string" },
         "showWhen": { "$ref": "#/definitions/showWhen" },
         "kind": { "enum": ["text", "integer", "number", "boolean", "select", "color"] },
         "default": { "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }] },

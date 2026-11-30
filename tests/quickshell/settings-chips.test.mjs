@@ -8,17 +8,17 @@ test('the sentinel, non-lists and empty lists all count as "auto"', () => {
   assert.equal(isSentinel('auto'), true);
   assert.equal(isSentinel(undefined), true);
   assert.equal(isSentinel([]), true);
-  assert.equal(isSentinel(['uk']), false);
+  assert.equal(isSentinel(['de']), false);
   assert.deepEqual(selectedChoices('auto'), []);
-  assert.deepEqual(selectedChoices(['uk', 3, 'en']), ['uk', 'en']);
+  assert.deepEqual(selectedChoices(['de', 3, 'fr']), ['de', 'fr']);
 });
 
 test('toggling adds in click order, removes, and falls back to the sentinel', () => {
-  assert.deepEqual(toggleChoice('auto', 'uk'), ['uk']);
-  assert.deepEqual(toggleChoice(['uk'], 'en'), ['uk', 'en']);
-  assert.deepEqual(toggleChoice(['uk', 'en'], 'uk'), ['en']);
-  assert.equal(toggleChoice(['en'], 'en'), 'auto');
-  assert.equal(toggleChoice(['en'], 'en', 'none'), 'none');
+  assert.deepEqual(toggleChoice('auto', 'de'), ['de']);
+  assert.deepEqual(toggleChoice(['de'], 'fr'), ['de', 'fr']);
+  assert.deepEqual(toggleChoice(['de', 'fr'], 'de'), ['fr']);
+  assert.equal(toggleChoice(['fr'], 'fr'), 'auto');
+  assert.equal(toggleChoice(['fr'], 'fr', 'none'), 'none');
 });
 
 test('every emoji language chip produces a value the spotlight document accepts', () => {
@@ -31,6 +31,6 @@ test('every emoji language chip produces a value the spotlight document accepts'
     const parsed = parseDocument('spotlight', JSON.stringify({ emoji: { languages: value } }));
     assert.equal(parsed.ok, true, `${choice.value}: ${parsed.message}`);
     assert.deepEqual(parsed.value.emoji.languages, value);
-    assert.ok(choice.labelUk.trim() && choice.labelEn.trim(), choice.value);
+    assert.ok(typeof choice.label === 'string' && choice.label.trim(), choice.value);
   }
 });

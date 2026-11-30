@@ -1,5 +1,5 @@
 // The Network settings page: grouping, labels and form parsing over the status reply of
-// tools/pentad_network.py. `t(uk, en)` is the shell's translation function.
+// tools/pentad_network.py. `t(source, args)` is the shell's translation function.
 
 const icons = {
   ethernet: 'material/network/lan-symbolic.svg',
@@ -31,25 +31,25 @@ const connectionsOf = status => (status && status.ok ? list(status.connections) 
 export function kindLabel(kind, t) {
   switch (kind) {
     case 'ethernet': return 'Ethernet';
-    case 'usb': return t('USB-модем', 'USB tethering');
+    case 'usb': return t('USB tethering');
     case 'wifi': return 'Wi-Fi';
-    case 'hotspot': return t('Точка доступу', 'Hotspot');
-    case 'bluetooth': return t('Bluetooth-модем', 'Bluetooth tethering');
-    case 'mobile': return t('Мобільний інтернет', 'Mobile broadband');
+    case 'hotspot': return t('Hotspot');
+    case 'bluetooth': return t('Bluetooth tethering');
+    case 'mobile': return t('Mobile broadband');
     case 'vpn': return 'VPN';
-    default: return t('Мережа', 'Network');
+    default: return t('Network');
   }
 }
 
 export function stateLabel(state, t) {
   switch (state) {
-    case 'connected': case 'activated': return t('Підключено', 'Connected');
-    case 'connecting': case 'activating': return t('Підключення…', 'Connecting…');
-    case 'disconnecting': case 'deactivating': return t('Відключення…', 'Disconnecting…');
-    case 'unavailable': return t('Кабель не під’єднано', 'Cable unplugged');
-    case 'unmanaged': return t('Не керується', 'Not managed');
-    case 'failed': return t('Помилка', 'Failed');
-    default: return t('Відключено', 'Disconnected');
+    case 'connected': case 'activated': return t('Connected');
+    case 'connecting': case 'activating': return t('Connecting…');
+    case 'disconnecting': case 'deactivating': return t('Disconnecting…');
+    case 'unavailable': return t('Cable unplugged');
+    case 'unmanaged': return t('Not managed');
+    case 'failed': return t('Failed');
+    default: return t('Disconnected');
   }
 }
 
@@ -59,9 +59,9 @@ export function formatSpeed(mbps, t) {
   if (!(value > 0)) return '';
   if (value >= 1000) {
     const gbit = value / 1000;
-    return (Number.isInteger(gbit) ? String(gbit) : gbit.toFixed(1)) + ' ' + t('Гбіт/с', 'Gbit/s');
+    return (Number.isInteger(gbit) ? String(gbit) : gbit.toFixed(1)) + ' ' + t('Gbit/s');
   }
-  return value + ' ' + t('Мбіт/с', 'Mbit/s');
+  return value + ' ' + t('Mbit/s');
 }
 
 export const bareAddress = cidr => String(cidr || '').split('/')[0];
@@ -69,8 +69,8 @@ export const bareAddress = cidr => String(cidr || '').split('/')[0];
 export function deviceSubtitle(device, t) {
   if (!device) return '';
   const parts = [];
-  if (device.external) parts.push(t('Керується іншою програмою', 'Managed by another app'));
-  else if (device.kind === 'usb' && device.state === 'unavailable') parts.push(t('Не підключено', 'Not connected'));
+  if (device.external) parts.push(t('Managed by another app'));
+  else if (device.kind === 'usb' && device.state === 'unavailable') parts.push(t('Not connected'));
   else parts.push(stateLabel(device.state, t));
   if (device.state === 'connected') {
     const speed = formatSpeed(device.speed, t);
@@ -107,22 +107,22 @@ export function activeVpns(status) {
 
 // The card at the top of the page: which link carries the internet and whether it reaches it.
 export function overview(status, t) {
-  if (!status) return { tone: 'loading', icon: icons.offline, title: t('Перевірка мережі…', 'Checking the network…'), subtitle: '', vpns: [] };
+  if (!status) return { tone: 'loading', icon: icons.offline, title: t('Checking the network…'), subtitle: '', vpns: [] };
   if (!status.ok) {
     const missing = status.reason === 'nmcli-missing';
     return { tone: 'unavailable', icon: icons.offline,
-      title: missing ? t('NetworkManager не встановлено', 'NetworkManager is not installed') : t('Мережа недоступна', 'Network is unavailable'),
-      subtitle: missing ? t('Без нього Pentad не керує з’єднаннями', 'Pentad needs it to manage connections') : errorText(status.reason, t), vpns: [] };
+      title: missing ? t('NetworkManager is not installed') : t('Network is unavailable'),
+      subtitle: missing ? t('Pentad needs it to manage connections') : errorText(status.reason, t), vpns: [] };
   }
-  if (!status.available) return { tone: 'unavailable', icon: icons.offline, title: t('NetworkManager не запущено', 'NetworkManager is not running'), subtitle: '', vpns: [] };
+  if (!status.available) return { tone: 'unavailable', icon: icons.offline, title: t('NetworkManager is not running'), subtitle: '', vpns: [] };
   const device = primaryDevice(status);
   const vpns = activeVpns(status);
-  if (!device) return { tone: 'offline', icon: icons.offline, title: t('Немає з’єднання', 'Not connected'),
-    subtitle: status.networking === false ? t('Мережу вимкнено', 'Networking is off') : '', vpns };
-  const reach = status.connectivity === 'full' ? t('Є інтернет', 'Connected to the internet')
-    : status.connectivity === 'portal' ? t('Потрібен вхід у мережу', 'Sign-in required')
-      : status.connectivity === 'limited' || status.connectivity === 'none' ? t('Без інтернету', 'No internet')
-        : t('Підключено', 'Connected');
+  if (!device) return { tone: 'offline', icon: icons.offline, title: t('Not connected'),
+    subtitle: status.networking === false ? t('Networking is off') : '', vpns };
+  const reach = status.connectivity === 'full' ? t('Connected to the internet')
+    : status.connectivity === 'portal' ? t('Sign-in required')
+      : status.connectivity === 'limited' || status.connectivity === 'none' ? t('No internet')
+        : t('Connected');
   const tone = status.connectivity === 'full' || status.connectivity === 'unknown' ? 'online' : 'limited';
   const name = device.kind === 'wifi' || device.kind === 'bluetooth' || device.kind === 'mobile'
     ? (device.connection || device.label) : kindLabel(device.kind, t);
@@ -200,9 +200,9 @@ export const dnsPresets = Object.freeze([
 ]);
 
 export function dnsOptions(t) {
-  return [{ value: 'auto', label: t('Автоматично', 'Automatic') }]
+  return [{ value: 'auto', label: t('Automatic') }]
     .concat(dnsPresets.map(preset => ({ value: preset.id, label: preset.label })))
-    .concat([{ value: 'custom', label: t('Власні', 'Custom') }]);
+    .concat([{ value: 'custom', label: t('Custom') }]);
 }
 
 const sameList = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
@@ -297,39 +297,39 @@ export function ipSettings(family, form) {
 
 export function ipv4MethodOptions(t) {
   return [
-    { value: 'auto', label: t('Автоматично (DHCP)', 'Automatic (DHCP)') },
-    { value: 'manual', label: t('Вручну', 'Manual') },
-    { value: 'link-local', label: t('Лише локальна адреса', 'Link-local only') },
-    { value: 'shared', label: t('Роздавати інтернет', 'Share this connection') },
-    { value: 'disabled', label: t('Вимкнено', 'Off') },
+    { value: 'auto', label: t('Automatic (DHCP)') },
+    { value: 'manual', label: t('Manual') },
+    { value: 'link-local', label: t('Link-local only') },
+    { value: 'shared', label: t('Share this connection') },
+    { value: 'disabled', label: t('Off') },
   ];
 }
 
 export function ipv6MethodOptions(t) {
   return [
-    { value: 'auto', label: t('Автоматично', 'Automatic') },
-    { value: 'dhcp', label: t('Лише DHCPv6', 'DHCPv6 only') },
-    { value: 'manual', label: t('Вручну', 'Manual') },
-    { value: 'link-local', label: t('Лише локальна адреса', 'Link-local only') },
-    { value: 'ignore', label: t('Ігнорувати', 'Ignore') },
-    { value: 'disabled', label: t('Вимкнено', 'Off') },
+    { value: 'auto', label: t('Automatic') },
+    { value: 'dhcp', label: t('DHCPv6 only') },
+    { value: 'manual', label: t('Manual') },
+    { value: 'link-local', label: t('Link-local only') },
+    { value: 'ignore', label: t('Ignore') },
+    { value: 'disabled', label: t('Off') },
   ];
 }
 
 export function meteredOptions(t) {
   return [
-    { value: 'unknown', label: t('Авто', 'Auto') },
-    { value: 'yes', label: t('Так', 'Yes') },
-    { value: 'no', label: t('Ні', 'No') },
+    { value: 'unknown', label: t('Auto') },
+    { value: 'yes', label: t('Yes') },
+    { value: 'no', label: t('No') },
   ];
 }
 
 export function macOptions(t) {
   return [
-    { value: '', label: t('Як у системі', 'System default') },
-    { value: 'permanent', label: t('Справжня', 'Hardware') },
-    { value: 'stable', label: t('Приватна для мережі', 'Private per network') },
-    { value: 'random', label: t('Нова щоразу', 'Random each time') },
+    { value: '', label: t('System default') },
+    { value: 'permanent', label: t('Hardware') },
+    { value: 'stable', label: t('Private per network') },
+    { value: 'random', label: t('Random each time') },
   ];
 }
 
@@ -345,7 +345,7 @@ export function securityOptions(t) {
   return [
     { value: 'wpa-psk', label: 'WPA2' },
     { value: 'sae', label: 'WPA3' },
-    { value: 'none', label: t('Без пароля', 'None') },
+    { value: 'none', label: t('None', { context: 'wifi security' }) },
   ];
 }
 
@@ -393,33 +393,33 @@ export function apnProblem(apn) {
 
 export function errorText(reason, t, message) {
   switch (reason) {
-    case 'preview': return t('Недоступно в режимі перегляду', 'Not available in preview');
-    case 'safe-mode': return t('Недоступно в безпечному режимі', 'Not available in safe mode');
-    case 'nmcli-missing': return t('NetworkManager (nmcli) не встановлено', 'NetworkManager (nmcli) is not installed');
-    case 'denied': return t('Немає дозволу', 'Permission denied');
-    case 'timeout': return t('Мережа не відповіла вчасно', 'The network did not answer in time');
-    case 'not-found': case 'unknown-connection': return t('З’єднання вже немає', 'The connection is gone');
-    case 'unknown-device': return t('Пристрій від’єднано', 'The device is gone');
-    case 'plugin-missing': return t('Потрібен модуль NetworkManager для цього VPN', 'This VPN needs a NetworkManager plugin');
-    case 'no-wifi': return t('Немає адаптера Wi-Fi', 'No Wi-Fi adapter');
-    case 'invalid-password': return t('Пароль: лише латиниця, цифри й знаки', 'The password can use Latin letters, digits and symbols only');
-    case 'password-spaces': return t('Пароль не може починатися чи закінчуватися пробілом', 'The password cannot start or end with a space');
-    case 'secret-keyring': return t('Пароль зберігається у сховищі ключів', 'The password is kept in your keyring');
-    case 'password-short': return t('Пароль — щонайменше 8 символів', 'The password needs at least 8 characters');
-    case 'password-long': return t('Пароль — не більше 63 символів', 'The password can have at most 63 characters');
-    case 'ssid-empty': return t('Вкажіть назву мережі', 'Enter the network name');
-    case 'ssid-invalid': return t('Назва містить недопустимі символи', 'The name has invalid characters');
-    case 'ssid-long': return t('Назва задовга (до 32 байтів)', 'The name is too long (32 bytes at most)');
-    case 'apn-invalid': return t('Неправильна APN', 'Invalid APN');
-    case 'address-invalid': return t('Неправильна IP-адреса', 'Invalid IP address');
-    case 'address-empty': return t('Вкажіть IP-адресу', 'Enter an IP address');
-    case 'gateway-invalid': return t('Неправильний шлюз', 'Invalid gateway');
-    case 'dns-empty': return t('Вкажіть DNS-сервер', 'Enter a DNS server');
-    case 'dns-invalid': return t('Неправильний DNS-сервер', 'Invalid DNS server');
-    case 'dns-too-many': return t('Не більше 4 DNS-серверів на протокол', 'At most 4 DNS servers per protocol');
-    case 'invalid-file': return t('Цей файл не схожий на налаштування VPN', 'This file does not look like a VPN profile');
-    case 'invalid-request': return t('Неправильні дані', 'Invalid input');
-    case 'failed': return message ? t('Не вдалося: ', 'Failed: ') + message : t('Не вдалося', 'Failed');
-    default: return t('Не вдалося', 'Failed');
+    case 'preview': return t('Not available in preview');
+    case 'safe-mode': return t('Not available in safe mode');
+    case 'nmcli-missing': return t('NetworkManager (nmcli) is not installed');
+    case 'denied': return t('Permission denied');
+    case 'timeout': return t('The network did not answer in time');
+    case 'not-found': case 'unknown-connection': return t('The connection is gone');
+    case 'unknown-device': return t('The device is gone');
+    case 'plugin-missing': return t('This VPN needs a NetworkManager plugin');
+    case 'no-wifi': return t('No Wi-Fi adapter');
+    case 'invalid-password': return t('The password can use Latin letters, digits and symbols only');
+    case 'password-spaces': return t('The password cannot start or end with a space');
+    case 'secret-keyring': return t('The password is kept in your keyring');
+    case 'password-short': return t('The password needs at least 8 characters');
+    case 'password-long': return t('The password can have at most 63 characters');
+    case 'ssid-empty': return t('Enter the network name');
+    case 'ssid-invalid': return t('The name has invalid characters');
+    case 'ssid-long': return t('The name is too long (32 bytes at most)');
+    case 'apn-invalid': return t('Invalid APN');
+    case 'address-invalid': return t('Invalid IP address');
+    case 'address-empty': return t('Enter an IP address');
+    case 'gateway-invalid': return t('Invalid gateway');
+    case 'dns-empty': return t('Enter a DNS server');
+    case 'dns-invalid': return t('Invalid DNS server');
+    case 'dns-too-many': return t('At most 4 DNS servers per protocol');
+    case 'invalid-file': return t('This file does not look like a VPN profile');
+    case 'invalid-request': return t('Invalid input');
+    case 'failed': return message ? t('Failed: ') + message : t('Failed');
+    default: return t('Failed');
   }
 }

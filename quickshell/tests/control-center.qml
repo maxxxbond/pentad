@@ -7,6 +7,7 @@ import qs.services
 import qs.shell
 import "../logic/session-actions.mjs" as SessionRules
 import "../logic/organizer.mjs" as OrganizerLogic
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -72,7 +73,7 @@ ShellRoot {
         readonly property var organizer: root.services.organizer
         readonly property var notifications: root.services.notifications
         readonly property QtObject clock: QtObject {
-            readonly property var locale: Qt.locale("uk_UA")
+            readonly property var locale: Qt.locale("en_GB")
             readonly property date date: new Date(2026, 9, 12, 13, 45, 0)
         }
         readonly property QtObject audio: QtObject {
@@ -85,14 +86,14 @@ ShellRoot {
             function retainMixer(id) { retained = Object.assign({}, retained, { [id]: true }); }
             function releaseMixer(id) { const next = Object.assign({}, retained); delete next[id]; retained = next; }
             property var state: ({ kind: "ready", value: {
-                streams: [{id: "fixture-player", nodeId: "41", appName: "Програвач", label: "Музика", mediaName: "Музика", icon: "", volume: 0.45, muted: false, pendingVolume: false, pendingMute: false, requestedVolume: 0.45}],
+                streams: [{id: "fixture-player", nodeId: "41", appName: "Player", label: "Music", mediaName: "Music", icon: "", volume: 0.45, muted: false, pendingVolume: false, pendingMute: false, requestedVolume: 0.45}],
                 output: { id: "speaker", label: "Built-in Audio Analog Stereo", volume: 0.64, muted: false },
-                input: { id: "microphone", label: "Мікрофон", volume: 0.38, muted: false },
+                input: { id: "microphone", label: "Microphone", volume: 0.38, muted: false },
                 outputs: [
                     { id: "speaker", label: "Built-in Audio Analog Stereo", volume: 0.64, muted: false },
                     { id: "hdmi", label: "Navi 48 HDMI/DP Audio Controller Digital Stereo", volume: 0.5, muted: false }
                 ],
-                inputs: [{ id: "microphone", label: "Мікрофон", volume: 0.38, muted: false }]
+                inputs: [{ id: "microphone", label: "Microphone", volume: 0.38, muted: false }]
             } })
             signal commandFinished(string requestId, var result)
             function setStreamVolume(id, value) { lastStreamId = id; serial++; return "fixture-stream-" + serial; }
@@ -122,7 +123,7 @@ ShellRoot {
                     canUsePsk: true, signal: 46, bars: 2, device: "fixture-wifi" }
             ]
             property var state: ({ kind: "ready", value: {
-                label: "Pentad Studio Wi-Fi", connected: true, connectivity: "Інтернет",
+                label: "Pentad Studio Wi-Fi", connected: true, connectivity: "Internet",
                 wifiEnabled: true, wifiHardwareEnabled: true, wifiScanEnabled: false,
                 devices: [{ name: "fixture-wifi", type: "wifi", connected: false, scannerEnabled: false }], accessPoints: []
             } })
@@ -152,8 +153,8 @@ ShellRoot {
             readonly property string error: ""
             property var state: ({ kind: "ready", value: {
                 bluetooth: true, bluetoothAvailable: true, bluetoothDiscovering: false,
-                bluetoothDevices: [{ id: "fixture", label: "Навушники", connected: true, paired: true }],
-                vpns: [{ uuid: "fixture", name: "Робочий VPN", active: false }],
+                bluetoothDevices: [{ id: "fixture", label: "Headphones", connected: true, paired: true }],
+                vpns: [{ uuid: "fixture", name: "Work VPN", active: false }],
                 airplane: false, airplaneAvailable: true, night: true, nightAvailable: true,
                 profile: "balanced", busy: false, errorSetting: "", error: ""
             } })
@@ -188,7 +189,8 @@ ShellRoot {
             signal commandFinished(string id, var result)
             function setProfile(profile) { requestedProfile = profile; return "fixture-profile-" + (++serial); }
         }
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     function check(name, passed, detail) {
@@ -253,18 +255,18 @@ ShellRoot {
                 expireTimeout: 0, sender: "fixture"
             });
         }
-        services.organizer.addTask("Переглянути план на тиждень");
-        services.organizer.addTask("Підготувати нотатки до релізу");
-        services.organizer.addTask("Перевірити розгортання");
+        services.organizer.addTask("Review the plan for the week");
+        services.organizer.addTask("Prepare the release notes");
+        services.organizer.addTask("Check the deployment");
         services.organizer.setTab("calendar");
         services.organizer.setCollapsed(false);
         services.organizer.setSelectedDay(OrganizerLogic.dayKey(fakeUiServices.clock.date));
         services.calendarSources = [fixtureCalendar("fixture-work", "#F2C94C", [
-            { offset: 0, title: "Планування спринту", hour: 9, minutes: 75 },
-            { offset: 2, title: "Демо для команди", hour: 15, minutes: 45 },
+            { offset: 0, title: "Sprint planning", hour: 9, minutes: 75 },
+            { offset: 2, title: "Team demo", hour: 15, minutes: 45 },
         ]), fixtureCalendar("fixture-home", "#4FA3F7", [
-            { offset: 0, title: "День народження Олі", allDay: true },
-            { offset: 1, title: "Тренування", hour: 19, minutes: 60 },
+            { offset: 0, title: "Alex's birthday", allDay: true },
+            { offset: 1, title: "Workout", hour: 19, minutes: 60 },
         ])];
     }
     function fixtureCalendar(id, color, items) {
@@ -891,11 +893,11 @@ ShellRoot {
             const bluetoothTile = tileByKey("bluetooth");
             const dndTile = tileByKey("dnd");
             root.check("wifi-without-adapter-is-unavailable", !wifiTile.available
-                && !wifiTile.active && wifiTile.subtitle === "Немає адаптера");
+                && !wifiTile.active && wifiTile.subtitle === "No adapter");
             root.check("bluetooth-enabled-without-device-is-explicit", bluetoothTile.active
-                && bluetoothTile.subtitle === "Не підключено");
+                && bluetoothTile.subtitle === "Not connected");
             root.check("dnd-explains-competing-service", !dndTile.available
-                && dndTile.subtitle === "Інша служба");
+                && dndTile.subtitle === "Other service");
             root.capture(".unavailable.png", function(saved) {
                 root.check("unavailable-state-capture", saved);
                 const vpn = root.findNamed(panel.quickSettingsGrid, "control-center-details-vpn");
@@ -1064,7 +1066,7 @@ ShellRoot {
                     root.check("tasks-capture", saved);
                     const todo = root.findNamed(bar.popup.focusItem, "organizer-todo-list");
                     if (todo) {
-                        todo.draftField.text = "Тимчасове завдання";
+                        todo.draftField.text = "Temporary task";
                         root.services.organizer.setDraftText(todo.draftField.text);
                         root.clickButton(todo, "todo-add");
                     }
@@ -1076,7 +1078,7 @@ ShellRoot {
                 const todo = root.findNamed(bar.popup.focusItem, "organizer-todo-list");
                 root.check("task-add-clears-draft", !!todo && todo.draftField.text === ""
                     && root.services.organizer.document.tasks.length === 4);
-                const temporary = root.services.organizer.document.tasks.find(function(task) { return task.text === "Тимчасове завдання"; });
+                const temporary = root.services.organizer.document.tasks.find(function(task) { return task.text === "Temporary task"; });
                 if (temporary) root.services.organizer.removeTask(temporary.id);
                 root.capture(".short.png", function(saved) {
                     root.check("short-control-center-capture", saved);

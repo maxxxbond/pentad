@@ -4,6 +4,8 @@ import {
     buildSections, clipboardFailureText, dayTitle, entryType, entrySubtitle, formatSize, matchesQuery,
     newestFirst, rowTime, stashFailureText, typeBadge, typeCounts,
 } from '../../quickshell/logic/stash-view.mjs';
+import { english } from '../../quickshell/logic/i18n.mjs';
+import { catalogTranslator, marked } from './i18n-helpers.mjs';
 
 const NOW = new Date(2026, 9, 23, 15, 0);
 
@@ -36,9 +38,9 @@ function fixture() {
 
 test('buildSections orders pinned, days newest first, then earlier', () => {
     const { entries, metadata } = fixture();
-    const sections = buildSections(entries, metadata, { query: '', filter: 'all', now: NOW, language: 'uk' });
+    const sections = buildSections(entries, metadata, { query: '', filter: 'all', now: NOW, tr: english });
     assert.deepEqual(sections.map(section => section.id), ['pinned', 'today', 'yesterday', '2026-10-19', 'earlier']);
-    assert.deepEqual(sections.map(section => section.title), ['Закріплене', 'Сьогодні', 'Вчора', 'Понеділок', 'Раніше']);
+    assert.deepEqual(sections.map(section => section.title), ['Pinned', 'Today', 'Yesterday', 'Monday', 'Earlier']);
     const today = sections[1];
     assert.deepEqual(today.photos.map(entry => entry.id), ['p2', 'p1']);
     assert.deepEqual(today.rows.map(entry => entry.id), ['pdf']);
@@ -50,7 +52,7 @@ test('pinned photos are rows and pinned stays newest first', () => {
     const { entries, metadata } = fixture();
     entries[2].pinned = true;
     entries[3].pinned = true;
-    const pinned = buildSections(entries, metadata, { query: '', filter: 'all', now: NOW, language: 'en' })[0];
+    const pinned = buildSections(entries, metadata, { query: '', filter: 'all', now: NOW, tr: english })[0];
     assert.equal(pinned.title, 'Pinned');
     assert.deepEqual(pinned.photos, []);
     assert.deepEqual(pinned.rows.map(entry => entry.id), ['p2', 'p1', 'pin']);
@@ -58,69 +60,58 @@ test('pinned photos are rows and pinned stays newest first', () => {
 
 test('filter and query narrow the sections', () => {
     const { entries, metadata } = fixture();
-    const photos = buildSections(entries, metadata, { query: '', filter: 'photo', now: NOW, language: 'en' });
+    const photos = buildSections(entries, metadata, { query: '', filter: 'photo', now: NOW, tr: english });
     assert.deepEqual(photos.map(section => section.id), ['today']);
     assert.equal(photos[0].rows.length, 0);
     assert.equal(photos[0].photos.length, 2);
-    const links = buildSections(entries, metadata, { query: 'quickshell', filter: 'link', now: NOW, language: 'en' });
+    const links = buildSections(entries, metadata, { query: 'quickshell', filter: 'link', now: NOW, tr: english });
     assert.equal(links.length, 1);
     assert.deepEqual(links[0].rows.map(entry => entry.id), ['mon']);
-    assert.deepEqual(buildSections(entries, metadata, { query: 'nothing-here', filter: 'all', now: NOW, language: 'en' }), []);
+    assert.deepEqual(buildSections(entries, metadata, { query: 'nothing-here', filter: 'all', now: NOW, tr: english }), []);
 });
 
 test('sections use local calendar days, not 24 hour distance', () => {
     const late = new Date(2026, 9, 22, 23, 59).toISOString();
     const early = new Date(2026, 9, 23, 0, 1).toISOString();
     const entries = [file('a', 'a.txt', late), file('b', 'b.txt', early)];
-    const sections = buildSections(entries, {}, { query: '', filter: 'all', now: new Date(2026, 9, 23, 0, 30), language: 'en' });
+    const sections = buildSections(entries, {}, { query: '', filter: 'all', now: new Date(2026, 9, 23, 0, 30), tr: english });
     assert.deepEqual(sections.map(section => section.id), ['today', 'yesterday']);
 });
 
-test('dayTitle names days in both languages', () => {
-    assert.equal(dayTitle('pinned', NOW, 'uk'), 'Закріплене');
-    assert.equal(dayTitle('pinned', NOW, 'en'), 'Pinned');
-    assert.equal(dayTitle('today', NOW, 'uk'), 'Сьогодні');
-    assert.equal(dayTitle('yesterday', NOW, 'en'), 'Yesterday');
-    assert.equal(dayTitle('earlier', NOW, 'uk'), 'Раніше');
-    assert.equal(dayTitle('earlier', NOW, 'en'), 'Earlier');
-    assert.equal(dayTitle('2026-10-19', NOW, 'uk'), 'Понеділок');
-    assert.equal(dayTitle('2026-10-19', NOW, 'en'), 'Monday');
-    assert.equal(dayTitle('2026-10-17', NOW, 'en'), 'Saturday');
-    assert.equal(dayTitle('2026-10-12', NOW, 'uk'), '12 жовтня');
-    assert.equal(dayTitle('2026-10-12', NOW, 'en'), 'October 12');
-    assert.equal(dayTitle('2025-10-12', NOW, 'uk'), '12 жовтня 2025');
-    assert.equal(dayTitle('2025-12-31', NOW, 'en'), 'December 31, 2025');
+test('dayTitle names days', () => {
+    assert.equal(dayTitle('pinned', NOW, english), 'Pinned');
+    assert.equal(dayTitle('yesterday', NOW, english), 'Yesterday');
+    assert.equal(dayTitle('earlier', NOW, english), 'Earlier');
+    assert.equal(dayTitle('2026-10-19', NOW, english), 'Monday');
+    assert.equal(dayTitle('2026-10-17', NOW, english), 'Saturday');
+    assert.equal(dayTitle('2026-10-12', NOW, english), 'October 12');
+    assert.equal(dayTitle('2025-12-31', NOW, english), 'December 31, 2025');
 });
 
 test('rowTime shows clock times in days and dates in pinned', () => {
-    assert.equal(rowTime({ addedAt: at(23, 9, 5) }, 'today', 'uk', NOW), '09:05');
-    assert.equal(rowTime({ addedAt: at(19, 18, 40) }, '2026-10-19', 'en', NOW), '18:40');
-    assert.equal(rowTime({ addedAt: at(23, 14, 2) }, 'pinned', 'uk', NOW), '14:02');
-    assert.equal(rowTime({ addedAt: at(12, 9, 0) }, 'pinned', 'uk', NOW), '12 жовт');
-    assert.equal(rowTime({ addedAt: at(12, 9, 0) }, 'pinned', 'en', NOW), 'Oct 12');
-    assert.equal(rowTime({ addedAt: at(12, 9, 0, 9, 2025) }, 'pinned', 'en', NOW), 'Oct 12, 2025');
-    assert.equal(rowTime({ addedAt: '' }, 'earlier', 'uk', NOW), '');
-    assert.equal(rowTime({ addedAt: '' }, 'pinned', 'en', NOW), '');
+    assert.equal(rowTime({ addedAt: at(23, 9, 5) }, 'today', english, NOW), '09:05');
+    assert.equal(rowTime({ addedAt: at(19, 18, 40) }, '2026-10-19', english, NOW), '18:40');
+    assert.equal(rowTime({ addedAt: at(23, 14, 2) }, 'pinned', english, NOW), '14:02');
+    assert.equal(rowTime({ addedAt: at(12, 9, 0) }, 'pinned', english, NOW), 'Oct 12');
+    assert.equal(rowTime({ addedAt: at(12, 9, 0, 9, 2025) }, 'pinned', english, NOW), 'Oct 12, 2025');
+    assert.equal(rowTime({ addedAt: '' }, 'earlier', english, NOW), '');
+    assert.equal(rowTime({ addedAt: '' }, 'pinned', english, NOW), '');
 });
 
 test('rowTime in the flat recent list shows the clock today and the date before', () => {
-    assert.equal(rowTime({ addedAt: at(23, 9, 5) }, 'recent', 'uk', NOW), '09:05');
-    assert.equal(rowTime({ addedAt: at(22, 18, 40) }, 'recent', 'uk', NOW), '22 жовт');
-    assert.equal(rowTime({ addedAt: at(22, 18, 40) }, 'recent', 'en', NOW), 'Oct 22');
-    assert.equal(rowTime({ addedAt: '' }, 'recent', 'uk', NOW), '');
+    assert.equal(rowTime({ addedAt: at(23, 9, 5) }, 'recent', english, NOW), '09:05');
+    assert.equal(rowTime({ addedAt: at(22, 18, 40) }, 'recent', english, NOW), 'Oct 22');
+    assert.equal(rowTime({ addedAt: '' }, 'recent', english, NOW), '');
 });
 
 test('formatSize uses base 1024 with localized units', () => {
-    assert.equal(formatSize(2516582, 'uk'), '2,4 МБ');
-    assert.equal(formatSize(2516582, 'en'), '2.4 MB');
-    assert.equal(formatSize(188416, 'en'), '184 KB');
-    assert.equal(formatSize(188416, 'uk'), '184 КБ');
-    assert.equal(formatSize(812, 'uk'), '812 Б');
-    assert.equal(formatSize(812, 'en'), '812 B');
-    assert.equal(formatSize(0, 'en'), '0 B');
-    assert.equal(formatSize(1048575, 'en'), '1.0 MB');
-    assert.equal(formatSize(-1, 'en'), '');
-    assert.equal(formatSize(undefined, 'en'), '');
+    assert.equal(formatSize(2516582, english), '2.4 MB');
+    assert.equal(formatSize(188416, english), '184 KB');
+    assert.equal(formatSize(812, english), '812 B');
+    assert.equal(formatSize(0, english), '0 B');
+    assert.equal(formatSize(1048575, english), '1.0 MB');
+    assert.equal(formatSize(-1, english), '');
+    assert.equal(formatSize(undefined, english), '');
 });
 
 test('entryType maps kinds, mime types and extensions', () => {
@@ -163,40 +154,27 @@ test('entrySubtitle describes files, photos, links and notes', () => {
     const pdf = file('a', 'Договір.pdf', '');
     assert.equal(pdf.uri, 'file:///home/u/Documents/%D0%94%D0%BE%D0%B3%D0%BE%D0%B2%D1%96%D1%80.pdf');
     const info = { size: 2516582, mimeType: 'application/pdf', available: true };
-    assert.equal(entrySubtitle(pdf, info, { language: 'uk', home: '/home/u' }), 'PDF · 2,4 МБ · ~/Documents');
-    assert.equal(entrySubtitle(pdf, info, { language: 'en', home: '/home/u' }), 'PDF · 2.4 MB · ~/Documents');
-    assert.equal(entrySubtitle(pdf, info, { language: 'en', home: '/home/other' }), 'PDF · 2.4 MB · /home/u/Documents');
-    assert.equal(entrySubtitle(pdf, undefined, { language: 'en', home: '/home/u' }), 'PDF · ~/Documents');
-    assert.equal(entrySubtitle(pdf, { available: false }, { language: 'uk', home: '/home/u' }), 'Оригінал не знайдено');
-    assert.equal(entrySubtitle(pdf, { available: false }, { language: 'en', home: '/home/u' }), 'Original not found');
+    assert.equal(entrySubtitle(pdf, info, { tr: english, home: '/home/u' }), 'PDF · 2.4 MB · ~/Documents');
+    assert.equal(entrySubtitle(pdf, info, { tr: english, home: '/home/other' }), 'PDF · 2.4 MB · /home/u/Documents');
+    assert.equal(entrySubtitle(pdf, undefined, { tr: english, home: '/home/u' }), 'PDF · ~/Documents');
+    assert.equal(entrySubtitle(pdf, { available: false }, { tr: english, home: '/home/u' }), 'Original not found');
     const dir = { id: 'd', uri: 'file:///home/u/Projects/', label: 'Projects', addedAt: '', pinned: false };
-    assert.equal(entrySubtitle(dir, { folder: true, available: true, mimeType: 'inode/directory' }, { language: 'uk', home: '/home/u' }), 'Тека · ~');
-    assert.equal(entrySubtitle(dir, { folder: true, available: true }, { language: 'en', home: '/home/u' }), 'Folder · ~');
+    assert.equal(entrySubtitle(dir, { folder: true, available: true }, { tr: english, home: '/home/u' }), 'Folder · ~');
     const png = file('p', 'a.png', '');
-    assert.equal(entrySubtitle(png, { mimeType: 'image/png', size: 188416, available: true }, { language: 'uk', home: '/home/u' }), 'Фото · 184 КБ');
-    assert.equal(entrySubtitle(png, { mimeType: 'image/png', available: true }, { language: 'en', home: '/home/u' }), 'Photo');
+    assert.equal(entrySubtitle(png, { mimeType: 'image/png', available: true }, { tr: english, home: '/home/u' }), 'Photo');
     const web = { id: 'w', kind: 'image', uri: 'https://x.test/p', imageUrl: 'https://x.test/p.jpg', previewUrl: 'https://x.test/p.jpg', label: 'p', addedAt: '', pinned: false };
-    assert.equal(entrySubtitle(web, undefined, { language: 'uk', home: '' }), 'Веб-фото · не завантажено');
-    assert.equal(entrySubtitle(web, undefined, { language: 'en', home: '' }), 'Web photo · not downloaded');
+    assert.equal(entrySubtitle(web, undefined, { tr: english, home: '' }), 'Web photo · not downloaded');
     const saved = Object.assign({}, web, { localUri: 'file:///home/u/pic.jpg' });
-    assert.equal(entrySubtitle(saved, { mimeType: 'image/jpeg', size: 812, available: true }, { language: 'en', home: '/home/u' }), 'Photo · 812 B');
+    assert.equal(entrySubtitle(saved, { mimeType: 'image/jpeg', size: 812, available: true }, { tr: english, home: '/home/u' }), 'Photo · 812 B');
     const link = { id: 'l', kind: 'link', uri: 'https://www.example.org:8080/guide', label: 'g', addedAt: '', pinned: false };
-    assert.equal(entrySubtitle(link, undefined, { language: 'en', home: '' }), 'example.org');
+    assert.equal(entrySubtitle(link, undefined, { tr: english, home: '' }), 'example.org');
 });
 
-test('note subtitles use Ukrainian plural rules', () => {
+test('note subtitles count lines', () => {
     const note = lines => ({ id: 'n', kind: 'text', uri: '', text: Array.from({ length: lines }, (_, index) => 'l' + index).join('\n'), label: 'l0', addedAt: '', pinned: false });
-    const sub = (lines, language) => entrySubtitle(note(lines), undefined, { language, home: '' });
-    assert.equal(sub(1, 'uk'), 'Нотатка');
-    assert.equal(sub(3, 'uk'), 'Нотатка · 3 рядки');
-    assert.equal(sub(5, 'uk'), 'Нотатка · 5 рядків');
-    assert.equal(sub(11, 'uk'), 'Нотатка · 11 рядків');
-    assert.equal(sub(12, 'uk'), 'Нотатка · 12 рядків');
-    assert.equal(sub(14, 'uk'), 'Нотатка · 14 рядків');
-    assert.equal(sub(21, 'uk'), 'Нотатка · 21 рядок');
-    assert.equal(sub(22, 'uk'), 'Нотатка · 22 рядки');
-    assert.equal(sub(1, 'en'), 'Note');
-    assert.equal(sub(3, 'en'), 'Note · 3 lines');
+    const sub = (lines, tr) => entrySubtitle(note(lines), undefined, { tr, home: '' });
+    assert.equal(sub(1, english), 'Note');
+    assert.equal(sub(3, english), 'Note · 3 lines');
 });
 
 test('typeBadge gives a short label and a tone', () => {
@@ -224,34 +202,62 @@ test('newestFirst puts later entries first on equal times and undated ones last'
     assert.deepEqual(entries.map(entry => entry.id), ['old', 'legacy', 'a', 'b', 'newest'], 'input is not reordered');
 });
 
-test('stashFailureText names the store, entry and pin limits in both languages', () => {
-    assert.equal(stashFailureText('too-large', 'uk'), 'Сховок переповнений. Приберіть щось, щоб додати нове.');
-    assert.equal(stashFailureText('too-large', 'en'), 'Stash is full. Remove something to add more.');
-    assert.equal(stashFailureText('limit', 'uk'), 'Досягнуто 300 записів. Закріпіть важливе або приберіть зайве.');
-    assert.equal(stashFailureText('limit', 'en'), '300 items reached. Pin what matters or remove some.');
-    assert.equal(stashFailureText('pin-limit', 'uk'), 'Можна закріпити до 50 записів.');
-    assert.equal(stashFailureText('pin-limit', 'en'), 'You can pin up to 50 items.');
-    assert.equal(stashFailureText('item-too-large', 'uk'), 'Це завелике для Сховку.');
-    assert.equal(stashFailureText('item-too-large', 'en'), 'This is too large for the Stash.');
-    assert.equal(stashFailureText('preview', 'uk'), '');
-    assert.equal(stashFailureText('', 'en'), '');
+test('stashFailureText names the store, entry and pin limits', () => {
+    assert.equal(stashFailureText('too-large', english), 'Stash is full. Remove something to add more.');
+    assert.equal(stashFailureText('limit', english), '300 items reached. Pin what matters or remove some.');
+    assert.equal(stashFailureText('pin-limit', english), 'You can pin up to 50 items.');
+    assert.equal(stashFailureText('item-too-large', english), 'This is too large for the Stash.');
+    assert.equal(stashFailureText('preview', english), '');
+    assert.equal(stashFailureText('', english), '');
 });
 
-test('clipboardFailureText explains a failed paste or copy in both languages', () => {
-    assert.equal(clipboardFailureText('empty', 'uk'), 'Буфер обміну порожній.');
-    assert.equal(clipboardFailureText('empty', 'en'), 'The clipboard is empty.');
-    assert.equal(clipboardFailureText('clipboard-unavailable', 'uk'), 'Немає доступу до буфера обміну. Встановіть wl-clipboard.');
-    assert.equal(clipboardFailureText('clipboard-unavailable', 'en'), "Can't reach the clipboard. Install wl-clipboard.");
-    assert.equal(clipboardFailureText('helper-failed', 'uk'), 'Не вдалося виконати дію з буфером обміну.');
-    assert.equal(clipboardFailureText('helper-failed', 'en'), 'The clipboard action failed.');
+test('clipboardFailureText explains a failed paste or copy', () => {
+    assert.equal(clipboardFailureText('empty', english), 'The clipboard is empty.');
+    assert.equal(clipboardFailureText('clipboard-unavailable', english), "Can't reach the clipboard. Install wl-clipboard.");
+    assert.equal(clipboardFailureText('helper-failed', english), 'The clipboard action failed.');
     // Any other failure of a clipboard action reads the same; the store limits keep their own message.
-    assert.equal(clipboardFailureText('invalid', 'en'), 'The clipboard action failed.');
-    assert.equal(clipboardFailureText('helper-unavailable', 'uk'), 'Не вдалося виконати дію з буфером обміну.');
-    assert.equal(clipboardFailureText('item-too-large', 'en'), 'This is too large for the Stash.');
-    assert.equal(clipboardFailureText('too-large', 'uk'), 'Сховок переповнений. Приберіть щось, щоб додати нове.');
-    assert.equal(clipboardFailureText('limit', 'en'), '300 items reached. Pin what matters or remove some.');
+    assert.equal(clipboardFailureText('invalid', english), 'The clipboard action failed.');
+    assert.equal(clipboardFailureText('item-too-large', english), 'This is too large for the Stash.');
+    assert.equal(clipboardFailureText('limit', english), '300 items reached. Pin what matters or remove some.');
     // Preview and read-only are not failures the user can act on.
-    assert.equal(clipboardFailureText('preview', 'en'), '');
-    assert.equal(clipboardFailureText('read-only', 'uk'), '');
-    assert.equal(clipboardFailureText('', 'en'), '');
+    assert.equal(clipboardFailureText('preview', english), '');
+    assert.equal(clipboardFailureText('read-only', english), '');
+    assert.equal(clipboardFailureText('', english), '');
+});
+
+// A test catalog with three plural forms, a comma decimal mark and the day before the month.
+const testCatalog = catalogTranslator({
+    'Note': 'Nt',
+    '{count} line': { one: '{count} ln', few: '{count} lns', many: '{count} lnz' },
+    'decimal mark|.': ',',
+    'MB': 'MiB',
+    'date|October': 'Oct-x',
+    'short date|Oct': 'oc',
+    '{month} {day}': '{day} {month}',
+    '{month} {day}, {year}': '{day} {month} {year}',
+}, { plural: 'east-slavic' });
+
+test('subtitles, sizes and dates follow the catalog of the chosen language', () => {
+    const note = lines => ({ id: 'n', kind: 'text', uri: '', text: Array.from({ length: lines }, (_, index) => 'l' + index).join('\n'), label: 'l0', addedAt: '', pinned: false });
+    const sub = lines => entrySubtitle(note(lines), undefined, { tr: testCatalog, home: '' });
+    assert.equal(sub(1), 'Nt');
+    assert.equal(sub(3), 'Nt · 3 lns');
+    assert.equal(sub(5), 'Nt · 5 lnz');
+    assert.equal(sub(11), 'Nt · 11 lnz');
+    assert.equal(sub(21), 'Nt · 21 ln');
+    assert.equal(sub(22), 'Nt · 22 lns');
+    assert.equal(formatSize(2516582, testCatalog), '2,4 MiB');
+    // A unit the catalog leaves out stays English.
+    assert.equal(formatSize(188416, testCatalog), '184 KB');
+    assert.equal(dayTitle('2026-10-12', NOW, testCatalog), '12 Oct-x');
+    assert.equal(dayTitle('2025-10-12', NOW, testCatalog), '12 Oct-x 2025');
+    assert.equal(rowTime({ addedAt: at(12, 9, 0) }, 'pinned', testCatalog, NOW), '12 oc');
+});
+
+test('every Stash text goes through the translation function', () => {
+    assert.equal(dayTitle('pinned', NOW, marked), '[Pinned]');
+    assert.equal(dayTitle('2026-10-19', NOW, marked), '[Monday]');
+    assert.equal(stashFailureText('limit', marked), '[300 items reached. Pin what matters or remove some.]');
+    assert.equal(clipboardFailureText('empty', marked), '[The clipboard is empty.]');
+    assert.equal(entrySubtitle(file('a', 'x.pdf', ''), { available: false }, { tr: marked, home: '' }), '[Original not found]');
 });

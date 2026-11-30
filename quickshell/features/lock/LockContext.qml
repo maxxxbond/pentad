@@ -7,6 +7,7 @@ import qs.theme
 import '../../logic/config.mjs' as Config
 import '../../logic/wallpaper.mjs' as WallpaperLogic
 import '../../logic/lock-screen.mjs' as LockLogic
+import '../../services' as Services
 
 // What every lock surface reads: theme, language, wallpaper, keyboard state and the power
 // actions logind allows without asking. It reads Pentad's config documents and never writes.
@@ -22,9 +23,10 @@ Scope {
     property bool hasFace: false
 
     property string language: "auto"
-    readonly property bool ukrainian: LockLogic.ukrainian(language, Qt.locale().name)
+    // The interface language and its catalog, as in the main shell.
+    readonly property Services.I18n i18n: Services.I18n { choice: root.language }
     // Dates follow the interface language, not LC_TIME, so they never mix with other text.
-    readonly property var locale: Qt.locale(ukrainian ? "uk_UA" : "en_US")
+    readonly property var locale: i18n.locale
     property var wallpaperDocument: WallpaperLogic.wallpaperDefaults
 
     property bool capsLock: false
@@ -35,8 +37,8 @@ Scope {
 
     property var power: ({ suspend: false, reboot: false, poweroff: false })
 
-    function text(uk: string, en: string): string {
-        return ukrainian ? uk : en;
+    function text(source: string, args: var): string {
+        return i18n.text(source, args);
     }
 
     function wallpaperFor(output: string): string {
@@ -56,7 +58,7 @@ Scope {
         if (name === "theme")
             Theme.resolve(parsed.value);
         else if (name === "interface")
-            root.language = ["uk", "en"].includes(parsed.value.language) ? parsed.value.language : "auto";
+            root.language = parsed.value.language;
         else if (name === "wallpaper")
             root.wallpaperDocument = parsed.value;
     }

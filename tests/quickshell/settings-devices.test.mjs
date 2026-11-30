@@ -2,29 +2,29 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { batterySummary, bluetoothAction, bluetoothError, bluetoothKindIcon, brightnessOutputs, profileOptions } from '../../quickshell/logic/settings-devices.mjs';
+import { markedText } from './i18n-helpers.mjs';
 
-const en = (uk, value) => value;
-const uk = value => value;
+const en = source => source;
 const devicesPack = new URL('../../quickshell/assets/icons/material/devices/', import.meta.url).href;
 
 test('power profiles keep their order and get readable names', () => {
   assert.deepEqual(profileOptions(['power-saver', 'balanced', 'performance'], en).map(option => option.label),
     ['Power saver', 'Balanced', 'Performance']);
-  assert.deepEqual(profileOptions(['balanced', 'custom', '', 3], uk), [
-    { value: 'balanced', label: 'Збалансований' }, { value: 'custom', label: 'custom' }]);
+  assert.deepEqual(profileOptions(['balanced', 'custom', '', 3], markedText), [
+    { value: 'balanced', label: '[Balanced]' }, { value: 'custom', label: 'custom' }]);
   assert.deepEqual(profileOptions(undefined, en), []);
 });
 
 test('battery summary shows the rounded charge and the state', () => {
   assert.equal(batterySummary({ percent: 63.6, state: 'discharging' }, en), '64 % · Discharging');
-  assert.equal(batterySummary({ percent: 100, state: 'full' }, uk), '100 % · Заряджено');
+  assert.equal(batterySummary({ percent: 100, state: 'full' }, markedText), '100 % · [Fully charged]');
   assert.equal(batterySummary({ percent: null, state: 'unknown' }, en), 'Unknown');
   assert.equal(batterySummary(null, en), null);
 });
 
-test('Bluetooth failures read as sentences in both languages', () => {
+test('Bluetooth failures read as sentences', () => {
   assert.equal(bluetoothError('pairing-failed', en), 'Pairing failed. The device may ask for a PIN');
-  assert.equal(bluetoothError('timeout', uk), 'Пристрій не відповів вчасно');
+  assert.equal(bluetoothError('timeout', markedText), '[The device did not answer in time]');
   assert.equal(bluetoothError('weird', en), 'Bluetooth action failed (weird)');
   assert.equal(bluetoothError(undefined, en), 'Bluetooth action failed (failed)');
 });
@@ -57,5 +57,5 @@ test('a Bluetooth device row offers one main action that fits its state', () => 
   for (const state of [{ paired: false }, { paired: true }, { paired: true, connected: true }])
     assert.ok(existsSync(new URL(devicesPack + bluetoothAction(state).icon)));
   assert.equal(action.label(en), 'Connect');
-  assert.equal(action.label(uk), 'Підключити');
+  assert.equal(action.label(markedText), '[Connect]');
 });

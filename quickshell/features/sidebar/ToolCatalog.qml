@@ -16,12 +16,12 @@ Item {
     readonly property var rows: Tools.catalogRows(entries, { sectioned: resting })
     readonly property var pendingTiles: state.pendingInput ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
     readonly property var pinned: resting ? Tools.pinnedTools(sidebar.toolEntries, state.favorites, state.recent)
-        .map(entry => ({ toolId: entry.manifest.id, label: entry.manifest.name, symbol: sidebar.toolSymbol(entry.manifest.id), purpose: sidebar.toolPurpose(entry.manifest) })) : []
+        .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
     readonly property var history: resting && sidebar.services.fileTools ? sidebar.services.fileTools.history : []
     readonly property var categories: [...new Set(sidebar.toolEntries.map(entry => entry.manifest.tool.category))].sort()
     readonly property alias listView: results
     readonly property alias searchField: search
-    readonly property string viewLabel: state.catalogView === 'favorites' ? 'Favorites' : state.catalogView === 'recent' ? 'Recent' : 'All tools'
+    readonly property string viewLabel: t(state.catalogView === 'favorites' ? 'Favorites' : state.catalogView === 'recent' ? 'Recent' : 'All tools', { context: 'tool view' })
     property bool keyboardSelection: false
     // Something is dragged over the drawer: the catalog stays where it is, the tools that take the
     // input wear the drop rim and the rest step back.
@@ -48,7 +48,13 @@ Item {
         state.catalogScrollY = results.contentY - results.originY;
         state.selectTool(id, !!sidebar.toolState.pendingInput);
     }
-    function description(manifest) { return sidebar.toolPurpose(manifest); }
+    function t(source, args) { const services = sidebar.services; return services && typeof services.text === 'function' ? services.text(source, args) : source; }
+    function plural(count, one, other) {
+        const services = sidebar.services;
+        if (services && typeof services.plural === 'function') return services.plural(count, one, other);
+        return (count === 1 ? one : other).replace('{count}', String(count));
+    }
+    function description(manifest) { return t(sidebar.toolPurpose(manifest)); }
     function symbol(id) { return sidebar.toolSymbol(id); }
     onVisibleChanged: if (visible) Qt.callLater(function() {
         results.contentY = Math.max(results.originY, Math.min(results.originY + state.catalogScrollY,
@@ -187,7 +193,7 @@ Item {
             width: parent.width; height: 32
             PentadText {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: 'Tools'; role: 'title'; font.weight: Font.Medium
+                text: root.t('Tools'); role: 'title'; font.weight: Font.Medium
             }
 
         }
@@ -195,8 +201,8 @@ Item {
             id: search
             objectName: 'sidebar-tool-search'
             width: parent.width
-            placeholderText: 'Find a tool or action…'
-            accessibleName: 'Search tools by name, category or keyword'
+            placeholderText: root.t('Find a tool or action…')
+            accessibleName: root.t('Search tools by name, category or keyword')
             leftPadding: 40; rightPadding: 40
             background: ContinuousSurface {
                 objectName: 'sidebar-search-surface'
@@ -210,7 +216,7 @@ Item {
             SidebarButton {
                 visible: !!search.text
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
-                width: 32; text: ''; accessibleName: 'Clear search'
+                width: 32; text: ''; accessibleName: root.t('Clear search')
                 background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusSmall }
                 Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
                 onClicked: { root.state.searchQuery = ''; search.forceActiveFocus(); }
@@ -232,18 +238,18 @@ Item {
                 width: Math.min(148, (parent.width - 8) * 0.46)
                 label: root.viewLabel
                 selectedValue: root.state.catalogView
-                entries: [{ id: 'all', text: 'All tools' }]
-                    .concat(root.state.favorites.length || selectedValue === 'favorites' ? [{ id: 'favorites', text: 'Favorites' }] : [])
-                    .concat(root.state.recent.length || selectedValue === 'recent' ? [{ id: 'recent', text: 'Recent' }] : [])
+                entries: [{ id: 'all', text: root.t('All tools', { context: 'tool view' }) }]
+                    .concat(root.state.favorites.length || selectedValue === 'favorites' ? [{ id: 'favorites', text: root.t('Favorites') }] : [])
+                    .concat(root.state.recent.length || selectedValue === 'recent' ? [{ id: 'recent', text: root.t('Recent') }] : [])
                 onChosen: value => root.state.catalogView = value
             }
             Selector {
                 id: categoryButton
                 objectName: 'sidebar-category-selector'
                 width: parent.width - viewButton.width - 8
-                label: root.state.catalogCategory || 'All categories'
+                label: root.state.catalogCategory ? root.t(root.state.catalogCategory, { context: 'tool category' }) : root.t('All categories')
                 selectedValue: root.state.catalogCategory
-                entries: [{ id: '', text: 'All categories' }].concat(root.categories.map(category => ({ id: category, text: category })))
+                entries: [{ id: '', text: root.t('All categories') }].concat(root.categories.map(category => ({ id: category, text: root.t(category, { context: 'tool category' }) })))
                 onChosen: value => root.state.catalogCategory = value
             }
         }
@@ -252,22 +258,22 @@ Item {
             height: inputSummary.visible ? inputSummary.implicitHeight + 4 : 18
             PentadText {
                 visible: !inputSummary.visible
-                text: root.entries.length + (root.entries.length === 1 ? ' tool' : ' tools')
-                    + (root.state.searchQuery ? ' found' : '')
+                text: root.state.searchQuery ? root.plural(root.entries.length, '{count} tool found', '{count} tools found')
+                    : root.plural(root.entries.length, '{count} tool', '{count} tools')
                 role: 'caption'; color: Theme.tokens.textMuted; font.features: ({ tnum: 1 })
             }
             PentadText {
                 id: inputSummary
                 visible: !!root.state.pendingInput
                 width: parent.width - cancelInput.width - 8
-                text: 'Compatible with: ' + root.sidebar.pendingTypes
+                text: root.t('Compatible with: {types}', { types: root.sidebar.pendingTypes })
                 role: 'caption'; color: Theme.tokens.accent; maximumLineCount: 2; elide: Text.ElideRight
             }
             SidebarButton {
                 id: cancelInput
                 visible: !!root.state.pendingInput
                 anchors.right: parent.right
-                text: 'Cancel'; controlHeight: 28
+                text: root.t('Cancel'); controlHeight: 28
                 onClicked: root.state.clearIngress()
             }
         }
@@ -286,7 +292,7 @@ Item {
             height: 32
             PentadText {
                 x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 4
-                text: parent.section
+                text: root.t(parent.section, { context: 'tool category' })
                 role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
             }
         }
@@ -330,7 +336,7 @@ Item {
                 visible: root.history.length > 0
                 width: parent.width
                 spacing: 4
-                PentadText { x: 14; text: 'Recent results'; role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted }
+                PentadText { x: 14; text: root.t('Recent results'); role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted }
                 ListView {
                     objectName: 'sidebar-recent-results'
                     width: parent.width; height: 56
@@ -344,7 +350,7 @@ Item {
                         required property var modelData
                         width: 56; height: 56
                         Accessible.role: Accessible.Button
-                        Accessible.name: 'Open ' + modelData.name
+                        Accessible.name: root.t('Open {name}', { name: modelData.name })
                         FileThumb {
                             id: recentThumb
                             anchors.fill: parent
@@ -430,8 +436,8 @@ Item {
                 objectName: 'sidebar-launch-' + row.manifest.id
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: favoriteAction.left; rightMargin: 4 }
                 hoverEnabled: true
-                Accessible.name: row.manifest.name
-                Accessible.description: root.description(row.manifest) + '. ' + row.manifest.tool.execution
+                Accessible.name: root.t(row.manifest.name)
+                Accessible.description: root.description(row.manifest) + '. ' + root.t(row.manifest.tool.execution, { context: 'tool execution' })
                 PentadToolTip {
                     visible: launch.hovered || launch.visualFocus
                     text: root.description(row.manifest)
@@ -445,13 +451,13 @@ Item {
                             id: toolName
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, parent.width - (executionBadge.visible ? executionBadge.implicitWidth + 8 : 0))
-                            text: row.manifest.name; color: launch.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8); font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            text: root.t(row.manifest.name); color: launch.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8); font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
                         }
                         PentadText {
                             id: executionBadge
                             visible: row.manifest.tool.execution !== 'local'
                             anchors { left: toolName.right; leftMargin: 8; baseline: toolName.baseline }
-                            text: row.manifest.tool.execution === 'ai' ? 'AI' : 'Web'
+                            text: row.manifest.tool.execution === 'ai' ? root.t('AI') : root.t('Web')
                             role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap
                         }
                     }
@@ -465,7 +471,7 @@ Item {
                 id: favoriteAction
                 objectName: 'sidebar-favorite-' + row.manifest.id
                 anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                width: 32; text: ''; accessibleName: (row.favorite ? 'Remove favorite ' : 'Favorite ') + row.manifest.name
+                width: 32; text: ''; accessibleName: row.favorite ? root.t('Remove favorite {name}', { name: root.t(row.manifest.name) }) : root.t('Favorite {name}', { name: root.t(row.manifest.name) })
                 background: ContinuousSurface { fill: favoriteAction.visualFocus || favoriteAction.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusSmall }
                 // Only pinned tools show their star at rest; others reveal it on hover or keyboard focus.
                 Glyph {
@@ -491,8 +497,8 @@ Item {
             visible: results.count === 0
             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 28 }
             spacing: 12
-            PentadText { width: parent.width; text: root.state.pendingInput ? 'No compatible tools found' : 'No tools found'; role: 'section'; horizontalAlignment: Text.AlignHCenter; Accessible.role: Accessible.StaticText }
-            SidebarButton { objectName: 'sidebar-reset-filters'; anchors.horizontalCenter: parent.horizontalCenter; text: 'Reset filters'; onClicked: root.resetFilters() }
+            PentadText { width: parent.width; text: root.state.pendingInput ? root.t('No compatible tools found') : root.t('No tools found'); role: 'section'; horizontalAlignment: Text.AlignHCenter; Accessible.role: Accessible.StaticText }
+            SidebarButton { objectName: 'sidebar-reset-filters'; anchors.horizontalCenter: parent.horizontalCenter; text: root.t('Reset filters'); onClicked: root.resetFilters() }
         }
     }
     // The wheel is silent during a drag: resting on the list's edge scrolls it instead, until
@@ -504,7 +510,7 @@ Item {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         spacing: 8
         PentadText { visible: !!root.sidebar.ingressError; width: parent.width; text: root.sidebar.ingressError; role: 'caption'; color: Theme.tokens.error }
-        SidebarButton { visible: !!root.sidebar.fileReadRequestId; text: 'Cancel file read'; onClicked: root.sidebar.services.fileInput.cancel(root.sidebar.fileReadRequestId) }
+        SidebarButton { visible: !!root.sidebar.fileReadRequestId; text: root.t('Cancel file read'); onClicked: root.sidebar.services.fileInput.cancel(root.sidebar.fileReadRequestId) }
         Button {
             id: fileImport
             objectName: 'sidebar-choose-files'
@@ -514,8 +520,8 @@ Item {
             padding: 0
             scale: down ? 0.97 : 1
             Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
-            Accessible.name: 'Choose files'
-            Accessible.description: 'Choose local files to find a compatible tool. You can also drop text, links or files here.'
+            Accessible.name: root.t('Choose files')
+            Accessible.description: root.t('Choose local files to find a compatible tool. You can also drop text, links or files here.')
             PentadToolTip {
                 visible: fileImport.hovered || fileImport.visualFocus
                 text: fileImport.Accessible.description
@@ -542,7 +548,7 @@ Item {
                     PentadText {
                         objectName: 'sidebar-import-label'
                         width: parent.width
-                        text: root.sidebar.dragHover.mime ? 'Release to find a tool' : 'Choose files'
+                        text: root.sidebar.dragHover.mime ? root.t('Release to find a tool') : root.t('Choose files')
                         font.weight: Font.Medium; color: fileImport.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8); wrapMode: Text.NoWrap; elide: Text.ElideRight
                     }
                 }
@@ -552,7 +558,7 @@ Item {
                     width: 20; height: 20
                     running: !!root.sidebar.fileReadRequestId || !!(root.sidebar.services.filePicker && root.sidebar.services.filePicker.busy)
                     visible: running
-                    Accessible.name: 'Reading files'
+                    Accessible.name: root.t('Reading files')
                 }
                 Glyph {
                     visible: !importBusy.running

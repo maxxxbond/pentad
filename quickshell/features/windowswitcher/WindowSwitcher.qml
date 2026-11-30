@@ -18,10 +18,10 @@ Item {
     implicitHeight: 218
     width: parent ? parent.width : implicitWidth
     height: parent ? parent.height : implicitHeight
-    Accessible.name: navigation?.mode === 'application' ? tr('Вікна застосунку', 'Application windows')
-        : tr('Вікна', 'Windows')
+    Accessible.name: navigation?.mode === 'application' ? tr('Application windows')
+        : tr('Windows')
 
-    function tr(uk, en) { return services?.config?.documents?.interface?.language === 'uk' ? uk : en; }
+    function tr(source, args) { return services && typeof services.text === 'function' ? services.text(source, args) : source; }
     function refFor(client) { return { address: client.address, instanceId: client.instanceId }; }
     function cardInViewport(index) {
         const left = index * (cardWidth + 8);
@@ -63,8 +63,8 @@ Item {
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: root.navigation.mode === 'application'
-                        ? String(root.session?.anchorApp || root.candidates[0]?.appClass || root.candidates[0]?.appId || root.tr('Застосунок', 'Application'))
-                        : root.tr('Вікна', 'Windows')
+                        ? String(root.session?.anchorApp || root.candidates[0]?.appClass || root.candidates[0]?.appId || root.tr('Application'))
+                        : root.tr('Windows')
                     color: Theme.tokens.text
                     font.family: Theme.tokens.fontFamily; font.pixelSize: 16
                     elide: Text.ElideRight

@@ -34,11 +34,11 @@ Item {
     // settings card stay a PentadSlider.
     readonly property bool scrubberRow: compact && !vertical
     readonly property var brightnessSlider: scrubberRow ? scrubber : slider
-    readonly property string levelLabel: layoutManaged && detailText() !== "" ? detailText() : text("Яскравість", "Brightness")
+    readonly property string levelLabel: layoutManaged && detailText() !== "" ? detailText() : text("Brightness")
     readonly property real levelValue: adapterState.kind === "ready" ? (pending ? desired : adapterState.value) : 0.01
     readonly property url iconPath: Qt.resolvedUrl("../../assets/icons/material/controls/light-mode-symbolic.svg")
 
-    function text(uk, en) { return services ? services.text(uk, en) : en; }
+    function text(source, args) { return services ? services.text(source, args) : source; }
 
     function syncState() {
         if (adapterState.kind === "ready") lastConfirmed = adapterState.value;
@@ -140,7 +140,7 @@ Item {
                         anchors.centerIn: parent
                         source: Qt.resolvedUrl("../../assets/icons/material/controls/light-mode-symbolic.svg")
                         pixelSize: 20
-                        accessibleName: root.text("Яскравість", "Brightness")
+                        accessibleName: root.text("Brightness")
                     }
                 }
                 Item {
@@ -163,7 +163,7 @@ Item {
                         valueText: root.statusText()
                         valueKnown: root.adapterState.kind === "ready"
                         confirmedValue: root.confirmedValue
-                        accessibleName: root.text("Яскравість екрана", "Screen brightness")
+                        accessibleName: root.text("Screen brightness")
                         enabled: root.canAdjust
                         onMoved: root.requestBrightness(value)
                         Binding {
@@ -187,7 +187,7 @@ Item {
                         valueText: root.statusText()
                         valueKnown: root.adapterState.kind === "ready"
                         confirmedValue: root.confirmedValue
-                        accessibleName: root.text("Яскравість екрана", "Screen brightness")
+                        accessibleName: root.text("Screen brightness")
                         enabled: root.canAdjust
                         onMoved: function(next) { root.requestBrightness(next) }
                         Binding {

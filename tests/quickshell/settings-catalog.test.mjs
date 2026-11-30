@@ -6,6 +6,7 @@ import { readValue, commitCheck } from '../../quickshell/logic/settings-bindings
 import { validateCatalog, manifestFor, groups } from '../../quickshell/logic/settings-schema.mjs';
 import { pages, groupCaptions } from '../../quickshell/logic/settings-catalog.mjs';
 import { search } from '../../quickshell/logic/settings-search.mjs';
+import { catalogTranslator } from './i18n-helpers.mjs';
 
 const iconRoot = new URL('../../quickshell/assets/icons/', import.meta.url);
 const documents = () => structuredClone({ theme: defaults.theme, layout: defaults.layout, interface: defaults.interface,
@@ -36,11 +37,12 @@ test('every option value passes commitCheck', () => {
   }
 });
 
-test('labels are bilingual, short, and help comes in pairs', () => {
+test('labels are English and short, and help is English text', () => {
   const check = (node, where) => {
-    assert.ok(node.labelUk?.trim() && node.labelEn?.trim(), `${where} label`);
-    assert.ok(node.labelUk.length <= 32 && node.labelEn.length <= 32, `${where} label too long`);
-    assert.equal(Boolean(node.helpUk), Boolean(node.helpEn), `${where} help pair`);
+    assert.ok(typeof node.label === 'string' && node.label.trim(), `${where} label`);
+    assert.ok(node.label.length <= 32, `${where} label too long`);
+    if (node.help !== undefined) assert.ok(typeof node.help === 'string' && node.help.trim(), `${where} help`);
+    for (const key of Object.keys(node)) assert.doesNotMatch(key, /(?:Uk|En)$/, `${where}.${key}`);
   };
   for (const page of pages) {
     check(page, page.id);
@@ -57,7 +59,7 @@ test('labels are bilingual, short, and help comes in pairs', () => {
 
 test('group captions exist for all four groups', () => {
   for (const group of groups) {
-    assert.ok(groupCaptions[group]?.uk && groupCaptions[group]?.en, group);
+    assert.ok(typeof groupCaptions[group] === 'string' && groupCaptions[group], group);
     assert.ok(pages.some(page => page.group === group), group);
   }
 });
@@ -82,7 +84,7 @@ test('catalog defaults match the config defaults they describe', () => {
   }
 });
 
-test('the Super key symbol is one row on the Shortcuts page, found by search in both languages', () => {
+test('the Super key symbol is one row on the Shortcuts page, found by search', () => {
   const found = items.filter(([, item]) => item.document === 'interface' && item.path === 'superKeyLogo');
   assert.equal(found.length, 1);
   const [page, item] = found[0];
@@ -92,8 +94,12 @@ test('the Super key symbol is one row on the Shortcuts page, found by search in 
   assert.equal(readValue(documents(), item), 'pentad');
   const rejected = commitCheck(documents(), item, 'arch');
   assert.equal(rejected.ok, false);
-  for (const query of ['super key', 'tux', 'penguin', 'logo', 'символ', 'пінгвін', 'логотип'])
-    assert.ok(search(pages, query, 'en').some(hit => hit.pageId === 'shortcuts' && hit.key === 'superKeyLogo'), query);
+  for (const query of ['super key', 'tux', 'penguin', 'logo'])
+    assert.ok(search(pages, query).some(hit => hit.pageId === 'shortcuts' && hit.key === 'superKeyLogo'), query);
+  // A translation adds its own words for the row.
+  const tr = catalogTranslator({}, { keywords: { 'item:superKeyLogo': 'zyxlogo, zyxkey' } });
+  assert.ok(search(pages, 'zyxlogo', tr).some(hit => hit.key === 'superKeyLogo'));
+  assert.ok(!search(pages, 'zyxlogo').some(hit => hit.key === 'superKeyLogo'));
 });
 
 test('manifestFor works for every page', () => {
@@ -116,12 +122,12 @@ test('the Models page edits only the models document and its editors stay out of
   assert.equal(checked.name, 'models');
   assert.equal(checked.document.privacy.localOnly, true);
   assert.deepEqual(page.sections.filter(section => section.untitled).map(section => section.id), ['overview', 'providers']);
-  for (const query of ['ollama', 'моделі', 'vram', 'ключ']) assert.ok(search(pages, query, 'en').some(hit => hit.pageId === 'models'), query);
+  for (const query of ['ollama', 'models', 'vram', 'key']) assert.ok(search(pages, query).some(hit => hit.pageId === 'models'), query);
 });
 
 test('model editors are refused outside the models document', () => {
-  const page = { id: 'x', group: 'behavior', labelUk: 'Ікс', labelEn: 'X', keywords: [], sections: [{ id: 's', labelUk: 'С', labelEn: 'S', untitled: 'yes',
-    items: [{ key: 'k', kind: 'select', control: 'modelRoles', document: 'layout', path: 'widgets', labelUk: 'Р', labelEn: 'R' }] }] };
+  const page = { id: 'x', group: 'behavior', label: 'X', keywords: [], sections: [{ id: 's', label: 'S', untitled: 'yes',
+    items: [{ key: 'k', kind: 'select', control: 'modelRoles', document: 'layout', path: 'widgets', label: 'R' }] }] };
   const result = validateCatalog([page]);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(error => /requires document models/.test(error)));

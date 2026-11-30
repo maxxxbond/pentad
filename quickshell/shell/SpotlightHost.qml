@@ -101,15 +101,15 @@ PanelWindow {
         }
     }
     function kind(result) {
-        return ({ app: services.text('Застосунок', 'Application'), calc: services.text('Обчислення', 'Calculation'),
-            clipboard: services.text('Буфер обміну', 'Clipboard'), emoji: 'Emoji', web: services.text('Вебпошук', 'Web search'),
-            file: result?.preview?.kind === 'folder' ? services.text('Тека', 'Folder') : services.text('Файл', 'File') })[result?.category] || '';
+        return ({ app: services.text('Application'), calc: services.text('Calculation'),
+            clipboard: services.text('Clipboard'), emoji: 'Emoji', web: services.text('Web search'),
+            file: result?.preview?.kind === 'folder' ? services.text('Folder') : services.text('File') })[result?.category] || '';
     }
     // What a clipboard entry holds, named for the preview facts.
     function clipKind(result) {
-        return ({ image: services.text('Зображення', 'Image'), link: services.text('Посилання', 'Link'),
-            color: services.text('Колір', 'Colour'), path: services.text('Шлях', 'Path') })[result?.preview?.kind]
-            || services.text('Текст', 'Text');
+        return ({ image: services.text('Image'), link: services.text('Link'),
+            color: services.text('Colour'), path: services.text('Path') })[result?.preview?.kind]
+            || services.text('Text');
     }
     function clipGlyph(kind) {
         return Qt.resolvedUrl('../assets/icons/' + (({ image: 'spotlight/image.svg', link: 'material/stash/link-symbolic.svg',
@@ -118,15 +118,15 @@ PanelWindow {
     // Fact rows under a clipboard preview: kind, then size, site or text length.
     function clipFacts(result, text) {
         const preview = result?.preview || {};
-        const rows = [[services.text('Тип', 'Kind'), clipKind(result)]];
+        const rows = [[services.text('Kind'), clipKind(result)]];
         if (preview.kind === 'image') {
             const parts = String(preview.content || '').match(/^(\w+) image \((\d+)x(\d+)(?:, (.+))?\)$/);
-            if (parts) rows.push([services.text('Розмір', 'Size'), parts[2] + ' × ' + parts[3]],
-                [services.text('Формат', 'Format'), parts[1] + (parts[4] ? ' · ' + parts[4] : '')]);
-        } else if (preview.kind === 'link' && preview.host) rows.push([services.text('Сайт', 'Site'), preview.host]);
+            if (parts) rows.push([services.text('Size'), parts[2] + ' × ' + parts[3]],
+                [services.text('Format'), parts[1] + (parts[4] ? ' · ' + parts[4] : '')]);
+        } else if (preview.kind === 'link' && preview.host) rows.push([services.text('Site'), preview.host]);
         if (text && preview.kind !== 'image') {
-            rows.push([services.text('Символів', 'Characters'), String(text.length)]);
-            if (text.lines > 1) rows.push([services.text('Рядків', 'Lines'), String(text.lines)]);
+            rows.push([services.text('Characters'), String(text.length)]);
+            if (text.lines > 1) rows.push([services.text('Lines'), String(text.lines)]);
         }
         return rows;
     }
@@ -174,7 +174,7 @@ PanelWindow {
                             x: 10; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36
                             focusPolicy: Qt.NoFocus
                             readonly property bool nested: window.spotlight.page !== 'results'
-                            Accessible.name: nested ? window.services.text('Назад', 'Back') : window.services.text('Застосунки', 'Applications')
+                            Accessible.name: nested ? window.services.text('Back') : window.services.text('Applications')
                             onClicked: {
                                 if (!window.spotlight.back()) window.spotlight.runAction('mode-app');
                                 search.forceActiveFocus();
@@ -201,7 +201,7 @@ PanelWindow {
                             width: Math.max(0, parent.width - x - 20); height: 44
                             leftPadding: 0; rightPadding: 0
                             font.pixelSize: dock.narrow ? Metrics.textSection : Metrics.textTitle
-                            placeholderText: window.services.text('Пошук застосунків, обчислення, емодзі…', 'Search apps, calculate, emoji…')
+                            placeholderText: window.services.text('Search apps, calculate, emoji…')
                             text: window.spotlight.query; maximumLength: 256
                             background: Item {}
                             onTextEdited: window.spotlight.query = text
@@ -222,19 +222,19 @@ PanelWindow {
                             anchors.centerIn: parent
                             spacing: 2
                             ModeButton {
-                                label: window.services.text('Застосунки', 'Applications')
+                                label: window.services.text('Applications')
                                 iconSource: Qt.resolvedUrl('../assets/icons/spotlight/apps.svg')
                                 selected: window.spotlight.page === 'results' && !window.spotlight.query.trim()
                                 onClicked: { window.spotlight.runAction('mode-app'); search.forceActiveFocus(); }
                             }
                             ModeButton {
-                                label: window.services.text('Буфер обміну', 'Clipboard')
+                                label: window.services.text('Clipboard')
                                 iconSource: Qt.resolvedUrl('../assets/icons/spotlight/clipboard.svg')
                                 selected: window.spotlight.query.trim() === 'cb' || window.spotlight.query.trim().startsWith('cb ')
                                 onClicked: { window.spotlight.runAction('mode-clipboard'); search.forceActiveFocus(); }
                             }
                             ModeButton {
-                                label: window.services.text('Емодзі', 'Emoji')
+                                label: window.services.text('Emoji')
                                 iconSource: Qt.resolvedUrl('../assets/icons/spotlight/emoji.svg')
                                 selected: window.spotlight.query.trim().startsWith(':')
                                 onClicked: { window.spotlight.runAction('mode-emoji'); search.forceActiveFocus(); }
@@ -312,7 +312,7 @@ PanelWindow {
                                         y: header.height; width: parent.width; height: 48
                                         hoverEnabled: true; focusPolicy: Qt.NoFocus
                                         Accessible.name: entry.modelData.title
-                                        Accessible.description: (entry.pinned ? window.services.text('Закріплено. ', 'Pinned. ') : '')
+                                        Accessible.description: (entry.pinned ? window.services.text('Pinned. ') : '')
                                             + (entry.modelData.subtitle || '')
                                         enabled: !window.spotlight.pending
                                         leftPadding: 8; rightPadding: 12; topPadding: 0; bottomPadding: 0
@@ -411,7 +411,7 @@ PanelWindow {
                                     anchors.centerIn: parent; width: parent.width - 48
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: list.count === 0 && !window.spotlight.searchPending
-                                    text: window.services.text('Нічого не знайдено', 'No results')
+                                    text: window.services.text('No results')
                                     color: Theme.tokens.textMuted
                                 }
                             }
@@ -591,10 +591,10 @@ PanelWindow {
                                         readonly property var rows: pane.category === 'clipboard'
                                             ? window.clipFacts(pane.result, window.spotlight.selectionText)
                                             : pane.category !== 'file' ? [] : [
-                                            [window.services.text('Тип', 'Kind'), window.kind(pane.result)],
-                                            [window.services.text('Розмір', 'Size'), Search.formatFileSize(pane.preview.size,
-                                                window.services.text('Б,КБ,МБ,ГБ,ТБ', 'B,KB,MB,GB,TB').split(','))],
-                                            [window.services.text('Змінено', 'Modified'), window.modifiedText(pane.preview.modified)]
+                                            [window.services.text('Kind'), window.kind(pane.result)],
+                                            [window.services.text('Size'), Search.formatFileSize(pane.preview.size,
+                                                window.services.text('B,KB,MB,GB,TB').split(','))],
+                                            [window.services.text('Modified'), window.modifiedText(pane.preview.modified)]
                                         ].filter(row => row[1].length > 0)
                                         width: parent.width; topPadding: 8
                                         visible: rows.length > 0

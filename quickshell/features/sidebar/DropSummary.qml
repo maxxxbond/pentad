@@ -35,7 +35,7 @@ Column {
             PentadText {
                 objectName: 'sidebar-drop-summary'
                 width: parent.width
-                text: Files.dragSummary(root.items) || root.sidebar.tr('Перетягування', 'Dragged content')
+                text: Files.dragSummary(root.items) || root.sidebar.tr('Dragged content')
                 role: 'section'; font.weight: Font.Medium
                 wrapMode: Text.NoWrap; elide: Text.ElideMiddle
                 solid: true
@@ -44,8 +44,8 @@ Column {
                 objectName: 'sidebar-drop-kind'
                 readonly property bool refused: !root.sidebar.generalAccepts(root.sidebar.dragHover)
                 width: parent.width
-                text: refused ? root.sidebar.tr('Жоден інструмент цього не приймає', 'No tool accepts this')
-                    : Files.kindLabel(root.items) || root.sidebar.tr('Відпустіть, щоб вибрати інструмент', 'Release to choose a tool')
+                text: refused ? root.sidebar.tr('No tool accepts this')
+                    : Files.kindLabel(root.items) || root.sidebar.tr('Release to choose a tool')
                 role: 'caption'
                 color: refused ? Theme.tokens.error : Theme.tokens.textMuted
                 wrapMode: Text.NoWrap; elide: Text.ElideRight

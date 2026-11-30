@@ -5,6 +5,7 @@ import qs.plugins
 import qs.theme
 import qs.services
 import qs.features.sidebar
+import "../logic/i18n.mjs" as I18nLogic
 
 // Drives the file and text tools through the real sidebar, reader and file-tool helper.
 // Inputs are staged copies of quickshell/tests/fixtures/file-tools inside the disposable config.
@@ -18,7 +19,8 @@ ShellRoot {
     property var fakeServices: QtObject {
         readonly property bool preview: true
         readonly property bool safeMode: true
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var config: QtObject { readonly property var documents: ({ layout: { widgets: [] } }) }
         readonly property var plugins: root.registry
         readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
@@ -377,9 +379,9 @@ ShellRoot {
         function() {
             const tool = root.view();
             if (!tool) return false;
-            tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: 'Привіт, Pentad tools' }], 'replace');
+            tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: 'Héllo, Pentad tools' }], 'replace');
             tool.convert('slug');
-            root.check('text-case-slugs-ukrainian', tool.result === 'pryvit-pentad-tools', tool.result || tool.message);
+            root.check('text-case-slugs-diacritics', tool.result === 'hello-pentad-tools', tool.result || tool.message);
             return root.capture('.text-tools.png');
         },
         function() { return root.open('color'); },

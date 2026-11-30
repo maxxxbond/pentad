@@ -19,7 +19,7 @@ Item {
     Accessible.name: accessibleName
     Accessible.role: Accessible.Graphic
     Accessible.description: Pentads.zones.filter(function(zone) { return root.zones.indexOf(zone.id) >= 0; })
-        .map(function(zone) { return zone.labelEn; }).join(", ")
+        .map(function(zone) { return zone.label; }).join(", ")
 
     Row {
         spacing: root.gap

@@ -87,7 +87,7 @@ test('all text-tool adapters preserve drafts on rejection and retain their appen
     const qml = await readFile(new URL(`../../quickshell/widgets/${name}/View.qml`, import.meta.url), 'utf8');
     const method = /^    function acceptInput\([^\n]*\) \{.*?^    \}/ms.exec(qml)[0];
     const source = { text: 'saved' };
-    const root = { message: '', services: { text: (uk, en) => en } };
+    const root = { message: '', services: { text: source => source } };
     const context = vm.createContext({ source, root, Tools: { mergeTextInput } });
     vm.runInContext(method, context, { timeout: 1000 });
     for (const [items, choice] of [[[], 'replace'], [[null], 'replace'], [[{ value: 'new' }], 'invalid'], [[{ value: 'new' }], '']]) {

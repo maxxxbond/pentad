@@ -20,6 +20,8 @@ const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelCo
 const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models'];
 const actionControls = ['button', 'link', 'value', 'panel'];
 const nonEmpty = value => typeof value === 'string' && value.trim() !== '';
+// Labels are English; services.text translates them when they are shown.
+const labelled = value => nonEmpty(value.label);
 
 function itemErrors(item, path, keys, errors) {
   if (!object(item)) { errors.push(`${path} must be an object`); return; }
@@ -27,14 +29,14 @@ function itemErrors(item, path, keys, errors) {
   else if (keys.has(item.key)) errors.push(`${path} duplicate item key: ${item.key}`);
   else keys.add(item.key);
   if (!controls.includes(item.control)) errors.push(`${path}.control is invalid`);
-  if (!nonEmpty(item.labelUk) || !nonEmpty(item.labelEn)) errors.push(`${path} requires labelUk and labelEn`);
+  if (!labelled(item)) errors.push(`${path} requires label`);
   if (!actionControls.includes(item.control)) {
     if (!documents.includes(item.document)) errors.push(`${path}.document is invalid`);
     if (!nonEmpty(item.path)) errors.push(`${path}.path is required`);
   }
   if (item.control === 'toggle' && item.kind !== 'boolean') errors.push(`${path} toggle requires kind boolean`);
   if (['segmented', 'dropdown'].includes(item.control) && (!Array.isArray(item.options) || !item.options.length)) errors.push(`${path} ${item.control} requires options`);
-  if (Array.isArray(item.options) && item.options.some(option => !object(option) || !own(option, 'value') || !nonEmpty(option.labelUk) || !nonEmpty(option.labelEn))) errors.push(`${path}.options must contain {value,labelUk,labelEn}`);
+  if (Array.isArray(item.options) && item.options.some(option => !object(option) || !own(option, 'value') || !labelled(option))) errors.push(`${path}.options must contain {value,label}`);
   if (item.control === 'slider') {
     if (!(typeof item.min === 'number' && typeof item.max === 'number' && item.min < item.max)) errors.push(`${path} slider requires min < max`);
     if (!(typeof item.step === 'number' && item.step > 0)) errors.push(`${path} slider requires step > 0`);
@@ -56,10 +58,10 @@ function itemErrors(item, path, keys, errors) {
   if (item.control === 'chips') {
     if (item.kind !== 'select') errors.push(`${path} chips requires kind select`);
     if (!Array.isArray(item.choices) || !item.choices.length
-      || item.choices.some(choice => !object(choice) || !own(choice, 'value') || !nonEmpty(choice.labelUk) || !nonEmpty(choice.labelEn)))
-      errors.push(`${path} chips requires choices {value,labelUk,labelEn}`);
+      || item.choices.some(choice => !object(choice) || !own(choice, 'value') || !labelled(choice)))
+      errors.push(`${path} chips requires choices {value,label}`);
     if (item.sentinel !== undefined && !nonEmpty(item.sentinel)) errors.push(`${path}.sentinel must be a non-empty string`);
-    if (Boolean(item.sentinelUk) !== Boolean(item.sentinelEn)) errors.push(`${path} sentinel labels come in pairs`);
+    if (item.sentinelLabel !== undefined && !nonEmpty(item.sentinelLabel)) errors.push(`${path}.sentinelLabel must be a non-empty string`);
   }
   if (item.unit !== undefined && (!nonEmpty(item.unit) || !['slider', 'stepper'].includes(item.control))) errors.push(`${path}.unit requires a non-empty string on a slider or stepper`);
   if (item.prefix !== undefined && (!nonEmpty(item.prefix) || item.control !== 'text')) errors.push(`${path}.prefix requires a non-empty string on a text control`);
@@ -81,7 +83,7 @@ export function validateCatalog(pages) {
     else if (ids.has(page.id)) errors.push(`${path} duplicate page id: ${page.id}`);
     else ids.add(page.id);
     if (!groups.includes(page.group)) errors.push(`${path}.group is invalid`);
-    if (!nonEmpty(page.labelUk) || !nonEmpty(page.labelEn)) errors.push(`${path} requires labelUk and labelEn`);
+    if (!labelled(page)) errors.push(`${path} requires label`);
     if (!Array.isArray(page.keywords)) errors.push(`${path}.keywords must be an array`);
     const tabs = new Set((Array.isArray(page.tabs) ? page.tabs : []).filter(object).map(tab => tab.id));
     if (!Array.isArray(page.sections)) { errors.push(`${path}.sections must be an array`); continue; }
@@ -109,9 +111,9 @@ export function manifestFor(page) {
   const settingsFields = [];
   for (const section of page.sections) for (const item of section.items) {
     if (actionControls.includes(item.control) || editorControls.includes(item.control)) continue;
-    const field = { key: item.key, kind: item.kind, label: item.labelEn };
+    const field = { key: item.key, kind: item.kind, label: item.label };
     if (own(item, 'default')) { field.default = item.default; defaults[item.key] = item.default; }
-    if (item.options) field.options = item.options.map(option => ({ value: option.value, label: option.labelEn }));
+    if (item.options) field.options = item.options.map(option => ({ value: option.value, label: option.label }));
     if (typeof item.min === 'number') field.min = item.min;
     if (typeof item.max === 'number') field.max = item.max;
     settingsFields.push(field);

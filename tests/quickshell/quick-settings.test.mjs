@@ -62,7 +62,7 @@ test('network icon toggles the Wi-Fi radio; unavailable and pending controls do 
 });
 
 test('Wi-Fi tile ignores the active wired connection and uses the connected SSID', () => {
-  const text = (_uk, en) => en;
+  const text = source => source;
   const wired = { kind: 'ready', value: { primary: 'wired', label: 'Ethernet', connected: true,
     wifiEnabled: true, wifiHardwareEnabled: true, devices: [{ type: 'wifi' }], accessPoints: [] } };
   assert.deepEqual(wifiTileState(wired, text),

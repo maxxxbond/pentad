@@ -61,7 +61,7 @@ Item {
         onDropped: function(drop) { root.dropOnTile(drop, null, entry); }
     }
 
-    function tr(uk, en) { return typeof root.services.text === 'function' ? root.services.text(uk, en) : en; }
+    function tr(source, args) { return typeof root.services.text === 'function' ? root.services.text(source, args) : source; }
     function offer(drag, accepted) {
         drag.accepted = accepted;
         if (accepted) drag.accept(Qt.CopyAction);
@@ -226,7 +226,7 @@ Item {
         if (offer.mime !== 'text/uri-list') return root.routeItems([ToolLogic.classifyText(offer.value)], targetId);
         const parsed = ToolLogic.parseUriList(offer.value);
         if (!parsed.ok) {
-            ingressError = parsed.reason === 'empty' ? root.tr('Тут нічого не було.', 'The drop was empty.')
+            ingressError = parsed.reason === 'empty' ? root.tr('The drop was empty.')
                 : 'Only local files and HTTP(S) URLs are supported.';
             return false;
         }

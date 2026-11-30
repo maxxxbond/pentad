@@ -60,9 +60,9 @@ Item {
         headerError = result.ok ? "" : result.reason || "failed";
     }
     function profileLabel(profile) {
-        if (profile === "balanced") return services.text("Збалансований", "Balanced");
-        if (profile === "performance") return services.text("Продуктивність", "Performance");
-        if (profile === "power-saver" || profile === "powersave") return services.text("Енергозбереження", "Power saver");
+        if (profile === "balanced") return services.text("Balanced");
+        if (profile === "performance") return services.text("Performance");
+        if (profile === "power-saver" || profile === "powersave") return services.text("Power saver");
         return profile;
     }
     function selectProfile(profile) {
@@ -133,7 +133,7 @@ Item {
         function onCommandFinished(id, result) {
             if (id !== root.profileRequestId) return;
             root.profileRequestId = "";
-            root.profileError = result.ok ? "" : root.services.text("Не вдалося змінити профіль", "Could not change profile");
+            root.profileError = result.ok ? "" : root.services.text("Could not change profile");
         }
     }
 
@@ -151,7 +151,7 @@ Item {
                 iconSize: Metrics.menuActionIcon
                 width: 36
                 controlHeight: 36
-                accessibleName: root.services.text("Назад до швидких налаштувань", "Back to quick settings")
+                accessibleName: root.services.text("Back to quick settings")
                 requestedEnabled: root.section !== "session" || !root.services.session.pending
                 onPressed: root.backRequested()
             }
@@ -161,10 +161,10 @@ Item {
                 text: root.section === "network" ? "Wi-Fi"
                     : root.section === "bluetooth" ? "Bluetooth"
                     : root.section === "vpn" ? "VPN"
-                    : root.section === "energy" ? root.services.text("Енергопрофіль", "Power profile")
-                    : root.section === "session" ? root.services.text("Сесія та ПК", "Session and PC")
-                    : root.section === "audio-input" ? root.services.text("Мікрофон", "Microphone")
-                    : root.services.text("Аудіовихід", "Audio output")
+                    : root.section === "energy" ? root.services.text("Power profile")
+                    : root.section === "session" ? root.services.text("Session and PC")
+                    : root.section === "audio-input" ? root.services.text("Microphone")
+                    : root.services.text("Audio output")
                 role: "section"
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
@@ -182,8 +182,8 @@ Item {
                 readonly property bool scanning: bluetooth ? root.bluetoothScanning : !!controls && controls.scanning
                 ink: scanning ? Theme.tokens.accent : Theme.tokens.text
                 accessibleName: bluetooth
-                    ? (scanning ? root.services.text("Зупинити пошук", "Stop search") : root.services.text("Шукати пристрої", "Search for devices"))
-                    : (scanning ? root.services.text("Зупинити пошук", "Stop scan") : root.services.text("Шукати мережі", "Scan networks"))
+                    ? (scanning ? root.services.text("Stop search") : root.services.text("Search for devices"))
+                    : (scanning ? root.services.text("Stop scan") : root.services.text("Scan networks"))
                 requestedEnabled: bluetooth ? root.bluetoothOn && !root.services.quickSettings.safeMode
                     : !!controls && controls.scanAvailable
                 PentadHint {
@@ -203,8 +203,8 @@ Item {
                 height: 36
                 text: ""
                 accessibleName: root.section === "audio-output" || root.section === "audio-input"
-                    ? (root.actionOn ? root.services.text("Вимкнути звук", "Mute") : root.services.text("Увімкнути звук", "Unmute"))
-                    : (root.actionOn ? root.services.text("Вимкнути", "Turn off") : root.services.text("Увімкнути", "Turn on"))
+                    ? (root.actionOn ? root.services.text("Mute") : root.services.text("Unmute"))
+                    : (root.actionOn ? root.services.text("Turn off") : root.services.text("Turn on"))
                 PentadHint {
                     text: headerAction.accessibleName
                     shown: headerAction.hovered || headerAction.activeFocus
@@ -282,7 +282,7 @@ Item {
                                     width: details.width
                                     text: root.profileLabel(modelData)
                                     selected: modelData === root.profileValue.actual
-                                    subtitle: selected ? root.services.text("Поточний профіль", "Current profile") : ""
+                                    subtitle: selected ? root.services.text("Current profile") : ""
                                     enabled: root.services.power.active && !root.services.power.safeMode
                                         && !root.profileValue.pending && !root.profileRequestId
                                     onPressed: root.selectProfile(modelData)
@@ -291,7 +291,7 @@ Item {
                             PentadText {
                                 width: parent.width
                                 visible: root.profileState.kind !== "ready"
-                                text: root.services.text("Служба енергопрофілів недоступна", "Power profile service unavailable")
+                                text: root.services.text("Power profile service unavailable")
                                 color: Theme.tokens.textMuted
                                 role: "caption"
                             }
@@ -315,9 +315,9 @@ Item {
                             PentadText {
                                 width: parent.width
                                 text: root.quickValue.bluetoothAvailable
-                                    ? (root.quickValue.bluetooth ? root.services.text("Спарені пристрої", "Paired devices")
-                                        : root.services.text("Bluetooth вимкнено", "Bluetooth is off"))
-                                    : root.services.text("Адаптер Bluetooth недоступний", "Bluetooth adapter unavailable")
+                                    ? (root.quickValue.bluetooth ? root.services.text("Paired devices")
+                                        : root.services.text("Bluetooth is off"))
+                                    : root.services.text("Bluetooth adapter unavailable")
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
@@ -330,7 +330,7 @@ Item {
                                     subtitle: modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + " %" : ""
                                     selected: modelData.connected
                                     accessibleName: modelData.label + (modelData.connected
-                                        ? root.services.text(" · підключено", " · connected") : "")
+                                        ? root.services.text(" · connected") : "")
                                     enabled: root.quickValue.bluetooth === true && !root.quickValue.busy
                                     onPressed: root.services.quickSettings.toggleBluetoothDevice(modelData.id)
                                 }
@@ -340,8 +340,8 @@ Item {
                                 topPadding: 6
                                 visible: root.bluetoothOn && ((root.quickValue.bluetoothNearby || []).length > 0 || root.bluetoothScanning)
                                 text: (root.quickValue.bluetoothNearby || []).length > 0
-                                    ? root.services.text("Поруч", "Nearby")
-                                    : root.services.text("Пошук пристроїв…", "Searching for devices…")
+                                    ? root.services.text("Nearby")
+                                    : root.services.text("Searching for devices…")
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
@@ -351,8 +351,8 @@ Item {
                                     required property var modelData
                                     width: details.width
                                     text: modelData.label
-                                    subtitle: modelData.pairing ? root.services.text("Спарювання…", "Pairing…") : ""
-                                    accessibleName: root.services.text("Спарити ", "Pair ") + modelData.label
+                                    subtitle: modelData.pairing ? root.services.text("Pairing…") : ""
+                                    accessibleName: root.services.text("Pair ") + modelData.label
                                     enabled: !root.quickValue.busy && !modelData.pairing && !root.headerRequestId
                                     onPressed: {
                                         root.headerError = "";
@@ -363,7 +363,7 @@ Item {
                             PentadText {
                                 width: parent.width
                                 visible: (root.quickValue.bluetoothDevices || []).length === 0
-                                text: root.services.text("Немає спарених пристроїв", "No paired devices")
+                                text: root.services.text("No paired devices")
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
@@ -393,7 +393,7 @@ Item {
                                     text: modelData.name
                                     subtitle: modelData.detail || ""
                                     selected: modelData.active
-                                    accessibleName: root.services.text("Перемкнути VPN ", "Toggle VPN ") + modelData.name
+                                    accessibleName: root.services.text("Toggle VPN ") + modelData.name
                                     enabled: !root.quickValue.busy
                                     onPressed: root.services.quickSettings.toggleVpn(modelData.uuid)
                                 }
@@ -402,13 +402,13 @@ Item {
                                 objectName: "control-center-open-trayscale"
                                 width: parent.width
                                 visible: !!root.services.desktop && root.services.desktop.tailscaleAvailable === true
-                                text: root.services.text("Відкрити Trayscale", "Open Trayscale")
+                                text: root.services.text("Open Trayscale")
                                 onPressed: root.trayscaleRequested()
                             }
                             PentadText {
                                 width: parent.width
                                 visible: root.vpnProfiles.length === 0
-                                text: root.services.text("Немає збережених профілів VPN", "No saved VPN profiles")
+                                text: root.services.text("No saved VPN profiles")
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }

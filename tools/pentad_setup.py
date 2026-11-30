@@ -109,25 +109,25 @@ def shown(path: Path, env) -> str:
 def refusal(path: Path, directory: Path | None, text: doctor.Text) -> str | None:
     """Say why the file must not be written, or None when it may be (a missing file may be created)."""
     if directory is None or directory not in path.parents:
-        return text("файл лежить поза дозволеною текою", "the file is outside the allowed folder")
+        return text("the file is outside the allowed folder")
     if path.is_symlink():
-        return text("файл є символічним посиланням", "the file is a symlink")
+        return text("the file is a symlink")
     if not path.exists():
         parent = path.parent
         while not parent.exists() and parent != parent.parent:
             parent = parent.parent
         if not os.access(parent, os.W_OK):
-            return text("тека недоступна для запису", "the folder is not writable")
+            return text("the folder is not writable")
         return None
     if not path.is_file():
-        return text("це не звичайний файл", "it is not a regular file")
+        return text("it is not a regular file")
     status = path.stat()
     if status.st_size > doctor.CONFIG_FILE_LIMIT:
-        return text("файл більший за 256 КіБ", "the file is larger than 256 KiB")
+        return text("the file is larger than 256 KiB")
     if status.st_nlink > 1:  # os.replace would leave the other names pointing at the old content
-        return text("файл має інші жорсткі посилання", "the file has other hard links")
+        return text("the file has other hard links")
     if not os.access(path, os.W_OK) or not os.access(path.parent, os.W_OK):
-        return text("файл недоступний для запису", "the file is not writable")
+        return text("the file is not writable")
     return None
 
 def split_keepends(text: str) -> list[str]:
@@ -242,7 +242,7 @@ def hide_entry(current: Draft, text: doctor.Text) -> bool:
     for index, line in enumerate(current.lines):
         if line.strip() == "[Desktop Entry]":
             newline = current.newline()
-            note = comment(text("Pentad показує це сам; запис приховано", "Pentad does this itself; entry hidden"), False)
+            note = comment(text("Pentad does this itself; entry hidden"), False)
             current.hidden = [note, "Hidden=true"]
             current.lines[index + 1:index + 1] = [note + newline, "Hidden=true" + newline]
             return True
@@ -265,71 +265,56 @@ def make_plan(found: doctor.Survey, env, text: doctor.Text) -> Plan:
                     drafts[path] = load(path)
                     drafts[path].role = role
                 except OSError as error:
-                    reason = text(f"не вдалося прочитати файл ({error.strerror})", f"the file could not be read ({error.strerror})")
+                    reason = text("the file could not be read ({strerror})", strerror=error.strerror)
             if reason is not None:
                 refused[path] = reason
         return drafts.get(path)
 
     for holder in found.holders:
         title = doctor.holder_title(holder, text)
-        label = holder.label or text("процес", "process")
+        label = holder.label or text("process")
         if holder.unit:
             path = mask_path(holder.unit, env)
             if path is None or path.exists() or path.is_symlink():
                 where = shown(path, env) if path else "~/.config/systemd/user"
-                manual.append(text(f"{title} Працює як служба systemd {holder.unit}, а в {where} уже є файл цієї служби, "
-                                   f"тож замаскувати її не можна; вимкніть самі: systemctl --user disable --now {holder.unit}",
-                                   f"{title} Runs as the systemd service {holder.unit}, and {where} already holds a unit file, "
-                                   f"so it cannot be masked; disable it yourself: systemctl --user disable --now {holder.unit}"))
+                manual.append(text("{title} Runs as the systemd service {unit}, and {where} already holds a unit file, so it cannot be masked; disable it yourself: systemctl --user disable --now {unit}", title=title, unit=holder.unit, where=where))
             else:
                 units.append(holder.unit)
         for entry in holder.autostart:
             place = shown(entry.path, env)
             if entry.hidden_key:
-                manual.append(text(f"{place}: запис уже має ключ Hidden; поставте в ньому Hidden=true самі.",
-                                   f"{place}: the entry already has a Hidden key; set Hidden=true in it yourself."))
+                manual.append(text("{place}: the entry already has a Hidden key; set Hidden=true in it yourself.", place=place))
                 continue
             if entry.user:
                 current = draft(entry.path, autostart, "autostart")
                 if current is None:
-                    manual.append(text(f"{place}: {refused[entry.path]}; додайте Hidden=true самі.",
-                                       f"{place}: {refused[entry.path]}; add Hidden=true yourself."))
+                    manual.append(text("{place}: {value}; add Hidden=true yourself.", place=place, value=refused[entry.path]))
                 elif not current.hidden and not hide_entry(current, text):
-                    manual.append(text(f"{place}: групу [Desktop Entry] не знайдено; додайте Hidden=true самі.",
-                                       f"{place}: no [Desktop Entry] group found; add Hidden=true yourself."))
+                    manual.append(text("{place}: no [Desktop Entry] group found; add Hidden=true yourself.", place=place))
                 elif current.hidden:
                     current.holders.add(holder.pid)
                 continue
             override = autostart / entry.path.name if autostart else None
             current = draft(override, autostart, "autostart") if override else None
             if current is None:
-                reason = refused.get(override) if override else text("HOME не задано", "HOME is not set")
-                manual.append(text(f"{place}: {reason}; створіть {shown(override, env) if override else '~/.config/autostart/' + entry.path.name} "
-                                   "із рядками [Desktop Entry] і Hidden=true самі.",
-                                   f"{place}: {reason}; create {shown(override, env) if override else '~/.config/autostart/' + entry.path.name} "
-                                   "with the lines [Desktop Entry] and Hidden=true yourself."))
+                reason = refused.get(override) if override else text("HOME is not set")
+                manual.append(text("{place}: {reason}; create {value} with the lines [Desktop Entry] and Hidden=true yourself.", place=place, reason=reason, value=shown(override, env) if override else '~/.config/autostart/' + entry.path.name))
                 continue
             if current.before is not None:
                 continue  # the user's own override is in effect, and the entry was taken from it
-            current.lines = [line + "\n" for line in [comment(text(f"Приховує {place}: Pentad робить це сам.",
-                                                                    f"Hides {place}: Pentad does this itself."), False),
+            current.lines = [line + "\n" for line in [comment(text("Hides {place}: Pentad does this itself.", place=place), False),
                                                       "[Desktop Entry]", "Hidden=true"]]
             current.hidden = ["[Desktop Entry]", "Hidden=true"]
             current.holders.add(holder.pid)
         if not holder.starts and not holder.unit and not holder.autostart:
-            where = shown(hypr, env) if hypr else text("конфігурації Hyprland", "the Hyprland config")
-            manual.append(text(f"{title} Рядка його запуску в {where} не знайдено. Якщо ви вже прибрали цей рядок, "
-                               "процес лишився з поточного сеансу: вийдіть і зайдіть знову. "
-                               "Інакше приберіть його з автозапуску сеансу самі.",
-                               f"{title} No start line for it was found in {where}. If you already removed it, "
-                               "it is still running from this session: log out and back in. "
-                               "Otherwise remove it from your session's autostart by hand."))
+            where = shown(hypr, env) if hypr else text("the Hyprland config")
+            manual.append(text("{title} No start line for it was found in {where}. If you already removed it, it is still running from this session: log out and back in. Otherwise remove it from your session's autostart by hand.", title=title, where=where))
         for place in holder.starts:
             spot = doctor.shown_place(place, env)
             current = draft(place.path, hypr) if place.path.exists() else None
             if current is None:
-                reason = refused.get(place.path) or text("файл зник", "the file is gone")
-                manual.append(text(f"{spot}: {reason}; закоментуйте рядок самі.", f"{spot}: {reason}; comment the line out by hand."))
+                reason = refused.get(place.path) or text("the file is gone")
+                manual.append(text("{spot}: {reason}; comment the line out by hand.", spot=spot, reason=reason))
                 continue
             is_lua = place.path.suffix == ".lua"
             index = place.number - 1
@@ -338,38 +323,30 @@ def make_plan(found: doctor.Survey, env, text: doctor.Text) -> Plan:
                 current.holders.add(holder.pid)
                 continue  # already commented out for another holder that shares the line
             if is_lua and not (lexed := lua.lex(text_of(current))).balanced:
-                manual.append(text(f"{spot}: файл не розбирається як Lua ({'; '.join(lexed.errors)}); закоментуйте рядок самі: {line.strip()}",
-                                   f"{spot}: the file does not parse as Lua ({'; '.join(lexed.errors)}); comment the line out by hand: {line.strip()}"))
+                manual.append(text("{spot}: the file does not parse as Lua ({value}); comment the line out by hand: {value2}", spot=spot, value='; '.join(lexed.errors), value2=line.strip()))
                 continue
             statement = start_statement(text_of(current), place.number, is_lua)
             if statement is None or any(token.text not in line for token in statement[1]):
                 # The second case cannot happen when the lexer and the line split agree; it is a guard, not a path.
-                manual.append(text(f"{spot}: це не окрема проста команда запуску; закоментуйте виклик самі: {line.strip()}",
-                                   f"{spot}: not a single plain start command; comment the call out by hand: {line.strip()}"))
+                manual.append(text("{spot}: not a single plain start command; comment the call out by hand: {value}", spot=spot, value=line.strip()))
                 continue
             command = statement[0]
             program = first_program(command)
             if doctor.INTERPRETER.fullmatch(program):
-                manual.append(text(f"{spot}: рядок запускає інтерпретатор {program}, тож не коментується автоматично: {line.strip()}",
-                                   f"{spot}: the line runs the interpreter {program}, so it is not commented out automatically: {line.strip()}"))
+                manual.append(text("{spot}: the line runs the interpreter {program}, so it is not commented out automatically: {value}", spot=spot, program=program, value=line.strip()))
                 continue
             if program not in holder.words:
-                manual.append(text(f"{spot}: рядок не запускає {label} безпосередньо; змініть його самі: {line.strip()}",
-                                   f"{spot}: the line does not start {label} directly; change it by hand: {line.strip()}"))
+                manual.append(text("{spot}: the line does not start {label} directly; change it by hand: {value}", spot=spot, label=label, value=line.strip()))
                 continue
             if program in doctor.SHELL_FAMILY:
                 # Every Quickshell shell starts with the same program; only the config it selects tells them apart.
                 known = doctor.line_variables(place.path, holder.environment, found.variables)
                 names, unresolved = doctor.quickshell_line_names(command, known)
                 if unresolved:
-                    manual.append(text(f"{spot}: у рядку є змінна, якої нема в середовищі процесу, тож невідомо, чи це {label}; "
-                                       f"закоментуйте його самі, якщо так: {line.strip()}",
-                                       f"{spot}: the line uses a variable that the process environment does not hold, so it is unknown "
-                                       f"whether it starts {label}; comment it out by hand if it does: {line.strip()}"))
+                    manual.append(text("{spot}: the line uses a variable that the process environment does not hold, so it is unknown whether it starts {label}; comment it out by hand if it does: {value}", spot=spot, label=label, value=line.strip()))
                     continue
                 if not doctor.same_quickshell(names, False, holder.config_names):
-                    manual.append(text(f"{spot}: рядок запускає іншу конфігурацію Quickshell, не {label}; лишено як є: {line.strip()}",
-                                       f"{spot}: the line starts another Quickshell config, not {label}; left as it is: {line.strip()}"))
+                    manual.append(text("{spot}: the line starts another Quickshell config, not {label}; left as it is: {value}", spot=spot, label=label, value=line.strip()))
                     continue
             current.commented.append(line.rstrip("\r\n"))
             current.lines[index] = commented(line, is_lua)
@@ -378,8 +355,7 @@ def make_plan(found: doctor.Survey, env, text: doctor.Text) -> Plan:
             foreign_file = foreign_file or place.path != found.entry
         for place in holder.calls:
             spot = doctor.shown_place(place, env)
-            manual.append(text(f"{spot} викликає {label}, але може робити й іншу роботу: змініть рядок, щоб він його не викликав, а не видаляйте.",
-                               f"{spot} calls {label} but may do other work too: change the line so it stops calling it rather than delete it."))
+            manual.append(text("{spot} calls {label} but may do other work too: change the line so it stops calling it rather than delete it.", spot=spot, label=label))
 
     bindings_added = False
     entry = found.entry
@@ -398,23 +374,17 @@ def make_plan(found: doctor.Survey, env, text: doctor.Text) -> Plan:
             if not is_lua:
                 manual.extend(doctor.pentad_bindings_hint(found, text))
             elif UNQUOTABLE.search(str(found.bindings_file)):
-                manual.append(text(f"Шлях {found.bindings_file} не можна записати в рядок Lua; підключіть прив'язки самі.",
-                                   f"The path {found.bindings_file} cannot be written inside a Lua string; load the bindings by hand."))
+                manual.append(text("The path {bindings_file} cannot be written inside a Lua string; load the bindings by hand.", bindings_file=found.bindings_file))
             else:
                 # The shipped bindings unbind the keys they use first, so they load after the user's own.
                 block.append(dofile)
         if block:
-            header = comment(text("Цей файл пише `pentad setup`; зміни тут можуть бути перезаписані.",
-                                  "This file is written by `pentad setup`; changes here may be overwritten."), is_lua)
+            header = comment(text("This file is written by `pentad setup`; changes here may be overwritten."), is_lua)
             own = draft(fragment, hypr, "fragment")
             if own is None:
-                manual.append(text(f"{shown(fragment, env)}: {refused[fragment]}; запишіть у нього самі: {' '.join(block)}",
-                                   f"{shown(fragment, env)}: {refused[fragment]}; write it by hand with: {' '.join(block)}"))
+                manual.append(text("{value}: {value2}; write it by hand with: {value3}", value=shown(fragment, env), value2=refused[fragment], value3=' '.join(block)))
             elif not owned(own.before):
-                manual.append(text(f"{shown(fragment, env)} написано не pentad setup (перший рядок не його заголовок), тож файл ваш; "
-                                   f"додайте в нього самі: {' '.join(block)}",
-                                   f"{shown(fragment, env)} was not written by pentad setup (its first line is not setup's header), so it is yours; "
-                                   f"add to it yourself: {' '.join(block)}"))
+                manual.append(text("{value} was not written by pentad setup (its first line is not setup's header), so it is yours; add to it yourself: {value2}", value=shown(fragment, env), value2=' '.join(block)))
             else:
                 own.lines = [line + "\n" for line in [header, *block]]
                 bindings_added = dofile in block and (own.before is None or dofile.encode("utf-8", "surrogateescape") not in own.before)
@@ -426,10 +396,7 @@ def make_plan(found: doctor.Survey, env, text: doctor.Text) -> Plan:
     for draft in changed:
         lexed = lua.lex(text_of(draft)) if draft.path.suffix == ".lua" else None
         if lexed is not None and not lexed.balanced:
-            manual.append(text(f"{shown(draft.path, env)}: після змін файл не був би коректним Lua ({'; '.join(lexed.errors)}); "
-                               "його не записано, зробіть зміни самі.",
-                               f"{shown(draft.path, env)}: the result would not be valid Lua ({'; '.join(lexed.errors)}); "
-                               "it is not written, make the change by hand."))
+            manual.append(text("{value}: the result would not be valid Lua ({value2}); it is not written, make the change by hand.", value=shown(draft.path, env), value2='; '.join(lexed.errors)))
             continue
         kept.append(draft)
     stopped = []
@@ -446,26 +413,22 @@ def include_fragment(draft, refused: dict[Path, str], entry: Path, fragment: Pat
     line = include_line(fragment, is_lua)
     name = shown(entry, env)
     if not entry.exists():
-        return [text(f"Створіть {name} із рядком {line}, якщо сеанс не запускає Pentad інакше.",
-                     f"Create {name} with {line}, unless your session starts Pentad another way.")]
+        return [text("Create {name} with {line}, unless your session starts Pentad another way.", name=name, line=line)]
     current = draft(entry, hypr)
     if current is None:
-        return [text(f"{name}: {refused[entry]}; додайте {line} у кінець самі.", f"{name}: {refused[entry]}; add {line} at the end by hand.")]
+        return [text("{name}: {value}; add {line} at the end by hand.", name=name, value=refused[entry], line=line)]
     if any(includes_fragment(line, fragment, env, is_lua) for line in current.lines):
         return []
     if not is_lua and ("#" in str(fragment) or UNQUOTABLE.search(str(fragment))):
-        return [text(f"Шлях {fragment} не можна записати в рядок конфігурації; додайте {line} у кінець {name} самі.",
-                     f"The path {fragment} cannot be written on a config line; add {line} at the end of {name} by hand.")]
+        return [text("The path {fragment} cannot be written on a config line; add {line} at the end of {name} by hand.", fragment=fragment, line=line, name=name)]
     if is_lua:
         lexed = lua.lex(text_of(current))
         if not lexed.balanced:
-            return [text(f"{name} не розбирається як Lua ({'; '.join(lexed.errors)}); додайте {line} самі.",
-                         f"{name} does not parse as Lua ({'; '.join(lexed.errors)}); add {line} by hand.")]
+            return [text("{name} does not parse as Lua ({value}); add {line} by hand.", name=name, value='; '.join(lexed.errors), line=line)]
         if lexed.top_level_return:
             # A statement after `return` is a syntax error; the user knows where the line belongs.
-            return [text(f"{name} містить return; додайте {line} перед ним самі.",
-                         f"{name} has a return; add {line} before it by hand.")]
-    current.include = [comment(text("Фрагмент Pentad для Hyprland", "Pentad's Hyprland fragment"), is_lua), line]
+            return [text("{name} has a return; add {line} before it by hand.", name=name, line=line)]
+    current.include = [comment(text("Pentad's Hyprland fragment"), is_lua), line]
     current.append(current.include)
     return []
 
@@ -476,47 +439,33 @@ def unified_diff(draft: Draft, env) -> str:
     return "\n".join(difflib.unified_diff(before, after, name, name, lineterm="")) + "\n"
 
 def describe(plan: Plan, env, text: doctor.Text, baseline: list[str] | None = None) -> str:
-    out = [text("Налаштування Pentad", "Pentad setup")]
+    out = [text("Pentad setup")]
     if plan.found.holders:
-        out += ["", text("Знайдено", "Found")] + ["  " + doctor.holder_title(holder, text) for holder in plan.found.holders]
+        out += ["", text("Found")] + ["  " + doctor.holder_title(holder, text) for holder in plan.found.holders]
     if plan.drafts or plan.units:
-        out += ["", text("Зміни", "Changes")] + [unified_diff(draft, env).rstrip("\n") for draft in plan.drafts]
+        out += ["", text("Changes")] + [unified_diff(draft, env).rstrip("\n") for draft in plan.drafts]
         out += [f"  systemctl --user mask {unit}" for unit in plan.units]
     if plan.manual:
-        out += ["", text("Зробити вручну", "By hand")] + ["  " + item for item in plan.manual]
+        out += ["", text("By hand")] + ["  " + item for item in plan.manual]
     notes = doctor.unchecked_notes(plan.found, text)
     if not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        notes.append(text("Зараз це не сеанс Hyprland, тож невідомо, хто малює шпалери й панелі, і зміни вище лише показано. "
-                          "Запустіть pentad setup усередині сеансу Hyprland.",
-                          "This is not a Hyprland session right now, so it is unknown who draws the wallpaper and panels, "
-                          "and the changes above are only a preview. Run pentad setup inside a Hyprland session."))
+        notes.append(text("This is not a Hyprland session right now, so it is unknown who draws the wallpaper and panels, and the changes above are only a preview. Run pentad setup inside a Hyprland session."))
     elif plan.found.explicit_config is not None:
         notes.extend(doctor.explicit_config_note(plan.found, env, text))
-        notes.append(text("Зміни вище лише показано.", "The changes above are only a preview."))
+        notes.append(text("The changes above are only a preview."))
     elif plan.bindings_added:
-        notes.append(text("Hyprland перечитує конфігурацію, щойно файли змінюються, тож додані прив'язки клавіш діють одразу; "
-                          "сама заміна оболонки відбудеться під час наступного входу в сеанс або зараз, якщо ви погодитеся після застосування.",
-                          "Hyprland reloads its config when these files change, so the added key bindings take effect at once; "
-                          "the shell switch itself happens at the next login, or now if you agree to it after applying."))
+        notes.append(text("Hyprland reloads its config when these files change, so the added key bindings take effect at once; the shell switch itself happens at the next login, or now if you agree to it after applying."))
     elif plan.drafts or plan.units:
-        notes.append(text("Зміни подіють під час наступного входу в сеанс або зараз, якщо ви погодитеся після застосування.",
-                          "The changes take effect at the next login, or now if you agree to it after applying."))
+        notes.append(text("The changes take effect at the next login, or now if you agree to it after applying."))
     if plan.units:
-        notes.append(text("Замаскована служба не зупиняється сама; вона не запуститься наступного разу.",
-                          "A masked service is not stopped by this; it just does not start next time."))
+        notes.append(text("A masked service is not stopped by this; it just does not start next time."))
     if plan.foreign_file:
-        notes.append(text("Ці файли можуть належати до власного налаштування іншої оболонки, і її оновлення можуть повернути рядки. "
-                          "Після такого оновлення запустіть pentad doctor.",
-                          "These files may belong to another shell's own setup; its updates can bring the lines back. "
-                          "Run pentad doctor after updating it."))
+        notes.append(text("These files may belong to another shell's own setup; its updates can bring the lines back. Run pentad doctor after updating it."))
     notes.extend(doctor.activation_note(plan.found, env, text))
     if baseline:
-        notes.append(text(f"Hyprland уже повідомляє про помилки в цій конфігурації ({len(baseline)}), тож pentad setup не зможе "
-                          "підтвердити, що рядки Pentad завантажуються; спершу виправте їх (hyprctl configerrors).",
-                          f"Hyprland already reports errors in this config ({len(baseline)}), so pentad setup cannot confirm that "
-                          "Pentad's lines load; fix those first (hyprctl configerrors)."))
+        notes.append(text("Hyprland already reports errors in this config ({value}), so pentad setup cannot confirm that Pentad's lines load; fix those first (hyprctl configerrors).", value=len(baseline)))
     if notes:
-        out += ["", text("Зверніть увагу", "Heads-up")] + ["  " + note for note in notes]
+        out += ["", text("Heads-up")] + ["  " + note for note in notes]
     return "\n".join(out) + "\n"
 
 def write_order(plan: Plan) -> list[Draft]:
@@ -605,14 +554,14 @@ def reload_and_read(env, text: doctor.Text) -> tuple[str, list[str]]:
     """
     hyprctl = doctor.which("hyprctl", env)
     if hyprctl is None:
-        return "unknown", [text("hyprctl не знайдено", "hyprctl not found")]
+        return "unknown", [text("hyprctl not found")]
     reply = doctor.run([hyprctl, "reload"], env)
     if reply is None or reply.strip() != "ok":  # a failing request still exits 0; only the reply tells
-        shown_reply = (reply or "").strip() or text("без відповіді", "no reply")
-        return "unknown", [text(f"hyprctl reload не вдався ({shown_reply})", f"hyprctl reload failed ({shown_reply})")]
+        shown_reply = (reply or "").strip() or text("no reply")
+        return "unknown", [text("hyprctl reload failed ({shown_reply})", shown_reply=shown_reply)]
     errors = config_errors(env)
     if errors is None:
-        return "unknown", [text("hyprctl configerrors не відповів після зміни", "hyprctl configerrors did not answer after the change")]
+        return "unknown", [text("hyprctl configerrors did not answer after the change")]
     return "read", errors
 
 def verify_with_hyprland(baseline: list[str] | None, env, text: doctor.Text) -> tuple[str, list[str]]:
@@ -621,7 +570,7 @@ def verify_with_hyprland(baseline: list[str] | None, env, text: doctor.Text) -> 
     Returns ("ok", []), ("errors", new error lines) or ("unknown", [reason]).
     """
     if baseline is None:
-        return "unknown", [text("hyprctl configerrors не відповів перед зміною", "hyprctl configerrors did not answer before the change")]
+        return "unknown", [text("hyprctl configerrors did not answer before the change")]
     state, details = reload_and_read(env, text)
     if state != "read":
         return state, details
@@ -644,11 +593,11 @@ def write_files(drafts: list[Draft], env, text: doctor.Text) -> tuple[list[Draft
     for draft in drafts:
         name = shown(draft.path, env)
         if read_or_none(draft.path) != draft.before:
-            return written, text(f"{name} змінився після показу плану; його не записано.", f"{name} changed after the plan was shown; it was not written.")
+            return written, text("{name} changed after the plan was shown; it was not written.", name=name)
         try:
             write_atomically(draft.path, draft.after())
         except OSError as error:
-            return written, text(f"Не вдалося записати {name}: {error.strerror}.", f"Could not write {name}: {error.strerror}.")
+            return written, text("Could not write {name}: {strerror}.", name=name, strerror=error.strerror)
         written.append(draft)
     return written, None
 
@@ -664,7 +613,7 @@ def restore_files(written: list[Draft], entry: Path | None, env, text: doctor.Te
     for draft in order:
         name = shown(draft.path, env)
         if draft.before is None and entry_failed and draft.role == "fragment":
-            failures.append(text(f"{name} (лишено: файл, що його підключає, не відновлено)", f"{name} (kept: the file that loads it was not restored)"))
+            failures.append(text("{name} (kept: the file that loads it was not restored)", name=name))
             continue
         if read_or_none(draft.path) == draft.before:
             continue  # already back
@@ -682,7 +631,7 @@ def apply(plan: Plan, env, now: datetime, text: doctor.Text, hooks: Hooks, basel
     """
     base = state_root(env)
     if base is None:
-        return [text("Невідомо, де зберігати резервні копії: HOME не задано.", "Nowhere to keep backups: HOME is not set.")], 1, False
+        return [text("Nowhere to keep backups: HOME is not set.")], 1, False
     try:
         state = new_state_directory(base, now)
         files = []
@@ -700,8 +649,7 @@ def apply(plan: Plan, env, now: datetime, text: doctor.Text, hooks: Hooks, basel
                     "units": [{"unit": unit, "mask": str(mask_path(unit, env))} for unit in plan.units], "verified": None}
         save_manifest(state, manifest)
     except OSError as error:
-        return [text(f"Не вдалося зберегти резервні копії в {shown(base, env)}: {error.strerror}. Нічого не змінено.",
-                     f"Could not save backups in {shown(base, env)}: {error.strerror}. Nothing changed.")], 1, False
+        return [text("Could not save backups in {value}: {strerror}. Nothing changed.", value=shown(base, env), strerror=error.strerror)], 1, False
     # Any `hyprctl dispatch` (a running shell sends them all the time) clears Hyprland's error list, so the
     # baseline is everything seen before the prompt and right before the write.
     before_write = config_errors(env)
@@ -715,12 +663,11 @@ def apply(plan: Plan, env, now: datetime, text: doctor.Text, hooks: Hooks, basel
             if systemctl(env, "mask", unit):
                 masked.append(unit)
             else:
-                out.append(text(f"Не вдалося замаскувати {unit}; вимкніть службу самі: systemctl --user disable --now {unit}",
-                                f"Could not mask {unit}; disable the service yourself: systemctl --user disable --now {unit}"))
+                out.append(text("Could not mask {unit}; disable the service yourself: systemctl --user disable --now {unit}", unit=unit))
         manifest["units"] = [entry for entry in manifest["units"] if entry["unit"] in masked]
         verdict, details = verify_with_hyprland(known, env, text)
         if verdict == "errors":
-            failure = text("Hyprland повідомляє про нові помилки конфігурації:", "Hyprland reports new config errors:")
+            failure = text("Hyprland reports new config errors:")
             out.extend("  " + line for line in details)
     if failure is None:
         confirmed = verdict == "ok" and not known
@@ -728,19 +675,12 @@ def apply(plan: Plan, env, now: datetime, text: doctor.Text, hooks: Hooks, basel
         with contextlib.suppress(OSError):
             save_manifest(state, manifest)
         if verdict == "unknown":
-            out.append(text(f"Hyprland не підтвердив зміни ({details[0]}). Перевірте `hyprctl configerrors`; "
-                            "скасувати можна командою `pentad setup --undo`.",
-                            f"Hyprland did not confirm the changes ({details[0]}). Check `hyprctl configerrors`; "
-                            "undo with `pentad setup --undo`."))
+            out.append(text("Hyprland did not confirm the changes ({value}). Check `hyprctl configerrors`; undo with `pentad setup --undo`.", value=details[0]))
         elif known:
-            out.append(text("Нових помилок нема, але Hyprland і далі повідомляє про старі, тож чи завантажуються рядки Pentad, невідомо; "
-                            "виправте їх і запустіть pentad doctor.",
-                            "No new errors, but Hyprland still reports the old ones, so whether Pentad's lines load is unknown; "
-                            "fix them and run pentad doctor."))
+            out.append(text("No new errors, but Hyprland still reports the old ones, so whether Pentad's lines load is unknown; fix them and run pentad doctor."))
         else:
-            out.append(text("Hyprland перечитав конфігурацію без нових помилок.", "Hyprland reloaded the config without new errors."))
-        out.append(text(f"Застосовано. Резервні копії: {shown(state, env)}; скасувати можна командою `pentad setup --undo`.",
-                        f"Applied. Backups are in {shown(state, env)}; undo with `pentad setup --undo`."))
+            out.append(text("Hyprland reloaded the config without new errors."))
+        out.append(text("Applied. Backups are in {value}; undo with `pentad setup --undo`.", value=shown(state, env)))
         return out, 0, confirmed
     out.insert(0, failure)
     unrestored = restore_files(written, plan.found.entry, env, text)
@@ -754,25 +694,21 @@ def apply(plan: Plan, env, now: datetime, text: doctor.Text, hooks: Hooks, basel
         if still and verdict == "errors" and set(still) == set(details):
             # The same errors with and without Pentad's lines: they were there before, and a dispatch had
             # cleared the list the baseline was read from.
-            out[0] = text("Hyprland повідомляє про помилки у вашій конфігурації, не пов'язані зі зміною Pentad:",
-                          "Hyprland reports errors in your config that are not from Pentad's change:")
-            out.append(text("Виправте їх, потім запустіть pentad setup знову.", "Fix them, then run pentad setup again."))
+            out[0] = text("Hyprland reports errors in your config that are not from Pentad's change:")
+            out.append(text("Fix them, then run pentad setup again."))
         elif still:
-            out.append(text("Після відновлення Hyprland досі повідомляє про помилки:", "After the restore Hyprland still reports errors:"))
+            out.append(text("After the restore Hyprland still reports errors:"))
             out.extend("  " + line for line in still)
     if unrestored:
-        out.append(text(f"Не вдалося відновити {', '.join(unrestored)}; резервні копії лежать у {shown(state, env)}, "
-                        "а `pentad setup --undo` завершить відновлення.",
-                        f"Could not restore {', '.join(unrestored)}; the backups are in {shown(state, env)}, "
-                        "and `pentad setup --undo` finishes the restore."))
+        out.append(text("Could not restore {value}; the backups are in {value2}, and `pentad setup --undo` finishes the restore.", value=', '.join(unrestored), value2=shown(state, env)))
         manifest["rolledBack"] = "partial"  # the run stays open, so --undo can finish it
         with contextlib.suppress(OSError):
             save_manifest(state, manifest)
     else:
         if written or masked:
-            out.append(text("Файли, записані до того, відновлено.", "The files written before it were restored."))
+            out.append(text("The files written before it were restored."))
         shutil.rmtree(state, ignore_errors=True)
-        out.append(text("Нічого не змінено.", "Nothing changed."))
+        out.append(text("Nothing changed."))
     return out, 1, False
 
 # Undo: by content when the file still holds what setup wrote, else by the markers.
@@ -821,11 +757,11 @@ def reloaded_after_undo(baseline: list[str] | None, env, text: doctor.Text) -> l
     """Reload once after the restores and say whether the config has errors now that were not there before."""
     state, errors = reload_and_read(env, text)
     if state != "read":
-        return [text(f"Hyprland не підтвердив скасування ({errors[0]}).", f"Hyprland did not confirm the undo ({errors[0]}).")]
+        return [text("Hyprland did not confirm the undo ({value}).", value=errors[0])]
     new = [error for error in errors if error not in (baseline or [])]
     if not new:
         return []
-    return [text("Після скасування Hyprland повідомляє про помилки конфігурації:", "After the undo Hyprland reports config errors:")] \
+    return [text("After the undo Hyprland reports config errors:")] \
         + ["  " + line for line in new]
 
 def undo(env, now: datetime, text: doctor.Text, stdin, hooks: Hooks | None = None) -> tuple[list[str], int]:
@@ -834,7 +770,7 @@ def undo(env, now: datetime, text: doctor.Text, stdin, hooks: Hooks | None = Non
     base = state_root(env)
     run = newest_manifest(base) if base else None
     if run is None:
-        return [text("Нема чого скасовувати.", "Nothing to undo.")], 1
+        return [text("Nothing to undo.")], 1
     directory, manifest = run
     out, restored, failed, kept = [], 0, False, []
     hypr = doctor.hypr_directory(env)
@@ -856,7 +792,7 @@ def undo(env, now: datetime, text: doctor.Text, stdin, hooks: Hooks | None = Non
         backup = directory / Path(str(entry["backup"])).name
         current = read_or_none(path)
         if current is not None and current == read_or_none(backup):
-            out.append(text(f"{name} уже відновлено.", f"{name} is already restored."))
+            out.append(text("{name} is already restored.", name=name))
             continue
         if current is None or sha256(current) != entry.get("sha256After"):
             if current is not None and any(entry.get(key) for key in ("commented", "include", "hidden")):
@@ -866,87 +802,81 @@ def undo(env, now: datetime, text: doctor.Text, stdin, hooks: Hooks | None = Non
                     by_marker.append((draft, entry, leftovers))
                     continue
             kept.append(name)
-            out.append(text(f"Не відновлено {name}: його змінили після pentad setup; резервна копія: {shown(backup, env)}.",
-                            f"Left {name} alone: it changed after pentad setup; the backup is {shown(backup, env)}."))
+            out.append(text("Left {name} alone: it changed after pentad setup; the backup is {value}.", name=name, value=shown(backup, env)))
             continue
         try:
             put_back(path, backup.read_bytes())
             restored += 1
-            out.append(text(f"Відновлено {name}.", f"Restored {name}."))
+            out.append(text("Restored {name}.", name=name))
         except OSError as error:
             failed = True
             kept.append(name)
-            out.append(text(f"Не вдалося відновити {name}: {error.strerror}.", f"Could not restore {name}: {error.strerror}."))
+            out.append(text("Could not restore {name}: {strerror}.", name=name, strerror=error.strerror))
     if by_marker:
         # No longer a byte-for-byte restore, so the user sees and confirms it.
-        out.append(text("Ці файли змінили після pentad setup; його позначені рядки можна скасувати так:",
-                        "These files changed after pentad setup; its marked lines can be undone like this:"))
+        out.append(text("These files changed after pentad setup; its marked lines can be undone like this:"))
         out.extend(unified_diff(draft, env).rstrip("\n") for draft, _, _ in by_marker)
         for draft, _, leftovers in by_marker:
             for line in leftovers:
-                out.append(text(f"  {shown(draft.path, env)}: позначений рядок змінено, його не чіпаємо: {line}",
-                                f"  {shown(draft.path, env)}: a marked line was edited and is left alone: {line}"))
+                out.append(text("  {value}: a marked line was edited and is left alone: {line}", value=shown(draft.path, env), line=line))
         sys.stdout.write("\n".join(out) + "\n")
         out = []
-        if ask(stdin, text("Скасувати ці рядки? [y/N] ", "Undo these lines? [y/N] ")):
+        if ask(stdin, text("Undo these lines? [y/N] ")):
             for draft, _, _ in by_marker:
                 name = shown(draft.path, env)
                 if read_or_none(draft.path) != draft.before:
                     failed = True
                     kept.append(name)
-                    out.append(text(f"{name} змінився щойно; його не записано.", f"{name} changed just now; it was not written."))
+                    out.append(text("{name} changed just now; it was not written.", name=name))
                     continue
                 try:
                     write_atomically(draft.path, draft.after())
                     restored += 1
-                    out.append(text(f"Знято позначені рядки в {name}.", f"Unmarked the lines in {name}."))
+                    out.append(text("Unmarked the lines in {name}.", name=name))
                 except OSError as error:
                     failed = True
                     kept.append(name)
-                    out.append(text(f"Не вдалося записати {name}: {error.strerror}.", f"Could not write {name}: {error.strerror}."))
+                    out.append(text("Could not write {name}: {strerror}.", name=name, strerror=error.strerror))
         else:
             kept.extend(shown(draft.path, env) for draft, _, _ in by_marker)
             failed = True  # the run stays open: a later --undo may get a yes
-            out.append(text("Позначені рядки лишено.", "The marked lines are left as they are."))
+            out.append(text("The marked lines are left as they are."))
     for entry in created_entries:
         path = Path(str(entry.get("path", "")))
         name = shown(path, env)
         current = read_or_none(path)
         if current is None:
-            out.append(text(f"{name} уже вилучено.", f"{name} is already removed."))
+            out.append(text("{name} is already removed.", name=name))
             continue
         if sha256(current) != entry.get("sha256After"):
             kept.append(name)
-            out.append(text(f"Не вилучено {name}: його змінили після pentad setup.", f"Left {name} alone: it changed after pentad setup."))
+            out.append(text("Left {name} alone: it changed after pentad setup.", name=name))
             continue
         if kept:
-            out.append(text(f"Не вилучено {name}: {', '.join(kept)} не відновлено й може його ще підключати.",
-                            f"Left {name} alone: {', '.join(kept)} was left alone and may still load it."))
+            out.append(text("Left {name} alone: {value} was left alone and may still load it.", name=name, value=', '.join(kept)))
             continue
         if entry.get("role", "fragment") == "fragment" and (path.name not in FRAGMENT_NAMES or path.parent != hypr):
-            out.append(text(f"Не вилучено {name}: це не фрагмент Pentad у теці Hyprland.",
-                            f"Left {name} alone: it is not Pentad's fragment in the Hyprland folder."))
+            out.append(text("Left {name} alone: it is not Pentad's fragment in the Hyprland folder.", name=name))
             continue
         try:
             put_back(path, None)
             restored += 1
-            out.append(text(f"Вилучено {name}.", f"Removed {name}."))
+            out.append(text("Removed {name}.", name=name))
         except OSError as error:
             failed = True
-            out.append(text(f"Не вдалося вилучити {name}: {error.strerror}.", f"Could not remove {name}: {error.strerror}."))
+            out.append(text("Could not remove {name}: {strerror}.", name=name, strerror=error.strerror))
     for entry in manifest.get("units") or []:
         unit, path = str(entry.get("unit", "")), Path(str(entry.get("mask", "")))
         if not unit:
             continue
         if not is_mask_link(path):
-            out.append(text(f"Не знято маску з {unit}: {shown(path, env)} уже не посилання на /dev/null.",
-                            f"Left {unit} masked: {shown(path, env)} is no longer the /dev/null link."))
+            out.append(text("Left {unit} masked: {value} is no longer the /dev/null link.", unit=unit, value=shown(path, env)))
         elif systemctl(env, "unmask", unit):
             restored += 1
-            out.append(text(f"Знято маску з {unit}.", f"Unmasked {unit}."))
+            out.append(text("Unmasked {unit}.", unit=unit))
         else:
             failed = True
-            out.append(text(f"Не вдалося зняти маску з {unit}: systemctl --user unmask {unit}", f"Could not unmask {unit}: systemctl --user unmask {unit}"))
+            out.append(text("Could not unmask {unit}: systemctl --user unmask {unit}", unit=unit))
     if restored and in_session:
         out.extend(reloaded_after_undo(baseline, env, text))
     if failed:
@@ -955,8 +885,7 @@ def undo(env, now: datetime, text: doctor.Text, stdin, hooks: Hooks | None = Non
     try:
         save_manifest(directory, manifest)
     except OSError as error:
-        out.append(text(f"Не вдалося позначити скасування в {shown(directory, env)}: {error.strerror}.",
-                        f"Could not mark the undo in {shown(directory, env)}: {error.strerror}."))
+        out.append(text("Could not mark the undo in {value}: {strerror}.", value=shown(directory, env), strerror=error.strerror))
         return out, 1
     return out, 0 if restored else 1
 
@@ -997,11 +926,11 @@ def switch(plan: Plan, root: Path, env, system_root: Path, text: doctor.Text, ho
     alive = []
     originals = []
     for holder, unit in plan.stopped:
-        label = holder.label or text("процес", "process")
+        label = holder.label or text("process")
         if unit:
             originals.append(f"systemctl --user unmask {unit} && systemctl --user start {unit}")
             if not systemctl(env, "stop", unit):
-                out.append(text(f"Не вдалося зупинити {unit}.", f"Could not stop {unit}."))
+                out.append(text("Could not stop {unit}.", unit=unit))
                 continue
             if not wait_until(lambda: not (system_root / f"proc/{holder.pid}").exists(), STOP_TIMEOUT, hooks):
                 alive.append(f"{label} (pid {holder.pid})")
@@ -1018,39 +947,34 @@ def switch(plan: Plan, root: Path, env, system_root: Path, text: doctor.Text, ho
             if not (system_root / f"proc/{process.pid}").exists():
                 continue
             if not doctor.same_process(process, system_root):
-                out.append(text(f"{name} (pid {process.pid}) уже не той процес або завершився; сигнал не надіслано.",
-                                f"{name} (pid {process.pid}) is no longer the same process or has exited; no signal sent."))
+                out.append(text("{name} (pid {pid}) is no longer the same process or has exited; no signal sent.", name=name, pid=process.pid))
                 continue
             try:
                 hooks.kill(process.pid, signal.SIGTERM)
             except ProcessLookupError:
                 continue
             except OSError as error:
-                out.append(text(f"Не вдалося зупинити {name} (pid {process.pid}): {error.strerror}.",
-                                f"Could not stop {name} (pid {process.pid}): {error.strerror}."))
+                out.append(text("Could not stop {name} (pid {pid}): {strerror}.", name=name, pid=process.pid, strerror=error.strerror))
                 continue
             if not wait_until(lambda: not (system_root / f"proc/{process.pid}").exists(), STOP_TIMEOUT, hooks):
                 alive.append(f"{name} (pid {process.pid})")
     if alive:
-        out.append(text(f"Досі працює: {', '.join(alive)}. Pentad його не вбиває; завершіть його самі або вийдіть із сеансу.",
-                        f"Still running: {', '.join(alive)}. Pentad does not kill it; end it yourself or log out."))
+        out.append(text("Still running: {value}. Pentad does not kill it; end it yourself or log out.", value=', '.join(alive)))
     found = doctor.survey(root, env, system_root)
     if not found.pentad_roles:
         command = pentad_start_command(root, env)
         arguments = dispatch_exec(command, plan.lua) if command else None
         hyprctl = doctor.which("hyprctl", env)
         if arguments is None or hyprctl is None:
-            out.append(text("Не вдалося скласти команду запуску Pentad через Hyprland; запустіть його самі: pentad start",
-                            "Could not build the command that starts Pentad through Hyprland; start it yourself: pentad start"))
+            out.append(text("Could not build the command that starts Pentad through Hyprland; start it yourself: pentad start"))
             return out + failure_hints(originals, text), False
         reply = doctor.run([hyprctl, *arguments], env)
         if reply is None or reply.strip() != "ok":  # a failing dispatch still exits 0; only the reply tells
-            shown_reply = (reply or "").strip() or text("без відповіді", "no reply")
-            out.append(text(f"hyprctl {' '.join(arguments)} не вдався ({shown_reply}); запустіть Pentad самі: {command}",
-                            f"hyprctl {' '.join(arguments)} failed ({shown_reply}); start Pentad yourself: {command}"))
+            shown_reply = (reply or "").strip() or text("no reply")
+            out.append(text("hyprctl {value} failed ({shown_reply}); start Pentad yourself: {command}", value=' '.join(arguments), shown_reply=shown_reply, command=command))
             return out + failure_hints(originals, text), False
     else:
-        out.append(text("Pentad уже працює; його не запускали вдруге.", "Pentad is already running; it was not started again."))
+        out.append(text("Pentad is already running; it was not started again."))
     wanted = {"notifications", "panels"}  # the wallpaper appears only once one is chosen in Settings
 
     def taken_over() -> bool:
@@ -1059,21 +983,19 @@ def switch(plan: Plan, root: Path, env, system_root: Path, text: doctor.Text, ho
         return wanted <= found.pentad_roles
 
     if wait_until(taken_over, SWITCH_TIMEOUT, hooks):
-        names = ", ".join(text(*doctor.ROLE_NAMES[role]) for role in doctor.ROLE_NAMES if role in found.pentad_roles)
-        out.append(text(f"Pentad тепер займає: {names}.", f"Pentad now holds: {names}."))
+        names = ", ".join(text(doctor.ROLE_NAMES[role]) for role in doctor.ROLE_NAMES if role in found.pentad_roles)
+        out.append(text("Pentad now holds: {names}.", names=names))
         return out, True
-    held = ", ".join(text(*doctor.ROLE_NAMES[role]) for role in doctor.ROLE_NAMES if role in found.pentad_roles) or text("нічого", "nothing")
-    out.append(text(f"Pentad за {SWITCH_TIMEOUT:g} с зайняв лише: {held}. Перевірте `pentad doctor` і `pentad logs`.",
-                    f"Within {SWITCH_TIMEOUT:g} s Pentad took over only: {held}. Check `pentad doctor` and `pentad logs`."))
+    held = ", ".join(text(doctor.ROLE_NAMES[role]) for role in doctor.ROLE_NAMES if role in found.pentad_roles) or text("nothing")
+    out.append(text("Within {value} s Pentad took over only: {held}. Check `pentad doctor` and `pentad logs`.", value=f'{SWITCH_TIMEOUT:g}', held=held))
     return out + failure_hints(originals, text), False
 
 def failure_hints(originals: list[str], text: doctor.Text) -> list[str]:
     out = []
     if originals:
-        out.append(text("Щоб повернути попередню оболонку на цей сеанс, запустіть її так, як робив автозапуск:",
-                        "To bring the previous shell back for this session, start it the way autostart did:"))
+        out.append(text("To bring the previous shell back for this session, start it the way autostart did:"))
         out.extend("  " + line for line in dict.fromkeys(originals))
-    out.append(text("Щоб повернути конфігурацію, виконайте `pentad setup --undo`.", "To restore the config, run `pentad setup --undo`."))
+    out.append(text("To restore the config, run `pentad setup --undo`."))
     return out
 
 def ask(stdin, prompt: str) -> bool:
@@ -1094,15 +1016,14 @@ def main(argv=None, env=None, system_root: Path = Path("/"), stdin=None, now: da
     stdin = sys.stdin if stdin is None else stdin
     now = datetime.now(timezone.utc) if now is None else now
     hooks = Hooks() if hooks is None else hooks
-    text = doctor.Text(doctor.is_ukrainian(env))
+    text = doctor.Text.from_env(env)
     if args.undo:
         lines, status = undo(env, now, text, stdin, hooks)
         sys.stdout.write("\n".join(lines) + "\n")
         return status
     if not (args.root / "shell.qml").is_file():
         # Without the real root every Pentad process looks foreign and would be planned away.
-        sys.stdout.write(text(f"Файлів Pentad не знайдено в {args.root}; перевірте --path або встановіть Pentad ще раз.",
-                              f"Pentad files not found in {args.root}; check --path or install Pentad again.") + "\n")
+        sys.stdout.write(text("Pentad files not found in {root}; check --path or install Pentad again.", root=args.root) + "\n")
         return 1
     plan = make_plan(doctor.survey(args.root, env, system_root), env, text)
     in_session = bool(env.get("HYPRLAND_INSTANCE_SIGNATURE"))
@@ -1111,14 +1032,12 @@ def main(argv=None, env=None, system_root: Path = Path("/"), stdin=None, now: da
     if not in_session or plan.found.explicit_config is not None:
         return 1  # a preview only: without the session the other shell may be missed; with -c the files are not in use
     if not plan.drafts and not plan.units:
-        sys.stdout.write("\n" + (text("Сам pentad setup нічого змінити не може; зробіть пункти вище вручну.",
-                                      "pentad setup cannot make any of these changes itself; edit the items above by hand.") if plan.manual
-                                 else text("Нічого змінювати: конфігурація Hyprland уже запускає Pentad.",
-                                           "Nothing to change: the Hyprland config already starts Pentad.")) + "\n")
+        sys.stdout.write("\n" + (text("pentad setup cannot make any of these changes itself; edit the items above by hand.") if plan.manual
+                                 else text("Nothing to change: the Hyprland config already starts Pentad.")) + "\n")
         return 0
     sys.stdout.write("\n")
-    if not ask(stdin, text("Застосувати ці зміни? [y/N] ", "Apply these changes? [y/N] ")):
-        sys.stdout.write(text("Нічого не змінено.", "Nothing changed.") + "\n")
+    if not ask(stdin, text("Apply these changes? [y/N] ")):
+        sys.stdout.write(text("Nothing changed.") + "\n")
         return 1
     lines, status, confirmed = apply(plan, env, now, text, hooks, baseline)
     sys.stdout.write("\n".join(lines) + "\n")
@@ -1127,9 +1046,8 @@ def main(argv=None, env=None, system_root: Path = Path("/"), stdin=None, now: da
     if not plan.stopped and plan.found.pentad_roles:
         return status
     sys.stdout.write("\n")
-    if not ask(stdin, text("Перейти на Pentad зараз, не чекаючи наступного входу? [y/N] ",
-                           "Switch to Pentad now instead of at the next login? [y/N] ")):
-        sys.stdout.write(text("Гаразд, заміна відбудеться під час наступного входу в сеанс.", "All right, the switch happens at the next login.") + "\n")
+    if not ask(stdin, text("Switch to Pentad now instead of at the next login? [y/N] ")):
+        sys.stdout.write(text("All right, the switch happens at the next login.") + "\n")
         return status
     lines, switched = switch(plan, args.root, env, system_root, text, hooks)
     sys.stdout.write("\n".join(lines) + "\n")

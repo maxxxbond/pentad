@@ -17,7 +17,7 @@ Row {
     readonly property color problemColor: Qt.tint(Theme.tokens.error, Qt.alpha(Theme.tokens.surface, 0.3))
 
     function activate() { activated(); }
-    function text(uk, en) { return typeof services.text === "function" ? services.text(uk, en) : en; }
+    function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
     readonly property Item barItem: {
         let item = parent;
         while (item) {
@@ -38,7 +38,7 @@ Row {
         PentadIcon {
             anchors.fill: parent
             pixelSize: Metrics.statusIcon
-            accessibleName: root.text("Мережа", "Network")
+            accessibleName: root.text("Network")
             source: Qt.resolvedUrl("../../assets/icons/" + networkIndicator.indicator.icon)
             color: networkIndicator.indicator.problem ? root.problemColor : Qt.alpha(Theme.tokens.text, 0.8)
         }
@@ -48,13 +48,13 @@ Row {
             visible: networkMouse.containsMouse
             text: {
                 const reason = networkIndicator.indicator.reason;
-                if (reason === "unavailable") return root.text("Мережа недоступна", "Network unavailable");
-                if (reason === "disconnected") return root.text("Немає з'єднання", "Disconnected");
-                return networkIndicator.networkState.value.label || root.text("Під'єднано", "Connected");
+                if (reason === "unavailable") return root.text("Network unavailable");
+                if (reason === "disconnected") return root.text("Disconnected");
+                return networkIndicator.networkState.value.label || root.text("Connected");
             }
             detail: networkIndicator.indicator.reason === "no-internet"
-                ? root.text("Без доступу до інтернету", "No internet access")
-                : networkIndicator.indicator.reason === "portal" ? root.text("Потрібен вхід у мережу", "Sign-in required") : ""
+                ? root.text("No internet access")
+                : networkIndicator.indicator.reason === "portal" ? root.text("Sign-in required") : ""
         }
         MouseArea { id: networkMouse; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
     }
@@ -88,9 +88,9 @@ Row {
                 width: Metrics.statusIcon
                 height: Metrics.statusIcon
                 pixelSize: Metrics.statusIcon
-                accessibleName: (audioIndicator.modelData === "input" ? root.text("Мікрофон", "Microphone") : root.text("Звук", "Sound"))
+                accessibleName: (audioIndicator.modelData === "input" ? root.text("Microphone") : root.text("Sound"))
                     + (audioIndicator.device ? " · " + audioIndicator.device.label
-                        + (audioIndicator.device.muted ? " · " + root.text("Вимкнено", "Muted") : "") : "")
+                        + (audioIndicator.device.muted ? " · " + root.text("Muted") : "") : "")
                 source: Qt.resolvedUrl("../../assets/icons/" + audioIndicator.indicator.icon)
                 color: audioIndicator.indicator.problem ? root.problemColor : Qt.alpha(Theme.tokens.text, 0.8)
             }
@@ -183,19 +183,19 @@ Row {
                             iconButton: true
                             iconButtonObjectName: "audio-mute-" + audioIndicator.modelData
                             iconButtonName: isInput
-                                ? (muted ? root.text("Увімкнути мікрофон", "Unmute microphone") : root.text("Вимкнути мікрофон", "Mute microphone"))
-                                : (muted ? root.text("Увімкнути звук", "Unmute output") : root.text("Вимкнути звук", "Mute output"))
+                                ? (muted ? root.text("Unmute microphone") : root.text("Mute microphone"))
+                                : (muted ? root.text("Unmute output") : root.text("Mute output"))
                             onIconPressed: root.services.audio.toggleMute(audioIndicator.modelData)
                             muted: !!audioIndicator.device && audioIndicator.device.muted
                             iconSource: isInput
                                 ? Qt.resolvedUrl("../../assets/icons/material/media/" + (muted ? "mic-off-symbolic.svg" : "mic-symbolic.svg"))
                                 : Qt.resolvedUrl("../../assets/icons/material/" + (muted ? "volume-off-symbolic.svg" : "volume-up-symbolic.svg"))
-                            label: isInput ? root.text("Мікрофон", "Microphone") : root.text("Гучність", "Volume")
+                            label: isInput ? root.text("Microphone") : root.text("Volume")
                             valueKnown: !!audioIndicator.device
                             valueText: audioIndicator.device ? Math.round(level * 100) + "%" : "—"
                             confirmedValue: audioIndicator.device ? audioIndicator.device.volume : NaN
-                            accessibleName: isInput ? root.text("Гучність мікрофона", "Microphone level")
-                                : root.text("Гучність виводу", "Output volume")
+                            accessibleName: isInput ? root.text("Microphone level")
+                                : root.text("Output volume")
                             enabled: !!audioIndicator.device
                             onMoved: function(next) { root.services.audio.setVolume(audioIndicator.modelData, next) }
                             Binding {
@@ -216,13 +216,13 @@ Row {
                             elide: Text.ElideRight
                             color: Theme.tokens.textMuted
                             text: audioIndicator.modelData === "input"
-                                ? root.text("Мікрофон", "Microphone") : root.text("Вихід звуку", "Sound output")
+                                ? root.text("Microphone") : root.text("Sound output")
                         }
                         PentadText {
                             width: parent.width
                             role: "caption"
                             visible: audioIndicator.devices.length === 0
-                            text: root.text("Немає пристроїв", "No devices")
+                            text: root.text("No devices")
                         }
                         Repeater {
                             model: audioIndicator.devices
@@ -244,7 +244,7 @@ Row {
                             role: "caption"
                             solid: true
                             color: Theme.tokens.textMuted
-                            text: root.text("Застосунки", "Applications")
+                            text: root.text("Applications")
                         }
                         ApplicationMixer {
                             objectName: "audio-applications"

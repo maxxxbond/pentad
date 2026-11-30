@@ -6,12 +6,12 @@ import {
 } from '../../quickshell/logic/keybind-hints.mjs';
 import { parseBinds } from '../../quickshell/logic/keybinds.mjs';
 import { SAMPLE_BINDS } from '../../quickshell/logic/keybinds-sample.mjs';
+import { englishText, markedText } from './i18n-helpers.mjs';
 
 // 35 entries cut from a real Hyprland 0.56 Lua config; its `passthrough` submap holds a Lua bind
 // without a description and an Escape that resets.
 const FIXTURE = readFileSync(new URL('../fixtures/hyprland-binds.json', import.meta.url), 'utf8');
-const uk = (ukText, enText) => ukText;
-const en = (ukText, enText) => enText;
+const en = englishText;
 
 function bind(modmask, key, dispatcher, arg, description, extra) {
     return Object.assign({ modmask, key, keycode: 0, dispatcher, arg, description: description || '',
@@ -30,8 +30,7 @@ test('the sample resize submap lists its binds in config order', () => {
 
 test('the title follows the language and the name as Hyprland reports it', () => {
     const groups = parseBinds(SAMPLE_BINDS).groups;
-    assert.equal(submapHint(groups, 'resize', { text: uk }).title, 'Режим клавіш: resize');
-    assert.equal(submapHint(groups, 'resize', { text: 'uk' }).title, 'Режим клавіш: resize');
+    assert.equal(submapHint(groups, 'resize', { text: markedText }).title, '[Submap: resize]');
     assert.equal(submapHint(groups, 'resize').title, 'Submap: resize');
     assert.equal(submapHint(groups, 'RESIZE', { text: en }).title, 'Submap: RESIZE');
 });
@@ -73,7 +72,7 @@ test('Lua binds without a description are left out unless nothing else exists', 
     ]).groups;
     assert.deepEqual(rows(submapHint(unreadable, 'passthrough', { text: en })),
         ['Super+Alt+F1 | Lua function without a description (muted)', 'Esc | Lua function without a description (muted)']);
-    assert.equal(submapHint(unreadable, 'passthrough', { text: uk }).rows[0].description, 'Функція Lua без опису');
+    assert.equal(submapHint(unreadable, 'passthrough', { text: markedText }).rows[0].description, '[Lua function without a description]');
 });
 
 test('at most 12 rows are listed and the rest are counted', () => {

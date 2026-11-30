@@ -10,7 +10,7 @@
 
 ## Checklist
 - [ ] Every commit is signed off (`git commit -s`) under the [DCO](../CONTRIBUTING.md#license-and-sign-off).
-- [ ] New user-visible text has Ukrainian and English strings, and nothing is specific to my machine (monitor names, paths, language).
+- [ ] New user-visible text is in English (translations are optional), and nothing is specific to my machine (monitor names, paths, language).
 - [ ] I used the shared components and semantic theme tokens, and every subscription has an owner.
 - [ ] I ran the format, lint and type checks I could; the ones I could not run are listed below.
 - [ ] The tests run the real product code, including device removal, unavailable services and recovery where they apply.

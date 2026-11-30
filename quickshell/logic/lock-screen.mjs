@@ -86,11 +86,11 @@ export function busy(state) {
 
 export function noticeText(code) {
   switch (code) {
-  case 'wrong': return { uk: 'Невірний пароль', en: 'Wrong password' };
-  case 'unavailable': return { uk: 'Не вдалося перевірити пароль', en: 'Could not check the password' };
-  case 'tooMany': return { uk: 'Забагато спроб', en: 'Too many attempts' };
-  case 'timeout': return { uk: 'Перевірка не відповіла', en: 'The check did not answer' };
-  default: return { uk: '', en: '' };
+  case 'wrong': return 'Wrong password';
+  case 'unavailable': return 'Could not check the password';
+  case 'tooMany': return 'Too many attempts';
+  case 'timeout': return 'The check did not answer';
+  default: return '';
   }
 }
 
@@ -118,9 +118,3 @@ export function powerAllowed(output) {
   return /^s "yes"$/.test(String(output || '').trim());
 }
 
-// The interface language follows interface.json like the main shell: "uk", "en", or the locale.
-export function ukrainian(language, localeName) {
-  if (language === 'uk') return true;
-  if (language === 'en') return false;
-  return String(localeName || '').toLowerCase().indexOf('uk') === 0;
-}

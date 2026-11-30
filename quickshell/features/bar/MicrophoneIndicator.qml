@@ -14,10 +14,10 @@ Item {
     readonly property bool active: !!microphone && microphone.active === true
     readonly property bool muted: active && microphone.muted === true
     readonly property string hint: !active ? ""
-        : (muted ? text("Мікрофон вимкнено: ", "Microphone muted: ") : text("Мікрофон: ", "Microphone: "))
+        : (muted ? text("Microphone muted: ") : text("Microphone: "))
             + (microphone.apps || []).map(function(app) { return app.label; }).join(", ")
 
-    function text(uk, en) { return typeof services.text === "function" ? services.text(uk, en) : en; }
+    function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
 
     implicitWidth: Metrics.statusIcon
     implicitHeight: Metrics.statusIcon

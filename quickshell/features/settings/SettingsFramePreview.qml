@@ -29,7 +29,7 @@ ColumnLayout {
     readonly property real marginRadius: surfaceRadius + margin * unit
     readonly property int innerRadiusValue: Pentads.innerRadius(padding, Metrics.radiusCard)
 
-    function t(uk, en) { return services && services.text ? services.text(uk, en) : en; }
+    function t(source, args) { return services && services.text ? services.text(source, args) : source; }
     function read(key, fallback) {
         if (!item) return fallback;
         return Bindings.readValue(documents, { document: item.document, path: item.path.replace(/_[a-z]+$/, key), default: fallback });
@@ -37,9 +37,9 @@ ColumnLayout {
 
     spacing: 8
     Accessible.role: Accessible.Graphic
-    Accessible.name: t("Рамка", "Frame")
-    Accessible.description: t("Відступ " + margin + ", внутрішній " + padding + ", радіус " + innerRadiusValue + " px",
-        "Margin " + margin + ", padding " + padding + ", inner radius " + innerRadiusValue + " px")
+    Accessible.name: t("Frame")
+    Accessible.description: t("Margin {margin}, padding {padding}, inner radius {radius} px",
+        { margin: margin, padding: padding, radius: innerRadiusValue })
 
     Item {
         Layout.alignment: Qt.AlignHCenter
@@ -79,9 +79,9 @@ ColumnLayout {
         spacing: 12
         Repeater {
             model: [
-                { color: Theme.tokens.warning, text: root.t("Відступ ", "Margin ") + root.margin + " px" },
-                { color: Theme.tokens.textMuted, text: root.t("Внутрішній ", "Padding ") + root.padding + " px" },
-                { color: Theme.tokens.accent, text: root.t("Радіус ", "Inner radius ") + root.innerRadiusValue + " px = " + Metrics.radiusCard + " − " + root.padding }
+                { color: Theme.tokens.warning, text: root.t("Margin ") + root.margin + " px" },
+                { color: Theme.tokens.textMuted, text: root.t("Padding ") + root.padding + " px" },
+                { color: Theme.tokens.accent, text: root.t("Inner radius ") + root.innerRadiusValue + " px = " + Metrics.radiusCard + " − " + root.padding }
             ]
             delegate: Row {
                 required property var modelData

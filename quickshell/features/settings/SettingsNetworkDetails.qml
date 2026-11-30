@@ -37,7 +37,7 @@ ContinuousSurface {
     fill: Theme.tokens.surfaceOverlay
     extent: Metrics.radiusSmall
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function run(key, requestId) {
         failure = "";
         failureKey = key;
@@ -150,7 +150,7 @@ ContinuousSurface {
         Item { width: 1; height: 1 }
         SettingsRow {
             width: addressRows.width
-            label: addressRows.family === "ipv4" ? root.t("Налаштування IPv4", "Configure IPv4") : root.t("Налаштування IPv6", "Configure IPv6")
+            label: addressRows.family === "ipv4" ? root.t("Configure IPv4") : root.t("Configure IPv6")
             pending: root.pendingKey === addressRows.family
             error: root.failure !== "" && root.failureKey === addressRows.family
             errorText: error ? root.failure : ""
@@ -173,7 +173,7 @@ ContinuousSurface {
         SettingsRow {
             visible: addressRows.method === "manual"
             width: addressRows.width
-            label: root.t("Адреса", "Address")
+            label: root.t("Address")
             PentadTextField {
                 id: addressField
                 objectName: "network-details-" + addressRows.family + "-addresses"
@@ -181,7 +181,7 @@ ContinuousSurface {
                 implicitHeight: Metrics.controlMedium
                 fill: Theme.tokens.surfaceRaised
                 placeholderText: addressRows.family === "ipv4" ? "192.168.1.20/24" : "2001:db8::20/64"
-                accessibleName: root.t("Адреса", "Address")
+                accessibleName: root.t("Address")
                 enabled: root.canWrite
                 onAccepted: applyButton.clicked()
             }
@@ -189,7 +189,7 @@ ContinuousSurface {
         SettingsRow {
             visible: addressRows.method === "manual"
             width: addressRows.width
-            label: root.t("Шлюз", "Router")
+            label: root.t("Router")
             PentadTextField {
                 id: gatewayField
                 objectName: "network-details-" + addressRows.family + "-gateway"
@@ -197,7 +197,7 @@ ContinuousSurface {
                 implicitHeight: Metrics.controlMedium
                 fill: Theme.tokens.surfaceRaised
                 placeholderText: addressRows.family === "ipv4" ? "192.168.1.1" : "fe80::1"
-                accessibleName: root.t("Шлюз", "Router")
+                accessibleName: root.t("Router")
                 enabled: root.canWrite
                 onAccepted: applyButton.clicked()
             }
@@ -209,7 +209,7 @@ ContinuousSurface {
                 id: applyButton
                 objectName: "network-details-" + addressRows.family + "-apply"
                 anchors.right: parent ? parent.right : undefined
-                text: root.t("Застосувати", "Apply")
+                text: root.t("Apply")
                 requestedEnabled: root.canWrite
                 onClicked: root.applyAddresses(addressRows.family, addressField.text, gatewayField.text)
             }
@@ -224,7 +224,7 @@ ContinuousSurface {
         SettingsRow {
             visible: !root.loaded
             width: column.width
-            label: !root.info ? root.t("Завантаження…", "Loading…") : Net.errorText(root.info.reason, root.t, root.info.message)
+            label: !root.info ? root.t("Loading…") : Net.errorText(root.info.reason, root.t, root.info.message)
         }
 
         // What the link has right now, from the device that carries it.
@@ -233,7 +233,7 @@ ContinuousSurface {
             value: root.device ? Net.joinAddresses(root.device.ipv4) : ""
         }
         Fact {
-            label: root.t("Шлюз", "Router")
+            label: root.t("Router")
             value: root.device ? root.device.gateway4 || "" : ""
         }
         Fact {
@@ -245,21 +245,21 @@ ContinuousSurface {
             value: root.device ? Net.joinAddresses(root.device.ipv6) : ""
         }
         Fact {
-            label: root.t("MAC-адреса", "MAC address")
+            label: root.t("MAC address")
             value: root.device && root.kind !== "vpn" ? root.device.hwaddr || "" : ""
         }
 
         SettingsRow {
             visible: root.loaded && root.kind !== "hotspot"
             width: column.width
-            label: root.t("Підключатися автоматично", "Connect automatically")
+            label: root.t("Connect automatically")
             pending: root.pendingKey === "autoconnect"
             error: root.failure !== "" && root.failureKey === "autoconnect"
             errorText: error ? root.failure : ""
             PentadToggle {
                 objectName: "network-details-autoconnect"
                 implicitHeight: Metrics.controlSmall
-                accessibleName: root.t("Підключатися автоматично", "Connect automatically")
+                accessibleName: root.t("Connect automatically")
                 checked: root.loaded && root.info.autoconnect === true
                 requestedEnabled: root.canWrite
                 onToggled: {
@@ -272,7 +272,7 @@ ContinuousSurface {
         SettingsRow {
             visible: root.loaded && root.info.hasSecret === true
             width: column.width
-            label: root.t("Пароль", "Password")
+            label: root.t("Password")
             error: root.failure !== "" && root.failureKey === "secret"
             errorText: error ? root.failure : ""
             Row {
@@ -284,7 +284,7 @@ ContinuousSurface {
                     visible: root.info.secretInKeyring !== true
                     iconSource: Qt.resolvedUrl("../../assets/icons/" + (root.secret !== ""
                         ? "material/network/visibility-off-symbolic.svg" : "material/network/visibility-symbolic.svg"))
-                    accessibleName: root.secret !== "" ? root.t("Сховати пароль", "Hide password") : root.t("Показати пароль", "Show password")
+                    accessibleName: root.secret !== "" ? root.t("Hide password") : root.t("Show password")
                     controlHeight: Metrics.controlSmall
                     pending: root.secretRequest !== ""
                     requestedEnabled: root.secretRequest === ""
@@ -299,7 +299,7 @@ ContinuousSurface {
                     width: Math.max(0, parent.width - Metrics.controlSmall - Metrics.space2)
                     horizontalAlignment: Text.AlignRight
                     text: root.secret !== "" ? root.secret
-                        : root.info.secretInKeyring === true ? root.t("У сховищі ключів", "In your keyring") : "••••••••"
+                        : root.info.secretInKeyring === true ? root.t("In your keyring") : "••••••••"
                     color: root.secret !== "" ? Theme.tokens.text : Theme.tokens.textMuted
                     elide: Text.ElideMiddle
                     wrapMode: Text.NoWrap
@@ -310,10 +310,9 @@ ContinuousSurface {
         SettingsRow {
             visible: root.loaded && root.kind !== "vpn" && root.kind !== "hotspot"
             width: column.width
-            label: root.t("Лімітне з’єднання", "Metered connection")
-            helpText: root.t("На лімітному з’єднанні застосунки економлять трафік: оновлення та синхронізація чекають на безлімітну мережу. «Авто» довіряє тому, що повідомляє мережа.",
-                "On a metered connection apps save data: updates and sync wait for an unmetered network. Auto trusts what the network reports.")
-            infoAccessibleName: root.t("Про цей параметр", "About this setting")
+            label: root.t("Metered connection")
+            helpText: root.t("On a metered connection apps save data: updates and sync wait for an unmetered network. Auto trusts what the network reports.")
+            infoAccessibleName: root.t("About this setting")
             pending: root.pendingKey === "metered"
             error: root.failure !== "" && root.failureKey === "metered"
             errorText: error ? root.failure : ""
@@ -322,7 +321,7 @@ ContinuousSurface {
                 width: parent ? parent.width : 200
                 options: Net.meteredOptions(root.t)
                 value: root.loaded ? root.info.metered : "unknown"
-                accessibleName: root.t("Лімітне з’єднання", "Metered connection")
+                accessibleName: root.t("Metered connection")
                 enabled: root.canWrite
                 onActivated: function(value) { root.save("metered", { metered: value }); }
             }
@@ -340,10 +339,9 @@ ContinuousSurface {
             Item { width: 1; height: 1 }
             SettingsRow {
                 width: dnsRows.width
-                label: root.t("DNS-сервери", "DNS servers")
-                helpText: root.t("«Автоматично» бере сервери від роутера чи провайдера. Публічні сервери можуть бути швидшими або фільтрувати рекламу.",
-                    "Automatic uses the servers your router or provider gives. Public servers can be faster or filter ads.")
-                infoAccessibleName: root.t("Про цей параметр", "About this setting")
+                label: root.t("DNS servers")
+                helpText: root.t("Automatic uses the servers your router or provider gives. Public servers can be faster or filter ads.")
+                infoAccessibleName: root.t("About this setting")
                 pending: root.pendingKey === "dns"
                 error: root.failure !== "" && root.failureKey === "dns"
                 errorText: error ? root.failure : ""
@@ -368,7 +366,7 @@ ContinuousSurface {
             SettingsRow {
                 visible: dnsRows.choice === "custom"
                 width: dnsRows.width
-                label: root.t("Сервери", "Servers")
+                label: root.t("Servers")
                 Column {
                     width: parent ? parent.width : 220
                     spacing: Metrics.space2
@@ -386,14 +384,14 @@ ContinuousSurface {
                             function onLoadedChanged() { if (root.loaded) dnsField.seed(); }
                             function onDnsDraftChanged() { if (root.dnsDraft === "custom") dnsField.seed(); }
                         }
-                        accessibleName: root.t("DNS-сервери", "DNS servers")
+                        accessibleName: root.t("DNS servers")
                         enabled: root.canWrite
                         onAccepted: root.applyDns("custom", text)
                     }
                     PentadButton {
                         objectName: "network-details-dns-apply"
                         anchors.right: parent.right
-                        text: root.t("Застосувати", "Apply")
+                        text: root.t("Apply")
                         requestedEnabled: root.canWrite
                         onClicked: root.applyDns("custom", dnsField.text)
                     }
@@ -406,10 +404,9 @@ ContinuousSurface {
         SettingsRow {
             visible: root.loaded && root.hasMac
             width: column.width
-            label: root.t("MAC-адреса", "MAC address")
-            helpText: root.t("Приватна адреса не дає мережам стежити за пристроєм. «Справжня» потрібна, якщо роутер пускає лише відомі пристрої.",
-                "A private address keeps networks from tracking this device. Use the hardware one if the router only lets in known devices.")
-            infoAccessibleName: root.t("Про цей параметр", "About this setting")
+            label: root.t("MAC address")
+            helpText: root.t("A private address keeps networks from tracking this device. Use the hardware one if the router only lets in known devices.")
+            infoAccessibleName: root.t("About this setting")
             pending: root.pendingKey === "mac"
             error: root.failure !== "" && root.failureKey === "mac"
             errorText: error ? root.failure : ""
@@ -423,7 +420,7 @@ ContinuousSurface {
                 textRole: "label"
                 valueRole: "value"
                 currentIndex: root.optionIndex(options, root.loaded ? root.info.mac : "")
-                accessibleName: root.t("MAC-адреса", "MAC address")
+                accessibleName: root.t("MAC address")
                 enabled: root.canWrite
                 onActivated: function(index) {
                     root.save("mac", { mac: macBox.options[index].value });
@@ -443,8 +440,8 @@ ContinuousSurface {
                 objectName: "network-details-forget"
                 width: parent ? parent.width : 200
                 destructive: true
-                text: root.kind === "wifi" ? root.t("Забути мережу", "Forget this network") : root.t("Видалити з’єднання", "Remove connection")
-                hintText: root.t("Затисніть і тримайте", "Press and hold")
+                text: root.kind === "wifi" ? root.t("Forget this network") : root.t("Remove connection")
+                hintText: root.t("Press and hold")
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/network/delete-symbolic.svg")
                 enabled: root.canWrite
                 onConfirmed: root.run("forget", root.net.forget(root.uuid))

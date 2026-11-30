@@ -8,12 +8,12 @@ import {
 } from '../../quickshell/logic/keybinds.mjs';
 import { SAMPLE_BINDS } from '../../quickshell/logic/keybinds-sample.mjs';
 import { groupsFor, sheetIds } from '../../quickshell/logic/cheatsheets.mjs';
+import { englishText, markedText } from './i18n-helpers.mjs';
 
 // 35 entries cut from a real Hyprland 0.56 Lua config (`hyprctl binds -j`), plus invented
 // traditional binds (exec, killactive, code:NN, a submap reset).
 const FIXTURE = readFileSync(new URL('../fixtures/hyprland-binds.json', import.meta.url), 'utf8');
-const uk = (ukText, enText) => ukText;
-const en = (ukText, enText) => enText;
+const en = englishText;
 
 function bind(modmask, key, dispatcher, arg, description, extra) {
     return Object.assign({ modmask, key, keycode: 0, dispatcher, arg, description: description || '',
@@ -58,7 +58,7 @@ test('a description splits into its group only at a colon followed by a space', 
     assert.deepEqual(splitDescription('Window: Close'), { group: 'Window', text: 'Close' });
     assert.deepEqual(splitDescription('  Utilities : Pick color #RRGGBB >> clipboard '),
         { group: 'Utilities', text: 'Pick color #RRGGBB >> clipboard' });
-    assert.deepEqual(splitDescription('Вікно: Закрити'), { group: 'Вікно', text: 'Закрити' });
+    assert.deepEqual(splitDescription('Fenêtre : Fermer'), { group: 'Fenêtre', text: 'Fermer' });
     assert.deepEqual(splitDescription('Edit user keybinds'), { group: '', text: 'Edit user keybinds' });
     assert.deepEqual(splitDescription('Open https://example.test'), { group: '', text: 'Open https://example.test' });
     assert.deepEqual(splitDescription('Alarm at 12:30'), { group: '', text: 'Alarm at 12:30' });
@@ -147,7 +147,7 @@ test('input is bounded: over 1 MiB of text is refused, and only the first binds 
     assert.ok(entry.description.length <= 160 && entry.arg.length <= 120 && long.groups[0].label.length <= 40);
 });
 
-test('the search matches descriptions, key names, dispatchers and group names in either language', () => {
+test('the search matches descriptions, key names, dispatchers and group names', () => {
     const groups = parseBinds(FIXTURE).groups;
     const texts = query => filterBinds(groups, query).map(item => item.id + ' ' + rows(item).join(' / '));
     assert.deepEqual(texts('TERMINAL'), ['group:app Super + Enter | Terminal']);
@@ -160,10 +160,13 @@ test('the search matches descriptions, key names, dispatchers and group names in
     assert.deepEqual(texts('slash cheat'), ['group:shell Super + / | Toggle cheatsheet']);
     assert.deepEqual(texts('kitty'), ['launch Super + Enter | exec kitty']);
     assert.deepEqual(texts('killactive'), ['windows Super + Q | killactive']);
-    // Built-in group names match in Ukrainian and English: every bind of the group stays.
-    assert.deepEqual(texts('запуск'), texts('launch'));
-    assert.deepEqual(texts('Вікна').map(text => text.split(' ')[0]), ['windows']);
-    assert.deepEqual(texts('режим клавіш').map(text => text.split(' ')[0]), ['submap:passthrough']);
+    // Built-in group names match in English and in the interface language: every bind of the group stays.
+    const translated = query => filterBinds(groups, query, { text: markedText }).map(item => item.id + ' ' + rows(item).join(' / '));
+    assert.deepEqual(translated('[launch]'), texts('launch'));
+    assert.deepEqual(translated('launch'), texts('launch'));
+    assert.deepEqual(texts('[launch]'), [], 'without a translation function only the English name matches');
+    assert.deepEqual(translated('[windows]').map(text => text.split(' ')[0]), ['windows']);
+    assert.deepEqual(translated('[submap:').map(text => text.split(' ')[0]), ['submap:passthrough']);
     assert.deepEqual(texts('nothing like this'), []);
     assert.equal(filterBinds(groups, '').length, groups.length);
     assert.equal(filterBinds(groups, '   ').length, groups.length);
@@ -198,27 +201,26 @@ test('Lua binds reported as HL.Dispatcher(...) or function: 0x... are hidden lik
     assert.deepEqual(filterBinds(groups, '').map(item => item.id), ['group:pentad']);
 });
 
-test('group labels come in both languages for Pentad\'s groups and as written for the config\'s', () => {
+test('group labels are translated for Pentad\'s groups and as written for the config\'s', () => {
     const groups = parseBinds(FIXTURE).groups;
-    assert.equal(labelFor(group(groups, 'workspaces'), uk), 'Робочі простори');
+    assert.equal(labelFor(group(groups, 'workspaces'), markedText), '[Workspaces]');
     assert.equal(labelFor(group(groups, 'workspaces'), en), 'Workspaces');
-    assert.equal(labelFor(group(groups, 'windows'), uk), 'Вікна');
-    assert.equal(labelFor(group(groups, 'launch'), uk), 'Запуск');
+    assert.equal(labelFor(group(groups, 'windows'), markedText), '[Windows]');
+    assert.equal(labelFor(group(groups, 'launch'), markedText), '[Launch]');
     assert.equal(labelFor(group(groups, 'other'), en), 'Other');
-    assert.equal(labelFor(group(groups, 'other'), 'uk'), 'Інше');
-    assert.equal(labelFor(group(groups, 'submap:passthrough'), uk), 'Режим клавіш: passthrough');
+    assert.equal(labelFor(group(groups, 'submap:passthrough'), markedText), '[Submap: passthrough]');
     assert.equal(labelFor(group(groups, 'submap:passthrough'), en), 'Submap: passthrough');
-    assert.equal(labelFor(group(groups, 'group:utilities'), uk), 'Utilities');
+    assert.equal(labelFor(group(groups, 'group:utilities'), markedText), 'Utilities');
     assert.equal(labelFor(null, en), '');
 });
 
-test('failure reasons have text in both languages', () => {
+test('failure reasons have text that goes through the translation function', () => {
     for (const reason of ['missing', 'failed', 'timeout', 'too-large', 'invalid-json', 'not-a-list']) {
-        assert.match(reasonText(reason, uk), /[а-яіїєґ]/i, reason);
-        assert.notEqual(reasonText(reason, uk), reasonText(reason, en), reason);
+        assert.ok(reasonText(reason, en), reason);
+        assert.equal(reasonText(reason, markedText), '[' + reasonText(reason, en) + ']', reason);
     }
     assert.equal(reasonText('', en), '');
-    assert.equal(reasonText('other', uk), '');
+    assert.equal(reasonText('other', markedText), '');
 });
 
 test('columns follow the width and end at about the same height', () => {
@@ -566,7 +568,7 @@ test('key shortcuts on a reference sheet are the first rows of its first group',
     // "diff --staged" and "log --oneline" run past 12 characters.
     assert.deepEqual(tiles(keyShortcuts(groupsFor('git', en), { reference: true })).map(tile => tile.split(' | ')[0]),
         ['status', 'diff', 'show', 'branch']);
-    assert.equal(keyShortcuts(groupsFor('browser', uk), { reference: true })[0].description, 'Нова вкладка');
+    assert.equal(keyShortcuts(groupsFor('browser', markedText), { reference: true })[0].description, '[New tab]');
     for (const id of sheetIds()) assert.ok(keyShortcuts(groupsFor(id, en), { reference: true }).length >= 2, id);
 });
 

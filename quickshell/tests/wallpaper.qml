@@ -8,6 +8,7 @@ import qs.theme
 import "../shell"
 import "../logic/config.mjs" as ConfigLogic
 import "../logic/settings-catalog.mjs" as Catalog
+import "../logic/i18n.mjs" as I18nLogic
 
 // The wallpaper service, a real background window and the settings page against a fake
 // config store. The harness puts blue.png, gray.png and orange.png in ~/Pictures/Wallpapers.
@@ -93,7 +94,8 @@ ShellRoot {
         property var wallpaper: wallpaper
         property var settings: controller
         property var plugins: QtObject { property var catalog: ({}) }
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     SettingsController {
         id: controller

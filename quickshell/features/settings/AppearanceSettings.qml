@@ -7,6 +7,7 @@ import qs.theme
 Column {
     id: root
     required property var services
+    function t(source) { return services && typeof services.text === 'function' ? services.text(source) : source; }
     property string pendingId: ''
     property string error: ''
     readonly property alias themeEditor: themeForm
@@ -53,20 +54,22 @@ Column {
             root.error = result.ok ? '' : result.message || result.reason;
         }
     }
-    PentadText { text: 'Appearance'; role: 'section' }
+    PentadText { text: root.t('Appearance'); role: 'section' }
     SettingsForm {
         id: themeForm
         width: parent.width
         enabled: !root.pendingId
+        services: root.services
         manifest: root.themeFields
         settings: root.fieldsFor('theme', root.themeFields)
         onSettingsEdited: function(value) { root.save('theme', value) }
     }
-    PentadText { text: 'Bar'; role: 'section' }
+    PentadText { text: root.t('Bar'); role: 'section' }
     SettingsForm {
         id: barForm
         width: parent.width
         enabled: !root.pendingId
+        services: root.services
         manifest: root.barFields
         settings: root.fieldsFor('layout', root.barFields)
         onSettingsEdited: function(value) { root.save('layout', value) }

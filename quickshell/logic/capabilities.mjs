@@ -159,7 +159,7 @@ function translateInput(input) {
   if (typeof input.text !== 'string' || !input.text.trim() || utf8Length(input.text) > capabilityLimits.translateBytes)
     return fail('invalid-input', `text must be a non-empty string of at most ${capabilityLimits.translateBytes} bytes`);
   // Language tags end up in a helper argument or a fixed prompt, so they are never free text.
-  if (typeof input.target !== 'string' || !languagePattern.test(input.target)) return fail('invalid-input', 'target must be a language tag such as "uk" or "zh-CN"');
+  if (typeof input.target !== 'string' || !languagePattern.test(input.target)) return fail('invalid-input', 'target must be a language tag such as "de" or "zh-CN"');
   const value = { text: input.text, target: input.target };
   if (input.source !== undefined && input.source !== '') {
     if (typeof input.source !== 'string' || !languagePattern.test(input.source)) return fail('invalid-input', 'source must be a language tag');

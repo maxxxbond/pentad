@@ -60,10 +60,10 @@ QtObject {
     readonly property bool pending: phase === "starting" || phase === "stopping" || waitingForServices
         || (available && !recovered)
 
-    function tr(uk, en) { return services && typeof services.text === "function" ? services.text(uk, en) : en; }
+    function tr(source, args) { return services && typeof services.text === "function" ? services.text(source, args) : source; }
     function endLabel(at) {
-        return at > 0 ? tr("до " + Qt.formatTime(new Date(at), "HH:mm"), "until " + Qt.formatTime(new Date(at), "HH:mm"))
-            : tr("до вимкнення", "until turned off");
+        return at > 0 ? tr("until {time}", { time: Qt.formatTime(new Date(at), "HH:mm") })
+            : tr("until turned off");
     }
     function profileValue() {
         const state = power ? power.profileState : null;
@@ -114,7 +114,8 @@ QtObject {
             { overnight: Object.assign({}, settings, { end: end }) }) }));
     }
 
-    function problem(uk, en) { problems = problems.concat([{ uk: uk, en: en }]); }
+    // `label` is English; it is translated when the problems are shown.
+    function problem(label) { problems = problems.concat([label]); }
 
     // Called with the openrazer reading; plans the night, saves it and only then blocks sleep.
     function plan(razer) {
@@ -123,11 +124,11 @@ QtObject {
         const profiles = profileValue() ? profileValue().profiles : [];
         const applied = current.applied;
         if (!prior.profile || profiles.indexOf("power-saver") < 0)
-            problem("немає режиму енергозбереження", "no power saver profile");
+            problem("no power saver profile");
         else if (prior.profile !== "power-saver") applied.profile = "power-saver";
-        if (prior.muted === null) problem("немає аудіовиходу", "no audio output");
+        if (prior.muted === null) problem("no audio output");
         else if (!prior.muted) applied.muted = true;
-        if (prior.dnd === null) problem("режим «Не турбувати» недоступний", "Do not disturb unavailable");
+        if (prior.dnd === null) problem("Do not disturb unavailable");
         else if (!prior.dnd) applied.dnd = true;
         applied.razer = prior.razer.length > 0;
         applied.openrgb = !!Night.openrgbCommand(settings.openrgb.start);
@@ -136,10 +137,10 @@ QtObject {
         // The file is read back, because a failed atomic commit is not reported as an error.
         const text = Night.serializeState(current);
         if (!writeState(text) || readState() !== text) {
-            abort(tr("Не вдалося записати файл стану", "Could not write the state file"));
+            abort(tr("Could not write the state file"));
             return;
         }
-        if (!acquire()) abort(tr("Попереднє блокування сну ще не завершилося", "A previous sleep block has not ended yet"));
+        if (!acquire()) abort(tr("A previous sleep block has not ended yet"));
     }
 
     function writeState(text) {
@@ -171,7 +172,7 @@ QtObject {
         endsAt = 0;
         queue = [];
         phase = "idle";
-        notify(tr("Нічний режим не ввімкнено", "Overnight mode not turned on"), reason);
+        notify(tr("Overnight mode not turned on"), reason);
     }
 
     function inhibitConfirmed() {
@@ -212,17 +213,17 @@ QtObject {
             if (recovering) {
                 recovering = false;
                 phase = "active";
-                stopNotice = { uk: "Не вдалося заблокувати сон", en: "Could not block sleep" };
+                stopNotice = "Could not block sleep";
                 stopWhenReady();
-            } else abort(tr("Не вдалося заблокувати сон (systemd-inhibit)", "Could not block sleep (systemd-inhibit)"));
+            } else abort(tr("Could not block sleep (systemd-inhibit)"));
         } else if (!held) {
             return;
         } else if (phase === "starting") {
             // The steps finish first; finishStart sees the lost block and undoes them.
-            stopNotice = { uk: "Блокування сну припинилося", en: "The sleep block ended" };
+            stopNotice = "The sleep block ended";
         } else if (phase === "active") {
             stopNotice = Night.isExpired(endsAt, Date.now()) ? null
-                : { uk: "Блокування сну припинилося", en: "The sleep block ended" };
+                : "The sleep block ended";
             stop();
         }
     }
@@ -239,9 +240,9 @@ QtObject {
         writeState(Night.serializeState(Object.assign({}, current, { endsAt: Date.now() })));
         const now = { profile: currentProfile(), muted: currentMuted(), dnd: currentDnd() };
         const applied = current.applied;
-        if (applied.profile && !now.profile) problem("профіль живлення", "power profile");
-        if (applied.muted !== null && now.muted === null) problem("звук", "sound");
-        if (applied.dnd !== null && now.dnd === null) problem("режим «Не турбувати»", "Do not disturb");
+        if (applied.profile && !now.profile) problem("power profile");
+        if (applied.muted !== null && now.muted === null) problem("sound");
+        if (applied.dnd !== null && now.dnd === null) problem("Do not disturb mode");
         queue = Night.restorePlan(current, now, settings);
         next();
         return true;
@@ -267,12 +268,12 @@ QtObject {
         current = null;
         endsAt = 0;
         phase = "idle";
-        const failed = problems.map(function(item) { return tr(item.uk, item.en); });
+        const failed = problems.map(function(item) { return tr(item); });
         const notice = stopNotice;
         stopNotice = null;
         if (failed.length || notice)
-            notify(tr("Нічний режим вимкнено", "Overnight mode off"), [notice ? tr(notice.uk, notice.en) : ""]
-                .concat(failed.length ? [tr("Не відновлено: ", "Not restored: ") + failed.join(", ")] : [])
+            notify(tr("Overnight mode off"), [notice ? tr(notice) : ""]
+                .concat(failed.length ? [tr("Not restored: {items}", { items: failed.join(", ") })] : [])
                 .filter(Boolean).join(". "));
     }
 
@@ -281,7 +282,7 @@ QtObject {
         writeState(Night.serializeState(current));
         phase = "active";
         if (!inhibitHeld || !inhibitProcess.running) {
-            if (!stopNotice) stopNotice = { uk: "Блокування сну припинилося", en: "The sleep block ended" };
+            if (!stopNotice) stopNotice = "The sleep block ended";
             stop();
             return;
         }
@@ -291,9 +292,9 @@ QtObject {
     }
 
     function summary() {
-        const skipped = problems.map(function(item) { return tr(item.uk, item.en); });
-        notify(tr("Нічний режим увімкнено ", "Overnight mode on ") + endLabel(endsAt),
-            skipped.length ? tr("Пропущено: ", "Skipped: ") + skipped.join("; ") : "");
+        const skipped = problems.map(function(item) { return tr(item); });
+        notify(tr("Overnight mode on {end}", { end: endLabel(endsAt) }),
+            skipped.length ? tr("Skipped: {items}", { items: skipped.join("; ") }) : "");
     }
 
     // Runs the queued steps one at a time; the start and the stop share it.
@@ -355,16 +356,16 @@ QtObject {
         if (!ok) {
             const starting = phase === "starting";
             const labels = {
-                lock: ["екран не заблоковано", "screen not locked"],
-                profile: starting ? ["профіль живлення не змінено", "power profile not changed"] : ["профіль живлення", "power profile"],
-                muted: starting ? ["звук не вимкнено", "sound not muted"] : ["звук", "sound"],
-                dnd: starting ? ["режим «Не турбувати» не ввімкнено", "Do not disturb not turned on"] : ["режим «Не турбувати»", "Do not disturb"],
-                razer: starting ? ["підсвітку Razer не вимкнено", "Razer lighting not turned off"] : ["підсвітка Razer", "Razer lighting"],
-                openrgb: reason === "missing" ? ["OpenRGB не встановлено", "OpenRGB not installed"]
-                    : starting ? ["профіль OpenRGB не застосовано", "OpenRGB profile not applied"] : ["профіль OpenRGB", "OpenRGB profile"],
-                command: starting ? ["команда запуску не вдалася", "start command failed"] : ["команда завершення", "end command"]
+                lock: "screen not locked",
+                profile: starting ? "power profile not changed" : "power profile",
+                muted: starting ? "sound not muted" : "sound",
+                dnd: starting ? "Do not disturb not turned on" : "Do not disturb mode",
+                razer: starting ? "Razer lighting not turned off" : "Razer lighting",
+                openrgb: reason === "missing" ? "OpenRGB not installed"
+                    : starting ? "OpenRGB profile not applied" : "OpenRGB profile",
+                command: starting ? "start command failed" : "end command"
             }[name];
-            problem(labels[0], labels[1]);
+            problem(labels);
             if (name === "lock") lockFailed = true;
             else if (starting) {
                 const applied = current.applied;
@@ -459,7 +460,7 @@ QtObject {
         if (purpose === "razer-read") {
             if (phase !== "starting" || !current) return;
             const razer = code === 0 ? Night.parseRazer(output) : null;
-            if (!razer) problem("OpenRazer недоступний", "OpenRazer unavailable");
+            if (!razer) problem("OpenRazer unavailable");
             plan(razer);
         } else if (purpose === "step") stepDone(code === 0, started ? "exit" : "missing");
         else if (purpose === "ddc-detect") ddcDetected(code, output);
@@ -471,8 +472,8 @@ QtObject {
         const parsed = Night.parseState(text);
         if (!parsed.ok) {
             run(["mv", "-f", statePath, statePath + ".broken"], "notice", 5000);
-            notify(tr("Нічний режим: файл стану пошкоджено", "Overnight mode: the state file is damaged"),
-                tr("Його збережено як overnight.json.broken", "It was kept as overnight.json.broken"));
+            notify(tr("Overnight mode: the state file is damaged"),
+                tr("It was kept as overnight.json.broken"));
             return;
         }
         if (!parsed.value) return;

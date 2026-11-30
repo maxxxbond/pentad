@@ -9,6 +9,7 @@ import qs.features.shelf
 import qs.shell
 import qs.theme
 import "../logic/stash-view.mjs" as StashLogic
+import "../logic/i18n.mjs" as I18nLogic
 
 // The Stash view in a plain window, on a real Shelf and StashController over a fake config store.
 // HOME is the runner's scratch directory, which holds the photos and files the seed points at.
@@ -31,7 +32,7 @@ ShellRoot {
         return { id: id, uri: file('/Pictures/Stash/photo-' + index + '.png'), label: 'photo-' + index + '.png', addedAt: at(seconds), pinned: false };
     }
     readonly property var seed: ({ schemaVersion: 2, entries: [
-        { id: 'pin-note', kind: 'text', uri: '', text: 'Пароль від гостьової мережі', label: 'Пароль від гостьової мережі', addedAt: at(3 * 86400), pinned: true },
+        { id: 'pin-note', kind: 'text', uri: '', text: 'Guest network password', label: 'Guest network password', addedAt: at(3 * 86400), pinned: true },
         { id: 'old-file', uri: 'file:///tmp/stash-fixture-missing/notes.txt', label: 'notes.txt', addedAt: '', pinned: false },
         { id: 'zip', uri: file('/Downloads/archive.zip'), label: 'archive.zip', addedAt: at(86400 + 60), pinned: false },
         { id: 'song', kind: 'spotify', uri: 'https://open.spotify.com/track/7h2ABjmIKKbT7VBWFM2nZD', label: 'Song of the day', addedAt: at(86400 + 30), pinned: false },
@@ -40,7 +41,7 @@ ShellRoot {
         photo('photo-1', 1, 39), photo('photo-2', 2, 38), photo('photo-3', 3, 37), photo('photo-4', 4, 36), photo('photo-5', 5, 35),
         photo('photo-6', 6, 34), photo('photo-7', 7, 33), photo('photo-8', 8, 32), photo('photo-9', 9, 31),
         { id: 'docs', kind: 'link', uri: 'https://example.test/docs/stash', label: 'Pentad Stash docs', addedAt: at(20), pinned: false },
-        { id: 'note', kind: 'text', uri: '', text: 'Купити кабель USB-C\nі перехідник', label: 'Купити кабель USB-C', addedAt: at(10), pinned: false }
+        { id: 'note', kind: 'text', uri: '', text: 'Buy a USB-C cable\nand an adapter', label: 'Buy a USB-C cable', addedAt: at(10), pinned: false }
     ] })
     readonly property int photoCount: 9
 
@@ -48,7 +49,7 @@ ShellRoot {
         property bool preview: false
         property var seed: ({ schemaVersion: 2, entries: [] })
         property string helperPath: decodeURIComponent(Qt.resolvedUrl('helpers/pentad-files.py').toString().replace(/^file:\/\//, ''))
-        property var documents: ({ interface: { language: 'uk' } })
+        property var documents: ({ interface: { language: 'auto' } })
         property int serial: 0
         property int saves: 0
         property int failSaves: 0
@@ -80,7 +81,8 @@ ShellRoot {
     component FakeServices: QtObject {
         id: fake
         required property var config
-        function text(uk, en) { return config.documents.interface.language === 'uk' ? uk : en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property Shelf shelf: Shelf { config: fake.config }
         readonly property StashController stash: StashController { config: fake.config }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
@@ -104,7 +106,7 @@ ShellRoot {
         { id: 'host-link', kind: 'link', uri: 'https://example.test/stash/host', label: 'Stash host link', addedAt: at(40), pinned: false },
         { id: 'host-report', uri: file('/Documents/report.pdf'), label: 'report.pdf', addedAt: at(30), pinned: false }
     ].concat(Array.from({ length: 9 }, (unused, index) => ({ id: 'host-note-' + index, kind: 'text', uri: '',
-        text: 'Номер замовлення ' + (4410 + index), label: 'Номер замовлення ' + (4410 + index), addedAt: at(20 - index), pinned: false }))) })
+        text: 'Order number ' + (4410 + index), label: 'Order number ' + (4410 + index), addedAt: at(20 - index), pinned: false }))) })
     property FakeConfig hostConfig: FakeConfig { seed: root.hostSeed }
     property FakeServices hostServices: FakeServices { config: root.hostConfig }
     property var hostStart: ({})
@@ -167,8 +169,8 @@ ShellRoot {
                 stash.show();
                 const titles = view.items.filter(item => item.kind === 'header').map(item => item.title);
                 const pinnedHeader = root.find(view, 'stash-section-pinned');
-                root.check('sections-rendered', titles[0] === 'Закріплене' && titles[1] === 'Сьогодні' && titles[2] === 'Вчора'
-                    && titles[3] === 'Раніше' && !!pinnedHeader && pinnedHeader.visible && pinnedHeader.text === 'Закріплене', JSON.stringify(titles));
+                root.check('sections-rendered', titles[0] === 'Pinned' && titles[1] === 'Today' && titles[2] === 'Yesterday'
+                    && titles[3] === 'Earlier' && !!pinnedHeader && pinnedHeader.visible && pinnedHeader.text === 'Pinned', JSON.stringify(titles));
                 root.phase = 1;
             } else if (root.phase === 1 && root.settled(!!root.find(view, 'stash-photo-strip-today'))) {
                 const strip = root.find(view, 'stash-photo-strip-today');
@@ -230,9 +232,9 @@ ShellRoot {
                 view.focusList();
                 root.keys.keyClick(Qt.Key_V, Qt.ControlModifier, 0);
                 root.phase = 51;
-            } else if (root.phase === 51 && root.settled(shelf.entries.some(entry => entry.text === 'Вставлено з буфера'))) {
-                root.check('ctrl-v-pastes', shelf.entries.some(entry => entry.kind === 'text' && entry.text === 'Вставлено з буфера'));
-                // P on the Ukrainian layout: the key arrives as the Cyrillic letter.
+            } else if (root.phase === 51 && root.settled(shelf.entries.some(entry => entry.text === 'Pasted from the clipboard'))) {
+                root.check('ctrl-v-pastes', shelf.entries.some(entry => entry.kind === 'text' && entry.text === 'Pasted from the clipboard'));
+                // P on a Cyrillic layout: the key arrives as the Cyrillic letter.
                 stash.selectOnly('docs');
                 view.focusList();
                 root.keys.keySequence('з');
@@ -251,8 +253,8 @@ ShellRoot {
                 stash.query = '';
                 view.focusList();
                 root.keys.keyClickChar('.', Qt.NoModifier, 0);
-                root.check('ukrainian-slash-focuses-search', search.activeFocus && stash.query === '', JSON.stringify(stash.query));
-                stash.query = 'кабель';
+                root.check('cyrillic-layout-slash-focuses-search', search.activeFocus && stash.query === '', JSON.stringify(stash.query));
+                stash.query = 'cable';
                 view.focusList();
                 root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
                 const cleared = stash.query === '' && root.closes === 0;
@@ -296,14 +298,14 @@ ShellRoot {
                 stash.clearSelection();
                 const input = root.find(view, 'stash-composer-input');
                 root.fakeConfig.failSaves = 1;
-                stash.draft = 'Ще одна нотатка';
+                stash.draft = 'One more note';
                 input.forceActiveFocus();
                 root.keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
                 root.phase = 8;
             } else if (root.phase === 8 && root.settled(view.message !== '')) {
                 const caption = root.find(view, 'stash-message');
-                root.check('too-large-message', !!caption && caption.visible && caption.text === 'Сховок переповнений. Приберіть щось, щоб додати нове.'
-                    && Qt.colorEqual(caption.color, Theme.tokens.error) && stash.draft === 'Ще одна нотатка', caption ? caption.text : 'no caption');
+                root.check('too-large-message', !!caption && caption.visible && caption.text === 'Stash is full. Remove something to add more.'
+                    && Qt.colorEqual(caption.color, Theme.tokens.error) && stash.draft === 'One more note', caption ? caption.text : 'no caption');
                 root.find(view, 'stash-composer-add').clicked();
                 root.phase = 9;
             } else if (root.phase === 9 && root.settled(shelf.entries.some(entry => entry.label === 'picked.png'))) {
@@ -315,7 +317,7 @@ ShellRoot {
                     && (!fullZone || !fullZone.visible));
                 // A long draft stays inside the composer and scrolls to keep the cursor in view.
                 const input = root.find(view, 'stash-composer-input');
-                stash.draft = Array.from({ length: 12 }, (unused, index) => 'Рядок ' + (index + 1)).join('\n');
+                stash.draft = Array.from({ length: 12 }, (unused, index) => 'Line ' + (index + 1)).join('\n');
                 input.forceActiveFocus();
                 input.cursorPosition = input.length;
                 root.phase = 10;
@@ -332,7 +334,7 @@ ShellRoot {
                 root.phase = 101;
             } else if (root.phase === 101 && root.settled(view.messageClipboard && view.message !== '')) {
                 const caption = root.find(view, 'stash-message');
-                root.check('empty-clipboard-caption', !!caption && caption.visible && caption.text === 'Буфер обміну порожній.'
+                root.check('empty-clipboard-caption', !!caption && caption.visible && caption.text === 'The clipboard is empty.'
                     && view.messageReason === 'empty' && shelf.entries.some(entry => entry.owned === true && entry.label === 'clip-fixture.png'),
                     JSON.stringify({ text: caption ? caption.text : null, reason: view.messageReason }));
                 root.phase = 11;
@@ -377,7 +379,7 @@ ShellRoot {
                 stash.query = 'report';
                 stash.filter = 'file';
                 stash.selectOnly('host-report');
-                stash.draft = 'Незбережена нотатка';
+                stash.draft = 'Unsaved note';
                 root.hostStart = { query: stash.query, filter: stash.filter, selected: stash.selectedIds.join(','), draft: stash.draft };
                 root.phase = 14;
             } else if (root.phase === 14 && root.settled(root.frameKind() === 'overlay')) {
@@ -388,7 +390,7 @@ ShellRoot {
                     && host.item.view.Window.window.visible)) {
                 const floating = host.item;
                 root.check('window-frame', root.frameKind() === 'window' && root.hostServices.stash.mode === 'window'
-                    && floating.title === 'Сховок' && !floating.view.framed,
+                    && floating.title === 'Stash' && !floating.view.framed,
                     floating ? JSON.stringify({ title: floating.title, size: [floating.width, floating.height] }) : 'no window');
                 root.phase = 150;
             } else if (root.phase === 150 && ++root.ticks > 2) {
@@ -402,7 +404,7 @@ ShellRoot {
                 const search = root.find(view, 'stash-search');
                 const input = root.find(view, 'stash-composer-input');
                 root.check('mode-switch-keeps-state', root.frameKind() === 'overlay' && JSON.stringify(now) === JSON.stringify(root.hostStart)
-                    && now.selected === 'host-report' && !!search && search.text === 'report' && !!input && input.text === 'Незбережена нотатка',
+                    && now.selected === 'host-report' && !!search && search.text === 'report' && !!input && input.text === 'Unsaved note',
                     JSON.stringify({ before: root.hostStart, after: now }));
                 stash.setMode('window');
                 root.phase = 17;

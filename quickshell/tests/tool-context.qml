@@ -5,6 +5,7 @@ import Quickshell
 import qs.theme
 import qs.services
 import "../features/bar"
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -52,7 +53,8 @@ ShellRoot {
         readonly property var popups: null
         function brightnessFor(outputId) { return root.nativeServices.brightnessFor(outputId); }
         function releaseBrightness(outputId) { root.nativeServices.releaseBrightness(outputId); }
-        function text(ukrainian, english) { return english; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     function check(name, passed, detail) {

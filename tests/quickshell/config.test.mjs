@@ -17,7 +17,7 @@ test('config module uses syntax accepted by Qt', (t) => {
 
 test('Spotlight retains emoji preferences and rejects unsupported languages', () => {
   assert.deepEqual(parseDocument('spotlight', '{}').value, defaults.spotlight);
-  assert.deepEqual(parseDocument('spotlight', '{"emoji":{"languages":["uk_UA","de","uk"]}}').value.emoji.languages, ['uk', 'de']);
+  assert.deepEqual(parseDocument('spotlight', '{"emoji":{"languages":["de_DE","fr","de"]}}').value.emoji.languages, ['de', 'fr']);
   assert.equal(parseDocument('spotlight', '{"emoji":{"languages":["unsupported"]}}').ok, false);
   assert.equal(parseDocument('spotlight', '{"emoji":{"languages":[]}}').ok, false);
 });
@@ -49,8 +49,11 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, workspaceCount: 9 })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, workspaceCount: 1 })).ok, true);
 
-  assert.deepEqual(parseDocument('interface', '{"language":"uk"}').value,
-    { language: 'uk', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3, stashWindow: 'overlay',
+  assert.equal(parseDocument('interface', '{}').value.language, 'auto', 'the language follows the system by default');
+  assert.equal(parseDocument('interface', '{"language":"pt-BR"}').value.language, 'pt-BR');
+  for (const language of ['english', '', 'x y', 'de-', 7]) assert.equal(parseDocument('interface', JSON.stringify({ language })).ok, false, String(language));
+  assert.deepEqual(parseDocument('interface', '{"language":"de"}').value,
+    { language: 'de', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3, stashWindow: 'overlay',
       barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad' });
   assert.equal(parseDocument('interface', '{"firstDayOfWeek":"sunday","levelOverlay":false}').ok, true);
   assert.equal(parseDocument('interface', '{"firstDayOfWeek":"friday"}').ok, false);
@@ -69,8 +72,8 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   assert.equal(parseDocument('interface', '{"barMenus":"fast"}').ok, false);
   assert.equal(parseDocument('interface', '{"barMenus":true}').ok, false);
 
-  assert.deepEqual(parseDocument('spotlight', '{"emoji":{"languages":["uk"]}}').value,
-    { emoji: { languages: ['uk'] }, calculator: true, webSearch: true, webEngine: 'duckduckgo', clipboardEnter: 'paste', pasteShortcut: 'auto' });
+  assert.deepEqual(parseDocument('spotlight', '{"emoji":{"languages":["de"]}}').value,
+    { emoji: { languages: ['de'] }, calculator: true, webSearch: true, webEngine: 'duckduckgo', clipboardEnter: 'paste', pasteShortcut: 'auto' });
   assert.equal(parseDocument('spotlight', '{"webSearch":false,"webEngine":"brave"}').value.webEngine, 'brave');
   assert.equal(parseDocument('spotlight', '{"webEngine":"altavista"}').ok, false);
   assert.equal(parseDocument('spotlight', '{"calculator":"no"}').ok, false);
@@ -120,7 +123,7 @@ test('interface.superKeyLogo defaults to the Pentad logo, keeps every symbol and
 
   // A document written before the setting existed needs no migration: every value stays and the
   // key takes its default.
-  const old = { language: 'uk', firstDayOfWeek: 'saturday', levelOverlay: false, notificationTimeout: 20, notificationPopups: 1,
+  const old = { language: 'de', firstDayOfWeek: 'saturday', levelOverlay: false, notificationTimeout: 20, notificationPopups: 1,
     stashWindow: 'window', barMenus: 'memory', notificationStyle: 'line' };
   const parsed = parseDocument('interface', JSON.stringify(old));
   assert.equal(parsed.ok, true);

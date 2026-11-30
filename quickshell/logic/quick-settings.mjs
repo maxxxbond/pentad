@@ -129,19 +129,19 @@ export function actionForTile(key, snapshot) {
 
 export function wifiTileState(networkState, text) {
   if (!networkState || networkState.kind !== 'ready')
-    return { available: false, active: false, subtitle: text('Недоступно', 'Unavailable') };
+    return { available: false, active: false, subtitle: text('Unavailable') };
   const value = networkState.value || {};
   if (!(value.devices || []).some((device) => device.type === 'wifi'))
-    return { available: false, active: false, subtitle: text('Немає адаптера', 'No adapter') };
+    return { available: false, active: false, subtitle: text('No adapter') };
   if (value.wifiHardwareEnabled !== true)
-    return { available: false, active: false, subtitle: text('Заблоковано апаратно', 'Hardware blocked') };
+    return { available: false, active: false, subtitle: text('Hardware blocked') };
   const active = value.wifiEnabled === true;
   const connected = (value.accessPoints || []).find((point) => point.connected);
   return {
     available: value.wifiHardwareEnabled === true && typeof value.wifiEnabled === 'boolean',
     active,
     subtitle: value.wifiEnabled === false ? '' : connected ? connected.name : value.wifiEnabled === null
-      ? text('Стан невідомий', 'State unknown') : text('Не підключено', 'Not connected')
+      ? text('State unknown') : text('Not connected')
   };
 }
 

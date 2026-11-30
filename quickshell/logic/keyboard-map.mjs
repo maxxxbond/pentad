@@ -204,7 +204,7 @@ function eachBind(groups, visit) {
 // groupId, described, lua, label }] }, bound, unplaced }. A bind belongs to the layer when its
 // modifiers equal `mods` exactly and it is outside a submap. `bound` counts the placed binds,
 // `unplaced` the binds of the layer with no key on the layout (mouse, media, sequences).
-// `translate(uk, en)` (the shell's text function) names the dispatcher groups as keybinds.mjs
+// `translate(source, args)` (the shell's text function) names the dispatcher groups as keybinds.mjs
 // labelFor does; without it they read in English.
 export function layer(groups, mods, translate) {
     const wanted = normalizeMods(mods);

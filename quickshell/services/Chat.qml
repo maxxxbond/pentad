@@ -32,14 +32,14 @@ QtObject {
         changed: function (instanceId, state) {
             root.stateChanged(instanceId, state);
         },
-        text: function (uk, en) {
-            return root.text(uk, en);
+        text: function (source, args) {
+            return root.text(source, args);
         },
         preview: root.preview,
         safeMode: root.safeMode
     })
-    function text(uk, en) {
-        return typeof localize === 'function' ? localize(uk, en) : en;
+    function text(source, args) {
+        return typeof localize === 'function' ? localize(source, args) : source;
     }
     function acquire(instanceId, settings) {
         return manager.acquire(instanceId, settings);
@@ -64,7 +64,7 @@ QtObject {
             return root.streamOverride(profile, messages, key, cancellation, onDelta);
         return new Promise(function (resolve, reject) {
             if (root.preview || root.safeMode) {
-                reject(new Error(root.text('У попередньому перегляді та безпечному режимі чат вимкнено.', 'Chat requests are disabled in preview and safe mode.')));
+                reject(new Error(root.text('Chat requests are disabled in preview and safe mode.')));
                 return;
             }
             if (!root.capabilities) {
@@ -81,7 +81,7 @@ QtObject {
             }
             const options = root.callOptions(profile, profile.instanceId);
             if (profile.source === 'custom' && !options.provider) {
-                reject(new Error(root.text('Адреса постачальника недійсна.', 'The provider endpoint is not valid.')));
+                reject(new Error(root.text('The provider endpoint is not valid.')));
                 return;
             }
             const requestId = root.capabilities.call('llm.chat', {

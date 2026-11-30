@@ -17,9 +17,9 @@ export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'st
   'brightnessAdapters', 'desktop', 'popups', 'navigation', 'spotlight', 'screenshot', 'workspaceHeld', 'activity',
   'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings',
   'shelf', 'stash', 'cheatsheet', 'submap', 'keybinds', 'toolWorkspace', 'fileInput', 'fileTools', 'filePicker',
-  'wallpaper', 'toolPreviews', 'plugins']);
+  'wallpaper', 'toolPreviews', 'plugins', 'i18n']);
 // Container functions forwarded to built-in widgets.
-export const forwardedFunctions = Object.freeze(['text', 'brightnessFor', 'releaseBrightness']);
+export const forwardedFunctions = Object.freeze(['text', 'plural', 'brightnessFor', 'releaseBrightness']);
 // Forwarded to built-in widgets only, and null for every other widget: `chat` spends provider
 // keys on behalf of an instance id it is told.
 export const builtinOnly = Object.freeze(['chat']);
@@ -27,7 +27,7 @@ export const builtinOnly = Object.freeze(['chat']);
 export const withheld = Object.freeze(['worker', 'modelSettings']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
-export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'audio', 'media',
+export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',
   'toolWorkspace', 'capabilities']);
 
 // Whether a widget sees `name`; `builtin` is true only for entries from the built-in registry.

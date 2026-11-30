@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.features.bar
 import qs.shell
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -62,7 +63,8 @@ ShellRoot {
         readonly property bool safeMode: root.safeModeBlocked
         readonly property var tray: root.tray
         readonly property PopupManager popups: PopupManager {}
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     function check(name, passed, detail) {
         checks.push({ name: name, passed: passed === true, detail: detail || '' });

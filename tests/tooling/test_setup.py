@@ -13,6 +13,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pseudo_catalog import write_pseudo_catalog  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 for name in ("pentad_lua", "pentad_doctor", "pentad_setup"):
     spec = importlib.util.spec_from_file_location(name, ROOT / f"tools/{name}.py")
@@ -374,7 +377,7 @@ class SetupTests(unittest.TestCase):
     def test_a_fragment_with_setups_header_is_regenerated_and_a_v1_include_is_kept(self):
         self.ii_shell()
         write(self.hypr / "hyprland.lua", HYPRLAND_LUA + f'dofile("{self.hypr}/pentad.lua") -- mine\n')
-        write(self.hypr / "pentad.lua", "-- [pentad setup] Цей файл пише `pentad setup`; зміни тут можуть бути перезаписані.\n-- stale\n")
+        write(self.hypr / "pentad.lua", "-- [pentad setup] Ce fichier est écrit par `pentad setup`.\n-- stale\n")
         output, status = self.run_setup()
         self.assertEqual(status, 0, output)
         self.assertIn("--- ~/.config/hypr/pentad.lua\n+++ ~/.config/hypr/pentad.lua\n@@ -1,2 +1,3 @@\n", output)
@@ -1271,14 +1274,19 @@ class SetupTests(unittest.TestCase):
                 self.run_setup("--undo")
                 shutil.rmtree(self.state)
 
+    def use_pseudo_language(self):
+        write_pseudo_catalog(self.root / "catalogs")
+        self.env["PENTAD_CATALOG_DIR"] = str(self.root / "catalogs")
+        self.env["LANG"] = "xx_XX.UTF-8"
+
     def test_the_reason_hyprland_could_not_confirm_is_in_the_users_language(self):
-        self.env["LANG"] = "uk_UA.UTF-8"
+        self.use_pseudo_language()
         write(self.ctl / "reload-reply", "error: busy")
         self.ii_shell()
         output, status = self.run_setup()
         self.assertEqual(status, 0, output)
-        self.assertIn("Hyprland не підтвердив зміни (hyprctl reload не вдався (error: busy))", output)
-        self.assertNotIn("reload failed", output)
+        # The reason inside the sentence is translated too, not left as the English one.
+        self.assertIn("[Hyprland did not confirm the changes ([hyprctl reload failed (error: busy)]).", output)
 
     def test_a_dispatch_that_answers_anything_but_ok_is_a_failure(self):
         self.ii_shell()
@@ -1376,25 +1384,27 @@ class SetupTests(unittest.TestCase):
         self.assertIn("dms run (pid 310) is no longer the same process or has exited; no signal sent.\n", output)
         self.assertEqual(self.killed, [(311, 15)])
 
-    def test_ukrainian_output(self):
-        self.env["LANG"] = "uk_UA.UTF-8"
+    def test_translated_output(self):
+        self.use_pseudo_language()
         self.ii_shell()
         output, status = self.run_setup(stdin=io.StringIO("y\nn\n"))
         self.assertEqual(status, 0, output)
-        self.assertTrue(output.startswith("Налаштування Pentad\n\nЗнайдено\n  qs -c ii (pid 2411) займає: сповіщення, шпалери, панелі та накладки.\n"))
-        self.assertIn("\nЗміни\n", output)
-        self.assertIn("\nЗробити вручну\n  ~/.config/hypr/hyprland/execs.lua:6 викликає qs -c ii, але може робити й іншу роботу", output)
-        self.assertIn("\nЗверніть увагу\n  Hyprland перечитує конфігурацію", output)
-        self.assertIn("Застосувати ці зміни? [y/N] Hyprland перечитав конфігурацію без нових помилок.\n"
-                      "Застосовано. Резервні копії: ~/.local/state/pentad/setup/", output)
-        self.assertTrue(output.endswith("Перейти на Pentad зараз, не чекаючи наступного входу? [y/N] "
-                                        "Гаразд, заміна відбудеться під час наступного входу в сеанс.\n"), output)
-        self.assertIn("-- [pentad setup] Фрагмент Pentad для Hyprland\n", self.read("hyprland.lua"))
-        self.assertTrue(self.read("pentad.lua").startswith("-- [pentad setup] Цей файл пише `pentad setup`; зміни тут можуть бути перезаписані.\n"))
+        self.assertTrue(output.startswith("[Pentad setup]\n\n[Found]\n"
+                                          "  [qs -c ii (pid 2411) holds: [notifications], [wallpaper], [panels and overlays].]\n"), output)
+        self.assertIn("\n[Changes]\n", output)
+        self.assertIn("\n[By hand]\n  [~/.config/hypr/hyprland/execs.lua:6 calls qs -c ii but may do other work too", output)
+        self.assertIn("\n[Heads-up]\n  [Hyprland reloads its config", output)
+        self.assertIn("[Apply these changes? [y/N] ][Hyprland reloaded the config without new errors.]\n"
+                      "[Applied. Backups are in ~/.local/state/pentad/setup/", output)
+        self.assertTrue(output.endswith("[Switch to Pentad now instead of at the next login? [y/N] ]"
+                                        "[All right, the switch happens at the next login.]\n"), output)
+        # The comments setup writes into Hyprland's files are translated too; the marker is not.
+        self.assertIn("-- [pentad setup] [Pentad's Hyprland fragment]\n", self.read("hyprland.lua"))
+        self.assertTrue(self.read("pentad.lua").startswith("-- [pentad setup] [This file is written by `pentad setup`; changes here may be overwritten.]\n"))
         output, _ = self.run_setup("--undo")
-        self.assertEqual(output, "Відновлено ~/.config/hypr/hyprland.lua.\nВідновлено ~/.config/hypr/hyprland/execs.lua.\n"
-                                 "Вилучено ~/.config/hypr/pentad.lua.\n")
-        self.assertEqual(self.run_setup("--undo"), ("Нема чого скасовувати.\n", 1))
+        self.assertEqual(output, "[Restored ~/.config/hypr/hyprland.lua.]\n[Restored ~/.config/hypr/hyprland/execs.lua.]\n"
+                                 "[Removed ~/.config/hypr/pentad.lua.]\n")
+        self.assertEqual(self.run_setup("--undo"), ("[Nothing to undo.]\n", 1))
 
 if __name__ == "__main__":
     unittest.main()

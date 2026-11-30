@@ -17,7 +17,7 @@ Item {
     property string failureKey: ""
     implicitHeight: loader.item ? loader.item.implicitHeight : 0
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     // Runs one write and remembers which row asked, so that row shows its progress and error.
     function run(key, requestId) {
         failure = "";
@@ -62,7 +62,7 @@ Item {
         width: parent ? parent.width : 320
         PentadText {
             width: parent ? parent.width : 160
-            text: valueRow.value !== "" ? valueRow.value : root.t("Невідомо", "Unknown")
+            text: valueRow.value !== "" ? valueRow.value : root.t("Unknown")
             color: valueRow.value !== "" ? Theme.tokens.text : Theme.tokens.textMuted
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
@@ -82,7 +82,7 @@ Item {
 
             SettingsRow {
                 width: timeCard.width
-                label: root.t("Часовий пояс", "Time zone")
+                label: root.t("Time zone")
                 pending: root.pendingKey === "timezone"
                 error: root.failure !== "" && root.failureKey === "timezone"
                 errorText: error ? root.failure : ""
@@ -96,8 +96,8 @@ Item {
                     textRole: "label"
                     valueRole: "value"
                     currentIndex: timeCard.zoneIndex
-                    displayText: currentIndex >= 0 ? currentText : root.t("Невідомо", "Unknown")
-                    accessibleName: root.t("Часовий пояс", "Time zone")
+                    displayText: currentIndex >= 0 ? currentText : root.t("Unknown")
+                    accessibleName: root.t("Time zone")
                     enabled: timeCard.canSet && root.pendingRequest === "" && timeCard.zones.length > 0
                     onActivated: function(index) {
                         root.run("timezone", root.system.setTimezone(timeCard.zones[index].value));
@@ -108,10 +108,9 @@ Item {
             }
             SettingsRow {
                 width: timeCard.width
-                label: root.t("Автоматичний час", "Automatic time")
-                helpText: root.t("Синхронізує годинник з мережевими серверами часу (NTP). Зміна може запитати пароль.",
-                    "Keeps the clock in sync with network time servers (NTP). Changing it may ask for a password.")
-                infoAccessibleName: root.t("Про цей параметр", "About this setting")
+                label: root.t("Automatic time")
+                helpText: root.t("Keeps the clock in sync with network time servers (NTP). Changing it may ask for a password.")
+                infoAccessibleName: root.t("About this setting")
                 pending: root.pendingKey === "ntp"
                 error: root.failure !== "" && root.failureKey === "ntp"
                 errorText: error ? root.failure : ""
@@ -119,7 +118,7 @@ Item {
                     objectName: "settings-ntp"
                     anchors.right: parent ? parent.right : undefined
                     implicitHeight: Metrics.controlSmall
-                    accessibleName: root.t("Автоматичний час", "Automatic time")
+                    accessibleName: root.t("Automatic time")
                     checked: !!timeCard.time && timeCard.time.ntp === true
                     pending: root.pendingKey === "ntp"
                     requestedEnabled: timeCard.canSet && !!timeCard.time && timeCard.time.canNtp === true && root.pendingRequest === ""
@@ -143,8 +142,8 @@ Item {
 
             ValueRow {
                 visible: appsCard.categories.length === 0
-                label: root.t("Застосунки", "Applications")
-                value: !appsCard.reply ? root.t("Завантаження…", "Loading…") : SystemText.systemError(appsCard.reply.reason, root.t)
+                label: root.t("Applications")
+                value: !appsCard.reply ? root.t("Loading…") : SystemText.systemError(appsCard.reply.reason, root.t)
             }
             Repeater {
                 model: appsCard.categories
@@ -170,8 +169,8 @@ Item {
                         textRole: "label"
                         valueRole: "value"
                         currentIndex: appRow.selected
-                        displayText: appRow.options.length === 0 ? root.t("Немає застосунків", "No applications")
-                            : currentIndex >= 0 ? currentText : root.t("Не вибрано", "Not set")
+                        displayText: appRow.options.length === 0 ? root.t("No applications")
+                            : currentIndex >= 0 ? currentText : root.t("Not set")
                         accessibleName: appRow.label
                         enabled: appRow.options.length > 0 && root.pendingRequest === "" && !root.services.safeMode
                         onActivated: function(index) {
@@ -194,31 +193,31 @@ Item {
             Component.onCompleted: if (root.system) root.system.refreshAbout()
             ValueRow {
                 objectName: "settings-about-hostname"
-                label: root.t("Назва пристрою", "Device name")
+                label: root.t("Device name")
                 value: aboutCard.info ? aboutCard.info.hostname : ""
             }
             ValueRow {
-                label: root.t("Система", "System")
+                label: root.t("System")
                 value: aboutCard.info ? aboutCard.info.os : ""
             }
             ValueRow {
-                label: root.t("Ядро", "Kernel")
+                label: root.t("Kernel")
                 value: aboutCard.info ? aboutCard.info.kernel : ""
             }
             ValueRow {
-                label: root.t("Процесор", "Processor")
+                label: root.t("Processor")
                 value: aboutCard.info ? aboutCard.info.cpu : ""
             }
             ValueRow {
-                label: root.t("Пам’ять", "Memory")
+                label: root.t("Memory")
                 value: aboutCard.info && aboutCard.info.memory ? SystemText.formatBytes(aboutCard.info.memory, root.t) : ""
             }
             ValueRow {
-                label: root.t("Сеанс", "Session")
+                label: root.t("Session")
                 value: aboutCard.info ? aboutCard.info.desktop : ""
             }
             ValueRow {
-                label: root.t("Час роботи", "Uptime")
+                label: root.t("Uptime")
                 value: aboutCard.info && aboutCard.info.uptime !== null ? SystemText.formatUptime(aboutCard.info.uptime, root.t) : ""
             }
         }

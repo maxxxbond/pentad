@@ -12,6 +12,7 @@ import "../logic/keybinds.mjs" as KeybindsLogic
 import "../logic/keybinds-sample.mjs" as KeybindsSample
 import "../logic/keyboard-map.mjs" as KeyboardMap
 import "../logic/keybind-hues.mjs" as KeybindHues
+import "../logic/i18n.mjs" as I18nLogic
 
 // The keybind cheatsheet overlay on the preview sample: group cards, keycaps, the search, "Show
 // all", the modifier, duplicate and key chips, the keyboard view, the Super key's logo, the
@@ -64,12 +65,11 @@ ShellRoot {
     }
     component FakeServices: QtObject {
         id: fake
-        property bool ukrainian: false
+        property bool translated: false
         property bool previewBinds: true
         property var command: ['pentad-fixture-unused']
-        function text(uk, en) {
-            return ukrainian ? uk : en;
-        }
+        function text(source, args) { return translated ? '[' + I18nLogic.format(source, args) + ']' : I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return translated ? '[' + I18nLogic.english.plural(count, one, other, args) + ']' : I18nLogic.english.plural(count, one, other, args); }
         readonly property CheatsheetController cheatsheet: CheatsheetController {}
         readonly property Keybinds keybinds: Keybinds {
             preview: fake.previewBinds
@@ -364,22 +364,22 @@ ShellRoot {
                     && root.rowTexts(view).every(text => text.indexOf('Lua function') < 0), String(view.shownCount));
                 root.phase = -1;
                 root.grab('', () => {
-                    root.services.ukrainian = true;
+                    root.services.translated = true;
                     root.phase = 2;
                 });
-            } else if (root.phase === 2 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Шпаргалка клавіш')) {
+            } else if (root.phase === 2 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === '[Keybind cheatsheet]')) {
                 const titleOf = id => {
                     const block = root.find(view, 'cheatsheet-group-' + id);
                     const title = root.find(block, 'cheatsheet-group-title');
                     return title ? title.text : '';
                 };
-                root.check('ukrainian-labels', titleOf('windows') === 'Вікна' && titleOf('workspaces') === 'Робочі простори'
-                    && titleOf('launch') === 'Запуск' && titleOf('submap:resize') === 'Режим клавіш: resize' && titleOf('group:media') === 'Media'
-                    && view.searchField.placeholderText === 'Пошук за клавішею або дією' && view.showAllToggle.text === 'Показати всі',
+                root.check('translated-labels', titleOf('windows') === '[Windows]' && titleOf('workspaces') === '[Workspaces]'
+                    && titleOf('launch') === '[Launch]' && titleOf('submap:resize') === '[Submap: resize]' && titleOf('group:media') === 'Media'
+                    && view.searchField.placeholderText === '[Search by key or action]' && view.showAllToggle.text === '[Show all]',
                     JSON.stringify([titleOf('windows'), titleOf('workspaces'), titleOf('submap:resize'), view.searchField.placeholderText]));
                 root.phase = -1;
-                root.grab('.uk.png', () => {
-                    root.services.ukrainian = false;
+                root.grab('.translated.png', () => {
+                    root.services.translated = false;
                     root.phase = 3;
                 });
             } else if (root.phase === 3 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Keybind cheatsheet')) {
@@ -534,14 +534,14 @@ ShellRoot {
                 root.phase = 23;
             } else if (root.phase === 23 && root.settled(brokenHost.overlay.view.shownCount === 0)) {
                 root.check('reference-search-empty', brokenHost.overlay.view.message === 'Nothing found');
-                root.brokenServices.ukrainian = true;
+                root.brokenServices.translated = true;
                 root.find(brokenHost.overlay.view, 'cheatsheet-selector').activated('browser');
                 root.phase = 24;
             } else if (root.phase === 24 && root.settled(brokenHost.overlay.view.shownCount > 0)) {
                 const reference = brokenHost.overlay.view;
                 root.check('reference-switch-clears-search', root.brokenServices.cheatsheet.query === ''
                     && root.brokenServices.cheatsheet.sheet === 'browser');
-                root.check('reference-language-updates', root.find(reference, 'cheatsheet-title').text === 'Шпаргалка клавіш'
+                root.check('reference-language-updates', root.find(reference, 'cheatsheet-title').text === '[Keybind cheatsheet]'
                     && root.find(reference, 'cheatsheet-selector').options[3].label !== 'Browser');
                 root.find(reference, 'cheatsheet-selector').activated('pentad');
                 root.phase = 25;
@@ -552,10 +552,10 @@ ShellRoot {
                 root.phase = 27;
             } else if (root.phase === 27 && root.settled(brokenHost.overlay.view.shownCount > 0)) {
                 root.check('git-english-search', root.brokenServices.cheatsheet.sheet === 'git');
-                root.brokenServices.cheatsheet.query = 'сховати';
+                root.brokenServices.cheatsheet.query = '[stash changes';
                 root.phase = 28;
             } else if (root.phase === 28 && root.settled(brokenHost.overlay.view.shownCount > 0)) {
-                root.check('git-ukrainian-search', brokenHost.overlay.view.shownCount > 0);
+                root.check('git-translated-search', brokenHost.overlay.view.shownCount > 0);
                 root.brokenServices.cheatsheet.query = '';
                 root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
                 root.phase = 26;
@@ -833,17 +833,17 @@ ShellRoot {
             } else if (root.phase === 54 && root.settled(sheet.query === '' && sheet.key === '' && !sheet.duplicates)) {
                 root.check('escape-clears-query-key-and-duplicates-together', sheet.open && !!host.overlay && root.modsAre(['Super'])
                     && view.keyboardShown && !root.find(view, 'cheatsheet-key-chip').visible);
-                root.services.ukrainian = true;
+                root.services.translated = true;
                 root.phase = 55;
-            } else if (root.phase === 55 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Шпаргалка клавіш')) {
+            } else if (root.phase === 55 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === '[Keybind cheatsheet]')) {
                 const keyboard = root.find(view, 'cheatsheet-keyboard');
-                root.check('keyboard-ukrainian', keyboard.summary.indexOf('Прив’язано: ') === 0
-                    && root.find(view, 'cheatsheet-duplicates').text === 'Дублікати'
-                    && view.viewSwitcher.options[0].label === 'Список' && view.viewSwitcher.options[1].label === 'Клавіатура'
-                    && view.sheetOptions[0].label === 'Поточні клавіші', keyboard.summary);
+                root.check('keyboard-translated', /^\[\d+ bound\]/.test(keyboard.summary)
+                    && root.find(view, 'cheatsheet-duplicates').text === '[Duplicates]'
+                    && view.viewSwitcher.options[0].label === '[List]' && view.viewSwitcher.options[1].label === '[Keyboard]'
+                    && view.sheetOptions[0].label === '[Live bindings]', keyboard.summary);
                 root.phase = -1;
-                root.grab('.keys.uk.png', () => {
-                    root.services.ukrainian = false;
+                root.grab('.keys.translated.png', () => {
+                    root.services.translated = false;
                     root.phase = 56;
                 });
             } else if (root.phase === 56 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Keybind cheatsheet')) {

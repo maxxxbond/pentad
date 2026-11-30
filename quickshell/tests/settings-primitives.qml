@@ -120,7 +120,7 @@ ShellRoot {
             PentadSegmented {
                 id: longLabels
                 accessibleName: "Long labels"
-                options: [{ value: 0, label: "Розташування" }, { value: 1, label: "Інструменти" }]
+                options: [{ value: 0, label: "Placement and layout" }, { value: 1, label: "Tools" }]
                 value: 0
             }
             FontMetrics {
@@ -210,7 +210,7 @@ ShellRoot {
                 root.check("tabs-segment-object-names", !!root.findNamed(tabsControl, "seg-tab-0") && !!root.findNamed(tabsControl, "seg-tab-1")
                     && tabsControl.segments.itemAt(1) === root.findNamed(tabsControl, "seg-tab-1"));
                 longLabels.width = longLabels.implicitWidth;
-                const longAdvance = longMetrics.advanceWidth("Розташування");
+                const longAdvance = longMetrics.advanceWidth("Placement and layout");
                 root.check("segmented-implicit-width-fits-long-labels", longLabels.implicitWidth > 2 * 96 + 2 * longLabels.inset
                     && longLabels.segmentWidth >= longAdvance + 16, longLabels.implicitWidth + "/" + longLabels.segmentWidth + "/" + longAdvance);
                 root.pointer.mousePress(tabsControl, tabsControl.inset + tabsControl.segmentWidth * 1.5, tabsControl.height / 2,

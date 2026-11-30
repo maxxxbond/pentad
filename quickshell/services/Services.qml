@@ -11,12 +11,11 @@ QtObject {
     readonly property string apiVersion: "1"
     readonly property var state: ({ kind: "ready", phase: "Q05" })
     property var calendarSources: []
-    function text(uk, en) {
-        const language = container.config.documents.interface.language;
-        if (language === "uk") return uk;
-        if (language === "en") return en;
-        return Qt.locale().name.toLowerCase().indexOf("uk") === 0 ? uk : en;
-    }
+    // Every user-visible string is written in English and translated by catalog lookup:
+    // text("Open {name}", { name: app }), plural(count, "{count} file", "{count} files").
+    readonly property I18n i18n: I18n { choice: container.config.documents.interface.language }
+    function text(source, args) { return i18n.text(source, args); }
+    function plural(count, one, other, args) { return i18n.plural(count, one, other, args); }
     readonly property Hyprland hyprland: Hyprland {
         preview: container.preview
         safeMode: container.safeMode
@@ -32,7 +31,7 @@ QtObject {
         safeMode: container.safeMode
         capabilities: container.capabilities
         config: container.config
-        localize: function(uk, en) { return container.text(uk, en); }
+        localize: function(source, args) { return container.text(source, args); }
     }
     readonly property Tray tray: Tray { services: container }
     readonly property SettingsController settings: SettingsController { services: container }
@@ -79,8 +78,8 @@ QtObject {
     property bool workspaceHeld: false
     readonly property QtObject activity: QtObject { property bool karaoke: false }
     readonly property QtObject clock: QtObject {
-        readonly property var locale: container.config.documents.interface.language === 'uk' ? Qt.locale('uk_UA')
-            : container.config.documents.interface.language === 'en' ? Qt.locale('en_US') : Qt.locale()
+        // Dates follow the interface language, so they never mix with other text.
+        readonly property var locale: container.i18n.locale
         readonly property date date: systemClock.date
         readonly property var state: ({ kind: 'ready', value: { date: systemClock.date } })
         property SystemClock systemClock: SystemClock {

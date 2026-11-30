@@ -245,9 +245,9 @@ ShellRoot {
                     PentadSectionHeader {
                         id: trailingHeader
                         width: parent.width
-                        text: "Нещодавні файли з усіх підключених пристроїв і хмарних сховищ"
+                        text: "Recent files from every connected device and cloud drive"
                         count: 128
-                        PentadButton { id: headerAction; text: "Очистити"; controlHeight: Metrics.controlSmall }
+                        PentadButton { id: headerAction; text: "Clear"; controlHeight: Metrics.controlSmall }
                     }
                 }
                 ContinuousSurface {
@@ -282,9 +282,9 @@ ShellRoot {
                             id: longRow
                             width: parent.width
                             iconSource: Qt.resolvedUrl("assets/icons/material/headphones-symbolic.svg")
-                            title: "Бездротові навушники з шумозаглушенням у вітальні на другому поверсі"
-                            subtitle: "Підключено через Bluetooth · заряд 64 % · останнє з'єднання сьогодні"
-                            PentadButton { id: longRowAction; text: "Від'єднати"; controlHeight: Metrics.controlSmall; restFill: Theme.tokens.surfaceOverlay }
+                            title: "Wireless noise-cancelling headphones in the living room upstairs"
+                            subtitle: "Connected over Bluetooth · 64 % charged · last connected today"
+                            PentadButton { id: longRowAction; text: "Disconnect"; controlHeight: Metrics.controlSmall; restFill: Theme.tokens.surfaceOverlay }
                         }
                         PentadListRow {
                             id: mirroredRow
@@ -304,7 +304,7 @@ ShellRoot {
                     PentadChip { text: "Images"; count: 24; checked: true; onToggled: { root.chipToggles++; checked = !checked } }
                     PentadChip { id: countChip; text: "Links"; count: 3; onToggled: { root.chipToggles++; checked = !checked } }
                     PentadChip { id: fixedChip; text: "Pinned"; checked: true; onToggled: root.fixedChipToggles++ }
-                    PentadChip { id: longChip; width: 160; text: "Документи з усіх підключених пристроїв"; count: 1024 }
+                    PentadChip { id: longChip; width: 160; text: "Documents from every connected device"; count: 1024 }
                 }
                 Row {
                     spacing: Metrics.space2
@@ -329,8 +329,8 @@ ShellRoot {
                             id: actionEmpty
                             anchors.fill: parent
                             iconSource: Qt.resolvedUrl("assets/icons/material/stash/sticky-note-2-symbolic.svg")
-                            text: "Перетягніть сюди файли, посилання або текст"
-                            actionText: "Додати файл"
+                            text: "Drop files, links or text here"
+                            actionText: "Add file"
                             onActionRequested: root.emptyActions++
                         }
                     }

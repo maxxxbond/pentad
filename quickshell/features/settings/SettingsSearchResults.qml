@@ -10,9 +10,8 @@ Item {
     id: root
     required property var services
     readonly property string query: services.settings.query
-    readonly property string lang: services.text("uk", "en")
     readonly property real gutter: Metrics.space5
-    readonly property var results: Search.search(Catalog.pages, query, lang)
+    readonly property var results: Search.search(Catalog.pages, query, services.i18n)
     readonly property var groupsModel: {
         const byPage = {};
         const order = [];
@@ -27,7 +26,7 @@ Item {
             const page = Catalog.pages.find(function(entry) { return entry.id === id; });
             return {
                 pageId: id,
-                label: page ? root.services.text(page.labelUk, page.labelEn) : id,
+                label: page ? root.services.text(page.label) : id,
                 hits: byPage[id].hits,
             };
         });
@@ -46,7 +45,7 @@ Item {
         pixelSize: 48
         color: Theme.tokens.textMuted
         opacity: 0.6
-        accessibleName: root.services.text("Нічого не знайдено", "No results")
+        accessibleName: root.services.text("No results")
     }
 
     PentadScrollView {
@@ -105,8 +104,8 @@ Item {
                             leftPadding: Metrics.settingsRowInset - hitColumn.x
                             rightPadding: Metrics.settingsRowInset - hitColumn.x
                             focusPolicy: Qt.StrongFocus
-                            text: modelData.label
-                            Accessible.name: group.modelData.label + ": " + modelData.label
+                            text: root.services.text(modelData.label, modelData.labelArgs)
+                            Accessible.name: group.modelData.label + ": " + root.services.text(modelData.label, modelData.labelArgs)
                             Accessible.role: Accessible.Button
                             onClicked: root.open(modelData.pageId, modelData.tabId)
                             // The usual state layers, concentric with the card: its radius less the inset.

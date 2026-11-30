@@ -65,8 +65,8 @@ Item {
         return row.keys.join(' + ') + ': ' + row.description;
     }).join('; ')
 
-    function tr(uk, en) {
-        return root.services.text(uk, en);
+    function tr(source, args) {
+        return root.services.text(source, args);
     }
     // Keycap widths come from the font, as in the cheatsheet; the Super key with a logo is a little
     // wider than square.
@@ -125,7 +125,7 @@ Item {
             role: 'caption'
             color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap
-            Accessible.name: root.tr('Ще ' + root.hint.overflow, root.hint.overflow + ' more')
+            Accessible.name: root.tr('{count} more', { count: root.hint.overflow })
         }
     }
     Row {

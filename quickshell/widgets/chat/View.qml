@@ -102,25 +102,25 @@ Item {
         applyInput(incoming, choice);
         return true;
     }
-    // "Локально · qwen3.5:9b" / "Хмара · OpenAI · gpt-4o"
+    // "Local · qwen3.5:9b" / "Cloud · OpenAI · gpt-4o"
     function disclosureText() {
         if (!disclosure)
-            return registrySource ? services.text('Моделі', 'Models') : (settings.model || services.text('Оберіть модель', 'Choose model'));
+            return registrySource ? services.text('Models') : (settings.model || services.text('Choose model'));
         if (disclosure.execution === 'local')
-            return services.text('Локально', 'Local') + ' · ' + disclosure.model;
-        return [services.text('Хмара', 'Cloud'), disclosure.provider, disclosure.model].filter(part => !!part).join(' · ');
+            return services.text('Local') + ' · ' + disclosure.model;
+        return [services.text('Cloud'), disclosure.provider, disclosure.model].filter(part => !!part).join(' · ');
     }
     function credentialStatus() {
         if (settings.provider !== 'api')
             return '';
         if (settings.apiKeyEnv)
-            return services.text('Ключ API читається зі змінної ' + settings.apiKeyEnv + '.', 'The API key is read from ' + settings.apiKeyEnv + '.');
-        return services.text('Ключ API не налаштовано: вкажіть змінну середовища в налаштуваннях віджета.', 'The API key is not configured: set an environment variable in widget settings.');
+            return services.text('The API key is read from {name}.', { name: settings.apiKeyEnv });
+        return services.text('The API key is not configured: set an environment variable in widget settings.');
     }
     function helpText() {
         if (registrySource)
-            return services.text('Чат бере модель із Моделей (роль «' + (profile.role === 'fast' ? 'швидка' : 'чат') + '»). Власну адресу можна вказати в налаштуваннях віджета.', 'Chat uses the model bound to the "' + profile.role + '" role in Models. Widget settings can switch it to its own endpoint.');
-        const base = settings.provider === 'ollama' ? services.text('Вкажіть адресу Ollama і модель у налаштуваннях віджета.', 'Set an Ollama base URL and model in widget settings.') : services.text('Вкажіть сумісну з API адресу й модель у налаштуваннях віджета.', 'Set an API-compatible base URL and model in widget settings.');
+            return services.text('Chat uses the model bound to the "{role}" role in Models. Widget settings can switch it to its own endpoint.', { role: services.text(profile.role, { context: 'model role' }) });
+        const base = settings.provider === 'ollama' ? services.text('Set an Ollama base URL and model in widget settings.') : services.text('Set an API-compatible base URL and model in widget settings.');
         const credential = credentialStatus();
         return credential ? base + '\n' + credential : base;
     }
@@ -131,9 +131,9 @@ Item {
         if (actionMessage)
             return actionMessage;
         if (!profile)
-            return services.text('Налаштування чату недійсні. Перевірте адресу й змінну з ключем.', 'The chat settings are not valid. Check the endpoint and the key variable.');
+            return services.text('The chat settings are not valid. Check the endpoint and the key variable.');
         if (profile.setup || chatState.status === 'setup')
-            return chatState.error || services.text('Потрібне налаштування', 'Needs setup');
+            return chatState.error || services.text('Needs setup');
         if (modelsBroken && registrySource)
             return ChatLogic.documentFailureMessage({
                 reason: modelsState.kind === 'invalid' ? 'document-invalid' : 'document-unreadable',
@@ -141,7 +141,7 @@ Item {
             }, services.text);
         if (availability && !availability.available && !needsModel) {
             if (availability.reason === 'denied' && disclosure && disclosure.execution === 'remote')
-                return services.text('Віддалені моделі вимкнено (лише локальні).', 'Remote models are turned off (local only).');
+                return services.text('Remote models are turned off (local only).');
             return ChatLogic.chatFailureMessage(availability, services.text);
         }
         return '';
@@ -224,7 +224,7 @@ Item {
             PentadText {
                 id: title
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.services.text('Чат', 'Chat')
+                text: root.services.text('Chat')
                 role: 'section'
                 solid: true
             }
@@ -247,8 +247,8 @@ Item {
                 objectName: 'chat-move-to-models'
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.customReady
-                text: root.services.text('У Моделі', 'To Models')
-                accessibleName: root.services.text('Перенести адресу в Моделі', 'Move this endpoint to Models')
+                text: root.services.text('To Models')
+                accessibleName: root.services.text('Move this endpoint to Models')
                 controlHeight: Metrics.controlSmall
                 pending: root.setupBusy
                 requestedEnabled: !root.setupBusy
@@ -257,10 +257,10 @@ Item {
             PentadInfoButton {
                 id: chatHelp
                 anchors.verticalCenter: parent.verticalCenter
-                accessibleName: root.services.text('Довідка про чат', 'Chat help')
+                accessibleName: root.services.text('Chat help')
                 helpText: root.helpText()
                 // Providers, roles and keys live on the Models page of the settings window.
-                helpActionText: root.services.settings ? root.services.text('Відкрити «Моделі»', 'Open Models') : ''
+                helpActionText: root.services.settings ? root.services.text('Open Models') : ''
                 onHelpActionTriggered: if (root.services.settings) root.services.settings.openPage('models')
             }
         }
@@ -281,8 +281,8 @@ Item {
             visible: root.needsModel && !root.modelsBroken
             width: parent.width
             iconSource: Qt.resolvedUrl('../../assets/icons/material/tools/chat-bubble-symbolic.svg')
-            text: root.services.text('Ще немає моделі для чату', 'No chat model yet')
-            actionText: root.setupBusy ? root.services.text('Підключення…', 'Connecting…') : root.services.text('Підключити локальну Ollama', 'Connect local Ollama')
+            text: root.services.text('No chat model yet')
+            actionText: root.setupBusy ? root.services.text('Connecting…') : root.services.text('Connect local Ollama')
             onActionRequested: root.connectLocal()
         }
         ScrollView {
@@ -307,7 +307,7 @@ Item {
                             x: Metrics.space2
                             y: Metrics.space2
                             width: parent.width - 2 * Metrics.space2
-                            text: (modelData.role === 'user' ? root.services.text('Ви: ', 'You: ') : root.services.text('Асистент: ', 'Assistant: ')) + (modelData.content || (modelData.status === 'partial' ? '…' : ''))
+                            text: (modelData.role === 'user' ? root.services.text('You: ') : root.services.text('Assistant: ')) + (modelData.content || (modelData.status === 'partial' ? '…' : ''))
                             role: 'body'
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
@@ -326,7 +326,7 @@ Item {
                 root.engage()
             width: parent.width
             height: 76
-            placeholderText: root.services.text('Повідомлення…', 'Message…')
+            placeholderText: root.services.text('Message…')
             wrapMode: TextEdit.Wrap
             color: Theme.tokens.text
             placeholderTextColor: Theme.tokens.textMuted
@@ -360,14 +360,14 @@ Item {
                 restFill: Theme.tokens.surfaceOverlay
                 objectName: 'chat-send'
                 width: (parent.width - parent.spacing) / 2
-                text: root.streaming ? root.services.text('Зупинити', 'Stop') : root.services.text('Надіслати', 'Send')
+                text: root.streaming ? root.services.text('Stop') : root.services.text('Send')
                 requestedEnabled: !!root.session && (root.streaming || composer.text.trim().length > 0)
                 onPressed: root.streaming ? root.session.stop() : root.send()
             }
             PentadButton {
                 restFill: Theme.tokens.surfaceOverlay
                 width: (parent.width - parent.spacing) / 2
-                text: root.services.text('Очистити', 'Clear')
+                text: root.services.text('Clear')
                 requestedEnabled: root.chatState.messages.length > 0
                 onPressed: {
                     root.session.clear();

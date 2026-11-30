@@ -22,7 +22,7 @@ Item {
     readonly property string todayKey: OrganizerLogic.dayKey(today)
     readonly property var dayEvents: OrganizerLogic.eventsForDay(organizer.events, selectedDate)
     function timeText(event) {
-        if (event.allDay) return services.text("Увесь день", "All day");
+        if (event.allDay) return services.text("All day");
         const start = new Date(event.start), end = new Date(event.end);
         const from = start.toLocaleTimeString(services.clock.locale, "HH:mm");
         return OrganizerLogic.dayKey(start) === OrganizerLogic.dayKey(end)
@@ -46,7 +46,7 @@ Item {
             spacing: 4
             PentadText {
                 width: Math.max(0, parent.width - 3 * 28 - 3 * 4)
-                // Stand-alone form: a heading reads "Жовтень", not the genitive "жовтня" of "MMMM yyyy".
+                // Stand-alone form: a heading uses the nominative month name, not the genitive some languages use in "MMMM yyyy".
                 readonly property string monthName: root.services.clock.locale.standaloneMonthName(root.monthDate.getMonth(), Locale.LongFormat)
                 text: monthName.charAt(0).toLocaleUpperCase() + monthName.slice(1) + " " + root.monthDate.getFullYear()
                 role: "section"
@@ -56,17 +56,17 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             PentadButton {
-                objectName: "calendar-previous-month"; width: 28; controlHeight: 28; chevron: "left"; accessibleName: root.services.text("Попередній місяць", "Previous month")
+                objectName: "calendar-previous-month"; width: 28; controlHeight: 28; chevron: "left"; accessibleName: root.services.text("Previous month")
                 anchors.verticalCenter: parent.verticalCenter
                 onPressed: root.organizer.setMonth(new Date(root.monthDate.getFullYear(), root.monthDate.getMonth() - 1, 1))
             }
             PentadButton {
-                objectName: "calendar-today"; width: 28; controlHeight: 28; iconSize: Metrics.textSection; iconSource: Qt.resolvedUrl("../../assets/icons/material/radio-button-checked-symbolic.svg"); accessibleName: root.services.text("Сьогодні", "Today")
+                objectName: "calendar-today"; width: 28; controlHeight: 28; iconSize: Metrics.textSection; iconSource: Qt.resolvedUrl("../../assets/icons/material/radio-button-checked-symbolic.svg"); accessibleName: root.services.text("Today")
                 anchors.verticalCenter: parent.verticalCenter
                 onPressed: root.organizer.setSelectedDay(root.todayKey)
             }
             PentadButton {
-                objectName: "calendar-next-month"; width: 28; controlHeight: 28; chevron: "right"; accessibleName: root.services.text("Наступний місяць", "Next month")
+                objectName: "calendar-next-month"; width: 28; controlHeight: 28; chevron: "right"; accessibleName: root.services.text("Next month")
                 anchors.verticalCenter: parent.verticalCenter
                 onPressed: root.organizer.setMonth(new Date(root.monthDate.getFullYear(), root.monthDate.getMonth() + 1, 1))
             }
@@ -180,7 +180,7 @@ Item {
         PentadText {
             width: parent.width
             visible: root.organizer.sourceErrors.length > 0
-            text: root.services.text("Не вдалося завантажити деякі календарі", "Some calendars could not be loaded")
+            text: root.services.text("Some calendars could not be loaded")
             role: "caption"
             color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap
@@ -258,7 +258,7 @@ Item {
                     visible: root.dayEvents.length === 0
                     width: parent.width
                     height: root.agendaRowHeight
-                    text: root.services.text("Немає подій", "No events")
+                    text: root.services.text("No events")
                     role: "caption"
                     color: Theme.tokens.textMuted
                     horizontalAlignment: Text.AlignHCenter

@@ -30,7 +30,7 @@ Item {
     readonly property var closesForm: ({ "hidden-join": "joiningHidden", "apn": "addingApn", "hotspot-save": "editingHotspot" })
     implicitHeight: loader.item ? loader.item.implicitHeight : 0
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function icon(path) { return Qt.resolvedUrl("../../assets/icons/" + path); }
     function run(key, requestId) {
         failure = "";
@@ -117,7 +117,7 @@ Item {
         PentadInfoButton {
             visible: notice.helpText !== ""
             helpText: notice.helpText
-            accessibleName: root.t("Докладніше", "Learn more")
+            accessibleName: root.t("Learn more")
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         }
         PentadButton {
@@ -301,7 +301,7 @@ Item {
                     PentadButton {
                         objectName: "network-overview-details"
                         visible: !!overviewCard.view.device
-                        text: overviewCard.open ? root.t("Сховати", "Hide") : root.t("Деталі", "Details")
+                        text: overviewCard.open ? root.t("Hide") : root.t("Details")
                         controlHeight: Metrics.controlSmall
                         onClicked: overviewCard.open = !overviewCard.open
                     }
@@ -331,17 +331,17 @@ Item {
                             font.features: { "tnum": 1 }
                         }
                     }
-                    Fact { label: root.t("З’єднання", "Connection"); value: facts.device.connection || "" }
-                    Fact { label: root.t("Інтерфейс", "Interface"); value: facts.device.id || "" }
-                    Fact { label: root.t("Швидкість", "Speed"); value: Net.formatSpeed(facts.device.speed, root.t) }
+                    Fact { label: root.t("Connection"); value: facts.device.connection || "" }
+                    Fact { label: root.t("Interface"); value: facts.device.id || "" }
+                    Fact { label: root.t("Speed"); value: Net.formatSpeed(facts.device.speed, root.t) }
                     Fact { label: "IPv4"; value: Net.joinAddresses(facts.device.ipv4) }
-                    Fact { label: root.t("Шлюз", "Router"); value: facts.device.gateway4 || "" }
+                    Fact { label: root.t("Router"); value: facts.device.gateway4 || "" }
                     Fact { label: "DNS"; value: Net.joinAddresses(facts.device.dns) }
                     Fact {
                         label: "IPv6"
                         value: Net.joinAddresses(facts.device.ipv6)
                     }
-                    Fact { label: root.t("MAC-адреса", "MAC address"); value: facts.device.hwaddr || "" }
+                    Fact { label: root.t("MAC address"); value: facts.device.hwaddr || "" }
                 }
             }
         }
@@ -358,7 +358,7 @@ Item {
 
             Notice {
                 visible: root.ready && knownCard.saved.length === 0
-                label: root.t("Збережених мереж немає", "No saved networks")
+                label: root.t("No saved networks")
             }
             Repeater {
                 model: ScriptModel { values: root.keys(knownCard.saved, "uuid") }
@@ -372,12 +372,12 @@ Item {
                     device: rec.active ? root.deviceFor(rec.uuid) : null
                     iconSource: root.icon("material/network/wifi-symbolic.svg")
                     title: rec.name
-                    subtitle: rec.active ? root.t("Підключено", "Connected")
-                        : rec.autoconnect === false ? root.t("Без автопідключення", "Auto-join off") : ""
+                    subtitle: rec.active ? root.t("Connected")
+                        : rec.autoconnect === false ? root.t("Auto-join off") : ""
                     PentadButton {
                         visible: !savedEntry.rec.active
                         objectName: "network-known-join-" + savedEntry.rec.uuid
-                        text: root.t("Підключити", "Join")
+                        text: root.t("Join")
                         controlHeight: Metrics.controlSmall
                         pending: root.pendingKey === savedEntry.entryKey
                         requestedEnabled: root.canWrite && root.status.radios && root.status.radios.wifi === true
@@ -388,11 +388,11 @@ Item {
             Entry {
                 entryKey: "hidden"
                 iconSource: root.icon("material/network/wifi-lock-symbolic.svg")
-                title: root.t("Прихована мережа…", "Hidden network…")
+                title: root.t("Hidden network…")
                 visible: root.ready && Net.hasWifiDevice(root.status)
                 PentadButton {
                     objectName: "network-hidden-open"
-                    text: root.joiningHidden ? root.t("Скасувати", "Cancel") : root.t("Додати", "Add")
+                    text: root.joiningHidden ? root.t("Cancel") : root.t("Add")
                     controlHeight: Metrics.controlSmall
                     requestedEnabled: root.canWrite || root.joiningHidden
                     onClicked: root.joiningHidden = !root.joiningHidden
@@ -405,32 +405,32 @@ Item {
                 width: knownCard.width
                 SettingsRow {
                     width: hiddenForm.width
-                    label: root.t("Назва мережі (SSID)", "Network name (SSID)")
+                    label: root.t("Network name (SSID)")
                     PentadTextField {
                         id: ssidField
                         objectName: "network-hidden-ssid"
                         width: parent ? parent.width : 220
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Назва мережі", "Network name")
+                        accessibleName: root.t("Network name")
                     }
                 }
                 SettingsRow {
                     width: hiddenForm.width
-                    label: root.t("Захист", "Security")
+                    label: root.t("Security")
                     PentadSegmented {
                         objectName: "network-hidden-security"
                         width: parent ? parent.width : 220
                         options: Net.securityOptions(root.t)
                         value: knownCard.security
-                        accessibleName: root.t("Захист", "Security")
+                        accessibleName: root.t("Security")
                         onActivated: function(value) { knownCard.security = value; }
                     }
                 }
                 SettingsRow {
                     visible: knownCard.security !== "none"
                     width: hiddenForm.width
-                    label: root.t("Пароль", "Password")
+                    label: root.t("Password")
                     PentadTextField {
                         id: hiddenPassword
                         objectName: "network-hidden-password"
@@ -438,7 +438,7 @@ Item {
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
                         echoMode: TextInput.Password
-                        accessibleName: root.t("Пароль", "Password")
+                        accessibleName: root.t("Password")
                         onAccepted: joinButton.clicked()
                     }
                 }
@@ -451,7 +451,7 @@ Item {
                         id: joinButton
                         objectName: "network-hidden-join"
                         anchors.right: parent ? parent.right : undefined
-                        text: root.t("Підключитися", "Join")
+                        text: root.t("Join")
                         requestedEnabled: root.canWrite
                         onClicked: {
                             const problem = Net.ssidProblem(ssidField.text) || Net.passwordProblem(hiddenPassword.text, knownCard.security);
@@ -479,7 +479,7 @@ Item {
             }
             Notice {
                 visible: root.ready && wiredCard.devices.length === 0
-                label: root.t("Немає Ethernet-адаптера", "No Ethernet adapter")
+                label: root.t("No Ethernet adapter")
             }
             Repeater {
                 model: ScriptModel { values: root.keys(wiredCard.devices, "id") }
@@ -498,14 +498,14 @@ Item {
         kind: rec.kind
         device: rec
         iconSource: root.icon(Net.kindIcon(rec.kind))
-        title: rec.kind === "usb" ? (rec.label && rec.label !== rec.id ? rec.label : root.t("Телефон через USB", "Phone over USB"))
+        title: rec.kind === "usb" ? (rec.label && rec.label !== rec.id ? rec.label : root.t("Phone over USB"))
             : rec.label && rec.label !== rec.id ? rec.label + " · " + rec.id : rec.id
         subtitle: Net.deviceSubtitle(rec, root.t)
         PentadButton {
             visible: deviceEntry.rec.state !== "unavailable" && deviceEntry.rec.state !== "unmanaged"
             objectName: "network-device-action-" + deviceEntry.rec.id
             text: deviceEntry.rec.state === "connected" || deviceEntry.rec.state === "connecting"
-                ? root.t("Відключити", "Disconnect") : root.t("Підключити", "Connect")
+                ? root.t("Disconnect") : root.t("Connect")
             controlHeight: Metrics.controlSmall
             pending: root.pendingKey === deviceEntry.entryKey
             requestedEnabled: root.canWrite
@@ -535,10 +535,9 @@ Item {
             Notice {
                 visible: root.ready && tetherCard.usb.length === 0
                 iconSource: root.icon("material/network/usb-symbolic.svg")
-                label: root.t("USB-модем", "USB tethering")
-                value: root.t("Телефон не під’єднано", "No phone connected")
-                helpText: root.t("Під’єднайте телефон кабелем і ввімкніть на ньому «USB-модем» (Android) або «Режим модема» (iPhone). Він з’явиться тут сам. Для iPhone потрібен usbmuxd.",
-                    "Connect the phone with a cable and turn on USB tethering (Android) or Personal Hotspot (iPhone). It appears here by itself. iPhone needs usbmuxd.")
+                label: root.t("USB tethering")
+                value: root.t("No phone connected")
+                helpText: root.t("Connect the phone with a cable and turn on USB tethering (Android) or Personal Hotspot (iPhone). It appears here by itself. iPhone needs usbmuxd.")
             }
             Repeater {
                 model: ScriptModel { values: root.keys(tetherCard.usb, "id") }
@@ -549,10 +548,9 @@ Item {
             Notice {
                 visible: root.ready && tetherCard.phones.length === 0
                 iconSource: root.icon("material/network/bluetooth-symbolic.svg")
-                label: root.t("Bluetooth-модем", "Bluetooth tethering")
-                actionText: root.t("Спарити телефон", "Pair a phone")
-                helpText: root.t("Увімкніть на телефоні «Bluetooth-модем» і спарте його на сторінці Bluetooth. Телефони, що роздають інтернет, з’являться тут.",
-                    "Turn on Bluetooth tethering on the phone and pair it on the Bluetooth page. Phones that share internet appear here.")
+                label: root.t("Bluetooth tethering")
+                actionText: root.t("Pair a phone")
+                helpText: root.t("Turn on Bluetooth tethering on the phone and pair it on the Bluetooth page. Phones that share internet appear here.")
                 onAction: if (root.services.settings) root.services.settings.openPage("bluetooth")
             }
             Repeater {
@@ -565,7 +563,7 @@ Item {
                     kind: "bluetooth"
                     iconSource: root.icon("material/network/smartphone-symbolic.svg")
                     title: rec.label
-                    subtitle: root.t("Bluetooth-модем", "Bluetooth tethering") + (rec.active ? " · " + rec.subtitle : "")
+                    subtitle: root.t("Bluetooth tethering") + (rec.active ? " · " + rec.subtitle : "")
                     PentadToggle {
                         objectName: "network-bluetooth-tether-" + phoneEntry.rec.id
                         implicitHeight: Metrics.controlSmall
@@ -585,21 +583,20 @@ Item {
             Notice {
                 visible: root.ready && tetherCard.modems.length === 0
                 iconSource: root.icon("material/network/signal-cellular-alt-symbolic.svg")
-                label: root.t("Мобільний модем", "Mobile modem")
-                value: root.status && root.status.modemManager === false ? root.t("ModemManager не запущено", "ModemManager is not running")
-                    : root.t("Не знайдено", "Not found")
-                helpText: root.t("Вбудований LTE/5G-модем, USB-модем або телефон у режимі DUN. Потрібен запущений ModemManager.",
-                    "A built-in LTE/5G modem, a USB modem or a phone in DUN mode. ModemManager must be running.")
+                label: root.t("Mobile modem")
+                value: root.status && root.status.modemManager === false ? root.t("ModemManager is not running")
+                    : root.t("Not found")
+                helpText: root.t("A built-in LTE/5G modem, a USB modem or a phone in DUN mode. ModemManager must be running.")
             }
             Entry {
                 visible: tetherCard.modems.length > 0
                 entryKey: "wwan"
                 iconSource: root.icon("material/network/signal-cellular-alt-symbolic.svg")
-                title: root.t("Мобільні дані", "Mobile data")
+                title: root.t("Mobile data")
                 PentadToggle {
                     objectName: "network-wwan-toggle"
                     implicitHeight: Metrics.controlSmall
-                    accessibleName: root.t("Мобільні дані", "Mobile data")
+                    accessibleName: root.t("Mobile data")
                     checked: root.ready && root.status.radios && root.status.radios.wwan === true
                     pending: root.pendingKey === "wwan"
                     requestedEnabled: root.canWrite && tetherCard.wwanAvailable
@@ -627,7 +624,7 @@ Item {
                         .filter(function(part) { return part !== ""; }).join(" · ")
                     PentadButton {
                         visible: tetherCard.mobileProfiles.length > 0 && modemEntry.rec.state !== "unavailable"
-                        text: modemEntry.rec.state === "connected" ? root.t("Відключити", "Disconnect") : root.t("Підключити", "Connect")
+                        text: modemEntry.rec.state === "connected" ? root.t("Disconnect") : root.t("Connect")
                         controlHeight: Metrics.controlSmall
                         pending: root.pendingKey === modemEntry.entryKey
                         requestedEnabled: root.canWrite
@@ -647,16 +644,16 @@ Item {
                     device: rec.active ? root.deviceFor(rec.uuid) : null
                     iconSource: root.icon("material/network/public-symbolic.svg")
                     title: rec.name
-                    subtitle: rec.active ? root.t("Підключено", "Connected") : root.t("Профіль оператора", "Carrier profile")
+                    subtitle: rec.active ? root.t("Connected") : root.t("Carrier profile")
                 }
             }
             Entry {
                 visible: tetherCard.modems.length > 0
                 entryKey: "apn"
                 iconSource: root.icon("material/network/add-symbolic.svg")
-                title: root.t("Додати точку доступу (APN)…", "Add an access point (APN)…")
+                title: root.t("Add an access point (APN)…")
                 PentadButton {
-                    text: root.addingApn ? root.t("Скасувати", "Cancel") : root.t("Додати", "Add")
+                    text: root.addingApn ? root.t("Cancel") : root.t("Add")
                     controlHeight: Metrics.controlSmall
                     requestedEnabled: root.canWrite || root.addingApn
                     onClicked: root.addingApn = !root.addingApn
@@ -670,9 +667,8 @@ Item {
                 SettingsRow {
                     width: apnForm.width
                     label: "APN"
-                    helpText: root.t("Назву APN дає оператор. Для більшості SIM-карт достатньо «internet».",
-                        "Your carrier gives the APN name. For most SIM cards “internet” is enough.")
-                    infoAccessibleName: root.t("Про цей параметр", "About this setting")
+                    helpText: root.t("Your carrier gives the APN name. For most SIM cards “internet” is enough.")
+                    infoAccessibleName: root.t("About this setting")
                     PentadTextField {
                         id: apnField
                         objectName: "network-apn"
@@ -685,27 +681,27 @@ Item {
                 }
                 SettingsRow {
                     width: apnForm.width
-                    label: root.t("Користувач", "Username")
+                    label: root.t("Username")
                     PentadTextField {
                         id: apnUser
                         width: parent ? parent.width : 220
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
-                        placeholderText: root.t("Необов’язково", "Optional")
-                        accessibleName: root.t("Користувач", "Username")
+                        placeholderText: root.t("Optional")
+                        accessibleName: root.t("Username")
                     }
                 }
                 SettingsRow {
                     width: apnForm.width
-                    label: root.t("Пароль", "Password")
+                    label: root.t("Password")
                     PentadTextField {
                         id: apnPassword
                         width: parent ? parent.width : 220
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
                         echoMode: TextInput.Password
-                        placeholderText: root.t("Необов’язково", "Optional")
-                        accessibleName: root.t("Пароль", "Password")
+                        placeholderText: root.t("Optional")
+                        accessibleName: root.t("Password")
                     }
                 }
                 SettingsRow {
@@ -715,7 +711,7 @@ Item {
                     errorText: error ? root.failure : ""
                     PentadButton {
                         anchors.right: parent ? parent.right : undefined
-                        text: root.t("Зберегти й підключити", "Save and connect")
+                        text: root.t("Save and connect")
                         requestedEnabled: root.canWrite
                         onClicked: {
                             const apn = apnField.text.trim() || "internet";
@@ -742,25 +738,24 @@ Item {
 
             Notice {
                 visible: root.ready && !hotspotCard.hasWifi
-                label: root.t("Немає адаптера Wi-Fi", "No Wi-Fi adapter")
+                label: root.t("No Wi-Fi adapter")
             }
             Entry {
                 visible: root.ready && hotspotCard.hasWifi
                 entryKey: "hotspot"
                 iconSource: root.icon("material/network/wifi-tethering-symbolic.svg")
-                title: root.t("Точка доступу Wi-Fi", "Wi-Fi hotspot")
+                title: root.t("Wi-Fi hotspot")
                 subtitle: hotspotCard.active && hotspotCard.hotspot.ssid
-                    ? root.t("Роздає «%1»", "Sharing “%1”").replace("%1", hotspotCard.hotspot.ssid) : ""
+                    ? root.t("Sharing “%1”").replace("%1", hotspotCard.hotspot.ssid) : ""
                 PentadInfoButton {
-                    helpText: root.t("Комп’ютер роздає своє з’єднання (наприклад, Ethernet) через Wi-Fi. Поки точка доступу ввімкнена, цей адаптер Wi-Fi не підключається до інших мереж.",
-                        "This computer shares its connection (for example Ethernet) over Wi-Fi. While the hotspot is on, this Wi-Fi adapter does not join other networks.")
-                    accessibleName: root.t("Про цей параметр", "About this setting")
+                    helpText: root.t("This computer shares its connection (for example Ethernet) over Wi-Fi. While the hotspot is on, this Wi-Fi adapter does not join other networks.")
+                    accessibleName: root.t("About this setting")
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                 }
                 PentadToggle {
                     objectName: "network-hotspot-toggle"
                     implicitHeight: Metrics.controlSmall
-                    accessibleName: root.t("Точка доступу", "Hotspot")
+                    accessibleName: root.t("Hotspot")
                     checked: hotspotCard.active
                     pending: root.pendingKey === "hotspot"
                     requestedEnabled: root.canWrite
@@ -776,11 +771,11 @@ Item {
                 visible: root.ready && hotspotCard.hasWifi
                 entryKey: "hotspot-settings"
                 iconSource: root.icon("material/network/tune-symbolic.svg")
-                title: root.t("Назва й пароль", "Name and password")
-                subtitle: hotspotCard.hotspot && hotspotCard.hotspot.ssid ? hotspotCard.hotspot.ssid : root.t("Ще не налаштовано", "Not set up yet")
+                title: root.t("Name and password")
+                subtitle: hotspotCard.hotspot && hotspotCard.hotspot.ssid ? hotspotCard.hotspot.ssid : root.t("Not set up yet")
                 PentadButton {
                     objectName: "network-hotspot-edit"
-                    text: root.editingHotspot ? root.t("Скасувати", "Cancel") : root.t("Змінити", "Change")
+                    text: root.editingHotspot ? root.t("Cancel") : root.t("Change")
                     controlHeight: Metrics.controlSmall
                     requestedEnabled: root.canWrite || root.editingHotspot
                     onClicked: root.editingHotspot = !root.editingHotspot
@@ -793,7 +788,7 @@ Item {
                 width: hotspotCard.width
                 SettingsRow {
                     width: hotspotForm.width
-                    label: root.t("Назва мережі", "Network name")
+                    label: root.t("Network name")
                     PentadTextField {
                         id: hotspotSsid
                         objectName: "network-hotspot-ssid"
@@ -807,12 +802,12 @@ Item {
                             target: root
                             function onEditingHotspotChanged() { if (root.editingHotspot) hotspotSsid.seed(); }
                         }
-                        accessibleName: root.t("Назва мережі", "Network name")
+                        accessibleName: root.t("Network name")
                     }
                 }
                 SettingsRow {
                     width: hotspotForm.width
-                    label: root.t("Пароль", "Password")
+                    label: root.t("Password")
                     PentadTextField {
                         id: hotspotPassword
                         objectName: "network-hotspot-password"
@@ -820,8 +815,8 @@ Item {
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
                         echoMode: TextInput.Password
-                        placeholderText: hotspotCard.hotspot ? root.t("Без змін", "Unchanged") : root.t("Щонайменше 8 символів", "At least 8 characters")
-                        accessibleName: root.t("Пароль", "Password")
+                        placeholderText: hotspotCard.hotspot ? root.t("Unchanged") : root.t("At least 8 characters")
+                        accessibleName: root.t("Password")
                     }
                 }
                 SettingsRow {
@@ -832,7 +827,7 @@ Item {
                     PentadButton {
                         objectName: "network-hotspot-start"
                         anchors.right: parent ? parent.right : undefined
-                        text: root.t("Зберегти й увімкнути", "Save and turn on")
+                        text: root.t("Save and turn on")
                         requestedEnabled: root.canWrite
                         onClicked: {
                             const keep = !!hotspotCard.hotspot && hotspotPassword.text === "";
@@ -870,7 +865,7 @@ Item {
 
             Notice {
                 visible: root.ready && vpnCard.managed.length === 0 && vpnCard.external.length === 0
-                label: root.t("VPN ще немає", "No VPN yet")
+                label: root.t("No VPN yet")
             }
             Repeater {
                 model: ScriptModel { values: root.keys(vpnCard.managed, "uuid") }
@@ -885,7 +880,7 @@ Item {
                     device: rec.active ? root.deviceFor(rec.uuid) : null
                     iconSource: root.icon("material/network/vpn-lock-symbolic.svg")
                     title: rec.name
-                    subtitle: Net.vpnTypeLabel(rec.vpnType) + (rec.active ? " · " + root.t("Підключено", "Connected")
+                    subtitle: Net.vpnTypeLabel(rec.vpnType) + (rec.active ? " · " + root.t("Connected")
                         : busy ? " · " + Net.stateLabel(rec.state, root.t) : "")
                     PentadToggle {
                         objectName: "network-vpn-toggle-" + vpnEntry.rec.uuid
@@ -916,12 +911,12 @@ Item {
                 visible: root.ready
                 entryKey: "import"
                 iconSource: root.icon("material/network/upload-file-symbolic.svg")
-                title: root.t("Імпортувати з файлу", "Import from a file")
-                subtitle: vpnCard.dropHover ? root.t("Відпустіть, щоб додати", "Drop to add")
+                title: root.t("Import from a file")
+                subtitle: vpnCard.dropHover ? root.t("Drop to add")
                     : "WireGuard .conf" + (Net.listOf(root.status ? root.status.vpnPlugins : null).indexOf("openvpn") >= 0 ? " · OpenVPN .ovpn" : "")
                 PentadButton {
                     objectName: "network-vpn-import"
-                    text: root.t("Вибрати…", "Choose…")
+                    text: root.t("Choose…")
                     controlHeight: Metrics.controlSmall
                     pending: root.pendingKey === "import"
                     requestedEnabled: root.canWrite && !!root.services.filePicker && !root.services.filePicker.busy
@@ -929,9 +924,9 @@ Item {
                         const life = vpnCard.life;
                         const card = vpnCard;
                         root.services.filePicker.pick({
-                            title: root.t("Профіль VPN", "VPN profile"),
+                            title: root.t("VPN profile"),
                             multiple: false,
-                            filters: [root.t("Профілі VPN (*.conf *.ovpn)", "VPN profiles (*.conf *.ovpn)")],
+                            filters: [root.t("VPN profiles (*.conf *.ovpn)")],
                             done: function(result) {
                                 if (life.alive && result && result.ok && result.uris && result.uris.length) card.importUrl(result.uris[0]);
                             }

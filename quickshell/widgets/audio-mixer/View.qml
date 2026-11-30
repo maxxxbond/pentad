@@ -52,9 +52,9 @@ Item {
         anchors.fill: parent
         focusPolicy: Qt.StrongFocus
         Accessible.name: root.services && typeof root.services.text === "function"
-            ? root.services.text("Гучність застосунків", "Application volume") : "Application volume"
+            ? root.services.text("Application volume") : "Application volume"
         Accessible.description: root.services && typeof root.services.text === "function"
-            ? root.services.text("Відкрити мікшер застосунків", "Open application mixer") : "Open application mixer"
+            ? root.services.text("Open application mixer") : "Open application mixer"
         onPressed: popover.toggle()
         Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter

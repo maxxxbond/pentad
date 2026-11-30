@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import "../services"
 import "../features/system"
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -226,7 +227,7 @@ ShellRoot {
     AudioControls {
         width: 360; visible: false
         services: ({ audio: adapter, config: fakeConfig,
-            text: function(uk, en) { return en; }, popups: null })
+            text: I18nLogic.english.text, plural: I18nLogic.english.plural, popups: null })
     }
     Connections {
         target: adapter

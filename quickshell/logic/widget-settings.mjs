@@ -10,16 +10,16 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 const sizeLabels = {
-  icon: ['Іконка', 'Icon'], row: ['Рядок', 'Row'], tile: ['Плитка', 'Tile'], label: ['Підпис', 'Label'], full: ['Повний', 'Full'],
+  icon: 'Icon', row: 'Row', tile: 'Tile', label: 'Label', full: 'Full',
 };
-const backgroundLabels = { none: ['Немає', 'None'], subtle: ['Ледь помітний', 'Subtle'], solid: ['Суцільний', 'Solid'] };
+const backgroundLabels = { none: 'None', subtle: 'Subtle', solid: 'Solid' };
 const zeroByKind = { text: '', boolean: false, integer: 0, number: 0, color: '#000000' };
 
 function fieldItem(field, manifest, where) {
   const text = field.label ?? field.labelKey ?? field.key;
   const item = {
     key: field.key, kind: field.kind, document: where.document, path: `${where.pathPrefix}.${field.key}`,
-    labelUk: field.labelUk ?? text, labelEn: field.labelEn ?? text,
+    label: text,
   };
   const declaredDefault = settingDefault(manifest, field);
   item.default = declaredDefault !== undefined ? declaredDefault
@@ -27,16 +27,14 @@ function fieldItem(field, manifest, where) {
   if (field.kind === 'boolean') item.control = 'toggle';
   else if (field.kind === 'select') {
     item.control = field.options.length <= 3 ? 'segmented' : 'dropdown';
-    item.options = field.options.map(option => ({ value: option.value, labelUk: option.labelUk ?? option.label, labelEn: option.labelEn ?? option.label }));
+    item.options = field.options.map(option => ({ value: option.value, label: option.label }));
   } else if (field.kind === 'integer' || field.kind === 'number') {
     item.control = 'stepper';
     item.min = typeof field.min === 'number' ? field.min : -2147483647;
     item.max = typeof field.max === 'number' ? field.max : 2147483647;
     item.step = typeof field.step === 'number' && field.step > 0 ? field.step : field.kind === 'integer' ? 1 : 0.1;
   } else item.control = field.kind === 'color' ? 'color' : 'text';
-  if (field.helpUk !== undefined || field.helpEn !== undefined || field.help !== undefined) {
-    item.helpUk = field.helpUk ?? field.help; item.helpEn = field.helpEn ?? field.help;
-  }
+  if (field.help !== undefined) item.help = field.help;
   if (object(field.showWhen) && typeof field.showWhen.key === 'string' && own(field.showWhen, 'equals')) item.visibleWhen = { key: field.showWhen.key, equals: field.showWhen.equals };
   return item;
 }
@@ -52,43 +50,43 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
   const groups = new Map();
   for (const field of Array.isArray(manifest.settingsFields) ? manifest.settingsFields : []) {
     const id = typeof field.group === 'string' && field.group ? field.group : 'settings';
-    if (!groups.has(id)) groups.set(id, { id, labelUk: field.groupUk ?? field.group ?? 'Налаштування', labelEn: field.groupEn ?? field.group ?? 'Settings', items: [] });
+    if (!groups.has(id)) groups.set(id, { id, label: field.group ?? 'Settings', items: [] });
     groups.get(id).items.push(fieldItem(field, manifest, where));
   }
-  for (const group of groups.values()) sections.push({ id: `group-${group.id}`, tab: 'general', labelUk: group.labelUk, labelEn: group.labelEn, collapsible: true, items: group.items });
+  for (const group of groups.values()) sections.push({ id: `group-${group.id}`, tab: 'general', label: group.label, collapsible: true, items: group.items });
 
-  sections.push({ id: 'frame', tab: 'general', labelUk: 'Рамка', labelEn: 'Frame', collapsible: true, items: [
+  sections.push({ id: 'frame', tab: 'general', label: 'Frame', collapsible: true, items: [
     { key: '_framePreview', kind: 'integer', control: 'framePreview', document, path: pathOf('_margin'), default: frameLimits.margin.default,
-      labelUk: 'Попередній перегляд', labelEn: 'Preview' },
+      label: 'Preview' },
     { key: '_margin', kind: 'integer', control: 'slider', document, path: pathOf('_margin'), default: frameLimits.margin.default,
       min: frameLimits.margin.min, max: frameLimits.margin.max, step: frameLimits.margin.step,
-      labelUk: 'Зовнішній відступ', labelEn: 'Outer margin', helpUk: 'Простір навколо віджета, поза його поверхнею.', helpEn: 'Space around the widget, outside its surface.' },
+      label: 'Outer margin', help: 'Space around the widget, outside its surface.' },
     { key: '_padding', kind: 'integer', control: 'slider', document, path: pathOf('_padding'), default: frameLimits.padding.default,
       min: frameLimits.padding.min, max: frameLimits.padding.max, step: frameLimits.padding.step,
-      labelUk: 'Внутрішній відступ', labelEn: 'Inner padding', helpUk: 'Простір між поверхнею та вмістом. Кути слідують: внутрішній радіус = радіус картки мінус відступ.', helpEn: 'Space between the surface and the content. Corners follow: inner radius = card radius minus padding.' },
+      label: 'Inner padding', help: 'Space between the surface and the content. Corners follow: inner radius = card radius minus padding.' },
     { key: '_bg', kind: 'select', control: 'segmented', document, path: pathOf('_bg'), default: defaultBackground,
-      labelUk: 'Тло', labelEn: 'Background',
-      options: backgrounds.map(value => ({ value, labelUk: backgroundLabels[value][0], labelEn: backgroundLabels[value][1] })) },
+      label: 'Background',
+      options: backgrounds.map(value => ({ value, label: backgroundLabels[value] })) },
   ] });
 
-  sections.push({ id: 'placement', tab: 'placement', labelUk: 'Де живе', labelEn: 'Where it lives', items: [
+  sections.push({ id: 'placement', tab: 'placement', label: 'Where it lives', items: [
     { key: '_zones', kind: 'select', control: 'pentads', document, path: pathOf('_zones'), default: [allowed[0]], allowed: [...allowed],
-      labelUk: 'Секції', labelEn: 'Sections', helpUk: 'Віджет живе принаймні в одній із п\'яти секцій.', helpEn: 'A widget lives in at least one of the five sections.' },
+      label: 'Sections', help: 'A widget lives in at least one of the five sections.' },
   ] });
   for (const zone of zones) {
     if (!allowed.includes(zone.id) || !resolved.zones.includes(zone.id)) continue;
-    sections.push({ id: `zone-${zone.id}`, tab: 'placement', labelUk: zone.labelUk, labelEn: zone.labelEn, items: [
+    sections.push({ id: `zone-${zone.id}`, tab: 'placement', label: zone.label, items: [
       { key: `_order_${zone.id}`, kind: 'integer', control: 'stepper', document, path: pathOf(`_order_${zone.id}`), default: frameLimits.position.default,
-        min: frameLimits.position.min, max: frameLimits.position.max, step: frameLimits.position.step, labelUk: 'Позиція', labelEn: 'Position' },
+        min: frameLimits.position.min, max: frameLimits.position.max, step: frameLimits.position.step, label: 'Position' },
       { key: `_size_${zone.id}`, kind: 'select', control: 'segmented', document, path: pathOf(`_size_${zone.id}`), default: defaultSize(zone.id),
-        labelUk: 'Розмір', labelEn: 'Size',
-        options: sizesFor(zone.id).map(value => ({ value, labelUk: sizeLabels[value][0], labelEn: sizeLabels[value][1] })) },
+        label: 'Size',
+        options: sizesFor(zone.id).map(value => ({ value, label: sizeLabels[value] })) },
     ] });
   }
 
   return {
-    id: `widget-${manifest.id}`, group: 'shell', labelUk: manifest.name, labelEn: manifest.name, keywords: [],
-    tabs: [{ id: 'general', labelUk: 'Загальні', labelEn: 'General' }, { id: 'placement', labelUk: 'Розміщення', labelEn: 'Placement' }],
+    id: `widget-${manifest.id}`, group: 'shell', label: manifest.name, keywords: [],
+    tabs: [{ id: 'general', label: 'General' }, { id: 'placement', label: 'Placement' }],
     sections,
   };
 }

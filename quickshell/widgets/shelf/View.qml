@@ -16,7 +16,7 @@ Item {
     PentadButton {
         id: trigger
         objectName: 'shelf-widget-button'
-        text: root.services.text('Сховок', 'Stash')
+        text: root.services.text('Stash')
         onClicked: root.services.stash.toggle()
     }
 }

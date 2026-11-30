@@ -13,7 +13,7 @@ test('the widget services facade forwards every container member except the work
   const properties = [...container.matchAll(/^ {4}(?:readonly )?property [\w.]+ (\w+)\b/gm)].map(match => match[1]);
   const functions = [...container.matchAll(/^ {4}function (\w+)\(/gm)].map(match => match[1]);
   assert.ok(properties.includes('worker') && properties.includes('capabilities') && properties.includes('audio'));
-  assert.deepEqual(functions.sort(), ['brightnessFor', 'releaseBrightness', 'text']);
+  assert.deepEqual(functions.sort(), ['brightnessFor', 'plural', 'releaseBrightness', 'text']);
 
   assert.deepEqual([...withheld], ['worker', 'modelSettings'], 'only the worker and the Models page state are withheld');
   assert.deepEqual([...builtinOnly], ['chat']);
@@ -48,7 +48,7 @@ test('external widgets get exactly the documented WidgetServices of widget API v
   const documented = [...body[1].matchAll(/^ {2}(?:readonly )?(\w+)(?:\(|:)/gm)].map(match => match[1]);
   assert.deepEqual([...externalServices].sort(), [...documented].sort(),
     'the external allowlist and the published WidgetServices interface must name the same members');
-  assert.deepEqual([...externalServices].sort(), ['apiVersion', 'audio', 'capabilities', 'media', 'preview', 'safeMode', 'text', 'toolWorkspace']);
+  assert.deepEqual([...externalServices].sort(), ['apiVersion', 'audio', 'capabilities', 'media', 'plural', 'preview', 'safeMode', 'text', 'toolWorkspace']);
   // Every allowlisted member is actually delivered by the facade.
   for (const name of externalServices) assert.ok(forwarded.includes(name) || forwardedFunctions.includes(name) || name === 'capabilities', name);
 

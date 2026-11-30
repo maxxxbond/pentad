@@ -25,12 +25,12 @@ AttachedPopover {
 
     function templateLabel(value) {
         const labels = {
-            icon: ["Іконка", "Icon"], compact: ["Компактно", "Compact"],
-            tile: ["Зі станом", "With status"], row: ["Рядок", "Row"],
-            vertical: ["Вертикально", "Vertical"]
+            icon: "Icon", compact: "Compact",
+            tile: "With status", row: "Row",
+            vertical: "Vertical"
         };
         const label = labels[value];
-        return label ? menu.services.text(label[0], label[1]) : value;
+        return label ? menu.services.text(label) : value;
     }
 
     function sizesFor(template) {
@@ -55,19 +55,19 @@ AttachedPopover {
         PentadButton {
             width: parent.width
             visible: !!menu.contextInfo.section
-            text: menu.services.text("Деталі", "Details")
+            text: menu.services.text("Details")
             onPressed: { menu.close(); menu.detailsRequested(menu.contextInfo.section); }
         }
         PentadButton {
             objectName: "control-center-context-edit"
             width: parent.width
-            text: menu.services.text("Редагувати сітку", "Edit grid")
+            text: menu.services.text("Edit grid")
             onPressed: menu.editRequested()
         }
-        PentadText { text: menu.services.text("Вигляд", "Appearance"); role: "caption" }
+        PentadText { text: menu.services.text("Appearance"); role: "caption" }
         PentadToggle {
             width: parent.width
-            text: menu.services.text("Діагностика геометрії", "Geometry diagnostics")
+            text: menu.services.text("Geometry diagnostics")
             accessibleName: text
             checked: GeometryDiagnostics.enabled
             onToggled: GeometryDiagnostics.enabled = checked
@@ -87,7 +87,7 @@ AttachedPopover {
                 }
             }
         }
-        PentadText { text: menu.services.text("Розмір у клітинках", "Size in cells"); role: "caption" }
+        PentadText { text: menu.services.text("Size in cells"); role: "caption" }
         Row {
             spacing: 4
             Repeater {
@@ -105,7 +105,7 @@ AttachedPopover {
         }
         PentadButton {
             width: parent.width
-            text: menu.services.text("Скинути сітку", "Reset grid")
+            text: menu.services.text("Reset grid")
             controlHeight: 28
             requestedEnabled: !menu.pendingSave
             onPressed: menu.resetRequested()

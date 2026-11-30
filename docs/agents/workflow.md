@@ -44,7 +44,7 @@ When you do ask, ask once: collect the questions, give your recommendation first
 - Make the smallest change that fully solves the problem. No drive-by refactors, no speculative options, no "while I'm here".
 - Match the surrounding code: naming, comment density, file layout, idiom. Pentad keeps pure models in Qt-free `quickshell/logic/*.mjs`, native adapters in `services/`, and views in `features/`, `components/` and `widgets/`.
 - Give every subscription, `Timer`, `Process`, request and window an owner and a lifetime. Stop work when the surface is hidden.
-- Keep user-visible text paired (Ukrainian and English) from the first line, not as a follow-up.
+- Write user-visible text in English, through `services.text` or the English `label` of a manifest or the settings catalog. Translations are optional catalogs; when one is missing, English is shown.
 - Update the documentation that describes the changed behaviour in the same change.
 - Do not leave `TODO`s behind. Either finish it or name it in the report as follow-up work.
 
@@ -58,7 +58,7 @@ A task is done when all of these hold:
 
 - the scenarios from step 2 are verified, or listed as `unverified` with a reason;
 - the safe checks from the verify-change skill pass for the changed files, and `qmllint` shows no new warnings in changed lines;
-- user-visible text exists in both languages, and nothing depends on this machine (monitor names, paths, locale, installed apps);
+- user-visible text exists in English, and nothing depends on this machine (monitor names, paths, locale, installed apps);
 - the docs that describe the behaviour are updated;
 - the diff contains nothing unrelated: no debug output, no stray files, no `artifacts` symlink;
 - if commits were requested, they are focused and follow [publishing rules](for-everyone.md#commits-and-history).

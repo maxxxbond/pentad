@@ -28,7 +28,7 @@ Item {
         const overlay = stash.mode === 'overlay';
         if (overlay) stash.hide();
         const started = root.services.filePicker.pick({
-            title: root.services.text('Додати у Сховок', 'Add to Stash'),
+            title: root.services.text('Add to Stash'),
             multiple: true,
             done: function(result) {
                 if (overlay) stash.show();
@@ -81,7 +81,7 @@ Item {
                     || focusReason === Qt.BacktabFocusReason || focusReason === Qt.ShortcutFocusReason)
                 text: root.services.stash.draft
                 onTextChanged: if (root.services.stash.draft !== text) root.services.stash.draft = text
-                placeholderText: root.services.text('Нотатка або посилання', 'Note or link')
+                placeholderText: root.services.text('Note or link')
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 color: Theme.tokens.text
@@ -111,7 +111,7 @@ Item {
         controlHeight: 36
         iconSize: Metrics.statusIcon
         iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/add-symbolic.svg')
-        accessibleName: root.services.text('Додати файли', 'Add files')
+        accessibleName: root.services.text('Add files')
         requestedEnabled: !root.services.filePicker.busy
         onClicked: root.pickFiles()
     }

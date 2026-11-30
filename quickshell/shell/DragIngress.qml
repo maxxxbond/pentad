@@ -92,7 +92,7 @@ Item {
             if (grid && grid.receiveDrop(drop)) {  }
             else {
                 drop.accepted = false;
-                if (grid && !grid.message) grid.message = root.services.text('Не вдалося зберегти цей вміст.', 'Could not save this content.');
+                if (grid && !grid.message) grid.message = root.services.text('Could not save this content.');
             }
         }
         root.destination = '';
@@ -296,7 +296,7 @@ Item {
             objectName: 'bar-drag-refusal'
             visible: root.refused
             delay: 0
-            text: root.services.text('Інструменти беруть файли, посилання й текст', 'Tools take files, links and text')
+            text: root.services.text('Tools take files, links and text')
         }
     }
     DropArea {

@@ -49,8 +49,8 @@ Item {
     visible: !!players && players.length > 0
     clip: true
 
-    function tr(uk, en) {
-        return typeof services.text === "function" ? services.text(uk, en) : en;
+    function tr(source, args) {
+        return typeof services.text === "function" ? services.text(source, args) : source;
     }
 
     function currentIndex() {
@@ -176,7 +176,7 @@ Item {
         height: host.height
         x: host.trackX + host.trackWidth / 2 + offset * host.slotSpacing - width / 2
         text: host.nameAt(offset)
-        Accessible.name: host.tr("Перемкнути на ", "Switch to ") + text
+        Accessible.name: host.tr("Switch to ") + text
         Accessible.role: Accessible.Button
         hoverEnabled: true
         padding: 0
@@ -253,7 +253,7 @@ Item {
         host: root
         x: 0
         engaged: root.previousEngaged
-        text: root.tr("Попереднє джерело", "Previous audio source")
+        text: root.tr("Previous audio source")
         glyph: "arrow_back"
         onPressed: root.requestCycle(-1)
     }
@@ -327,7 +327,7 @@ Item {
         host: root
         x: root.width - width
         engaged: root.nextEngaged
-        text: root.tr("Наступне джерело", "Next audio source")
+        text: root.tr("Next audio source")
         glyph: "arrow_forward"
         onPressed: root.requestCycle(1)
     }

@@ -33,7 +33,7 @@ Item {
         radius: height / 2
         color: Theme.tokens.surfaceRaised
         Accessible.role: Accessible.Grouping
-        Accessible.name: bar.services.text("Колонок у сітці", "Grid columns")
+        Accessible.name: bar.services.text("Grid columns")
         Rectangle {
             id: columnThumb
             readonly property int selectedIndex: Math.max(0, Controls.gridColumnChoices.indexOf(bar.chosenColumns))
@@ -62,7 +62,7 @@ Item {
                     checkable: false
                     Accessible.role: Accessible.RadioButton
                     Accessible.checked: selected
-                    Accessible.name: bar.services.text(modelData + " колонки", modelData + " columns")
+                    Accessible.name: bar.services.plural(modelData, "{count} column", "{count} columns")
                     onClicked: bar.columnsRequested(modelData)
                     background: Rectangle {
                         radius: height / 2
@@ -92,12 +92,12 @@ Item {
         spacing: 6
         QuickSettingsEditChip {
             objectName: "control-center-edit-reset"
-            text: bar.services.text("Скинути", "Reset")
+            text: bar.services.text("Reset")
             onClicked: bar.resetRequested()
         }
         QuickSettingsEditChip {
             objectName: "control-center-edit-done"
-            text: bar.services.text("Готово", "Done")
+            text: bar.services.text("Done")
             iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
             prominent: true
             onClicked: bar.doneRequested()

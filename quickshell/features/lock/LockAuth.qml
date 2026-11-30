@@ -66,11 +66,11 @@ Scope {
     function noticeText(): string {
         if (root.state.notice === "pam")
             return root.state.pamNotice;
-        const pair = LockLogic.noticeText(root.state.notice);
-        return root.ukrainian ? pair.uk : pair.en;
+        return root.text(LockLogic.noticeText(root.state.notice));
     }
 
-    property bool ukrainian: false
+    // The lock context's translation function; English when none is set.
+    property var text: function(source) { return source; }
     // PamContext passes its directory to pam_start_confdir, which then reads every include from
     // that directory only. The vendor copy in /usr/lib/pam.d would skip the administrator's
     // /etc/pam.d policy, so without /etc/pam.d/login the lock is not taken at all.

@@ -8,11 +8,11 @@ const deepFreeze = (value) => {
   return value;
 };
 const docs = () => deepFreeze(structuredClone({ theme: defaults.theme, layout: defaults.layout, spotlight: defaults.spotlight }));
-const item = (document, path, extra = {}) => ({ key: path, kind: 'text', control: 'text', document, path, labelUk: 'x', labelEn: 'x', ...extra });
+const item = (document, path, extra = {}) => ({ key: path, kind: 'text', control: 'text', document, path, label: 'x', ...extra });
 
 test('reads nested path emoji.languages', () => {
-  const documents = deepFreeze({ spotlight: { emoji: { languages: ['uk', 'de'] } } });
-  assert.deepEqual(readValue(documents, item('spotlight', 'emoji.languages')), ['uk', 'de']);
+  const documents = deepFreeze({ spotlight: { emoji: { languages: ['fr', 'de'] } } });
+  assert.deepEqual(readValue(documents, item('spotlight', 'emoji.languages')), ['fr', 'de']);
 });
 
 test('falls back to item default, then undefined', () => {

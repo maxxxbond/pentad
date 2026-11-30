@@ -5,6 +5,7 @@ import qs.theme
 import "../services" as Native
 import "../features/overview" as Overview
 import "../features/windowswitcher" as Switcher
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -28,13 +29,13 @@ ShellRoot {
                 { id: 'named:dev', name: 'dev', monitor: 'fixture' }
             ] }, activeAddress: '0xa', mru: ['a:1', 'b:1', 'c:1'], clients: [
                 { address: '0xa', instanceId: 'a:1', appClass: 'editor', appId: 'editor',
-                    title: 'Редактор — довга українська назва поточного проєкту', workspaceId: '1',
+                    title: 'Editor — a long name of the current project', workspaceId: '1',
                     monitorId: 'fixture', x: 0, y: 40, width: 960, height: 1040, mapped: true, hidden: false, pinned: false, grouped: [] },
                 { address: '0xb', instanceId: 'b:1', appClass: 'browser', appId: 'browser',
-                    title: 'Документація', workspaceId: '1', monitorId: 'fixture', x: 960, y: 40,
+                    title: 'Documentation', workspaceId: '1', monitorId: 'fixture', x: 960, y: 40,
                     width: 960, height: 1040, mapped: true, hidden: false, pinned: false, grouped: [] },
                 { address: '0xc', instanceId: 'c:1', appClass: 'editor', appId: 'editor',
-                    title: 'Інший редактор', workspaceId: '6', monitorId: 'second', x: 2000, y: 100,
+                    title: 'Another editor', workspaceId: '6', monitorId: 'second', x: 2000, y: 100,
                     width: 800, height: 600, mapped: true, hidden: false, pinned: false, grouped: [] }
             ]
         } })
@@ -59,8 +60,9 @@ ShellRoot {
         property bool workspaceHeld: false
         property var hyprland: root.source
         property var popups: root.popups
-        property var config: ({ documents: { interface: { language: 'uk' }, layout: { barHeight: 40 } } })
-        function text(uk, en) { return uk; }
+        property var config: ({ documents: { interface: { language: 'auto' }, layout: { barHeight: 40 } } })
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property Native.WindowNavigation navigation: Native.WindowNavigation { services: root.services }
     PanelWindow {
@@ -126,7 +128,7 @@ ShellRoot {
                     && sixthScreen.height <= sixth.height && sixthScreen.width < sixth.width);
                 root.check('hyprland-reserved-order-left-top-right-bottom', first && first.workarea.x === 0
                     && first.workarea.y === 40 && first.workarea.height === 1040);
-                root.navigation.setQuery('Документація');
+                root.navigation.setQuery('Documentation');
                 root.check('search-selects-matching-window-without-reordering', root.navigation.selectedWindow
                     && root.navigation.selectedWindow.instanceId === 'b:1' && overview.pageIds[0] === '1');
                 root.navigation.setQuery('');

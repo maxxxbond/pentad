@@ -33,8 +33,6 @@ PanelWindow {
     // The main ring shows where the wheel asked brightness to go; the thin inner ring shows the hardware.
     readonly property bool brightnessPending: !!brightnessRequest || (!!brightness && brightness.desiredValue != null)
     readonly property var audioState: services.audio.state
-    readonly property string language: services.config.documents.interface.language
-    readonly property bool ukrainian: language === 'uk' || (language === 'auto' && Qt.locale().name.indexOf('uk') === 0)
     readonly property bool focusedOutput: {
         const state = services.hyprland.state;
         if (state.kind !== 'ready') return true;
@@ -44,12 +42,12 @@ PanelWindow {
         });
     }
     readonly property color ink: failed ? Theme.tokens.error : root.kind === 'capture' ? Theme.tokens.warning : Theme.tokens.accent
-    readonly property string title: failed ? tr('Помилка', 'Error')
-        : kind === 'brightness' ? tr('Яскравість', 'Brightness')
-        : kind === 'input' ? (muted ? tr('Мікрофон вимкнено', 'Microphone muted') : tr('Мікрофон', 'Microphone'))
-        : muted ? tr('Звук вимкнено', 'Muted') : tr('Гучність', 'Volume')
+    readonly property string title: failed ? tr('Error')
+        : kind === 'brightness' ? tr('Brightness')
+        : kind === 'input' ? (muted ? tr('Microphone muted') : tr('Microphone'))
+        : muted ? tr('Muted') : tr('Volume')
 
-    function tr(uk, en) { return ukrainian ? uk : en; }
+    function tr(source, args) { return services.text(source, args); }
     // interface.levelOverlay turns the indicator off; errors still show so a failed change is not silent.
     readonly property bool overlayEnabled: services.config.documents.interface.levelOverlay !== false
     function present(nextKind, nextValue, nextMuted, nextMessage, duration, error, nextLabel) {
@@ -101,10 +99,10 @@ PanelWindow {
         if (!next || !focusedOutput) return false;
         const several = next.apps.length > 1;
         const message = next.muted
-            ? (several ? tr('Слухають, але мікрофон вимкнено', 'Listening, but the microphone is muted')
-                : tr('Слухає, але мікрофон вимкнено', 'Listening, but the microphone is muted'))
-            : several ? tr('Слухають мікрофон', 'Listening to the microphone')
-                : tr('Слухає мікрофон', 'Listening to the microphone');
+            ? (several ? tr('Listening, but the microphone is muted', { context: 'several apps' })
+                : tr('Listening, but the microphone is muted'))
+            : several ? tr('Listening to the microphone', { context: 'several apps' })
+                : tr('Listening to the microphone');
         present('capture', null, next.muted, message, 1200, false, next.apps.join(', '));
         return true;
     }
@@ -114,7 +112,7 @@ PanelWindow {
         // The capture card raised by this same update wins; a later level change replaces it as usual.
         if (!next || !focusedOutput || captureRaised) return;
         if (Date.now() < services.audio.contextualFeedbackUntil) return;
-        const label = next.kind === 'input' ? tr('Мікрофон', 'Microphone') : tr('Вихід', 'Output');
+        const label = next.kind === 'input' ? tr('Microphone') : tr('Output');
         present(next.kind, next.value, next.muted,
             next.switched ? label + ' → ' + next.label : next.label,
             next.switched ? 2200 : 1500, false);
@@ -141,7 +139,7 @@ PanelWindow {
         ignoreUnknownSignals: true
         function onDesiredValueChanged() {
             const desired = root.brightness.desiredValue;
-            if (desired != null) root.present('brightness', desired, false, root.tr('Яскравість', 'Brightness'), 1500, false);
+            if (desired != null) root.present('brightness', desired, false, root.tr('Brightness'), 1500, false);
         }
         function onOperationChanged() {
             const operation = root.brightness.operation;
@@ -150,7 +148,7 @@ PanelWindow {
             if (operation.goal != null) return;
             const state = root.brightness.state;
             const desired = state.kind === 'ready' ? state.value + operation.steps * 0.05 : null;
-            root.present('brightness', desired, false, root.tr('Яскравість', 'Brightness'), 1500, false);
+            root.present('brightness', desired, false, root.tr('Brightness'), 1500, false);
         }
         function onCommandFinished(requestId, result) {
             if (requestId !== root.brightnessRequest) return;
@@ -158,7 +156,7 @@ PanelWindow {
             // A follow-up write is already on its way to the desired level; keep showing that.
             if (result.ok && root.brightness.desiredValue != null) return;
             root.present('brightness', result.ok ? result.value : null, false,
-                result.ok ? root.tr('Яскравість', 'Brightness') : root.tr('Не вдалося змінити яскравість', 'Could not change brightness'),
+                result.ok ? root.tr('Brightness') : root.tr('Could not change brightness'),
                 1500, !result.ok);
         }
     }

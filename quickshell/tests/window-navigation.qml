@@ -191,7 +191,7 @@ ShellRoot {
         const normalized = Overview.normalizeOverviewClients([
             { address: '0xabc', workspace: { id: 1 }, monitor: 0, size: [40000, 720], fullscreen: 2 },
             { address: 'bad', workspace: { id: 1 } },
-        ], snapshot.desktop.outputs, { untitled: 'Без назви' });
+        ], snapshot.desktop.outputs, { untitled: 'Untitled' });
         const preview = OverviewLayout.fitPreview(1600, 900, 320, 200);
         const checks = [
             { name: 'qml-switcher-scoped-mru-forward-and-reverse', passed:
@@ -200,7 +200,7 @@ ShellRoot {
             { name: 'qml-switcher-rejects-recycled-instance', passed:
                 reconciled.candidates.length === 2 && Switcher.selectedWindow(reconciled).address === '0xc' },
             { name: 'qml-overview-normalizes-native-metadata', passed: normalized.length === 1
-                && normalized[0].title === 'Без назви' && normalized[0].monitorId === 'fixture'
+                && normalized[0].title === 'Untitled' && normalized[0].monitorId === 'fixture'
                 && normalized[0].width === 32768 && normalized[0].fullscreen },
             { name: 'qml-overview-selector-and-preview-layout', passed:
                 Overview.workspaceSelector({ id: '-1', name: 'special:music', special: true }) === 'special:music'

@@ -18,27 +18,27 @@
   },
   "tool": { "protocolVersion": 1, "category": "AI", "keywords": ["chat", "assistant", "prompt"], "accepts": ["text/plain"], "produces": ["text/plain"], "execution": "ai", "multiple": false, "maxItems": 1, "maxBytes": 16384 },
   "settingsFields": [
-    { "key": "modelSource", "kind": "select", "label": "Model", "labelUk": "Модель", "labelEn": "Model", "options": [
-      { "value": "registry", "label": "From Models", "labelUk": "З Моделей", "labelEn": "From Models" },
-      { "value": "custom", "label": "Own endpoint", "labelUk": "Власна адреса", "labelEn": "Own endpoint" }
+    { "key": "modelSource", "kind": "select", "label": "Model", "options": [
+      { "value": "registry", "label": "From Models" },
+      { "value": "custom", "label": "Own endpoint" }
     ] },
-    { "key": "modelRole", "kind": "select", "label": "Role", "labelUk": "Роль", "labelEn": "Role",
+    { "key": "modelRole", "kind": "select", "label": "Role",
       "showWhen": { "key": "modelSource", "equals": "registry" }, "options": [
-      { "value": "chat", "label": "Chat", "labelUk": "Чат", "labelEn": "Chat" },
-      { "value": "fast", "label": "Fast", "labelUk": "Швидка", "labelEn": "Fast" }
+      { "value": "chat", "label": "Chat" },
+      { "value": "fast", "label": "Fast" }
     ] },
-    { "key": "provider", "kind": "select", "label": "Provider", "labelUk": "Постачальник", "labelEn": "Provider",
+    { "key": "provider", "kind": "select", "label": "Provider",
       "showWhen": { "key": "modelSource", "equals": "custom" }, "options": [
-      { "value": "api", "label": "API-compatible", "labelUk": "Сумісний з API", "labelEn": "API-compatible" },
-      { "value": "ollama", "label": "Ollama", "labelUk": "Ollama", "labelEn": "Ollama" }
+      { "value": "api", "label": "API-compatible" },
+      { "value": "ollama", "label": "Ollama" }
     ] },
-    { "key": "baseUrl", "kind": "text", "label": "Provider base URL", "labelUk": "Базова адреса постачальника", "labelEn": "Provider base URL",
+    { "key": "baseUrl", "kind": "text", "label": "Provider base URL",
       "showWhen": { "key": "modelSource", "equals": "custom" } },
-    { "key": "model", "kind": "text", "label": "Model name", "labelUk": "Назва моделі", "labelEn": "Model name",
+    { "key": "model", "kind": "text", "label": "Model name",
       "showWhen": { "key": "modelSource", "equals": "custom" } },
-    { "key": "credentialRef", "kind": "text", "label": "Credential reference", "labelUk": "Посилання на ключ", "labelEn": "Credential reference",
+    { "key": "credentialRef", "kind": "text", "label": "Credential reference",
       "showWhen": { "key": "modelSource", "equals": "custom" } },
-    { "key": "apiKeyEnv", "kind": "text", "label": "API key environment variable", "labelUk": "Змінна середовища з ключем API", "labelEn": "API key environment variable",
+    { "key": "apiKeyEnv", "kind": "text", "label": "API key environment variable",
       "showWhen": { "key": "modelSource", "equals": "custom" } }
   ]
 }

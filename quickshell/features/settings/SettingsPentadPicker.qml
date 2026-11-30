@@ -20,12 +20,12 @@ ColumnLayout {
     property string error: ""
     readonly property real inset: 3
 
-    function t(uk, en) { return services && services.text ? services.text(uk, en) : en; }
+    function t(source, args) { return services && services.text ? services.text(source, args) : source; }
     function toggle(id) {
         const result = Pentads.toggleZone(active, id, allowed);
         if (result.ok) { error = ""; activated(result.zones); return; }
         if (result.error === "last") {
-            error = t("Потрібна принаймні одна секція.", "Keep at least one section on.");
+            error = t("Keep at least one section on.");
             errorTimer.restart();
         }
     }
@@ -46,7 +46,7 @@ ColumnLayout {
                 required property var modelData
                 readonly property bool supported: root.allowed.indexOf(modelData.id) >= 0
                 readonly property bool checked: root.active.indexOf(modelData.id) >= 0
-                readonly property string zoneLabel: root.t(modelData.labelUk, modelData.labelEn)
+                readonly property string zoneLabel: root.t(modelData.label)
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 implicitHeight: 76
@@ -55,7 +55,7 @@ ColumnLayout {
                 Accessible.role: Accessible.CheckBox
                 Accessible.checkable: true
                 Accessible.checked: checked
-                Accessible.description: supported ? "" : root.t("Віджет не підтримує цю секцію", "This widget does not support this section")
+                Accessible.description: supported ? "" : root.t("This widget does not support this section")
                 Keys.onPressed: function(event) {
                     if (!supported || (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return;
                     root.toggle(modelData.id);

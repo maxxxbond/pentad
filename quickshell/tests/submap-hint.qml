@@ -9,6 +9,7 @@ import qs.theme
 import "../logic/keybinds.mjs" as KeybindsLogic
 import "../logic/keybinds-sample.mjs" as KeybindsSample
 import "../logic/keybind-hints.mjs" as KeybindHints
+import "../logic/i18n.mjs" as I18nLogic
 
 // The submap hint on the preview sample: no window while no submap is active, the strip with the
 // `resize` submap's binds, an unknown submap, a reset, the cheatsheet and a screenshot taking its
@@ -47,12 +48,11 @@ ShellRoot {
     }
     component FakeServices: QtObject {
         id: fake
-        property bool ukrainian: false
+        property bool translated: false
         property bool previewBinds: true
         property var command: ['pentad-fixture-unused']
-        function text(uk, en) {
-            return ukrainian ? uk : en;
-        }
+        function text(source, args) { return translated ? '[' + I18nLogic.format(source, args) + ']' : I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return translated ? '[' + I18nLogic.english.plural(count, one, other, args) + ']' : I18nLogic.english.plural(count, one, other, args); }
         readonly property CheatsheetController cheatsheet: CheatsheetController {}
         readonly property SubmapState submap: SubmapState {
             preview: true
@@ -250,15 +250,15 @@ ShellRoot {
                 root.check('binds-read-for-the-submap', binds.active && binds.state.kind === 'ready');
                 root.phase = -1;
                 root.grab(host, '', () => {
-                    root.services.ukrainian = true;
+                    root.services.translated = true;
                     root.phase = 4;
                 });
-            } else if (root.phase === 4 && root.settled(!!view && view.captionLabel.text === 'Режим клавіш: resize')) {
-                root.check('ukrainian-caption', view.captionLabel.text === 'Режим клавіш: resize' && root.rowTexts(view).length === 3,
+            } else if (root.phase === 4 && root.settled(!!view && view.captionLabel.text === '[Submap: resize]')) {
+                root.check('translated-caption', view.captionLabel.text === '[Submap: resize]' && root.rowTexts(view).length === 3,
                     view.captionLabel.text);
                 root.phase = -1;
-                root.grab(host, '.uk.png', () => {
-                    root.services.ukrainian = false;
+                root.grab(host, '.translated.png', () => {
+                    root.services.translated = false;
                     root.services.submap.name = 'no-such-mode';
                     root.phase = 5;
                 });

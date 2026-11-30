@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as Net from '../../quickshell/logic/network-settings.mjs';
+import { englishText, markedText } from './i18n-helpers.mjs';
 
-const t = (uk, en) => en;
+const t = englishText;
 const device = (fields) => Object.assign({ id: 'eth0', kind: 'ethernet', type: 'ethernet', state: 'disconnected', external: false,
   label: 'eth0', hwaddr: '', mtu: 1500, speed: null, carrier: null, driver: '', connection: '', uuid: '',
   ipv4: [], gateway4: '', ipv6: [], gateway6: '', dns: [], mobile: null }, fields);
@@ -106,16 +107,16 @@ test('passwords, SSIDs and APNs are checked before they reach the helper', () =>
   assert.equal(Net.passwordProblem('bad\npassword', 'wpa-psk'), 'invalid-password');
   assert.equal(Net.passwordProblem('', 'none'), '');
   // The helper refuses what NetworkManager's editor would mangle; the page says so before sending.
-  assert.equal(Net.passwordProblem('пароль-кирилицею', 'wpa-psk'), 'invalid-password');
+  assert.equal(Net.passwordProblem('pässwörd-ünïcode', 'wpa-psk'), 'invalid-password');
   assert.equal(Net.passwordProblem(' padded secret', 'wpa-psk'), 'password-spaces');
   assert.equal(Net.secretProblem('carrier pass'), '');
   assert.equal(Net.secretProblem('trailing '), 'password-spaces');
   assert.equal(Net.secretProblem('a\tb'), 'invalid-password');
   assert.equal(Net.ssidProblem(''), 'ssid-empty');
-  assert.equal(Net.ssidProblem('Кав’ярня'), '');
-  assert.equal(Net.ssidProblem('ї'.repeat(17)), 'ssid-long');
-  assert.equal(Net.utf8Length('ї'), 2);
-  assert.equal(Net.apnProblem('internet.kyivstar.net'), '');
+  assert.equal(Net.ssidProblem('Café’s Wi-Fi'), '');
+  assert.equal(Net.ssidProblem('é'.repeat(17)), 'ssid-long');
+  assert.equal(Net.utf8Length('é'), 2);
+  assert.equal(Net.apnProblem('internet.example.net'), '');
   assert.equal(Net.apnProblem('bad apn'), 'apn-invalid');
 });
 
@@ -135,13 +136,14 @@ test('a literal MAC address stays selectable', () => {
   assert.equal(Net.macChoices({ mac: '02:00:00:00:00:01' }, t).at(-1).value, '02:00:00:00:00:01');
 });
 
-test('every reason has a message in both languages', () => {
-  const both = (uk, en) => uk + '|' + en;
+test('every reason has its own message, and it goes through the translation function', () => {
+  const seen = new Set();
   for (const reason of ['preview', 'safe-mode', 'nmcli-missing', 'denied', 'timeout', 'not-found', 'unknown-device', 'plugin-missing',
     'no-wifi', 'invalid-password', 'password-short', 'ssid-empty', 'apn-invalid', 'address-invalid', 'dns-invalid', 'invalid-file']) {
-    const [uk, en] = Net.errorText(reason, both).split('|');
-    assert.ok(/[а-яіїєґ]/i.test(uk) || /NetworkManager/.test(uk), reason);
-    assert.notEqual(uk, en, reason);
+    const text = Net.errorText(reason, t);
+    assert.ok(text && !seen.has(text), reason);
+    seen.add(text);
+    assert.match(Net.errorText(reason, markedText), /^\[.+\]$/, reason);
   }
   assert.equal(Net.errorText('failed', t, 'Secrets were required'), 'Failed: Secrets were required');
 });

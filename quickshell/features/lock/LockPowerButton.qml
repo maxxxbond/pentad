@@ -51,6 +51,6 @@ Item {
         wrapMode: Text.NoWrap
         textFormat: Text.PlainText
         color: root.armed ? Theme.tokens.text : Theme.tokens.textMuted
-        text: root.armed ? root.context.text("Ще раз", "Again") : root.label
+        text: root.armed ? root.context.text("Again") : root.label
     }
 }

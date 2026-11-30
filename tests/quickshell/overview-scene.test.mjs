@@ -22,7 +22,7 @@ function fixture() {
         moveSelected(id) { calls.push(['moveSelected',id]); },
     };
     const p = vm.createContext({ navigation, clients, Presentation, Layout:{overviewPage}, workspaceIds:['1','2','3','13'], pageIds:['11','12','13'],
-        services:{text(uk) {return uk;}}, workspaces:[], outputs:[], anchorOutput:null,
+        services:{text(source) {return source;}}, workspaces:[], outputs:[], anchorOutput:null,
     });
     Object.defineProperty(p,'sceneWorkspaceId',{get:()=>navigation.selectedWindow?.workspaceId || navigation.selectedWorkspaceId || '1'});
     Object.defineProperty(p,'sceneClients',{get:()=>clients.filter(c=>c.workspaceId===p.sceneWorkspaceId && !c.pinned)});

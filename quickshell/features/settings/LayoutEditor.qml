@@ -8,6 +8,7 @@ import qs.plugins
 Column {
     id: editor
     required property var services
+    function t(source) { return services && typeof services.text === 'function' ? services.text(source) : source; }
     readonly property var layout: services.config.documents.layout
     property string pendingId: ''
     property string error: ''
@@ -71,17 +72,17 @@ Column {
                     }
                 }
                 PentadButton {
-                    text: '↑'; accessibleName: 'Move widget earlier'
+                    text: '↑'; accessibleName: editor.t('Move widget earlier')
                     requestedEnabled: !editor.pendingId
                     onClicked: editor.move(placement.modelData.instanceId, -1)
                 }
                 PentadButton {
-                    text: '↓'; accessibleName: 'Move widget later'
+                    text: '↓'; accessibleName: editor.t('Move widget later')
                     requestedEnabled: !editor.pendingId
                     onClicked: editor.move(placement.modelData.instanceId, 1)
                 }
                 PentadButton {
-                    text: 'Settings'
+                    text: editor.t('Settings')
                     visible: !!placement.entry && (placement.entry.manifest.settingsFields || []).length > 0
                     requestedEnabled: !editor.pendingId
                     onClicked: placement.editingSettings = !placement.editingSettings
@@ -94,6 +95,7 @@ Column {
                     SettingsForm {
                         width: placement.width
                         enabled: !editor.pendingId
+                        services: editor.services
                         manifest: placement.entry.manifest
                         settings: placement.modelData.settings
                         onSettingsEdited: function(value) { editor.edit(placement.modelData.instanceId, { settings: value }); }

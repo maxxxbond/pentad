@@ -5,9 +5,9 @@ import * as flow from '../../quickshell/logic/settings-flow.mjs';
 const ok = () => [];
 const needName = (draft) => (draft.name ? [] : ['name required']);
 const steps = [
-  { id: 'a', icon: 'a', labelUk: 'А', labelEn: 'A', validate: ok },
-  { id: 'b', icon: 'b', labelUk: 'Б', labelEn: 'B', validate: needName },
-  { id: 'c', icon: 'c', labelUk: 'В', labelEn: 'C', validate: ok },
+  { id: 'a', icon: 'a', label: 'A', validate: ok },
+  { id: 'b', icon: 'b', label: 'B', validate: needName },
+  { id: 'c', icon: 'c', label: 'C', validate: ok },
 ];
 
 test('exports exactly the flow API', () => {
@@ -38,7 +38,7 @@ test('back at 0 stays 0 and back moves down otherwise', () => {
 });
 
 test('progress is 1-based for display', () => {
-  const seven = Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, icon: 'i', labelUk: 'у', labelEn: 'e', validate: ok }));
+  const seven = Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, icon: 'i', label: 'e', validate: ok }));
   const f = flow.createFlow(seven, {});
   assert.deepEqual(flow.progress(f), { index: 1, total: 7, ratio: 1 / 7 });
 });

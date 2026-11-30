@@ -7,6 +7,7 @@ import qs.components
 import qs.features.system
 import qs.theme
 import "../logic/control-model.mjs" as ControlModel
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -114,7 +115,8 @@ ShellRoot {
         readonly property var power: fakePower
         readonly property var audio: fakeAudio
         readonly property var popups: null
-        function text(ukrainian, english) { return english; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     PentadSlider {
         id: reusableWheelSlider
