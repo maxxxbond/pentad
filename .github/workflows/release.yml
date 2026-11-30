@@ -79,6 +79,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$TAG" dist/release/* --clobber
+      - name: Put the release notes above the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          notes="docs/releases/$TAG.md"
+          [ -f "$notes" ] || exit 0
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/changelog.md"
+          if grep -q '<!-- release-notes -->' "$RUNNER_TEMP/changelog.md"; then exit 0; fi
+          { cat "$notes"; printf '\n## Changelog\n\n'; cat "$RUNNER_TEMP/changelog.md"; } > "$RUNNER_TEMP/body.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
 
   aur:
     needs: [version, tarball]

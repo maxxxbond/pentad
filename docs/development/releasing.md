@@ -11,6 +11,10 @@ Pentad uses [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`. Work 
    - **tarball** builds `pentad-X.Y.Z.tar.gz` (prebuilt runtime, no build tools needed) with `scripts/package-release.mjs` and attaches it and its `.sha256` to the release.
    - **aur** runs `packaging/aur/publish.sh` for `pentad` and `pentad-git` in an Arch container: it builds each package and pushes the new `PKGBUILD` and `.SRCINFO` to the AUR. Without the `AUR_SSH_PRIVATE_KEY` secret this job only warns.
 
+### Release notes
+
+The changelog lists commits. For a release that deserves a written introduction, add `docs/releases/vX.Y.Z.md` before merging the release pull request, starting with the line `<!-- release-notes -->`. The tarball job puts it above the changelog in the published release. Without the file the release shows the changelog alone.
+
 ### Which version comes next
 
 release-please reads the commit types since the last release:

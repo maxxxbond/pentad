@@ -95,7 +95,6 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Screenshots and screen tools.** Capture a region, window or monitor, then annotate with arrows, shapes, text, highlight and redaction, crop, and copy or save. The bar adds text recognition, a color picker, search by image, translation and area recording.
 - **Stash.** A place to park files, links, images, notes and clipboard content: drag them onto the bar or paste them, find them by day or type, and drag them out where you need them. Open it with a shortcut as an overlay or as a normal window.
 - **Wallpaper.** A gallery picker with fit modes, per-monitor choices and animated transitions, and it can rotate through your folder on a schedule. Pentad can take its accent color from the wallpaper.
-- **Game mode.** A recognized fullscreen game gets its own workspace, and the bar steps aside.
 - **Widgets.** 25 built-in widgets use the same manifest format your own widgets use.
 
 </details>
