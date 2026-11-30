@@ -5,7 +5,8 @@ import vm from 'node:vm';
 
 const service = readFileSync(new URL('../../quickshell/services/Screenshot.qml', import.meta.url), 'utf8');
 const methods = [...service.matchAll(/^    function \w+\([^\n]*\) \{.*?^    \}/gms)].map(match => match[0]).join('\n');
-function fixture() {
+// By default the menus close at once; `manualGate` leaves the popup manager's readiness to the test.
+function fixture({ manualGate = false } = {}) {
   const events = [], requests = [], proposalRequests = [], deferred = [];
   const timer = () => ({ restart() {}, stop() {} });
   const context = vm.createContext({
@@ -13,7 +14,7 @@ function fixture() {
     frames: {}, choosingOutput: false, captureTokens: [], error: '', lastExport: null,
     mode: '', session: '', pendingOutput: '', generation: 0, worker: null, cancellingProcess: null,
     windowRegions: [], frozenWindowSnapshot: null, settingsOpen: true,
-    selectionPending: false, pendingInitialCrop: null, helperPath: '/fake/pentad_screenshot.py',
+    screenClearing: false, helperPath: '/fake/pentad_screenshot.py',
     pickToken: '', pickLabel: '', pickScale: 1, analysis: null, analysisQueue: [],
     captureGateDeadline: timer(), cancellationKillTimer: timer(),
     overlayOutputs: {}, focusReturnTarget: null, focusReturnPending: false, focusReturnScheduled: false, focusReturnSerial: 0,
@@ -28,7 +29,7 @@ function fixture() {
         focusWindow(target, forceDispatch) { events.push({ focus: target, forceDispatch }); },
         state: { kind: 'ready', value: { focusedOutputId: 'DP-1', outputs: [{ id: 'DP-1', name: 'DP-1' }] } } },
       navigation: { cancel() { events.push('cancel-navigation'); } },
-      popups: { prepareCapture() { events.push('close-menus'); } },
+      popups: { prepareCapture() { events.push('close-menus'); if (!manualGate) context.onCaptureReady(); } },
     },
     Windows: { capturedWindowRegions() { return []; }, activeWindowCrop() { return null; } },
     requestComponent: { createObject(_parent, { payload }) {
@@ -61,41 +62,43 @@ function capturedResult(request) {
   })) };
 }
 
-for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} freezes open menus before dismissal and waits before showing selector`, () => {
-  const { context: s, events, requests } = fixture();
+for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} closes shell menus before the frame is taken, then shows the selector`, () => {
+  const { context: s, events, requests } = fixture({ manualGate: true });
   assert.equal(s.open(mode, ''), true);
-  assert.deepEqual(events, [mode === 'edit' || mode === 'copy' ? 'capture-all' : 'capture']);
+  assert.deepEqual(events, ['cancel-navigation', 'close-menus'], 'nothing is captured while menus may still be on screen');
+  assert.equal(requests.length, 0);
   assert.equal(s.settingsOpen, true, 'settings must remain visible in the source capture');
   assert.equal(s.open('copy', ''), false, 'repeat request must not replace an active capture');
+  s.onCaptureReady();
+  assert.deepEqual(events.slice(2), [mode === 'edit' || mode === 'copy' ? 'capture-all' : 'capture']);
+  const count = requests.length;
+  s.onCaptureReady();
+  assert.equal(requests.length, count, 'duplicate readiness must not capture twice');
   const request = requests[0];
   request.complete(request.payload.operation === 'capture-all' ? capturedResult(request)
     : { ok: true, path: '/fake/DP-1.png', width: 100, height: 80, session: request.payload.session });
-  assert.deepEqual(events.slice(1), ['cancel-navigation', 'close-menus']);
   assert.equal(s.settingsOpen, false);
-  assert.equal(s.phase, 'preparing');
-  s.onCaptureReady();
   assert.equal(s.phase, 'selecting');
   assert.equal(events.at(-1).selector, mode);
   if (mode === 'monitor') assert.equal(events.at(-1).crop.width, 100);
-  const count = events.length;
+  const shown = events.length;
   s.onCaptureReady();
-  assert.equal(events.length, count, 'duplicate readiness must not reopen the selector');
+  assert.equal(events.length, shown, 'late readiness must not reopen the selector');
 });
 
-test('capture failure leaves open menus intact and permits a fresh request after close', () => {
+test('capture failure shows the error and permits a fresh request after close', () => {
   const { context: s, events, requests } = fixture();
   s.open('copy', '');
   requests[0].complete({ ok: false, error: 'fake capture failure' });
   assert.equal(s.phase, 'error');
   assert.equal(s.error, 'fake capture failure');
-  assert.equal(events.includes('close-menus'), false);
   s.onCaptureReady();
   assert.equal(events.some(event => event.selector), false);
   s.close();
   assert.equal(s.open('copy', ''), true);
 });
 
-test('cancelled capture cleans its stale result without dismissing menus or reopening selection', () => {
+test('cancelled capture cleans its stale result without reopening selection', () => {
   const { context: s, events, requests } = fixture();
   s.open('edit', '');
   const request = requests[0];
@@ -104,42 +107,39 @@ test('cancelled capture cleans its stale result without dismissing menus or reop
   s.onCaptureReady();
   assert.equal(s.active, false);
   assert.equal(s.phase, 'idle');
-  assert.equal(events.includes('close-menus'), false);
   assert.equal(events.some(event => event.selector), false);
   assert.equal(requests.filter(request => request.payload.operation === 'cleanup').length, 2);
 });
 
-test('cancellation while menus dismiss prevents a late ready signal from showing selection', () => {
-  const { context: s, events, requests } = fixture();
+test('cancelling while menus close prevents a late ready signal from capturing', () => {
+  const { context: s, events, requests } = fixture({ manualGate: true });
   s.open('copy', '');
-  requests[0].complete(capturedResult(requests[0]));
   s.close();
   s.onCaptureReady();
   assert.equal(s.active, false);
+  assert.equal(requests.length, 0);
   assert.equal(events.some(event => event.selector), false);
 });
 
-test('readiness before capture completion and after a dismissal timeout cannot reveal an overlay', () => {
-  const { context: s, events, requests } = fixture();
+test('a dismissal timeout stops the capture before anything is taken', () => {
+  const { context: s, events, requests } = fixture({ manualGate: true });
   s.open('edit', '');
-  s.onCaptureReady();
-  assert.equal(s.phase, 'preparing');
-  requests[0].complete(capturedResult(requests[0]));
   s.fail('Timed out waiting for Pentad menus to close.');
   s.onCaptureReady();
   assert.equal(s.phase, 'error');
+  assert.equal(requests.length, 0);
   assert.equal(events.some(event => event.selector), false);
 });
 
-test('preview, missing outputs and empty capture results never dismiss menus', () => {
+test('preview and missing outputs never dismiss menus; an empty capture never shows the selector', () => {
   for (const scenario of ['preview', 'no-output', 'empty-result']) {
     const { context: s, events, requests } = fixture();
     if (scenario === 'preview') s.services.preview = true;
     if (scenario === 'no-output') s.Quickshell.screens = [];
     s.open('edit', '');
     if (scenario === 'empty-result') requests[0].complete({ ok: true, frames: [] });
+    else assert.equal(events.includes('close-menus'), false);
     assert.equal(s.phase, 'error');
-    assert.equal(events.includes('close-menus'), false);
     assert.equal(events.some(event => event.selector), false);
   }
 });

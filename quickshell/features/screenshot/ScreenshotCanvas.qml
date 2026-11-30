@@ -177,6 +177,9 @@ Item {
         fillMode: Image.Stretch
         smooth: true
         cache: false
+        // Decoded off the interface thread, so every monitor's frame decodes at once and the editor
+        // appears as soon as its own frame is ready.
+        asynchronous: true
         onStatusChanged: if (status === Image.Error) root.imageFailed()
     }
     Canvas {

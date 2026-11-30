@@ -48,8 +48,8 @@ class ScreenshotTests(unittest.TestCase):
 
     def test_capture_uses_explicit_output_and_private_session(self):
         def run(argv, **_kwargs):
-            self.assertEqual(argv[:3], ["grim", "-o", "DP-1"])
-            image(Path(argv[3]))
+            self.assertEqual(argv[:5], ["grim", "-l", "0", "-o", "DP-1"])
+            image(Path(argv[5]))
             return type("Result", (), {"returncode": 0, "stderr": b""})()
 
         with patch.object(shot, "_run_command", side_effect=run):
@@ -60,7 +60,7 @@ class ScreenshotTests(unittest.TestCase):
 
     def test_capture_failure_removes_partial_session(self):
         def run(argv, **_kwargs):
-            image(Path(argv[3]))
+            image(Path(argv[5]))
             return type("Result", (), {"returncode": 1, "stderr": b"fake grim failure"})()
 
         with patch.object(shot, "_run_command", side_effect=run):
@@ -75,7 +75,7 @@ class ScreenshotTests(unittest.TestCase):
 
         def run(argv, **kwargs):
             calls.append((argv, kwargs))
-            image(Path(argv[3]), 40 if argv[2] == "DP-1" else 30, 20)
+            image(Path(argv[5]), 40 if argv[4] == "DP-1" else 30, 20)
             return type("Result", (), {"returncode": 0, "stderr": b""})()
 
         with patch.object(shot, "_run_command", side_effect=run):
@@ -84,7 +84,7 @@ class ScreenshotTests(unittest.TestCase):
         self.assertEqual([frame["output"] for frame in result["frames"]], outputs)
         self.assertEqual([(frame["width"], frame["height"]) for frame in result["frames"]], [(40, 20), (30, 20)])
         self.assertEqual([frame["session"] for frame in result["frames"]], sessions)
-        self.assertEqual([call[0][2] for call in calls], outputs)
+        self.assertEqual([call[0][4] for call in calls], outputs)
         self.assertTrue(all(call[1]["timeout"] == 5 for call in calls))
         self.assertTrue(all(Path(frame["path"]).is_file() for frame in result["frames"]))
 
@@ -94,15 +94,16 @@ class ScreenshotTests(unittest.TestCase):
         calls = []
 
         def run(argv, **_kwargs):
-            calls.append(argv[2])
-            image(Path(argv[3]))
-            code = 1 if argv[2] == "HDMI-A-1" else 0
+            calls.append(argv[4])
+            image(Path(argv[5]))
+            code = 1 if argv[4] == "HDMI-A-1" else 0
             return type("Result", (), {"returncode": code, "stderr": b"fake grim failure"})()
 
         with patch.object(shot, "_run_command", side_effect=run):
             with self.assertRaisesRegex(shot.RequestError, "fake grim failure"):
                 shot.handle({"operation": "capture-all", "outputs": outputs, "sessions": sessions})
-        self.assertEqual(calls, outputs[:2])
+        # Monitors are captured together, so every one was attempted before the failure was reported.
+        self.assertEqual(sorted(calls), sorted(outputs))
         self.assertTrue(all(not (self.runtime / f"pentad-screenshot-{token}").exists() for token in sessions))
 
     def test_capture_all_rejects_more_than_eight_outputs_before_capture(self):
@@ -125,14 +126,15 @@ class ScreenshotTests(unittest.TestCase):
         calls = []
 
         def run(argv, **_kwargs):
-            calls.append(argv[2])
-            image(Path(argv[3]))
+            calls.append(argv[4])
+            image(Path(argv[5]))
             return type("Result", (), {"returncode": 0, "stderr": b""})()
 
         with patch.object(shot, "_run_command", side_effect=run):
             with self.assertRaises(FileExistsError):
                 shot.handle({"operation": "capture-all", "outputs": outputs, "sessions": sessions})
-        self.assertEqual(calls, outputs[:1])
+        # Sessions are claimed before anything is captured, so a collision costs no capture at all.
+        self.assertEqual(calls, [])
         self.assertFalse((self.runtime / f"pentad-screenshot-{sessions[0]}").exists())
         self.assertTrue(all(marker.read_text() == "keep" for marker in protected))
 

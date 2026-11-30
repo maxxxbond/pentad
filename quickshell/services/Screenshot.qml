@@ -26,8 +26,7 @@ QtObject {
     property string mode: ''
     property string session: ''
     property string pendingOutput: ''
-    property bool selectionPending: false
-    property var pendingInitialCrop: null
+    property bool screenClearing: false
     property int generation: 0
     property var worker: null
     property var frozenWindowSnapshot: null
@@ -167,9 +166,22 @@ QtObject {
             services.hyprland.refreshNativeCatalogNow();
         active = true;
         phase = 'preparing';
-        if (mode === 'edit' || mode === 'copy' || mode === 'pick') captureAllOutputs();
-        else captureOutput(pendingOutput);
+        clearScreen();
         return phase === 'preparing';
+    }
+
+    // Shell menus and overlays leave the screen before the frame is taken, whatever started the capture
+    // (a shortcut, a bar button, IPC or a tool asking for an area). Only windows the user opened on
+    // purpose stay in the picture; the popup manager knows which those are.
+    function clearScreen() {
+        if (services.navigation) services.navigation.cancel();
+        if (!services.popups || !services.popups.prepareCapture) {
+            fail('Screenshot capture requires the popup close gate.');
+            return;
+        }
+        screenClearing = true;
+        captureGateDeadline.restart();
+        services.popups.prepareCapture();
     }
 
     function captureWindowSnapshot() {
@@ -200,23 +212,16 @@ QtObject {
         return token.slice(0, 32);
     }
 
-    function prepareSelection(initialCrop) {
-        selectionPending = true;
-        pendingInitialCrop = initialCrop;
-        settingsOpen = false;
-        if (services.navigation) services.navigation.cancel();
-        if (services.popups && services.popups.prepareCapture) {
-            captureGateDeadline.restart();
-            services.popups.prepareCapture();
-        } else fail('Screenshot selection requires the popup close gate.');
+    function onCaptureReady() {
+        if (!active || phase !== 'preparing' || !screenClearing || worker) return;
+        captureGateDeadline.stop();
+        screenClearing = false;
+        if (mode === 'edit' || mode === 'copy' || mode === 'pick') captureAllOutputs();
+        else captureOutput(pendingOutput);
     }
 
-    function onCaptureReady() {
-        if (!active || phase !== 'preparing' || !selectionPending) return;
-        captureGateDeadline.stop();
-        selectionPending = false;
-        const initialCrop = pendingInitialCrop;
-        pendingInitialCrop = null;
+    function prepareSelection(initialCrop) {
+        settingsOpen = false;
         phase = 'selecting';
         error = '';
         captured(mode, initialCrop);
@@ -449,8 +454,7 @@ QtObject {
         if (active) focusReturnPending = !!focusReturnTarget && Object.keys(overlayOutputs).length > 0;
         active = false;
         captureGateDeadline.stop();
-        selectionPending = false;
-        pendingInitialCrop = null;
+        screenClearing = false;
         if (!worker) captureTokens.forEach(token => cleanupSession(token));
         if (worker) {
             generation++;
@@ -492,8 +496,7 @@ QtObject {
 
     function fail(message) {
         captureGateDeadline.stop();
-        selectionPending = false;
-        pendingInitialCrop = null;
+        screenClearing = false;
         error = message;
         phase = 'error';
     }
