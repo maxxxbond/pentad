@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cairo
@@ -103,7 +104,7 @@ def _session_dir(session: object) -> Path:
         raise RequestError("invalid session directory")
     return path
 
-def _png(path: Path) -> tuple[cairo.ImageSurface, int, int]:
+def _png_size(path: Path) -> tuple[int, int]:
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 or info.st_size > 400_000_000:
         raise RequestError("invalid screenshot file")
@@ -115,6 +116,10 @@ def _png(path: Path) -> tuple[cairo.ImageSurface, int, int]:
     height = int.from_bytes(header[20:24], "big")
     if not (1 <= width <= MAX_DIMENSION and 1 <= height <= MAX_DIMENSION and width * height <= MAX_PIXELS):
         raise RequestError("screenshot dimensions exceed limits")
+    return width, height
+
+def _png(path: Path) -> tuple[cairo.ImageSurface, int, int]:
+    width, height = _png_size(path)
     surface = cairo.ImageSurface.create_from_png(str(path))
     if (surface.get_width(), surface.get_height()) != (width, height):
         surface.finish()
@@ -313,35 +318,48 @@ def export_bindings(content: object) -> dict:
     finally:
         Path(temporary).unlink(missing_ok=True)
 
+def _valid_session(session: object) -> bool:
+    return isinstance(session, str) and len(session) == 32 and all(c in "0123456789abcdef" for c in session)
+
+def _claim(session: str, owned: list[Path] | None) -> Path:
+    directory = _session_root() / f"pentad-screenshot-{session}"
+    previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+    try:
+        directory.mkdir(mode=0o700)
+        if owned is not None:
+            owned.append(directory)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+    return directory
+
+def _grab(output: str, directory: Path, timeout: int) -> dict:
+    image = directory / "source.png"
+    # Uncompressed: the frame lives briefly in the runtime directory, and compressing a 4K frame costs
+    # grim several times longer than the capture itself, then costs the editor its decoding again.
+    result = _run_command(["grim", "-l", "0", "-o", output, str(image)], capture_output=True, timeout=timeout)
+    if result.returncode:
+        raise RequestError((result.stderr.decode(errors="replace") or "screenshot capture failed")[:1000])
+    # The header is enough to check what grim wrote; decoding the frame here only delayed the editor.
+    width, height = _png_size(image)
+    os.chmod(image, 0o600)
+    return {"ok": True, "path": str(image), "width": width, "height": height,
+            "session": directory.name.removeprefix("pentad-screenshot-")}
+
 def capture(output: object, requested_session: object = None, timeout: int = TIMEOUT,
             owned: list[Path] | None = None) -> dict:
     if not isinstance(output, str) or not output or len(output) > 256 or "\x00" in output:
         raise RequestError("invalid output")
-    base = _session_root()
     session = requested_session if requested_session is not None else secrets.token_hex(16)
-    if not isinstance(session, str) or len(session) != 32 or any(c not in "0123456789abcdef" for c in session):
+    if not _valid_session(session):
         raise RequestError("invalid session")
-    directory = base / f"pentad-screenshot-{session}"
-    created = False
+    claimed: list[Path] = []
     try:
-        previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
-        try:
-            directory.mkdir(mode=0o700)
-            created = True
-            if owned is not None:
-                owned.append(directory)
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
-        image = directory / "source.png"
-        result = _run_command(["grim", "-o", output, str(image)], capture_output=True, timeout=timeout)
-        if result.returncode:
-            raise RequestError((result.stderr.decode(errors="replace") or "screenshot capture failed")[:1000])
-        surface, width, height = _png(image)
-        surface.finish()
-        os.chmod(image, 0o600)
-        return {"ok": True, "path": str(image), "width": width, "height": height, "session": session}
+        directory = _claim(session, claimed)
+        if owned is not None:
+            owned.extend(claimed)
+        return _grab(output, directory, timeout)
     except BaseException:
-        if created:
+        for directory in claimed:
             _remove_session(directory)
         raise
 
@@ -353,20 +371,23 @@ def capture_all(outputs: object, sessions: object) -> dict:
     if any(not isinstance(output, str) or not output or len(output) > 256 or "\x00" in output
            for output in outputs) or len(set(outputs)) != len(outputs):
         raise RequestError("invalid or duplicate output")
-    if any(not isinstance(token, str) or len(token) != 32
-           or any(c not in "0123456789abcdef" for c in token) for token in sessions):
+    if any(not _valid_session(token) for token in sessions):
         raise RequestError("invalid session")
     if len(set(sessions)) != len(sessions):
         raise RequestError("duplicate session")
 
-    frames = []
     owned: list[Path] = []
     success = False
     try:
-        for output, token in zip(outputs, sessions):
-            result = capture(output, token, timeout=5, owned=owned)
-            frames.append({"output": output, "session": result["session"], "path": result["path"],
-                           "width": result["width"], "height": result["height"]})
+        # Every session directory is claimed before any capture, so a collision costs no capture.
+        directories = [_claim(token, owned) for token in sessions]
+        # Monitors are captured at the same time: the frames match one moment, and the wait is
+        # the slowest monitor rather than the sum of them.
+        with ThreadPoolExecutor(max_workers=len(outputs)) as pool:
+            jobs = [pool.submit(_grab, output, directory, 5) for output, directory in zip(outputs, directories)]
+            results = [job.result() for job in jobs]
+        frames = [{"output": output, "session": result["session"], "path": result["path"],
+                   "width": result["width"], "height": result["height"]} for output, result in zip(outputs, results)]
         success = True
         return {"ok": True, "frames": frames}
     finally:
