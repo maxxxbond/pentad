@@ -190,7 +190,7 @@ Item {
             spacing: Metrics.space2
             PentadButton {
                 objectName: 'translate-tool-run'
-                text: root.jobId ? root.services.text('Cancel') : root.services.text('Translate')
+                text: root.jobId ? root.services.text('Cancel') : root.services.text('Translate', { context: 'button' })
                 onClicked: root.jobId ? root.cancel() : root.translate()
             }
             PentadButton {

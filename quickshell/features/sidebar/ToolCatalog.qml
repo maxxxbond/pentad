@@ -21,7 +21,7 @@ Item {
     readonly property var categories: [...new Set(sidebar.toolEntries.map(entry => entry.manifest.tool.category))].sort()
     readonly property alias listView: results
     readonly property alias searchField: search
-    readonly property string viewLabel: t(state.catalogView === 'favorites' ? 'Favorites' : state.catalogView === 'recent' ? 'Recent' : 'All tools')
+    readonly property string viewLabel: t(state.catalogView === 'favorites' ? 'Favorites' : state.catalogView === 'recent' ? 'Recent' : 'All tools', { context: 'tool view' })
     property bool keyboardSelection: false
     // Something is dragged over the drawer: the catalog stays where it is, the tools that take the
     // input wear the drop rim and the rest step back.
@@ -49,6 +49,11 @@ Item {
         state.selectTool(id, !!sidebar.toolState.pendingInput);
     }
     function t(source, args) { const services = sidebar.services; return services && typeof services.text === 'function' ? services.text(source, args) : source; }
+    function plural(count, one, other) {
+        const services = sidebar.services;
+        if (services && typeof services.plural === 'function') return services.plural(count, one, other);
+        return (count === 1 ? one : other).replace('{count}', String(count));
+    }
     function description(manifest) { return t(sidebar.toolPurpose(manifest)); }
     function symbol(id) { return sidebar.toolSymbol(id); }
     onVisibleChanged: if (visible) Qt.callLater(function() {
@@ -233,7 +238,7 @@ Item {
                 width: Math.min(148, (parent.width - 8) * 0.46)
                 label: root.viewLabel
                 selectedValue: root.state.catalogView
-                entries: [{ id: 'all', text: root.t('All tools') }]
+                entries: [{ id: 'all', text: root.t('All tools', { context: 'tool view' }) }]
                     .concat(root.state.favorites.length || selectedValue === 'favorites' ? [{ id: 'favorites', text: root.t('Favorites') }] : [])
                     .concat(root.state.recent.length || selectedValue === 'recent' ? [{ id: 'recent', text: root.t('Recent') }] : [])
                 onChosen: value => root.state.catalogView = value
@@ -253,8 +258,8 @@ Item {
             height: inputSummary.visible ? inputSummary.implicitHeight + 4 : 18
             PentadText {
                 visible: !inputSummary.visible
-                text: root.entries.length + (root.entries.length === 1 ? ' tool' : ' tools')
-                    + (root.state.searchQuery ? ' found' : '')
+                text: root.state.searchQuery ? root.plural(root.entries.length, '{count} tool found', '{count} tools found')
+                    : root.plural(root.entries.length, '{count} tool', '{count} tools')
                 role: 'caption'; color: Theme.tokens.textMuted; font.features: ({ tnum: 1 })
             }
             PentadText {
@@ -287,7 +292,7 @@ Item {
             height: 32
             PentadText {
                 x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 4
-                text: parent.section
+                text: root.t(parent.section, { context: 'tool category' })
                 role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
             }
         }

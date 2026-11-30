@@ -67,8 +67,11 @@ Button {
             role: control.stacked ? 'caption' : 'body'
             font.weight: Font.Medium
             horizontalAlignment: control.stacked ? Text.AlignHCenter : Text.AlignLeft
-            // Stacked tiles allow two solid lines (line box = font size) so longer names fit.
-            wrapMode: control.stacked ? Text.Wrap : Text.NoWrap
+            // Stacked tiles allow two solid lines (line box = font size) so longer names fit. Lines break
+            // between words only; a word wider than the tile shrinks the text a little instead of splitting.
+            wrapMode: control.stacked ? Text.WordWrap : Text.NoWrap
+            fontSizeMode: control.stacked ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: Math.round(Metrics.textCaption * 0.8)
             maximumLineCount: control.stacked ? 2 : 1
             lineHeightMode: control.stacked ? Text.FixedHeight : Text.ProportionalHeight
             lineHeight: control.stacked ? Metrics.textCaption : 1

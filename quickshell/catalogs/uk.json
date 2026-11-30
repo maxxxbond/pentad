@@ -972,7 +972,7 @@
     "Path": "Шлях",
     "Path to a file holding the API key (for example ~/.config/deepl.key). The key never enters the config.": "Шлях до файлу з ключем API (наприклад ~/.config/deepl.key). Ключ не потрапляє в конфіг.",
     "PDF documents": "Документи PDF",
-    "PDF tools": "Інструменти PDF",
+    "PDF tools": "Робота з PDF",
     "Pentad": "Pentad",
     "Pentad doctor": "Перевірка Pentad",
     "Pentad does this itself; entry hidden": "Pentad показує це сам; запис приховано",
@@ -1450,7 +1450,7 @@
     "Tools take files, links and text": "Інструменти беруть файли, посилання й текст",
     "trans": "trans",
     "Transition": "Зміна",
-    "Translate": "Перекласти",
+    "Translate": "Переклад",
     "Translate text": "Перекласти текст",
     "Translation": "Переклад",
     "translation": "переклад",
@@ -1717,7 +1717,21 @@
     "Text case": "Регістр тексту",
     "Archive": "Архів",
     "Text cleaner": "Очищення тексту",
-    "Color converter": "Конвертер кольорів"
+    "Color converter": "Конвертер кольорів",
+    "{count} tool": {
+      "one": "{count} інструмент",
+      "few": "{count} інструменти",
+      "many": "{count} інструментів",
+      "other": "{count} інструмента"
+    },
+    "{count} tool found": {
+      "one": "Знайдено {count} інструмент",
+      "few": "Знайдено {count} інструменти",
+      "many": "Знайдено {count} інструментів",
+      "other": "Знайдено {count} інструмента"
+    },
+    "tool view|All tools": "Усі",
+    "button|Translate": "Перекласти"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",
