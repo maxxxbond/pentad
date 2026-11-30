@@ -32,6 +32,7 @@ if [ -z "${AUR_REMOTE:-}" ]; then
 fi
 
 work=$(mktemp -d)
+chmod 755 "$work"  # the unprivileged builder has to reach $work/build
 trap 'rm -rf "$work"' EXIT
 # Cloning a package that does not exist yet gives an empty repository; the first push creates it.
 git clone -q "$remote" "$work/aur"
