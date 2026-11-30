@@ -3,6 +3,7 @@
   "release-type": "node",
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
+  "initial-version": "0.1.0",
   "bootstrap-sha": "bb77aa3e3f669d54ffc72243011e059c2adfe511",
   "pull-request-title-pattern": "chore: release ${version}",
   "changelog-sections": [
