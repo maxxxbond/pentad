@@ -47,6 +47,15 @@ Item {
     property real hoverProgress: islandHovered ? 1 : 0
     Behavior on hoverProgress { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
     readonly property real renderedHeight: implicitHeight
+    // Where the island sits in its window. Reading every ancestor's position makes this follow the bar's
+    // relayout: expanding widens the island, and the bar recentres it only after the overhang has shown.
+    readonly property point windowOrigin: {
+        let offsets = 0;
+        for (let item = root; item; item = item.parent) offsets += item.x + item.y;
+        return isFinite(offsets) ? root.mapToItem(null, 0, 0) : Qt.point(0, 0);
+    }
+    // A popup anchored to an item does not follow the item when it moves; move it along.
+    onWindowOriginChanged: if (overhang.visible) overhang.anchor.updateAnchor()
     readonly property real overhangHeight: focusCard.implicitHeight + 2 * Metrics.attachedRim
     readonly property var playbackClock: PlaybackClock.createPlaybackClock()
     property double now: Date.now()
