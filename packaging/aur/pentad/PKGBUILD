@@ -1,0 +1,71 @@
+# Maintainer: maxxxbond
+# AUR package pentad: builds the latest release from its tagged source.
+# The release workflow copies this file to the AUR with packaging/aur/publish.sh, so edit it here.
+# Its dependency lists must match packaging/arch/PKGBUILD (tests/tooling/test_packaging_aur.py checks).
+pkgname=pentad
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Quickshell desktop shell for Hyprland'
+arch=('any')
+url='https://github.com/maxxxbond/pentad'
+license=('GPL-3.0-only')
+depends=('hyprland' 'quickshell>=0.3.2' 'qt6-5compat' 'qt6-svg' 'python')
+makedepends=('nodejs')
+optdepends=(
+  'grim: screenshots'
+  'wl-clipboard: copying screenshots, clipboard history, Stash paste and copy'
+  'python-cairo: screenshot editor'
+  'python-numpy: faster screenshot region detection'
+  'wf-recorder: screen recording'
+  'cliphist: clipboard history'
+  'gtk3: launching apps from Spotlight'
+  'xdg-utils: opening links'
+  'noto-fonts-emoji: emoji'
+  'wireplumber: volume'
+  'libpulse: switching audio output'
+  'cava: audio visualizer'
+  'networkmanager: network and VPN'
+  'modemmanager: mobile modem in network settings'
+  'bluez-utils: Bluetooth'
+  'tailscale: Tailscale toggle'
+  'power-profiles-daemon: power profiles'
+  'brightnessctl: screen brightness'
+  'ddcutil: external monitor brightness'
+  'hyprsunset: night light'
+  'hyprpicker: color picker'
+  'hyprlock: lock screen'
+  'hypridle: lock screen'
+  'curl: lyrics, weather and album art'
+  'libnotify: notices from tools'
+  'python-gobject: file picker, shelf previews'
+  'zenity: file picker without a portal'
+  'imagemagick: image tools, wallpaper colors'
+  'ffmpeg: audio and video tools'
+  'qpdf: PDF tools'
+  'ghostscript: PDF tools'
+  'poppler: PDF tools'
+  '7zip: archives'
+  'zstd: archives'
+  'tesseract: text recognition'
+  'tesseract-data-eng: text recognition in English'
+  'zbar: QR code scanning'
+  'qrencode: QR code widget'
+  'translate-shell: translation'
+  'jq: translation with DeepL'
+  'go-yq: YAML widget'
+  'libsecret: model provider keys in the keyring (secret-tool)'
+)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# publish.sh replaces SKIP with the checksum of the release archive (updpkgsums).
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  rm -rf build
+  node scripts/build-quickshell.mjs --output build/runtime
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  DESTDIR="$pkgdir" PREFIX=/usr packaging/install.sh --runtime build/runtime
+}

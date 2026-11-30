@@ -1,8 +1,7 @@
 # Maintainer: maxxxbond
-# AUR package: builds Pentad from the public git repository.
-#   makepkg -si            # build and install
-#   makepkg --printsrcinfo > .SRCINFO   # regenerate before every AUR push
-# The in-tree packaging/arch/PKGBUILD builds a local checkout instead; this one is for the AUR.
+# AUR package pentad-git: builds the latest commit on main.
+# The release workflow copies this file to the AUR with packaging/aur/publish.sh, so edit it here.
+# Its dependency lists must match packaging/arch/PKGBUILD (tests/tooling/test_packaging_aur.py checks).
 pkgname=pentad-git
 pkgver=0.1.0
 pkgrel=1
@@ -26,6 +25,7 @@ optdepends=(
   'libpulse: switching audio output'
   'cava: audio visualizer'
   'networkmanager: network and VPN'
+  'modemmanager: mobile modem in network settings'
   'bluez-utils: Bluetooth'
   'tailscale: Tailscale toggle'
   'power-profiles-daemon: power profiles'
@@ -66,7 +66,13 @@ pkgver() {
     "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
+build() {
+  cd "$srcdir/$pkgname"
+  rm -rf build
+  node scripts/build-quickshell.mjs --output build/runtime
+}
+
 package() {
   cd "$srcdir/$pkgname"
-  DESTDIR="$pkgdir" PREFIX=/usr packaging/install.sh
+  DESTDIR="$pkgdir" PREFIX=/usr packaging/install.sh --runtime build/runtime
 }

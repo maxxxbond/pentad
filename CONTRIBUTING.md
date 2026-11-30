@@ -18,7 +18,7 @@ Use [Quickshell development](docs/development/quickshell.md) for the runtime, bu
 
 ## Pull requests
 
-1. Explain the user-visible behavior and keep the change focused.
+1. Explain the user-visible behavior and keep the change focused. Title the pull request as a [Conventional Commit](https://www.conventionalcommits.org/): `fix(media): keep the cover in sync`, `feat(settings): …`, or `feat!: …` for a breaking change. Pull requests are squash-merged under that title, and the release changelog is built from it (see [Releasing](docs/development/releasing.md)).
 2. Use shared components and semantic theme tokens; include screenshots for UI changes.
 3. Cover relevant empty, error and recovery states.
 4. Run the logic tests: `node --test tests/quickshell/*.test.mjs`. Run graphical scenarios only in an isolated, headless session (private compositor, D-Bus and temporary HOME/XDG directories), never against your live desktop.

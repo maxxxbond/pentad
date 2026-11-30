@@ -1,0 +1,46 @@
+# Builds both AUR packages in an Arch container when a pull request touches packaging or the build, the way
+# the release workflow does before it pushes to the AUR, but against a throwaway local repository.
+name: Packaging
+
+on:
+  pull_request:
+    paths:
+      - packaging/**
+      - scripts/**
+      - .github/workflows/packaging.yml
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packaging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aur:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [pentad, pentad-git]
+    steps:
+      - run: pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@v7
+      - name: Build and publish to a local repository
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          version=$(sed -n 's/^ *"version": "\([^"]*\)",$/\1/p' package.json)
+          git init -q --bare /tmp/aur.git
+          # pentad downloads the tagged release; give it this pull request's source under that name instead.
+          install -d -m 777 /tmp/srcdest
+          git archive --prefix="pentad-$version/" -o "/tmp/srcdest/pentad-$version.tar.gz" HEAD
+          chmod 644 /tmp/srcdest/*
+          SRCDEST=/tmp/srcdest AUR_REMOTE=/tmp/aur.git packaging/aur/publish.sh "$PACKAGE" "$version"
+          git clone -q /tmp/aur.git /tmp/published
+          ls -A /tmp/published
+          cat /tmp/published/.SRCINFO

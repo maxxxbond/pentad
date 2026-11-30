@@ -1,0 +1,22 @@
+# Pull requests are squash-merged with their title as the commit subject, and the release changelog is built
+# from those subjects, so the title has to be a Conventional Commit: "fix(media): keep the cover in sync".
+name: Pull request title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|revert|docs|style|refactor|test|build|ci|chore)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
+          if [[ $TITLE =~ $pattern ]]; then exit 0; fi
+          echo "::error::Start the title with a Conventional Commit type, for example 'fix(media): keep the cover in sync' or 'feat!: …' for a breaking change. Types: feat, fix, perf, revert, docs, style, refactor, test, build, ci, chore."
+          exit 1
