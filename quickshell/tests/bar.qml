@@ -537,7 +537,7 @@ ShellRoot {
                         && label.x === Math.round(label.x);
                     return keyboardIndicator.switchable && keyboardIndicator.width >= 24
                         && label.xHeight > 0 && xCenter - keyboardIndicator.height / 2 >= 0 && xCenter - keyboardIndicator.height / 2 < 1
-                        && restName === 'English (US)' && clickedLabel === 'ua' && steady
+                        && restName === 'English (US)' && clickedLabel === 'de' && steady
                         && desktop.commands.length === before + 1 && desktop.commands[before] === 'keyboard-layout:1';
                 })() },
                 // Scroll counts from the layout already requested and wraps around in both directions.

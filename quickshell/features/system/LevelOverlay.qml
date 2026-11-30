@@ -99,9 +99,9 @@ PanelWindow {
         if (!next || !focusedOutput) return false;
         const several = next.apps.length > 1;
         const message = next.muted
-            ? (several ? tr('Listening, but the microphone is muted')
+            ? (several ? tr('Listening, but the microphone is muted', { context: 'several apps' })
                 : tr('Listening, but the microphone is muted'))
-            : several ? tr('Listening to the microphone')
+            : several ? tr('Listening to the microphone', { context: 'several apps' })
                 : tr('Listening to the microphone');
         present('capture', null, next.muted, message, 1200, false, next.apps.join(', '));
         return true;

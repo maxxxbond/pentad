@@ -26,7 +26,7 @@ def main():
     if operation == 'paste':
         pastes = sum(1 for item in previous if item.get('operation') == 'paste')
         if pastes == 0:
-            result = {'ok': True, 'text': 'Вставлено з буфера'}
+            result = {'ok': True, 'text': 'Pasted from the clipboard'}
         elif pastes == 1:
             path = Path(state) / 'pentad' / 'stash' / 'clip-fixture.png'
             result = {'ok': True, 'items': [{'uri': path.as_uri(), 'label': path.name, 'owned': True}]}

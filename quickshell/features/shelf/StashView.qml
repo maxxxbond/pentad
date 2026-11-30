@@ -23,7 +23,7 @@ FocusScope {
     readonly property var metadata: shelf.files.metadata
     readonly property var counts: StashLogic.typeCounts(shelf.entries, metadata)
     readonly property var sections: StashLogic.buildSections(shelf.entries, metadata,
-        { query: stash.query, filter: stash.filter, now: now, tr: services.i18n })
+        { query: stash.query, filter: stash.filter, now: now, tr: root.services.i18n })
     property var now: new Date()
     property var items: []
     property string signature: ''
@@ -33,8 +33,8 @@ FocusScope {
     property string messageReason: ''
     // The failed command was a paste or a copy, which have messages of their own.
     property bool messageClipboard: false
-    readonly property string message: messageClipboard ? StashLogic.clipboardFailureText(messageReason, services.i18n)
-        : StashLogic.stashFailureText(messageReason, services.i18n)
+    readonly property string message: messageClipboard ? StashLogic.clipboardFailureText(messageReason, root.services.i18n)
+        : StashLogic.stashFailureText(messageReason, root.services.i18n)
     // Ids of the paste and copy requests this view sent and has not heard back from.
     property var clipboardRequests: []
     // Ids in visual order for ↑/↓: the photos a strip shows, then the rows of each section.
@@ -228,8 +228,8 @@ FocusScope {
             if (!result) return;
             if (result.ok) { root.messageReason = ''; return; }
             // Limits and clipboard failures are shown; anything else keeps the message as it is.
-            const text = clipboard ? StashLogic.clipboardFailureText(result.reason, services.i18n)
-                : StashLogic.stashFailureText(result.reason, services.i18n);
+            const text = clipboard ? StashLogic.clipboardFailureText(result.reason, root.services.i18n)
+                : StashLogic.stashFailureText(result.reason, root.services.i18n);
             if (text) { root.messageReason = result.reason; root.messageClipboard = clipboard; }
         }
         function onEntriesChanged() {

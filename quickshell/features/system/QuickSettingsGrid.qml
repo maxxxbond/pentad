@@ -129,7 +129,7 @@ Item {
     // The tile's status line has room for about one short word beside the icon and the chevron, so it names
     // the profile briefly; the energy details keep the full names.
     function profileLabel(profile) {
-        if (profile === "balanced") return root.services.text("Balanced");
+        if (profile === "balanced") return root.services.text("Balanced", { context: "power tile" });
         if (profile === "performance") return root.services.text("Max power");
         if (profile === "power-saver" || profile === "powersave") return root.services.text("Saver");
         return profile;

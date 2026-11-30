@@ -134,7 +134,7 @@ Item {
             solid: true
             role: 'caption'
             color: Theme.tokens.textMuted
-            text: StashLogic.entrySubtitle(row.entry, row.info, { tr: services.i18n, home: Quickshell.env('HOME') || '' })
+            text: StashLogic.entrySubtitle(row.entry, row.info, { tr: row.services.i18n, home: Quickshell.env('HOME') || '' })
             textFormat: Text.PlainText
             wrapMode: Text.NoWrap
             elide: Text.ElideMiddle
@@ -155,7 +155,7 @@ Item {
             role: 'caption'
             color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap
-            text: StashLogic.rowTime(row.entry, row.sectionId, services.i18n, row.now)
+            text: StashLogic.rowTime(row.entry, row.sectionId, row.services.i18n, row.now)
         }
         Row {
             id: actions

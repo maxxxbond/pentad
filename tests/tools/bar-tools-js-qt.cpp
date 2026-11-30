@@ -9,7 +9,7 @@ int main(int argc, char **argv) {
     QJSEngine engine;
     const QDir repo{QString::fromLocal8Bit(argv[1])};
     const char *modules[][2] = {{"Tools", "quickshell/logic/bar-tools.mjs"}, {"Config", "quickshell/logic/config.mjs"},
-        {"Catalog", "quickshell/logic/settings-catalog.mjs"}};
+        {"Catalog", "quickshell/logic/settings-catalog.mjs"}, {"I18n", "quickshell/logic/i18n.mjs"}};
     for (const auto &entry : modules) {
         const auto module = engine.importModule(repo.filePath(QString::fromLatin1(entry[1])));
         if (module.isError()) { QTextStream(stderr) << entry[1] << ": " << module.toString(); return 1; }
@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
         check(Tools.pickerCommand('rgb')[3] === 'rgb', 'picker command');
         check(Tools.ocrScript('eng+ukr').indexOf('tesseract') > 0, 'ocr script');
         check(Tools.translateScript({ target: 'UK', languages: 'eng', provider: 'deepl' }).indexOf('DeepL-Auth-Key') > 0, 'deepl script');
-        check(Tools.durationLabel(1800, function(source) { return source; }) === '30 min', 'duration label');
+        check(Tools.durationLabel(1800, I18n.english.text) === '30 min', 'duration label');
         check(Tools.expandHome('~/a', '/home/x') === '/home/x/a', 'home expansion');
         const layout = Config.parseDocument('layout', JSON.stringify(Config.defaults.layout));
         check(layout.ok && layout.value.barTools.show.ocr === true, 'layout document with bar tools');
