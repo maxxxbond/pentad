@@ -10,6 +10,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pseudo_catalog import write_pseudo_catalog  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("pentad_doctor", ROOT / "tools/pentad_doctor.py")
 doctor = importlib.util.module_from_spec(SPEC)
@@ -555,16 +558,23 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(status, 0, output)
         self.assertIn("unknown  Qt SVG", output)
 
-    def test_ukrainian_locale(self):
-        self.env["LANG"] = "uk_UA.UTF-8"
+    def use_pseudo_language(self):
+        write_pseudo_catalog(self.root / "catalogs")
+        self.env["PENTAD_CATALOG_DIR"] = str(self.root / "catalogs")
+        self.env["LANG"] = "xx_XX.UTF-8"
+
+    def test_translated_report(self):
+        self.use_pseudo_language()
         del self.env["HYPRLAND_INSTANCE_SIGNATURE"]
         output, _ = self.run_doctor()
-        self.assertTrue(output.startswith("Перевірка Pentad\n"))
-        self.assertIn("є        Знімки екрана", output)
-        self.assertIn("Зараз це не сеанс Hyprland", output)
+        self.assertTrue(output.startswith("[Pentad doctor]\n"), output)
+        self.assertIn("  [ok]     [Screenshots]\n", output)
+        self.assertIn("[This is not a Hyprland session right now; Pentad runs inside Hyprland.]", output)
+        # Product names and versions are not translated.
+        self.assertIn("  [ok]     Quickshell 0.3.2\n", output)
 
-    def test_ukrainian_conflict_report(self):
-        self.env["LANG"] = "uk_UA.UTF-8"
+    def test_translated_conflict_report(self):
+        self.use_pseudo_language()
         hypr = self.hypr_config()
         self.proc(2411, "qs", ["qs", "-c", "ii"])
         self.proc(700, "waybar", cgroup="0::/user.slice/user-1000.slice/user@1000.service/app.slice/waybar.service")
@@ -573,19 +583,22 @@ class DoctorTests(unittest.TestCase):
         write(hypr / "execs.conf", "exec-once = qs -c ii\nbind = SUPER, R, exec, qs -c ii ipc call overview toggle\n")
         output, _ = self.run_doctor()
         self.assertIn(
-            "Зверніть увагу\n"
-            "  waybar (pid 700) займає: панелі та накладки.\n"
-            "    Працює як користувацька служба systemd waybar.service: `pentad setup` замаскує її, або вимкніть самі: "
-            "systemctl --user disable --now waybar.service\n",
+            "[Heads-up]\n"
+            "  [waybar (pid 700) holds: [panels and overlays].]\n"
+            "    [Runs as the systemd user service waybar.service: `pentad setup` masks it, or disable it yourself: "
+            "systemctl --user disable --now waybar.service]\n",
             output)
-        self.assertIn("qs -c ii (pid 2411) займає: сповіщення, шпалери.\n"
-                      "    Запускається з ~/.config/hypr/execs.conf:1\n"
-                      "    Його також викликають прив'язки клавіш: 1 (у ~/.config/hypr).\n"
-                      "    Приберіть його з автозапуску й запустіть Pentad командою `pentad start`, "
-                      "потім знову запустіть pentad doctor, або виконайте `pentad setup`, і він зробить це за вас.\n", output)
+        self.assertIn("  [qs -c ii (pid 2411) holds: [notifications], [wallpaper].]\n"
+                      "    [Started from ]~/.config/hypr/execs.conf:1\n"
+                      "    [Also called by 1 key binding in ~/.config/hypr.]\n", output)
         (self.bin / "busctl").unlink()
         output, _ = self.run_doctor()
-        self.assertIn("Не вдалося перевірити, хто показує сповіщення", output)
+        self.assertIn("[Could not check who shows notifications: busctl is missing or did not answer.]", output)
+
+    def test_language_without_a_catalog_is_english(self):
+        self.env["LANG"] = "xx_XX.UTF-8"
+        output, _ = self.run_doctor()
+        self.assertTrue(output.startswith("Pentad doctor\n"), output)
 
     def test_arch_package_lists_every_package_the_doctor_suggests(self):
         pkgbuild = (ROOT / "packaging/arch/PKGBUILD").read_text(encoding="utf-8")

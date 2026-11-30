@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../shell" as Shell
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -18,7 +19,8 @@ ShellRoot {
         function showActions() {}
     }
     property QtObject services: QtObject {
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     function check(name, passed, detail) { checks.push({ name: name, passed: passed === true, detail: detail || '' }); }
     function find(item, name) {

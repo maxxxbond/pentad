@@ -31,7 +31,7 @@ FocusScope {
     readonly property alias repeater: cards
     signal cancelled()
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function dismiss() { cancelled(); services.settings.flow = ""; }
     function manifestOf(id) {
         const entry = services.plugins.catalog ? services.plugins.catalog[id] : null;
@@ -45,7 +45,7 @@ FocusScope {
     function zoneLabel(zones) {
         return zones.map(function(id) {
             const zone = Pentads.zoneOf(id);
-            return zone ? root.t(zone.labelUk, zone.labelEn) : id;
+            return zone ? root.t(zone.label) : id;
         }).join(" · ");
     }
     function countFor(entry) {
@@ -112,7 +112,7 @@ FocusScope {
         fill: Theme.tokens.surfaceRaised
         extent: Metrics.radiusPopover
         Accessible.role: Accessible.Dialog
-        Accessible.name: root.t("Додати віджет", "Add a widget")
+        Accessible.name: root.t("Add a widget")
 
         Item {
             id: header
@@ -125,7 +125,7 @@ FocusScope {
                 anchors.right: closeButton.left
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.t("Додати віджет", "Add a widget")
+                text: root.t("Add a widget")
                 textFormat: Text.PlainText
                 role: "title"
                 font.weight: Font.DemiBold
@@ -143,7 +143,7 @@ FocusScope {
                 iconSize: Metrics.panelIcon
                 controlHeight: Metrics.controlSmall
                 implicitWidth: Metrics.controlSmall
-                accessibleName: root.t("Закрити", "Close")
+                accessibleName: root.t("Close")
                 background: Rectangle {
                     radius: width / 2
                     color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
@@ -187,7 +187,7 @@ FocusScope {
                         activeFocusOnTab: true
                         enabled: !root.busy
                         Accessible.role: Accessible.Button
-                        Accessible.name: root.t("Додати ", "Add ") + label
+                        Accessible.name: root.t("Add ") + label
                         Accessible.onPressAction: root.add(modelData)
                         Keys.onPressed: function(event) {
                             if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -225,7 +225,7 @@ FocusScope {
                             PentadText {
                                 id: badgeText
                                 anchors.centerIn: parent
-                                text: card.added === 1 ? root.t("Додано", "Added") : root.t("Додано ×" + card.added, "Added ×" + card.added)
+                                text: card.added === 1 ? root.t("Added") : root.t("Added ×{count}", { count: card.added })
                                 textFormat: Text.PlainText
                                 role: "caption"
                                 font.weight: Font.Medium
@@ -282,7 +282,7 @@ FocusScope {
                 PentadText {
                     visible: root.registry.length === 0
                     anchors.centerIn: parent
-                    text: root.t("Немає встановлених віджетів.", "No widgets are installed.")
+                    text: root.t("No widgets are installed.")
                     textFormat: Text.PlainText
                     color: Theme.tokens.textMuted
                 }

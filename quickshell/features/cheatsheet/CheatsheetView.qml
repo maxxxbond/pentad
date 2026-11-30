@@ -40,7 +40,8 @@ FocusScope {
         showAll: cheatsheet.showAll,
         mods: cheatsheet.mods,
         key: cheatsheet.key,
-        duplicates: duplicatesOn
+        duplicates: duplicatesOn,
+        text: root.tr
     })
     readonly property int shownCount: KeybindsLogic.countBinds(groups)
     // Counted on the visible set, so it never promises rows that "Show all" is hiding.
@@ -68,11 +69,11 @@ FocusScope {
                     value: sheet.id,
                     label: sheet.label,
                     marked: true,
-                    description: root.tr('для програми у фокусі', 'for the focused app')
+                    description: root.tr('for the focused app')
                 }));
         return [{
                 value: 'live',
-                label: root.tr('Поточні клавіші', 'Live bindings')
+                label: root.tr('Live bindings')
             }].concat(fitting, sheets.filter(sheet => sheet.id !== context).map(sheet => ({
                     value: sheet.id,
                     label: sheet.label
@@ -100,11 +101,11 @@ FocusScope {
     readonly property real listTop: keyboardShown && keyboardLoader.item ? keyboardLoader.height + cardGap
         : shortcutsShown && shortcutsLoader.item ? shortcutsLoader.height + Metrics.space3 : 0
     readonly property bool filtering: cheatsheet.query.trim() !== '' || cheatsheet.mods.length > 0 || cheatsheet.key !== '' || duplicatesOn
-    readonly property string message: stateKind === 'loading' ? root.tr('Читаю прив’язки клавіш…', 'Reading key bindings…')
-        : stateKind === 'unavailable' ? root.tr('Hyprland не відповідає', 'Hyprland is not answering')
-        : groups.length ? '' : filtering ? root.tr('Нічого не знайдено', 'Nothing found')
-        : allGroups.length ? root.tr('Жодна прив’язка не має опису', 'No binding has a description')
-        : root.tr('Прив’язок клавіш немає', 'There are no key bindings')
+    readonly property string message: stateKind === 'loading' ? root.tr('Reading key bindings…')
+        : stateKind === 'unavailable' ? root.tr('Hyprland is not answering')
+        : groups.length ? '' : filtering ? root.tr('Nothing found')
+        : allGroups.length ? root.tr('No binding has a description')
+        : root.tr('There are no key bindings')
     // Any change of what the list shows takes it back to its top (under the map, which stays in place).
     readonly property string filterKey: [cheatsheet.query, cheatsheet.mods.join('+'), cheatsheet.key, duplicatesOn, cheatsheet.showAll].join('\u0001')
     readonly property alias searchField: search
@@ -127,8 +128,8 @@ FocusScope {
     implicitWidth: 920
     implicitHeight: scroller.y + Math.max(160, flick.contentHeight) + edge
 
-    function tr(uk, en) {
-        return root.services.text(uk, en);
+    function tr(source, args) {
+        return root.services.text(source, args);
     }
     function hueOf(id) {
         const color = root.hueColors[id];
@@ -205,7 +206,7 @@ FocusScope {
             objectName: 'cheatsheet-title'
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, Math.max(0, header.titleRoom - (header.countFits ? countLabel.implicitWidth + Metrics.space2 : 0)))
-            text: root.tr('Шпаргалка клавіш', 'Keybind cheatsheet')
+            text: root.tr('Keybind cheatsheet')
             role: 'section'
             font.weight: Font.DemiBold
             wrapMode: Text.NoWrap
@@ -237,17 +238,17 @@ FocusScope {
                 width: 2 * (Metrics.controlSmall + Metrics.space2) + 2 * viewSwitch.inset
                 height: Metrics.controlSmall
                 segmentObjectName: 'cheatsheet-view-'
-                accessibleName: root.tr('Вигляд', 'View')
+                accessibleName: root.tr('View')
                 options: [
                     {
                         value: 'list',
-                        label: root.tr('Список', 'List'),
+                        label: root.tr('List'),
                         icon: Qt.resolvedUrl('../../assets/icons/material/media/format-align-left-symbolic.svg'),
                         iconOnly: true
                     },
                     {
                         value: 'keys',
-                        label: root.tr('Клавіатура', 'Keyboard'),
+                        label: root.tr('Keyboard'),
                         icon: Qt.resolvedUrl('../../assets/icons/material/keyboard-symbolic.svg'),
                         iconOnly: true
                     }
@@ -260,8 +261,8 @@ FocusScope {
                 visible: root.liveBindings
                 objectName: 'cheatsheet-show-all'
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.tr('Показати всі', 'Show all')
-                accessibleName: root.tr('Показати й прив’язки без опису', 'Also show bindings without a description')
+                text: root.tr('Show all')
+                accessibleName: root.tr('Also show bindings without a description')
                 focusPolicy: Qt.TabFocus
                 checked: root.cheatsheet.showAll
                 onToggled: root.cheatsheet.showAll = checked
@@ -274,7 +275,7 @@ FocusScope {
                 iconSize: Metrics.panelIcon
                 focusPolicy: Qt.TabFocus
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/media/close-symbolic.svg')
-                accessibleName: root.tr('Закрити', 'Close')
+                accessibleName: root.tr('Close')
                 onClicked: root.closeRequested()
             }
         }
@@ -288,7 +289,7 @@ FocusScope {
         visible: !root.compactReferences
         tabList: true
         segmentObjectName: 'cheatsheet-sheet-'
-        accessibleName: root.tr('Довідник', 'Reference sheet')
+        accessibleName: root.tr('Reference sheet')
         options: root.sheetOptions
         value: root.cheatsheet.sheet
         onActivated: value => root.cheatsheet.selectSheet(value)
@@ -301,7 +302,7 @@ FocusScope {
         width: sheetSelector.width
         height: sheetSelector.height
         visible: root.compactReferences
-        accessibleName: root.tr('Довідник', 'Reference sheet')
+        accessibleName: root.tr('Reference sheet')
         model: sheetSelector.options
         textRole: 'label'
         valueRole: 'value'
@@ -317,16 +318,16 @@ FocusScope {
         role: 'caption'
         color: Theme.tokens.textMuted
         text: root.cheatsheet.sheet === 'neovim'
-            ? root.tr('Типові клавіші Neovim. Команди — у звичайному режимі, якщо не зазначено інше; вводьте послідовно. Ваші налаштування можуть відрізнятися.', 'Default Neovim keys. Commands use Normal mode unless noted; type sequences in order. Your configuration may differ.')
+            ? root.tr('Default Neovim keys. Commands use Normal mode unless noted; type sequences in order. Your configuration may differ.')
             : root.cheatsheet.sheet === 'browser'
-            ? root.tr('Спільні клавіші Firefox і Chromium у Linux. Налаштування браузера можуть відрізнятися.', 'Common Firefox and Chromium keys on Linux. Browser settings may differ.')
+            ? root.tr('Common Firefox and Chromium keys on Linux. Browser settings may differ.')
             : root.cheatsheet.sheet === 'git'
-            ? root.tr('Команди вводяться в терміналі всередині репозиторію. Замініть назви файлів і гілок своїми.', 'Enter commands in a terminal inside a repository. Replace file and branch names with your own.')
+            ? root.tr('Enter commands in a terminal inside a repository. Replace file and branch names with your own.')
             : root.cheatsheet.sheet === 'terminal'
-            ? root.tr('Типові клавіші Bash і Zsh у режимі Emacs. Налаштування оболонки й термінала можуть відрізнятися.', 'Default Bash and Zsh keys in Emacs mode. Shell and terminal settings may differ.')
+            ? root.tr('Default Bash and Zsh keys in Emacs mode. Shell and terminal settings may differ.')
             : root.cheatsheet.sheet === 'kitty'
-            ? root.tr('Типові клавіші kitty (kitty_mod — Ctrl+Shift). Власні прив’язки в kitty.conf можуть відрізнятися.', 'Default kitty keys (kitty_mod is Ctrl+Shift). Custom mappings in kitty.conf may differ.')
-            : root.tr('Типові прив’язки Pentad та клавіші всередині оболонки. Для налаштованих прив’язок відкрийте «Поточні клавіші».', 'Default Pentad bindings and in-shell keys. See Live bindings for your configured shortcuts.')
+            ? root.tr('Default kitty keys (kitty_mod is Ctrl+Shift). Custom mappings in kitty.conf may differ.')
+            : root.tr('Default Pentad bindings and in-shell keys. See Live bindings for your configured shortcuts.')
     }
     PentadTextField {
         id: search
@@ -340,7 +341,7 @@ FocusScope {
         text: root.cheatsheet.query
         onTextChanged: if (root.cheatsheet.query !== text)
             root.cheatsheet.query = text
-        placeholderText: root.tr('Пошук за клавішею або дією', 'Search by key or action')
+        placeholderText: root.tr('Search by key or action')
         PentadIcon {
             x: Metrics.space3
             anchors.verticalCenter: parent.verticalCenter
@@ -367,18 +368,18 @@ FocusScope {
                 text: modelData
                 focusPolicy: Qt.TabFocus
                 checked: root.cheatsheet.mods.indexOf(modelData) >= 0
-                Accessible.name: root.tr('Модифікатор ' + modelData, 'Modifier ' + modelData)
+                Accessible.name: root.tr('Modifier {key}', { key: modelData })
                 onToggled: root.cheatsheet.toggleModifier(modelData)
             }
         }
         PentadChip {
             objectName: 'cheatsheet-duplicates'
             visible: root.duplicatesChip
-            text: root.tr('Дублікати', 'Duplicates')
+            text: root.tr('Duplicates')
             count: root.duplicateCount
             focusPolicy: Qt.TabFocus
             checked: root.duplicatesOn
-            Accessible.name: root.tr('Лише дублікати', 'Duplicates only')
+            Accessible.name: root.tr('Duplicates only')
             onToggled: root.cheatsheet.duplicates = !root.cheatsheet.duplicates
         }
         PentadChip {
@@ -387,7 +388,7 @@ FocusScope {
             removable: true
             text: root.cheatsheet.key
             focusPolicy: Qt.TabFocus
-            Accessible.name: root.tr('Клавіша ' + root.cheatsheet.key + ': прибрати фільтр', 'Key ' + root.cheatsheet.key + ': remove the filter')
+            Accessible.name: root.tr('Key {key}: remove the filter', { key: root.cheatsheet.key })
             onToggled: root.cheatsheet.toggleKey(root.cheatsheet.key)
         }
     }
@@ -498,7 +499,7 @@ FocusScope {
                     objectName: 'cheatsheet-retry'
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: root.stateKind === 'unavailable'
-                    text: root.tr('Спробувати ще раз', 'Try again')
+                    text: root.tr('Try again')
                     onClicked: root.keybinds.refresh()
                 }
             }

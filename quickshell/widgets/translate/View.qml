@@ -21,39 +21,17 @@ Item {
     property string jobId: ''
     // true while jobId belongs to services.fileTools (no capability service to ask).
     property bool viaFileTools: false
-    property string target: 'uk'
+    // Translates into the interface language; English when the interface is in English.
+    property string target: root.services && root.services.i18n && root.languages.some(function(language) { return language.id === root.services.i18n.language; })
+        ? root.services.i18n.language : 'en'
     readonly property var capabilities: services && services.capabilities ? services.capabilities : null
     readonly property var languages: [
-        {
-            id: 'uk',
-            uk: 'Українська',
-            en: 'Ukrainian'
-        },
-        {
-            id: 'en',
-            uk: 'Англійська',
-            en: 'English'
-        },
-        {
-            id: 'de',
-            uk: 'Німецька',
-            en: 'German'
-        },
-        {
-            id: 'pl',
-            uk: 'Польська',
-            en: 'Polish'
-        },
-        {
-            id: 'fr',
-            uk: 'Французька',
-            en: 'French'
-        },
-        {
-            id: 'es',
-            uk: 'Іспанська',
-            en: 'Spanish'
-        }
+        { id: 'en', label: 'English' },
+        { id: 'de', label: 'German' },
+        { id: 'es', label: 'Spanish' },
+        { id: 'fr', label: 'French' },
+        { id: 'pl', label: 'Polish' },
+        { id: 'uk', label: 'Ukrainian' }
     ]
     readonly property var resultItem: ({
             kind: 'text',
@@ -69,7 +47,7 @@ Item {
         if (!merged.ok) {
             if (merged.reason === 'too-large') {
                 root.messageMuted = false;
-                root.message = root.services.text('Текст обмежено до 64 КіБ.', 'Text is limited to 64 KiB.');
+                root.message = root.services.text('Text is limited to 64 KiB.');
             }
             return false;
         }
@@ -85,16 +63,16 @@ Item {
         const reason = value && value.reason ? value.reason : 'io';
         const detail = value && typeof value.message === 'string' ? value.message : '';
         if (reason === 'safe-mode')
-            return services.text('У безпечному режимі переклад вимкнено: він надсилає текст у мережу.', 'Translation is off in safe mode: it sends the text over the network.');
+            return services.text('Translation is off in safe mode: it sends the text over the network.');
         if (reason === 'denied')
-            return services.text('Віддалений переклад вимкнено (лише локальні моделі).', 'Remote translation is turned off (local models only).');
+            return services.text('Remote translation is turned off (local models only).');
         if (reason === 'timeout')
-            return services.text('Переклад не завершився вчасно.', 'The translation did not finish in time.');
+            return services.text('The translation did not finish in time.');
         if (reason === 'busy')
-            return services.text('Служба перекладу зайнята. Спробуйте трохи згодом.', 'The translation service is busy. Try again shortly.');
+            return services.text('The translation service is busy. Try again shortly.');
         if (reason === 'unavailable' || reason === 'service-missing' || reason === 'service-stopped')
-            return services.text('Переклад недоступний', 'Translation is unavailable') + (detail ? ': ' + detail : '.');
-        return detail || services.text('Переклад не вдався.', 'Translation failed.');
+            return services.text('Translation is unavailable') + (detail ? ': ' + detail : '.');
+        return detail || services.text('Translation failed.');
     }
     // translate-shell through the file tool, when the capability route is translate-shell and the
     // worker that would run it is down. A bound translate model is never replaced by a network service.
@@ -108,11 +86,11 @@ Item {
     }
     function translate() {
         if (!source.text.trim()) {
-            showMessage(services.text('Спершу введіть текст.', 'Enter text first.'), false);
+            showMessage(services.text('Enter text first.'), false);
             return;
         }
         if (Tools.utf8Length(source.text) > 65536) {
-            showMessage(services.text('Текст обмежено до 64 КіБ.', 'Text is limited to 64 KiB.'), false);
+            showMessage(services.text('Text is limited to 64 KiB.'), false);
             return;
         }
         message = '';
@@ -150,9 +128,9 @@ Item {
             const text = viaFileTools ? value.text : value.value && value.value.text;
             result = typeof text === 'string' ? text : '';
         } else if (value && value.reason === 'cancelled')
-            showMessage(services.text('Скасовано', 'Cancelled'), true);
+            showMessage(services.text('Cancelled'), true);
         else
-            showMessage(viaFileTools ? value && value.reason || services.text('Переклад не вдався.', 'Translation failed.') : failureText(value), false);
+            showMessage(viaFileTools ? value && value.reason || services.text('Translation failed.') : failureText(value), false);
     }
     Connections {
         target: root.capabilities
@@ -180,7 +158,7 @@ Item {
             width: parent.width
             height: 112
             wrapMode: TextEdit.Wrap
-            placeholderText: root.services.text('Текст для перекладу', 'Text to translate')
+            placeholderText: root.services.text('Text to translate')
             text: root.services.toolWorkspace.draftFor('pentad.translate')
             color: Theme.tokens.text
             placeholderTextColor: Theme.tokens.textMuted
@@ -200,7 +178,7 @@ Item {
                 delegate: PentadButton {
                     required property var modelData
                     objectName: 'translate-tool-target-' + modelData.id
-                    text: root.services.text(modelData.uk, modelData.en)
+                    text: root.services.text(modelData.label)
                     controlHeight: Metrics.controlSmall
                     checkable: true
                     checked: root.target === modelData.id
@@ -212,11 +190,11 @@ Item {
             spacing: Metrics.space2
             PentadButton {
                 objectName: 'translate-tool-run'
-                text: root.jobId ? root.services.text('Скасувати', 'Cancel') : root.services.text('Перекласти', 'Translate')
+                text: root.jobId ? root.services.text('Cancel') : root.services.text('Translate')
                 onClicked: root.jobId ? root.cancel() : root.translate()
             }
             PentadButton {
-                text: root.services.text('Копіювати', 'Copy')
+                text: root.services.text('Copy')
                 visible: !!root.result
                 onClicked: {
                     output.selectAll();
@@ -225,7 +203,7 @@ Item {
                 }
             }
             PentadButton {
-                text: root.services.text('Передати в інший інструмент', 'Use in another tool')
+                text: root.services.text('Use in another tool')
                 visible: !!root.result && root.resultTargets.length > 0
                 onClicked: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '')
             }

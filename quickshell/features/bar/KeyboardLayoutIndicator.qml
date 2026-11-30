@@ -51,7 +51,7 @@ Item {
         }
     }
 
-    function text(uk, en) { return typeof services.text === "function" ? services.text(uk, en) : en; }
+    function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
     function activate() { step(1); }
     function select(index) {
         if (!switchable || index < 0 || index >= value.keyboardLayoutCount) return;
@@ -114,7 +114,7 @@ Item {
         sizeMode: "status"
         animateContent: false
         text: root.layoutName
-        detail: root.switchable ? root.text("Розкладка клавіатури", "Keyboard layout") : ""
+        detail: root.switchable ? root.text("Keyboard layout") : ""
     }
     AttachedPopover {
         id: layoutMenu
@@ -138,7 +138,7 @@ Item {
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     color: Theme.tokens.textMuted
-                    text: root.text("Розкладка клавіатури", "Keyboard layout")
+                    text: root.text("Keyboard layout")
                 }
                 Repeater {
                     model: root.layouts

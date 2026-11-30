@@ -4,7 +4,7 @@ import qs.components
 import qs.theme
 import "../../logic/models-settings.mjs" as Rules
 
-// The poster strip at the top of the Models page: where the models run ("Усе локально." or the
+// The poster strip at the top of the Models page: where the models run ("All local." or the
 // cloud providers in use), and live numbers while the page is open: memory held by loaded models,
 // the last warm-up time, the OCR cache. A capsule meter splits the VRAM into the loaded models,
 // the rest of the used memory and what is free. A broken models.json, safe mode and preview are
@@ -14,7 +14,7 @@ Item {
     required property var services
     readonly property var ms: services ? services.modelSettings : null
     readonly property var document: ms ? ms.document : null
-    readonly property bool uk: services.text("uk", "en") === "uk"
+    readonly property var tr: services.i18n
     readonly property var summary: Rules.heroSummary(document)
     readonly property var meter: ms ? Rules.vramMeter(ms.vram, ms.loaded) : ({ available: false })
     readonly property var writable: ms ? ms.writableState : ({ ok: false, reason: "service-missing" })
@@ -44,12 +44,11 @@ Item {
     objectName: "settings-models-hero"
     implicitHeight: card.height
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function roleName(role) {
-        const names = { chat: ["Чат", "Chat"], fast: ["Швидка", "Fast"], vision: ["Зір", "Vision"], embed: ["Ембединги", "Embeddings"],
-            translate: ["Переклад", "Translation"] };
-        const pair = names[role] || [role, role];
-        return t(pair[0], pair[1]);
+        const names = { chat: "Chat", fast: "Fast", vision: "Vision", embed: "Embeddings",
+            translate: "Translation" };
+        return names[role] ? t(names[role]) : role;
     }
 
     property var held: null
@@ -67,28 +66,27 @@ Item {
     Component.onDestruction: if (held) held.release()
 
     readonly property var headline: {
-        if (broken) return [t("Файл моделей", "The models file"), t("містить помилку.", "has an error.")];
-        if (summary.state === "empty") return [t("Моделей", "No models"), t("ще немає.", "yet.")];
-        if (summary.state === "unbound") return [t("Ролі ще", "No roles"), t("не вибрано.", "chosen yet.")];
-        if (summary.state === "mixed") return [t("Є", "Cloud"), t("хмарні провайдери.", "providers in use.")];
-        return [t("Усе", "All"), t("локально.", "local.")];
+        if (broken) return [t("The models file"), t("has an error.")];
+        if (summary.state === "empty") return [t("No models"), t("yet.")];
+        if (summary.state === "unbound") return [t("No roles"), t("chosen yet.")];
+        if (summary.state === "mixed") return [t("Cloud", { context: "models summary" }), t("providers in use.")];
+        return [t("All"), t("local.")];
     }
     readonly property string subline: {
         if (broken) return writable.reason === "document-unreadable"
-            ? t("Перевірте models.json: його не вдалося прочитати. Доти тут нічого не змінюється.", "Check models.json: it could not be read. Until then nothing here changes.")
-            : t("Виправте models.json. Доти тут нічого не змінюється.", "Fix models.json. Until then nothing here changes.");
+            ? t("Check models.json: it could not be read. Until then nothing here changes.")
+            : t("Fix models.json. Until then nothing here changes.");
         const parts = [];
         if (summary.state === "mixed") parts.push(summary.cloud.join(", "));
         else if (summary.local.length) parts.push(summary.local.join(", "));
-        else if (summary.state !== "empty") parts.push(t("Провайдерів: ", "Providers: ") + (document && document.providers ? document.providers.length : 0));
-        if (modelCount > 0) parts.push(uk ? modelCount + " " + Rules.pluralUk(modelCount, "модель", "моделі", "моделей")
-            : modelCount + (modelCount === 1 ? " model" : " models"));
-        if (summary.state === "local") parts.push(t("жоден віджет не відправляє дані в хмару", "no widget sends data to the cloud"));
-        if (summary.state === "empty") parts.push(t("додайте провайдера нижче", "add a provider below"));
+        else if (summary.state !== "empty") parts.push(t("Providers: ") + (document && document.providers ? document.providers.length : 0));
+        if (modelCount > 0) parts.push(services.plural(modelCount, "{count} model", "{count} models"));
+        if (summary.state === "local") parts.push(t("no widget sends data to the cloud"));
+        if (summary.state === "empty") parts.push(t("add a provider below"));
         return parts.join(" · ");
     }
-    readonly property string modeNote: !ms ? "" : ms.blocked === "preview" ? t("Попередній перегляд: нічого не запускається.", "Preview: nothing runs.")
-        : ms.blocked === "safe-mode" ? t("Безпечний режим: мережа й сховище ключів вимкнені.", "Safe mode: network and the keyring are off.") : ""
+    readonly property string modeNote: !ms ? "" : ms.blocked === "preview" ? t("Preview: nothing runs.")
+        : ms.blocked === "safe-mode" ? t("Safe mode: network and the keyring are off.") : ""
 
     SettingsTintCard {
         id: card
@@ -179,15 +177,15 @@ Item {
                                 for (const model of loaded[key].models || []) sum += model.sizeBytes || 0;
                             return sum;
                         })();
-                        const memory = Rules.formatBytes(loadedBytes, root.uk);
+                        const memory = Rules.formatBytes(loadedBytes, root.tr);
                         list.push({ id: "memory", value: memory.value + " " + memory.unit,
-                            label: root.meter.available ? root.t("у відеопам’яті", "in VRAM") : root.t("у пам’яті", "in memory") });
+                            label: root.meter.available ? root.t("in VRAM") : root.t("in memory") });
                         if (root.lastWarm)
-                            list.push({ id: "warm", value: Rules.secondsText(root.lastWarm.ms, root.uk),
-                                label: root.t("прогрів: ", "warm-up: ") + root.roleName(root.lastWarm.role).toLowerCase() });
+                            list.push({ id: "warm", value: Rules.secondsText(root.lastWarm.ms, root.tr),
+                                label: root.t("warm-up: ") + root.roleName(root.lastWarm.role).toLowerCase() });
                         const cache = root.ms && root.ms.stats && root.ms.stats.cache ? root.ms.stats.cache : null;
-                        list.push({ id: "cache", value: cache ? Rules.binaryText(cache.bytes, root.uk) : "—",
-                            label: root.t("кеш OCR", "OCR cache") });
+                        list.push({ id: "cache", value: cache ? Rules.binaryText(cache.bytes, root.tr) : "—",
+                            label: root.t("OCR cache") });
                         return list;
                     }
                     Repeater {
@@ -227,7 +225,7 @@ Item {
                     visible: root.meter.available
                     meter: root.meter
                     hue: Rules.hue(Theme.config.appearance, "local")
-                    uk: root.uk
+                    tr: root.tr
                     services: root.services
                     legend: true
                 }

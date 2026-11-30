@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { busy, cancelled, cleanPamText, completed, initialAuth, message, noticeText, powerAllowed,
-  powerCapabilityCommand, powerCommand, startFailed, submit, timedOut, ukrainian } from '../../quickshell/logic/lock-screen.mjs';
+  powerCapabilityCommand, powerCommand, startFailed, submit, timedOut } from '../../quickshell/logic/lock-screen.mjs';
 
 const secretPrompt = { text: 'Password: ', isError: false, responseRequired: true, responseVisible: false };
 
@@ -83,11 +83,11 @@ test('a refused start and a stalled check release the field with their own notic
   assert.equal(stalled.notice, 'timeout');
 });
 
-test('notices exist in both languages', () => {
-  for (const code of ['wrong', 'unavailable', 'tooMany', 'timeout']) {
-    const { uk, en } = noticeText(code);
-    assert.ok(uk && en && uk !== en && /[а-яіїєґ]/i.test(uk), code);
-  }
+test('every notice has English text for the catalog lookup', () => {
+  const texts = ['wrong', 'unavailable', 'tooMany', 'timeout'].map(noticeText);
+  for (const text of texts) assert.ok(typeof text === 'string' && text.length > 0);
+  assert.equal(new Set(texts).size, texts.length);
+  assert.equal(noticeText('other'), '');
 });
 
 test('PAM text is one plain line of bounded length', () => {
@@ -105,11 +105,4 @@ test('power actions never ask polkit and need an unconditional yes', () => {
   assert.equal(powerAllowed('s "yes"\n'), true);
   assert.equal(powerAllowed('s "challenge"'), false);
   assert.equal(powerAllowed(''), false);
-});
-
-test('the language rule matches the main shell', () => {
-  assert.equal(ukrainian('uk', 'en_US'), true);
-  assert.equal(ukrainian('en', 'uk_UA'), false);
-  assert.equal(ukrainian('auto', 'uk_UA'), true);
-  assert.equal(ukrainian('auto', 'de_DE'), false);
 });

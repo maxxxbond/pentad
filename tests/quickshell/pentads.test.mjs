@@ -144,7 +144,7 @@ const manifestWithFields = {
   ...base, allowedSlots: ['system', 'sidebar-left', 'center'], pentads: ['left-menu', 'center', 'right'],
   defaults: { greeting: 'hi', big: true, mode: 'a', n: 3, tint: '#112233' },
   settingsFields: [
-    { key: 'greeting', kind: 'text', label: 'Greeting', labelUk: 'Привітання' },
+    { key: 'greeting', kind: 'text', label: 'Greeting' },
     { key: 'big', kind: 'boolean', label: 'Big' },
     { key: 'mode', kind: 'select', label: 'Mode', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], showWhen: { key: 'big', equals: true } },
     { key: 'n', kind: 'integer', label: 'Count', min: 1, max: 9 },
@@ -160,7 +160,7 @@ test('widget settings page: General and Placement tabs, Frame group and per-sect
   assert.equal(byId.frame.tab, 'general');
   assert.deepEqual(byId.frame.items.map(i => i.key), ['_framePreview', '_margin', '_padding', '_bg']);
   const items = Object.fromEntries(page.sections.flatMap(s => s.items).map(i => [i.key, i]));
-  assert.equal(items.greeting.labelUk, 'Привітання'); assert.equal(items.greeting.labelEn, 'Greeting');
+  assert.equal(items.greeting.label, 'Greeting');
   assert.equal(items.greeting.path, 'widgets.2.settings.greeting'); assert.equal(items.greeting.document, 'layout');
   assert.equal(items.big.control, 'toggle'); assert.equal(items.mode.control, 'segmented');
   assert.deepEqual(items.mode.visibleWhen, { key: 'big', equals: true });
@@ -204,13 +204,13 @@ test('widget editor and runtime agree on manifest defaults, including falsy valu
   assert.equal(validateSettings(manifest, { greeting: 'saved' }).settings.greeting, 'saved');
 });
 
-test('widget settings page: copy is Uk/En paired, keys unique, only new controls are unknown to the schema', () => {
+test('widget settings page: every item and option has an English label, keys unique, only new controls are unknown to the schema', () => {
   const page = widgetSettingsPage(manifestWithFields, { settings: { _zones: ['left-menu', 'center', 'right'] } });
   const keys = page.sections.flatMap(s => s.items.map(i => i.key));
   assert.equal(new Set(keys).size, keys.length);
   for (const item of page.sections.flatMap(s => s.items)) {
-    assert.ok(item.labelUk && item.labelEn, item.key);
-    for (const option of item.options ?? []) assert.ok(option.labelUk && option.labelEn, `${item.key}.${option.value}`);
+    assert.ok(typeof item.label === 'string' && item.label, item.key);
+    for (const option of item.options ?? []) assert.ok(typeof option.label === 'string' && option.label, `${item.key}.${option.value}`);
   }
   const result = validateCatalog([page]);
   assert.deepEqual(result.errors ?? [], []);

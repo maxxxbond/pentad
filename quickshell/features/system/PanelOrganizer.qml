@@ -18,10 +18,10 @@ Item {
         NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic }
     }
     function errorText() {
-        if (organizer.error === "organizer-conflict") return services.text("Документ задач змінився. Повторне збереження перезапише його локальним станом.", "Organizer changed elsewhere. Retry writes your local version.");
-        if (organizer.error === "organizer-save-failed") return services.text("Не вдалося зберегти. Ваші зміни залишилися тут.", "Save failed. Your changes are still here.");
-        if (organizer.error === "organizer-invalid" || organizer.error === "organizer-read-failed") return services.text("Файл органайзера не прочитано. Його вміст не перезаписано.", "Organizer file is invalid or unreadable. Its contents were preserved.");
-        if (organizer.error === "organizer-loading") return services.text("Органайзер завантажується.", "Organizer is still loading.");
+        if (organizer.error === "organizer-conflict") return services.text("Organizer changed elsewhere. Retry writes your local version.");
+        if (organizer.error === "organizer-save-failed") return services.text("Save failed. Your changes are still here.");
+        if (organizer.error === "organizer-invalid" || organizer.error === "organizer-read-failed") return services.text("Organizer file is invalid or unreadable. Its contents were preserved.");
+        if (organizer.error === "organizer-loading") return services.text("Organizer is still loading.");
         return "";
     }
     onCollapsedChanged: if (collapsed) Qt.callLater(function() { collapseButton.forceActiveFocus(); });
@@ -53,10 +53,10 @@ Item {
                     tabList: true
                     activateOnPress: true
                     segmentObjectName: "organizer-tab-"
-                    accessibleName: root.services.text("Органайзер", "Organizer")
+                    accessibleName: root.services.text("Organizer")
                     options: [
-                        { value: "calendar", label: root.services.text("Календар", "Calendar") },
-                        { value: "tasks", label: root.services.text("Завдання", "Tasks") }
+                        { value: "calendar", label: root.services.text("Calendar") },
+                        { value: "tasks", label: root.services.text("Tasks") }
                     ]
                     value: root.activeTab
                     onActivated: function(tab) { root.organizer.setTab(String(tab)); }
@@ -66,7 +66,7 @@ Item {
                 visible: root.collapsed
                 width: Math.max(0, parent.width - collapseButton.width - 6)
                 text: root.services.clock.date.toLocaleDateString(root.services.clock.locale, "ddd d MMMM")
-                    + "  ·  " + root.services.text("Завдання: ", "Tasks: ") + root.organizer.incompleteCount
+                    + "  ·  " + root.services.text("Tasks: ") + root.organizer.incompleteCount
                 role: "caption"
                 elide: Text.ElideRight
                 anchors.verticalCenter: parent.verticalCenter
@@ -77,7 +77,7 @@ Item {
                 controlHeight: 34
                 objectName: "organizer-collapse"
                 chevron: root.collapsed ? "up" : "down"
-                accessibleName: root.collapsed ? root.services.text("Розгорнути органайзер", "Expand organizer") : root.services.text("Згорнути органайзер", "Collapse organizer")
+                accessibleName: root.collapsed ? root.services.text("Expand organizer") : root.services.text("Collapse organizer")
                 onPressed: root.organizer.setCollapsed(!root.collapsed)
             }
         }
@@ -98,7 +98,7 @@ Item {
                 id: retryButton
                 controlHeight: 28
                 text: root.organizer.error === "organizer-invalid" || root.organizer.error === "organizer-read-failed"
-                    ? root.services.text("Відновити", "Recover") : root.services.text("Повторити", "Retry")
+                    ? root.services.text("Recover") : root.services.text("Retry")
                 visible: ["organizer-conflict", "organizer-save-failed", "organizer-invalid", "organizer-read-failed"].includes(root.organizer.error)
                 onPressed: {
                     if (root.organizer.error === "organizer-invalid" || root.organizer.error === "organizer-read-failed") root.organizer.recoverInvalidStorage();
@@ -132,7 +132,7 @@ Item {
             PentadText {
                 anchors.centerIn: parent
                 visible: !root.organizer.initialized
-                text: root.services.text("Завантаження органайзера…", "Loading organizer…")
+                text: root.services.text("Loading organizer…")
                 role: "caption"
                 color: Theme.tokens.textMuted
             }

@@ -18,7 +18,7 @@ FloatingWindow {
     signal detachRequested
 
     visible: true
-    title: services.text('Сховок', 'Stash')
+    title: services.text('Stash')
     implicitWidth: 520
     implicitHeight: 640
     minimumSize: Qt.size(400, 360)

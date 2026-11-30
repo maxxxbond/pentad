@@ -24,7 +24,7 @@ Item {
     readonly property real gutter: 24
     readonly property real barHeight: 64
 
-    function tr(uk, en) { return services.text(uk, en); }
+    function tr(source, args) { return services.text(source, args); }
     function edit(key, value) {
         draft = Object.assign({}, draft, { [key]: value });
         message = '';
@@ -41,7 +41,7 @@ Item {
             return value;
         } catch (error) {
             failed = true;
-            message = tr('Перевір комбінації та значення: ', 'Check shortcuts and values: ') + error.message;
+            message = tr('Check shortcuts and values: ') + error.message;
             return null;
         }
     }
@@ -55,26 +55,26 @@ Item {
         if (services.screenshot.exportBindings(Settings.hyprlandScreenshotBindings(value))) exporting = true;
         else {
             failed = true;
-            message = tr('Експорт недоступний.', 'Export is unavailable.');
+            message = tr('Export is unavailable.');
         }
     }
     function restoreDefaults() {
         draft = JSON.parse(JSON.stringify(Settings.screenshotDefaults));
         failed = false;
-        message = tr('Типові значення повернуто. Збережіть, щоб застосувати.', 'Defaults restored. Save to apply.');
+        message = tr('Defaults restored. Save to apply.');
     }
 
     readonly property var localLabels: ({
-        select: tr('Вибір', 'Select'), brush: tr('Пензель', 'Brush'), line: tr('Лінія', 'Line'), arrow: tr('Стрілка', 'Arrow'),
-        rectangle: tr('Прямокутник', 'Rectangle'), ellipse: tr('Еліпс', 'Ellipse'), text: tr('Текст', 'Text'),
-        highlight: tr('Маркер', 'Highlight'), redact: tr('Приховати', 'Redact'), crop: tr('Обрізати', 'Crop'),
-        undo: tr('Скасувати дію', 'Undo'), redo: tr('Повторити дію', 'Redo'), copy: tr('Копіювати', 'Copy'),
-        save: tr('Зберегти', 'Save'), accept: tr('Копіювати й закрити', 'Copy and close'), cancel: tr('Закрити', 'Close'),
-        delete: tr('Видалити', 'Delete')
+        select: tr('Select'), brush: tr('Brush'), line: tr('Line'), arrow: tr('Arrow'),
+        rectangle: tr('Rectangle'), ellipse: tr('Ellipse'), text: tr('Text'),
+        highlight: tr('Highlight'), redact: tr('Redact'), crop: tr('Crop'),
+        undo: tr('Undo'), redo: tr('Redo'), copy: tr('Copy'),
+        save: tr('Save'), accept: tr('Copy and close'), cancel: tr('Close'),
+        delete: tr('Delete')
     })
     readonly property var globalLabels: ({
-        edit: tr('Область із редагуванням', 'Region and editor'), copy: tr('Швидка область', 'Quick region'),
-        window: tr('Активне вікно', 'Active window'), monitor: tr('Поточний монітор', 'Current monitor')
+        edit: tr('Region and editor'), copy: tr('Quick region'),
+        window: tr('Active window'), monitor: tr('Current monitor')
     })
     readonly property var globalKeys: Object.keys(Settings.screenshotDefaults.globalKeys)
     readonly property var localKeys: Object.keys(Settings.screenshotDefaults.localKeys)
@@ -85,7 +85,7 @@ Item {
             if (id !== root.pendingId) return;
             root.pendingId = '';
             root.failed = !result.ok;
-            root.message = result.ok ? root.tr('Налаштування збережено.', 'Settings saved.') : result.message || result.reason;
+            root.message = result.ok ? root.tr('Settings saved.') : result.message || result.reason;
             if (result.ok) root.draft = JSON.parse(JSON.stringify(root.stored));
         }
     }
@@ -94,8 +94,8 @@ Item {
         function onBindingsExported(result) {
             root.exporting = false;
             root.failed = !result.ok;
-            root.message = result.ok ? root.tr('Фрагмент збережено: ', 'Fragment saved: ') + result.path
-                : result.error || root.tr('Не вдалося експортувати.', 'Could not export.');
+            root.message = result.ok ? root.tr('Fragment saved: ') + result.path
+                : result.error || root.tr('Could not export.');
         }
     }
 
@@ -120,7 +120,7 @@ Item {
             anchors.right: closeButton.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: root.tr('Знімки екрана', 'Screenshots')
+            text: root.tr('Screenshots')
             textFormat: Text.PlainText
             role: "title"
             font.weight: Font.DemiBold
@@ -138,7 +138,7 @@ Item {
             iconSize: Metrics.panelIcon
             controlHeight: Metrics.controlSmall
             implicitWidth: Metrics.controlSmall
-            accessibleName: root.tr('Закрити', 'Close')
+            accessibleName: root.tr('Close')
             background: Rectangle {
                 radius: height / 2
                 color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
@@ -167,12 +167,12 @@ Item {
 
             SettingsSection {
                 width: body.width
-                title: root.tr('Збереження', 'Saving')
+                title: root.tr('Saving')
                 SettingsRow {
                     width: parent.width
-                    label: root.tr('Папка', 'Folder')
-                    helpText: root.tr('Абсолютний шлях. Порожнє поле означає Зображення/Pentad.', 'An absolute path. Empty means Pictures/Pentad.')
-                    infoAccessibleName: root.tr('Про папку', 'About the folder')
+                    label: root.tr('Folder')
+                    helpText: root.tr('An absolute path. Empty means Pictures/Pentad.')
+                    infoAccessibleName: root.tr('About the folder')
                     PentadTextField {
                         id: directoryField
                         objectName: "screenshot-directory"
@@ -182,20 +182,20 @@ Item {
                         capsule: Metrics.settingsFieldCapsule
                         fill: Theme.tokens.surfaceOverlay
                         text: root.draft.directory
-                        accessibleName: root.tr('Папка скріншотів', 'Screenshot folder')
-                        placeholderText: root.tr('Зображення/Pentad', 'Pictures/Pentad')
+                        accessibleName: root.tr('Screenshot folder')
+                        placeholderText: root.tr('Pictures/Pentad')
                         onTextEdited: root.edit('directory', text)
                     }
                 }
                 SettingsRow {
                     width: parent.width
-                    label: root.tr('Також зберігати файл після копіювання', 'Also save a file when copying')
+                    label: root.tr('Also save a file when copying')
                     PentadToggle {
                         objectName: "screenshot-autosave"
                         anchors.right: parent ? parent.right : undefined
                         implicitHeight: Metrics.controlSmall
                         checked: root.draft.autoSave
-                        accessibleName: root.tr('Також зберігати файл після копіювання', 'Also save a file when copying')
+                        accessibleName: root.tr('Also save a file when copying')
                         onToggled: root.edit('autoSave', checked)
                     }
                 }
@@ -204,10 +204,9 @@ Item {
             SettingsSection {
                 id: globalSection
                 width: body.width
-                title: root.tr('Глобальні комбінації', 'Global shortcuts')
-                helpText: root.tr('Після зміни збережи налаштування й експортуй фрагмент. Підключи його до конфігурації Hyprland. Задані комбінації замінять попередні прив’язки.',
-                    'After changing keys, save settings and export the fragment. Source it in your Hyprland configuration. The configured combinations replace their previous bindings.')
-                infoAccessibleName: root.tr('Про глобальні комбінації', 'About global shortcuts')
+                title: root.tr('Global shortcuts')
+                helpText: root.tr('After changing keys, save settings and export the fragment. Source it in your Hyprland configuration. The configured combinations replace their previous bindings.')
+                infoAccessibleName: root.tr('About global shortcuts')
                 Repeater {
                     model: root.globalKeys
                     delegate: SettingsRow {
@@ -220,13 +219,13 @@ Item {
                             width: parent.width
                             value: root.draft.globalKeys[globalRow.modelData] || ''
                             accessibleName: globalRow.label
-                            recordLabel: root.tr('Записати', 'Record')
-                            cancelLabel: root.tr('Скасувати', 'Cancel')
-                            clearLabel: root.tr('Очистити', 'Clear')
-                            pressText: root.tr('Натисніть клавіші', 'Press keys')
-                            disabledText: root.tr('Вимкнено', 'Off')
-                            modifierText: root.tr('Додайте модифікатор: Super або Alt.', 'Add a modifier, like Super or Alt.')
-                            invalidText: root.tr('Цю клавішу не можна призначити.', 'That key cannot be bound.')
+                            recordLabel: root.tr('Record')
+                            cancelLabel: root.tr('Cancel')
+                            clearLabel: root.tr('Clear')
+                            pressText: root.tr('Press keys')
+                            disabledText: root.tr('Off')
+                            modifierText: root.tr('Add a modifier, like Super or Alt.')
+                            invalidText: root.tr('That key cannot be bound.')
                             clearable: true
                             onCommitted: function(shortcut) { root.shortcut('globalKeys', globalRow.modelData, shortcut); }
                         }
@@ -237,10 +236,9 @@ Item {
             SettingsSection {
                 id: editorSection
                 width: body.width
-                title: root.tr('Клавіші в редакторі', 'Editor shortcuts')
-                helpText: root.tr('Діють лише поки відкритий редактор, тому тут достатньо однієї клавіші. Натисніть клавішу, щоб перепризначити.',
-                    'Active only while the editor is open, so a single key is enough. Click a key to rebind it.')
-                infoAccessibleName: root.tr('Про клавіші редактора', 'About editor shortcuts')
+                title: root.tr('Editor shortcuts')
+                helpText: root.tr('Active only while the editor is open, so a single key is enough. Click a key to rebind it.')
+                infoAccessibleName: root.tr('About editor shortcuts')
                 // Editor keys on the section card as a grid, two per line where there is room;
                 // cells are told apart by thin separator lines. The grid keeps the rows' two lines:
                 // the first label starts and the last key ends Metrics.settingsRowInset from the card.
@@ -306,12 +304,12 @@ Item {
                                 width: Math.min(150, cell.width * 0.5)
                                 value: root.draft.localKeys[cell.modelData] || ''
                                 accessibleName: root.localLabels[cell.modelData]
-                                recordLabel: root.tr('Записати', 'Record')
-                                cancelLabel: root.tr('Скасувати', 'Cancel')
-                                clearLabel: root.tr('Очистити', 'Clear')
-                                pressText: root.tr('Клавіша…', 'Key…')
-                                disabledText: root.tr('Вимкнено', 'Off')
-                                invalidText: root.tr('Цю клавішу не можна призначити.', 'That key cannot be bound.')
+                                recordLabel: root.tr('Record')
+                                cancelLabel: root.tr('Cancel')
+                                clearLabel: root.tr('Clear')
+                                pressText: root.tr('Key…')
+                                disabledText: root.tr('Off')
+                                invalidText: root.tr('That key cannot be bound.')
                                 compact: true
                                 clearable: true
                                 requireModifier: false
@@ -325,12 +323,11 @@ Item {
             SettingsSection {
                 id: fragmentSection
                 width: body.width
-                title: root.tr('Фрагмент Hyprland', 'Hyprland fragment')
+                title: root.tr('Hyprland fragment')
                 collapsible: true
                 collapsed: true
-                helpText: root.tr('Згенеровано з глобальних комбінацій. Експорт записує його у файл; підключи цей файл до своєї конфігурації Hyprland.',
-                    'Generated from the global shortcuts. Export writes it to a file; source that file from your Hyprland configuration.')
-                infoAccessibleName: root.tr('Про фрагмент', 'About the fragment')
+                helpText: root.tr('Generated from the global shortcuts. Export writes it to a file; source that file from your Hyprland configuration.')
+                infoAccessibleName: root.tr('About the fragment')
                 TextArea {
                     objectName: "screenshot-fragment"
                     width: parent.width
@@ -345,7 +342,7 @@ Item {
                         try {
                             return Settings.hyprlandScreenshotBindings(root.draft);
                         } catch (_error) {
-                            return root.tr('Спочатку виправ комбінації.', 'Fix shortcut values first.');
+                            return root.tr('Fix shortcut values first.');
                         }
                     }
                     background: Item {}
@@ -399,8 +396,8 @@ Item {
             PentadButton {
                 id: resetButton
                 objectName: "screenshot-settings-reset"
-                text: root.tr('Типові', 'Defaults')
-                accessibleName: root.tr('Повернути типові значення', 'Restore defaults')
+                text: root.tr('Defaults')
+                accessibleName: root.tr('Restore defaults')
                 controlHeight: Metrics.controlMedium
                 background: Rectangle {
                     radius: height / 2
@@ -412,7 +409,7 @@ Item {
             }
             PentadButton {
                 objectName: "screenshot-settings-export"
-                text: root.tr('Експортувати прив’язки', 'Export bindings')
+                text: root.tr('Export bindings')
                 accessibleName: text
                 controlHeight: Metrics.controlMedium
                 pending: root.exporting
@@ -422,7 +419,7 @@ Item {
             PentadButton {
                 id: saveButton
                 objectName: "screenshot-settings-save"
-                text: root.tr('Зберегти', 'Save')
+                text: root.tr('Save')
                 accessibleName: text
                 controlHeight: Metrics.controlMedium
                 pending: root.pendingId !== ''

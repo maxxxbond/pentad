@@ -24,12 +24,12 @@ Row {
         : Qt.resolvedUrl("../../assets/icons/material/media/" + (muted ? "mic-off-symbolic.svg" : "mic-symbolic.svg"))
     readonly property string levelLabel: owner.layoutManaged && owner.error ? owner.error
         : isOutput
-            ? (muted ? owner.services.text("Без звуку", "Muted") : owner.services.text("Гучність", "Volume"))
-            : (muted ? owner.services.text("Мікрофон вимкнено", "Microphone muted") : owner.services.text("Мікрофон", "Microphone"))
+            ? (muted ? owner.services.text("Muted") : owner.services.text("Volume"))
+            : (muted ? owner.services.text("Microphone muted") : owner.services.text("Microphone"))
     readonly property real levelValue: owner.volumeRequest(kind) ? owner.desiredVolume(kind) : (device ? device.volume : 0)
     readonly property string levelText: device ? `${Math.round(levelValue * 100)}%` : "—"
-    readonly property string levelName: isOutput ? owner.services.text("Гучність виводу", "Output volume")
-        : owner.services.text("Гучність мікрофона", "Microphone level")
+    readonly property string levelName: isOutput ? owner.services.text("Output volume")
+        : owner.services.text("Microphone level")
     readonly property bool levelEnabled: owner.services.audio.active && !owner.services.audio.safeMode && !!device
     // The device chevron sits in the capsule's own end slot, past a separator; the range stops before it.
     // Horizontal: a square as wide as the row is tall, mirroring the icon's, so the chevron's disc sits
@@ -121,10 +121,10 @@ Row {
             enabled: row.owner.services.audio.active && !row.owner.services.audio.safeMode && !!row.owner.deviceFor(row.kind)
                 && !(row.isOutput ? row.owner.outputMuteRequest : row.owner.inputMuteRequest)
             Accessible.name: row.isOutput
-                ? (row.muted ? row.owner.services.text("Увімкнути звук", "Unmute output")
-                    : row.owner.services.text("Вимкнути звук", "Mute output"))
-                : (row.muted ? row.owner.services.text("Увімкнути мікрофон", "Unmute microphone")
-                    : row.owner.services.text("Вимкнути мікрофон", "Mute microphone"))
+                ? (row.muted ? row.owner.services.text("Unmute output")
+                    : row.owner.services.text("Mute output"))
+                : (row.muted ? row.owner.services.text("Unmute microphone")
+                    : row.owner.services.text("Mute microphone"))
             onPressed: row.owner.requestMute(row.kind)
             // A round halo around the icon says it is a button of its own, on the fill and the track alike.
             background: Item {
@@ -154,8 +154,8 @@ Row {
             chevron: "right"
             iconSize: Metrics.chevronIcon
             ink: row.endOnFill ? Theme.tokens.onAccent : Theme.tokens.text
-            accessibleName: row.isOutput ? row.owner.services.text("Обрати аудіовихід", "Choose audio output")
-                : row.owner.services.text("Вибір мікрофона", "Choose microphone")
+            accessibleName: row.isOutput ? row.owner.services.text("Choose audio output")
+                : row.owner.services.text("Choose microphone")
             requestedEnabled: row.owner.services.audio.active
             // The same round halo as the mute button: part of the capsule, not a tile of its own.
             background: Item {

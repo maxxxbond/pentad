@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../services" as Native
+import "../logic/i18n.mjs" as I18nLogic
 
 // The real Spotlight service with its Python helper, bundled emoji data and file search.
 ShellRoot {
@@ -33,10 +34,11 @@ ShellRoot {
         property QtObject config: QtObject {
             readonly property string helperPath: Quickshell.env('XDG_CONFIG_HOME') + '/quickshell-fixture/helpers/pentad-files.py'
             readonly property string stateRoot: Quickshell.env('XDG_STATE_HOME') + '/pentad'
-            property var documents: ({ interface: { language: 'uk' }, spotlight: { emoji: { languages: ['uk', 'en'] } }, layout: { barHeight: 40 } })
+            property var documents: ({ interface: { language: 'auto' }, spotlight: { emoji: { languages: ['en'] } }, layout: { barHeight: 40 } })
             signal documentChanged(string name)
         }
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     Native.Spotlight { id: spotlight; services: root.services }
     function finish() {
@@ -52,7 +54,7 @@ ShellRoot {
             if (root.phase === 0) {
                 spotlight.toggle();
                 root.check('opens', spotlight.visible);
-                spotlight.query = ':вогонь';
+                spotlight.query = ':fire';
                 root.phase = 1;
             } else if (root.phase === 1) {
                 if (!root.settled(!spotlight.searchPending && spotlight.results.length > 0)) return;

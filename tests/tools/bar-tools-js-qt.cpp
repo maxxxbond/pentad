@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
         check(Tools.pickerCommand('rgb')[3] === 'rgb', 'picker command');
         check(Tools.ocrScript('eng+ukr').indexOf('tesseract') > 0, 'ocr script');
         check(Tools.translateScript({ target: 'UK', languages: 'eng', provider: 'deepl' }).indexOf('DeepL-Auth-Key') > 0, 'deepl script');
-        check(Tools.durationLabel(1800, function(uk, en) { return en; }) === '30 min', 'duration label');
+        check(Tools.durationLabel(1800, function(source) { return source; }) === '30 min', 'duration label');
         check(Tools.expandHome('~/a', '/home/x') === '/home/x/a', 'home expansion');
         const layout = Config.parseDocument('layout', JSON.stringify(Config.defaults.layout));
         check(layout.ok && layout.value.barTools.show.ocr === true, 'layout document with bar tools');

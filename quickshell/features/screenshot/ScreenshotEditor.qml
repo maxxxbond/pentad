@@ -113,7 +113,7 @@ Item {
         statusMessage = '';
         copied = false;
         if (!screenshot.exportImage(Model.exportDocument(document), action, closeAfter))
-            localError = services.text('Не вдалося почати експорт. Спробуй ще раз.', 'Could not start export. Try again.');
+            localError = services.text('Could not start export. Try again.');
     }
     function retry() {
         if (lastAction)
@@ -151,7 +151,7 @@ Item {
         if (!textInput.visible)
             return true;
         if (textInput.text.length > 4096) {
-            localError = services.text('Текст може містити до 4096 символів.', 'Text can contain up to 4096 characters.');
+            localError = services.text('Text can contain up to 4096 characters.');
             return false;
         }
         const value = textInput.text.replace(/\s+$/, '');
@@ -276,7 +276,7 @@ Item {
         function onExported(closeAfter) {
             root.localError = '';
             const result = root.screenshot.lastExport || {};
-            root.statusMessage = result.saved ? root.services.text('Збережено: ', 'Saved: ') + result.path : '';
+            root.statusMessage = result.saved ? root.services.text('Saved: ') + result.path : '';
             root.copied = !!result.copied;
             if (root.copied)
                 copyFeedback.restart();
@@ -301,11 +301,11 @@ Item {
         windowRegions: root.capture.windowRegions
         contentRegions: root.capture.contentRegions || []
         kindLabels: ({
-            image: root.services.text('Зображення', 'Image'),
-            text: root.services.text('Текст', 'Text'),
-            panel: root.services.text('Панель', 'Panel'),
-            window: root.services.text('Вікно', 'Window'),
-            screen: root.services.text('Весь екран', 'Whole screen')
+            image: root.services.text('Image'),
+            text: root.services.text('Text'),
+            panel: root.services.text('Panel'),
+            window: root.services.text('Window'),
+            screen: root.services.text('Whole screen')
         })
         tool: root.tool
         color: root.color
@@ -339,7 +339,7 @@ Item {
         }
         onImageFailed: {
             const service = root.screenshot, output = root.outputId;
-            service.error = root.services.text('Не вдалося відкрити зображення скріншота.', 'Could not open the captured image.');
+            service.error = root.services.text('Could not open the captured image.');
             service.phase = 'error';
             Qt.callLater(function () {
                 service.imagePath = '';
@@ -369,8 +369,8 @@ Item {
             elide: Text.ElideRight
             readonly property string cancelKey: root.services.config.documents.screenshots?.localKeys?.cancel || ''
             text: (root.mode === 'pick' && root.screenshot.pickLabel ? root.screenshot.pickLabel + ' · ' : '')
-                + root.services.text('Перетягніть область або клацніть підсвічене · коліщатко — більше/менше', 'Drag an area or click what is highlighted · wheel for bigger/smaller')
-                + (cancelKey ? ' · ' + cancelKey + root.services.text(' — скасувати', ' to cancel') : '')
+                + root.services.text('Drag an area or click what is highlighted · wheel for bigger/smaller')
+                + (cancelKey ? ' · ' + cancelKey + root.services.text(' to cancel') : '')
         }
     }
     ScreenshotToolbar {
@@ -496,7 +496,7 @@ Item {
             }
             ScreenshotIconButton {
                 visible: !!root.lastAction
-                text: root.services.text('Повторити', 'Retry')
+                text: root.services.text('Retry')
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/redo-symbolic.svg')
                 onClicked: root.retry()
             }
@@ -524,14 +524,14 @@ Item {
                 spacing: 8
                 PentadText {
                     width: parent.width
-                    text: root.services.text('Відкинути зміни?', 'Discard changes?')
+                    text: root.services.text('Discard changes?')
                     role: 'section'
                 }
                 Flow {
                     width: parent.width
                     spacing: 8
                     ScreenshotIconButton {
-                        text: root.services.text('Продовжити', 'Keep editing')
+                        text: root.services.text('Keep editing')
                         iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/edit-symbolic.svg')
                         onClicked: {
                             root.confirmDiscard = false;
@@ -539,7 +539,7 @@ Item {
                         }
                     }
                     ScreenshotIconButton {
-                        text: root.services.text('Відкинути', 'Discard')
+                        text: root.services.text('Discard')
                         iconSource: Qt.resolvedUrl('../../assets/icons/material/media/close-symbolic.svg')
                         onClicked: {
                             root.rememberStyle();
@@ -570,7 +570,7 @@ Item {
         font.family: Theme.tokens.fontFamily
         font.pixelSize: Math.max(12, root.fontSize * canvas.imageScale)
         wrapMode: TextEdit.Wrap
-        placeholderText: root.services.text('Введіть текст', 'Enter text')
+        placeholderText: root.services.text('Enter text')
         padding: 8
         background: ContinuousSurface {
             fill: textInput.activeFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.12)) : Theme.tokens.surface

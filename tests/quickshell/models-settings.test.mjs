@@ -3,9 +3,10 @@ import test from 'node:test';
 import { parseModels } from '../../quickshell/logic/models.mjs';
 import {
   addProvider, binaryText, bytesText, currentChoice, draftErrors, draftFor, endpointCaption, formatBytes, grantRows, heroSummary, hue,
-  idleMinutes, installedModels, keyRef, minutesUntil, modelChips, pluralUk, presetFor, providerPresets, removeProvider, roleAccepts,
+  idleMinutes, installedModels, keyRef, minutesUntil, modelChips, presetFor, providerPresets, removeProvider, roleAccepts,
   roleChoices, roleHue, rolesUsing, secondsText, setGrant, setIdleMinutes, setRole, suggestProviderId, updateProvider, vramMeter,
 } from '../../quickshell/logic/models-settings.mjs';
+import { catalogTranslator } from './i18n-helpers.mjs';
 
 // The model shapes `llm.models` reports for a real local Ollama (2026-11-18).
 const ollamaModels = [
@@ -171,27 +172,27 @@ test('installed models and the VRAM meter from llm.loaded and system.vram', () =
   assert.deepEqual(vramMeter(null, null), { available: false });
 });
 
-test('numbers read naturally in both languages', () => {
-  assert.deepEqual(formatBytes(6600000000, true), { value: '6,6', unit: 'ГБ' });
-  assert.deepEqual(formatBytes(6600000000, false), { value: '6.6', unit: 'GB' });
-  assert.equal(bytesText(300000000, true), '300 МБ');
-  assert.equal(bytesText(17700000000, false), '18 GB');
-  assert.equal(bytesText(1000000000, false), '1 GB');
-  assert.equal(bytesText(999999999, false), '1 GB');
-  assert.equal(bytesText(12 * 1024 * 1024, true), '13 МБ');
-  assert.equal(bytesText(0, false), '0 B');
-  assert.equal(secondsText(4600, true), '4,6 с');
-  assert.equal(binaryText(64 * 1024 * 1024, true), '64 МіБ');
-  assert.equal(binaryText(1536 * 1024, false), '1.5 MiB');
-  assert.equal(binaryText(0, false), '0 B');
-  assert.equal(secondsText(320, false), '0.3 s');
+test('numbers read naturally, with the decimal mark and units of the catalog', () => {
+  assert.deepEqual(formatBytes(6600000000), { value: '6.6', unit: 'GB' });
+  assert.equal(bytesText(17700000000), '18 GB');
+  assert.equal(bytesText(1000000000), '1 GB');
+  assert.equal(bytesText(999999999), '1 GB');
+  assert.equal(bytesText(12 * 1024 * 1024), '13 MB');
+  assert.equal(bytesText(0), '0 B');
+  assert.equal(binaryText(1536 * 1024), '1.5 MiB');
+  assert.equal(binaryText(0), '0 B');
+  assert.equal(secondsText(320), '0.3 s');
+  assert.equal(secondsText(4600), '4.6 s');
+  const tr = catalogTranslator({ 'decimal mark|.': ',', GB: 'Gx', MiB: 'Mix', '{seconds} s': '{seconds} sx' });
+  assert.deepEqual(formatBytes(6600000000, tr), { value: '6,6', unit: 'Gx' });
+  assert.equal(binaryText(64 * 1024 * 1024, tr), '64 Mix');
+  assert.equal(secondsText(4600, tr), '4,6 sx');
+  assert.equal(bytesText(300000000, tr), '300 MB', 'a unit the catalog leaves out stays English');
   assert.equal(minutesUntil('2026-11-18T19:04:05Z', Date.parse('2026-11-18T19:00:30Z')), 4);
   assert.equal(minutesUntil('2026-11-18T19:04:05Z', Date.parse('2026-11-18T19:10:00Z')), -1);
   assert.equal(minutesUntil('2318-01-01T00:00:00Z', Date.parse('2026-11-18T19:10:00Z')), Infinity);
   assert.equal(minutesUntil('garbage', 0), -1);
   assert.equal(endpointCaption('https://openrouter.ai/api/v1'), 'openrouter.ai/api/v1');
-  assert.deepEqual([0, 1, 2, 4, 5, 11, 12, 21, 22, 25, 111].map(n => pluralUk(n, 'модель', 'моделі', 'моделей')),
-    ['моделей', 'модель', 'моделі', 'моделі', 'моделей', 'моделей', 'моделей', 'модель', 'моделі', 'моделей', 'моделей']);
   assert.equal(hue('light', 'cloud'), '#835500');
   assert.equal(hue('dark', 'nope'), '#8FD3AE');
 });

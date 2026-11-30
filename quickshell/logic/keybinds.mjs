@@ -1,6 +1,7 @@
 // Key bindings from `hyprctl binds -j`, grouped for the keybind cheatsheet. Qt-free.
 //
 // Written for the QML JavaScript engine too: no object spread, no structuredClone, no `??`.
+import { english } from './i18n.mjs';
 
 // `hyprctl binds -j` prints about 90 KB for 200 binds; anything past 1 MiB is not a bind list.
 export const MAX_INPUT_LENGTH = 1024 * 1024;
@@ -50,10 +51,10 @@ const KEY_CODES = { 9: 'Esc', 20: '-', 21: '=', 22: 'Backspace', 23: 'Tab', 34: 
 // Groups for binds whose description names none, picked by dispatcher.
 const BUILTIN_ORDER = ['workspaces', 'windows', 'launch', 'other'];
 const BUILTIN_LABELS = {
-    workspaces: ['Робочі простори', 'Workspaces'],
-    windows: ['Вікна', 'Windows'],
-    launch: ['Запуск', 'Launch'],
-    other: ['Інше', 'Other'],
+    workspaces: 'Workspaces',
+    windows: 'Windows',
+    launch: 'Launch',
+    other: 'Other',
 };
 const WINDOW_DISPATCHERS = ['movefocus', 'movewindow', 'killactive', 'forcekillactive', 'closewindow', 'fullscreen',
     'fullscreenstate', 'togglefloating', 'setfloating', 'settiled', 'pin', 'swapwindow', 'resizeactive', 'resizewindow',
@@ -129,8 +130,8 @@ export function dispatcherGroup(dispatcher) {
 }
 
 function builtinGroup(id) {
-    const pair = BUILTIN_LABELS[id];
-    return { id: id, kind: 'builtin', label: pair[1], name: '', search: (pair[0] + ' ' + pair[1]).toLowerCase(), binds: [] };
+    const label = BUILTIN_LABELS[id];
+    return { id: id, kind: 'builtin', label: label, name: '', search: label.toLowerCase(), binds: [] };
 }
 
 // Parses `hyprctl binds -j` output (the JSON text or the parsed array) into groups:
@@ -213,7 +214,7 @@ export function parseBinds(json) {
             group = submaps.find(function(item) { return item.id === id; });
             if (!group) {
                 group = { id: id, kind: 'submap', label: 'Submap: ' + submap, name: submap,
-                    search: ('submap режим клавіш ' + submap).toLowerCase(), binds: [] };
+                    search: ('submap ' + submap).toLowerCase(), binds: [] };
                 submaps.push(group);
             }
         } else if (split.group) {
@@ -262,7 +263,8 @@ function bindParts(bind) {
 }
 
 // Groups narrowed to the binds that match every word of `query` in their description, key
-// names, dispatcher or arguments, or in the group's name in either language. Empty groups drop out.
+// names, dispatcher or arguments, or in the group's name, in English or translated by the `text`
+// option (the interface's translation function). Empty groups drop out.
 // Options: `showAll` also lists hidden Lua binds; `mods` (modifier names) keeps the binds that use
 // every one of them; `key` keeps the binds whose key equals it, ignoring case; `duplicates` keeps
 // only the binds flagged as duplicates.
@@ -271,10 +273,12 @@ export function filterBinds(groups, query, options) {
     const wanted = options && Array.isArray(options.mods) ? options.mods : [];
     const key = options && typeof options.key === 'string' ? options.key.toLowerCase() : '';
     const duplicates = !!(options && options.duplicates);
+    const text = options && typeof options.text === 'function' ? options.text : null;
     const tokens = String(query || '').toLowerCase().split(/\s+/).filter(function(token) { return token !== ''; })
         .slice(0, MAX_TOKENS);
     const result = [];
     for (const group of Array.isArray(groups) ? groups : []) {
+        const groupSearch = text && group.kind !== 'described' ? group.search + ' ' + labelFor(group, text).toLowerCase() : group.search;
         const binds = group.binds.filter(function(bind) {
             if (!showAll && !(duplicates && bind.duplicate) && isHidden(bind)) return false;
             if (duplicates && bind.duplicate !== true) return false;
@@ -284,7 +288,7 @@ export function filterBinds(groups, query, options) {
                 if (key && parts.key.toLowerCase() !== key) return false;
             }
             return tokens.every(function(token) {
-                return bind.search.indexOf(token) >= 0 || group.search.indexOf(token) >= 0;
+                return bind.search.indexOf(token) >= 0 || groupSearch.indexOf(token) >= 0;
             });
         });
         if (binds.length) result.push(Object.assign({}, group, { binds: binds }));
@@ -373,25 +377,25 @@ export function keyShortcuts(groups, options) {
     return tiles.length >= 2 ? tiles : [];
 }
 
-// The heading of a group. `text(uk, en)` is the shell's translation function; the dispatcher
+// The heading of a group. `text(source, args)` is the shell's translation function; the dispatcher
 // groups and submaps are Pentad's words, a group named in descriptions is shown as written.
 export function labelFor(group, text) {
-    const tr = typeof text === 'function' ? text : function(uk, en) { return text === 'uk' ? uk : en; };
+    const tr = typeof text === 'function' ? text : english.text;
     if (!group) return '';
-    if (group.kind === 'builtin' && BUILTIN_LABELS[group.id]) return tr(BUILTIN_LABELS[group.id][0], BUILTIN_LABELS[group.id][1]);
-    if (group.kind === 'submap') return tr('Режим клавіш: ' + group.name, 'Submap: ' + group.name);
+    if (group.kind === 'builtin' && BUILTIN_LABELS[group.id]) return tr(BUILTIN_LABELS[group.id]);
+    if (group.kind === 'submap') return tr('Submap: {name}', { name: group.name });
     return group.label;
 }
 
 // Why the bind list could not be read, for the line under "Hyprland is not answering".
 export function reasonText(reason, text) {
-    const tr = typeof text === 'function' ? text : function(uk, en) { return text === 'uk' ? uk : en; };
-    if (reason === 'missing') return tr('Не знайдено hyprctl.', 'hyprctl was not found.');
-    if (reason === 'failed') return tr('hyprctl завершився з помилкою.', 'hyprctl exited with an error.');
-    if (reason === 'timeout') return tr('hyprctl не відповів за 5 секунд.', 'hyprctl did not answer within 5 seconds.');
-    if (reason === 'too-large') return tr('Відповідь більша за 1 МіБ.', 'The answer is larger than 1 MiB.');
+    const tr = typeof text === 'function' ? text : english.text;
+    if (reason === 'missing') return tr('hyprctl was not found.');
+    if (reason === 'failed') return tr('hyprctl exited with an error.');
+    if (reason === 'timeout') return tr('hyprctl did not answer within 5 seconds.');
+    if (reason === 'too-large') return tr('The answer is larger than 1 MiB.');
     if (reason === 'invalid-json' || reason === 'not-a-list')
-        return tr('Відповідь hyprctl не вдалося прочитати.', 'The answer from hyprctl could not be read.');
+        return tr('The answer from hyprctl could not be read.');
     return '';
 }
 

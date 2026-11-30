@@ -57,7 +57,7 @@ Item {
             PentadTextField {
                 id: draft
                 width: Math.max(0, parent.width - add.width - 8)
-                placeholderText: root.services.text("Додати завдання", "Add a task")
+                placeholderText: root.services.text("Add a task")
                 text: root.organizer.draftText
                 onTextEdited: root.organizer.setDraftText(text)
                 Keys.onReturnPressed: root.addTask()
@@ -70,7 +70,7 @@ Item {
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/add-symbolic.svg")
                 iconSize: Metrics.menuActionIcon
                 controlHeight: 44
-                accessibleName: root.services.text("Додати завдання", "Add task")
+                accessibleName: root.services.text("Add task")
                 requestedEnabled: root.organizer.initialized && root.organizer.draftText.trim().length > 0 && !root.pendingAddRequest
                 pending: !!root.pendingAddRequest
                 onPressed: root.addTask()
@@ -126,7 +126,7 @@ Item {
                                     Accessible.ignored: true
                                 }
                             }
-                            accessibleName: root.services.text(modelData.done ? "Позначити невиконаним" : "Позначити виконаним", modelData.done ? "Mark task incomplete" : "Mark task complete")
+                            accessibleName: root.services.text(modelData.done ? "Mark task incomplete" : "Mark task complete")
                             requestedEnabled: root.organizer.initialized
                             onPressed: root.organizer.setDone(modelData.id, !modelData.done)
                         }
@@ -159,7 +159,7 @@ Item {
                             width: 36; controlHeight: 32
                             objectName: "todo-edit"
                             iconSource: Qt.resolvedUrl("../../assets/icons/material/screenshot/" + (root.editingId === modelData.id ? "check" : "edit") + "-symbolic.svg")
-                            accessibleName: root.services.text("Редагувати завдання", "Edit task")
+                            accessibleName: root.services.text("Edit task")
                             pending: !!root.pendingEditRequest && root.editingId === modelData.id
                             onPressed: {
                                 if (root.editingId === modelData.id) root.commitEdit(modelData.id);
@@ -171,7 +171,7 @@ Item {
                             width: 36; controlHeight: 32
                             objectName: "todo-remove"
                             iconSource: Qt.resolvedUrl("../../assets/icons/material/close-symbolic.svg")
-                            accessibleName: root.services.text("Видалити завдання", "Delete task")
+                            accessibleName: root.services.text("Delete task")
                             requestedEnabled: root.organizer.initialized && !root.pendingEditRequest
                             onPressed: root.organizer.removeTask(modelData.id)
                         }
@@ -180,7 +180,7 @@ Item {
                 PentadText {
                     visible: root.organizer.orderedTasks.length === 0
                     width: taskColumn.width
-                    text: root.services.text("Завдань поки немає", "No tasks yet")
+                    text: root.services.text("No tasks yet")
                     role: "caption"
                     color: Theme.tokens.textMuted
                     horizontalAlignment: Text.AlignHCenter

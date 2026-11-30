@@ -7,6 +7,7 @@ import qs.services
 import qs.theme
 import "../logic/config.mjs" as ConfigLogic
 import "../logic/models.mjs" as Models
+import "../logic/i18n.mjs" as I18nLogic
 
 // The Models settings page against a fake worker that answers with the model shapes of a real
 // local Ollama (2026-11-18) and a fake config store: the empty page, adding providers (an
@@ -242,8 +243,9 @@ ShellRoot {
         property var modelSettings: modelState
         property bool safeMode: root.safe
         property bool preview: false
-        property bool ukrainian: true
-        function text(uk, en) { return ukrainian ? uk : en; }
+        property bool translated: false
+        function text(source, args) { return translated ? '[' + I18nLogic.format(source, args) + ']' : I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return translated ? '[' + I18nLogic.english.plural(count, one, other, args) + ']' : I18nLogic.english.plural(count, one, other, args); }
     }
     SettingsController {
         id: controller
@@ -318,10 +320,10 @@ ShellRoot {
                 // Empty: no provider, every role empty.
                 const hero = root.named("settings-models-hero");
                 root.check("page-opens-with-the-hero", controller.pageId === "models" && hero !== null);
-                root.check("empty-headline", root.named("settings-models-headline").text === "Моделей"
-                    && root.named("settings-models-headline-accent").text === "ще немає.", root.named("settings-models-headline").text);
-                root.check("empty-installed-note", root.named("settings-installed-models-note").text === "Локальний Ollama не підключено.");
-                root.check("empty-pickers-show-none", picker("chat") !== null && picker("chat").displayText === "Не вибрано");
+                root.check("empty-headline", root.named("settings-models-headline").text === "No models"
+                    && root.named("settings-models-headline-accent").text === "yet.", root.named("settings-models-headline").text);
+                root.check("empty-installed-note", root.named("settings-installed-models-note").text === "No local Ollama is connected.");
+                root.check("empty-pickers-show-none", picker("chat") !== null && picker("chat").displayText === "None");
                 root.check("acquired-while-shown", modelState.consumers > 0 && root.requests("system.vram").length > 0);
                 root.check("empty-has-no-provider-card", root.findBy(page, function(item) {
                     return String(item.objectName).indexOf("settings-provider-card-") === 0;
@@ -336,7 +338,7 @@ ShellRoot {
                 let sheetPopup = sheetLoader.item;
                 root.check("add-sheet-opens-with-the-preset", controller.flow === "model-provider" && sheetPopup !== null
                     && sheetPopup.draft.kind === "ollama" && sheetPopup.draft.baseUrl === "http://127.0.0.1:11434"
-                    && root.findNamed(sheetPopup, "settings-provider-sheet-title").text === "Новий провайдер");
+                    && root.findNamed(sheetPopup, "settings-provider-sheet-title").text === "New provider");
                 const url = root.findNamed(sheetPopup, "settings-provider-url");
                 url.text = "http://192.168.1.5:11434";
                 url.textEdited();
@@ -362,7 +364,7 @@ ShellRoot {
                 wait(150);
                 root.check("ollama-models-listed", modelState.lists.local && modelState.lists.local.state === "ready"
                     && modelState.lists.local.models.length === 5);
-                root.check("ollama-card-is-running", root.named("settings-provider-status-local").text === "працює");
+                root.check("ollama-card-is-running", root.named("settings-provider-status-local").text === "running");
 
                 // Role pickers: filtered per role, cloud relays marked, bindings saved.
                 const chatOwner = root.named("settings-model-picker-chat");
@@ -402,18 +404,18 @@ ShellRoot {
                 // Local hero with live numbers.
                 modelState.poll();
                 wait(150);
-                root.check("local-headline", root.named("settings-models-headline").text === "Усе"
-                    && root.named("settings-models-headline-accent").text === "локально.", root.named("settings-models-headline").text);
-                root.check("local-subline", root.named("settings-models-subline").text.indexOf("жоден віджет не відправляє дані в хмару") >= 0
-                    && root.named("settings-models-subline").text.indexOf("5 моделей") >= 0, root.named("settings-models-subline").text);
+                root.check("local-headline", root.named("settings-models-headline").text === "All"
+                    && root.named("settings-models-headline-accent").text === "local.", root.named("settings-models-headline").text);
+                root.check("local-subline", root.named("settings-models-subline").text.indexOf("no widget sends data to the cloud") >= 0
+                    && root.named("settings-models-subline").text.indexOf("5 models") >= 0, root.named("settings-models-subline").text);
                 const memory = root.named("settings-models-stat-memory");
-                root.check("hero-shows-vram-of-loaded-models", memory !== null && memory.modelData.value === "6,6 ГБ", memory ? memory.modelData : null);
-                root.check("hero-shows-ocr-cache", root.named("settings-models-stat-cache").modelData.value === "12 МіБ");
+                root.check("hero-shows-vram-of-loaded-models", memory !== null && memory.modelData.value === "6.6 GB", memory ? memory.modelData : null);
+                root.check("hero-shows-ocr-cache", root.named("settings-models-stat-cache").modelData.value === "12 MiB");
                 root.check("installed-cards-from-the-list", root.named("settings-installed-model-qwen3.5:9b") !== null
-                    && root.named("settings-installed-size-qwen3.5:9b").text === "6,6"
-                    && root.named("settings-installed-size-gpt-oss:120b-cloud").text === "хмара");
-                root.check("provider-card-shows-what-is-loaded", root.named("settings-provider-detail-local").text.indexOf("qwen3.5:9b у пам’яті") >= 0
-                    && root.named("settings-provider-detail-local").text.indexOf("ще 4 хв") >= 0,
+                    && root.named("settings-installed-size-qwen3.5:9b").text === "6.6"
+                    && root.named("settings-installed-size-gpt-oss:120b-cloud").text === "cloud");
+                root.check("provider-card-shows-what-is-loaded", root.named("settings-provider-detail-local").text.indexOf("qwen3.5:9b in memory") >= 0
+                    && root.named("settings-provider-detail-local").text.indexOf("for 4 min") >= 0,
                     root.named("settings-provider-detail-local").text);
 
                 // Warm the chat role.
@@ -423,7 +425,7 @@ ShellRoot {
                 const warmCall = root.requests("llm.warm");
                 root.check("warm-loads-the-role-model", warmCall.length === 1 && warmCall[0].payload.model === "qwen3.5:9b"
                     && warmCall[0].payload.provider.baseUrl === "http://127.0.0.1:11434");
-                root.check("warm-shows-the-load-time", root.named("settings-model-warm-note-chat").text === "теплий · 4,6 с",
+                root.check("warm-shows-the-load-time", root.named("settings-model-warm-note-chat").text === "warm · 4.6 s",
                     root.named("settings-model-warm-note-chat").text);
                 root.check("hero-shows-the-warm-up", root.named("settings-models-stat-warm") !== null);
                 root.scrollTo(root.named("settings-models-hero"));
@@ -468,7 +470,7 @@ ShellRoot {
                 root.check("provider-references-the-keyring", !!routerDoc && routerDoc.credential === "secret://pentad/providers/openrouter"
                     && sheetLoader.item === null, routerDoc);
                 wait(100);
-                root.check("key-status-stored", root.named("settings-provider-key-openrouter").text === "ключ у сховищі",
+                root.check("key-status-stored", root.named("settings-provider-key-openrouter").text === "key in the keyring",
                     root.named("settings-provider-key-openrouter").text);
 
                 // Mixed hero: translation goes to OpenRouter.
@@ -476,12 +478,12 @@ ShellRoot {
                 pick("translate", "openrouter/openai/gpt-5-mini");
                 wait(150);
                 root.check("translate-bound-to-the-cloud", root.lastModels().roles.translate === "openrouter/openai/gpt-5-mini");
-                root.check("mixed-headline-names-the-cloud", root.named("settings-models-headline").text === "Є"
-                    && root.named("settings-models-headline-accent").text === "хмарні провайдери."
+                root.check("mixed-headline-names-the-cloud", root.named("settings-models-headline").text === "Cloud"
+                    && root.named("settings-models-headline-accent").text === "providers in use."
                     && root.named("settings-models-subline").text.indexOf("OpenRouter") === 0, root.named("settings-models-subline").text);
                 root.check("pickers-keep-their-value-after-a-refresh", picker("chat").displayText === "qwen3.5:9b"
                     && picker("embed").displayText === "embeddinggemma-2:270m", picker("chat").displayText);
-                root.check("openrouter-card-lists-its-role", root.named("settings-provider-detail-openrouter").text === "Ролі: Переклад");
+                root.check("openrouter-card-lists-its-role", root.named("settings-provider-detail-openrouter").text === "Roles: Translation");
                 root.grab("mixed");
                 settle();
 
@@ -532,7 +534,7 @@ ShellRoot {
                 const restingToggle = root.named("settings-model-grant-toggle-example.receipts");
                 root.check("local-only-rests-the-grants", restingToggle !== null && restingToggle.requestedEnabled === false
                     && restingToggle.checked === true);
-                root.check("local-only-blocks-the-cloud-card", root.named("settings-provider-detail-openrouter").text.indexOf("Лише локально") >= 0);
+                root.check("local-only-blocks-the-cloud-card", root.named("settings-provider-detail-openrouter").text.indexOf("Local only") >= 0);
                 root.grab("privacy");
                 settle();
                 root.click(localOnlyToggle);
@@ -543,12 +545,12 @@ ShellRoot {
                 const clear = root.named("settings-model-clear-cache");
                 root.scrollTo(clear);
                 wait(50);
-                root.check("worker-summary", root.named("settings-model-worker-summary").text === "3 задачі · кеш 12 МіБ з 64 МіБ",
+                root.check("worker-summary", root.named("settings-model-worker-summary").text === "3 jobs · cache 12 MiB of 64 MiB",
                     root.named("settings-model-worker-summary").text);
                 root.click(clear);
                 wait(150);
                 root.check("clear-cache-runs", root.requests("worker.clear-cache").length === 1
-                    && root.named("settings-model-worker-summary").text.indexOf("кеш 0 Б з 64 МіБ") >= 0, root.named("settings-model-worker-summary").text);
+                    && root.named("settings-model-worker-summary").text.indexOf("cache 0 B of 64 MiB") >= 0, root.named("settings-model-worker-summary").text);
                 const idle = root.named("settings-model-idle-minutes");
                 root.check("idle-minutes-from-seconds", idle.value === 10);
                 idle.value = 3;
@@ -573,13 +575,13 @@ ShellRoot {
                 root.check("remove-clears-the-key", clears.length === 1 && clears[0].payload.ref === "secret://pentad/providers/openrouter"
                     && !fakeWorker.keyring["secret://pentad/providers/openrouter"]);
 
-                // English.
-                fakeServices.ukrainian = false;
+                // Translated.
+                fakeServices.translated = true;
                 wait(80);
-                root.check("english-headline", root.named("settings-models-headline").text === "All"
-                    && root.named("settings-models-headline-accent").text === "local.", root.named("settings-models-headline").text);
-                root.check("english-worker-row", root.named("settings-model-worker-summary").text.indexOf("cache") >= 0);
-                fakeServices.ukrainian = true;
+                root.check("translated-headline", root.named("settings-models-headline").text === "[All]"
+                    && root.named("settings-models-headline-accent").text === "[local.]", root.named("settings-models-headline").text);
+                root.check("translated-worker-row", root.named("settings-model-worker-summary").text.indexOf("[cache ]") >= 0);
+                fakeServices.translated = false;
                 wait(50);
 
                 // Polling stops while the page is hidden.
@@ -600,7 +602,7 @@ ShellRoot {
                 wait(80);
                 root.scrollTo(root.named("settings-models-hero"));
                 wait(50);
-                root.check("broken-headline", root.named("settings-models-headline").text === "Файл моделей"
+                root.check("broken-headline", root.named("settings-models-headline").text === "The models file"
                     && root.named("settings-models-subline").text.indexOf("models.json") >= 0, root.named("settings-models-subline").text);
                 root.check("broken-disables-adding", root.named("settings-provider-add-button").enabled === false);
                 root.check("broken-refuses-a-role", modelState.setRole("chat", "local", "qwen3.5:0.8b") === false);
@@ -620,7 +622,7 @@ ShellRoot {
                 modelState.refresh(true);
                 wait(150);
                 root.check("safe-mode-note", root.named("settings-models-mode").visible === true
-                    && root.named("settings-models-mode").text.indexOf("Безпечний режим") === 0);
+                    && root.named("settings-models-mode").text.indexOf("Safe mode") === 0);
                 root.check("safe-mode-lists-nothing", root.requests("llm.models").length === listsBefore
                     && modelState.lists.local.state === "error" && modelState.lists.local.reason === "safe-mode");
                 root.check("safe-mode-no-warm", root.named("settings-model-warm-chat").enabled === false);

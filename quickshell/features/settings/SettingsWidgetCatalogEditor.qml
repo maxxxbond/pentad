@@ -10,12 +10,12 @@ SettingsWidgetCatalog {
     required property var owner
     enabled: !owner.blocked
     readonly property var entries: Array.isArray(owner.displayed) ? owner.displayed : []
-    addLabel: owner.t("Додати віджет", "Add widget")
-    configureLabel: owner.t("Налаштування", "Settings")
-    removeLabel: owner.t("Видалити", "Remove")
-    enableLabel: owner.t("Увімкнено", "Enabled")
-    offLabel: owner.t("Вимкнено", "Off")
-    moveHint: owner.t("Alt + стрілки змінюють порядок", "Alt + arrows reorder")
+    addLabel: owner.t("Add widget")
+    configureLabel: owner.t("Settings")
+    removeLabel: owner.t("Remove")
+    enableLabel: owner.t("Enabled")
+    offLabel: owner.t("Off")
+    moveHint: owner.t("Alt + arrows reorder")
     function entryId(entry) { return String(entry.instanceId !== undefined ? entry.instanceId : entry.moduleId); }
     model: entries.map(function(entry) {
         const manifest = owner.manifestOf(entry);

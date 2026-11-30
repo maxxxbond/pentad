@@ -34,7 +34,7 @@ Item {
     onResetRequested: services.settings.resetPage(root.pageOverride !== null ? root.pageOverride : root.pageId)
     onUndoRequested: services.settings.undo()
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function resolveTab() {
         const tabList = page && page.tabs ? page.tabs : [];
         if (tabList.length === 0) { tabId = ""; return; }
@@ -147,7 +147,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.backLabel !== "" ? crumbLabel.x + crumbLabel.width + Metrics.space2 : 0
                 width: Math.max(0, top.width - x - actions.width - Metrics.space4)
-                text: root.page ? root.t(root.page.labelUk, root.page.labelEn) : ""
+                text: root.page ? root.t(root.page.label) : ""
                 textFormat: Text.PlainText
                 role: "title"
                 font.weight: Font.DemiBold
@@ -167,7 +167,7 @@ Item {
                     objectName: "settings-page-status"
                     visible: root.status === "saving" || root.status === "saved"
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.status === "saving" ? root.t("Збереження…", "Saving…") : root.t("Збережено", "Saved")
+                    text: root.status === "saving" ? root.t("Saving…") : root.t("Saved")
                     textFormat: Text.PlainText
                     role: "caption"
                     color: root.status === "saved" ? Theme.tokens.success : Theme.tokens.textMuted
@@ -180,7 +180,7 @@ Item {
                     visible: root.status === "undo"
                     anchors.verticalCenter: parent.verticalCenter
                     controlHeight: Metrics.controlSmall
-                    text: root.t("Скасувати", "Undo")
+                    text: root.t("Undo")
                     accessibleName: text
                     onClicked: root.undoRequested()
                 }
@@ -197,8 +197,8 @@ Item {
             fill: Theme.tokens.surfaceRaised
             activateOnPress: true
             segmentObjectName: "settings-page-tab-"
-            accessibleName: root.page ? root.t(root.page.labelUk, root.page.labelEn) : root.t("Вкладки", "Tabs")
-            options: root.tabList.map(function(tab) { return { value: tab.id, label: root.t(tab.labelUk, tab.labelEn) }; })
+            accessibleName: root.page ? root.t(root.page.label) : root.t("Tabs")
+            options: root.tabList.map(function(tab) { return { value: tab.id, label: root.t(tab.label) }; })
             onActivated: function(index) { root.tabId = String(root.tabList[index].id); }
         }
         // A Binding, not a plain binding: the tabs assign currentIndex themselves on a tap, which would drop a plain one.
@@ -251,15 +251,15 @@ Item {
                     required property var modelData
                     width: body.width
                     // An untitled section (the Models page's poster strip and provider cards) shows no caption.
-                    title: modelData.source.untitled === true ? "" : root.t(modelData.source.labelUk, modelData.source.labelEn)
+                    title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
                     // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
                     // device panels, the Models page's cards) draws no card.
                     framed: !modelData.items.every(function(item) {
                         return Schema.framelessControls.indexOf(item.control) >= 0;
                     })
-                    helpText: modelData.source.helpUk !== undefined || modelData.source.helpEn !== undefined
-                        ? root.t(modelData.source.helpUk, modelData.source.helpEn) : ""
-                    infoAccessibleName: root.t("Про цей розділ", "About this section")
+                    helpText: modelData.source.help !== undefined
+                        ? root.t(modelData.source.help) : ""
+                    infoAccessibleName: root.t("About this section")
                     Repeater {
                         model: section.modelData.items
                         delegate: SettingsField {
@@ -285,8 +285,8 @@ Item {
                 restFill: "transparent"
                 ink: Theme.tokens.textMuted
                 text: root.confirmingReset
-                    ? root.t("Підтвердити скидання (" + root.modifiedCount + ")", "Confirm reset (" + root.modifiedCount + ")")
-                    : root.t("Скинути зміни (" + root.modifiedCount + ")", "Reset changes (" + root.modifiedCount + ")")
+                    ? root.t("Confirm reset ({count})", { count: root.modifiedCount })
+                    : root.t("Reset changes ({count})", { count: root.modifiedCount })
                 accessibleName: text
                 onClicked: {
                     if (root.confirmingReset) {

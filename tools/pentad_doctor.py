@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))  # the lexer ships next to this file; appended so stdlib wins
 import pentad_lua as lua  # noqa: E402
+from pentad_i18n import Text  # noqa: E402
 
 MINIMUM_QUICKSHELL = (0, 3, 2)
 GEIST_URL = "https://github.com/vercel/geist-font"
@@ -39,67 +40,65 @@ def font(name: str, arch: str = "") -> Need:
 
 @dataclass(frozen=True)
 class Feature:
-    label_uk: str
-    label_en: str
+    label: str
     needs: tuple[Need, ...]
     any_of: bool = False
 
 # Arch package names come from the official repositories; programs without one show only their name.
 FEATURES = (
-    Feature("Знімки екрана", "Screenshots",
+    Feature("Screenshots",
             (program("grim"), program("wl-copy", "wl-clipboard"), python_module("cairo", "python-cairo"))),
-    Feature("Запис екрана", "Screen recording", (program("wf-recorder"),)),
-    Feature("Історія буфера обміну", "Clipboard history", (program("cliphist"), program("wl-copy", "wl-clipboard"))),
-    Feature("Запуск застосунків і посилань", "Opening apps and links",
+    Feature("Screen recording", (program("wf-recorder"),)),
+    Feature("Clipboard history", (program("cliphist"), program("wl-copy", "wl-clipboard"))),
+    Feature("Opening apps and links",
             (program("gtk-launch", "gtk3"), program("xdg-open", "xdg-utils"))),
-    Feature("Емодзі", "Emoji", (font("Noto Color Emoji", "noto-fonts-emoji"),)),
-    Feature("Гучність", "Volume", (program("wpctl", "wireplumber"),)),
-    Feature("Перемикання аудіовиходу", "Switching audio output", (program("pactl", "libpulse"),)),
-    Feature("Візуалізатор звуку", "Audio visualizer", (program("cava"),)),
-    Feature("Мережа і VPN", "Network and VPN", (program("nmcli", "networkmanager"),)),
-    Feature("Мобільний модем", "Mobile modem", (program("mmcli", "modemmanager"),)),
-    Feature("Bluetooth", "Bluetooth", (program("bluetoothctl", "bluez-utils"),)),
-    Feature("Tailscale", "Tailscale", (program("tailscale"),)),
+    Feature("Emoji", (font("Noto Color Emoji", "noto-fonts-emoji"),)),
+    Feature("Volume", (program("wpctl", "wireplumber"),)),
+    Feature("Switching audio output", (program("pactl", "libpulse"),)),
+    Feature("Audio visualizer", (program("cava"),)),
+    Feature("Network and VPN", (program("nmcli", "networkmanager"),)),
+    Feature("Mobile modem", (program("mmcli", "modemmanager"),)),
+    Feature("Bluetooth", (program("bluetoothctl", "bluez-utils"),)),
+    Feature("Tailscale", (program("tailscale"),)),
     # The shell talks to the daemon over D-Bus; powerprofilesctl only shows that the daemon is installed.
-    Feature("Профілі живлення", "Power profiles",
+    Feature("Power profiles",
             (program("powerprofilesctl", "power-profiles-daemon"), program("busctl", "systemd"))),
-    Feature("Яскравість", "Brightness", (program("brightnessctl"), program("ddcutil")), any_of=True),
-    Feature("Нічне світло", "Night light", (program("hyprsunset"),)),
-    Feature("Піпетка кольору", "Color picker", (program("hyprpicker"),)),
-    Feature("Не вимикати екран", "Keep awake", (program("systemd-inhibit", "systemd"),)),
-    Feature("Дата й час", "Date and time", (program("timedatectl", "systemd"),)),
-    Feature("Типові застосунки", "Default apps", (program("xdg-mime", "xdg-utils"),)),
-    Feature("Сеанс: вимкнення, перезавантаження, вихід", "Session: power off, restart, log out",
+    Feature("Brightness", (program("brightnessctl"), program("ddcutil")), any_of=True),
+    Feature("Night light", (program("hyprsunset"),)),
+    Feature("Color picker", (program("hyprpicker"),)),
+    Feature("Keep awake", (program("systemd-inhibit", "systemd"),)),
+    Feature("Date and time", (program("timedatectl", "systemd"),)),
+    Feature("Default apps", (program("xdg-mime", "xdg-utils"),)),
+    Feature("Session: power off, restart, log out",
             (program("busctl", "systemd"), program("loginctl", "systemd"))),
     # hypridle turns Super+L, idle and sleep into `pentad lock`; hyprlock takes over if that fails.
-    Feature("Екран блокування", "Lock screen", (program("hypridle"),)),
-    Feature("Запасний екран блокування", "Fallback lock screen", (program("hyprlock"),)),
-    Feature("Тексти пісень, погода, обкладинки", "Lyrics, weather and album art", (program("curl"),)),
-    Feature("Сповіщення від інструментів", "Notices from tools", (program("notify-send", "libnotify"),)),
-    Feature("Вибір файлів", "File picker",
+    Feature("Lock screen", (program("hypridle"),)),
+    Feature("Fallback lock screen", (program("hyprlock"),)),
+    Feature("Lyrics, weather and album art", (program("curl"),)),
+    Feature("Notices from tools", (program("notify-send", "libnotify"),)),
+    Feature("File picker",
             (python_module("gi", "python-gobject"), program("zenity")), any_of=True),
-    Feature("Попередній перегляд у Сховку", "Stash previews", (python_module("gi", "python-gobject"),)),
-    Feature("Буфер обміну у Сховку", "Stash clipboard", (program("wl-copy", "wl-clipboard"), program("wl-paste", "wl-clipboard"))),
-    Feature("Зображення і кольори шпалер", "Image tools and wallpaper colors", (program("magick", "imagemagick"),)),
-    Feature("Аудіо- і відеоінструменти", "Audio and video tools", (program("ffmpeg"),)),
-    Feature("Інструменти PDF", "PDF tools",
+    Feature("Stash previews", (python_module("gi", "python-gobject"),)),
+    Feature("Stash clipboard", (program("wl-copy", "wl-clipboard"), program("wl-paste", "wl-clipboard"))),
+    Feature("Image tools and wallpaper colors", (program("magick", "imagemagick"),)),
+    Feature("Audio and video tools", (program("ffmpeg"),)),
+    Feature("PDF tools",
             (program("qpdf"), program("gs", "ghostscript"), program("pdftoppm", "poppler"),
              program("pdftotext", "poppler"))),
-    Feature("Архіви", "Archives", (program("7z", "7zip"), program("zstd"))),
-    Feature("Розпізнавання тексту", "Text recognition", (program("tesseract"),)),
-    Feature("QR-коди", "QR codes", (program("zbarimg", "zbar"), program("qrencode"))),
-    Feature("Переклад", "Translation", (program("trans", "translate-shell"), program("jq")), any_of=True),
-    Feature("Віджет YAML", "YAML widget", (program("yq", "go-yq"),)),
-    Feature("Ключі провайдерів моделей у в'язці ключів", "Model provider keys in the keyring",
+    Feature("Archives", (program("7z", "7zip"), program("zstd"))),
+    Feature("Text recognition", (program("tesseract"),)),
+    Feature("QR codes", (program("zbarimg", "zbar"), program("qrencode"))),
+    Feature("Translation", (program("trans", "translate-shell"), program("jq")), any_of=True),
+    Feature("YAML widget", (program("yq", "go-yq"),)),
+    Feature("Model provider keys in the keyring",
             (program("secret-tool", "libsecret"),)),
-    Feature("LocalSend", "LocalSend", (Need("program", "localsend"),)),
+    Feature("LocalSend", (Need("program", "localsend"),)),
 )
 
 NOTIFICATIONS_NAME = "org.freedesktop.Notifications"
 # Hyprland layer levels: 0 is background, 1 to 3 are bottom, top and overlay.
 LAYER_ROLES = {"0": "wallpaper", "1": "panels", "2": "panels", "3": "panels"}
-ROLE_NAMES = {"notifications": ("сповіщення", "notifications"), "wallpaper": ("шпалери", "wallpaper"),
-              "panels": ("панелі та накладки", "panels and overlays")}
+ROLE_NAMES = {"notifications": "notifications", "wallpaper": "wallpaper", "panels": "panels and overlays"}
 SHELL_FAMILY = {"qs", "quickshell"}
 QUICKSHELL_SHORTCUT = re.compile(r"\bglobal\b.*\bquickshell:")  # hl.dsp.global("quickshell:x") or `global, quickshell:x`
 PENTAD_SHORTCUT = re.compile(r"\bglobal\b.*\bpentad:")
@@ -129,20 +128,6 @@ COMPOUND_COMMAND = re.compile(r"&&|\|\||[;|]|&(?!\s*$)")
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 KNOWN_NOTIFIERS = frozenset({"mako", "dunst", "swaync", "fnott", "wired", "xfce4-notifyd", "notification-daemon", "deadd-notification-center"})
 MAX_ANCESTORS = 32
-
-class Text:
-    def __init__(self, ukrainian: bool):
-        self.ukrainian = ukrainian
-
-    def __call__(self, uk: str, en: str) -> str:
-        return uk if self.ukrainian else en
-
-def is_ukrainian(env) -> bool:
-    for key in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
-        value = env.get(key, "")
-        if value:
-            return value.split(":")[0].startswith("uk")
-    return False
 
 def which(name: str, env) -> str | None:
     return shutil.which(name, path=env.get("PATH", os.defpath))
@@ -835,9 +820,9 @@ def survey(root: Path, env, system_root: Path) -> Survey:
                   tuple(unchecked), pentad_roles, explicit, activation, variables)
 
 def holder_title(holder: Holder, text: Text) -> str:
-    label = holder.label or text("процес", "process")
-    names = ", ".join(text(*ROLE_NAMES[role]) for role in ROLE_NAMES if role in holder.roles)
-    return text(f"{label} (pid {holder.pid}) займає: {names}.", f"{label} (pid {holder.pid}) holds: {names}.")
+    label = holder.label or text("process")
+    names = ", ".join(text(ROLE_NAMES[role]) for role in ROLE_NAMES if role in holder.roles)
+    return text("{label} (pid {pid}) holds: {names}.", label=label, pid=holder.pid, names=names)
 
 def shown_place(place: Place, env) -> str:
     return f"{shown_path(place.path, env)}:{place.number}"
@@ -847,7 +832,7 @@ def listed(prefix: str, places: list[str], text: Text) -> list[str]:
     out = [prefix + places[0]] + [indent + place for place in places[1:START_LINE_LIMIT]]
     if len(places) > START_LINE_LIMIT:
         more = len(places) - START_LINE_LIMIT
-        out.append(indent + text(f"і ще {more}", f"and {more} more"))
+        out.append(indent + text("and {more} more", more=more))
     return out
 
 def pentad_bindings_hint(found: Survey, text: Text) -> list[str]:
@@ -856,67 +841,45 @@ def pentad_bindings_hint(found: Survey, text: Text) -> list[str]:
         return []
     if found.entry and found.entry.suffix == ".lua":
         line = f'dofile("{bindings}")'
-        return [text(f"Прив'язки Pentad спершу знімають клавіші, які він використовує: додайте {line} у кінець своїх прив'язок.",
-                     f"Pentad's key bindings unbind the keys it uses first: add {line} at the end of your key bindings.")]
-    return [text(f"Прив'язки клавіш Pentad лежать у {bindings}; скопіюйте потрібні.",
-                 f"Pentad's key bindings are in {bindings}; copy the ones you want.")]
+        return [text("Pentad's key bindings unbind the keys it uses first: add {line} at the end of your key bindings.", line=line)]
+    return [text("Pentad's key bindings are in {bindings}; copy the ones you want.", bindings=bindings)]
 
 def autostart_sentence(entry: AutostartEntry, env, text: Text) -> str:
     place = shown_path(entry.path, env)
-    return text(f"Запускається записом автозапуску XDG {place}.", f"Started by the XDG autostart entry {place}.")
+    return text("Started by the XDG autostart entry {place}.", place=place)
 
 def holder_paragraph(holder: Holder, found: Survey, env, text: Text) -> str:
     out = [holder_title(holder, text)]
     if holder.unit:
         command = f"systemctl --user disable --now {holder.unit}"
-        out.append(text(f"Працює як користувацька служба systemd {holder.unit}: `pentad setup` замаскує її, "
-                        f"або вимкніть самі: {command}",
-                        f"Runs as the systemd user service {holder.unit}: `pentad setup` masks it, "
-                        f"or disable it yourself: {command}"))
+        out.append(text("Runs as the systemd user service {unit}: `pentad setup` masks it, or disable it yourself: {command}", unit=holder.unit, command=command))
         out.extend(autostart_sentence(entry, env, text) for entry in holder.autostart)
     else:
         out.extend(autostart_sentence(entry, env, text) for entry in holder.autostart)
         place = shown_path(found.directory, env) if found.directory else ""
         if holder.starts:
-            out.extend(listed(text("Запускається з ", "Started from "), [shown_place(p, env) for p in holder.starts], text))
+            out.extend(listed(text("Started from "), [shown_place(p, env) for p in holder.starts], text))
         elif holder.autostart:
             pass  # the autostart entry above is where it starts
         elif place:
-            out.append(text(f"Pentad не знайшов рядка його запуску в {place}. Якщо ви вже прибрали цей рядок, "
-                            "процес лишився з поточного сеансу: вийдіть і зайдіть знову. "
-                            "Інакше перевірте цю теку й автозапуск сеансу.",
-                            f"Pentad found no start line for it in {place}. If you already removed it, "
-                            "it is still running from this session: log out and back in. "
-                            "Otherwise check that folder and your session's autostart."))
+            out.append(text("Pentad found no start line for it in {place}. If you already removed it, it is still running from this session: log out and back in. Otherwise check that folder and your session's autostart.", place=place))
         else:
-            out.append(text("Рядок його запуску не шукали: невідомо, де лежить конфігурація Hyprland; "
-                            "перевірте автозапуск вашого сеансу.",
-                            "Its start line was not searched for because the Hyprland config location is unknown; "
-                            "check your session's autostart."))
+            out.append(text("Its start line was not searched for because the Hyprland config location is unknown; check your session's autostart."))
         if holder.calls:
-            out.extend(listed(text("Викликається з ", "Also called from "), [shown_place(p, env) for p in holder.calls], text))
-            out.append(text("Ці рядки можуть робити й іншу роботу: змініть їх, щоб вони його не викликали, а не видаляйте.",
-                            "These lines may do other work too: change them so they stop calling it rather than delete them."))
+            out.extend(listed(text("Also called from "), [shown_place(p, env) for p in holder.calls], text))
+            out.append(text("These lines may do other work too: change them so they stop calling it rather than delete them."))
         if holder.bindings:
-            out.append(text(f"Його також викликають прив'язки клавіш: {holder.bindings} (у {place}).",
-                            f"Also called by {holder.bindings} key {'binding' if holder.bindings == 1 else 'bindings'} in {place}."))
+            out.append(text("Also called by {bindings} key {value} in {place}.", bindings=holder.bindings, value='binding' if holder.bindings == 1 else 'bindings', place=place))
             out.extend(pentad_bindings_hint(found, text))
     if holder.starts or holder.unit or holder.autostart:  # only then can setup act on this holder
-        out.append(text("Приберіть його з автозапуску й запустіть Pentad командою `pentad start`, "
-                        "потім знову запустіть pentad doctor, або виконайте `pentad setup`, і він зробить це за вас.",
-                        "Remove it from autostart and start Pentad with `pentad start`, then run pentad doctor again, "
-                        "or run `pentad setup` to do that for you."))
+        out.append(text("Remove it from autostart and start Pentad with `pentad start`, then run pentad doctor again, or run `pentad setup` to do that for you."))
     else:
-        out.append(text("Приберіть його з автозапуску й запустіть Pentad командою `pentad start`, "
-                        "потім знову запустіть pentad doctor.",
-                        "Remove it from autostart and start Pentad with `pentad start`, then run pentad doctor again."))
+        out.append(text("Remove it from autostart and start Pentad with `pentad start`, then run pentad doctor again."))
     return "\n".join(out[:1] + ["  " + line for line in out[1:]])
 
 def unchecked_notes(found: Survey, text: Text) -> list[str]:
-    notes = {"notifications": text("Не вдалося перевірити, хто показує сповіщення: busctl відсутній або не відповів.",
-                                   "Could not check who shows notifications: busctl is missing or did not answer."),
-             "layers": text("Не вдалося перевірити шпалери й панелі: hyprctl -j layers не відповів.",
-                            "Could not check wallpaper and panels: hyprctl -j layers did not answer.")}
+    notes = {"notifications": text("Could not check who shows notifications: busctl is missing or did not answer."),
+             "layers": text("Could not check wallpaper and panels: hyprctl -j layers did not answer.")}
     return [notes[probe] for probe in found.unchecked]
 
 def explicit_config_note(found: Survey, env, text: Text) -> list[str]:
@@ -924,10 +887,7 @@ def explicit_config_note(found: Survey, env, text: Text) -> list[str]:
     if found.explicit_config is None:
         return []
     config, directory = shown_path(found.explicit_config, env), shown_path(found.directory, env) if found.directory else "~/.config/hypr"
-    return [text(f"Hyprland запущено з конфігурацією {config}, тож файли в {directory} зараз не використовуються; "
-                 "pentad setup їх не змінюватиме, лише покаже план.",
-                 f"Hyprland was started with the config {config}, so the files in {directory} are not the ones in use; "
-                 "pentad setup will not edit them and only shows its plan.")]
+    return [text("Hyprland was started with the config {config}, so the files in {directory} are not the ones in use; pentad setup will not edit them and only shows its plan.", config=config, directory=directory)]
 
 def activation_note(found: Survey, env, text: Text) -> list[str]:
     """A heads-up about a D-Bus activation file that would start another notification daemon on demand."""
@@ -936,16 +896,8 @@ def activation_note(found: Survey, env, text: Text) -> list[str]:
         return []
     place = shown_path(activation.path, env)
     if activation.unit:
-        return [text(f"Файл активації D-Bus {place} запускає службу {activation.unit}, щойно хтось попросить сповіщення, "
-                     "поки жоден сервер сповіщень не працює; замаскована служба не запуститься.",
-                     f"The D-Bus activation file {place} starts the service {activation.unit} as soon as something asks for "
-                     "notifications while no notification server runs; a masked service does not start.")]
-    return [text(f"Файл активації D-Bus {place} запускає {activation.program}, щойно хтось попросить сповіщення, "
-                 "поки жоден сервер сповіщень не працює. Pentad показує сповіщення сам, тож запускайте його раніше за "
-                 f"такі програми; якщо {activation.program} повертається, причина в цьому файлі (з його пакета).",
-                 f"The D-Bus activation file {place} starts {activation.program} as soon as something asks for notifications "
-                 f"while no notification server runs. Pentad shows notifications itself, so start it before such programs; "
-                 f"if {activation.program} keeps coming back, that file (from its package) is why.")]
+        return [text("The D-Bus activation file {place} starts the service {unit} as soon as something asks for notifications while no notification server runs; a masked service does not start.", place=place, unit=activation.unit)]
+    return [text("The D-Bus activation file {place} starts {program} as soon as something asks for notifications while no notification server runs. Pentad shows notifications itself, so start it before such programs; if {program} keeps coming back, that file (from its package) is why.", place=place, program=activation.program)]
 
 def shell_conflicts(found: Survey, env, text: Text) -> list[str]:
     """Return one paragraph per foreign process holding notifications or screen surfaces, a note when nothing
@@ -963,10 +915,7 @@ def autostart_note(found: Survey, env, text: Text) -> list[str]:
     if not found.entry or found.pentad_starts:
         return []
     line, place, directory = autostart_line(found), shown_path(found.entry, env), shown_path(found.directory, env)
-    return [text(f"Pentad не знайшов у {directory} рядка, що запускає Pentad разом із Hyprland. "
-                 f"Додайте {line} у {place}, якщо сеанс не запускає його інакше.",
-                 f"Pentad found no line in {directory} that starts Pentad with Hyprland. "
-                 f"Add {line} to {place}, unless your session starts it another way.")]
+    return [text("Pentad found no line in {directory} that starts Pentad with Hyprland. Add {line} to {place}, unless your session starts it another way.", directory=directory, line=line, place=place)]
 
 LOCK_CMD = re.compile(r"^\s*lock_cmd\s*=\s*\S")
 
@@ -976,10 +925,9 @@ def lock_notes(env, system_root: Path, text: Text) -> list[str]:
     # The lock reads PAM from /etc/pam.d only; a vendor copy in /usr/lib/pam.d would skip local policy.
     if not (system_root / "etc/pam.d/login").is_file():
         vendor = (system_root / "usr/lib/pam.d/login").is_file()
-        notes.append(text("Екран блокування Pentad не вмикається без /etc/pam.d/login, тож блокує hyprlock"
-                          + (": скопіюйте /usr/lib/pam.d/login до /etc/pam.d." if vendor else "."),
-                          "The Pentad lock screen does not start without /etc/pam.d/login, so hyprlock locks instead"
-                          + (": copy /usr/lib/pam.d/login to /etc/pam.d." if vendor else ".")))
+        notes.append(text("The Pentad lock screen does not start without /etc/pam.d/login, so hyprlock locks instead: "
+                          "copy /usr/lib/pam.d/login to /etc/pam.d." if vendor else
+                          "The Pentad lock screen does not start without /etc/pam.d/login, so hyprlock locks instead."))
     directory = hypr_directory(env)
     config = directory / "hypridle.conf" if directory else None
     if config and which("hypridle", env):
@@ -989,10 +937,7 @@ def lock_notes(env, system_root: Path, text: Text) -> list[str]:
         except OSError:
             content = None
         if content is not None and not any(LOCK_CMD.match(without_comment(line, False)) for line in content.splitlines()):
-            notes.append(text(f"У {shown_path(config, env)} немає lock_cmd, тож Super+L, простій і сон не блокують "
-                              "екран. Додайте lock_cmd = pentad lock.",
-                              f"{shown_path(config, env)} has no lock_cmd, so Super+L, idle and sleep do not lock "
-                              "the screen. Add lock_cmd = pentad lock."))
+            notes.append(text("{value} has no lock_cmd, so Super+L, idle and sleep do not lock the screen. Add lock_cmd = pentad lock.", value=shown_path(config, env)))
     return notes
 
 # Polkit asks for a password through an agent in the session; without one, a prompt has nowhere to appear.
@@ -1036,8 +981,8 @@ class Report:
         self.lines.extend(["", title])
 
     def row(self, state: str, label: str, detail: str = "") -> None:
-        words = {"ok": self.text("є", "ok"), "missing": self.text("бракує", "missing"),
-                 "unknown": self.text("невідомо", "unknown")}
+        words = {"ok": self.text("ok"), "missing": self.text("missing"),
+                 "unknown": self.text("unknown")}
         colors = {"ok": "32", "missing": "31", "unknown": "33"}
         word = f"{words[state]:<9}"
         if self.color:
@@ -1051,7 +996,7 @@ def describe(need: Need, arch: bool) -> str:
     return f"{need.name} ({need.arch})" if arch and need.arch and need.arch != need.name else need.name
 
 def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str, int, list[str]]:
-    text = Text(is_ukrainian(env))
+    text = Text.from_env(env)
     report = Report(text, color)
     arch = is_arch(system_root)
     required_packages: list[str] = []
@@ -1066,49 +1011,44 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
             if package:
                 required_packages.append(package)
 
-    report.lines.append(text("Перевірка Pentad", "Pentad doctor"))
-    report.heading(text("Потрібно", "Required"))
+    report.lines.append(text("Pentad doctor"))
+    report.heading(text("Required"))
     runtime_ok = (root / "shell.qml").is_file() and (root / "builtin-registry.json").is_file()
-    require(runtime_ok, text("Файли Pentad", "Pentad files"),
-            text(f"не знайдено в {root}; встановіть Pentad ще раз", f"not found in {root}; install Pentad again"))
+    require(runtime_ok, text("Pentad files"),
+            text("not found in {root}; install Pentad again", root=root))
     version = quickshell_version(qs, env)
     minimum = ".".join(map(str, MINIMUM_QUICKSHELL))
     if version is None:
-        require(False, "Quickshell", text(f"не знайдено {qs}; потрібна версія {minimum} або новіша",
-                                          f"{qs} not found; version {minimum} or newer is needed"), "quickshell")
+        require(False, "Quickshell", text("{qs} not found; version {minimum} or newer is needed", qs=qs, minimum=minimum), "quickshell")
     else:
         shown = ".".join(map(str, version))
         require(version >= MINIMUM_QUICKSHELL, f"Quickshell {shown}",
-                text(f"потрібна версія {minimum} або новіша", f"version {minimum} or newer is needed"), "quickshell")
+                text("version {minimum} or newer is needed", minimum=minimum), "quickshell")
     require(which("Hyprland", env) is not None or which("hyprland", env) is not None, "Hyprland",
-            text("не знайдено", "not found"), "hyprland")
+            text("not found"), "hyprland")
     report.row("ok", f"Python {sys.version_info.major}.{sys.version_info.minor}")
     qml, plugins = qt_directories(env, system_root)
     compat = any((path / "Qt5Compat/GraphicalEffects/qmldir").is_file() for path in qml) if qml else None
-    require(compat, text("Сумісність із Qt 5 (Qt5Compat)", "Qt 5 Compatibility (Qt5Compat)"),
-            text("модуль не знайдено", "module not found"), "qt6-5compat")
+    require(compat, text("Qt 5 Compatibility (Qt5Compat)"),
+            text("module not found"), "qt6-5compat")
     svg = any((path / "imageformats/libqsvg.so").is_file() for path in plugins) if plugins else None
-    require(svg, "Qt SVG", text("модуль не знайдено", "module not found"), "qt6-svg")
+    require(svg, "Qt SVG", text("module not found"), "qt6-svg")
 
     families = font_families(env)
-    report.heading(text("Рекомендовано", "Recommended"))
+    report.heading(text("Recommended"))
     geist = has(font("Geist"), env, families)
-    report.row("ok" if geist else "unknown" if geist is None else "missing", text("Шрифт Geist", "Geist font"),
-               "" if geist else text(f"без нього панель бере типовий шрифт; {GEIST_URL}",
-                                     f"without it the bar uses the default font; {GEIST_URL}"))
+    report.row("ok" if geist else "unknown" if geist is None else "missing", text("Geist font"),
+               "" if geist else text("without it the bar uses the default font; {geist_url}", geist_url=GEIST_URL))
     agent = polkit_agent(env, system_root)
     report.row("ok" if agent else "unknown" if agent is None else "missing",
-               text("Агент polkit", "Polkit agent"),
-               "" if agent is not False else text("без нього не з'являється запит пароля адміністратора, наприклад для мережі чи часу; "
-                                     "встановіть hyprpolkitagent і запустіть systemctl --user enable --now hyprpolkitagent",
-                                     "without one, administrator password prompts (network, date and time) never appear; "
-                                     "install hyprpolkitagent and run systemctl --user enable --now hyprpolkitagent"))
+               text("Polkit agent"),
+               "" if agent is not False else text("without one, administrator password prompts (network, date and time) never appear; install hyprpolkitagent and run systemctl --user enable --now hyprpolkitagent"))
     if agent is False:
         optional_packages.append("hyprpolkitagent")
 
-    report.heading(text("Можливості", "Features"))
+    report.heading(text("Features"))
     for feature in FEATURES:
-        label = text(feature.label_uk, feature.label_en)
+        label = text(feature.label)
         states = [has(need, env, families) for need in feature.needs]
         missing = [need for need, state in zip(feature.needs, states) if state is False]
         if feature.any_of:
@@ -1116,7 +1056,7 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
             missing = missing if ok is False else []
         else:
             ok = False if missing else None if None in states else True
-        detail = text("бракує ", "needs ") + ", ".join(dict.fromkeys(describe(need, arch) for need in missing))
+        detail = text("needs ") + ", ".join(dict.fromkeys(describe(need, arch) for need in missing))
         report.row("ok" if ok else "unknown" if ok is None else "missing", label, detail if missing else "")
         for need in (missing[:1] if feature.any_of else missing):
             if need.arch:
@@ -1124,27 +1064,25 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
 
     warnings = []
     if not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        warnings.append(text("Зараз це не сеанс Hyprland; Pentad запускається всередині Hyprland.",
-                             "This is not a Hyprland session right now; Pentad runs inside Hyprland."))
+        warnings.append(text("This is not a Hyprland session right now; Pentad runs inside Hyprland."))
     warnings.extend(shell_conflicts(survey(root, env, system_root), env, text))
     warnings.extend(lock_notes(env, system_root, text))
     if warnings:
-        report.heading(text("Зверніть увагу", "Heads-up"))
+        report.heading(text("Heads-up"))
         for warning in warnings:
             for line in warning.split("\n"):
                 report.note(line)
 
     if arch and (required_packages or optional_packages):
-        report.heading(text("Встановити (Arch)", "Install (Arch)"))
+        report.heading(text("Install (Arch)"))
         if required_packages:
             report.note("sudo pacman -S --needed " + " ".join(dict.fromkeys(required_packages)))
         if optional_packages:
-            report.note(text("Для всіх можливостей: ", "For every feature: ")
+            report.note(text("For every feature: ")
                         + "sudo pacman -S --needed " + " ".join(dict.fromkeys(optional_packages)))
     elif missing_required:
-        report.heading(text("Що далі", "Next"))
-        report.note(text("Встановіть відсутнє менеджером пакетів вашого дистрибутива.",
-                         "Install what is missing with your distribution's package manager."))
+        report.heading(text("Next"))
+        report.note(text("Install what is missing with your distribution's package manager."))
     packages = list(dict.fromkeys(required_packages)) if arch else []
     return "\n".join(report.lines) + "\n", 1 if missing_required else 0, packages
 

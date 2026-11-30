@@ -14,7 +14,7 @@ Item {
     required property string panel
     implicitHeight: loader.item ? loader.item.implicitHeight : 0
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
 
     Loader {
         id: loader
@@ -47,7 +47,7 @@ Item {
                     if (requestId !== wifiCard.pendingRequest) return;
                     wifiCard.pendingRequest = "";
                     wifiCard.toggleError = result.ok ? ""
-                        : root.t("Не вдалося перемкнути Wi-Fi", "Could not switch Wi-Fi") + " (" + (result.reason || "failed") + ")";
+                        : root.t("Could not switch Wi-Fi") + " (" + (result.reason || "failed") + ")";
                 }
             }
 
@@ -159,26 +159,25 @@ Item {
                     if (requestId !== powerCard.pendingRequest) return;
                     powerCard.pendingRequest = "";
                     powerCard.profileError = result.ok ? ""
-                        : root.t("Не вдалося змінити режим", "Could not change the mode") + " (" + (result.reason || "failed") + ")";
+                        : root.t("Could not change the mode") + " (" + (result.reason || "failed") + ")";
                 }
             }
 
             SettingsRow {
                 width: powerCard.width
-                label: root.t("Батарея", "Battery")
+                label: root.t("Battery")
                 PentadText {
                     objectName: "settings-power-battery"
-                    text: powerCard.summary !== "" ? powerCard.summary : root.t("Немає батареї", "No battery")
+                    text: powerCard.summary !== "" ? powerCard.summary : root.t("No battery")
                     color: powerCard.summary !== "" ? Theme.tokens.text : Theme.tokens.textMuted
                     font.features: { "tnum": 1 }
                 }
             }
             SettingsRow {
                 width: powerCard.width
-                label: root.t("Режим живлення", "Power mode")
-                helpText: root.t("Профілі power-profiles-daemon. Без нього режим не змінюється.",
-                    "Profiles from power-profiles-daemon. Without it the mode cannot change.")
-                infoAccessibleName: root.t("Про цей параметр", "About this setting")
+                label: root.t("Power mode")
+                helpText: root.t("Profiles from power-profiles-daemon. Without it the mode cannot change.")
+                infoAccessibleName: root.t("About this setting")
                 pending: powerCard.pendingRequest !== ""
                 error: powerCard.profileError !== ""
                 errorText: powerCard.profileError
@@ -191,7 +190,7 @@ Item {
                         ? Devices.profileOptions(powerCard.profileState.value.profiles, root.t) : []
                     value: powerCard.profileState.kind === "ready"
                         ? (powerCard.profileState.value.desired || powerCard.profileState.value.actual) : ""
-                    accessibleName: root.t("Режим живлення", "Power mode")
+                    accessibleName: root.t("Power mode")
                     enabled: powerCard.pendingRequest === "" && !root.services.safeMode
                     onActivated: function(value) {
                         powerCard.profileError = "";
@@ -200,7 +199,7 @@ Item {
                 }
                 PentadText {
                     visible: powerCard.profileState.kind !== "ready"
-                    text: root.t("Недоступно", "Unavailable")
+                    text: root.t("Unavailable")
                     color: Theme.tokens.textMuted
                 }
             }
@@ -216,7 +215,7 @@ Item {
             SettingsRow {
                 visible: brightnessCard.outputs.length === 0
                 width: brightnessCard.width
-                label: root.t("Монітори не знайдено", "No displays found")
+                label: root.t("No displays found")
             }
             Repeater {
                 model: brightnessCard.outputs
@@ -294,7 +293,7 @@ Item {
             SettingsRow {
                 visible: root.quickValue.bluetoothAvailable !== true
                 width: bluetoothCard.width
-                label: root.t("Адаптер Bluetooth не знайдено", "No Bluetooth adapter")
+                label: root.t("No Bluetooth adapter")
             }
         }
     }
@@ -349,7 +348,7 @@ Item {
                 visible: deviceRow.device.paired
                 objectName: "settings-bluetooth-forget-" + deviceRow.device.id
                 glyphFile: "delete-symbolic.svg"
-                hint: root.t("Забути", "Forget")
+                hint: root.t("Forget")
                 requestedEnabled: root.bluetoothRequest === ""
                 onPressed: root.runBluetooth(root.quick.forgetBluetoothDevice(deviceRow.device.id), deviceRow.device.id)
             }
@@ -372,7 +371,7 @@ Item {
             SettingsRow {
                 visible: pairedCard.devices.length === 0
                 width: pairedCard.width
-                label: root.t("Немає спарених пристроїв", "No paired devices")
+                label: root.t("No paired devices")
             }
             Repeater {
                 model: pairedCard.devices
@@ -403,9 +402,9 @@ Item {
             SettingsRow {
                 visible: nearbyCard.devices.length === 0
                 width: nearbyCard.width
-                label: !root.bluetoothOn ? root.t("Увімкніть Bluetooth, щоб шукати", "Turn on Bluetooth to search")
-                    : root.quickValue.bluetoothDiscovering === true ? root.t("Пошук пристроїв…", "Searching for devices…")
-                    : root.t("Пристроїв поруч не знайдено", "No devices nearby")
+                label: !root.bluetoothOn ? root.t("Turn on Bluetooth to search")
+                    : root.quickValue.bluetoothDiscovering === true ? root.t("Searching for devices…")
+                    : root.t("No devices nearby")
             }
             Repeater {
                 model: nearbyCard.devices

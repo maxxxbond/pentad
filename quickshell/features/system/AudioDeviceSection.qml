@@ -29,8 +29,8 @@ Column {
                 textRole: "label"
                 displayText: currentIndex >= 0 && currentIndex < section.devices.length
                     ? (section.devices[currentIndex].shortLabel || section.devices[currentIndex].label)
-                    : (section.kind === "output" ? section.owner.services.text("Немає пристроїв виводу", "No output devices")
-                        : section.owner.services.text("Немає пристроїв вводу", "No input devices"))
+                    : (section.kind === "output" ? section.owner.services.text("No output devices")
+                        : section.owner.services.text("No input devices"))
                 currentIndex: section.devices.findIndex(function(item) {
                     return section.device && item.id === section.device.id;
                 })
@@ -51,7 +51,7 @@ Column {
                     implicitHeight: 52
                     highlighted: selector.highlightedIndex === index
                     Accessible.name: modelData.label
-                    Accessible.description: selected ? section.owner.services.text("Вибрано", "Selected") : ""
+                    Accessible.description: selected ? section.owner.services.text("Selected") : ""
                     // PentadComboBox's moving highlight marks the row; the row falls in with the list.
                     background: null
                     opacity: selector.rowLevel(index)
@@ -113,7 +113,7 @@ Column {
                         || (section.kind === "input" ? "material/media/mic-symbolic.svg" : "material/volume-up-symbolic.svg")))
                     selected: !!section.device && modelData.id === section.device.id
                     accessibleName: modelData.label + (section.device && modelData.id === section.device.id
-                        ? section.owner.services.text(" · вибрано", " · selected") : "")
+                        ? section.owner.services.text(" · selected") : "")
                     enabled: !!section && section.owner.services.audio.active && !section.owner.services.audio.safeMode
                         && !(section.kind === "output" ? section.owner.outputDefaultRequest : section.owner.inputDefaultRequest)
                     onPressed: section.owner.requestDefault(section.kind, index)
@@ -122,8 +122,8 @@ Column {
             PentadText {
                 visible: section.owner.compact && section.devices.length === 0
                 text: section.kind === "output"
-                    ? section.owner.services.text("Немає аудіовиходів", "No audio outputs")
-                    : section.owner.services.text("Немає мікрофонів", "No microphones")
+                    ? section.owner.services.text("No audio outputs")
+                    : section.owner.services.text("No microphones")
                 role: "caption"
                 color: Theme.tokens.textMuted
             }

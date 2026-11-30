@@ -8,6 +8,7 @@ import qs.features.bar
 import qs.theme
 import qs.components
 import '../logic/lyrics.mjs' as LyricsLogic
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -19,7 +20,7 @@ ShellRoot {
         id: media
         property var consumers: []
         property var players: root.fixtureMode === 'no-player' ? [] : [
-            { id: 'fixture.a', name: 'spotify', title: root.fixtureMode === 'long-title' ? 'Дуже довга назва композиції, яка точно не вміщується в картку плеєра повністю' : 'Тестова пісня', artist: 'Pentad fixture', album: 'Test', playback: root.fixtureMode === 'paused' ? 'paused' : 'playing', positionMicros: 13000000, positionUpdatedAt: Date.now() + 60000, lengthMicros: 180000000, trackId: '/track/a', trackRevision: 'a', canPlayPause: true, canPrevious: true, canNext: true, canSeek: true },
+            { id: 'fixture.a', name: 'spotify', title: root.fixtureMode === 'long-title' ? 'A very long track title that certainly does not fit on the player card in full' : 'Test song', artist: 'Pentad fixture', album: 'Test', playback: root.fixtureMode === 'paused' ? 'paused' : 'playing', positionMicros: 13000000, positionUpdatedAt: Date.now() + 60000, lengthMicros: 180000000, trackId: '/track/a', trackRevision: 'a', canPlayPause: true, canPrevious: true, canNext: true, canSeek: true },
             { id: 'fixture.b', name: 'vlc', title: 'Second source', artist: 'Fixture', playback: 'paused', positionMicros: 0, lengthMicros: 90000000, trackId: '/track/b', trackRevision: 'b', canPlayPause: true, canPrevious: false, canNext: true, canSeek: true }
         ]
         property string selectedId: 'fixture.a'
@@ -38,8 +39,8 @@ ShellRoot {
         property int offsetMs: 500
         readonly property var state: ({ kind: 'ready', value: {
             lines: root.fixtureMode === 'missing-lyrics' ? [] : LyricsLogic.parseLrc(root.fixtureMode === 'long-title'
-                ? '[00:04.00]Попередній рядок\n[00:10.00]<00:10.00>Дуже довгий рядок пісні, який <00:12.00>ніяк не вміщується <00:14.00>в острів навіть дрібнішим шрифтом\n[00:18.00]Наступний рядок'
-                : '[00:04.00]Попередній рядок\n[00:10.00]<00:10.00>Тестова <00:12.00>пісня <00:14.00>для Pentad\n[00:18.00]Наступний рядок'),
+                ? '[00:04.00]Previous line\n[00:10.00]<00:10.00>A very long line of the song that <00:12.00>does not fit <00:14.00>in the island even in a smaller font\n[00:18.00]Next line'
+                : '[00:04.00]Previous line\n[00:10.00]<00:10.00>Test <00:12.00>song <00:14.00>for Pentad\n[00:18.00]Next line'),
             plain: '', instrumental: false
         } })
         function acquire(id) { if (id && !consumers.includes(id)) consumers = consumers.concat([id]) }
@@ -92,7 +93,7 @@ ShellRoot {
         property var files: ({ metadata: ({}) })
         property var entries: [
             { id: "image", label: "Sample.svg", uri: 'file://' + Quickshell.env('XDG_CONFIG_HOME') + '/quickshell-fixture/assets/icons/brand/logo-symbolic.svg' },
-            { id: "document", label: "Нотатки.txt", uri: "file:///tmp/pentad-menu-notes.txt" },
+            { id: "document", label: "Notes.txt", uri: "file:///tmp/pentad-menu-notes.txt" },
             { id: "archive", label: "Project.zip", uri: "file:///tmp/pentad-menu-project.zip" }
         ]
         signal commandFinished(string requestId, var result)
@@ -108,12 +109,12 @@ ShellRoot {
         }
     }
     // The quick Stash tab takes the full services: the activity facade carries no Stash and no text().
-    // The shell language is Ukrainian here, so every label the menu shows must come out Ukrainian.
     property QtObject stashServices: QtObject {
         readonly property var shelf: root.fakeShelf
         readonly property var stash: root.nativeServices.stash
         readonly property var toolWorkspace: root.nativeServices.toolWorkspace
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     function findImage(item, source) {
         if (!item) return null;
@@ -394,8 +395,8 @@ ShellRoot {
                 root.checks.push({ name: 'central-menu-has-four-tabs-and-contained-body', passed:
                     menu.labels.length === 4 });
                 root.checks.push({ name: 'activity-tabs-follow-the-shell-language', passed:
-                    menu.labels[0] === 'Медіа' && menu.labels[2] === 'Сховок' && menu.labels[3] === 'Хмара'
-                    && root.findNamedItem(menu, 'activity-tabs').accessibleName === 'Активності' });
+                    menu.labels[0] === 'Media' && menu.labels[2] === 'Stash' && menu.labels[3] === 'Cloud'
+                    && root.findNamedItem(menu, 'activity-tabs').accessibleName === 'Activities' });
                 const readOnlyDrop = { formats: ['text/uri-list'], accepted: false,
                     getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
                 root.checks.push({ name: 'read-only-menu-does-not-launch-apps-or-save-files', passed:

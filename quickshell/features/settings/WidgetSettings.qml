@@ -13,7 +13,7 @@ Item {
     required property var services
     property string instanceId: ""
     property alias tabId: inner.tabId
-    property string backLabel: t("Віджети", "Widgets")
+    property string backLabel: t("Widgets")
     signal back()
 
     readonly property var documents: services.config.documents
@@ -31,7 +31,7 @@ Item {
             settings: { _zones: zonesKey.split(",") }, slot: placement.slot });
     }
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
 
     SettingsPage {
         id: inner
@@ -49,7 +49,7 @@ Item {
         visible: root.page === null
         x: 24
         y: 24
-        text: root.t("Віджет не знайдено.", "Widget not found.")
+        text: root.t("Widget not found.")
         textFormat: Text.PlainText
         color: Theme.tokens.textMuted
     }

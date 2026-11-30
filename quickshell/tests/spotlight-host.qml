@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.theme
 import "../shell" as Shell
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -9,12 +10,12 @@ ShellRoot {
     property int phase: 0
     readonly property string artifact: Quickshell.env('PENTAD_ARTIFACT_PATH')
     readonly property var apps: [
-        { id: 'app-firefox.desktop', category: 'app', title: 'Firefox', subtitle: 'Вебоглядач', icon: 'firefox' },
-        { id: 'app-org.gnome.Nautilus.desktop', category: 'app', title: 'Файли', subtitle: 'Доступ до файлів і тек', icon: 'org.gnome.Nautilus' },
-        { id: 'app-kitty.desktop', category: 'app', title: 'kitty', subtitle: 'Швидкий термінал з GPU', icon: 'kitty' },
-        { id: 'app-discord.desktop', category: 'app', title: 'Discord', subtitle: 'Голосовий і текстовий чат', icon: 'discord' },
-        { id: 'app-steam.desktop', category: 'app', title: 'Steam', subtitle: 'Ігрова платформа', icon: 'steam' },
-        { id: 'app-org.kde.dolphin.desktop', category: 'app', title: 'Dolphin', subtitle: 'Файловий менеджер', icon: 'org.kde.dolphin' }
+        { id: 'app-firefox.desktop', category: 'app', title: 'Firefox', subtitle: 'Web browser', icon: 'firefox' },
+        { id: 'app-org.gnome.Nautilus.desktop', category: 'app', title: 'Files', subtitle: 'Access files and folders', icon: 'org.gnome.Nautilus' },
+        { id: 'app-kitty.desktop', category: 'app', title: 'kitty', subtitle: 'Fast GPU terminal', icon: 'kitty' },
+        { id: 'app-discord.desktop', category: 'app', title: 'Discord', subtitle: 'Voice and text chat', icon: 'discord' },
+        { id: 'app-steam.desktop', category: 'app', title: 'Steam', subtitle: 'Game platform', icon: 'steam' },
+        { id: 'app-org.kde.dolphin.desktop', category: 'app', title: 'Dolphin', subtitle: 'File manager', icon: 'org.kde.dolphin' }
     ]
     property QtObject spotlight: QtObject {
         property bool visible: true
@@ -36,26 +37,26 @@ ShellRoot {
         property bool clipboardPastes: true
         readonly property var actions: [
             { id: 'primary', label: primaryLabel(selectedResult), shortcut: 'Enter' },
-            ...(selectedResult?.category === 'app' ? [{ id: 'pin', label: 'Відкріпити', shortcut: 'Ctrl+Shift+P' }] : []),
-            ...(selectedResult?.category === 'clipboard' ? [{ id: 'copy', label: 'Копіювати', shortcut: 'Ctrl+C' },
-                { id: 'delete', label: 'Видалити', shortcut: 'Ctrl+Delete' }] : []),
-            ...(selectedResult?.category === 'file' ? [{ id: 'reveal', label: 'Показати в теці', shortcut: '' },
-                { id: 'copy-path', label: 'Копіювати шлях', shortcut: 'Ctrl+C' }] : []),
-            { id: 'details', label: 'Докладніше', shortcut: 'Ctrl+Space' },
-            { id: 'mode-app', label: 'Застосунки', shortcut: '' },
-            { id: 'mode-clipboard', label: 'Буфер обміну', shortcut: 'cb' },
+            ...(selectedResult?.category === 'app' ? [{ id: 'pin', label: 'Unpin', shortcut: 'Ctrl+Shift+P' }] : []),
+            ...(selectedResult?.category === 'clipboard' ? [{ id: 'copy', label: 'Copy', shortcut: 'Ctrl+C' },
+                { id: 'delete', label: 'Delete', shortcut: 'Ctrl+Delete' }] : []),
+            ...(selectedResult?.category === 'file' ? [{ id: 'reveal', label: 'Show in folder', shortcut: '' },
+                { id: 'copy-path', label: 'Copy path', shortcut: 'Ctrl+C' }] : []),
+            { id: 'details', label: 'Learn more', shortcut: 'Ctrl+Space' },
+            { id: 'mode-app', label: 'Applications', shortcut: '' },
+            { id: 'mode-clipboard', label: 'Clipboard', shortcut: 'cb' },
             { id: 'mode-emoji', label: 'Emoji', shortcut: ':' }
         ]
         function group(result) {
             if (!result) return '';
             if (!query.trim() && result.category === 'app') {
-                if (history.pinned.includes(result.id)) return 'Закріплені';
-                if (history.recent.some(item => item.id === result.id)) return 'Нещодавні';
+                if (history.pinned.includes(result.id)) return 'Pinned';
+                if (history.recent.some(item => item.id === result.id)) return 'Recent';
             }
-            return ({ app: 'Застосунки', calc: 'Калькулятор', clipboard: 'Буфер обміну', emoji: 'Emoji', file: 'Файли', web: 'Вебпошук' })[result.category] || '';
+            return ({ app: 'Applications', calc: 'Calculator', clipboard: 'Clipboard', emoji: 'Emoji', file: 'Files', web: 'Web search' })[result.category] || '';
         }
-        function primaryLabel(result) { return result?.category === 'app' || result?.category === 'file' ? 'Відкрити' : result?.category === 'web' ? 'Шукати'
-            : result?.category === 'clipboard' ? 'Вставити' : 'Копіювати'; }
+        function primaryLabel(result) { return result?.category === 'app' || result?.category === 'file' ? 'Open' : result?.category === 'web' ? 'Search'
+            : result?.category === 'clipboard' ? 'Paste' : 'Copy'; }
         function back() { if (page === 'results') return false; page = 'results'; return true; }
         function runAction(id) {}
         function showActions() { page = page === 'actions' ? 'results' : 'actions'; }
@@ -69,8 +70,9 @@ ShellRoot {
     property QtObject services: QtObject {
         property var spotlight: root.spotlight
         property var popups: QtObject { function hostVisibility(name, visible) {} }
-        property var config: ({ documents: { interface: { language: 'uk' }, layout: { barHeight: 40 } } })
-        function text(uk, en) { return uk; }
+        property var config: ({ documents: { interface: { language: 'auto' }, layout: { barHeight: 40 } } })
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     Component.onCompleted: Theme.resolve({ appearance: Quickshell.env('PENTAD_GALLERY_APPEARANCE') || 'dark',
         accent: Quickshell.env('PENTAD_GALLERY_ACCENT') || '#869677', fontFamily: 'Geist',
@@ -119,7 +121,7 @@ ShellRoot {
                     root.spotlight.results = [
                         { id: 'math-24*7', category: 'calc', title: '168', subtitle: '24*7 = 168', preview: { content: '168' } },
                         root.apps[2],
-                        { id: 'web-24*7', category: 'web', title: 'Шукати в інтернеті «24*7»', subtitle: 'https://duckduckgo.com/?q=24*7', icon: 'world-search' }
+                        { id: 'web-24*7', category: 'web', title: 'Search the web for 24*7', subtitle: 'https://duckduckgo.com/?q=24*7', icon: 'world-search' }
                     ];
                     root.spotlight.selectedIndex = 0;
                     root.phase = 1; step.restart();
@@ -134,7 +136,7 @@ ShellRoot {
                         preview: { type: 'file', kind: 'pdf', path: home + '/Documents/Sunset notes.pdf', size: 48000, modified: 1792400000000 } },
                     { id: 'file-3', category: 'file', title: 'Sunsets', subtitle: '~/Music', icon: 'folder',
                         preview: { type: 'file', kind: 'folder', path: home + '/Music/Sunsets', size: -1, modified: 1792400000000 } },
-                    { id: 'web-sunset', category: 'web', title: 'Шукати в інтернеті «sunset»', subtitle: 'https://duckduckgo.com/?q=sunset',
+                    { id: 'web-sunset', category: 'web', title: 'Search the web for sunset', subtitle: 'https://duckduckgo.com/?q=sunset',
                         icon: 'world-search', preview: { metadata: { Query: 'sunset' } } }
                 ];
                 root.spotlight.selectedIndex = 0;
@@ -156,12 +158,12 @@ ShellRoot {
                 const link = clip('4', 'https://www.example.org/news/today', 'link');
                 link.preview.host = 'example.org';
                 root.spotlight.results = [
-                    clip('5', 'коли ми в реєстр вносимо когось, або загалом відписки по каналах', 'text'),
+                    clip('5', 'when we add someone to the register, or unsubscribes across channels in general', 'text'),
                     link, clip('3', '#1e88e5', 'color'), clip('2', 'PNG image (1920x1080, 245 KB)', 'image'),
                     clip('1', '~/Documents/report.pdf', 'path')
                 ];
                 root.spotlight.selectedIndex = 0;
-                root.spotlight.selectionText = { text: 'коли ми в реєстр вносимо когось,\nабо загалом відписки по каналах —\nпишемо сюди', length: 96, lines: 3 };
+                root.spotlight.selectionText = { text: 'when we add someone to the register,\nor unsubscribes across channels in general,\nwe write it here', length: 96, lines: 3 };
                 root.phase = 4; step.restart();
             } else if (root.phase === 4) {
                 const pane = root.find(host.contentItem, 'spotlight-preview');
@@ -174,12 +176,12 @@ ShellRoot {
             } else if (root.phase === 5) {
                 const pane = root.find(host.contentItem, 'spotlight-preview');
                 root.check('clipboard-colour-gets-a-swatch', !!pane && pane.clipColor, String(pane?.clipColor));
-                root.spotlight.query = ':вогонь';
+                root.spotlight.query = ':fire';
                 root.spotlight.results = [
-                    { id: 'emoji-1f525', category: 'emoji', title: '🔥 :fire:', subtitle: 'вогонь', preview: { content: '🔥' } },
-                    { id: 'emoji-2764', category: 'emoji', title: '❤️‍🔥 :heart_on_fire:', subtitle: 'серце у вогні', preview: { content: '❤️‍🔥' } },
-                    { id: 'emoji-1f9ef', category: 'emoji', title: '🧯 :fire_extinguisher:', subtitle: 'вогнегасник', preview: { content: '🧯' } },
-                    { id: 'emoji-1f692', category: 'emoji', title: '🚒 :fire_engine:', subtitle: 'пожежна машина', preview: { content: '🚒' } }
+                    { id: 'emoji-1f525', category: 'emoji', title: '🔥 :fire:', subtitle: 'fire', preview: { content: '🔥' } },
+                    { id: 'emoji-2764', category: 'emoji', title: '❤️‍🔥 :heart_on_fire:', subtitle: 'heart on fire', preview: { content: '❤️‍🔥' } },
+                    { id: 'emoji-1f9ef', category: 'emoji', title: '🧯 :fire_extinguisher:', subtitle: 'fire extinguisher', preview: { content: '🧯' } },
+                    { id: 'emoji-1f692', category: 'emoji', title: '🚒 :fire_engine:', subtitle: 'fire engine', preview: { content: '🚒' } }
                 ];
                 root.spotlight.selectedIndex = 0;
                 root.phase = 6; step.restart();

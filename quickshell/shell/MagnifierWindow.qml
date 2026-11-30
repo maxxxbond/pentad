@@ -71,7 +71,7 @@ PanelWindow {
             anchors.topMargin: 12
             role: "caption"
             color: Qt.rgba(1, 1, 1, 0.8)
-            text: window.services.text("Esc або клік — закрити", "Esc or click to close")
+            text: window.services.text("Esc or click to close")
         }
     }
 }

@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import qs.theme
 import qs.services
 import qs.features.bar
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -49,7 +50,8 @@ ShellRoot {
     property QtObject fixtureServices: QtObject {
         readonly property bool preview: true
         readonly property bool safeMode: true
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var config: root.nativeServices.config
         readonly property var plugins: root.fixturePlugins
         readonly property var clock: root.fakeClock
@@ -70,7 +72,7 @@ ShellRoot {
             function command(name) { commands = commands.concat([name]); return 'fixture-' + commands.length; }
             readonly property var state: ({ kind: 'ready', value: { recording: false, keyboardLayout: 'EN',
                 keyboardLayoutName: 'English (US)', keyboardLayoutIndex: 0, keyboardLayoutCount: 2, keyboardLayouts: [
-                    { index: 0, label: 'EN', name: 'English (US)' }, { index: 1, label: 'UA', name: 'Ukrainian' }
+                    { index: 0, label: 'EN', name: 'English (US)' }, { index: 1, label: 'DE', name: 'German' }
                 ], telemetry: {
                 cpuPercent: 0.12, gpuPercent: null, memory: { used: 4 * 1073741824, total: 16 * 1073741824 }, rxBytesPerSecond: 1024, txBytesPerSecond: 2048
             } } })
@@ -80,7 +82,7 @@ ShellRoot {
     property string privacyProbeDetail: ''
     property bool telemetryPopupChecksDone: false
     property bool telemetryCaptureDone: false
-    property QtObject ukrainianText: QtObject { function text(uk, en) { return uk; } }
+    property QtObject translatedText: QtObject { function text(source, args) { return '[' + I18nLogic.format(source, args) + ']'; } function plural(count, one, other, args) { return '[' + I18nLogic.english.plural(count, one, other, args) + ']'; } }
     property bool captureReported: false
     property var pendingChecks: []
     property var outputProbe: null
@@ -182,7 +184,8 @@ ShellRoot {
     }
     // The preview audio service is unavailable, so the microphone indicator reads a fake capture state.
     property QtObject microphoneProbeServices: QtObject {
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property QtObject audio: QtObject {
             property bool active: true
             property bool muted: false
@@ -198,7 +201,8 @@ ShellRoot {
     property QtObject privacyProbeServices: QtObject {
         readonly property bool preview: true
         readonly property bool safeMode: true
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var config: root.privacyFixture.config
         readonly property var plugins: root.privacyFixture.plugins
         readonly property var clock: root.privacyFixture.clock
@@ -242,7 +246,8 @@ ShellRoot {
         readonly property var network: root.nativeServices.network
         readonly property var popups: root.nativeServices.popups
         readonly property var audio: root.audioProbeServices.audio
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property QtObject power: QtObject {
             readonly property var state: ({ kind: 'ready', value: { battery: { percent: 63.6, state: 'discharging' } } })
         }
@@ -255,7 +260,8 @@ ShellRoot {
         readonly property var network: root.nativeServices.network
         readonly property var power: root.nativeServices.power
         readonly property var popups: root.nativeServices.popups
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property QtObject audio: QtObject {
             property real contextualFeedbackUntil: 0
             property var selected: []
@@ -377,7 +383,7 @@ ShellRoot {
                 root.check('telemetry-output-destruction-disposes-popup', !root.outputProbe && !root.outputProbePopup);
                 telemetryProbe.visible = true;
                 const content = telemetryProbe.detailsPopover.contentItem;
-                content.services = root.ukrainianText;
+                content.services = root.translatedText;
                 content.value = { cpuPercent: 1, memory: { used: 15.9 * 1073741824, total: 16 * 1073741824 },
                     gpus: [ { id: 'card0', load: 0.89, memory: { used: 7.2 * 1073741824, total: 8 * 1073741824 } },
                         { id: 'card1', load: null, memory: null } ],
@@ -391,7 +397,7 @@ ShellRoot {
                     if (item.contentWidth !== undefined && item.contentWidth > item.width + 1) return false;
                     return Array.from(item.children || []).every(textFits);
                 }
-                root.check('telemetry-ukrainian-multiple-gpus-and-large-rates-fit', textFits(content));
+                root.check('telemetry-translated-multiple-gpus-and-large-rates-fit', textFits(content));
                 const networkCell = root.findNamedItem(content, 'telemetry-network-cell');
                 root.check('telemetry-five-metrics-use-three-columns-and-centered-last-pair', content.columns === 3
                     && networkCell.y === 104 && networkCell.x - networkCell.width - 8 === content.width - networkCell.x - networkCell.width);
@@ -563,7 +569,7 @@ ShellRoot {
                     const listed = options.map(option => option.text + (option.checked ? '*' : '')).join(' | ');
                     const before = desktop.commands.length;
                     if (options.length === 2) options[1].clicked();
-                    return revealed && tooltipHidden && opened && listed === 'English (US)* | Ukrainian' && options[1].checked
+                    return revealed && tooltipHidden && opened && listed === 'English (US)* | German' && options[1].checked
                         && desktop.commands[before] === 'keyboard-layout:1' && !keyboardIndicator.menu.opened;
                 })() },
                 { name: 'audio-indicator-right-click-lists-devices', passed: (function() {

@@ -45,7 +45,7 @@ Rectangle {
         + (otherOutput ? 22 : 0)
     height: implicitHeight
     clip: true
-    Accessible.name: game ? services.text('Ігровий простір: ', 'Game workspace: ') + game.title
+    Accessible.name: game ? services.text('Game workspace: ') + game.title
         : occupied ? (workspace.name || workspaceId) + ', ' + clients.length + ' windows' : workspaceId
     Accessible.role: Accessible.Button
     HoverHandler { id: workspaceHover }
@@ -177,7 +177,7 @@ Rectangle {
             visible: root.scene && !root.occupied && canvas.width >= 180 && canvas.height >= 100
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height / 2 + 28
-            text: root.services.text('Порожній простір', 'Empty workspace')
+            text: root.services.text('Empty workspace')
             color: Qt.alpha(Theme.tokens.text, 0.55)
         }
         Repeater {

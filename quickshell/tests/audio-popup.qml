@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import qs.theme
 import qs.services
 import qs.features.bar
+import "../logic/i18n.mjs" as I18nLogic
 
 // The popup of the bar's volume icon: the level of the default device with its own mute, the device
 // list and, for the output, what each application plays. Driven with the real pointer against a fake audio
@@ -86,7 +87,8 @@ ShellRoot {
         readonly property var power: root.nativeServices.power
         readonly property var popups: root.nativeServices.popups
         readonly property var audio: root.fakeAudio
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     PanelWindow {

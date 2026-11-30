@@ -15,7 +15,7 @@ Item {
     required property string role
     readonly property var ms: services ? services.modelSettings : null
     readonly property var document: ms ? ms.document : null
-    readonly property bool uk: services.text("uk", "en") === "uk"
+    readonly property var tr: services.i18n
     readonly property var providers: document && Array.isArray(document.providers) ? document.providers : []
     readonly property var choices: ms ? Rules.roleChoices(document, role, ms.lists) : []
     readonly property var current: ms ? Rules.currentChoice(document, role, ms.lists) : null
@@ -24,11 +24,11 @@ Item {
     readonly property var cloudInk: Rules.hue(Theme.config.appearance, "cloud")
     property bool manual: false
     readonly property var entries: {
-        const list = [{ value: "", label: t("Не вибрано", "None"), chips: [], sizeBytes: 0, cloud: false, providerName: "" }];
+        const list = [{ value: "", label: t("None"), chips: [], sizeBytes: 0, cloud: false, providerName: "" }];
         const known = current ? choices.some(function(choice) { return choice.value === current.value; }) : true;
         if (current && !known) list.push(Object.assign({ label: current.model }, current));
         for (const choice of choices) list.push(Object.assign({ label: choice.model }, choice));
-        list.push({ value: "__manual__", label: t("Ввести назву…", "Type a name…"), chips: [], sizeBytes: 0, cloud: false, providerName: "" });
+        list.push({ value: "__manual__", label: t("Type a name…"), chips: [], sizeBytes: 0, cloud: false, providerName: "" });
         return list;
     }
     readonly property int currentIndex: {
@@ -41,9 +41,9 @@ Item {
     implicitHeight: Metrics.controlMedium
     implicitWidth: 260
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function chipLabel(chip) {
-        if (chip === "vision") return t("зір", "vision");
+        if (chip === "vision") return t("vision");
         return chip;
     }
     function chipInk(chip) {
@@ -82,7 +82,7 @@ Item {
         textRole: "label"
         valueRole: "value"
         currentIndex: root.currentIndex
-        accessibleName: root.t("Модель", "Model")
+        accessibleName: root.t("Model")
         enabled: root.writable && !root.busy
         rightPadding: wellSize + wellInset + Metrics.space2 + (overlay.width > 0 ? overlay.width + Metrics.space2 : 0)
         onActivated: function(index) {
@@ -137,7 +137,7 @@ Item {
                     }
                     SettingsModelTag {
                         visible: row.modelData.cloud === true
-                        text: root.t("хмара", "cloud")
+                        text: root.t("cloud")
                         ink: root.cloudInk
                     }
                     SettingsModelTag {
@@ -147,7 +147,7 @@ Item {
                     PentadText {
                         visible: row.modelData.sizeBytes > 0
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Rules.bytesText(row.modelData.sizeBytes, root.uk)
+                        text: Rules.bytesText(row.modelData.sizeBytes, root.tr)
                         textFormat: Text.PlainText
                         role: "caption"
                         color: Theme.tokens.textMuted
@@ -176,12 +176,12 @@ Item {
         }
         SettingsModelTag {
             visible: !!root.current && root.current.cloud === true
-            text: root.t("хмара", "cloud")
+            text: root.t("cloud")
             ink: root.cloudInk
         }
         SettingsModelTag {
             visible: !!root.current && root.current.sizeBytes > 0
-            text: root.current ? Rules.bytesText(root.current.sizeBytes, root.uk) : ""
+            text: root.current ? Rules.bytesText(root.current.sizeBytes, root.tr) : ""
         }
     }
 
@@ -201,7 +201,7 @@ Item {
             model: root.providers.map(function(provider) { return { label: provider.name || provider.id, value: provider.id }; })
             textRole: "label"
             valueRole: "value"
-            accessibleName: root.t("Провайдер", "Provider")
+            accessibleName: root.t("Provider")
         }
         PentadTextField {
             id: manualField
@@ -209,8 +209,8 @@ Item {
             width: manualRow.width - (manualProvider.visible ? manualProvider.width + manualRow.spacing : 0) - 2 * (Metrics.controlMedium + manualRow.spacing)
             height: parent.height
             fill: Theme.tokens.surfaceOverlay
-            placeholderText: root.t("назва моделі", "model name")
-            accessibleName: root.t("Назва моделі", "Model name")
+            placeholderText: root.t("model name")
+            accessibleName: root.t("Model name")
             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
             Keys.onReturnPressed: root.commitManual()
             Keys.onEnterPressed: root.commitManual()
@@ -224,7 +224,7 @@ Item {
             controlHeight: Metrics.controlMedium
             restFill: Theme.tokens.surfaceOverlay
             iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
-            accessibleName: root.t("Застосувати", "Apply")
+            accessibleName: root.t("Apply")
             requestedEnabled: manualField.text.trim() !== "" && root.writable
             pending: root.busy
             onClicked: root.commitManual()
@@ -235,7 +235,7 @@ Item {
             restFill: "transparent"
             ink: Theme.tokens.textMuted
             iconSource: Qt.resolvedUrl("../../assets/icons/material/media/close-symbolic.svg")
-            accessibleName: root.t("Скасувати", "Cancel")
+            accessibleName: root.t("Cancel")
             onClicked: root.manual = false
         }
     }

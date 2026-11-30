@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../services"
+import "../logic/i18n.mjs" as I18nLogic
 
 // The overnight service against fake power, audio, notifications and config. The runner puts
 // recording stand-ins for systemd-inhibit, loginctl, python3, openrgb, timeout, hyprctl and notify-send on
@@ -99,7 +100,8 @@ ShellRoot {
         property var audio: fakeAudio
         property var notifications: fakeNotifications
         property var config: fakeConfig
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     Component {

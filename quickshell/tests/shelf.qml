@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.services
 import qs.features.shelf
 import qs.theme
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -65,7 +66,8 @@ ShellRoot {
     property Shelf shelf: Shelf { config: root.fakeConfig; cacheImages: false }
     // The Stash view on the shelf, with its own controller (selection, query, filter).
     property QtObject viewServices: QtObject {
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var shelf: root.shelf
         readonly property StashController stash: StashController { config: root.fakeConfig }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
@@ -75,7 +77,8 @@ ShellRoot {
     property TestEvent pointer: TestEvent {}
     property int quickCloses: 0
     property QtObject quickServices: QtObject {
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var shelf: root.shelf
         readonly property StashController stash: StashController { config: root.fakeConfig }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
@@ -253,11 +256,11 @@ ShellRoot {
                 root.check('pin-persists', config.saves === 10 && config.documents.shelf.entries.find(entry => entry.id === textId).pinned === true
                     && shelf.entries[3].pinned === true && shelf.unpinnedCount === 3 && shelf.limitUnpinned === 300
                     && root.results[root.ids.pin].ok === true);
-                shelf.addNote('Купити кабель');
+                shelf.addNote('Buy a cable');
                 shelf.addNote('https://example.test/a');
                 root.phase = 11;
             } else if (root.phase === 11 && shelf.entries.length === 6 && config.saves === 12 && !shelf.inFlight) {
-                root.check('note-added', shelf.entries[4].kind === 'text' && shelf.entries[4].text === 'Купити кабель'
+                root.check('note-added', shelf.entries[4].kind === 'text' && shelf.entries[4].text === 'Buy a cable'
                     && root.isoTime(shelf.entries[4].addedAt));
                 root.check('link-added', shelf.entries[5].kind === 'link' && shelf.entries[5].uri === 'https://example.test/a'
                     && config.documents.shelf.entries[5].kind === 'link');
@@ -269,7 +272,7 @@ ShellRoot {
             } else if (root.phase === 12 && shelf.entries.length === 9 && config.saves === 15 && !shelf.inFlight && root.results[root.ids.blank]) {
                 const pasted = shelf.entries[6], owned = shelf.entries[7];
                 root.check('empty-note-rejected', root.results[root.ids.blank]?.ok === false && root.results[root.ids.blank]?.reason === 'empty');
-                root.check('paste-text-adds-note', pasted.kind === 'text' && pasted.text === 'Вставлено з буфера' && root.isoTime(pasted.addedAt));
+                root.check('paste-text-adds-note', pasted.kind === 'text' && pasted.text === 'Pasted from the clipboard' && root.isoTime(pasted.addedAt));
                 root.check('paste-image-adds-owned-file', owned.owned === true && !owned.kind && owned.label === 'clip-fixture.png'
                     && owned.uri.indexOf('/pentad/stash/clip-fixture.png') > 0
                     && config.documents.shelf.entries[7].owned === true);
@@ -291,13 +294,13 @@ ShellRoot {
                 const openAll = root.find(quick, 'stash-quick-open-all');
                 const label = openAll ? openAll.text : '';
                 if (openAll) root.pointer.mouseClick(openAll, openAll.width / 2, openAll.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-                root.check('activity-open-all', label === 'Увесь Сховок · 9' && root.quickServices.stash.visible === true
+                root.check('activity-open-all', label === 'All of Stash · 9' && root.quickServices.stash.visible === true
                     && root.quickCloses === 1);
                 root.readHelperLog();
                 root.phase = 131;
             } else if (root.phase === 131 && root.helperLog) {
                 const copies = root.helperLog.filter(request => request.operation === 'copy');
-                root.check('copy-text-sends-note-text', copies[0]?.mode === 'text' && copies[0].value === 'Купити кабель'
+                root.check('copy-text-sends-note-text', copies[0]?.mode === 'text' && copies[0].value === 'Buy a cable'
                     && root.results[root.ids.copyNote]?.ok === true);
                 root.check('copy-spotify-sends-uri', copies[1]?.mode === 'text' && copies[1].value === shelf.entries[1].uri);
                 root.check('copy-downloaded-image-sends-local-path', copies[2]?.mode === 'image'
@@ -347,7 +350,7 @@ ShellRoot {
                     && failing.entries.length === 1 && failing.entries[0].id === 'legacy'
                     && failingConfig.saves === 1 && failingConfig.lastSaved.schemaVersion === 2
                     && failingConfig.documents.shelf.schemaVersion === 1);
-                failing.addNote('Після збою');
+                failing.addNote('After the failure');
                 root.phase = 16;
             } else if (root.phase === 16 && root.failingConfig.saves === 2 && root.failingShelf.entries.length === 2) {
                 root.check('next-mutation-saves-v2', root.failingConfig.documents.shelf.schemaVersion === 2

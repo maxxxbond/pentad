@@ -103,7 +103,7 @@ ShellRoot {
                 const tomorrow = OrganizerLogic.dayKey(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1));
                 root.organizer.calendarSources = [
                     { id: 'fixture-ok', label: 'Fixture', color: '#4FA3F7', read: function() {
-                        return Promise.resolve([{ id: 'e1', title: 'Подія', allDay: true, start: today, end: tomorrow }]);
+                        return Promise.resolve([{ id: 'e1', title: 'Event', allDay: true, start: today, end: tomorrow }]);
                     } },
                     { id: 'fixture-broken', label: 'Broken', read: function() { throw new Error('offline'); } },
                     { id: 'fixture-junk', label: 'Junk', read: function() { return 'not a list'; } },
@@ -119,19 +119,19 @@ ShellRoot {
                 root.finish();
                 return;
             }
-            const tasks = OrganizerLogic.addTask([], 'Купити молоко', 'fixture-task', 123);
-            const edited = OrganizerLogic.updateTask(tasks, 'fixture-task', { text: 'Купити хліб', done: true });
+            const tasks = OrganizerLogic.addTask([], 'Buy milk', 'fixture-task', 123);
+            const edited = OrganizerLogic.updateTask(tasks, 'fixture-task', { text: 'Buy bread', done: true });
             root.checks = [
                 { name: 'qml-services-load-organizer-config', passed:
                     root.services.config.documents.organizer.schemaVersion === 1
                     && root.services.config.documents.organizer.tasks.length === 0 },
                 { name: 'qml-organizer-edit-preserves-original-and-identity', passed:
-                    tasks[0].text === 'Купити молоко' && !tasks[0].done
-                    && edited[0].text === 'Купити хліб' && edited[0].done
+                    tasks[0].text === 'Buy milk' && !tasks[0].done
+                    && edited[0].text === 'Buy bread' && edited[0].done
                     && edited[0].id === 'fixture-task' && edited[0].createdAt === 123 },
             ];
             root.check('organizer-is-ready-before-edit', root.organizer.initialized);
-            root.organizer.setDraftText('Нове завдання');
+            root.organizer.setDraftText('New task');
             root.organizer.addTask(root.organizer.draftText);
             root.phase = 1;
         }

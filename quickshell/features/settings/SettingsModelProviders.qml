@@ -16,7 +16,7 @@ Item {
     readonly property var ms: services ? services.modelSettings : null
     readonly property var document: ms ? ms.document : null
     readonly property var providers: document && Array.isArray(document.providers) ? document.providers : []
-    readonly property bool uk: services.text("uk", "en") === "uk"
+    readonly property var tr: services.i18n
     readonly property bool writable: !!ms && ms.writableState.ok
     readonly property int columns: width >= 600 ? 3 : width >= 380 ? 2 : 1
     readonly property real gap: Metrics.space3
@@ -28,12 +28,11 @@ Item {
     objectName: "settings-model-providers"
     implicitHeight: grid.height
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function roleName(role) {
-        const names = { chat: ["Чат", "Chat"], fast: ["Швидка", "Fast"], vision: ["Зір", "Vision"], embed: ["Ембединги", "Embeddings"],
-            translate: ["Переклад", "Translation"] };
-        const pair = names[role] || [role, role];
-        return t(pair[0], pair[1]);
+        const names = { chat: "Chat", fast: "Fast", vision: "Vision", embed: "Embeddings",
+            translate: "Translation" };
+        return names[role] ? t(names[role]) : role;
     }
     // The sheet is drawn by the settings window over everything (flow 'model-provider').
     function openAdd(preset) {
@@ -98,11 +97,11 @@ Item {
 
                 readonly property bool off: !!card.list && (card.list.reason === "safe-mode" || card.list.reason === "preview")
                 function statusText() {
-                    if (card.off) return root.t("вимкнено", "off");
-                    if (!card.local) return root.t("хмара", "cloud");
-                    if (card.listState === "ready") return root.t("працює", "running");
-                    if (card.listState === "error") return root.t("недоступний", "offline");
-                    return root.t("перевірка…", "checking…");
+                    if (card.off) return root.t("off");
+                    if (!card.local) return root.t("cloud");
+                    if (card.listState === "ready") return root.t("running");
+                    if (card.listState === "error") return root.t("offline");
+                    return root.t("checking…");
                 }
                 function statusInk() {
                     if (card.off) return Theme.tokens.textMuted;
@@ -113,32 +112,32 @@ Item {
                 }
                 function keyText() {
                     switch (card.keyState) {
-                    case "stored": return root.t("ключ у сховищі", "key in the keyring");
-                    case "missing": return root.t("ключа немає", "no key stored");
-                    case "unavailable": return root.t("сховище недоступне", "keyring unavailable");
-                    case "env": return root.t("змінна ", "variable ") + card.modelData.credentialEnv;
-                    case "none": return root.t("без ключа", "no key");
-                    default: return root.t("ключ: перевірка…", "key: checking…");
+                    case "stored": return root.t("key in the keyring");
+                    case "missing": return root.t("no key stored");
+                    case "unavailable": return root.t("keyring unavailable");
+                    case "env": return root.t("variable ") + card.modelData.credentialEnv;
+                    case "none": return root.t("no key");
+                    default: return root.t("key: checking…");
                     }
                 }
                 function detailText() {
-                    if (card.off) return root.t("У безпечному режимі сервер не опитується.", "Safe mode does not ask the server.");
+                    if (card.off) return root.t("Safe mode does not ask the server.");
                     if (card.local && card.ollama) {
-                        if (card.listState === "error") return root.t("Не вдалося з’єднатися з сервером.", "Could not reach the server.");
+                        if (card.listState === "error") return root.t("Could not reach the server.");
                         const names = card.loadedModels.map(function(model) { return model.name; });
                         const parts = [];
                         if (card.meter.available)
-                            parts.push(root.t("Відеопам’ять ", "VRAM ") + Rules.formatBytes(card.meter.usedBytes, root.uk).value + "/"
-                                + Rules.bytesText(card.meter.totalBytes, root.uk));
-                        parts.push(names.length ? names.join(", ") + root.t(" у пам’яті", " in memory") : root.t("у пам’яті нічого", "nothing in memory"));
+                            parts.push(root.t("VRAM ") + Rules.formatBytes(card.meter.usedBytes, root.tr).value + "/"
+                                + Rules.bytesText(card.meter.totalBytes, root.tr));
+                        parts.push(names.length ? names.join(", ") + root.t(" in memory") : root.t("nothing in memory"));
                         const first = card.loadedModels.length ? Rules.minutesUntil(card.loadedModels[0].expiresAt, Date.now()) : -1;
-                        if (first > 0 && first !== Infinity) parts.push(root.t("ще ", "for ") + first + root.t(" хв", " min"));
+                        if (first > 0 && first !== Infinity) parts.push(root.t("for ") + first + root.t(" min"));
                         return parts.join(" · ");
                     }
-                    if (card.localOnlyBlocks) return root.t("Вимкнено: увімкнено «Лише локально».", "Off: “Local only” is on.");
-                    if (card.listState === "error" && card.list.reason === "denied") return root.t("Сервер відхилив ключ.", "The server refused the key.");
-                    return card.roles.length ? root.t("Ролі: ", "Roles: ") + card.roles.map(root.roleName).join(", ")
-                        : root.t("Не використовується жодною роллю", "Not used by any role");
+                    if (card.localOnlyBlocks) return root.t("Off: “Local only” is on.");
+                    if (card.listState === "error" && card.list.reason === "denied") return root.t("The server refused the key.");
+                    return card.roles.length ? root.t("Roles: ") + card.roles.map(root.roleName).join(", ")
+                        : root.t("Not used by any role");
                 }
 
                 Item {
@@ -218,7 +217,7 @@ Item {
                             visible: card.meter.available
                             meter: card.meter
                             hue: card.hueInk
-                            uk: root.uk
+                            tr: root.tr
                             services: root.services
                             barHeight: Metrics.space2 - 2
                         }
@@ -252,10 +251,10 @@ Item {
                             controlHeight: Metrics.controlSmall
                             restFill: Theme.tokens.surfaceOverlay
                             text: card.keyState !== "none" && card.keyState !== "env" && !card.local
-                                ? root.t("Замінити ключ", "Replace key") : root.t("Оновити", "Refresh")
-                            requestedEnabled: root.writable || text === root.t("Оновити", "Refresh")
+                                ? root.t("Replace key") : root.t("Refresh")
+                            requestedEnabled: root.writable || text === root.t("Refresh")
                             onClicked: {
-                                if (text === root.t("Оновити", "Refresh")) root.ms.refreshProvider(card.modelData.id);
+                                if (text === root.t("Refresh")) root.ms.refreshProvider(card.modelData.id);
                                 else root.openEdit(card.modelData, true);
                             }
                         }
@@ -266,7 +265,7 @@ Item {
                             ink: Theme.tokens.textMuted
                             iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/edit-symbolic.svg")
                             iconSize: Metrics.panelIcon
-                            accessibleName: root.t("Змінити провайдера", "Edit provider")
+                            accessibleName: root.t("Edit provider")
                             requestedEnabled: root.writable
                             onClicked: root.openEdit(card.modelData, false)
                         }
@@ -282,7 +281,7 @@ Item {
                         ink: Theme.tokens.textMuted
                         iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/delete-symbolic.svg")
                         iconSize: Metrics.panelIcon
-                        accessibleName: root.t("Видалити провайдера", "Remove provider")
+                        accessibleName: root.t("Remove provider")
                         requestedEnabled: root.writable
                         onClicked: {
                             root.clearKey = true;
@@ -301,9 +300,9 @@ Item {
                         PentadText {
                             width: parent.width
                             text: card.roles.length
-                                ? root.t("Видалити? Ролі ", "Remove it? The roles ") + card.roles.map(root.roleName).join(", ")
-                                    + root.t(" стануть порожніми.", " become empty.")
-                                : root.t("Видалити цього провайдера?", "Remove this provider?")
+                                ? root.t("Remove it? The roles ") + card.roles.map(root.roleName).join(", ")
+                                    + root.t(" become empty.")
+                                : root.t("Remove this provider?")
                             textFormat: Text.PlainText
                             role: "caption"
                             maximumLineCount: 2
@@ -312,7 +311,7 @@ Item {
                         PentadChip {
                             objectName: "settings-provider-clear-key-" + card.modelData.id
                             visible: !!card.modelData.credential
-                            text: root.t("Стерти ключ зі сховища", "Clear its keyring key")
+                            text: root.t("Clear its keyring key")
                             checked: root.clearKey
                             onToggled: root.clearKey = !root.clearKey
                         }
@@ -327,7 +326,7 @@ Item {
                             controlHeight: Metrics.controlSmall
                             restFill: "transparent"
                             ink: Theme.tokens.textMuted
-                            text: root.t("Скасувати", "Cancel")
+                            text: root.t("Cancel")
                             onClicked: root.confirming = ""
                         }
                         PentadButton {
@@ -335,7 +334,7 @@ Item {
                             controlHeight: Metrics.controlSmall
                             restFill: Theme.tokens.surfaceOverlay
                             ink: Theme.tokens.error
-                            text: root.t("Видалити", "Remove")
+                            text: root.t("Remove")
                             pending: !!root.ms && root.ms.busy === "remove-provider"
                             onClicked: {
                                 if (root.ms.removeProvider(card.modelData.id, !!card.modelData.credential && root.clearKey)) root.confirming = "";
@@ -363,7 +362,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     controlHeight: Metrics.controlSmall
                     restFill: "transparent"
-                    text: "+ " + root.t("Додати провайдера", "Add provider")
+                    text: "+ " + root.t("Add provider")
                     requestedEnabled: root.writable
                     onClicked: root.openAdd(root.addPreset())
                 }
@@ -380,7 +379,7 @@ Item {
                             interactive: true
                             enabled: root.writable
                             opacity: enabled ? 1 : Metrics.stateDisabled
-                            text: modelData.id === "openai-compatible" ? root.t("OpenAI-сумісний", "OpenAI-compatible") : modelData.name
+                            text: modelData.id === "openai-compatible" ? root.t("OpenAI-compatible") : modelData.name
                             onClicked: root.openAdd(modelData.id)
                         }
                     }

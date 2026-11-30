@@ -22,9 +22,7 @@ An external widget does not need a Pentad source change or a build step. Create 
     {
       "key": "message",
       "kind": "text",
-      "label": "Message",
-      "labelUk": "Повідомлення",
-      "labelEn": "Message"
+      "label": "Message"
     }
   ]
 }
@@ -50,7 +48,7 @@ Item {
     PentadText {
         id: label
         anchors.centerIn: parent
-        text: root.settings.message || root.services.text("Привіт!", "Hello!")
+        text: root.settings.message || root.services.text("Hello!")
         textFormat: Text.PlainText
         role: "body"
     }
@@ -67,7 +65,7 @@ The host supplies all five properties and merges settings before loading the vie
 
 ## Declare configuration once
 
-Use `settingsFields` to declare editable values; the host generates their controls. Supported kinds are `text`, `integer`, `number`, `boolean`, `select`, and `color`. Numeric fields accept `min` and `max`; select fields require scalar `{ "value": ..., "label": "..." }` options. Keep a `label` fallback as well as `labelUk` and `labelEn`. The generated widget settings page uses the language pair; legacy forms use the fallback. `labelKey` alone is displayed as a key, not translated through the shipped catalogs.
+Use `settingsFields` to declare editable values; the host generates their controls. Supported kinds are `text`, `integer`, `number`, `boolean`, `select`, and `color`. Numeric fields accept `min` and `max`; select fields require scalar `{ "value": ..., "label": "..." }` options. Write `label` and `help` in English; the host translates them through the catalogs when it shows them, and shows the English text when a translation is missing. `labelKey` is an older form that is shown as it is, so prefer `label`. In the view, write text with `services.text("Open {name}", { name })` and `services.plural(count, "{count} file", "{count} files")`; see [translations](translations.md).
 
 Defaults have one precedence order everywhere: a saved placement value overrides `manifest.defaults`, which overrides a field's `default`. An empty string, `false`, or `0` is an explicit value. Prefer declaring each default in one place; give every setting the view needs a default. The runtime rejects undeclared keys, incorrect types and values outside bounds. Framework keys beginning with `_` are reserved for placement and frame settings.
 

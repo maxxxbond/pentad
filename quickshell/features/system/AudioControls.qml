@@ -140,10 +140,10 @@ Item {
         const device = deviceFor(kind);
         return { available: !!device && services.audio.active && !services.audio.safeMode,
             active: !!device && device.muted, pending: !!(kind === "output" ? outputMuteRequest || outputDefaultRequest : inputMuteRequest || inputDefaultRequest),
-            error: error, subtitle: device ? device.label : services.text("Недоступно", "Unavailable"),
+            error: error, subtitle: device ? device.label : services.text("Unavailable"),
             value: volumeRequest(kind) ? desiredVolume(kind) : device ? device.volume : 0,
             confirmedValue: device ? device.volume : NaN, selectedId: device ? device.id : "",
-            choices: devicesFor(kind), unavailableReason: device ? "" : services.text("Немає пристрою", "No device") };
+            choices: devicesFor(kind), unavailableReason: device ? "" : services.text("No device") };
     }
     function showContext(kind, anchor) {
         const sameTrigger = appearanceMenu.anchorItem === anchor;
@@ -191,7 +191,7 @@ Item {
                         popupManager: root.services.popups || null
                         contextOpened: appearanceMenu.opened && appearanceMenu.anchorItem === alternate
                         definition: Controls.controlDefinition("audio-" + modelData, {
-                            label: root.services.text(modelData === "output" ? "Гучність" : "Мікрофон", modelData === "output" ? "Volume" : "Microphone"),
+                            label: root.services.text(modelData === "output" ? "Volume" : "Microphone"),
                             icon: Qt.resolvedUrl("../../assets/icons/material/" + (modelData === "output" ? "volume-up-symbolic.svg" : "media/mic-symbolic.svg")).toString()
                         })
                         controlState: root.controlStateFor(modelData)

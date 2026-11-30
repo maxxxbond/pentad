@@ -4,6 +4,7 @@ import qs.shell
 import qs.features.shelf
 import qs.theme
 import '../logic/shelf.mjs' as ShelfLogic
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -17,7 +18,8 @@ ShellRoot {
         readonly property var shelf: root.shelf
         readonly property QtObject stash: QtObject { property bool exporting: false }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property QtObject shelf: QtObject {
         property bool ready: true

@@ -26,9 +26,8 @@ Item {
         PentadText {
             width: parent.width
             text: trayArea.hiddenTiles.length
-                ? trayArea.services.text("Сховані — натисніть, щоб додати", "Hidden — tap to add")
-                : trayArea.services.text("Усі елементи на місці. Перетягуйте, тягніть за куточок, щоб змінити розмір.",
-                    "Everything is placed. Drag to move, pull the corner to resize.")
+                ? trayArea.services.text("Hidden — tap to add")
+                : trayArea.services.text("Everything is placed. Drag to move, pull the corner to resize.")
             role: "caption"
             color: Theme.tokens.textMuted
             wrapMode: Text.Wrap

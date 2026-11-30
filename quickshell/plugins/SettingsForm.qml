@@ -11,6 +11,8 @@ Column {
     required property var manifest
     required property var settings
     property string error: ''
+    property var services: null
+    function t(source) { return services && typeof services.text === 'function' ? services.text(source) : source; }
     signal settingsEdited(var validatedSettings)
     readonly property var validatedSettings: Rules.validateSettings(manifest, settings)
     spacing: 8
@@ -28,7 +30,7 @@ Column {
             required property var modelData
             width: form.width
             spacing: 4
-            readonly property string label: modelData.label || modelData.labelKey || modelData.key
+            readonly property string label: modelData.label ? form.t(modelData.label) : (modelData.labelKey || modelData.key)
             readonly property var value: {
                 var validated = form.validatedSettings;
                 return validated.ok ? validated.settings[modelData.key] : form.settings[modelData.key];
@@ -45,7 +47,7 @@ Column {
                 accessibleName: fieldRow.label
                 text: { var options = fieldRow.modelData.options || [];
                     var option = options.find(function(item) { return item.value === fieldRow.value; });
-                    return option ? option.label : 'Select'; }
+                    return option ? form.t(option.label) : form.t('Select'); }
                 onClicked: {
                     var options = fieldRow.modelData.options;
                     var index = options.findIndex(function(item) { return item.value === fieldRow.value; });

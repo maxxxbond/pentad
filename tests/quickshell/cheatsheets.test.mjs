@@ -2,21 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sheets, groupsFor, sheetIds, sheetForWindow } from '../../quickshell/logic/cheatsheets.mjs';
 import { filterBinds, countBinds, labelFor } from '../../quickshell/logic/keybinds.mjs';
+import { markedText } from './i18n-helpers.mjs';
 
 test('offline sheets supply translated groups and rows compatible with keybind rendering', () => {
-    assert.deepEqual(sheets('en').map(sheet => sheet.id), ['pentad', 'neovim', 'browser', 'git', 'terminal', 'kitty']);
-    for (const sheet of sheets('en')) {
-        const en = groupsFor(sheet.id, 'en');
-        const uk = groupsFor(sheet.id, 'uk');
+    assert.deepEqual(sheets().map(sheet => sheet.id), ['pentad', 'neovim', 'browser', 'git', 'terminal', 'kitty']);
+    for (const sheet of sheets()) {
+        const en = groupsFor(sheet.id);
+        const translated = groupsFor(sheet.id, markedText);
         assert.ok(countBinds(en) >= 20);
-        assert.equal(countBinds(en), countBinds(uk));
+        assert.equal(countBinds(en), countBinds(translated));
         assert.equal(new Set(en.map(group => group.id)).size, en.length);
         en.forEach((group, i) => {
-            assert.notEqual(group.label, uk[i].label);
-            assert.equal(labelFor(group, 'en'), group.label);
+            assert.equal(translated[i].label, '[' + group.label + ']');
+            assert.equal(labelFor(group), group.label);
             group.binds.forEach((bind, j) => {
                 assert.ok(bind.keys.length && bind.keys.every(key => typeof key === 'string'));
-                assert.notEqual(bind.description, uk[i].binds[j].description);
+                assert.equal(translated[i].binds[j].description, '[' + bind.description + ']');
                 assert.equal(bind.described, true);
             });
         });
@@ -25,37 +26,37 @@ test('offline sheets supply translated groups and rows compatible with keybind r
     }
 });
 
-test('search works in both languages regardless of display language', () => {
-    assert.ok(countBinds(filterBinds(groupsFor('browser', 'en'), 'закладку', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('neovim', 'uk'), 'undo', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('pentad', 'uk'), 'Super+/', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('git', 'en'), 'сховати', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('terminal', 'uk'), 'history', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('git', 'uk'), 'blame', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('git', 'en'), 'скасувати', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('kitty', 'uk'), 'new tab', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('kitty', 'en'), 'вкладку', {})));
-    assert.ok(countBinds(filterBinds(groupsFor('kitty', 'en'), 'ctrl+shift+t', {})));
+test('search finds the English and the translated text', () => {
+    assert.ok(countBinds(filterBinds(groupsFor('neovim'), 'undo', {})));
+    assert.ok(countBinds(filterBinds(groupsFor('pentad'), 'Super+/', {})));
+    assert.ok(countBinds(filterBinds(groupsFor('terminal'), 'history', {})));
+    assert.ok(countBinds(filterBinds(groupsFor('git'), 'blame', {})));
+    assert.ok(countBinds(filterBinds(groupsFor('kitty'), 'new tab', {})));
+    assert.ok(countBinds(filterBinds(groupsFor('kitty'), 'ctrl+shift+t', {})));
+    const translate = source => source === 'New tab' ? 'Zyx tab' : source;
+    const kitty = groupsFor('kitty', translate);
+    assert.ok(countBinds(filterBinds(kitty, 'zyx', {})), 'the translation is searchable');
+    assert.ok(countBinds(filterBinds(kitty, 'new tab', {})), 'the English text stays searchable');
 });
 
 test('unknown sheets are empty and callers cannot mutate shared data', () => {
-    assert.deepEqual(groupsFor('unknown', 'en'), []);
-    const first = groupsFor('pentad', 'en');
+    assert.deepEqual(groupsFor('unknown'), []);
+    const first = groupsFor('pentad');
     first[0].binds[0].keys[0] = 'changed';
     first[0].binds.length = 0;
-    assert.equal(groupsFor('pentad', 'en')[0].binds[0].keys[0], 'Super');
-    assert.equal(sheets((uk, en) => uk)[2].label, 'Браузер');
+    assert.equal(groupsFor('pentad')[0].binds[0].keys[0], 'Super');
+    assert.equal(sheets(markedText)[2].label, '[Browser]');
 });
 
 test('every offline bind carries mods, key and a false duplicate flag', () => {
-    const pentad = groupsFor('pentad', 'en');
+    const pentad = groupsFor('pentad');
     const rows = pentad.flatMap(group => group.binds);
     const find = keys => rows.find(entry => entry.keys.join('+') === keys);
     assert.deepEqual([find('Super').mods, find('Super').key], [['Super'], '']);
     assert.deepEqual([find('Alt+Shift+Tab').mods, find('Alt+Shift+Tab').key], [['Alt', 'Shift'], 'Tab']);
     assert.deepEqual([find('Esc').mods, find('Esc').key], [[], 'Esc']);
     for (const id of sheetIds()) {
-        for (const group of groupsFor(id, 'en')) {
+        for (const group of groupsFor(id)) {
             for (const entry of group.binds) {
                 assert.ok(Array.isArray(entry.mods) && typeof entry.key === 'string', id);
                 assert.equal(entry.duplicate, false);
@@ -63,13 +64,13 @@ test('every offline bind carries mods, key and a false duplicate flag', () => {
         }
     }
     // The modifier option of the shared filter works on catalog rows.
-    assert.ok(countBinds(filterBinds(groupsFor('kitty', 'en'), '', { mods: ['Ctrl', 'Shift'] })) > 10);
-    assert.deepEqual(filterBinds(groupsFor('kitty', 'en'), '', { duplicates: true }), []);
+    assert.ok(countBinds(filterBinds(groupsFor('kitty'), '', { mods: ['Ctrl', 'Shift'] })) > 10);
+    assert.deepEqual(filterBinds(groupsFor('kitty'), '', { duplicates: true }), []);
 });
 
 test('sheet ids follow the catalog', () => {
     assert.deepEqual(sheetIds(), ['pentad', 'neovim', 'browser', 'git', 'terminal', 'kitty']);
-    assert.deepEqual(sheetIds(), sheets('en').map(sheet => sheet.id));
+    assert.deepEqual(sheetIds(), sheets().map(sheet => sheet.id));
     sheetIds().push('x');
     assert.equal(sheetIds().length, 6);
 });

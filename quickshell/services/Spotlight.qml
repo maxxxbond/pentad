@@ -62,18 +62,18 @@ QtObject {
     readonly property var actions: [ ...(!pending && selectedResult ? [
         { id: 'primary', label: primaryLabel(selectedResult), shortcut: 'Enter' },
         ...(selectedResult.category === 'app' ? [{ id: 'pin', label: history.pinned.includes(selectedResult.id)
-            ? tr('Відкріпити', 'Unpin') : tr('Закріпити', 'Pin'), shortcut: 'Ctrl+Shift+P' }] : []),
+            ? tr('Unpin') : tr('Pin'), shortcut: 'Ctrl+Shift+P' }] : []),
         ...(selectedResult.category === 'clipboard' ? [
-            clipboardPastes ? { id: 'copy', label: tr('Копіювати', 'Copy'), shortcut: 'Ctrl+C' }
-                : pasteTarget ? { id: 'paste', label: tr('Вставити', 'Paste'), shortcut: 'Shift+Enter' } : null,
-            { id: 'delete', label: tr('Видалити', 'Delete'), shortcut: 'Ctrl+Delete' }].filter(item => item) : []),
+            clipboardPastes ? { id: 'copy', label: tr('Copy'), shortcut: 'Ctrl+C' }
+                : pasteTarget ? { id: 'paste', label: tr('Paste'), shortcut: 'Shift+Enter' } : null,
+            { id: 'delete', label: tr('Delete'), shortcut: 'Ctrl+Delete' }].filter(item => item) : []),
         ...(selectedResult.category === 'file' ? [
-            { id: 'reveal', label: tr('Показати в теці', 'Show in folder'), shortcut: '' },
-            { id: 'copy-path', label: tr('Копіювати шлях', 'Copy path'), shortcut: 'Ctrl+C' }] : []),
-        { id: 'details', label: tr('Докладніше', 'Show details'), shortcut: 'Ctrl+Space' }
+            { id: 'reveal', label: tr('Show in folder'), shortcut: '' },
+            { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
+        { id: 'details', label: tr('Show details'), shortcut: 'Ctrl+Space' }
         ] : []),
-        { id: 'mode-app', label: tr('Застосунки', 'Applications'), shortcut: '' },
-        { id: 'mode-clipboard', label: tr('Буфер обміну', 'Clipboard'), shortcut: 'cb' },
+        { id: 'mode-app', label: tr('Applications'), shortcut: '' },
+        { id: 'mode-clipboard', label: tr('Clipboard'), shortcut: 'cb' },
         { id: 'mode-emoji', label: 'Emoji', shortcut: ':' }
     ]
     onQueryChanged: {
@@ -169,9 +169,9 @@ QtObject {
     }
     Component.onCompleted: if (!services.preview && !services.safeMode) request({ operation: 'history' }, result => {
         if (result.ok) { history = Dispatch.parseHistory(JSON.stringify(result.history)); if (visible) rerank(); }
-        else error = tr('Історія виборів недоступна', 'Launch history unavailable');
+        else error = tr('Launch history unavailable');
     })
-    function tr(uk, en) { return services.text(uk, en); }
+    function tr(source, args) { return services.text(source, args); }
     property SpotlightHelper helper: SpotlightHelper {
         helperPath: root.services.config.helperPath.replace(/pentad-files\.py$/, 'pentad_spotlight.py')
         stateRoot: root.services.config.stateRoot
@@ -262,7 +262,7 @@ QtObject {
             requestLatest('clipboard-list', { operation: 'clipboard-list' }, result => {
                 if (!session.current(token)) return;
                 clipboard = result.ok ? result.text.split('\n').map(Search.parseCliphistLine).filter(item => item !== null) : [];
-                if (!result.ok) error = tr('Історія буфера обміну недоступна', 'Clipboard history unavailable');
+                if (!result.ok) error = tr('Clipboard history unavailable');
                 accept(token);
             });
         } else if (clean.startsWith(':')) {
@@ -282,7 +282,7 @@ QtObject {
                 // so the next keystroke does not ask the helper again.
                 if (result.ok) emojiRecords = result.records;
                 if (!session.current(token)) return;
-                if (!result.ok) error = tr('Не вдалося завантажити emoji', 'Could not load emoji');
+                if (!result.ok) error = tr('Could not load emoji');
                 accept(token);
             });
         } else {
@@ -317,7 +317,7 @@ QtObject {
         else if (id) loadImage(id, 'details-image', reply => {
             if (!session.current(token) || selectedResult?.id !== result.id || page !== 'details') return;
             if (reply.ok) previewImage = reply.image;
-            else error = tr('Попередній перегляд недоступний', 'Preview unavailable');
+            else error = tr('Preview unavailable');
         });
     }
     function pin() {
@@ -332,23 +332,23 @@ QtObject {
             actionPending = session.actionPending;
             if (!current) return;
             if (reply.ok) { page = 'results'; rerank(); }
-            else error = tr('Не вдалося зберегти закріплення', 'Could not save pin');
+            else error = tr('Could not save pin');
         });
     }
     function primaryLabel(result) {
-        return result?.category === 'app' || result?.category === 'file' ? tr('Відкрити', 'Open')
-            : result?.category === 'web' ? tr('Шукати', 'Search')
-            : result?.category === 'clipboard' && clipboardPastes ? tr('Вставити', 'Paste') : tr('Копіювати', 'Copy');
+        return result?.category === 'app' || result?.category === 'file' ? tr('Open')
+            : result?.category === 'web' ? tr('Search')
+            : result?.category === 'clipboard' && clipboardPastes ? tr('Paste') : tr('Copy');
     }
     function group(result) {
         if (!result) return '';
         if (!query.trim() && result.category === 'app') {
-            if (history.pinned.includes(result.id)) return tr('Закріплені', 'Pinned');
-            if (history.recent.some(item => item.id === result.id)) return tr('Нещодавні', 'Recent');
+            if (history.pinned.includes(result.id)) return tr('Pinned');
+            if (history.recent.some(item => item.id === result.id)) return tr('Recent');
         }
-        return ({ app: tr('Застосунки', 'Applications'), calc: tr('Калькулятор', 'Calculator'),
-            clipboard: tr('Буфер обміну', 'Clipboard'), emoji: 'Emoji', file: tr('Файли', 'Files'),
-            web: tr('Вебпошук', 'Web search') })[result.category] || '';
+        return ({ app: tr('Applications'), calc: tr('Calculator'),
+            clipboard: tr('Clipboard'), emoji: 'Emoji', file: tr('Files'),
+            web: tr('Web search') })[result.category] || '';
     }
     function runAction(id) {
         if (id === 'mode-app' || id === 'mode-clipboard' || id === 'mode-emoji') {
@@ -385,15 +385,15 @@ QtObject {
                 history = Dispatch.recordLaunch(history, result.id);
                 request({ operation: 'record', id: result.id }, saved => {
                     if (saved.ok) history = Dispatch.parseHistory(JSON.stringify(saved.history));
-                    else if (session.current(token)) error = tr('Не вдалося зберегти історію', 'Could not save launch history');
+                    else if (session.current(token)) error = tr('Could not save launch history');
                 });
             }
             if (!session.live(token)) return;
             actionPending = session.actionPending;
             if (!current) return;
-            if (!reply.ok) { error = tr('Не вдалося виконати дію', 'Could not complete this action'); return; }
+            if (!reply.ok) { error = tr('Could not complete this action'); return; }
             if (remove) { page = 'results'; search(); }
-            else if (keepOpen) { page = 'results'; status = tr('Скопійовано', 'Copied'); }
+            else if (keepOpen) { page = 'results'; status = tr('Copied'); }
             else {
                 close();
                 if (pasting) {

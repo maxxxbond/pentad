@@ -17,7 +17,7 @@ This file holds what every task needs. Details live in `docs/agents/`; read a pa
 5. **Reuse before you build.** Shared components, services, theme tokens and `logic/` helpers exist; extend them instead of copying.
 6. **Ask about what the user owns; decide the rest.** Scope, visible design direction, public contracts, dependencies and anything hard to undo are the user's. For everything else, pick the sensible default and state it.
 7. **Everything committed will be public.** No secrets, personal data, personal paths or real-desktop screenshots in code, fixtures, docs or commit messages.
-8. **Language.** Reply in the language the user writes in. Code, comments, docs and commit messages are English. Every user-visible string ships in English; a Ukrainian translation is optional.
+8. **Language.** Reply in the language the user writes in. Code, comments, docs and commit messages are English. Every user-visible string is written in English; translations live in catalogs and are optional.
 
 ## How to work
 
@@ -65,7 +65,7 @@ The runnable form of these rules, with the table of safe and forbidden commands,
 - Pure models live in Qt-free `quickshell/logic/*.mjs` with a `tests/quickshell/<name>.test.mjs`; native adapters in `quickshell/services/`; views in `features/`, `components/`, `widgets/`. Never import Qt types into `logic/`.
 - Services are passed down as a `services` property, not singletons; the only singletons are in `quickshell/theme/`. Every adapter honours `preview` and `safeMode`.
 - Every subscription, `Timer`, `Process`, request and window has an owner and a lifetime; hidden surfaces do no work.
-- User-visible text: `services.text("Українська", "English")` in QML, `labelUk`/`labelEn` in manifests and the settings catalog. `quickshell/catalogs/*.json` is not loaded at runtime.
+- User-visible text: English in the code, `services.text("Open {name}", { name })` and `services.plural(...)` in QML, English `label`/`help` in manifests and the settings catalog. Translations are in `quickshell/catalogs/<code>.json`, and a missing one shows English. See [translations](docs/development/translations.md).
 - Use the shared `Pentad*` components and `Theme`/`Metrics` tokens, never literal colours, radii or font sizes.
 - QML on Quickshell is rare in training data, so invented properties and broken bindings are the typical failure. Every QML change gets `qmlformat` and the `qmllint` comparison against HEAD; after two failed attempts with the same idea, change the approach.
 - Design contract, in short: borderless (separators yes, outlines no, except errors); capsules for buttons, chips and segmented controls, circles for icon buttons, 6–8 px rectangles for fields (capsules on a settings row); concentric radii; base-4 compact spacing; text roles 12/14/16/20; stacked lines sit solid; accent marks foreground, never floods a background; focus ring for keyboard only; less visible text; click outside closes popups, no hover-dismiss timers. Full summary and the binding sources: [architecture.md](docs/agents/architecture.md#design-contract-summary).

@@ -12,13 +12,12 @@ const page = (id, group, tabs) => ({
   id,
   group,
   icon: 'x',
-  labelUk: id,
-  labelEn: id,
+  label: id,
   keywords: [],
   ...(tabs ? { tabs } : {}),
   sections: [],
 });
-const tabs = (...ids) => ids.map((id) => ({ id, labelUk: id, labelEn: id }));
+const tabs = (...ids) => ids.map((id) => ({ id, label: id }));
 
 const pages = [
   page('wallpaper', 'personalization', tabs('look', 'colors')),

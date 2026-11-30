@@ -59,17 +59,12 @@ function fieldErrors(field, path, errors) {
   if (typeof field.key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(field.key)) errors.push(`${path}.key is invalid`);
   if (!['text', 'integer', 'number', 'boolean', 'select', 'color'].includes(field.kind)) errors.push(`${path}.kind is invalid`);
   if (!(typeof field.label === 'string' || typeof field.labelKey === 'string')) errors.push(`${path} requires label or labelKey`);
-  for (const key of ['label', 'labelKey', 'labelUk', 'labelEn', 'help', 'helpUk', 'helpEn', 'group', 'groupUk', 'groupEn'])
+  for (const key of ['label', 'labelKey', 'help', 'group'])
     if (own(field, key) && typeof field[key] !== 'string') errors.push(`${path}.${key} must be a string`);
   if (own(field, 'step') && (typeof field.step !== 'number' || !Number.isFinite(field.step) || field.step <= 0)) errors.push(`${path}.step must be positive and finite`);
   if (own(field, 'showWhen') && (!object(field.showWhen) || typeof field.showWhen.key !== 'string'
       || !/^[A-Za-z][A-Za-z0-9_]*$/.test(field.showWhen.key) || !own(field.showWhen, 'equals') || !scalar(field.showWhen.equals)))
     errors.push(`${path}.showWhen must contain a setting key and scalar equals value`);
-  if (Array.isArray(field.options)) for (const [index, option] of field.options.entries()) {
-    if (!object(option)) continue;
-    for (const key of ['labelUk', 'labelEn'])
-      if (own(option, key) && typeof option[key] !== 'string') errors.push(`${path}.options[${index}].${key} must be a string`);
-  }
   if (own(field, 'default')) {
     if (!validFieldValue(field, field.default)) errors.push(`${path}.default has the wrong type or value`);
     if (outsideBounds(field, field.default)) errors.push(`${path}.default is outside its bounds`);

@@ -21,7 +21,6 @@ Item {
     property var now: new Date()
     // What a drag exports; the view passes the whole selection when this row is part of it.
     property var dragUris: dragUri ? [dragUri] : []
-    readonly property string language: services.text('uk', 'en')
     readonly property string localUri: ShelfLogic.shelfLocalUri(entry)
     readonly property string dragUri: ShelfLogic.shelfDragUri(entry, info)
     readonly property string type: StashLogic.entryType(entry, info)
@@ -135,7 +134,7 @@ Item {
             solid: true
             role: 'caption'
             color: Theme.tokens.textMuted
-            text: StashLogic.entrySubtitle(row.entry, row.info, { language: row.language, home: Quickshell.env('HOME') || '' })
+            text: StashLogic.entrySubtitle(row.entry, row.info, { tr: services.i18n, home: Quickshell.env('HOME') || '' })
             textFormat: Text.PlainText
             wrapMode: Text.NoWrap
             elide: Text.ElideMiddle
@@ -156,7 +155,7 @@ Item {
             role: 'caption'
             color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap
-            text: StashLogic.rowTime(row.entry, row.sectionId, row.language, row.now)
+            text: StashLogic.rowTime(row.entry, row.sectionId, services.i18n, row.now)
         }
         Row {
             id: actions
@@ -170,7 +169,7 @@ Item {
                 iconSize: Metrics.panelIcon
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/push-pin-symbolic.svg')
                 checked: row.entry.pinned === true
-                accessibleName: row.entry.pinned ? row.services.text('Відкріпити', 'Unpin') : row.services.text('Закріпити', 'Pin')
+                accessibleName: row.entry.pinned ? row.services.text('Unpin') : row.services.text('Pin')
                 focusPolicy: Qt.TabFocus
                 onClicked: row.pinToggled()
             }
@@ -179,7 +178,7 @@ Item {
                 controlHeight: 28
                 iconSize: Metrics.panelIcon
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/content-copy-symbolic.svg')
-                accessibleName: row.services.text('Копіювати', 'Copy')
+                accessibleName: row.services.text('Copy')
                 focusPolicy: Qt.TabFocus
                 onClicked: row.copyRequested()
             }
@@ -189,7 +188,7 @@ Item {
                 controlHeight: 28
                 iconSize: Metrics.panelIcon
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/more-horiz-symbolic.svg')
-                accessibleName: row.services.text('Більше дій', 'More actions')
+                accessibleName: row.services.text('More actions')
                 focusPolicy: Qt.TabFocus
                 onClicked: row.contextRequested(more.mapToItem(row, 0, more.height))
             }

@@ -118,7 +118,7 @@ test('scripts never interpolate unvalidated language or target text', () => {
 });
 
 test('every area tool has a label for the picker overlay', () => {
-  const text = (uk, en) => en;
+  const text = source => source;
   for (const kind of regionActions) assert.notEqual(pickLabel(kind, text), '', kind);
   assert.equal(pickLabel('nope', text), '');
 });

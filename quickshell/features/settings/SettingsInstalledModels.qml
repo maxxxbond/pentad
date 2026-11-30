@@ -12,7 +12,7 @@ Item {
     required property var services
     readonly property var ms: services ? services.modelSettings : null
     readonly property var document: ms ? ms.document : null
-    readonly property bool uk: services.text("uk", "en") === "uk"
+    readonly property var tr: services.i18n
     readonly property var cards: ms ? Rules.installedModels(document, ms.lists, ms.loaded, ms.vram) : []
     readonly property var locals: Rules.localOllamaProviders(document)
     readonly property string view: {
@@ -33,8 +33,8 @@ Item {
     objectName: "settings-installed-models"
     implicitHeight: root.view === "ready" ? grid.height : note.implicitHeight + 2 * Metrics.space3
 
-    function t(uk, en) { return services.text(uk, en); }
-    function chipLabel(chip) { return chip === "vision" ? t("зір", "vision") : chip; }
+    function t(source, args) { return services.text(source, args); }
+    function chipLabel(chip) { return chip === "vision" ? t("vision") : chip; }
     function chipInk(chip) {
         if (chip === "vision") return Rules.hue(Theme.config.appearance, "vision");
         if (chip === "embedding") return Rules.hue(Theme.config.appearance, "embed");
@@ -67,11 +67,11 @@ Item {
             x: Metrics.space4
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - 2 * Metrics.space4
-            text: root.view === "none" ? root.t("Локальний Ollama не підключено.", "No local Ollama is connected.")
-                : root.view === "loading" ? root.t("Завантаження списку…", "Loading the list…")
-                : root.view === "error" ? root.t("Ollama не відповідає.", "Ollama does not answer.")
-                : root.view === "off" ? root.t("У безпечному режимі моделі не читаються.", "Safe mode does not read the models.")
-                : root.t("Ollama ще не має моделей.", "Ollama has no models yet.")
+            text: root.view === "none" ? root.t("No local Ollama is connected.")
+                : root.view === "loading" ? root.t("Loading the list…")
+                : root.view === "error" ? root.t("Ollama does not answer.")
+                : root.view === "off" ? root.t("Safe mode does not read the models.")
+                : root.t("Ollama has no models yet.")
             textFormat: Text.PlainText
             color: Theme.tokens.textMuted
         }
@@ -155,7 +155,7 @@ Item {
                                 visible: card.modelData.loaded
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: root.t("у пам’яті", "in memory")
+                                text: root.t("in memory")
                                 textFormat: Text.PlainText
                                 role: "caption"
                                 color: Theme.tokens.textMuted
@@ -165,7 +165,7 @@ Item {
                                 visible: !card.modelData.loaded && card.modelData.tooBig
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: root.t("не влазить у VRAM", "larger than VRAM")
+                                text: root.t("larger than VRAM")
                                 ink: Rules.hue(Theme.config.appearance, "cloud")
                             }
                         }
@@ -175,7 +175,7 @@ Item {
                         PentadText {
                             id: sizeValue
                             objectName: "settings-installed-size-" + card.modelData.name
-                            text: card.modelData.cloud ? root.t("хмара", "cloud") : Rules.formatBytes(card.modelData.sizeBytes, root.uk).value
+                            text: card.modelData.cloud ? root.t("cloud") : Rules.formatBytes(card.modelData.sizeBytes, root.tr).value
                             textFormat: Text.PlainText
                             role: "title"
                             font.weight: Font.Bold
@@ -186,7 +186,7 @@ Item {
                         PentadText {
                             visible: !card.modelData.cloud
                             anchors.baseline: sizeValue.baseline
-                            text: Rules.formatBytes(card.modelData.sizeBytes, root.uk).unit
+                            text: Rules.formatBytes(card.modelData.sizeBytes, root.tr).unit
                             textFormat: Text.PlainText
                             color: Theme.tokens.textMuted
                             font.weight: Font.Medium

@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import qs.shell
+import "../logic/i18n.mjs" as I18nLogic
 
 // SpotlightHost builds its search UI only while shown: hidden it holds no content, opening builds it
 // and focuses the query field, and closing releases it. Query and results live in the service.
@@ -59,7 +60,8 @@ ShellRoot {
             }
         }
         property var config: QtObject { property var documents: ({ layout: { barHeight: 40 } }) }
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     SpotlightHost {
         id: host

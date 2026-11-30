@@ -1,21 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { appOptions, categoryLabel, formatBytes, formatUptime, idleTimeoutOptions, systemError, timezoneOptions } from '../../quickshell/logic/settings-system.mjs';
+import { catalogTranslator, markedText } from './i18n-helpers.mjs';
 
-const en = (uk, value) => value;
-const uk = value => value;
+const en = source => source;
+const tr = catalogTranslator({ 'decimal mark|.': ',', GB: 'Gx', d: 'dx', h: 'hx', min: 'mx' }).text;
 
 test('memory reads in binary units with the language decimal mark', () => {
   assert.equal(formatBytes(32768000 * 1024, en), '31.3 GB');
-  assert.equal(formatBytes(32768000 * 1024, uk), '31,3 ГБ');
+  assert.equal(formatBytes(32768000 * 1024, tr), '31,3 Gx');
   assert.equal(formatBytes(16 * 1024 ** 3, en), '16 GB');
   assert.equal(formatBytes(512, en), '512 B');
-  assert.equal(formatBytes(null, uk), 'Невідомо');
+  assert.equal(formatBytes(null, markedText), '[Unknown]');
 });
 
 test('uptime keeps the two largest units', () => {
   assert.equal(formatUptime(3725, en), '1 h 2 min');
-  assert.equal(formatUptime(2 * 86400 + 5 * 3600 + 60, uk), '2 д 5 год');
+  assert.equal(formatUptime(2 * 86400 + 5 * 3600 + 60, tr), '2 dx 5 hx');
   assert.equal(formatUptime(86400, en), '1 d');
   assert.equal(formatUptime(59, en), '0 min');
   assert.equal(formatUptime(undefined, en), 'Unknown');
@@ -39,19 +40,19 @@ test('default-app options list candidates and keep an unknown current choice', (
 
 test('categories and failures read as words', () => {
   assert.equal(categoryLabel('web', en), 'Web browser');
-  assert.equal(categoryLabel('video', uk), 'Відео');
+  assert.equal(categoryLabel('video', markedText), '[Video]');
   assert.equal(categoryLabel('fax', en), 'fax');
   assert.equal(systemError('denied', en), 'The system did not allow the change');
-  assert.equal(systemError('weird', uk), 'Не вдалося (weird)');
+  assert.equal(systemError('weird', markedText), '[Failed] (weird)');
 });
 
-test('idle timers preserve custom seconds and offer independent Never values in both languages', () => {
+test('idle timers preserve custom seconds and offer independent Never values', () => {
   assert.deepEqual(idleTimeoutOptions(330, en).find(option => option.value === 330), { value: 330, label: '330 s' });
-  assert.equal(idleTimeoutOptions(900, uk).find(option => option.value === 900).label, '15 хв');
-  assert.equal(idleTimeoutOptions(0, uk)[0].label, 'Ніколи');
+  assert.equal(idleTimeoutOptions(900, tr).find(option => option.value === 900).label, '15 mx');
+  assert.equal(idleTimeoutOptions(0, markedText)[0].label, '[Never]');
   const values = idleTimeoutOptions(900, en).map(option => option.value);
   assert.equal(new Set(values).size, values.length);
   assert.deepEqual(values, [...values].sort((a, b) => a - b));
   assert.equal(systemError('idle-config-complex', en), 'These hypridle rules need manual editing');
-  assert.equal(systemError('conflict', uk), 'Конфігурацію змінено. Перевірте значення та повторіть');
+  assert.equal(systemError('conflict', markedText), '[Configuration changed. Check the values and try again]');
 });

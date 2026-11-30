@@ -44,7 +44,7 @@ When you do ask, ask once: collect the questions, give your recommendation first
 - Make the smallest change that fully solves the problem. No drive-by refactors, no speculative options, no "while I'm here".
 - Match the surrounding code: naming, comment density, file layout, idiom. Pentad keeps pure models in Qt-free `quickshell/logic/*.mjs`, native adapters in `services/`, and views in `features/`, `components/` and `widgets/`.
 - Give every subscription, `Timer`, `Process`, request and window an owner and a lifetime. Stop work when the surface is hidden.
-- Write user-visible text in English. A Ukrainian translation is optional; when it is missing, English is shown.
+- Write user-visible text in English, through `services.text` or the English `label` of a manifest or the settings catalog. Translations are optional catalogs; when one is missing, English is shown.
 - Update the documentation that describes the changed behaviour in the same change.
 - Do not leave `TODO`s behind. Either finish it or name it in the report as follow-up work.
 

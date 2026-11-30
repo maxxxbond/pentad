@@ -33,13 +33,13 @@ function settingsErrors(registry, draft) {
 
 export function widgetSteps(registry) {
   return [
-    { id: 'widget', icon: 'material/extension-symbolic.svg', labelUk: 'Віджет', labelEn: 'Widget',
+    { id: 'widget', icon: 'material/extension-symbolic.svg', label: 'Widget',
       validate: (draft) => widgetErrors(registry, draft) },
-    { id: 'placement', icon: 'tabler/device-desktop-symbolic.svg', labelUk: 'Розміщення', labelEn: 'Placement',
+    { id: 'placement', icon: 'tabler/device-desktop-symbolic.svg', label: 'Placement',
       validate: (draft) => placementErrors(registry, draft) },
-    { id: 'settings', icon: 'material/colorize-symbolic.svg', labelUk: 'Параметри', labelEn: 'Settings',
+    { id: 'settings', icon: 'material/colorize-symbolic.svg', label: 'Settings',
       validate: (draft) => settingsErrors(registry, draft) },
-    { id: 'review', icon: 'material/radio-button-checked-symbolic.svg', labelUk: 'Перевірка', labelEn: 'Review',
+    { id: 'review', icon: 'material/radio-button-checked-symbolic.svg', label: 'Review',
       validate: (draft) => [widgetErrors, placementErrors, settingsErrors].flatMap((check) => check(registry, draft)) },
   ];
 }

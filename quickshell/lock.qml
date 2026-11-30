@@ -30,7 +30,7 @@ ShellRoot {
 
     LockAuth {
         id: lockAuth
-        ukrainian: lockContext.ukrainian
+        text: function(source, args) { return lockContext.text(source, args); }
         onUnlocked: backstop.start()
     }
 

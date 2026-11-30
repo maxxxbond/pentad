@@ -99,8 +99,7 @@ ShellRoot {
         function noticeText() {
             if (state.notice === "pam")
                 return state.pamNotice;
-            const pair = LockLogic.noticeText(state.notice);
-            return lockContext.ukrainian ? pair.uk : pair.en;
+            return lockContext.text(LockLogic.noticeText(state.notice));
         }
     }
 
@@ -126,7 +125,7 @@ ShellRoot {
         running: true
         onTriggered: {
             const field = root.find(surface, "lockPasswordField");
-            const password = lockContext.text("Пароль", "Password");
+            const password = lockContext.text("Password");
             switch (root.step) {
             case 0:
                 root.check("field-exists", field !== null);
@@ -140,7 +139,7 @@ ShellRoot {
                 break;
             case 2:
                 root.check("wrong-password-counts-and-clears", fakeAuth.attempts === 1 && fakeAuth.draft === "" && field.length === 0);
-                root.check("wrong-password-is-said", surface.notice === lockContext.text("Невірний пароль", "Wrong password") && surface.showNotice, surface.notice);
+                root.check("wrong-password-is-said", surface.notice === lockContext.text("Wrong password") && surface.showNotice, surface.notice);
                 root.check("wrong-password-draws-the-error-edge", field.failed);
                 fakeAuth.submit("otp");
                 break;

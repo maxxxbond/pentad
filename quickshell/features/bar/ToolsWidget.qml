@@ -37,7 +37,7 @@ Item {
     function controlX(index) {
         return index < toggleCount ? 2 + index * 26 : togglesWidth + pillGap + 2 + (index - toggleCount) * 28;
     }
-    function text(uk, en) { return typeof services.text === "function" ? services.text(uk, en) : en; }
+    function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
     function showContext(control, action) {
         const sameTrigger = contextControl === control;
         contextControl = control;
@@ -53,7 +53,7 @@ Item {
     function iconUrl(path) { return Qt.resolvedUrl("../../assets/icons/material/" + path); }
     readonly property var actions: shown.toggles.concat(shown.actions).map(function(tool) {
         return { id: tool.id, kind: tool.kind, action: root.actionName(tool.id), icon: root.iconUrl(tool.icon),
-            label: root.text(tool.labelUk, tool.labelEn) };
+            label: root.text(tool.label) };
     })
     readonly property var engines: Tools.enabledEngines(toolConfig)
     // Active, available and pending state of one tool; every source is read here so bindings follow it.
@@ -94,8 +94,8 @@ Item {
     }
     function overnightStatus() {
         const endsAt = services.overnight ? services.overnight.endsAt : 0;
-        return endsAt > 0 ? text("Увімкнено до " + Qt.formatTime(new Date(endsAt), "HH:mm"), "On until " + Qt.formatTime(new Date(endsAt), "HH:mm"))
-            : text("Увімкнено до вимкнення", "On until turned off");
+        return endsAt > 0 ? text("On until {time}", { time: Qt.formatTime(new Date(endsAt), "HH:mm") })
+            : text("On until turned off");
     }
     function activate(action) {
         if (Tools.scriptActions.indexOf(action) >= 0) busyAction = action;
@@ -277,12 +277,12 @@ Item {
                         elide: Text.ElideRight
                         color: Theme.tokens.textMuted
                         text: !root.contextControl || !root.contextControl.actionAvailable
-                            ? root.text("Недоступно", "Unavailable")
-                            : root.contextControl.pending ? root.text("Виконується…", "In progress…")
+                            ? root.text("Unavailable")
+                            : root.contextControl.pending ? root.text("In progress…")
                             : root.contextAction && root.contextAction.action === "record"
-                                ? root.text("Область · без звуку", "Area · no audio")
+                                ? root.text("Area · no audio")
                             : root.contextAction && root.contextAction.action === "image-search"
-                                ? root.text("Шукати в…", "Search with…")
+                                ? root.text("Search with…")
                             : root.contextAction && root.contextAction.action === "overnight" && root.contextControl.active
                                 ? root.overnightStatus()
                                 : ""
@@ -293,13 +293,13 @@ Item {
                     visible: !!root.contextAction && root.contextAction.action === "screenshot"
                     controlHeight: 28
                     requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable
-                    text: root.text("Швидко скопіювати область", "Quick copy region")
+                    text: root.text("Quick copy region")
                     onClicked: { contextMenu.close(); root.activated("screenshot-copy"); }
                 }
                 PentadButton {
                     visible: !!root.contextAction && root.contextAction.action === "screenshot"
                     controlHeight: 28
-                    text: root.text("Налаштування скріншотів", "Screenshot settings")
+                    text: root.text("Screenshot settings")
                     onClicked: { contextMenu.close(); root.activated("screenshot-settings"); }
                 }
                 PentadButton {
@@ -307,7 +307,7 @@ Item {
                     visible: !!root.contextAction && root.contextAction.action === "screenshot"
                     controlHeight: 28
                     requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable && !root.contextControl.pending
-                    text: root.text("Вибрати колір", "Pick color")
+                    text: root.text("Pick color")
                     onPressed: { contextMenu.close(); root.activated("color-picker"); }
                 }
                 Repeater {
@@ -330,7 +330,7 @@ Item {
                         width: contextContent.width
                         controlHeight: 28
                         requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable && !root.contextControl.pending
-                        text: modelData === "none" ? root.text("Без кінця", "No end") : root.text("До " + modelData, "Until " + modelData)
+                        text: modelData === "none" ? root.text("No end") : root.text("Until {time}", { time: modelData })
                         onClicked: { contextMenu.close(); root.activated("overnight:" + modelData); }
                     }
                 }
@@ -371,7 +371,7 @@ Item {
                     role: "caption"
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
-                    text: root.text("Фрагмент у буфері · Ctrl+V на сторінці", "Snippet copied · Ctrl+V on the page")
+                    text: root.text("Snippet copied · Ctrl+V on the page")
                 }
                 Repeater {
                     model: root.engines

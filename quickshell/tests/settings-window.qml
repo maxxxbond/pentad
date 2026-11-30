@@ -7,6 +7,7 @@ import qs.services
 import qs.theme
 import "../shell"
 import "../logic/config.mjs" as ConfigLogic
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -116,9 +117,10 @@ ShellRoot {
         readonly property var networkSettings: fakeNetwork
         readonly property var filePicker: null
         property bool safeMode: true
-        property bool ukrainian: false
+        property bool translated: false
         function brightnessFor(outputId) { return deviceServices.brightnessFor(outputId); }
-        function text(uk, en) { return ukrainian ? uk : en; }
+        function text(source, args) { return translated ? '[' + I18nLogic.format(source, args) + ']' : I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return translated ? '[' + I18nLogic.english.plural(count, one, other, args) + ']' : I18nLogic.english.plural(count, one, other, args); }
     }
     property Services deviceServices: Services { preview: true; safeMode: true }
     // System facts as pentad_system.py would report them; records the reads and writes the pages ask for.
@@ -191,7 +193,7 @@ ShellRoot {
                     active: true, state: "activated", autoconnect: true, priority: 0, timestamp: 50 },
                 { uuid: uuids.home, name: "Home", kind: "wifi", type: "802-11-wireless", vpnType: "", device: "", active: false,
                     state: "", autoconnect: true, priority: 0, timestamp: 40 },
-                { uuid: uuids.cafe, name: "Кав’ярня", kind: "wifi", type: "802-11-wireless", vpnType: "", device: "", active: false,
+                { uuid: uuids.cafe, name: "Corner Café", kind: "wifi", type: "802-11-wireless", vpnType: "", device: "", active: false,
                     state: "", autoconnect: false, priority: 0, timestamp: 30 },
                 { uuid: uuids.office, name: "Office", kind: "vpn", type: "wireguard", vpnType: "wireguard", device: "wg-office",
                     active: true, state: "activated", autoconnect: false, priority: 0, timestamp: 20 },
@@ -585,16 +587,16 @@ ShellRoot {
                 controller.openPage("spotlight");
                 wait(200);
                 const autoChip = root.findNamed(page, "chip_auto");
-                const ukChip = root.findNamed(page, "chip_uk");
-                root.check("emoji-languages-render-as-chips", autoChip !== null && ukChip !== null && autoChip.checked === true && ukChip.checked === false);
-                if (ukChip) root.click(ukChip);
+                const germanChip = root.findNamed(page, "chip_de");
+                root.check("emoji-languages-render-as-chips", autoChip !== null && germanChip !== null && autoChip.checked === true && germanChip.checked === false);
+                if (germanChip) root.click(germanChip);
                 saved = root.lastSave();
                 root.check("chip-click-saves-language-list", saved !== null && saved.name === "spotlight"
-                    && JSON.stringify(saved.document.emoji.languages) === JSON.stringify(["uk"]), saved ? JSON.stringify(saved.document) : "no save");
+                    && JSON.stringify(saved.document.emoji.languages) === JSON.stringify(["de"]), saved ? JSON.stringify(saved.document) : "no save");
                 root.settle(saved.requestId);
                 wait(50);
-                root.check("chips-reflect-saved-languages", autoChip.checked === false && ukChip.checked === true);
-                root.click(ukChip);
+                root.check("chips-reflect-saved-languages", autoChip.checked === false && germanChip.checked === true);
+                root.click(germanChip);
                 saved = root.lastSave();
                 root.check("clearing-last-chip-returns-to-auto", saved !== null && saved.document.emoji.languages === "auto", saved ? JSON.stringify(saved.document) : "no save");
                 root.settle(saved.requestId);
@@ -850,13 +852,13 @@ ShellRoot {
                 root.pointer.mouseClick(scene, sidebar.width + 32, 32, Qt.LeftButton, Qt.NoModifier, 0);
                 wait(50);
                 root.check("idle-dropdown-closes-on-outside-click", !displayTimer.popup.opened);
-                fakeServices.ukrainian = true;
+                fakeServices.translated = true;
                 wait(50);
-                root.check("idle-timers-have-ukrainian-labels-and-values", displayTimer.currentText === "Ніколи"
-                    && sleepTimer.currentText === "15 хв"
-                    && root.findBy(page, function(candidate) { return candidate.text === "Вимикати екран через"; }) !== null,
+                root.check("idle-timers-have-translated-labels-and-values", displayTimer.currentText === "[Never]"
+                    && sleepTimer.currentText === "15 [min]"
+                    && root.findBy(page, function(candidate) { return candidate.text === "[Turn off screen after]"; }) !== null,
                     JSON.stringify({ display: displayTimer.currentText, sleep: sleepTimer.currentText, confirmed: fakeSystem.idle }));
-                fakeServices.ukrainian = false;
+                fakeServices.translated = false;
                 fakeSystem.idle = { ok: false, reason: "idle-config-missing" };
                 wait(50);
                 root.check("idle-missing-config-disables-writes-and-offers-retry", !displayTimer.enabled && !sleepTimer.enabled
@@ -948,13 +950,13 @@ ShellRoot {
                 root.check("super-key-row-shows-the-saved-choice", superKeyField !== null && superKeyField.displayed === "tux"
                     && superKeyBox.currentText === "Tux penguin" && !superKeyBox.popup.opened
                     && fakeConfig.documents.interface.superKeyLogo === "tux", superKeyBox ? superKeyBox.currentText : "no control");
-                fakeServices.ukrainian = true;
+                fakeServices.translated = true;
                 // The dropdown rolls to the translated value; wait for it to land before the check.
                 wait(500);
-                root.check("super-key-row-has-ukrainian-copy", superKeyBox !== null && superKeyBox.currentText === "Пінгвін Tux"
-                    && root.findNamed(superKeyField, "settings-row-label").text === "Символ клавіші Super"
+                root.check("super-key-row-has-translated-copy", superKeyBox !== null && superKeyBox.currentText === "[Tux penguin]"
+                    && root.findNamed(superKeyField, "settings-row-label").text === "[Super key symbol]"
                     && superKeyField.stacked === false, superKeyBox ? superKeyBox.currentText : "no control");
-                fakeServices.ukrainian = false;
+                fakeServices.translated = false;
                 if (superKeyField) superKeyField.change("text");
                 saved = root.lastSave();
                 root.check("super-key-word-saves-interface", saved !== null && saved.name === "interface"

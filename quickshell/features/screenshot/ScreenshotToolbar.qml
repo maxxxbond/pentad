@@ -41,64 +41,54 @@ ContinuousSurface {
         {
             id: 'select',
             icon: 'near-me',
-            uk: 'Вибір',
-            en: 'Select'
+            label: 'Select'
         },
         {
             id: 'crop',
             icon: 'crop',
-            uk: 'Обрізати',
-            en: 'Crop'
+            label: 'Crop'
         }
     ]
     readonly property var drawTools: [
         {
             id: 'brush',
             icon: 'edit',
-            uk: 'Пензель',
-            en: 'Brush'
+            label: 'Brush'
         },
         {
             id: 'highlight',
             icon: 'ink-highlighter',
-            uk: 'Маркер',
-            en: 'Highlight'
+            label: 'Highlight'
         },
         {
             id: 'line',
             icon: 'horizontal-rule',
-            uk: 'Лінія',
-            en: 'Line'
+            label: 'Line'
         },
         {
             id: 'arrow',
             icon: 'north-east',
-            uk: 'Стрілка',
-            en: 'Arrow'
+            label: 'Arrow'
         },
         {
             id: 'rectangle',
             icon: 'rectangle',
-            uk: 'Прямокутник',
-            en: 'Rectangle'
+            label: 'Rectangle'
         },
         {
             id: 'ellipse',
             icon: 'circle',
-            uk: 'Еліпс',
-            en: 'Ellipse'
+            label: 'Ellipse'
         },
         {
             id: 'text',
             icon: 'text-fields',
-            uk: 'Текст',
-            en: 'Text'
+            label: 'Text'
         },
         {
             id: 'redact',
             icon: 'format-color-fill',
-            uk: 'Приховати',
-            en: 'Redact'
+            label: 'Redact'
         }
     ]
     readonly property var inkColors: ['#ff5252', '#ffb74d', '#fff176', '#81c784', '#64b5f6', '#7986cb', '#ba68c8', '#ffffff', '#9e9e9e', '#111111']
@@ -191,7 +181,7 @@ ContinuousSurface {
             id: grip
             Layout.preferredWidth: root.horizontal ? 14 : Metrics.controlSmall
             Layout.preferredHeight: root.horizontal ? Metrics.controlSmall : 14
-            Accessible.name: root.services.text('Перемістити панель', 'Move toolbar')
+            Accessible.name: root.services.text('Move toolbar')
             Grid {
                 anchors.centerIn: parent
                 columns: root.horizontal ? 2 : 3
@@ -235,7 +225,7 @@ ContinuousSurface {
                 tipBeside: !root.horizontal
                 required property var modelData
                 iconSource: root.icon(modelData.icon)
-                accessibleName: root.services.text(modelData.uk, modelData.en)
+                accessibleName: root.services.text(modelData.label)
                 helpText: root.help(accessibleName, modelData.id)
                 checkable: true
                 checked: root.tool === modelData.id
@@ -252,7 +242,7 @@ ContinuousSurface {
                 tipBeside: !root.horizontal
                 required property var modelData
                 iconSource: root.icon(modelData.icon)
-                accessibleName: root.services.text(modelData.uk, modelData.en)
+                accessibleName: root.services.text(modelData.label)
                 helpText: root.help(accessibleName, modelData.id)
                 checkable: true
                 checked: root.tool === modelData.id
@@ -267,7 +257,7 @@ ContinuousSurface {
         ScreenshotIconButton {
             id: colorChip
             tipBeside: !root.horizontal
-            accessibleName: root.services.text('Колір', 'Color') + ' ' + root.annotationColor
+            accessibleName: root.services.text('Color') + ' ' + root.annotationColor
             checked: colorPopup.visible
             requestedEnabled: root.hasColor && !root.busy
             onClicked: colorPopup.visible ? colorPopup.close() : colorPopup.open()
@@ -297,7 +287,7 @@ ContinuousSurface {
         ScreenshotIconButton {
             id: sizeChip
             tipBeside: !root.horizontal
-            accessibleName: root.hasFontSize ? root.services.text('Розмір тексту', 'Text size') + ' ' + root.fontSize : root.services.text('Товщина', 'Stroke width') + ' ' + root.strokeWidth
+            accessibleName: root.hasFontSize ? root.services.text('Text size') + ' ' + root.fontSize : root.services.text('Stroke width') + ' ' + root.strokeWidth
             checked: sizePopup.visible
             requestedEnabled: (root.hasWidth || root.hasFontSize) && !root.busy
             onClicked: sizePopup.visible ? sizePopup.close() : sizePopup.open()
@@ -334,7 +324,7 @@ ContinuousSurface {
         ScreenshotIconButton {
             tipBeside: !root.horizontal
             iconSource: root.icon('undo')
-            accessibleName: root.services.text('Скасувати', 'Undo')
+            accessibleName: root.services.text('Undo')
             helpText: root.help(accessibleName, 'undo')
             requestedEnabled: root.canUndo && !root.busy
             onClicked: root.undoRequested()
@@ -342,7 +332,7 @@ ContinuousSurface {
         ScreenshotIconButton {
             tipBeside: !root.horizontal
             iconSource: root.icon('redo')
-            accessibleName: root.services.text('Повторити', 'Redo')
+            accessibleName: root.services.text('Redo')
             helpText: root.help(accessibleName, 'redo')
             requestedEnabled: root.canRedo && !root.busy
             onClicked: root.redoRequested()
@@ -354,7 +344,7 @@ ContinuousSurface {
         ScreenshotIconButton {
             tipBeside: !root.horizontal
             iconSource: root.icon('save')
-            accessibleName: root.services.text('Зберегти', 'Save')
+            accessibleName: root.services.text('Save')
             helpText: root.help(accessibleName, 'save')
             pending: root.busy && root.pendingAction === 'save'
             requestedEnabled: !root.busy
@@ -365,7 +355,7 @@ ContinuousSurface {
             emphasized: true
             confirmed: root.copied
             iconSource: root.icon(root.copied ? 'check' : 'content-copy')
-            accessibleName: root.services.text('Копіювати', 'Copy')
+            accessibleName: root.services.text('Copy')
             helpText: root.help(accessibleName, 'copy')
             pending: root.busy && root.pendingAction === 'copy'
             requestedEnabled: !root.busy
@@ -374,7 +364,7 @@ ContinuousSurface {
         ScreenshotIconButton {
             tipBeside: !root.horizontal
             iconSource: Qt.resolvedUrl('../../assets/icons/material/media/close-symbolic.svg')
-            accessibleName: root.services.text('Закрити', 'Close')
+            accessibleName: root.services.text('Close')
             helpText: root.help(accessibleName, 'cancel')
             requestedEnabled: !root.busy
             onClicked: root.closeRequested()
@@ -403,7 +393,7 @@ ContinuousSurface {
                     readonly property bool current: root.annotationColor.toLowerCase() === modelData.toLowerCase()
                     iconSource: current ? root.icon('check') : ''
                     foreground: root.inkOn(modelData)
-                    accessibleName: root.services.text('Колір ', 'Color ') + modelData
+                    accessibleName: root.services.text('Color ') + modelData
                     helpText: ''
                     checked: current
                     background: Rectangle {
@@ -490,7 +480,7 @@ ContinuousSurface {
                 stepSize: root.hasFontSize ? 2 : 1
                 value: root.hasFontSize ? root.fontSize : root.strokeWidth
                 enabled: !root.busy
-                accessibleName: root.hasFontSize ? root.services.text('Розмір тексту', 'Text size') : root.services.text('Товщина', 'Stroke width')
+                accessibleName: root.hasFontSize ? root.services.text('Text size') : root.services.text('Stroke width')
                 font.features: ({
                         'tnum': 1
                     })

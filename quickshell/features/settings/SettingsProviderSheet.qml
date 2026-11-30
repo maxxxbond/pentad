@@ -36,7 +36,7 @@ FocusScope {
     readonly property alias keyField: keyInput
     objectName: "settings-provider-sheet"
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
     function dismiss() {
         keyInput.clear();
         services.settings.flow = "";
@@ -53,10 +53,9 @@ FocusScope {
     function urlError() {
         const code = checked.errors.baseUrl;
         if (!code || (!touched && code === "required")) return "";
-        if (code === "insecure-endpoint") return t("Потрібна адреса https://. Звичайний http — лише для цього комп’ютера.",
-            "Use an https:// address. Plain http is only for this computer.");
-        if (code === "required") return t("Вкажіть адресу.", "Enter an address.");
-        return t("Це не адреса http(s), наприклад https://openrouter.ai/api/v1.", "This is not an http(s) address, like https://openrouter.ai/api/v1.");
+        if (code === "insecure-endpoint") return t("Use an https:// address. Plain http is only for this computer.");
+        if (code === "required") return t("Enter an address.");
+        return t("This is not an http(s) address, like https://openrouter.ai/api/v1.");
     }
     function save() {
         touched = true;
@@ -71,12 +70,12 @@ FocusScope {
         if (!result || result.ok) return "";
         const reason = result.reason || "";
         if (reason === "document-invalid" || reason === "document-unreadable" || reason === "document-loading")
-            return t("Файл моделей містить помилку — виправте models.json.", "The models file has an error — fix models.json.");
-        if (reason === "safe-mode" || reason === "preview") return t("Ключі не зберігаються в безпечному режимі.", "Keys are not stored in safe mode.");
+            return t("The models file has an error — fix models.json.");
+        if (reason === "safe-mode" || reason === "preview") return t("Keys are not stored in safe mode.");
         if (reason === "unavailable" || reason === "service-missing")
-            return t("Сховище ключів недоступне. Потрібні secret-tool і служба ключів.", "The keyring is unavailable. It needs secret-tool and a Secret Service.");
-        if (reason === "id-taken") return t("Такий провайдер уже є.", "That provider already exists.");
-        return t("Не вдалося зберегти: ", "Could not save: ") + (result.message || reason);
+            return t("The keyring is unavailable. It needs secret-tool and a Secret Service.");
+        if (reason === "id-taken") return t("That provider already exists.");
+        return t("Could not save: ") + (result.message || reason);
     }
     Connections {
         target: root.ms
@@ -140,7 +139,7 @@ FocusScope {
                     anchors.rightMargin: Metrics.space3
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property string providerName: root.editing ? root.provider.name || root.provider.id : ""
-                    text: root.editing ? root.t("Змінити «%1»", "Edit “%1”").arg(providerName) : root.t("Новий провайдер", "New provider")
+                    text: root.editing ? root.t("Edit “%1”").arg(providerName) : root.t("New provider")
                     textFormat: Text.PlainText
                     role: "section"
                     font.weight: Font.DemiBold
@@ -158,7 +157,7 @@ FocusScope {
                     ink: Theme.tokens.textMuted
                     iconSource: Qt.resolvedUrl("../../assets/icons/material/close-symbolic.svg")
                     iconSize: Metrics.panelIcon
-                    accessibleName: root.t("Закрити", "Close")
+                    accessibleName: root.t("Close")
                     onClicked: root.dismiss()
                 }
             }
@@ -170,7 +169,7 @@ FocusScope {
                     delegate: PentadChip {
                         required property var modelData
                         objectName: "settings-provider-kind-" + modelData.id
-                        text: modelData.id === "openai-compatible" ? root.t("OpenAI-сумісний", "OpenAI-compatible") : modelData.name
+                        text: modelData.id === "openai-compatible" ? root.t("OpenAI-compatible") : modelData.name
                         checked: root.presetId !== "" ? modelData.id === root.presetId
                             : modelData.kind === root.draft.kind && modelData.id !== "openrouter"
                         onToggled: root.choosePreset(modelData.id)
@@ -183,14 +182,14 @@ FocusScope {
                 SettingsSheetRow {
                     width: parent.width
                     labelWidth: root.labelWidth
-                    label: root.t("Назва", "Name")
+                    label: root.t("Name")
                     PentadTextField {
                         id: nameField
                         objectName: "settings-provider-name"
                         width: parent.width
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Назва", "Name")
+                        accessibleName: root.t("Name")
                         text: root.draft.name
                         error: root.touched && !!root.checked.errors.name
                         onTextEdited: root.patch({ name: text })
@@ -199,14 +198,14 @@ FocusScope {
                 SettingsSheetRow {
                     width: parent.width
                     labelWidth: root.labelWidth
-                    label: root.t("Адреса", "Base URL")
+                    label: root.t("Base URL")
                     errorText: root.urlError()
                     PentadTextField {
                         objectName: "settings-provider-url"
                         width: parent.width
                         implicitHeight: Metrics.controlMedium
                         fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Адреса", "Base URL")
+                        accessibleName: root.t("Base URL")
                         text: root.draft.baseUrl
                         error: root.urlError() !== ""
                         inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
@@ -219,16 +218,16 @@ FocusScope {
                 SettingsSheetRow {
                     width: parent.width
                     labelWidth: root.labelWidth
-                    label: root.t("Ключ", "Key")
+                    label: root.t("Key")
                     PentadSegmented {
                         objectName: "settings-provider-key-source"
                         width: parent.width
                         fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Звідки брати ключ", "Where the key comes from")
+                        accessibleName: root.t("Where the key comes from")
                         options: [
-                            { value: "none", label: root.t("Без ключа", "None") },
-                            { value: "keyring", label: root.t("Сховище", "Keyring") },
-                            { value: "env", label: root.t("Змінна", "Variable") }
+                            { value: "none", label: root.t("None", { context: "api key" }) },
+                            { value: "keyring", label: root.t("Keyring") },
+                            { value: "env", label: root.t("Variable") }
                         ]
                         value: root.draft.keySource
                         onActivated: function(value) { root.patch({ keySource: value }); }
@@ -238,8 +237,8 @@ FocusScope {
                     width: parent.width
                     visible: root.draft.keySource === "keyring"
                     labelWidth: root.labelWidth
-                    label: root.t("Ключ API", "API key")
-                    errorText: root.keyringBlocked ? root.t("Сховище ключів вимкнене в безпечному режимі.", "The keyring is off in safe mode.") : ""
+                    label: root.t("API key")
+                    errorText: root.keyringBlocked ? root.t("The keyring is off in safe mode.") : ""
                     PentadTextField {
                         id: keyInput
                         objectName: "settings-provider-key"
@@ -250,9 +249,9 @@ FocusScope {
                         echoMode: TextInput.Password
                         passwordCharacter: "•"
                         inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                        placeholderText: root.editing ? root.t("Порожньо — лишити як є", "Empty keeps the stored key")
-                            : root.t("Вставте ключ", "Paste the key")
-                        accessibleName: root.t("Ключ API", "API key")
+                        placeholderText: root.editing ? root.t("Empty keeps the stored key")
+                            : root.t("Paste the key")
+                        accessibleName: root.t("API key")
                         Keys.onReturnPressed: root.save()
                         Keys.onEnterPressed: root.save()
                     }
@@ -261,9 +260,9 @@ FocusScope {
                     width: parent.width
                     visible: root.draft.keySource === "env"
                     labelWidth: root.labelWidth
-                    label: root.t("Змінна", "Variable")
+                    label: root.t("Variable")
                     errorText: root.touched && root.checked.errors.credentialEnv
-                        ? root.t("Назва великими літерами, наприклад OPENROUTER_API_KEY.", "An upper-case name, like OPENROUTER_API_KEY.") : ""
+                        ? root.t("An upper-case name, like OPENROUTER_API_KEY.") : ""
                     PentadTextField {
                         objectName: "settings-provider-env"
                         width: parent.width
@@ -271,7 +270,7 @@ FocusScope {
                         fill: Theme.tokens.surfaceOverlay
                         font.family: "monospace"
                         placeholderText: "OPENROUTER_API_KEY"
-                        accessibleName: root.t("Змінна середовища", "Environment variable")
+                        accessibleName: root.t("Environment variable")
                         text: root.draft.credentialEnv
                         error: root.touched && !!root.checked.errors.credentialEnv
                         inputMethodHints: Qt.ImhPreferUppercase | Qt.ImhNoPredictiveText
@@ -296,14 +295,14 @@ FocusScope {
                     spacing: Metrics.space2
                     PentadButton {
                         objectName: "settings-provider-cancel"
-                        text: root.t("Скасувати", "Cancel")
+                        text: root.t("Cancel")
                         restFill: "transparent"
                         ink: Theme.tokens.textMuted
                         onClicked: root.dismiss()
                     }
                     PentadButton {
                         objectName: "settings-provider-save"
-                        text: root.editing ? root.t("Зберегти", "Save") : root.t("Додати", "Add")
+                        text: root.editing ? root.t("Save") : root.t("Add")
                         restFill: Theme.tokens.surfaceOverlay
                         pending: root.busy
                         requestedEnabled: root.checked.ok && !!root.ms && root.ms.writableState.ok

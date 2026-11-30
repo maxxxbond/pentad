@@ -12,13 +12,13 @@ Column {
     required property var services
     property var meter: ({ available: false })
     property color hue: Theme.tokens.success
-    property bool uk: false
+    property var tr: null
     property bool legend: false
     property int barHeight: Metrics.space2
     spacing: Metrics.space2
     objectName: "settings-vram-meter"
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
 
     // The track is a capsule surface that masks its parts, so only the outer ends are round.
     ContinuousSurface {
@@ -54,8 +54,8 @@ Column {
             model: {
                 if (!root.meter.available) return [];
                 const list = root.meter.models.map(function(model) { return { label: model.name, tone: 1 }; });
-                if (root.meter.otherBytes > 0) list.push({ label: root.t("інше", "other") + " " + Rules.bytesText(root.meter.otherBytes, root.uk), tone: 0.4 });
-                list.push({ label: root.t("вільно ", "free ") + Rules.bytesText(root.meter.freeBytes, root.uk), tone: 0 });
+                if (root.meter.otherBytes > 0) list.push({ label: root.t("other") + " " + Rules.bytesText(root.meter.otherBytes, root.tr), tone: 0.4 });
+                list.push({ label: root.t("free ") + Rules.bytesText(root.meter.freeBytes, root.tr), tone: 0 });
                 return list;
             }
             delegate: Row {

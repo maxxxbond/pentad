@@ -4,6 +4,7 @@ import Quickshell
 import qs.theme
 import qs.features.screenshot
 import "../logic/screenshot.mjs" as Model
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -30,7 +31,8 @@ ShellRoot {
                 })
             function save(name, value) {}
         }
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property QtObject screenshot: QtObject {
         property string outputId: 'fixture'

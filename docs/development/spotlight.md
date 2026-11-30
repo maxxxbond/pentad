@@ -44,14 +44,14 @@ Files arrive after applications, calculator and web results, so a slow disk neve
 
 The complete offline emoji dictionary contains 3,979 sequences in 28 languages. Search names, keywords, English shortcodes and associations: `:вогонь`, `:fire`, `:feuer`, `:flag_ua`, `:woman technologist`. Search ignores case and accents, accepts small typos in words of at least four characters, and requires every word to match. Exact names rank ahead of broad keywords. Up to 60 results are shown; translations of the same emoji appear once. Enter copies the full Unicode sequence.
 
-By default languages come from the system's locale preferences and **all configured keyboard layouts**, including per-device Hyprland overrides. A keyboard configured with `us,ua,de` enables English, Ukrainian and German simultaneously, regardless of its active layout. English is always retained for standard shortcodes. Labels use the system language if selected, otherwise the first selected language. XKB country identifiers are mapped to languages (for example `ua` to `uk`); layout variants such as Dvorak do not add a language. For multilingual country layouts or languages you know but do not type, use an explicit override.
+By default languages come from the system's locale preferences and **all configured keyboard layouts**, including per-device Hyprland overrides. A keyboard configured with `us,de,fr` enables English, German and French simultaneously, regardless of its active layout. English is always retained for standard shortcodes. Labels use the system language if selected, otherwise the first selected language. XKB country identifiers are mapped to languages (for example `ua` to `uk` and `dk` to `da`); layout variants such as Dvorak do not add a language. For multilingual country layouts or languages you know but do not type, use an explicit override.
 
 Optional settings live in `$XDG_CONFIG_HOME/pentad/spotlight.json`, normally `~/.config/pentad/spotlight.json`:
 
 ```json
 {
   "emoji": {
-    "languages": ["uk", "en", "de"]
+    "languages": ["de", "en", "fr"]
   }
 }
 ```

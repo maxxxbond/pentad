@@ -129,7 +129,7 @@ Item {
         if (started) credentialPromptOpen = false;
         else {
             credentialPromptOpen = true;
-            error = root.services.text("Триває інша мережева дія", "Another network action is in progress");
+            error = root.services.text("Another network action is in progress");
         }
     }
     function closeCredentialPrompt() {
@@ -149,19 +149,19 @@ Item {
             if (!queuedConnect) closeCredentialPrompt();
         } else if (result.reason === "secrets-required" && requestCanUsePsk) {
             if (!visible) { closeCredentialPrompt(); return; }
-            error = requestUsedPsk ? root.services.text("Пароль не прийнято. Спробуйте ще раз.", "Password was not accepted. Try again.") : "";
+            error = requestUsedPsk ? root.services.text("Password was not accepted. Try again.") : "";
             password = "";
             credentialPromptOpen = true;
         } else if (["authentication-timeout", "wifi-disconnected", "wifi-failed"].includes(result.reason)
             && requestCanUsePsk) {
             if (!visible) { closeCredentialPrompt(); return; }
-            error = root.services.text("Не вдалося автентифікуватися. Перевірте пароль і спробуйте ще раз.", "Could not authenticate. Check the password and try again.");
+            error = root.services.text("Could not authenticate. Check the password and try again.");
             password = "";
             credentialPromptOpen = true;
         } else {
             error = result.reason === "secrets-required"
-                ? root.services.text("Ця мережа потребує даних входу, які оболонка не може запитати", "This network needs credentials that the native API cannot prompt for")
-                : root.services.text("Мережева дія не вдалася", "Network action failed") + ` (${result.reason || "failed"})`;
+                ? root.services.text("This network needs credentials that the native API cannot prompt for")
+                : root.services.text("Network action failed") + ` (${result.reason || "failed"})`;
             closeCredentialPrompt();
         }
     }
@@ -219,7 +219,7 @@ Item {
         interval: 6000
         onTriggered: {
             root.queuedConnect = null;
-            root.error = root.services.text("Мережу не знайдено поруч", "The network is not in range");
+            root.error = root.services.text("The network is not in range");
             root.requestScanStop();
         }
     }
@@ -249,7 +249,7 @@ Item {
                 visible: !root.selectorMode
                 width: content.width
                 spacing: 8
-                PentadText { visible: !root.selectorMode; text: root.services.text("Мережа", "Network"); role: "section"; width: Math.max(0, parent.width - wifiToggle.width - scanButton.width - 20) }
+                PentadText { visible: !root.selectorMode; text: root.services.text("Network"); role: "section"; width: Math.max(0, parent.width - wifiToggle.width - scanButton.width - 20) }
                 PentadToggle {
                     id: wifiToggle
                     visible: !root.selectorMode
@@ -275,8 +275,8 @@ Item {
                     // In the details view the card is already raised, so lift the button one step.
                     restFill: root.selectorMode ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                     text: root.adapterState.kind === "ready" && root.adapterState.value.wifiScanEnabled
-                        ? root.services.text("Зупинити пошук", "Stop scan")
-                        : root.services.text("Шукати мережі", "Scan networks")
+                        ? root.services.text("Stop scan")
+                        : root.services.text("Scan networks")
                     requestedEnabled: root.networkService.active && !root.networkService.safeMode
                         && root.wifiPresent
                         && root.adapterState.kind === "ready" && root.adapterState.value.wifiEnabled && !root.pendingRequestId
@@ -286,16 +286,16 @@ Item {
             }
             PentadText {
                 visible: root.adapterState.kind !== "ready"
-                text: root.networkService.preview ? root.services.text("Перегляд · лише читання", "Preview · read only")
-                    : root.services.text("Мережева служба недоступна", "Network service unavailable")
+                text: root.networkService.preview ? root.services.text("Preview · read only")
+                    : root.services.text("Network service unavailable")
                 color: Theme.tokens.textMuted
                 role: "caption"
             }
             PentadText {
                 visible: root.networkService.safeMode
                     || root.adapterState.kind === "ready" && !root.adapterState.value.wifiHardwareEnabled
-                text: root.networkService.safeMode ? root.services.text("У безпечному режимі лише читання", "Read only in safe mode")
-                    : root.services.text("Wi-Fi вимкнено апаратно", "Wi-Fi is disabled by hardware")
+                text: root.networkService.safeMode ? root.services.text("Read only in safe mode")
+                    : root.services.text("Wi-Fi is disabled by hardware")
                 color: Theme.tokens.textMuted
                 role: "caption"
             }
@@ -303,14 +303,14 @@ Item {
                 id: emptyAccessPoints
                 objectName: "networkEmptyAccessPoints"
                 visible: root.adapterState.kind === "ready" && root.shownAccessPoints.length === 0
-                text: !root.wifiPresent ? root.services.text("Немає адаптера Wi-Fi", "No Wi-Fi adapter")
+                text: !root.wifiPresent ? root.services.text("No Wi-Fi adapter")
                     : root.adapterState.kind === "ready" && root.adapterState.value.wifiEnabled === null
-                    ? root.services.text("Стан Wi-Fi невідомий", "Wi-Fi state unavailable")
+                    ? root.services.text("Wi-Fi state unavailable")
                     : root.adapterState.kind === "ready" && root.adapterState.value.wifiEnabled === false
-                    ? root.services.text("Wi-Fi вимкнено", "Wi-Fi is off")
+                    ? root.services.text("Wi-Fi is off")
                     : root.adapterState.kind === "ready" && root.adapterState.value.wifiScanEnabled
-                    ? root.services.text("Триває пошук мереж", "Scanning for networks")
-                    : root.services.text("Мереж не знайдено", "No networks found")
+                    ? root.services.text("Scanning for networks")
+                    : root.services.text("No networks found")
                 color: Theme.tokens.textMuted
                 role: "caption"
             }
@@ -330,7 +330,7 @@ Item {
                         subtitle: accessPoint.security
                         signalLevel: accessPoint.bars
                         accessibleName: accessPoint.name + (accessPoint.connected
-                            ? root.services.text(" · підключено", " · connected") : "")
+                            ? root.services.text(" · connected") : "")
                         enabled: root.networkService.active && !root.networkService.safeMode
                             && root.adapterState.kind === "ready" && root.adapterState.value.wifiEnabled && !root.pendingRequestId
                         onPressed: {
@@ -363,15 +363,15 @@ Item {
                                 implicitHeight: 40
                                 text: root.password
                                 onTextChanged: root.password = text
-                                placeholderText: root.services.text("Пароль Wi-Fi", "Wi-Fi password")
+                                placeholderText: root.services.text("Wi-Fi password")
                                 echoMode: TextInput.Password
-                                accessibleName: root.services.text("Пароль Wi-Fi", "Wi-Fi password")
+                                accessibleName: root.services.text("Wi-Fi password")
                                 onAccepted: root.submitPassword()
                             }
                             PentadButton {
                                 id: connectButton
                                 controlHeight: 40
-                                text: root.services.text("Підключити", "Connect")
+                                text: root.services.text("Connect")
                                 requestedEnabled: root.password !== ""
                                 onPressed: root.submitPassword()
                             }
@@ -379,7 +379,7 @@ Item {
                                 id: cancelButton
                                 controlHeight: 40
                                 iconSource: Qt.resolvedUrl("../../assets/icons/material/close-symbolic.svg")
-                                accessibleName: root.services.text("Скасувати", "Cancel")
+                                accessibleName: root.services.text("Cancel")
                                 onPressed: root.closeCredentialPrompt()
                             }
                         }
@@ -396,7 +396,7 @@ Item {
                 visible: root.adapterState.kind === "ready"
                     && (root.adapterState.value.connectivity === "portal" || root.adapterState.value.connectivity === "limited")
                 text: root.adapterState.kind === "ready" && root.adapterState.value.connectivity === "portal"
-                    ? root.services.text("Увійдіть у мережу", "Sign in to the network") : root.services.text("Підключено · обмежений інтернет", "Connected · limited internet")
+                    ? root.services.text("Sign in to the network") : root.services.text("Connected · limited internet")
                 color: Theme.tokens.textMuted
                 role: "caption"
             }

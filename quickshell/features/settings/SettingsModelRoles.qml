@@ -13,7 +13,7 @@ Item {
     required property var services
     readonly property var ms: services ? services.modelSettings : null
     readonly property var document: ms ? ms.document : null
-    readonly property bool uk: services.text("uk", "en") === "uk"
+    readonly property var tr: services.i18n
     readonly property bool wide: width >= 520
     readonly property real pad: Metrics.space4
     readonly property real nameWidth: wide ? 140 : width - 2 * pad
@@ -21,9 +21,9 @@ Item {
     objectName: "settings-model-roles"
     implicitHeight: card.height
 
-    function t(uk, en) { return services.text(uk, en); }
-    readonly property var roleNames: ({ chat: [t("Чат", "Chat")], fast: [t("Швидка", "Fast")], vision: [t("Зір", "Vision")],
-        embed: [t("Ембединги", "Embeddings")], translate: [t("Переклад", "Translation")] })
+    function t(source, args) { return services.text(source, args); }
+    readonly property var roleNames: ({ chat: [t("Chat")], fast: [t("Fast")], vision: [t("Vision")],
+        embed: [t("Embeddings")], translate: [t("Translation")] })
     function warmable(role) {
         const resolved = Models.resolveRole(document, role);
         return resolved.ok && resolved.provider.kind === "ollama" && Models.providerDisclosure(resolved.provider, resolved.model).execution === "local";
@@ -115,7 +115,7 @@ Item {
                             controlHeight: Metrics.controlSmall
                             restFill: "transparent"
                             ink: Theme.tokens.textMuted
-                            text: root.t("Прогріти", "Warm up")
+                            text: root.t("Warm up")
                             pending: !!row.warmth && row.warmth.state === "warming"
                             error: !!row.warmth && row.warmth.state === "error"
                             requestedEnabled: !!root.ms && root.ms.blocked === ""
@@ -129,7 +129,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: {
                                 const w = row.warmth;
-                                if (w && w.state === "warm") return root.t("теплий · ", "warm · ") + Rules.secondsText(w.loadMs || w.wallMs, root.uk);
+                                if (w && w.state === "warm") return root.t("warm · ") + Rules.secondsText(w.loadMs || w.wallMs, root.tr);
                                 return "";
                             }
                             textFormat: Text.PlainText

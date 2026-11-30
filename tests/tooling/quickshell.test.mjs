@@ -183,7 +183,7 @@ test('build creates a self-contained runtime tree from the migrated sources', as
   const output = path.join(temporary, 'build/quickshell');
   const result = run('scripts/build-quickshell.mjs', ['--output', output]);
   assert.equal(result.status, 0, `${result.stderr}${result.stdout}${result.error?.message || ''}`);
-  for (const file of ['shell.qml', 'shell/IpcBridge.qml', 'defaults/theme.json', 'LICENSE', 'LICENSES/material-symbols-Apache-2.0.txt', 'catalogs/en.json', 'catalogs/uk.json', 'helpers/pentad_read_input.py']) {
+  for (const file of ['shell.qml', 'shell/IpcBridge.qml', 'defaults/theme.json', 'LICENSE', 'LICENSES/material-symbols-Apache-2.0.txt', 'catalogs/index.json', 'helpers/pentad_read_input.py']) {
     await readFile(path.join(output, file));
   }
   await assert.rejects(readFile(path.join(output, 'catalogs/locale.ts')));

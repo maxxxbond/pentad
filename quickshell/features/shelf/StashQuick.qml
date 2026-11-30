@@ -17,7 +17,6 @@ Item {
     property string message: ''
     property var pendingRequests: []
     property var now: new Date()
-    readonly property string language: services.text('uk', 'en')
     readonly property var shelf: services.shelf
     readonly property var stash: services.stash
     readonly property var entries: shelf ? shelf.entries || [] : []
@@ -55,7 +54,7 @@ Item {
         return StashLogic.entryType(entry, infoFor(entry)) === 'photo';
     }
     function failureMessage(reason) {
-        return StashLogic.stashFailureText(reason, language) || services.text('Не вдалося додати це до Сховку.', 'Could not add this to the Stash.');
+        return StashLogic.stashFailureText(reason, services.i18n) || services.text('Could not add this to the Stash.');
     }
     // Routed like the Stash window: files as references, links, web images and text through the
     // content helper (DropLogic.shelfDropRequest).
@@ -145,7 +144,7 @@ Item {
             }
             awake: root.dropHeld
             active: root.dropHere
-            title: root.dropHere ? root.services.text('Відпустіть тут', 'Release here') : root.services.text('Перетягніть сюди', 'Drop here')
+            title: root.dropHere ? root.services.text('Release here') : root.services.text('Drop here')
         }
         PentadText {
             objectName: 'stash-quick-message'
@@ -194,7 +193,7 @@ Item {
         PentadButton {
             objectName: 'stash-quick-open-all'
             width: parent.width
-            text: root.services.text('Увесь Сховок · ', 'All of Stash · ') + root.entries.length
+            text: root.services.text('All of Stash · ') + root.entries.length
             onClicked: {
                 root.stash.show();
                 root.closeRequested();

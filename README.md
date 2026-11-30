@@ -15,7 +15,7 @@ You pick the pieces; Pentad keeps them consistent and pleasant to use.
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-869677)](LICENSE)
 [![Hyprland](https://img.shields.io/badge/Hyprland-shell-869677)](https://hypr.land)
 [![Quickshell 0.3.2+](https://img.shields.io/badge/Quickshell-0.3.2%2B-869677)](https://github.com/quickshell-mirror/quickshell)
-[![UI: English · Українська · yours](https://img.shields.io/badge/UI-English%20%C2%B7%20%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0%20%C2%B7%20yours-869677)](#languages)
+[![UI: English · translatable](https://img.shields.io/badge/UI-English%20%C2%B7%20translatable-869677)](#languages)
 
 ![Pentad on Hyprland: the bar on an emerald wallpaper, Crawling by Linkin Park on the live island, the control center open on the right](docs/assets/readme/control-center.png)
 
@@ -40,7 +40,7 @@ Pentad replaces the pieces a bare Hyprland session is missing with one consisten
 
 1. **Time back, not taken.** Minimum distraction. Nothing calls for you while you work; when you reach for the shell, every action is a keystroke or a drag away.
 2. **You choose the pieces.** You decide which widgets and buttons you use and where they go. Pentad gives only the design standard that makes them fit together.
-3. **Anyone can add their own.** Your widgets use the same manifest as the built-in ones, and a translation into your language is welcome next to English and Ukrainian.
+3. **Anyone can add their own.** Your widgets use the same manifest as the built-in ones, and so is a translation of the interface into your language.
 4. **Automate and tune everything.** As much automation and as many settings as we can offer, so the shell adapts to you, not you to it.
 5. **Pleasant first.** The look and the feel of use come first: one shape for one kind of thing, motion that explains, nothing that looks bolted on.
 
@@ -160,7 +160,7 @@ Settings are saved as JSON in `~/.config/pentad`, and history such as notificati
 
 ## Languages
 
-The interface ships in English, the main language, and Ukrainian. It follows the system language and can be switched in Settings → Language. Translations into other languages are welcome: open an issue to start one.
+The interface is written in English. It follows the system language when a translation for it exists, and the language can be switched in Settings → Language; text without a translation stays English. Adding a language takes one catalog file: see [Translations](docs/development/translations.md).
 
 ## Widgets
 

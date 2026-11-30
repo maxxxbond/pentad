@@ -27,7 +27,7 @@ node scripts/test-quickshell-headless.mjs --scenario sidebar-tools --report /tmp
 
 ## Stash window
 
-Shelf is now called Stash (Ukrainian: Сховок). Only the user-visible name changed; the widget id `pentad.shelf`, the state file `shelf.json`, `services.shelf`, `features/shelf/` and the scenario names `shelf` and `shelf-files` stay as they are. The tile grid (`ShelfGrid`, `FileTile`, `ContentTile`) is retired. The Stash is one compact view, `StashView`, shown in a window of its own, plus a quick tab in the activity menu. The sections after this one describe the earlier tile grid and keep their history; where they say "tile", "card" or "grid", read "row" or "photo", and the old 50-entry limit is now 300 unpinned plus 50 pinned entries.
+Shelf is now called Stash. Only the user-visible name changed; the widget id `pentad.shelf`, the state file `shelf.json`, `services.shelf`, `features/shelf/` and the scenario names `shelf` and `shelf-files` stay as they are. The tile grid (`ShelfGrid`, `FileTile`, `ContentTile`) is retired. The Stash is one compact view, `StashView`, shown in a window of its own, plus a quick tab in the activity menu. The sections after this one describe the earlier tile grid and keep their history; where they say "tile", "card" or "grid", read "row" or "photo", and the old 50-entry limit is now 300 unpinned plus 50 pinned entries.
 
 ### Opening it
 
@@ -70,7 +70,7 @@ In `window` mode the shortcut focuses the open window instead of hiding it.
 | / | Focus the search field |
 | Esc | Clear the search, then close the overlay |
 
-P and `/` also work on the Ukrainian layout, where they arrive as з and the period key.
+P and `/` also work on non-Latin layouts (for example Cyrillic ones, where P arrives as з and `/` as the period key).
 
 ### Data
 

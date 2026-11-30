@@ -3,12 +3,12 @@ import test from 'node:test';
 import { validateSettings } from '../../quickshell/logic/plugin-manifest.mjs';
 import { controls, framelessControls, fullBleedControls, groups, manifestFor, modelControls, validateCatalog } from '../../quickshell/logic/settings-schema.mjs';
 
-const item = (key, extra = {}) => ({ key, kind: 'boolean', control: 'toggle', document: 'layout', path: `bar.${key}`, labelUk: key, labelEn: key, default: false, ...extra });
-const page = (id, items, extra = {}) => ({ id, group: 'shell', icon: 'tune', labelUk: id, labelEn: id, keywords: [], sections: [{ id: 's', labelUk: 's', labelEn: 's', items }], ...extra });
+const item = (key, extra = {}) => ({ key, kind: 'boolean', control: 'toggle', document: 'layout', path: `bar.${key}`, label: key, default: false, ...extra });
+const page = (id, items, extra = {}) => ({ id, group: 'shell', icon: 'tune', label: id, keywords: [], sections: [{ id: 's', label: 's', items }], ...extra });
 const valid = () => [
   page('bar', [
     item('showSeconds'),
-    item('density', { kind: 'select', control: 'segmented', default: 'compact', options: [{ value: 'compact', labelUk: 'К', labelEn: 'Compact' }, { value: 'wide', labelUk: 'Ш', labelEn: 'Wide' }] }),
+    item('density', { kind: 'select', control: 'segmented', default: 'compact', options: [{ value: 'compact', label: 'Compact' }, { value: 'wide', label: 'Wide' }] }),
     item('barHeight', { kind: 'integer', control: 'slider', default: 40, min: 32, max: 64, step: 2 }),
     item('secondsFormat', { kind: 'text', control: 'text', default: 'ss', visibleWhen: { key: 'showSeconds', equals: true } }),
     item('openShots', { kind: 'text', control: 'button', action: 'screenshots.open' }),
@@ -56,7 +56,7 @@ test('manifestFor skips button/link/value items and output validates via validat
   assert.equal(validateSettings(manifest, { density: 'huge' }).ok, false);
 });
 
-const opts = [{ value: 'a', labelUk: 'А', labelEn: 'A', art: 'dark' }, { value: 'b', labelUk: 'Б', labelEn: 'B' }];
+const opts = [{ value: 'a', label: 'A', art: 'dark' }, { value: 'b', label: 'B' }];
 test('new controls validate and project to manifest kinds', () => {
   const p = valid();
   p[0].sections[0].collapsible = true;
@@ -89,18 +89,16 @@ test('new control constraints are enforced', () => {
   assert.match(errorsOf(withItem({ kind: 'text', control: 'list' })), /list requires kind select/);
   assert.match(errorsOf(withItem({ unit: 'px' })), /unit requires/);
   assert.match(errorsOf(withItem({ prefix: '@' })), /prefix requires/);
-  assert.match(errorsOf(withItem({ kind: 'select', control: 'cards', options: [{ value: 'a', labelUk: 'А', labelEn: 'A', art: '' }] })), /art must be/);
+  assert.match(errorsOf(withItem({ kind: 'select', control: 'cards', options: [{ value: 'a', label: 'A', art: '' }] })), /art must be/);
   const p = valid(); p[0].sections[0].collapsible = 'yes';
   assert.match(errorsOf(p), /collapsible must be a boolean/);
 });
-test('English labels are required and Ukrainian ones are optional', () => {
-  const untranslated = valid();
-  delete untranslated[0].labelUk;
-  delete untranslated[0].sections[0].items[0].labelUk;
-  untranslated[0].sections[0].items[1].options[0].labelUk = '';
-  assert.deepEqual(validateCatalog(untranslated), { ok: true });
-  const noEnglish = valid();
-  delete noEnglish[0].sections[0].items[0].labelEn;
-  assert.match(errorsOf(noEnglish), /requires labelEn/);
-  assert.match(errorsOf(withItem({ kind: 'select', control: 'segmented', options: [{ value: 'a', labelUk: 'А' }] })), /options must contain \{value,labelEn\}/);
+test('labels are required English text', () => {
+  const noLabel = valid();
+  delete noLabel[0].sections[0].items[0].label;
+  assert.match(errorsOf(noLabel), /requires label/);
+  const noPageLabel = valid();
+  noPageLabel[0].label = '  ';
+  assert.match(errorsOf(noPageLabel), /requires label/);
+  assert.match(errorsOf(withItem({ kind: 'select', control: 'segmented', options: [{ value: 'a' }] })), /options must contain \{value,label\}/);
 });

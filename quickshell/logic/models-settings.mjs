@@ -6,6 +6,7 @@
 // Written for the QML JavaScript engine too: no object spread, no structuredClone, no `??`, no
 // optional chaining, no catch without a binding.
 
+import { decimal, orEnglish } from './i18n.mjs';
 import { modelRoles, modelsDefaults, parseModels, parseRole, providerDisclosure, providerKinds, validateEndpoint, cloudModelName } from './models.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -399,11 +400,13 @@ export function vramMeter(vram, loaded) {
 
 // --- Numbers in text -----------------------------------------------------------------------
 
-// Decimal units, as Ollama reports sizes: 6600000000 -> { value: "6,6", unit: "ГБ" }.
-// One decimal below 10, whole numbers above; Ukrainian uses a decimal comma.
-export function formatBytes(bytes, uk) {
+// `tr` is services.i18n (English when missing): it translates the units and the decimal mark.
+
+// Decimal units, as Ollama reports sizes: 6600000000 -> { value: "6.6", unit: "GB" }.
+// One decimal below 10, whole numbers above.
+export function formatBytes(bytes, tr) {
   const n = typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
-  const units = uk ? ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'] : ['B', 'KB', 'MB', 'GB', 'TB'];
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = n;
   let index = 0;
   while (value >= 1000 && index < units.length - 1) {
@@ -415,32 +418,32 @@ export function formatBytes(bytes, uk) {
     text = '1';
     index += 1;
   }
-  return { value: uk ? text.replace('.', ',') : text, unit: units[index] };
+  return { value: decimal(tr, text), unit: orEnglish(tr).text(units[index]) };
 }
 
-export function bytesText(bytes, uk) {
-  const parts = formatBytes(bytes, uk);
+export function bytesText(bytes, tr) {
+  const parts = formatBytes(bytes, tr);
   return `${parts.value} ${parts.unit}`;
 }
 
-// Binary units, as the cache size is set (worker.cacheMiB): 12 * 2^20 -> "12 МіБ" / "12 MiB".
-export function binaryText(bytes, uk) {
+// Binary units, as the cache size is set (worker.cacheMiB): 12 * 2^20 -> "12 MiB".
+export function binaryText(bytes, tr) {
   let value = typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
-  const units = uk ? ['Б', 'КіБ', 'МіБ', 'ГіБ'] : ['B', 'KiB', 'MiB', 'GiB'];
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
   let index = 0;
   while (value >= 1024 && index < units.length - 1) {
     value /= 1024;
     index += 1;
   }
   const text = value >= 10 || index === 0 ? String(Math.round(value)) : (Math.round(value * 10) / 10).toFixed(1).replace(/\.0$/, '');
-  return `${uk ? text.replace('.', ',') : text} ${units[index]}`;
+  return `${decimal(tr, text)} ${orEnglish(tr).text(units[index])}`;
 }
 
-// 4600 -> "4,6 с" / "4.6 s"; 320 -> "0,3 с".
-export function secondsText(ms, uk) {
+// 4600 -> "4.6 s"; 320 -> "0.3 s".
+export function secondsText(ms, tr) {
   const s = Math.max(0, Number(ms) || 0) / 1000;
   const text = s >= 10 ? String(Math.round(s)) : (Math.round(s * 10) / 10).toFixed(1);
-  return uk ? `${text.replace('.', ',')} с` : `${text} s`;
+  return orEnglish(tr).text('{seconds} s', { seconds: decimal(tr, text) });
 }
 
 // Whole minutes until an Ollama `expires_at`, or -1 when unknown or already past.
@@ -452,17 +455,6 @@ export function minutesUntil(expiresAt, nowMs) {
   // Ollama reports a far-future time for keepAlive -1.
   if (left > 365 * 24 * 3600 * 1000) return Infinity;
   return left > 0 ? Math.ceil(left / 60000) : -1;
-}
-
-// Ukrainian plural form: 1 модель, 2 моделі, 5 моделей, 21 модель, 11 моделей.
-export function pluralUk(n, one, few, many) {
-  const count = Math.abs(Math.round(Number(n) || 0));
-  const tens = count % 100;
-  const units = count % 10;
-  if (tens >= 11 && tens <= 14) return many;
-  if (units === 1) return one;
-  if (units >= 2 && units <= 4) return few;
-  return many;
 }
 
 // "127.0.0.1:11434", "openrouter.ai/api/v1": the endpoint without its scheme.

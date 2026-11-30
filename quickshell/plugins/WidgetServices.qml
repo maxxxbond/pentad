@@ -58,9 +58,11 @@ QtObject {
     property var wallpaper
     property var toolPreviews
     property var plugins
+    property var i18n
     // Null when the host has no capability service, so `services.capabilities &&` still guards.
     property var capabilities: null
     property var text
+    property var plural
     property var brightnessFor
     property var releaseBrightness
     readonly property CapabilityFacade capabilityFacade: CapabilityFacade {}

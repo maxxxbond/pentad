@@ -35,8 +35,8 @@ Item {
     implicitHeight: content.implicitHeight + 2 * block.pad
     height: implicitHeight
 
-    function tr(uk, en) {
-        return block.services.text(uk, en);
+    function tr(source, args) {
+        return block.services.text(source, args);
     }
     // Keycap widths come from the font, so a row knows where its keycaps end before they exist. The
     // Super key with a logo is a little wider than square, as on a keyboard.
@@ -158,7 +158,7 @@ Item {
             x: row.width - row.markWidth - row.actionWidth
             width: row.actionWidth
             topPadding: Math.max(0, Math.round((block.faceHeight - bodyMetrics.height) / 2))
-            text: row.bind.lua && !row.bind.described ? block.tr('Функція Lua без опису', 'Lua function without a description') : row.bind.description
+            text: row.bind.lua && !row.bind.described ? block.tr('Lua function without a description') : row.bind.description
             textFormat: Text.PlainText
             color: row.bind.described ? Theme.tokens.text : Theme.tokens.textMuted
             horizontalAlignment: Text.AlignRight
@@ -194,7 +194,7 @@ Item {
                 source: Qt.resolvedUrl('../../assets/icons/material/screenshot/content-copy-symbolic.svg')
                 pixelSize: Metrics.panelIcon
                 color: Theme.tokens.textMuted
-                accessibleName: block.tr('Ці клавіші мають ще одну дію', 'These keys also do something else')
+                accessibleName: block.tr('These keys also do something else')
                 HoverHandler {
                     id: markHover
                 }

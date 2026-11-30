@@ -21,7 +21,7 @@ Item {
     function acceptInput(items, choice) {
         const merged = Tools.mergeTextInput(source.text, items, choice, 262144);
         if (!merged.ok) {
-            if (merged.reason === 'too-large') root.message = root.services.text('Загальний обсяг введення обмежено до 256 КіБ.', 'Combined input is limited to 256 KiB.');
+            if (merged.reason === 'too-large') root.message = root.services.text('Combined input is limited to 256 KiB.');
             return false;
         }
         source.text = merged.value;

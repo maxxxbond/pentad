@@ -7,11 +7,11 @@ const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 // kind 'menu' = side panel (sizes Icon/Row/Tile), kind 'bar' = bar section (sizes Icon/Label/Full).
 export const zones = Object.freeze([
-  Object.freeze({ id: 'left-menu', kind: 'menu', labelUk: 'Ліве меню', labelEn: 'Left menu' }),
-  Object.freeze({ id: 'left', kind: 'bar', labelUk: 'Ліва секція', labelEn: 'Left' }),
-  Object.freeze({ id: 'center', kind: 'bar', labelUk: 'Центр', labelEn: 'Center' }),
-  Object.freeze({ id: 'right', kind: 'bar', labelUk: 'Права секція', labelEn: 'Right' }),
-  Object.freeze({ id: 'right-menu', kind: 'menu', labelUk: 'Праве меню', labelEn: 'Right menu' }),
+  Object.freeze({ id: 'left-menu', kind: 'menu', label: 'Left menu' }),
+  Object.freeze({ id: 'left', kind: 'bar', label: 'Left' }),
+  Object.freeze({ id: 'center', kind: 'bar', label: 'Center' }),
+  Object.freeze({ id: 'right', kind: 'bar', label: 'Right' }),
+  Object.freeze({ id: 'right-menu', kind: 'menu', label: 'Right menu' }),
 ]);
 export const zoneIds = Object.freeze(zones.map(zone => zone.id));
 

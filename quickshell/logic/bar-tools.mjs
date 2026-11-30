@@ -5,25 +5,25 @@ const flagMap = (items, pick) => { const result = {}; for (const item of items) 
 // Bar tools live in two pills: toggles on the left, one-shot actions on the right.
 // `icon` is relative to assets/icons/material/. `visible` is the default for a fresh config.
 export const barTools = Object.freeze([
-  { id: 'dnd', kind: 'toggle', icon: 'notifications-off-symbolic.svg', labelUk: 'Не турбувати', labelEn: 'Do not disturb', visible: true },
-  { id: 'inhibit', kind: 'toggle', icon: 'coffee-symbolic.svg', labelUk: 'Не засинати', labelEn: 'Prevent sleep', visible: true },
-  { id: 'night', kind: 'toggle', icon: 'controls/dark-mode-symbolic.svg', labelUk: 'Нічне світло', labelEn: 'Night light', visible: false },
-  { id: 'bluetooth', kind: 'toggle', icon: 'bluetooth-symbolic.svg', labelUk: 'Bluetooth', labelEn: 'Bluetooth', visible: false },
-  { id: 'airplane', kind: 'toggle', icon: 'controls/flight-symbolic.svg', labelUk: 'Режим польоту', labelEn: 'Airplane mode', visible: false },
-  { id: 'saver', kind: 'toggle', icon: 'eco-symbolic.svg', labelUk: 'Економія енергії', labelEn: 'Power saver', visible: false },
-  { id: 'overnight', kind: 'toggle', icon: 'moon-symbolic.svg', labelUk: 'Нічний режим', labelEn: 'Overnight mode', visible: false },
-  { id: 'focus', kind: 'toggle', icon: 'focus-symbolic.svg', labelUk: 'Фокус', labelEn: 'Focus mode', visible: false },
-  { id: 'privacy', kind: 'toggle', icon: 'visibility-off-symbolic.svg', labelUk: 'Приховати сповіщення', labelEn: 'Hide notification text', visible: false },
-  { id: 'screenshot', kind: 'action', icon: 'screenshot-region-symbolic.svg', labelUk: 'Знімок області', labelEn: 'Area screenshot', visible: true },
-  { id: 'record', kind: 'action', icon: 'videocam-symbolic.svg', labelUk: 'Запис області', labelEn: 'Record area', visible: true },
-  { id: 'ocr', kind: 'action', icon: 'ocr-symbolic.svg', labelUk: 'Розпізнати текст', labelEn: 'Recognize text', visible: true },
-  { id: 'picker', kind: 'action', icon: 'colorize-symbolic.svg', labelUk: 'Піпетка', labelEn: 'Color picker', visible: true },
-  { id: 'translate', kind: 'action', icon: 'translate-symbolic.svg', labelUk: 'Перекласти текст', labelEn: 'Translate text', visible: true },
-  { id: 'imageSearch', kind: 'action', icon: 'image-search-symbolic.svg', labelUk: 'Пошук за зображенням', labelEn: 'Search by image', visible: true },
-  { id: 'qrScan', kind: 'action', icon: 'tools/qr-code-2-symbolic.svg', labelUk: 'Сканувати QR', labelEn: 'Scan QR code', visible: false },
-  { id: 'audioOutput', kind: 'action', icon: 'volume-up-symbolic.svg', labelUk: 'Наступний аудіовихід', labelEn: 'Next audio output', visible: false },
-  { id: 'ruler', kind: 'action', icon: 'tools/straighten-symbolic.svg', labelUk: 'Лінійка', labelEn: 'Pixel ruler', visible: false },
-  { id: 'magnifier', kind: 'action', icon: 'zoom-in-symbolic.svg', labelUk: 'Лупа', labelEn: 'Magnifier', visible: false },
+  { id: 'dnd', kind: 'toggle', icon: 'notifications-off-symbolic.svg', label: 'Do not disturb', visible: true },
+  { id: 'inhibit', kind: 'toggle', icon: 'coffee-symbolic.svg', label: 'Prevent sleep', visible: true },
+  { id: 'night', kind: 'toggle', icon: 'controls/dark-mode-symbolic.svg', label: 'Night light', visible: false },
+  { id: 'bluetooth', kind: 'toggle', icon: 'bluetooth-symbolic.svg', label: 'Bluetooth', visible: false },
+  { id: 'airplane', kind: 'toggle', icon: 'controls/flight-symbolic.svg', label: 'Airplane mode', visible: false },
+  { id: 'saver', kind: 'toggle', icon: 'eco-symbolic.svg', label: 'Power saver', visible: false },
+  { id: 'overnight', kind: 'toggle', icon: 'moon-symbolic.svg', label: 'Overnight mode', visible: false },
+  { id: 'focus', kind: 'toggle', icon: 'focus-symbolic.svg', label: 'Focus mode', visible: false },
+  { id: 'privacy', kind: 'toggle', icon: 'visibility-off-symbolic.svg', label: 'Hide notification text', visible: false },
+  { id: 'screenshot', kind: 'action', icon: 'screenshot-region-symbolic.svg', label: 'Area screenshot', visible: true },
+  { id: 'record', kind: 'action', icon: 'videocam-symbolic.svg', label: 'Record area', visible: true },
+  { id: 'ocr', kind: 'action', icon: 'ocr-symbolic.svg', label: 'Recognize text', visible: true },
+  { id: 'picker', kind: 'action', icon: 'colorize-symbolic.svg', label: 'Color picker', visible: true },
+  { id: 'translate', kind: 'action', icon: 'translate-symbolic.svg', label: 'Translate text', visible: true },
+  { id: 'imageSearch', kind: 'action', icon: 'image-search-symbolic.svg', label: 'Search by image', visible: true },
+  { id: 'qrScan', kind: 'action', icon: 'tools/qr-code-2-symbolic.svg', label: 'Scan QR code', visible: false },
+  { id: 'audioOutput', kind: 'action', icon: 'volume-up-symbolic.svg', label: 'Next audio output', visible: false },
+  { id: 'ruler', kind: 'action', icon: 'tools/straighten-symbolic.svg', label: 'Pixel ruler', visible: false },
+  { id: 'magnifier', kind: 'action', icon: 'zoom-in-symbolic.svg', label: 'Magnifier', visible: false },
 ]);
 
 // Actions that run a shell script and block the others until it ends.
@@ -50,7 +50,7 @@ export const inhibitDurations = Object.freeze([0, 900, 1800, 3600, 7200]);
 
 export const overnightEnds = Object.freeze(['07:00', '08:00', '09:00', 'none']);
 
-const targetLanguages = Object.freeze(['UK', 'EN-US', 'EN-GB', 'DE', 'PL', 'FR', 'ES', 'IT', 'PT-PT', 'CS', 'JA', 'ZH']);
+const targetLanguages = Object.freeze(['EN-US', 'EN-GB', 'CS', 'DE', 'ES', 'FR', 'IT', 'JA', 'PL', 'PT-PT', 'UK', 'ZH']);
 export const deeplTargets = targetLanguages;
 
 export const barToolsDefaults = Object.freeze({
@@ -271,13 +271,13 @@ export const rulerScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify
 export const regionActions = Object.freeze(['ocr', 'translate', 'image-search', 'qr-scan', 'ruler', 'magnifier', 'record']);
 export function pickLabel(kind, text) {
   const labels = {
-    ocr: text('Розпізнати текст', 'Recognize text'),
-    translate: text('Перекласти текст', 'Translate text'),
-    'image-search': text('Пошук за зображенням', 'Search by image'),
-    'qr-scan': text('Сканувати QR', 'Scan QR code'),
-    ruler: text('Лінійка', 'Pixel ruler'),
-    magnifier: text('Лупа', 'Magnifier'),
-    record: text('Запис області', 'Record area'),
+    ocr: text('Recognize text'),
+    translate: text('Translate text'),
+    'image-search': text('Search by image'),
+    'qr-scan': text('Scan QR code'),
+    ruler: text('Pixel ruler'),
+    magnifier: text('Magnifier'),
+    record: text('Record area'),
   };
   return labels[kind] || '';
 }
@@ -324,11 +324,11 @@ export function translateScript(options) {
 }
 
 export function toolLabel(tool, text) {
-  return text(tool.labelUk, tool.labelEn);
+  return text(tool.label);
 }
 
 export function durationLabel(seconds, text) {
-  if (!seconds) return text('Без обмеження', 'Until turned off');
-  if (seconds < 3600) return text(`${seconds / 60} хв`, `${seconds / 60} min`);
-  return text(`${seconds / 3600} год`, `${seconds / 3600} h`);
+  if (!seconds) return text('Until turned off', { context: 'duration' });
+  if (seconds < 3600) return text('{minutes} min', { minutes: seconds / 60 });
+  return text('{hours} h', { hours: seconds / 3600 });
 }

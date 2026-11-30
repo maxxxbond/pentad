@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs.services
 import qs.plugins
 import qs.features.bar
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -39,7 +40,8 @@ ShellRoot {
         // Host-internal: only built-in widgets see these.
         property QtObject fileTools: QtObject {}
         property QtObject desktop: QtObject {}
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         function brightnessFor(outputId) { return null; }
         property QtObject media: QtObject {
             readonly property int producerCount: root.producerStarts
@@ -177,10 +179,10 @@ ShellRoot {
             externalHidden: hidden.filter(function(name) { return external[name] !== undefined && external[name] !== null; }),
             externalDocumented: external.media === root.fakeServices.media && external.audio === root.fakeServices.audio
                 && external.toolWorkspace === root.fakeServices.toolWorkspace && external.capabilities === caps && caps !== root.fakeServices.capabilities
-                && external.text('Привіт', 'Hello') === 'Hello' && external.preview === true,
+                && external.text('Hello') === 'Hello' && external.preview === true,
             builtinFull: builtin.config === root.fakeServices.config && builtin.plugins === root.registry && builtin.fileTools === root.fakeServices.fileTools
                 && builtin.desktop === root.fakeServices.desktop && builtin.audio === root.fakeServices.audio && typeof builtin.brightnessFor === 'function'
-                && builtin.brightnessFor('x') === null && builtin.text('Привіт', 'Hello') === 'Hello',
+                && builtin.brightnessFor('x') === null && builtin.text('Hello') === 'Hello',
             worker: external.worker === undefined && builtin.worker === undefined && external.chat === null,
             attach: caps.attach === undefined && caps.detach === undefined && caps.bindings === undefined,
             victimIsBound: host.available('image.ocr', 'victim').available === true,

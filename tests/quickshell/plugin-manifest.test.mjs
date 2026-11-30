@@ -66,25 +66,24 @@ test('version 1 is the only supported public widget contract', async () => {
 test('settings editor metadata is shared by schema and runtime validation', async () => {
   const schema = JSON.parse(await readFile(new URL('../../packages/widget-api/v1/manifest.schema.json', import.meta.url)));
   const validateSchema = new Ajv({ allErrors: true }).compile(schema);
-  const field = { key: 'duration', label: 'Duration', labelUk: 'Тривалість', labelEn: 'Duration', kind: 'number',
-    help: 'Seconds', helpUk: 'Секунди', helpEn: 'Seconds', group: 'timer', groupUk: 'Таймер', groupEn: 'Timer',
+  const field = { key: 'duration', label: 'Duration', kind: 'number', help: 'Seconds', group: 'Timer',
     step: 0.5, showWhen: { key: 'enabled', equals: true } };
   for (const change of [{}, { showWhen: { key: 'mode', equals: 'timer' } }, { showWhen: { key: 'count', equals: 0 } }]) {
     const manifest = { ...valid, settingsFields: [{ ...field, ...change }] };
     assert.equal(validateSchema(manifest), true, JSON.stringify(validateSchema.errors));
     assert.equal(validateManifest(manifest).ok, true);
   }
-  for (const change of [{ labelUk: 1 }, { labelEn: null }, { help: false }, { groupUk: [] }, { step: 0 }, { step: -1 },
+  for (const change of [{ label: 1 }, { label: null }, { help: false }, { group: [] }, { step: 0 }, { step: -1 },
     { showWhen: null }, { showWhen: {} }, { showWhen: { key: 'bad.key', equals: true } }, { showWhen: { key: 'enabled', equals: {} } }]) {
     const manifest = { ...valid, settingsFields: [{ ...field, ...change }] };
     assert.equal(validateSchema(manifest), false, JSON.stringify(change));
     assert.equal(validateManifest(manifest).ok, false, JSON.stringify(change));
   }
   const select = { ...valid, defaults: {}, settingsFields: [{ key: 'mode', kind: 'select', label: 'Mode',
-    options: [{ value: 'on', label: 'On', labelUk: 'Увімкнено', labelEn: 'On' }] }] };
+    options: [{ value: 'on', label: 'On' }] }] };
   assert.equal(validateSchema(select), true);
   assert.equal(validateManifest(select).ok, true);
-  select.settingsFields[0].options[0].labelUk = 5;
+  select.settingsFields[0].options[0].label = 5;
   assert.equal(validateSchema(select), false);
   assert.equal(validateManifest(select).ok, false);
 });

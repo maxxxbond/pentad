@@ -25,7 +25,7 @@ Item {
     objectName: "settings-model-grants"
     implicitHeight: list.height
 
-    function t(uk, en) { return services.text(uk, en); }
+    function t(source, args) { return services.text(source, args); }
 
     Column {
         id: list
@@ -75,7 +75,7 @@ Item {
                     }
                     PentadText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: row.modelData.installed ? row.modelData.moduleId : root.t("не встановлено", "not installed")
+                        text: row.modelData.installed ? row.modelData.moduleId : root.t("not installed")
                         textFormat: Text.PlainText
                         role: "caption"
                         font.family: row.modelData.installed ? "monospace" : Theme.tokens.fontFamily
@@ -99,7 +99,7 @@ Item {
                     }
                     PentadText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.localOnly ? root.t("лише локально", "local only") : root.t("хмара", "cloud")
+                        text: root.localOnly ? root.t("local only") : root.t("cloud")
                         textFormat: Text.PlainText
                         role: "caption"
                         color: Theme.tokens.textMuted
@@ -109,7 +109,7 @@ Item {
                         objectName: "settings-model-grant-toggle-" + row.modelData.moduleId
                         anchors.verticalCenter: parent.verticalCenter
                         implicitHeight: Metrics.controlSmall
-                        accessibleName: root.t("Дозволити хмару для ", "Allow the cloud for ") + row.modelData.name
+                        accessibleName: root.t("Allow the cloud for ") + row.modelData.name
                         checked: row.modelData.remote
                         pending: row.busy
                         requestedEnabled: root.writable && !root.localOnly

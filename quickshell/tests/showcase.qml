@@ -17,6 +17,7 @@ import "../shell" as Shell
 import '../logic/lyrics.mjs' as LyricsLogic
 import '../logic/organizer.mjs' as OrganizerLogic
 import '../logic/screenshot.mjs' as ScreenshotModel
+import "../logic/i18n.mjs" as I18nLogic
 
 // Renders the README images: a brand wallpaper with the real bar and one open surface per scene, fed by
 // invented data. Nothing here is personal; the desktop is composed inside one window because the virtual
@@ -256,7 +257,8 @@ ShellRoot {
         readonly property var popups: root.services.popups
         readonly property var shelf: root.fakeShelf
         readonly property var desktop: root.fakeDesktop
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property QtObject panelServices: QtObject {
         readonly property bool preview: false
@@ -301,7 +303,8 @@ ShellRoot {
             function toggleNight() {}
         }
         readonly property var power: root.fakePower
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     function calendarSource(id, color, items) {
@@ -354,7 +357,8 @@ ShellRoot {
     property QtObject toolServices: QtObject {
         readonly property bool preview: true
         readonly property bool safeMode: true
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var config: QtObject { readonly property var documents: ({ layout: { widgets: [] } }) }
         readonly property var plugins: root.toolRegistry
         readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
@@ -429,7 +433,8 @@ ShellRoot {
         property var spotlight: root.fakeSpotlight
         property var popups: QtObject { function hostVisibility(name, visible) {} }
         property var config: ({ documents: { interface: { language: 'en' }, layout: { barHeight: root.barHeight } } })
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     // The screenshot editor opens on a frozen frame of this very desktop with a document window on it.
@@ -441,7 +446,8 @@ ShellRoot {
                 localKeys: { cancel: 'Esc', copy: 'Ctrl+C', save: 'Ctrl+S', undo: 'Ctrl+Z', redo: 'Ctrl+Shift+Z' } } })
             function save(name, value) {}
         }
-        function text(uk, en) { return en; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
     property QtObject fakeScreenshot: QtObject {
         property string outputId: 'showcase'

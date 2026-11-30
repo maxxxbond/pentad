@@ -29,7 +29,7 @@ Column {
     // The bar's drag ingress hands drops over the activity side to this.
     readonly property alias shelfGrid: quick
     readonly property alias tabIndicator: tabs.indicator
-    readonly property var labels: [tr("Медіа", "Media"), "LocalSend", tr("Сховок", "Stash"), tr("Хмара", "Cloud")]
+    readonly property var labels: [tr("Media"), "LocalSend", tr("Stash"), tr("Cloud")]
     readonly property var currentPage: [mediaPage, localPage, quick, cloudPage][currentIndex]
     readonly property bool dragHovered: quick.dragHovered || localDrop.containsDrag || dropTabIndex >= 0
     readonly property bool dragOutActive: quick.exportInProgress
@@ -37,7 +37,7 @@ Column {
     spacing: 12
 
     // The activity facade has no text(); the full services the Stash tab receives carry the shell language.
-    function tr(uk, en) { return stashServices.text(uk, en); }
+    function tr(source, args) { return stashServices.text(source, args); }
 
     function selectTab(index) {
         if (index < 0 || index >= labels.length || index === currentIndex) return;
@@ -101,7 +101,7 @@ Column {
             tabList: true
             activateOnPress: true
             segmentObjectName: "activity-tab-"
-            accessibleName: root.tr("Активності", "Activities")
+            accessibleName: root.tr("Activities")
             options: root.labels.map(function(label, i) { return { value: i, label: label }; })
             value: root.currentIndex
             onActivated: function(v) { root.selectTab(v); }
@@ -153,7 +153,7 @@ Column {
             PentadText {
                 width: parent.width
                 visible: root.services.media.writable === false
-                text: root.tr('Режим перегляду · керування відтворенням вимкнено', 'Preview · playback controls are disabled')
+                text: root.tr('Preview · playback controls are disabled')
                 role: 'caption'
                 color: Theme.tokens.textMuted
             }
@@ -196,11 +196,11 @@ Column {
                 active: dropHere
                 phase: root.localHandedOff ? "done" : "idle"
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/smartphone-symbolic.svg")
-                title: root.localHandedOff ? root.tr('Передано в LocalSend', 'Handed to LocalSend')
-                    : dropHere ? root.tr('Відпустіть для надсилання', 'Release to share')
-                    : root.tr('Перетягніть файли сюди', 'Drop files here')
-                hint: root.localHandedOff ? root.tr('Оберіть пристрій у LocalSend', 'Pick the device in LocalSend')
-                    : root.tr('Пристрій отримувача оберете в LocalSend', 'You pick the receiving device in LocalSend')
+                title: root.localHandedOff ? root.tr('Handed to LocalSend')
+                    : dropHere ? root.tr('Release to share')
+                    : root.tr('Drop files here')
+                hint: root.localHandedOff ? root.tr('Pick the device in LocalSend')
+                    : root.tr('You pick the receiving device in LocalSend')
                 DropArea {
                     id: localDrop
                     anchors.fill: parent
@@ -216,7 +216,7 @@ Column {
                 objectName: "activity-open-localsend"
                 width: parent.width
                 controlHeight: Metrics.controlLarge
-                text: root.tr('Відкрити LocalSend', 'Open LocalSend')
+                text: root.tr('Open LocalSend')
                 requestedEnabled: !root.readOnly && !launcher.running
                 onPressed: if (root.openLocalSend()) root.closeRequested()
                 contentItem: PentadText {
@@ -274,7 +274,7 @@ Column {
                         }
                         PentadText {
                             width: parent.width
-                            text: root.tr('Синхронізовану теку не підключено.', 'No synchronized folder connected.')
+                            text: root.tr('No synchronized folder connected.')
                             role: 'caption'
                             solid: true
                             color: Theme.tokens.textMuted

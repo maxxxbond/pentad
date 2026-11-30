@@ -45,7 +45,7 @@ ContinuousSurface {
             id: grip
             width: parent.width
             height: Metrics.controlSmall
-            Accessible.name: root.services.text('Перемістити панель', 'Move panel')
+            Accessible.name: root.services.text('Move panel')
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 4
@@ -58,7 +58,7 @@ ContinuousSurface {
                 }
                 PentadText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.services.text('Шукати в', 'Search with')
+                    text: root.services.text('Search with')
                     color: Theme.tokens.textMuted
                 }
             }
@@ -147,7 +147,7 @@ ContinuousSurface {
             width: parent.width
             enabled: root.chosen.length > 0
             emphasized: enabled
-            text: root.services.text('Шукати', 'Search')
+            text: root.services.text('Search')
             iconSource: Qt.resolvedUrl('../../assets/icons/material/media/search-symbolic.svg')
             onClicked: root.searchRequested(root.chosen)
         }

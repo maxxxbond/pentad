@@ -17,7 +17,7 @@ The maintainer's taste sets the design direction. The maintainer's machine never
 - Every external program is optional until the README and packaging say otherwise. Check that it exists, degrade gracefully when it does not, and say what is missing behind an info button or tooltip. Never crash, spin or spam the log.
 - Hardware absence is normal: no battery, no backlight, no microphone, no network. An unknown value differs from zero. A device removed while in use cancels its pending commands.
 - Defaults must work on a clean install with an empty `$XDG_CONFIG_HOME/pentad`. If a feature needs setup, the empty state explains it in one line and offers the action.
-- Test at another scale, and in Ukrainian where a translation exists, whenever you change layout. Translated text is often longer than English; layouts must not clip or overlap.
+- Test at another scale, and with a translation (a catalog or the bracketed pseudo-language of the fixtures), whenever you change layout. Translated text is often longer than English; layouts must not clip or overlap.
 
 ## User data and compatibility
 

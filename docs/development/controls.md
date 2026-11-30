@@ -246,7 +246,7 @@ PentadEmptyState {
 - The line wraps inside the component when the space is narrow; it never widens its parent. Keep it to one short sentence; it is not a place for instructions.
 - The action uses the `surfaceOverlay` fill, so it stays visible on a raised panel. `actionButton` exposes it for tests and focus chains.
 
-The `design-system` fixture shows all four in their states (with and without count, subtitle, icon, trailing content and action; long Ukrainian text; RTL) and checks their activation and that they fit their space.
+The `design-system` fixture shows all four in their states (with and without count, subtitle, icon, trailing content and action; long translated text; RTL) and checks their activation and that they fit their space.
 
 ## Toggle
 
@@ -294,7 +294,7 @@ The fill of an open trigger and of the surface is shared. The outline uses conti
 
 ## Verification
 
-Telemetry uses the shared `AttachedPopover`. The content in `TelemetryDetails` is made of circular indicators with no square backing and no repeated popups. The name and percentage of CPU/GPU/RAM sit inside the circle; compact RAM/VRAM data is under it. GPUs are labeled briefly (`GPU 0`, `GPU 1`), and the full details stay in the accessible name. Network has just two lines with arrows and compact speeds (`↓16K/s`, `↑15K/s`), with the name under the circle; full units are available through accessibility. Four metrics use two columns, five or more use three. An incomplete last row is centered, and circles do not stretch. The base circle diameter is 76 px, the cell is 80 × 96 px and the gap is 8 px. Labels support Ukrainian and English. Missing values are shown as "—" with an empty indicator, not as zero. Polling is once a second, and indicators persist between measurements.
+Telemetry uses the shared `AttachedPopover`. The content in `TelemetryDetails` is made of circular indicators with no square backing and no repeated popups. The name and percentage of CPU/GPU/RAM sit inside the circle; compact RAM/VRAM data is under it. GPUs are labeled briefly (`GPU 0`, `GPU 1`), and the full details stay in the accessible name. Network has just two lines with arrows and compact speeds (`↓16K/s`, `↑15K/s`), with the name under the circle; full units are available through accessibility. Four metrics use two columns, five or more use three. An incomplete last row is centered, and circles do not stretch. The base circle diameter is 76 px, the cell is 80 × 96 px and the gap is 8 px. Labels go through the catalogs like any other text. Missing values are shown as "—" with an empty indicator, not as zero. Polling is once a second, and indicators persist between measurements.
 
 Away from the bar there is one hint type: `PentadHint`, the same `PentadBubble` speech bubble that `PentadInfoButton` opens, with its tail on the item it is declared in. Declare it inside the control with `text` and `shown` (usually `hovered || visualFocus`); never use the attached `ToolTip.*` of QtQuick.Controls, which draws the Basic style's white outlined box. `axis: "horizontal"` puts it beside the item, for menu entries, dropdown rows, a collapsed rail or a vertical toolbar; `gap` clears a padded surface. A hint never takes focus, and since a popup cannot let the pointer through, it steps aside when the pointer enters it and stays away until `shown` drops and rises again. The bar's drop-down tooltips stay `PentadToolTip`.
 

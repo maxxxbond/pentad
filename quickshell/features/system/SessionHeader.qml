@@ -11,9 +11,9 @@ Item {
     readonly property string displayName: session.displayName || session.userName || "—"
     // Rarely used, consequential actions live behind the power button; lock stays one click away.
     readonly property var powerActions: [
-        { key: "logout", icon: "logout-symbolic.svg", label: services.text("Вийти із сесії", "Log out") },
-        { key: "reboot", icon: "restart-alt-symbolic.svg", label: services.text("Перезапустити ПК", "Restart PC") },
-        { key: "poweroff", icon: "power-settings-new-symbolic.svg", label: services.text("Вимкнути ПК", "Power off PC") }
+        { key: "logout", icon: "logout-symbolic.svg", label: services.text("Log out") },
+        { key: "reboot", icon: "restart-alt-symbolic.svg", label: services.text("Restart PC") },
+        { key: "poweroff", icon: "power-settings-new-symbolic.svg", label: services.text("Power off PC") }
     ]
     readonly property bool powerPending: ["logout", "reboot", "poweroff"].includes(session.pending)
     property bool editing: false
@@ -154,7 +154,7 @@ Item {
             spacing: 0
             HeaderAction {
                 objectName: "control-center-session-edit"
-                text: root.editing ? root.services.text("Готово", "Done") : root.services.text("Редагувати сітку", "Edit grid")
+                text: root.editing ? root.services.text("Done") : root.services.text("Edit grid")
                 iconSource: root.iconUrl(root.editing ? "check-symbolic.svg" : "edit-symbolic.svg")
                 selected: root.editing
                 Accessible.checked: root.editing
@@ -162,13 +162,13 @@ Item {
             }
             HeaderAction {
                 objectName: "control-center-session-settings"
-                text: root.services.text("Налаштування системи", "System settings")
+                text: root.services.text("System settings")
                 iconSource: root.iconUrl("settings-symbolic.svg")
                 onClicked: root.openSettings()
             }
             HeaderAction {
                 objectName: "control-center-session-lock"
-                text: root.services.text("Заблокувати", "Lock")
+                text: root.services.text("Lock")
                 iconSource: root.iconUrl("lock-symbolic.svg")
                 enabled: root.session.canRequest("lock")
                 busy: root.session.pending === "lock"
@@ -177,7 +177,7 @@ Item {
             HeaderAction {
                 id: powerButton
                 objectName: "control-center-session-menu"
-                text: root.services.text("Живлення", "Power")
+                text: root.services.text("Power")
                 iconSource: root.iconUrl("power-settings-new-symbolic.svg")
                 checked: powerMenu.opened
                 busy: root.powerPending
@@ -205,11 +205,11 @@ Item {
                     destructive: modelData.key === "poweroff"
                     enabled: root.session.canRequest(modelData.key)
                     text: modelData.label
-                    hintText: root.services.text("Затисніть і тримайте", "Press and hold")
+                    hintText: root.services.text("Press and hold")
                     iconSource: root.iconUrl(modelData.icon)
                     Accessible.name: modelData.label
-                    Accessible.description: enabled ? root.services.text("Утримуйте, щоб підтвердити", "Hold to confirm")
-                        : root.services.text("Дія недоступна", "Action unavailable")
+                    Accessible.description: enabled ? root.services.text("Hold to confirm")
+                        : root.services.text("Action unavailable")
                     onConfirmed: root.commitAction(modelData.key)
                 }
             }

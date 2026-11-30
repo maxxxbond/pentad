@@ -28,17 +28,15 @@ export interface Context {
 }
 export interface SettingsFieldMetadata {
   key: string;
-  labelUk?: string; labelEn?: string;
-  help?: string; helpUk?: string; helpEn?: string;
-  group?: string; groupUk?: string; groupEn?: string;
+  help?: string;
+  group?: string;
   showWhen?: { key: string; equals: SettingValue };
 }
 export interface SettingsOption {
   value: SettingValue;
   label: string;
-  labelUk?: string; labelEn?: string;
 }
-/** labelKey is a literal fallback; catalogs are not looked up at runtime. */
+/** Labels are English and translated by the host; labelKey is a literal fallback. */
 export type SettingsField = SettingsFieldMetadata
   & ({ label: string; labelKey?: string } | { label?: string; labelKey: string })
   & (
@@ -159,7 +157,7 @@ export interface CapabilityMap {
   'llm.chat': { input: { messages: ChatMessage[]; temperature?: number; maxTokens?: number }; value: { text: string } };
   /** 1 to 64 strings of at most 16 KiB each. */
   'text.embed': { input: { input: string[] }; value: { vectors: number[][]; dims: number } };
-  /** `target` and `source` are language tags such as `uk` or `zh-CN`; `text` is at most 64 KiB. */
+  /** `target` and `source` are language tags such as `de` or `zh-CN`; `text` is at most 64 KiB. */
   'text.translate': { input: { text: string; target: string; source?: string }; value: { text: string } };
   /** `uri` is a `file:///` URI; `language` is tesseract codes joined by `+`; `psm` is 0–13. */
   'image.ocr': { input: { uri: string; language?: string; psm?: number; filterInstalled?: boolean }; value: { text: string } };
@@ -215,8 +213,16 @@ export interface WidgetServices {
   readonly apiVersion: '1';
   readonly preview: boolean;
   readonly safeMode: boolean;
-  /** Returns the string for the interface language. `en` is required; `uk` is an optional translation, and an empty one falls back to `en`. */
-  text(uk: string, en: string): string;
+  /**
+   * Translates English `source` into the interface language, or returns it unchanged when there is no
+   * translation. `{name}` placeholders are filled from `args`; `args.context` picks a translation for one meaning.
+   */
+  text(source: string, args?: { context?: string; [name: string]: unknown }): string;
+  /**
+   * Picks the plural form for `count` in the interface language: `one` and `other` are the English
+   * forms, such as `'{count} file'` and `'{count} files'`. `{count}` is filled in.
+   */
+  plural(count: number, one: string, other: string, args?: { context?: string; [name: string]: unknown }): string;
   readonly audio: AudioMixerService;
   readonly media: MediaService;
   readonly toolWorkspace: ToolWorkspaceService;

@@ -17,14 +17,13 @@ FocusScope {
     property bool framed: false
     readonly property var stash: services.stash
     readonly property var shelf: services.shelf
-    readonly property string language: services.text('uk', 'en')
     readonly property bool writable: shelf.ready && shelf.writable
     readonly property bool dragHovered: dropArea.containsDrag
     readonly property bool dropInvited: dragHovered && !stash.exporting
     readonly property var metadata: shelf.files.metadata
     readonly property var counts: StashLogic.typeCounts(shelf.entries, metadata)
     readonly property var sections: StashLogic.buildSections(shelf.entries, metadata,
-        { query: stash.query, filter: stash.filter, now: now, language: language })
+        { query: stash.query, filter: stash.filter, now: now, tr: services.i18n })
     property var now: new Date()
     property var items: []
     property string signature: ''
@@ -34,8 +33,8 @@ FocusScope {
     property string messageReason: ''
     // The failed command was a paste or a copy, which have messages of their own.
     property bool messageClipboard: false
-    readonly property string message: messageClipboard ? StashLogic.clipboardFailureText(messageReason, language)
-        : StashLogic.stashFailureText(messageReason, language)
+    readonly property string message: messageClipboard ? StashLogic.clipboardFailureText(messageReason, services.i18n)
+        : StashLogic.stashFailureText(messageReason, services.i18n)
     // Ids of the paste and copy requests this view sent and has not heard back from.
     property var clipboardRequests: []
     // Ids in visual order for ↑/↓: the photos a strip shows, then the rows of each section.
@@ -185,8 +184,8 @@ FocusScope {
         interval: 1400
         onTriggered: root.justAdded = false
     }
-    // Letters match by key, by the physical key (evdev code + 8) or by the Ukrainian character,
-    // so the shortcuts work on any layout: P = з, / = . on the Ukrainian layout.
+    // Letters match by key, by the physical key (evdev code + 8) or by the Cyrillic character on
+    // the same key, so the shortcuts work on any layout.
     function physicalKey(event, scanCode, characters) {
         return event.nativeScanCode === scanCode || characters.some(character => event.text === character
             || event.key === character.toUpperCase().codePointAt(0));
@@ -229,8 +228,8 @@ FocusScope {
             if (!result) return;
             if (result.ok) { root.messageReason = ''; return; }
             // Limits and clipboard failures are shown; anything else keeps the message as it is.
-            const text = clipboard ? StashLogic.clipboardFailureText(result.reason, root.language)
-                : StashLogic.stashFailureText(result.reason, root.language);
+            const text = clipboard ? StashLogic.clipboardFailureText(result.reason, services.i18n)
+                : StashLogic.stashFailureText(result.reason, services.i18n);
             if (text) { root.messageReason = result.reason; root.messageClipboard = clipboard; }
         }
         function onEntriesChanged() {
@@ -261,7 +260,7 @@ FocusScope {
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-            PentadText { id: title; text: root.services.text('Сховок', 'Stash'); role: 'section'; font.weight: Font.DemiBold; wrapMode: Text.NoWrap }
+            PentadText { id: title; text: root.services.text('Stash'); role: 'section'; font.weight: Font.DemiBold; wrapMode: Text.NoWrap }
             PentadText {
                 anchors.baseline: title.baseline
                 text: root.shelf.entries.length || ''
@@ -275,14 +274,14 @@ FocusScope {
                 objectName: 'stash-detach'
                 width: 28; controlHeight: 28; iconSize: Metrics.panelIcon; focusPolicy: Qt.TabFocus
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/' + (root.stash.mode === 'overlay' ? 'open-in-new' : 'close-fullscreen') + '-symbolic.svg')
-                accessibleName: root.stash.mode === 'overlay' ? root.services.text('Відкрити у вікні', 'Open in a window') : root.services.text('Показати поверх вікон', 'Show as overlay')
+                accessibleName: root.stash.mode === 'overlay' ? root.services.text('Open in a window') : root.services.text('Show as overlay')
                 onClicked: root.detachRequested()
             }
             PentadButton {
                 objectName: 'stash-close'
                 width: 28; controlHeight: 28; iconSize: Metrics.panelIcon; focusPolicy: Qt.TabFocus
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/media/close-symbolic.svg')
-                accessibleName: root.services.text('Закрити', 'Close')
+                accessibleName: root.services.text('Close')
                 onClicked: root.closeRequested()
             }
         }
@@ -294,7 +293,7 @@ FocusScope {
         leftPadding: 36
         text: root.stash.query
         onTextChanged: if (root.stash.query !== text) root.stash.query = text
-        placeholderText: root.services.text('Пошук', 'Search')
+        placeholderText: root.services.text('Search')
         PentadIcon {
             x: 12; anchors.verticalCenter: parent.verticalCenter
             source: Qt.resolvedUrl('../../assets/icons/material/media/search-symbolic.svg')
@@ -306,8 +305,8 @@ FocusScope {
         x: 12; y: search.y + search.height + 8; height: 28
         spacing: 4
         Repeater {
-            model: [{ id: 'all', uk: 'Усе', en: 'All' }, { id: 'file', uk: 'Файли', en: 'Files' }, { id: 'photo', uk: 'Фото', en: 'Photos' },
-                { id: 'link', uk: 'Посилання', en: 'Links' }, { id: 'text', uk: 'Текст', en: 'Text' }]
+            model: [{ id: 'all', label: 'All' }, { id: 'file', label: 'Files' }, { id: 'photo', label: 'Photos' },
+                { id: 'link', label: 'Links' }, { id: 'text', label: 'Text' }]
             delegate: AbstractButton {
                 id: chip
                 required property var modelData
@@ -317,7 +316,7 @@ FocusScope {
                 height: 28
                 leftPadding: 12; rightPadding: 12
                 focusPolicy: Qt.TabFocus
-                text: root.services.text(modelData.uk, modelData.en)
+                text: root.services.text(modelData.label)
                 Accessible.name: text + ' ' + count
                 Accessible.checked: current
                 onClicked: root.stash.filter = modelData.id
@@ -412,7 +411,7 @@ FocusScope {
     PentadText {
         anchors.centerIn: scroller
         visible: root.shelf.entries.length > 0 && root.items.length === 0
-        text: root.services.text('Нічого не знайдено', 'Nothing found')
+        text: root.services.text('Nothing found')
         color: Theme.tokens.textMuted
     }
     PentadFileDrop {
@@ -426,9 +425,9 @@ FocusScope {
         phase: root.justAdded && !root.dropInvited ? 'done' : 'idle'
         fill: root.shelf.entries.length ? Qt.alpha(Theme.tokens.surfaceRaised, 0.94) : Theme.tokens.surfaceRaised
         activeFill: root.shelf.entries.length ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.94) : Theme.tokens.surfaceOverlay
-        title: root.justAdded && !root.dropInvited ? root.services.text('Додано до Сховку', 'Added to Stash')
-            : root.dropInvited ? root.services.text('Відпустіть тут', 'Release here') : root.services.text('Перетягніть сюди', 'Drop here')
-        hint: root.services.text('Файли, посилання, фото або текст', 'Files, links, images or text')
+        title: root.justAdded && !root.dropInvited ? root.services.text('Added to Stash')
+            : root.dropInvited ? root.services.text('Release here') : root.services.text('Drop here')
+        hint: root.services.text('Files, links, images or text')
     }
     Column {
         id: bottomBar
@@ -455,18 +454,18 @@ FocusScope {
             const entry = root.entryById(contextMenu.entryId);
             if (!entry) return [];
             const local = ShelfLogic.shelfLocalUri(entry), info = root.infoFor(entry);
-            const result = [{ text: root.services.text('Відкрити', 'Open'), action: 'open', enabled: !(info && info.available === false) },
-                { text: root.services.text('Копіювати', 'Copy'), action: 'copy' },
-                { text: entry.pinned ? root.services.text('Відкріпити', 'Unpin') : root.services.text('Закріпити', 'Pin'), action: 'pin', enabled: root.writable }];
-            if (local) result.push({ text: root.services.text('Показати теку', 'Show folder'), action: 'folder' });
+            const result = [{ text: root.services.text('Open'), action: 'open', enabled: !(info && info.available === false) },
+                { text: root.services.text('Copy'), action: 'copy' },
+                { text: entry.pinned ? root.services.text('Unpin') : root.services.text('Pin'), action: 'pin', enabled: root.writable }];
+            if (local) result.push({ text: root.services.text('Show folder'), action: 'folder' });
             if (entry.kind === 'image' && !entry.localUri)
-                result.push({ text: root.services.text('Завантажити', 'Download'), action: 'download', enabled: root.writable && !(root.shelf.downloads[entry.id] && root.shelf.downloads[entry.id].pending) });
+                result.push({ text: root.services.text('Download'), action: 'download', enabled: root.writable && !(root.shelf.downloads[entry.id] && root.shelf.downloads[entry.id].pending) });
             result.push({ separator: true });
             // A clipboard image the Stash saved itself goes with its entry; everything else is a reference.
-            result.push({ text: root.services.text('Прибрати', 'Remove'), action: 'remove', enabled: root.writable,
+            result.push({ text: root.services.text('Remove'), action: 'remove', enabled: root.writable,
                 description: entry.owned === true
-                    ? root.services.text('Прибрати зі Сховку й видалити збережену копію.', 'Remove from the Stash and delete the saved copy.')
-                    : root.services.text('Прибрати вибране зі Сховку. Оригінальні файли залишаться на диску.', 'Remove the selection from the Stash. Original files stay on disk.') });
+                    ? root.services.text('Remove from the Stash and delete the saved copy.')
+                    : root.services.text('Remove the selection from the Stash. Original files stay on disk.') });
             return result;
         }
         onActivated: entry => {

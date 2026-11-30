@@ -8,6 +8,7 @@ import qs.features.shelf
 import qs.shell
 import qs.theme
 import qs.components
+import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
@@ -50,11 +51,11 @@ ShellRoot {
         property var files: root.metadata
         property var downloads: ({})
         property var entries: [
-            { id: 'photo', label: 'Світлина.svg', uri: root.imageUri, addedAt: '', pinned: false },
-            { id: 'text', label: 'Документ із довгою назвою.json', uri: root.textUri, addedAt: '', pinned: false },
-            { id: 'pdf', label: 'Документ.pdf', uri: root.pdfUri, addedAt: '', pinned: false },
-            { id: 'folder', label: 'Папка', uri: root.folderUri, addedAt: '', pinned: false },
-            { id: 'missing', label: 'Видалений файл.png', uri: root.missingUri, addedAt: '', pinned: false }
+            { id: 'photo', label: 'Photo.svg', uri: root.imageUri, addedAt: '', pinned: false },
+            { id: 'text', label: 'Document with a long name.json', uri: root.textUri, addedAt: '', pinned: false },
+            { id: 'pdf', label: 'Document.pdf', uri: root.pdfUri, addedAt: '', pinned: false },
+            { id: 'folder', label: 'Folder', uri: root.folderUri, addedAt: '', pinned: false },
+            { id: 'missing', label: 'Deleted file.png', uri: root.missingUri, addedAt: '', pinned: false }
         ]
         signal commandFinished(string requestId, var result)
         function addUris(uris) { return ''; }
@@ -80,7 +81,8 @@ ShellRoot {
     component ViewServices: QtObject {
         required property var shelf
         property var hyprland: null
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property StashController stash: StashController { config: QtObject { property bool preview: false; property var documents: ({}) } }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
         readonly property QtObject filePicker: QtObject { property bool busy: false }
@@ -94,7 +96,7 @@ ShellRoot {
         property string loadError: ''
         property var files: root.metadata
         property var downloads: ({})
-        property var entries: [{ id: 'overlay-text', label: 'Документ.json', uri: root.textUri, addedAt: new Date().toISOString(), pinned: false }]
+        property var entries: [{ id: 'overlay-text', label: 'Document.json', uri: root.textUri, addedAt: new Date().toISOString(), pinned: false }]
         signal commandFinished(string requestId, var result)
         function addUris(uris) { return ''; }
         function remove(id) { return ''; }
@@ -109,7 +111,8 @@ ShellRoot {
     StashHost { id: overlayHost; services: root.overlayServices }
     // A Stash row drags out like the window's rows; its export mirrors into stash.exporting.
     property QtObject rowServices: QtObject {
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property QtObject stash: QtObject {
             property bool exporting: false
             property bool dragging: false
@@ -133,7 +136,8 @@ ShellRoot {
         }
     }
     property QtObject quickServices: QtObject {
-        function text(uk, en) { return uk; }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
         readonly property var shelf: root.quickShelf
         readonly property QtObject stash: QtObject { property bool exporting: false; property bool dragging: false }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
@@ -157,7 +161,7 @@ ShellRoot {
                 objectName: 'stash-row-source'
                 x: 20; y: 420; width: 420
                 services: root.rowServices
-                entry: ({ id: 'row-photo', label: 'Світлина.svg', uri: root.imageUri, addedAt: new Date().toISOString(), pinned: false })
+                entry: ({ id: 'row-photo', label: 'Photo.svg', uri: root.imageUri, addedAt: new Date().toISOString(), pinned: false })
                 info: root.metadata.metadata[root.imageUri]
                 sectionId: 'recent'
                 compact: true
@@ -167,7 +171,7 @@ ShellRoot {
                 id: linkRow
                 x: 20; y: 464; width: 420
                 services: root.rowServices
-                entry: ({ id: 'row-link', kind: 'link', label: 'Посилання', uri: 'https://example.test/page', addedAt: new Date().toISOString(), pinned: false })
+                entry: ({ id: 'row-link', kind: 'link', label: 'Link', uri: 'https://example.test/page', addedAt: new Date().toISOString(), pinned: false })
                 info: undefined
                 sectionId: 'recent'
                 compact: true
@@ -176,7 +180,7 @@ ShellRoot {
                 id: webImageRow
                 x: 20; y: 508; width: 420
                 services: root.rowServices
-                entry: ({ id: 'row-web-image', kind: 'image', label: 'Пін', uri: 'https://example.test/pin', imageUrl: 'https://example.test/original.png',
+                entry: ({ id: 'row-web-image', kind: 'image', label: 'Pin', uri: 'https://example.test/pin', imageUrl: 'https://example.test/original.png',
                     previewUrl: 'https://example.test/small.png', addedAt: new Date().toISOString(), pinned: false })
                 info: undefined
                 sectionId: 'recent'
@@ -316,11 +320,11 @@ ShellRoot {
                 const widgetComponent = Qt.createComponent('widgets/shelf/View.qml');
                 const widget = widgetComponent.status === Component.Ready ? widgetComponent.createObject(sourceWindow.contentItem, {
                     instanceId: 'shelf-fixture', context: { preview: false }, settings: {}, controller: {}, x: 20, y: 500,
-                    services: { shelf: root.shelf, text: (uk, en) => uk, stash: { toggle: () => root.widgetToggles++ } }
+                    services: { shelf: root.shelf, text: I18nLogic.english.text, stash: { toggle: () => root.widgetToggles++ } }
                 }) : null;
                 const widgetButton = widget ? root.find(widget, 'shelf-widget-button') : null;
                 if (widgetButton) root.testPointer.mouseClick(widgetButton, widgetButton.width / 2, widgetButton.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-                root.check('widget-button-toggles-stash-window', !!widgetButton && widgetButton.text === 'Сховок'
+                root.check('widget-button-toggles-stash-window', !!widgetButton && widgetButton.text === 'Stash'
                     && root.widgetToggles === 1 && widget.shelfGrid === undefined);
                 if (widget) widget.destroy();
                 capture.grabToImage(result => {

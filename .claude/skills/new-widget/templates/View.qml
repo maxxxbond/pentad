@@ -11,7 +11,7 @@ Item {
     required property var controller
     readonly property bool controllerReady: controller !== null
 
-    function tr(uk, en) { return typeof services.text === 'function' ? services.text(uk, en) : en; }
+    function tr(source, args) { return typeof services.text === 'function' ? services.text(source, args) : source; }
 
     visible: controllerReady
     implicitWidth: label.implicitWidth

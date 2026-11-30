@@ -1,4 +1,5 @@
 import { inlineProvider, validateEndpoint } from './models.mjs';
+import { english as englishTranslator } from './i18n.mjs';
 
 const MAX_MESSAGE_BYTES = 16 * 1024;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
@@ -17,7 +18,7 @@ const utf8Length = value => {
 };
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const trimmed = value => typeof value === 'string' ? value.trim() : '';
-const english = (uk, en) => en;
+const english = englishTranslator.text;
 const envNamePattern = /^[A-Z_][A-Z0-9_]{0,127}$/;
 const secretRefPattern = /^secret:\/\/pentad\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/;
 
@@ -69,65 +70,65 @@ export function customProvider(profile) {
 function missingCredential(profile, text) {
   if (profile.source !== 'custom' || profile.provider !== 'api' || profile.apiKeyEnv || secretRefPattern.test(profile.credentialRef)) return '';
   return profile.credentialRef
-    ? text(`Посилання на ключ ${profile.credentialRef} не читається. Вкажіть змінну середовища з ключем API у налаштуваннях віджета.`,
-      `Saved credential reference ${profile.credentialRef} cannot be read. Set an API key environment variable in widget settings.`)
-    : text('Ключ API не налаштовано. Вкажіть змінну середовища з ключем у налаштуваннях віджета.',
-      'API credential is not configured. Set an API key environment variable in widget settings.');
+    ? text('Saved credential reference {ref} cannot be read. Set an API key environment variable in widget settings.',
+      { ref: profile.credentialRef })
+    : text('API credential is not configured. Set an API key environment variable in widget settings.');
 }
 
-// Worker and helper messages are English diagnostics. They follow the localized sentence only in
-// the English interface; other languages get the sentence and, when there is one, the HTTP status.
-function withDetail(t, uk, en, message) {
-  if (!message) return t(uk, en);
+// Worker and helper messages are English diagnostics. They follow the sentence when it is shown
+// in English; a translated sentence gets only the HTTP status, when there is one.
+function withDetail(t, sentence, message) {
+  const translated = t(sentence);
+  if (!message) return translated;
+  if (translated === sentence) return `${sentence.replace(/\.$/, '')}: ${message}`;
   const status = /\bHTTP (\d{3})\b/.exec(message);
-  return t(status ? `${uk.replace(/\.$/, '')} (HTTP ${status[1]}).` : uk, `${en.replace(/\.$/, '')}: ${message}`);
+  return status ? `${translated.replace(/\.$/, '')} (HTTP ${status[1]}).` : translated;
 }
 
 // User-facing text for a failed capability result ({ ok: false, reason, message }) or an
 // availability answer ({ available: false, reason }, where the registry reasons come bare).
-// Every `Result` reason has its own sentence in both languages.
+// Every `Result` reason has its own sentence.
 export function chatFailureMessage(result, text) {
   const t = typeof text === 'function' ? text : english;
   const reason = isObject(result) && typeof result.reason === 'string' ? result.reason : 'io';
   const message = isObject(result) && typeof result.message === 'string' ? result.message.trim() : '';
   if (reason === 'not-configured' || reason === 'unavailable' && message === 'not-configured')
-    return t('Модель для чату ще не вибрано.', 'No chat model is set up yet.');
+    return t('No chat model is set up yet.');
   if (reason === 'unknown-provider' || reason === 'unavailable' && message === 'unknown-provider')
-    return t('Роль чату вказує на постачальника, якого вже немає в Моделях.', 'The chat role names a provider that is no longer in Models.');
+    return t('The chat role names a provider that is no longer in Models.');
   if (reason === 'denied' && /local only/.test(message))
-    return t('Віддалені моделі вимкнено (лише локальні).', 'Remote models are turned off (local only).');
+    return t('Remote models are turned off (local only).');
   if (reason === 'unavailable' && (message === 'crash-loop' || message === 'worker unavailable' || message === 'unavailable'))
-    return t('Робочий процес моделей не запускається. Спробуйте ще раз за пів хвилини.', 'The model worker does not start. Try again in half a minute.');
+    return t('The model worker does not start. Try again in half a minute.');
   const fixed = {
-    'safe-mode': t('У безпечному режимі чат вимкнено.', 'Chat is off in safe mode.'),
-    preview: t('У попередньому перегляді чат не працює.', 'Chat does not run in preview.'),
-    timeout: t('Модель не відповіла вчасно.', 'The model did not answer in time.'),
-    cancelled: t('Запит скасовано.', 'Chat request cancelled.'),
-    'service-stopped': t('Робочий процес моделей зупинився. Спробуйте ще раз.', 'The model worker stopped. Try again.'),
-    'service-missing': t('Служба моделей недоступна.', 'The model service is not available.'),
+    'safe-mode': t('Chat is off in safe mode.'),
+    preview: t('Chat does not run in preview.'),
+    timeout: t('The model did not answer in time.'),
+    cancelled: t('Chat request cancelled.'),
+    'service-stopped': t('The model worker stopped. Try again.'),
+    'service-missing': t('The model service is not available.'),
   };
   if (Object.prototype.hasOwnProperty.call(fixed, reason)) return fixed[reason];
   const detailed = {
-    busy: ['Постачальник зайнятий. Спробуйте трохи згодом.', 'The provider is busy. Try again shortly.'],
-    unavailable: ['Модель недоступна.', 'The model is unavailable.'],
-    denied: ['Запит відхилено. Перевірте ключ постачальника й дозволи.', 'The request was refused. Check the provider key and permissions.'],
-    'invalid-input': ['Запит до моделі містить недійсні дані.', 'The request to the model is not valid.'],
-    'invalid-response': ['Постачальник надіслав відповідь, яку не вдалося прочитати.', 'The provider sent an answer that could not be read.'],
-    unsupported: ['Постачальник або модель не підтримує такий запит.', 'The provider or model does not support this request.'],
-    io: ['Запит до моделі не вдався.', 'Chat request failed.'],
+    busy: 'The provider is busy. Try again shortly.',
+    unavailable: 'The model is unavailable.',
+    denied: 'The request was refused. Check the provider key and permissions.',
+    'invalid-input': 'The request to the model is not valid.',
+    'invalid-response': 'The provider sent an answer that could not be read.',
+    unsupported: 'The provider or model does not support this request.',
+    io: 'Chat request failed.',
   };
-  const pair = Object.prototype.hasOwnProperty.call(detailed, reason) ? detailed[reason] : detailed.io;
-  return withDetail(t, pair[0], pair[1], message);
+  return withDetail(t, Object.prototype.hasOwnProperty.call(detailed, reason) ? detailed[reason] : detailed.io, message);
 }
 
 // Why an answer stopped before its natural end (`finishReason` other than `stop`).
 export function finishReasonMessage(reason, text) {
   const t = typeof text === 'function' ? text : english;
   if (reason === 'length')
-    return t('Відповідь обірвано: досягнуто межі довжини.', 'The answer was cut off: it reached the length limit.');
+    return t('The answer was cut off: it reached the length limit.');
   if (reason === 'content-filter')
-    return t('Відповідь зупинив фільтр вмісту постачальника.', 'The provider\'s content filter stopped the answer.');
-  return t('Відповідь обірвано.', `The answer ended early (${String(reason).slice(0, 40)}).`);
+    return t('The provider\'s content filter stopped the answer.');
+  return t('The answer ended early ({reason}).', { reason: String(reason).slice(0, 40) });
 }
 
 // May a config document be written now? Only when its last read succeeded (a missing file reads
@@ -147,13 +148,11 @@ export function documentFailureMessage(result, text) {
   if (!isObject(result) || typeof result.reason !== 'string' || result.reason.indexOf('document-') !== 0) return '';
   const layout = result.document === 'layout';
   const file = layout ? 'layout.json' : 'models.json';
-  const uk = layout ? 'Файл розкладки' : 'Файл моделей';
-  const en = layout ? 'The layout file' : 'The models file';
   if (result.reason === 'document-invalid')
-    return t(`${uk} містить помилку — виправте ${file}.`, `${en} has an error — fix ${file}.`);
+    return t(layout ? 'The layout file has an error — fix {file}.' : 'The models file has an error — fix {file}.', { file });
   if (result.reason === 'document-unreadable')
-    return t(`${uk} не вдалося прочитати — перевірте ${file}.`, `${en} could not be read — check ${file}.`);
-  return t(`${uk} ще завантажується. Спробуйте за мить.`, `${en} is still loading. Try again in a moment.`);
+    return t(layout ? 'The layout file could not be read — check {file}.' : 'The models file could not be read — check {file}.', { file });
+  return t(layout ? 'The layout file is still loading. Try again in a moment.' : 'The models file is still loading. Try again in a moment.');
 }
 
 // Text for a failed quick setup (`setup`) or "Move to Models" (`move`) click.
@@ -166,16 +165,16 @@ export function chatActionFailureMessage(action, result, text) {
   if (failed.reason === 'safe-mode' || failed.reason === 'preview') return chatFailureMessage(failed, t);
   if (action === 'setup') {
     if (failed.reason === 'unreachable')
-      return t('Не вдалося зв’язатися з Ollama на 127.0.0.1:11434. Чи вона запущена?', 'Could not reach Ollama at 127.0.0.1:11434. Is it running?');
+      return t('Could not reach Ollama at 127.0.0.1:11434. Is it running?');
     if (failed.reason === 'no-models')
-      return t('В Ollama немає локальної моделі, яка вміє спілкуватися.', 'Ollama has no local model that can chat.');
-    return withDetail(t, 'Не вдалося зберегти Моделі.', 'Could not save Models.', message);
+      return t('Ollama has no local model that can chat.');
+    return withDetail(t, 'Could not save Models.', message);
   }
   if (failed.reason === 'role-taken') {
     const current = typeof failed.current === 'string' ? failed.current : '';
-    return t(`Роль уже зайнята: ${current}. Нічого не змінено.`, `That role is already bound to ${current}. Nothing was changed.`);
+    return t('That role is already bound to {current}. Nothing was changed.', { current });
   }
-  return withDetail(t, 'Не вдалося перенести в Моделі.', 'Could not move to Models.', message);
+  return withDetail(t, 'Could not move to Models.', message);
 }
 
 // "Move to Models", second step: the placement switches to the registry. Its own endpoint keys
@@ -261,20 +260,20 @@ export function createChatService({ stream, changed, preview = false, safeMode =
         setDraft(draft) { entry.state = Object.assign({}, entry.state, { draft: String(draft).slice(0, 4096) }); publish(entry); },
         send: function(input) {
           const value = String(input).trim();
-          if (preview || safeMode) { update(entry, { status: 'error', error: t('У попередньому перегляді та безпечному режимі чат вимкнено.', 'Chat requests are disabled in preview and safe mode.') }); return false; }
-          if (!entry.profile || entry.profile.setup) { update(entry, { status: 'setup', error: t('Вкажіть постачальника, адресу й модель у налаштуваннях віджета.', 'Choose a provider, endpoint, and model in widget settings.') }); return false; }
+          if (preview || safeMode) { update(entry, { status: 'error', error: t('Chat requests are disabled in preview and safe mode.') }); return false; }
+          if (!entry.profile || entry.profile.setup) { update(entry, { status: 'setup', error: t('Choose a provider, endpoint, and model in widget settings.') }); return false; }
           if (!value) return false;
-          if (utf8Length(value) > MAX_MESSAGE_BYTES) { update(entry, { status: 'error', error: t('Повідомлення більше за 16 КіБ.', 'Message exceeds 16 KiB.') }); return false; }
+          if (utf8Length(value) > MAX_MESSAGE_BYTES) { update(entry, { status: 'error', error: t('Message exceeds 16 KiB.') }); return false; }
           if (entry.cancel) return false;
           if (entry.state.messages.some(message => ['partial', 'failed'].includes(message.status))) {
-            update(entry, { status: 'error', error: t('Повторіть або очистьте незавершену відповідь, перш ніж надсилати.', 'Retry or clear the incomplete response before sending.') }); return false;
+            update(entry, { status: 'error', error: t('Retry or clear the incomplete response before sending.') }); return false;
           }
           const missing = missingCredential(entry.profile, t);
           if (missing) { update(entry, { status: 'error', error: missing }); return false; }
           const user = { id: `chat-${++serial}`, role: 'user', content: value, status: 'complete' };
           const assistant = { id: `chat-${++serial}`, role: 'assistant', content: '', status: 'partial' };
           const messages = [...entry.state.messages, user, assistant];
-          if (messages.length > 100) { update(entry, { status: 'error', error: t('Розмова досягла межі в 100 повідомлень. Очистьте її, щоб продовжити.', 'Conversation reached its 100 message limit. Clear it to continue.') }); return false; }
+          if (messages.length > 100) { update(entry, { status: 'error', error: t('Conversation reached its 100 message limit. Clear it to continue.') }); return false; }
           entry.activeAssistant = assistant.id;
           const generation = ++entry.generation;
           const cancel = createCancellation();
@@ -284,7 +283,7 @@ export function createChatService({ stream, changed, preview = false, safeMode =
           let responseBytes = 0;
           const fail = error => {
             if (generation === entry.generation && !cancel.isCancelled()) {
-              const message = error instanceof Error ? error.message : t('Запит до моделі не вдався.', 'Chat request failed.');
+              const message = error instanceof Error ? error.message : t('Chat request failed.');
               update(entry, { messages: entry.state.messages.map(item => item.id === assistant.id
                 ? Object.assign({}, item, { status: item.content ? 'partial' : 'failed' }) : item), status: 'error', error: message });
               entry.activeAssistant = null;
@@ -294,7 +293,7 @@ export function createChatService({ stream, changed, preview = false, safeMode =
               if (generation !== entry.generation || cancel.isCancelled()) return;
               if (delta.type === 'text') {
                 responseBytes += utf8Length(delta.text);
-                if (responseBytes > MAX_RESPONSE_BYTES) throw new Error(t('Відповідь більша за 1 МіБ.', 'Response exceeded 1 MiB.'));
+                if (responseBytes > MAX_RESPONSE_BYTES) throw new Error(t('Response exceeded 1 MiB.'));
                 const next = entry.state.messages.map(message => message.id === assistant.id
                   ? Object.assign({}, message, { content: message.content + delta.text }) : message);
                 entry.state = Object.assign({}, entry.state, { messages: next, status: 'streaming' });
@@ -311,7 +310,7 @@ export function createChatService({ stream, changed, preview = false, safeMode =
               }
             })).then(() => {
             if (generation === entry.generation && !cancel.isCancelled() && entry.state.status !== 'error'
-                && entry.activeAssistant === assistant.id) throw new Error(t('Відповідь закінчилася без позначки завершення.', 'Provider stream ended before its completion marker.'));
+                && entry.activeAssistant === assistant.id) throw new Error(t('Provider stream ended before its completion marker.'));
           }).then(() => {}, fail).then(() => {
             if (generation === entry.generation) entry.cancel = null;
             return entry.state.status === 'idle';
