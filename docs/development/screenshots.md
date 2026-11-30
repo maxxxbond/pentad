@@ -6,9 +6,11 @@ it for quick-copy mode and screenshot settings. CLI entry points are
 `pentad screenshot edit`, `copy`, `window`, `monitor`, and `settings`, with the
 same `--development`/`--path` options as other commands.
 
-Region modes freeze each connected monitor, including its open Pentad menus
-and settings, before dismissing menus or showing any selection overlay. The
-selector waits for menu dismissal only after capture succeeds. Selecting a region chooses that monitor and closes the other
+Every capture, whatever starts it (a shortcut, the bar button, the CLI or a tool
+asking for an area), first closes Pentad's menus and overlays and only then
+freezes the monitors, so a menu that was open never covers the frame. Settings
+windows the user opened stay in the picture. Region modes freeze every connected
+monitor at once. Selecting a region chooses that monitor and closes the other
 overlays. Up to eight monitors are supported; one region does not span monitor
 boundaries. Window mode selects the active window's visible rectangle; if no
 eligible active window exists, the selector allows a manual region instead.
@@ -94,19 +96,26 @@ region copying and Alt+Print to active-window editing. If the compositor does
 not reread its files on its own, reload its configuration after exporting;
 restarting Pentad alone does not load Hyprland keys.
 
-**Capture ordering.** A screenshot starts capture before closing settings,
-cancelling navigation or asking PopupManager to hide menus. Once all requested
-frames are frozen, the menu-close gate runs and its ready signal reveals the
-selector. `selectionPending` prevents stale, duplicate and cancelled ready
-signals from reopening it, and a capture failure never starts menu dismissal.
-To capture an open menu, press the screenshot hotkey while it is visible:
-clicking another surface can still dismiss native application menus before
-Pentad receives the action. `tests/quickshell/screenshot-capture.test.mjs` runs
-the service's real JavaScript with fake process completions, timers and popup
-signals and covers capture-before-dismissal and dismissal-before-selection in
-all four modes, duplicate requests, empty results, preview mode, errors and
-recovery, stale-session cleanup and gate timeout. It does not instantiate QML,
-Quickshell or a compositor.
+**Capture ordering.** A screenshot first cancels navigation and asks
+PopupManager to hide menus and overlays (`prepareCapture`). The capture starts
+only on its ready signal, so no Pentad menu is in the frozen frame; windows the
+user opened on purpose (`captureBlockingHosts` leaves out the settings windows)
+stay in it, and the screenshot settings window closes once the selector shows.
+`screenClearing` keeps stale, duplicate and cancelled ready signals from starting
+a capture, and the selector appears as soon as the frames arrive. Native menus
+of other applications belong to those applications and are captured as they are.
+`tests/quickshell/screenshot-capture.test.mjs` runs the service's real JavaScript
+with fake process completions, timers and popup signals and covers
+dismissal-before-capture in all four modes, duplicate requests, empty results,
+preview mode, errors and recovery, stale-session cleanup and gate timeout. It
+does not instantiate QML, Quickshell or a compositor.
+
+**Capture speed.** The helper claims every session first, then runs one `grim`
+per monitor at the same time with PNG compression off (`-l 0`): compressing a
+4K frame costs grim several times longer than the capture, and the editor then
+pays again to decode it. The helper checks the PNG header instead of decoding the
+frame, and the editor decodes it off the interface thread. On a 2560×1440 plus
+1080×1920 desktop this took the helper from about 300 ms to about 80 ms.
 
 **Focus lifecycle.** A screenshot session remembers the previous client by
 address and instanceId (falling back to MRU when a menu owns focus). Closing
