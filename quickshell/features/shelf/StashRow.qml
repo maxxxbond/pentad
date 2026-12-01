@@ -7,7 +7,8 @@ import "../sidebar"
 import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/stash-view.mjs" as StashLogic
 
-// One Stash entry as a 44 px row: a 32 px lead (thumbnail or type badge), the title over a muted
+// One Stash entry as a 44 px row: a 32 px lead (a thumbnail of the photo, video or page, or a type
+// badge until one exists), the title over a muted
 // subtitle, and the time on the right. Hovered or selected, the time gives way to pin, copy and
 // more; `compact` (the quick tab) keeps the time. Files, web images and links drag out natively.
 Item {
@@ -25,8 +26,8 @@ Item {
     readonly property string dragUri: ShelfLogic.shelfDragUri(entry, info)
     readonly property string type: StashLogic.entryType(entry, info)
     readonly property var badge: StashLogic.typeBadge(entry, info)
-    readonly property string thumbnail: type !== 'photo' || !info || info.available === false ? ''
-        : info.thumbnail || localUri
+    readonly property string thumbnail: StashLogic.previewSource(entry, info)
+    readonly property string previewKind: StashLogic.previewKind(entry, info)
     readonly property bool showActions: !compact && (selected || hover.hovered)
     readonly property alias exporting: pointer.exporting
     signal activated(int modifiers)
@@ -78,21 +79,41 @@ Item {
         height: 32
         extent: Metrics.radiusMedium
         readonly property string tone: row.badge.tone
-        fill: row.thumbnail ? Theme.tokens.surfaceRaised
+        fill: preview.visible ? Theme.tokens.surfaceRaised
             : row.selected || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, 0.06))
             : tone === 'archive' || tone === 'neutral' ? Theme.tokens.surfaceRaised : Theme.tokens.surfaceOverlay
         Image {
+            id: preview
             anchors.fill: parent
-            visible: !!row.thumbnail
+            visible: !!row.thumbnail && status === Image.Ready
             source: row.thumbnail
             sourceSize.width: 64
             sourceSize.height: 64
             fillMode: Image.PreserveAspectCrop
+            // A page shows its first lines, not its middle.
+            verticalAlignment: row.previewKind === 'page' ? Image.AlignTop : Image.AlignVCenter
             asynchronous: true
+        }
+        // A video's frame carries a small play mark, so it does not read as a photo.
+        ContinuousSurface {
+            anchors.centerIn: parent
+            width: Metrics.panelIcon
+            height: Metrics.panelIcon
+            capsule: true
+            clipContent: false
+            visible: preview.visible && row.previewKind === 'video'
+            fill: Qt.alpha(Theme.tokens.surface, 0.72)
+            PentadIcon {
+                anchors.centerIn: parent
+                // A 2 px ring of the chip shows around the glyph.
+                pixelSize: Metrics.panelIcon - 4
+                source: Qt.resolvedUrl('../../assets/icons/material/media/play-arrow-symbolic.svg')
+                color: Theme.tokens.text
+            }
         }
         PentadIcon {
             anchors.centerIn: parent
-            visible: !row.thumbnail && row.badge.text === ''
+            visible: !preview.visible && row.badge.text === ''
             pixelSize: Metrics.panelIcon
             source: Qt.resolvedUrl('../../assets/icons/material/' + (lead.tone === 'note' ? 'stash/sticky-note-2-symbolic.svg'
                 : lead.tone === 'link' ? 'stash/link-symbolic.svg' : lead.tone === 'media' ? 'tools/image-symbolic.svg'
@@ -102,7 +123,7 @@ Item {
         PentadText {
             anchors.centerIn: parent
             width: parent.width - 4
-            visible: !row.thumbnail && row.badge.text !== ''
+            visible: !preview.visible && row.badge.text !== ''
             text: row.badge.text
             role: 'caption'
             font.weight: Font.DemiBold

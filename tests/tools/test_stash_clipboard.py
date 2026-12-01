@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -324,6 +325,13 @@ class DeleteTests(ClipboardCase):
         self.assertTrue((outside / 'a.png').exists())
 
 
+# One blank A6 page; pdftoppm renders it without any other tool.
+MINIMAL_PDF = (b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n'
+               b'2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+               b'3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 298 420]>>endobj\n'
+               b'trailer<</Root 1 0 R>>\n%%EOF\n')
+
+
 PREVIEW_HARNESS = r'''
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('pentad_shelf_preview', sys.argv[1])
@@ -333,6 +341,9 @@ module.file_icon = lambda names: {}  # the Gtk icon theme needs a display and is
 if sys.argv[2] == 'metadata':
     for uri in json.loads(sys.stdin.read())['uris']:
         print(json.dumps(module.metadata(uri)))
+elif sys.argv[2] == 'thumbnail':  # the path taken without GnomeDesktop
+    for uri in json.loads(sys.stdin.read())['uris']:
+        print(json.dumps({'uri': uri, 'thumbnail': module.thumbnail(module.metadata(uri), None)}))
 else:
     module.main()
 '''
@@ -369,6 +380,44 @@ class PreviewTests(ClipboardCase):
         rejected, lines = self.preview('main', uris + ['file:///x'])
         self.assertEqual((rejected.returncode, lines), (1, []))
         self.assertIn(b'Invalid file list', rejected.stderr)
+
+    def thumbnails(self, paths):
+        env = self.env(path=os.pathsep.join(dict.fromkeys([str(self.bin), '/usr/local/bin', '/usr/bin', '/bin'])))
+        env['XDG_CACHE_HOME'] = str(Path(self.tmp.name) / 'cache')
+        result = subprocess.run([sys.executable, '-I', '-c', PREVIEW_HARNESS, str(PREVIEW), 'thumbnail'],
+                                input=json.dumps({'uris': [path.as_uri() for path in paths]}).encode(),
+                                capture_output=True, env=env, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return {item['uri']: item['thumbnail'] for item in map(json.loads, result.stdout.decode().splitlines())}
+
+    def assertStandardThumbnail(self, source, path):
+        cache = Path(self.tmp.name) / 'cache' / 'thumbnails' / 'large'
+        self.assertTrue(source.startswith(cache.as_uri() + '/'), source)
+        data = Path(source[len('file://'):]).read_bytes()
+        self.assertTrue(data.startswith(b'\x89PNG'))
+        self.assertIn(b'Thumb::URI\x00' + path.as_uri().encode(), data)
+
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg is required')
+    def test_video_gets_a_standard_thumbnail_without_gnome_desktop(self):
+        clip = Path(self.tmp.name) / 'clip.mp4'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x180:rate=10', str(clip)],
+                       check=True, timeout=60)
+        source = self.thumbnails([clip])[clip.as_uri()]
+        self.assertStandardThumbnail(source, clip)
+        stored = Path(source[len('file://'):]).stat().st_mtime_ns
+        self.assertEqual(self.thumbnails([clip])[clip.as_uri()], source)
+        self.assertEqual(Path(source[len('file://'):]).stat().st_mtime_ns, stored, 'a valid thumbnail is reused')
+
+    @unittest.skipUnless(shutil.which('pdftoppm', path='/usr/local/bin:/usr/bin:/bin'), 'pdftoppm is required')
+    def test_pdf_gets_its_first_page_as_a_thumbnail(self):
+        document = Path(self.tmp.name) / 'page.pdf'
+        document.write_bytes(MINIMAL_PDF)
+        self.assertStandardThumbnail(self.thumbnails([document])[document.as_uri()], document)
+
+    def test_file_without_a_renderer_keeps_its_badge(self):
+        archive = Path(self.tmp.name) / 'bundle.zip'
+        archive.write_bytes(b'PK\x05\x06' + b'\x00' * 18)
+        self.assertEqual(self.thumbnails([archive])[archive.as_uri()], '')
 
 
 if __name__ == '__main__':
