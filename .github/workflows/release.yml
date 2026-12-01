@@ -1,9 +1,9 @@
 # Releases. Every push to main updates one open "release" pull request with the next version and its
 # changelog, worked out from the Conventional Commit subjects since the last release (fix: patch, feat: minor,
 # a breaking change: major, or minor before 1.0). Merging that pull request tags vX.Y.Z and publishes the
-# GitHub release; the jobs below then attach the release tarball and update the pentad and pentad-git AUR
-# packages. Run the workflow by hand with a tag to publish an existing release again, for example after
-# adding the AUR key. docs/development/releasing.md has the details.
+# GitHub release; the jobs below then attach the release tarball and the release notes. Publishing to the
+# AUR is paused (see the aur job). Run the workflow by hand with a tag to publish an existing release again.
+# docs/development/releasing.md has the details.
 name: Release
 
 on:
@@ -91,9 +91,12 @@ jobs:
           { cat "$notes"; printf '\n## Changelog\n\n'; cat "$RUNNER_TEMP/changelog.md"; } > "$RUNNER_TEMP/body.md"
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
 
+  # Paused: AUR registration is closed, so there is no account or key to publish with.
+  # To turn it back on, remove "false &&" from the condition below, add the AUR_SSH_PRIVATE_KEY secret
+  # (docs/development/releasing.md), and run this workflow by hand with the latest tag.
   aur:
     needs: [version, tarball]
-    if: always() && needs.tarball.result == 'success'
+    if: false && always() && needs.tarball.result == 'success'
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     permissions:

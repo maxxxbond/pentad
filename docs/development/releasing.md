@@ -9,7 +9,7 @@ Pentad uses [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`. Work 
 3. When you want to ship, merge the release pull request. release-please then tags `vX.Y.Z` and publishes the GitHub release with the changelog section as its notes.
 4. The same workflow run continues:
    - **tarball** builds `pentad-X.Y.Z.tar.gz` (prebuilt runtime, no build tools needed) with `scripts/package-release.mjs` and attaches it and its `.sha256` to the release.
-   - **aur** runs `packaging/aur/publish.sh` for `pentad` and `pentad-git` in an Arch container: it builds each package and pushes the new `PKGBUILD` and `.SRCINFO` to the AUR. Without the `AUR_SSH_PRIVATE_KEY` secret this job only warns.
+   - **aur** (paused, see below) runs `packaging/aur/publish.sh` for `pentad` and `pentad-git` in an Arch container: it builds each package and pushes the new `PKGBUILD` and `.SRCINFO` to the AUR. Without the `AUR_SSH_PRIVATE_KEY` secret this job only warns.
 
 ### Release notes
 
@@ -32,6 +32,8 @@ release-please reads the commit types since the last release:
 Merge the release pull request when it holds something worth an update for users, not after every merge. Fixes for a serious bug can go out on their own as a patch release; features usually wait until a few have collected. The `pentad-git` AUR package serves people who want every commit.
 
 ## AUR packages
+
+**Paused.** AUR registration is closed, so Pentad has no AUR account yet. The `aur` job in `release.yml` is switched off with `if: false && …`, and the Packaging workflow runs only by hand. The packages and the publish script stay in `packaging/aur/`. To turn publishing on: create the account and key (steps 3 and 4 of the setup below), remove `false &&` from the `aur` job, put the `pull_request` trigger back in `packaging.yml`, and run the Release workflow by hand with the latest tag.
 
 - `pentad` follows releases and changes on the AUR only when a release is published.
 - `pentad-git` follows `main`. Its `pkgver()` computes the version at build time, so AUR helpers rebuild it from the newest commit without any push. The release workflow still pushes it at each release so that dependency changes reach the AUR.

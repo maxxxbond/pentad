@@ -85,14 +85,14 @@ makepkg -si
 
 ## AUR packages
 
-`packaging/aur/` holds the two AUR packages. Edit them here, never on the AUR: the release workflow overwrites the AUR copies.
+`packaging/aur/` holds the two AUR packages. Publishing them is paused while AUR registration is closed; [Releasing](../docs/development/releasing.md#aur-packages) explains how to turn it back on. Once published, edit them here, never on the AUR: the release workflow overwrites the AUR copies.
 
 - `pentad/PKGBUILD` builds the latest release from its tag's source archive (`$url/archive/refs/tags/v$pkgver.tar.gz`). It needs Node.js only to build.
 - `pentad-git/PKGBUILD` builds the newest commit on `main`; `pkgver()` names it after the version and commit, so it needs no update on the AUR when `main` moves. It provides and conflicts with `pentad`.
 
 Both build the runtime with `scripts/build-quickshell.mjs` in `build()` and install it through `packaging/install.sh --runtime`, so the layout matches the other install methods. Their `depends` and `optdepends` must equal those in `packaging/arch/PKGBUILD`; `tests/tooling/test_packaging_aur.py` checks that.
 
-`packaging/aur/publish.sh <package> <version>` publishes one of them. It runs as root in an `archlinux:base-devel` container, sets `pkgver` and `pkgrel=1`, fills in the checksum with `updpkgsums`, builds the package as an unprivileged user to prove it works, regenerates `.SRCINFO`, and pushes `PKGBUILD` and `.SRCINFO` to `ssh://aur@aur.archlinux.org/<package>.git` with the key in `AUR_SSH_PRIVATE_KEY`. `AUR_REMOTE` points it at another repository and `AUR_DRY_RUN=1` stops before the push. The Packaging workflow runs it against a local repository on every pull request that touches packaging or the build. [Releasing](../docs/development/releasing.md) describes when it runs.
+`packaging/aur/publish.sh <package> <version>` publishes one of them. It runs as root in an `archlinux:base-devel` container, sets `pkgver` and `pkgrel=1`, fills in the checksum with `updpkgsums`, builds the package as an unprivileged user to prove it works, regenerates `.SRCINFO`, and pushes `PKGBUILD` and `.SRCINFO` to `ssh://aur@aur.archlinux.org/<package>.git` with the key in `AUR_SSH_PRIVATE_KEY`. `AUR_REMOTE` points it at another repository and `AUR_DRY_RUN=1` stops before the push. The Packaging workflow runs it against a local repository; while publishing is paused it runs only when started by hand. [Releasing](../docs/development/releasing.md) describes when it runs.
 
 ## Release tarball
 
