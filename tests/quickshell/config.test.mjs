@@ -335,3 +335,9 @@ test('the displays document keeps valid profiles and rejects broken ones', () =>
   assert.equal(parseDocument('displays', JSON.stringify({ profiles: { 'DP-1': { outputs: { 'DP-1': Object.assign({}, output, { scale: 9 }) } } } })).ok, false);
   assert.equal(parseDocument('displays', JSON.stringify({ restore: 'yes' })).ok, false);
 });
+
+test('the input document keeps valid overrides only', () => {
+  assert.deepEqual(parseDocument('input', '{}').value, { schemaVersion: 1, overrides: {} });
+  assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 40, kb_layout: 'us,ua' } })).ok, true);
+  assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 'fast' } })).ok, false);
+});

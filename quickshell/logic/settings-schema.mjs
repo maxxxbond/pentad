@@ -15,7 +15,7 @@ export const framelessControls = Object.freeze(['catalog', 'wallpapers', 'panel'
 export const panels = Object.freeze(['wifi', 'sound', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn',
-  'notification-apps', 'displays']);
+  'notification-apps', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
 const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models', 'displays'];

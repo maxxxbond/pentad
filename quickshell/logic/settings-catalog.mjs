@@ -185,6 +185,22 @@ export const pages = [
     ],
   },
   {
+    id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
+    keywords: ['keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
+      'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
+    sections: [
+      { id: 'keyboard', label: 'Keyboard', items: [
+        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
+      ] },
+      { id: 'mouse', label: 'Mouse', items: [
+        { key: 'inputMouse', kind: 'text', control: 'panel', panel: 'input-mouse', label: 'Mouse' },
+      ] },
+      { id: 'touchpad', label: 'Touchpad', items: [
+        { key: 'inputTouchpad', kind: 'text', control: 'panel', panel: 'input-touchpad', label: 'Touchpad' },
+      ] },
+    ],
+  },
+  {
     id: 'sound', group: 'devices', icon: 'tabler/volume-symbolic.svg', label: 'Sound',
     keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps'],
     sections: [

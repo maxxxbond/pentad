@@ -14,6 +14,7 @@ import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validProfiles } from './display-layout.mjs';
+import { validOverrides as validInputOverrides } from './input-settings.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 
 export const slots = widgetSlots;
@@ -50,6 +51,7 @@ export const defaults = {
   wallpaper: wallpaperDefaults,
   models: modelsDefaults,
   displays: { schemaVersion: 1, restore: true, profiles: {} },
+  input: { schemaVersion: 1, overrides: {} },
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -61,6 +63,10 @@ export function parseDocument(name, text) {
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };
+    if (name === 'input') {
+      if (value.schemaVersion !== 1 || !validInputOverrides(value.overrides)) throw new Error('Invalid input settings');
+      return { ok: true, value: { schemaVersion: 1, overrides: value.overrides } };
+    }
     if (name === 'displays') {
       if (value.schemaVersion !== 1 || typeof value.restore !== 'boolean' || !validProfiles(value.profiles))
         throw new Error('Invalid display profiles');

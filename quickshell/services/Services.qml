@@ -113,6 +113,11 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property InputSettings inputSettings: InputSettings {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Displays displays: Displays {
         config: container.config
         preview: container.preview
