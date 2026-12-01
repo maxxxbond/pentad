@@ -1,14 +1,15 @@
 import QtQuick
+import '../../logic/drag-chip.mjs' as Chip
 
 // Makes its parent a native drag source for local files and web addresses (CopyAction,
 // text/uri-list), the same way Stash rows export. Web addresses also go as text/plain, so a
-// text field takes the link. A click without movement activates instead. While the blocking
-// native drag runs, ToolWorkspace.exports keeps the drawer open and its focus grab released.
+// text field takes the link. The pointer carries a DragChip, the held card with the item's
+// preview and name, rather than a snapshot of the row. A click without movement activates
+// instead. While the blocking native drag runs, ToolWorkspace.exports keeps the drawer open and its focus grab released.
 MouseArea {
     id: root
     required property var services
     property var uris: []
-    property Item visual: parent
     // From the 10 px threshold until the drag ends: the cursor and the tooltips follow it.
     property bool exporting: false
     // Only while the compositor holds the native drag: set from inside Drag.startDrag's nested event
@@ -41,10 +42,11 @@ MouseArea {
         if (!uris.length || distance < 10) return;
         exporting = true;
         // grabToImage returns false when it cannot grab (no window yet); then no callback ends the export.
-        const grabbing = visual.grabToImage(function(result) {
+        const grabbing = chip.grabToImage(function(result) {
             if (!root.pressed) { root.exporting = false; return; }
             root.Drag.imageSource = result.url;
-            root.Drag.hotSpot = Qt.point(Math.min(root.visual.width / 2, 40), Math.min(root.visual.height / 2, 40));
+            // The pointer holds the card by the thumbnail's top-left corner, as in a drag over the shell.
+            root.Drag.hotSpot = Qt.point(chip.room - Chip.CHIP_OFFSET.x, chip.room - Chip.CHIP_OFFSET.y);
             root.services.toolWorkspace.exports++;
             root.Drag.active = true;
             handedOver.start();
@@ -54,8 +56,18 @@ MouseArea {
             root.Drag.active = false;
             root.services.toolWorkspace.exports--;
             root.exporting = false;
-        }, Qt.size(Math.max(1, Math.round(visual.width)), Math.max(1, Math.round(visual.height))));
+        }, Qt.size(Math.round(chip.width), Math.round(chip.height)));
         if (!grabbing) exporting = false;
+    }
+    // The image the drag carries. It is rendered only into the grab: transparent here, and kept out
+    // of layout and input.
+    DragChip {
+        id: chip
+        services: root.services
+        // Filled from the hover on, so the preview has loaded by the time the drag grabs the card.
+        items: root.containsMouse || root.exporting ? Chip.chipItems(root.uris) : []
+        opacity: 0
+        enabled: false
     }
     // Fires inside startDrag's nested event loop, once the start_drag request has been flushed.
     Timer {

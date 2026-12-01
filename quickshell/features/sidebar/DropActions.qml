@@ -49,9 +49,10 @@ Item {
         id: target
         anchors.fill: zone
         onEntered: function(drag) {
-            const info = root.sidebar.enterDrag(drag);
+            const info = root.sidebar.enterDrag(drag, target);
             root.sidebar.offer(drag, root.sidebar.toolAccepts(root.toolId, info) || root.sidebar.generalAccepts(info));
         }
+        onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, target); }
         onExited: root.sidebar.leaveDrag()
         onDropped: function(event) { root.sidebar.dropOnTile(event, root.fits ? { toolId: root.toolId } : null, target); }
     }

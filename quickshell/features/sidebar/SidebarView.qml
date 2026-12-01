@@ -37,6 +37,8 @@ Item {
     property var fileReadOtherItems: []
     property var dragHover: ({ compatibleIds: [], mime: '' })
     property string dragSignature: ''
+    // The pointer of a drag over the drawer, in drawer coordinates, for the card that trails it.
+    property point dragPoint: Qt.point(0, 0)
     // Where the last drop was released, in drawer coordinates: a refusal is explained right there.
     property point noticePoint: Qt.point(width / 2, 64)
     property bool droppedInput: false
@@ -56,7 +58,8 @@ Item {
         id: entry
         objectName: 'sidebar-drag-mode-entry'
         anchors.fill: parent
-        onEntered: function(drag) { root.offer(drag, root.generalAccepts(root.enterDrag(drag))); }
+        onEntered: function(drag) { root.offer(drag, root.generalAccepts(root.enterDrag(drag, entry))); }
+        onPositionChanged: function(drag) { root.trackDrag(drag, entry); }
         onExited: root.leaveDrag()
         onDropped: function(drop) { root.dropOnTile(drop, null, entry); }
     }
@@ -108,8 +111,10 @@ Item {
     }
     // Hover state survives moving between nested drop targets: leaving only clears it after a beat.
     // Every target under the pointer asks on every move, so the state changes only when the offer does.
-    function enterDrag(drag) {
+    // `area` is the DropArea asking, so the pointer can be followed across nested targets.
+    function enterDrag(drag, area) {
         hoverClear.stop();
+        trackDrag(drag, area);
         const info = dragInfo(drag);
         const signature = [info.mime, info.deferredFileCheck ? 1 : 0, info.compatibleIds.join(','),
             info.items.map(item => (item.uri || item.name || '') + ':' + String(item.value || '').length).join(',')].join('|');
@@ -118,6 +123,9 @@ Item {
             dragHover = info;
         }
         return dragHover;
+    }
+    function trackDrag(drag, area) {
+        if (area && typeof drag.x === 'number' && typeof drag.y === 'number') dragPoint = area.mapToItem(root, drag.x, drag.y);
     }
     function leaveDrag() { hoverClear.restart(); }
     function clearDrag() {
@@ -488,5 +496,14 @@ Item {
         z: 20
         visible: !!root.dragHover.mime && !root.fileReadRequestId && !!root.toolState.selectedTool
         sidebar: root
+    }
+    // The held item trails the pointer across the drawer, above its tiles, and sinks in on the drop.
+    DragFollower {
+        anchors.fill: parent
+        z: 30
+        services: root.services
+        active: !!root.dragHover.mime
+        point: root.dragPoint
+        items: root.dragHover.items || []
     }
 }
