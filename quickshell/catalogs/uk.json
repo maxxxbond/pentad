@@ -1792,7 +1792,12 @@
     "Hyprland refused it, so the previous layout was put back.": "Hyprland її відхилив, тож повернуто попередню схему.",
     "Safe mode does not change displays.": "У безпечному режимі дисплеї не змінюються.",
     "Revert in {seconds} s": "Повернути за {seconds} с",
-    "Keep": "Залишити"
+    "Keep": "Залишити",
+    "Light from": "Світла з",
+    "Dark from": "Темна з",
+    "Local time, 24-hour, for example 19:00.": "Місцевий час, 24-годинний формат, наприклад 19:00.",
+    "Match apps to the theme": "Тема програм як у Pentad",
+    "Tells GTK, libadwaita, Qt and browsers to use light or dark too, and switches a GTK 3 theme to its light or dark variant when both are installed.": "Повідомляє GTK, libadwaita, Qt і браузерам, що треба світле чи темне оформлення, і перемикає тему GTK 3 на світлий чи темний варіант, якщо встановлено обидва."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

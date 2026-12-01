@@ -20,6 +20,7 @@ ShellRoot {
     SubmapHintHost { services: root.services }
     ScreenshotHost { services: root.services }
     PolkitAgentHost { services: root.services }
+    AppAppearance { services: root.services }
     Loader {
         active: root.services.screenshot.settingsOpen
         sourceComponent: Component {

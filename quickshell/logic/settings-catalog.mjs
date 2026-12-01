@@ -33,17 +33,25 @@ const shortcut = (key, label, keys) =>
 export const pages = [
   {
     id: 'appearance', group: 'personalization', icon: 'tabler/palette-symbolic.svg', label: 'Appearance',
-    keywords: ['theme', 'dark', 'light', 'accent', 'font', 'motion'],
+    keywords: ['theme', 'dark', 'light', 'automatic', 'night', 'schedule', 'gtk', 'qt', 'apps', 'accent', 'font', 'motion'],
     sections: [
       { id: 'theme', label: 'Theme', items: [
         { key: 'appearance', kind: 'select', control: 'segmented', document: 'theme', path: 'appearance', default: 'dark',
-          label: 'Mode', options: [opt('dark', 'Dark'), opt('light', 'Light')] },
+          label: 'Mode', options: [opt('dark', 'Dark'), opt('light', 'Light'), opt('auto', 'Automatic')] },
+        { key: 'lightFrom', kind: 'text', control: 'text', document: 'theme', path: 'lightFrom', default: '07:00',
+          label: 'Light from', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
+        { key: 'darkFrom', kind: 'text', control: 'text', document: 'theme', path: 'darkFrom', default: '19:00',
+          label: 'Dark from', help: 'Local time, 24-hour, for example 19:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         { key: 'accent', kind: 'color', control: 'color', document: 'theme', path: 'accent', default: '#869677',
           label: 'Accent color',
           help: 'Color in #RRGGBB format.' },
         { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
           label: 'Font family',
           help: 'Any installed font; the list previews each one in its own face.' },
+      ] },
+      { id: 'apps', label: 'Applications', items: [
+        toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
+          { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, and switches a GTK 3 theme to its light or dark variant when both are installed.' }),
       ] },
       { id: 'motion', label: 'Motion', items: [
         toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,

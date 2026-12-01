@@ -18,6 +18,20 @@ function contrast(first, second) {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
+const minimumAccentContrast = 3;
+
+// `hex` scaled toward black in small steps until it has `ratio` contrast with `against`.
+export function readableOn(hex, against, ratio) {
+  const target = luminance(against);
+  const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
+  let color = hex.toUpperCase();
+  for (let step = 0; step <= 20 && contrast(luminance(color), target) < ratio; step++) {
+    const factor = 1 - step * 0.04;
+    color = "#" + channels.map(value => Math.round(value * factor).toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  return color;
+}
+
 export function resolveTheme(config) {
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new TypeError("Theme config must be an object");
@@ -38,13 +52,14 @@ export function resolveTheme(config) {
   }
 
   const dark = appearance === "dark";
+  // The light palette carries the same sage tint as the dark one, so the two read as one family.
   const tokens = {
-    surface: dark ? "#111311" : "#FAFAFA",
-    surfaceRaised: dark ? "#191D18" : "#EFEFEF",
-    surfaceOverlay: dark ? "#242A22" : "#E5E5E5",
-    text: dark ? "#F2F4F1" : "#171717",
-    textMuted: dark ? "#8E9689" : "#595959",
-    outline: dark ? "#2E352B" : "#C9C9C9",
+    surface: dark ? "#111311" : "#F9FAF7",
+    surfaceRaised: dark ? "#191D18" : "#EEF0EA",
+    surfaceOverlay: dark ? "#242A22" : "#E2E6DD",
+    text: dark ? "#F2F4F1" : "#161A15",
+    textMuted: dark ? "#8E9689" : "#555E51",
+    outline: dark ? "#2E352B" : "#C3C9BD",
     // Hints and explanations: dark ink on the light theme; on the dark theme one step up, leaning on its shadow.
     bubble: dark ? "#242A22" : "#1C211B",
     onBubble: "#F2F4F1",
@@ -57,6 +72,9 @@ export function resolveTheme(config) {
     fontFamily,
     reducedMotion,
   };
+  // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
+  // hue, until it stands out from the light surfaces.
+  if (!dark) tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, minimumAccentContrast);
   const accentLuminance = luminance(tokens.accent);
   tokens.onAccent = contrast(accentLuminance, luminance(tokens.text))
     >= contrast(accentLuminance, luminance(tokens.surface)) ? tokens.text : tokens.surface;
