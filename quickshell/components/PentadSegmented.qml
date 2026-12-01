@@ -112,8 +112,8 @@ Control {
         fill: Theme.tokens.surfaceOverlay
         capsule: true
         opacity: root.enabled ? 1 : 0.55
-        Behavior on x { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
-        Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: !Theme.tokens.reducedMotion; PentadSpatialAnimation {} }
+        Behavior on width { enabled: !Theme.tokens.reducedMotion; PentadSpatialAnimation {} }
     }
     Rectangle {
         id: focusRing
@@ -127,7 +127,7 @@ Control {
         color: "transparent"
         border.width: 2
         border.color: Theme.tokens.accent
-        Behavior on x { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: !Theme.tokens.reducedMotion; PentadSpatialAnimation {} }
     }
     Row {
         x: root.inset
@@ -166,7 +166,7 @@ Control {
                         pixelSize: Metrics.statusIcon
                         color: segment.foreground
                         anchors.verticalCenter: parent.verticalCenter
-                        Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                        Behavior on color { enabled: !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
                     }
                     Row {
                         visible: !segment.iconOnly
@@ -185,7 +185,7 @@ Control {
                             wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                             anchors.verticalCenter: parent.verticalCenter
-                            Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                            Behavior on color { enabled: !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
                         }
                         Rectangle {
                             visible: segment.marked
