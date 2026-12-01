@@ -91,6 +91,7 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Spotlight.** Tap Super for apps, a calculator, offline emoji search in 28 languages, clipboard history and web search.
 - **Overview and window switcher.** Super+Tab shows every workspace, and you can drag windows between them. Alt+Tab switches between all windows, Alt+` between the windows of one app.
 - **Keybind cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
+- **Displays.** Drag displays into place and set resolution, refresh rate, scale, rotation and adaptive sync. A change asks to be kept and goes back by itself if the picture is wrong, and each set of displays (the laptop alone, the laptop at the desk) keeps its own layout without touching your Hyprland config.
 - **Administrator prompts.** Pentad's own polkit agent asks for your password when an app or a setting needs administrator rights, in the same card style as the rest of the shell.
 - **Notifications.** Pentad's own notification server: popups with actions and inline reply, history grouped by app, per-app rules (quiet or off) and do not disturb that turns on by itself in fullscreen, while sharing the screen or on a schedule.
 - **Screenshots and screen tools.** Capture a region, window or monitor, then annotate with arrows, shapes, text, highlight and redaction, crop, and copy or save. The bar adds text recognition, a color picker, search by image, translation and area recording.

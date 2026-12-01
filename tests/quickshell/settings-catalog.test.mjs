@@ -14,8 +14,8 @@ const documents = () => structuredClone({ theme: defaults.theme, layout: default
 const items = pages.flatMap(page => page.sections.flatMap(section => section.items.map(item => [page, item])));
 const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel'].includes(item.control));
 
-test('catalog has the twenty pages and validates', () => {
-  assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'sound', 'power', 'bar',
+test('catalog has the twenty-one pages and validates', () => {
+  assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'displays', 'sound', 'power', 'bar',
     'control-center', 'widgets', 'spotlight', 'notifications', 'screenshots', 'session', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
   // The notification apps list edits its document through the settings controller, so it sits on
   // the Notifications page; every other panel shows a live device or system service.

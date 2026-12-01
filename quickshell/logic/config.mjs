@@ -13,6 +13,7 @@ import { modelsDefaults, parseModels } from './models.mjs';
 import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
+import { validProfiles } from './display-layout.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -46,6 +47,7 @@ export const defaults = {
   screenshots: screenshotDefaults,
   wallpaper: wallpaperDefaults,
   models: modelsDefaults,
+  displays: { schemaVersion: 1, restore: true, profiles: {} },
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -57,6 +59,11 @@ export function parseDocument(name, text) {
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };
+    if (name === 'displays') {
+      if (value.schemaVersion !== 1 || typeof value.restore !== 'boolean' || !validProfiles(value.profiles))
+        throw new Error('Invalid display profiles');
+      return { ok: true, value: { schemaVersion: 1, restore: value.restore, profiles: value.profiles } };
+    }
     if (name === 'theme') {
       if (value.schemaVersion !== 1 || value.blur !== false) throw new Error('Unsupported theme version or blur');
       resolveTheme(value);

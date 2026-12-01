@@ -161,6 +161,22 @@ export const pages = [
     ],
   },
   {
+    id: 'displays', group: 'devices', icon: 'fluent/fluent-desktop-symbolic.svg', label: 'Displays',
+    keywords: ['display', 'displays', 'monitor', 'screen', 'resolution', 'refresh rate', 'hz', 'scale', 'scaling', 'hidpi',
+      'rotate', 'rotation', 'portrait', 'arrange', 'arrangement', 'position', 'vrr', 'adaptive sync', 'freesync', 'g-sync'],
+    sections: [
+      { id: 'arrangement', label: 'Arrangement',
+        help: 'Drag a display to place it. Changes apply when you press Apply, and come back on their own unless you keep them.',
+        items: [
+        { key: 'displaysPanel', kind: 'text', control: 'panel', panel: 'displays', label: 'Displays' },
+      ] },
+      { id: 'profiles', label: 'Profiles', items: [
+        toggle('displayRestore', 'displays', 'restore', 'Restore saved layouts', true,
+          { help: 'A kept layout is saved for the displays that were connected. Connecting the same displays again brings it back. Your Hyprland configuration is not changed.' }),
+      ] },
+    ],
+  },
+  {
     id: 'sound', group: 'devices', icon: 'tabler/volume-symbolic.svg', label: 'Sound',
     keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps'],
     sections: [
