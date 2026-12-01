@@ -323,3 +323,15 @@ test('an invalid models document is rejected loudly, not replaced with defaults'
   assert.equal(parseDocument('models', '[]').reason, 'invalid');
   assert.equal(parseDocument('models', '{broken').reason, 'invalid');
 });
+
+test('the displays document keeps valid profiles and rejects broken ones', () => {
+  const empty = parseDocument('displays', '{}');
+  assert.equal(empty.ok, true);
+  assert.deepEqual(empty.value, { schemaVersion: 1, restore: true, profiles: {} });
+  const output = { enabled: true, width: 1920, height: 1080, refresh: 60, x: 0, y: 0, scale: 1, transform: 0, vrr: 0 };
+  const kept = parseDocument('displays', JSON.stringify({ schemaVersion: 1, restore: false, profiles: { 'DP-1': { saved: 'x', outputs: { 'DP-1': output } } } }));
+  assert.equal(kept.ok, true);
+  assert.equal(kept.value.restore, false);
+  assert.equal(parseDocument('displays', JSON.stringify({ profiles: { 'DP-1': { outputs: { 'DP-1': Object.assign({}, output, { scale: 9 }) } } } })).ok, false);
+  assert.equal(parseDocument('displays', JSON.stringify({ restore: 'yes' })).ok, false);
+});
