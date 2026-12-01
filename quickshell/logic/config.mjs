@@ -14,6 +14,7 @@ import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validProfiles } from './display-layout.mjs';
+import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -33,7 +34,8 @@ export const defaultWidgets = [
   { instanceId: 'shelf-main', moduleId: 'pentad.shelf', slot: 'tools', enabled: false, settings: {} },
 ];
 export const defaults = {
-  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, notificationColors: {} },
+  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, notificationColors: {},
+    lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults,
     clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, workspaceCount: 5 },
@@ -66,7 +68,10 @@ export function parseDocument(name, text) {
     }
     if (name === 'theme') {
       if (value.schemaVersion !== 1 || value.blur !== false) throw new Error('Unsupported theme version or blur');
-      resolveTheme(value);
+      if (!appearances.includes(value.appearance)) throw new Error('Invalid theme appearance');
+      if (!isClockTime(value.lightFrom) || !isClockTime(value.darkFrom)) throw new Error('Invalid automatic appearance times');
+      if (typeof value.appThemes !== 'boolean') throw new Error('Invalid app theme switch');
+      resolveTheme(Object.assign({}, value, { appearance: value.appearance === 'auto' ? 'dark' : value.appearance }));
     } else if (name === 'layout') {
       if (value.schemaVersion !== 1 || !Number.isInteger(value.barHeight) || value.barHeight < 28 || value.barHeight > 40)
         throw new Error('Invalid layout version or bar height');

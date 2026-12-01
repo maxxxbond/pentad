@@ -21,4 +21,5 @@ StashFloatingWindow 1.0 StashFloatingWindow.qml
 CheatsheetHost 1.0 CheatsheetHost.qml
 SubmapHintHost 1.0 SubmapHintHost.qml
 PolkitAgentHost 1.0 PolkitAgentHost.qml
+AppAppearance 1.0 AppAppearance.qml
 PolkitAgentSurface 1.0 PolkitAgentSurface.qml
