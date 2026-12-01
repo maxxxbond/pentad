@@ -486,6 +486,7 @@ ComboBox {
             PentadChevron {
                 anchors.fill: parent
                 direction: "down"
+                opticallyCentred: true
                 pixelSize: Metrics.chevronIcon
                 color: control.engaged ? Theme.tokens.text : Theme.tokens.textMuted
                 engaged: control.engaged

@@ -52,6 +52,7 @@ Button {
             anchors.centerIn: parent
             visible: !control.pending && control.chevron !== ""
             direction: control.chevron === "" ? "right" : control.chevron
+            opticallyCentred: true
             engaged: control.hovered || control.activeFocus || control.down
             pixelSize: control.iconSize
             color: control.enabled ? control.ink : Theme.tokens.textMuted
