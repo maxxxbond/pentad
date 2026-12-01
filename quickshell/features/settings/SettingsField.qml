@@ -221,6 +221,7 @@ SettingsRow {
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : field.item.panel === "displays" ? displaysComponent
+                : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
                 : String(field.item.panel).indexOf("network-") === 0 ? networkPanelComponent
                 : systemPanel ? systemPanelComponent : devicePanelComponent
         }
@@ -235,6 +236,13 @@ SettingsRow {
     Component {
         id: idlePanelComponent
         SettingsIdlePanel { services: field.services }
+    }
+    Component {
+        id: inputPanelComponent
+        SettingsInputPanel {
+            services: field.services
+            panel: field.item.panel
+        }
     }
     Component {
         id: displaysComponent
