@@ -57,32 +57,112 @@ def metadata(uri):
     except Exception:
         return {'uri': uri, 'available': False, 'iconNames': ['text-x-generic'], 'thumbnail': '', **file_icon(['text-x-generic'])}
 
+THUMBNAIL_SIZES = ('large', 'x-large', 'normal')
+
+def thumbnail_directory(size='large'):
+    cache = os.environ.get('XDG_CACHE_HOME') or str(Path.home() / '.cache')
+    return Path(cache) / 'thumbnails' / size
+
+def thumbnail_name(uri):
+    import hashlib
+    return hashlib.md5(uri.encode('utf-8')).hexdigest() + '.png'
+
+def cached_thumbnail(uri, mtime):
+    """A standard thumbnail some other app already made for this file and its current mtime."""
+    from gi.repository import GdkPixbuf
+    for size in THUMBNAIL_SIZES:
+        path = thumbnail_directory(size) / thumbnail_name(uri)
+        try:
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
+        except Exception:
+            continue
+        if pixbuf.get_option('tEXt::Thumb::URI') == uri and pixbuf.get_option('tEXt::Thumb::MTime') == str(mtime):
+            return path.as_uri()
+    return ''
+
+def save_thumbnail(pixbuf, uri, mtime):
+    """Stores a thumbnail the way the freedesktop thumbnail spec asks, so file managers reuse it."""
+    directory = thumbnail_directory()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = directory / thumbnail_name(uri)
+    temporary = directory / f'.{target.name}.{os.getpid()}.tmp'
+    try:
+        pixbuf.savev(str(temporary), 'png', ['tEXt::Thumb::URI', 'tEXt::Thumb::MTime'], [uri, str(mtime)])
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return target.as_uri()
+
+def run_quietly(command, seconds):
+    import subprocess
+    try:
+        subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=seconds, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+def render_without_factory(item):
+    """A 256 px preview from the tools Pentad already uses: the image itself, a video frame
+    through ffmpeg, or a PDF's first page through pdftoppm. None when nothing can draw it."""
+    import shutil
+    import tempfile
+    from gi.repository import GdkPixbuf
+    path, mime = file_path(item['uri']), item['mimeType']
+    if mime.startswith('image/'):
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 256, 256, True).apply_embedded_orientation()
+        except Exception:
+            return None
+    with tempfile.TemporaryDirectory(prefix='pentad-thumb-') as scratch:
+        output = Path(scratch) / 'frame.png'
+        if mime.startswith('video/') and shutil.which('ffmpeg'):
+            # A second in skips a black first frame; short clips fall back to the first one.
+            for offset in ('1', '0'):
+                run_quietly(['ffmpeg', '-nostdin', '-v', 'error', '-ss', offset, '-i', path, '-frames:v', '1',
+                             '-vf', 'scale=256:256:force_original_aspect_ratio=decrease', '-y', str(output)], 4)
+                if output.exists() and output.stat().st_size:
+                    break
+        elif mime == 'application/pdf' and shutil.which('pdftoppm'):
+            run_quietly(['pdftoppm', '-f', '1', '-l', '1', '-singlefile', '-png', '-scale-to', '256',
+                         path, str(output.with_suffix(''))], 4)
+        if not output.exists():
+            return None
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file(str(output))
+        except Exception:
+            return None
+
 def thumbnail(item, factory):
-    if not item['available'] or item.get('folder') or factory is None:
+    if not item['available'] or item.get('folder'):
         return ''
-    from gi.repository import Gio, GdkPixbuf
+    from gi.repository import Gio
     uri, mtime = item['uri'], item['mtime']
-    path = factory.lookup(uri, mtime)
+    path = factory.lookup(uri, mtime) if factory is not None else None
     if path:
         return Path(path).as_uri()
-    cancellable = Gio.Cancellable()
-    deadline = threading.Timer(2, cancellable.cancel)
-    deadline.start()
-    try:
-        pixbuf = factory.generate_thumbnail(uri, item['mimeType'], cancellable)
-    except Exception:
-        pixbuf = None
-    finally:
-        deadline.cancel()
-    if pixbuf is None and item['mimeType'].startswith('image/'):
+    if factory is None:
+        cached = cached_thumbnail(uri, mtime)
+        if cached:
+            return cached
+    pixbuf = None
+    if factory is not None:
+        cancellable = Gio.Cancellable()
+        deadline = threading.Timer(2, cancellable.cancel)
+        deadline.start()
         try:
-            pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(file_path(uri), 256, 256, True)
-            pixbuf = pixbuf.apply_embedded_orientation()
+            pixbuf = factory.generate_thumbnail(uri, item['mimeType'], cancellable)
         except Exception:
-            return ''
+            pixbuf = None
+        finally:
+            deadline.cancel()
+    if pixbuf is None:
+        pixbuf = render_without_factory(item)
     if pixbuf is None:
         return ''
     try:
+        if factory is None:
+            return save_thumbnail(pixbuf, uri, mtime)
         factory.save_thumbnail(pixbuf, uri, mtime, None)
         path = factory.lookup(uri, mtime)
         return Path(path).as_uri() if path else ''

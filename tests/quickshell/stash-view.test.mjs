@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     buildSections, clipboardFailureText, dayTitle, entryType, entrySubtitle, formatSize, matchesQuery,
-    newestFirst, rowTime, stashFailureText, typeBadge, typeCounts,
+    newestFirst, previewKind, previewSource, rowTime, stashFailureText, typeBadge, typeCounts,
 } from '../../quickshell/logic/stash-view.mjs';
 import { english } from '../../quickshell/logic/i18n.mjs';
 import { catalogTranslator, marked } from './i18n-helpers.mjs';
@@ -125,6 +125,27 @@ test('entryType maps kinds, mime types and extensions', () => {
     assert.equal(entryType(file('a', 'noext', ''), { mimeType: 'image/webp' }), 'photo');
     assert.equal(entryType(file('a', 'x.png', ''), { mimeType: 'application/pdf' }), 'file');
     assert.equal(entryType(file('a', 'Folder', ''), { mimeType: 'inode/directory', folder: true }), 'file');
+});
+
+test('previewSource shows thumbnails for photos and other files, never for folders or missing files', () => {
+    const photo = file('p', 'a.png', '');
+    const pdf = file('d', 'a.pdf', '');
+    const folder = file('f', 'Folder', '');
+    assert.equal(previewSource(photo, { available: true, mimeType: 'image/png', thumbnail: '' }), photo.uri);
+    assert.equal(previewSource(photo, { available: true, mimeType: 'image/png', thumbnail: 'file:///t.png' }), 'file:///t.png');
+    assert.equal(previewSource(photo, undefined), '');
+    assert.equal(previewSource(photo, { available: false, thumbnail: 'file:///t.png' }), '');
+    assert.equal(previewSource(pdf, { available: true, mimeType: 'application/pdf', thumbnail: '' }), '');
+    assert.equal(previewSource(pdf, { available: true, mimeType: 'application/pdf', thumbnail: 'file:///p.png' }), 'file:///p.png');
+    assert.equal(previewSource(folder, { available: true, folder: true, thumbnail: 'file:///f.png' }), '');
+    assert.equal(previewSource({ kind: 'text', text: 'hi' }, { available: true, thumbnail: 'file:///x.png' }), '');
+    assert.equal(previewSource({ kind: 'link', uri: 'https://x.test/' }, undefined), '');
+});
+
+test('previewKind marks videos and aligns pages', () => {
+    assert.equal(previewKind(file('v', 'a.mkv', ''), { mimeType: 'video/x-matroska' }), 'video');
+    assert.equal(previewKind(file('p', 'a.jpg', ''), { mimeType: 'image/jpeg' }), 'photo');
+    assert.equal(previewKind(file('d', 'a.pdf', ''), { mimeType: 'application/pdf' }), 'page');
 });
 
 test('typeCounts totals match the entry count', () => {

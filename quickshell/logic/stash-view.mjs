@@ -73,6 +73,26 @@ export function entryType(entry, info) {
     return IMAGE_EXTENSIONS.includes(pathExtension(localPath(shelfLocalUri(entry)))) ? 'photo' : 'file';
 }
 
+// What a row's 32 px lead draws instead of its type badge: a photo shows its thumbnail or the
+// file itself; any other local file (a video, a PDF, a document) shows its thumbnail once the
+// preview helper made one. Folders, notes, links and missing files keep the badge.
+export function previewSource(entry, info) {
+    if (!info || info.available === false || info.folder) return '';
+    const thumbnail = typeof info.thumbnail === 'string' ? info.thumbnail : '';
+    const type = entryType(entry, info);
+    if (type === 'photo') return thumbnail || shelfLocalUri(entry);
+    return type === 'file' ? thumbnail : '';
+}
+
+// The kind of preview, for the mark drawn over it: 'video' gets a play mark, 'page' (a PDF or
+// a document) is aligned to its top edge, so the first lines show rather than the middle.
+export function previewKind(entry, info) {
+    const mimeType = info && typeof info.mimeType === 'string' ? info.mimeType : '';
+    if (mimeType.startsWith('video/')) return 'video';
+    if (entryType(entry, info) === 'photo') return 'photo';
+    return 'page';
+}
+
 export function typeCounts(entries, metadata) {
     const counts = { all: 0, file: 0, photo: 0, link: 0, text: 0 };
     for (const entry of entries) {
