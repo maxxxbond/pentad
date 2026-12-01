@@ -134,6 +134,7 @@ Item {
                 PentadChevron {
                     anchors.centerIn: parent
                     direction: selector.opened ? "up" : "down"
+                    opticallyCentred: true
                     pixelSize: Metrics.chevronIcon
                     color: selector.engaged ? Theme.tokens.text : Theme.tokens.textMuted
                     engaged: selector.engaged

@@ -213,6 +213,7 @@ Item {
                             PentadChevron {
                                 anchors.centerIn: parent
                                 direction: pageSlot.modelData < 0 ? 'left' : 'right'
+                                opticallyCentred: true
                                 engaged: pageButton.hovered || pageButton.down
                                 color: Theme.tokens.text
                             }

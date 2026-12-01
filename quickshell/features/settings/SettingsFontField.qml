@@ -89,6 +89,7 @@ Control {
         PentadChevron {
             anchors.centerIn: parent
             direction: root.open ? "up" : "down"
+            opticallyCentred: true
             pixelSize: Metrics.chevronIcon
             color: chevron.engaged ? Theme.tokens.text : Theme.tokens.textMuted
             engaged: chevron.engaged
