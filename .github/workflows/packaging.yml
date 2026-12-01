@@ -2,13 +2,16 @@
 # the release workflow does before it pushes to the AUR, but against a throwaway local repository.
 name: Packaging
 
+# Paused with the AUR publishing in release.yml: it runs only by hand (Actions → Packaging → Run workflow).
+# To check pull requests again, put the pull_request trigger back.
 on:
-  pull_request:
-    paths:
-      - packaging/**
-      - scripts/**
-      - .github/workflows/packaging.yml
-      - .github/workflows/release.yml
+  workflow_dispatch:
+  # pull_request:
+  #   paths:
+  #     - packaging/**
+  #     - scripts/**
+  #     - .github/workflows/packaging.yml
+  #     - .github/workflows/release.yml
 
 permissions:
   contents: read
