@@ -71,7 +71,7 @@ Item {
         const profile = services.power ? services.power.profileState : null;
         const profileValue = profile && profile.kind === "ready" ? profile.value : null;
         if (action === "dnd") return { available: ready && !!notificationState && notificationState.status === "available",
-            active: !!notificationState && notificationState.dnd === true, pending: false };
+            active: !!notificationState && (notificationState.dnd === true || notificationState.focus === true), pending: false };
         if (action === "inhibit") return { available: ready, active: ready && desktop.inhibited === true, pending: ready && desktop.inhibitPending === true };
         if (action === "record") return { available: ready, active: ready && desktop.recording === true, pending: ready && desktop.recordPending === true };
         if (action === "focus") return { available: ready, active: ready && desktop.focus === true, pending: false };

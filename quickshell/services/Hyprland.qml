@@ -35,6 +35,7 @@ QtObject {
         // event-loop turn, and title-only events never resync identities.
         function onRawEvent(event) {
             var name = event ? event.name : '';
+            root.noteFocusEvent(name, event ? String(event.data || '') : '');
             if (Overview.nativeIdentityEvent(name)) root.scheduleIdentityRefresh();
             root.invalidateOverview();
             if (Overview.nativeGeometryEvent(name)) root.refreshNavigationCatalog();
@@ -53,6 +54,40 @@ QtObject {
     property Connections monitorConnections: Connections {
         target: Hyprland.monitors
         function onValuesChanged() { root.scheduleIdentityRefresh(); }
+    }
+
+    // Whether the focused workspace shows a fullscreen window, and whether the screen or a window
+    // is being shared. Automatic Do not disturb (services.notificationFocus) follows both.
+    property bool activeFullscreen: false
+    property bool screencasting: false
+    property Connections focusedWorkspaceConnections: Connections {
+        target: root.preview ? null : Hyprland.focusedWorkspace
+        ignoreUnknownSignals: true
+        function onHasFullscreenChanged() { root.readActiveFullscreen(); }
+    }
+    property Connections focusedWorkspaceChange: Connections {
+        target: root.preview ? null : Hyprland
+        function onFocusedWorkspaceChanged() { root.readActiveFullscreen(); }
+    }
+
+    function readActiveFullscreen() {
+        if (preview) return;
+        var workspace = Hyprland.focusedWorkspace;
+        if (workspace && workspace.hasFullscreen !== undefined) {
+            activeFullscreen = workspace.hasFullscreen === true;
+            return;
+        }
+        var active = Hyprland.activeToplevel;
+        var details = active ? (active.lastIpcObject || ({ })) : ({ });
+        activeFullscreen = details.fullscreen === true || Number(details.fullscreen) > 0;
+    }
+
+    // Hyprland reports "fullscreen>>1|0" for the focused workspace and "screencast>>STATE,OWNER".
+    function noteFocusEvent(name, data) {
+        if (name === 'fullscreen') activeFullscreen = data === '1';
+        else if (name === 'screencast') screencasting = data.split(',')[0] === '1';
+        else if (name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
+            || name === 'movewindowv2') Qt.callLater(root.readActiveFullscreen);
     }
 
     readonly property var state: preview ? ({ kind: 'ready', value: previewState })
@@ -115,6 +150,7 @@ QtObject {
     Component.onCompleted: {
         refreshNativeIdentities();
         if (!preview) bootstrapRefreshTimer.start();
+        readActiveFullscreen();
     }
 
     function nativeSequence(value) {

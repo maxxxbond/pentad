@@ -7,7 +7,9 @@ const REPEAT_WINDOW = 5 * 60 * 1000;
 // Interactive notifications outlive their popup so the center can still act or reply on them.
 const MAX_RETAINED = 24;
 const OFFLINE = { wireId: null, sender: null, actions: [], reply: null };
-const EMPTY_STATE = { status: 'starting', dnd: false, history: [], popups: [], unread: 0 };
+// `focus` is automatic Do not disturb (logic/notification-focus.mjs): never saved, and critical
+// notifications still pop up while it holds.
+const EMPTY_STATE = { status: 'starting', dnd: false, focus: false, focusReason: '', history: [], popups: [], unread: 0 };
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const bounded = (value, max) => String(value || '').slice(0, max);
 const hintString = (hints, key) => typeof hints[key] === 'string' ? hints[key] : '';
@@ -157,6 +159,10 @@ export function createNotificationController(sessionId, scheduler, effects) {
     dropPopup(record.key, reason);
     return true;
   }
+  // Whether a new notification goes to the center without a popup.
+  function quietNow(record) {
+    return state.dnd || record.quiet === true || (state.focus && record.urgency !== 'critical');
+  }
   function hasLivePopup(key) { return popupKeys.has(key); }
   function liveRecord(key) {
     const record = state.history.find((item) => item.key === key) || ephemeral.get(key);
@@ -179,6 +185,16 @@ export function createNotificationController(sessionId, scheduler, effects) {
         actions: normalizeActions(input.actions || []),
         reply: input.reply ? { placeholder: bounded(input.reply.placeholder, 80) } : null,
         repeat: existing ? existing.repeat : 1 };
+      // The user turned this app off: it never reaches the screen or the center.
+      if (input.rule === 'off') {
+        if (existing) {
+          if (ephemeral.has(existing.key)) ephemeral.delete(existing.key);
+          archiveLive(id, 4);
+          state = Object.assign({}, state, { history: state.history.filter((item) => item.key !== existing.key) });
+        } else effects.closed(id, 4);
+        publish(); return id;
+      }
+      record.quiet = input.rule === 'quiet';
       const repeated = existing || record.transient ? null : state.history.find((item) =>
         now - item.receivedAt <= REPEAT_WINDOW && sameContent(item, record));
       if (repeated) {
@@ -194,7 +210,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
           ephemeral.delete(existing.key);
           state = Object.assign({}, state, { history: state.history.filter((item) => item.key !== existing.key) });
         }
-        const canPopupTransient = state.status === 'available' && !state.dnd && openCenters.size === 0;
+        const canPopupTransient = state.status === 'available' && !quietNow(record) && openCenters.size === 0;
         if (!canPopupTransient) { live.delete(id); effects.closed(id, 4); publish(); return id; }
         ephemeral.set(record.key, record); live.set(id, record); presented.add(record.key); popupKeys.add(record.key);
         const requestedTimeout = Number(input.expireTimeout);
@@ -209,7 +225,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
         publish(); return id;
       }
       if (existing) ephemeral.delete(existing.key);
-      const canPopup = state.status === 'available' && !state.dnd && openCenters.size === 0;
+      const canPopup = state.status === 'available' && !quietNow(record) && openCenters.size === 0;
       state = Object.assign({}, state, { history: [record].concat(state.history.filter((item) => item.key !== record.key)) });
       live.set(id, record);
       if (!canPopup) {
@@ -279,6 +295,18 @@ export function createNotificationController(sessionId, scheduler, effects) {
       state = Object.assign({}, state, { dnd: enabled });
       if (enabled) policyDismiss(); else publish();
     },
+    // Automatic Do not disturb: shown popups step aside like for the switch, except critical ones.
+    setFocus: function(active, reason) {
+      const focusReason = active ? String(reason || '') : '';
+      if (state.focus === active && state.focusReason === focusReason) return;
+      const starting = active && !state.focus;
+      state = Object.assign({}, state, { focus: active, focusReason });
+      if (!starting) { publish(); return; }
+      const keys = Array.from(live.values()).filter((record) => popupKeys.has(record.key)
+        && presented.has(record.key) && record.urgency !== 'critical').map((record) => record.key);
+      keys.forEach((key) => retirePopup(key, 4));
+      publish();
+    },
     setCenterOpen: function(outputId, open) {
       if (open && openCenters.has(outputId)) return;
       if (open) openCenters.add(outputId);
@@ -307,9 +335,9 @@ export function createNotificationController(sessionId, scheduler, effects) {
         }
         return;
       }
-      if (state.dnd || openCenters.size) return;
-      presented.add(key);
       const record = state.history.find((item) => item.key === key) || ephemeral.get(key);
+      if (state.dnd || openCenters.size || (record && quietNow(record))) return;
+      presented.add(key);
       if (record && record.urgency !== 'critical' && !hovered.has(key) && remaining.has(key) && !timers.has(key))
         timeout(key, remaining.get(key));
     },
@@ -357,6 +385,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
         records: state.history.filter((record) => !record.transient).slice(0, MAX_HISTORY).map((record) => {
           const copy = Object.assign({}, record, OFFLINE, { image: persistentImage(record.image) });
           delete copy.repeat;
+          delete copy.quiet;
           return copy;
         }) };
     },

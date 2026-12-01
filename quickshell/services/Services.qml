@@ -100,6 +100,7 @@ QtObject {
     }
     readonly property Notifications notifications: Notifications {
         config: container.config
+        hyprland: container.hyprland
         preview: container.preview
         safeMode: container.safeMode
     }

@@ -4,10 +4,13 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import "../logic/notifications.mjs" as Policy
+import "../logic/notification-focus.mjs" as Focus
 
 QtObject {
     id: root
     required property var config
+    // services.hyprland: automatic Do not disturb follows its fullscreen and screen-sharing flags.
+    property var hyprland: null
     property bool preview: false
     property bool safeMode: false
     // Hides notification bodies in popups and the center; not persisted across sessions.
@@ -115,7 +118,8 @@ QtObject {
             image: notification.image || "",
             reply: notification.hasInlineReply ? { placeholder: notification.inlineReplyPlaceholder || "" } : null,
             title: notification.summary || "", body: notification.body || "", actions: actions,
-            hints: hints, expireTimeout: expireTimeout, sender: null });
+            hints: hints, expireTimeout: expireTimeout, sender: null,
+            rule: Focus.ruleFor(root.rules, { desktopEntry: notification.desktopEntry || "", app: notification.appName || "" }) });
         let record = stateRecord(policyId);
         if (!record) record = controller.read().popups.find(function(item) { return item.wireId === policyId; });
         if (!record) { clearMappings(notification.id); notification.dismiss(); return; }
@@ -363,6 +367,50 @@ QtObject {
         closed: function(id, reason) { root.closeNative(id, reason); },
         action: function(id, key) { root.invokeNative(id, key); },
         reply: function(id, text) { root.replyNative(id, text); } })
+    // Per-app rules and automatic Do not disturb (logic/notification-focus.mjs).
+    readonly property var rules: config.documents.interface.notificationRules || ({})
+    readonly property var focusSettings: Focus.focusSettings(config.documents.interface)
+    // Minutes since local midnight, refreshed at each edge of the schedule.
+    property int clockMinutes: root.minutesNow()
+    // The reason the user switched automatic Do not disturb off for; see Focus.focusState.
+    property string snoozed: ""
+    readonly property var focus: Focus.focusState({ settings: focusSettings, minutes: clockMinutes,
+        fullscreen: !!hyprland && hyprland.activeFullscreen === true,
+        screenShare: !!hyprland && hyprland.screencasting === true, snoozed: snoozed })
+    onFocusChanged: {
+        const kept = Focus.keepSnooze(root.snoozed, root.focus.reasons);
+        if (kept !== root.snoozed) root.snoozed = kept;
+        if (controller) controller.setFocus(root.focus.active, root.focus.reason);
+    }
+    onFocusSettingsChanged: root.armScheduleClock()
+    function minutesNow() {
+        const now = new Date();
+        return now.getHours() * 60 + now.getMinutes();
+    }
+    function armScheduleClock() {
+        root.clockMinutes = root.minutesNow();
+        const delay = root.focusSettings.schedule
+            ? Focus.nextScheduleChange(new Date(), root.focusSettings.from, root.focusSettings.to) : null;
+        scheduleClock.stop();
+        if (delay !== null) {
+            scheduleClock.interval = Math.max(1000, delay + 500);
+            scheduleClock.start();
+        }
+    }
+    property Timer scheduleClock: Timer {
+        repeat: false
+        onTriggered: root.armScheduleClock()
+    }
+    // What the Do not disturb switches in the bar and the control center show and do: on while
+    // either the switch or the automatic mode holds; switching off also pauses the automatic mode
+    // until its reason ends.
+    readonly property bool quiet: state.dnd === true || state.focus === true
+    function toggleDnd(enabled) {
+        if (!controller) return;
+        if (enabled) { controller.setDnd(true); return; }
+        if (state.focus === true) root.snoozed = root.focus.reason;
+        controller.setDnd(false);
+    }
     readonly property var popupPolicy: Policy.popupPolicy(config.documents.interface)
     onPopupPolicyChanged: if (controller) controller.setPopupPolicy(popupPolicy)
     // The card look; cards read it live, so a change in Settings restyles open popups and the center.
@@ -370,6 +418,8 @@ QtObject {
     Component.onCompleted: {
         controller = Policy.createNotificationController(Quickshell.processId.toString(), scheduler, effects);
         controller.setPopupPolicy(popupPolicy);
+        controller.setFocus(focus.active, focus.reason);
+        armScheduleClock();
         if (!restoreComplete) loadArchive();
     }
     property FrameAnimation monotonicClock: FrameAnimation {
