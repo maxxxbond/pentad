@@ -99,11 +99,24 @@ PanelWindow {
         onCleared: if (window.visible && !window.passThrough)
             window.stash.hide()
     }
-    // A screenshot must not show the overlay; it steps aside the way Spotlight does.
+    // The Stash is content the user opened on purpose, so a screenshot keeps it in the picture and
+    // the overlay steps aside only once the frame is taken, before the selection needs the screen.
+    // A window shot shows the active window alone, so for that one the overlay leaves first.
     Connections {
         target: window.services.popups || null
         function onCapturePreparing() {
-            window.stash.hide();
+            const screenshot = window.services.screenshot;
+            if (!screenshot || screenshot.mode === 'window')
+                window.stash.hide();
+        }
+    }
+    Connections {
+        target: window.services.screenshot || null
+        // 'selecting' comes with the taken frame; a failed capture shows its message in place of the overlay.
+        function onPhaseChanged() {
+            const phase = window.services.screenshot.phase;
+            if (phase === 'selecting' || phase === 'error')
+                window.stash.hide();
         }
     }
 }

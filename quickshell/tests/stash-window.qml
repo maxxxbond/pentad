@@ -86,8 +86,12 @@ ShellRoot {
         readonly property Shelf shelf: Shelf { config: fake.config }
         readonly property StashController stash: StashController { config: fake.config }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
-        // The screenshot flow announces a capture; the overlay must be gone from the picture.
+        // The screenshot flow announces a capture, then moves to 'selecting' once the frame is taken.
         readonly property QtObject popups: QtObject { signal capturePreparing() }
+        readonly property QtObject screenshot: QtObject {
+            property string mode: ''
+            property string phase: 'idle'
+        }
         // Records the call and answers like the portal helper, after the current event.
         readonly property QtObject filePicker: QtObject {
             function pick(options) {
@@ -470,12 +474,34 @@ ShellRoot {
                 root.hostServices.stash.show();
                 root.phase = 232;
             } else if (root.phase === 232 && root.settled(root.frameKind() === 'overlay' && host.item.view.activeFocus)) {
-                // A screenshot is about to be taken: the overlay leaves the picture.
+                // A region screenshot is about to be taken: the overlay stays in the picture.
+                root.hostServices.screenshot.mode = 'edit';
+                root.hostServices.screenshot.phase = 'preparing';
                 root.hostServices.popups.capturePreparing();
                 root.phase = 233;
-            } else if (root.phase === 233 && root.settled(!root.hostServices.stash.visible && !host.item)) {
-                root.check('overlay-hides-for-screenshot', !root.hostServices.stash.visible && !host.item,
+            } else if (root.phase === 233 && root.settled(root.frameKind() === 'overlay')) {
+                root.check('overlay-stays-for-screenshot', root.hostServices.stash.visible && root.frameKind() === 'overlay',
                     JSON.stringify({ visible: root.hostServices.stash.visible, frame: root.frameKind() }));
+                // The frame is taken: the overlay gives the screen to the selection.
+                root.hostServices.screenshot.phase = 'selecting';
+                root.phase = 2331;
+            } else if (root.phase === 2331 && root.settled(!root.hostServices.stash.visible && !host.item)) {
+                root.check('overlay-hides-after-capture', !root.hostServices.stash.visible && !host.item,
+                    JSON.stringify({ visible: root.hostServices.stash.visible, frame: root.frameKind() }));
+                root.hostServices.screenshot.phase = 'idle';
+                root.hostServices.stash.show();
+                root.phase = 2332;
+            } else if (root.phase === 2332 && root.settled(root.frameKind() === 'overlay' && host.item.view.activeFocus)) {
+                // A window shot shows the active window alone: the overlay leaves before the capture.
+                root.hostServices.screenshot.mode = 'window';
+                root.hostServices.screenshot.phase = 'preparing';
+                root.hostServices.popups.capturePreparing();
+                root.phase = 2333;
+            } else if (root.phase === 2333 && root.settled(!root.hostServices.stash.visible && !host.item)) {
+                root.check('overlay-hides-for-window-screenshot', !root.hostServices.stash.visible && !host.item,
+                    JSON.stringify({ visible: root.hostServices.stash.visible, frame: root.frameKind() }));
+                root.hostServices.screenshot.mode = '';
+                root.hostServices.screenshot.phase = 'idle';
                 root.hostServices.stash.show();
                 root.phase = 234;
             } else if (root.phase === 234 && root.settled(root.frameKind() === 'overlay' && host.item.view.activeFocus)) {
