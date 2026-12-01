@@ -7,3 +7,5 @@ FileDragSource 1.0 FileDragSource.qml
 QuickTile 1.0 QuickTile.qml
 DropActions 1.0 DropActions.qml
 DropSummary 1.0 DropSummary.qml
+DragChip 1.0 DragChip.qml
+DragFollower 1.0 DragFollower.qml

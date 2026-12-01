@@ -80,7 +80,8 @@ Item {
         anchors { left: results.left; right: results.right }
         height: 28
         enabled: root.dragging && (direction < 0 ? results.contentY > first : results.contentY < last)
-        onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag))); }
+        onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag, edge))); }
+        onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, edge); }
         onExited: root.sidebar.leaveDrag()
         onDropped: function(drop) { root.sidebar.dropOnTile(drop, null, edge); }
         Timer {
@@ -365,7 +366,6 @@ Item {
                             id: recentDrag
                             services: root.sidebar.services
                             uris: [recentItem.modelData.uri]
-                            visual: recentThumb
                             onActivated: Qt.openUrlExternally(recentItem.modelData.uri)
                         }
                         PentadToolTip { visible: recentDrag.containsMouse && !recentDrag.exporting; text: recentItem.modelData.name }
@@ -488,7 +488,8 @@ Item {
             DropArea {
                 id: rowDrop
                 anchors.fill: parent
-                onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.toolAccepts(row.manifest.id, root.sidebar.enterDrag(drag))); }
+                onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.toolAccepts(row.manifest.id, root.sidebar.enterDrag(drag, rowDrop))); }
+                onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, rowDrop); }
                 onExited: root.sidebar.leaveDrag()
                 onDropped: function(drop) { root.sidebar.dropOnTile(drop, { toolId: row.manifest.id }, rowDrop); }
             }
@@ -569,7 +570,8 @@ Item {
             DropArea {
                 id: importDrop
                 anchors.fill: parent
-                onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag))); }
+                onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag, importDrop))); }
+                onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, importDrop); }
                 onExited: root.sidebar.leaveDrag()
                 onDropped: function(drop) { root.sidebar.dropOnTile(drop, null, importDrop); }
             }

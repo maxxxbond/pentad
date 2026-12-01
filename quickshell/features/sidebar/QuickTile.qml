@@ -80,7 +80,8 @@ Button {
     DropArea {
         id: drop
         anchors.fill: parent
-        onEntered: function(drag) { control.sidebar.offer(drag, control.sidebar.tileAccepts(control.tile, control.sidebar.enterDrag(drag))); }
+        onEntered: function(drag) { control.sidebar.offer(drag, control.sidebar.tileAccepts(control.tile, control.sidebar.enterDrag(drag, drop))); }
+        onPositionChanged: function(drag) { control.sidebar.trackDrag(drag, drop); }
         onExited: control.sidebar.leaveDrag()
         onDropped: function(event) { control.sidebar.dropOnTile(event, control.tile, drop); }
     }

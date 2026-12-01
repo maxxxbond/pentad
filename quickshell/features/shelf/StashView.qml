@@ -5,6 +5,8 @@ import qs.theme
 import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/stash-view.mjs" as StashLogic
+import "../../logic/drag-chip.mjs" as Chip
+import "../sidebar"
 
 // The Stash: header, search, type filters, a time-ordered list and the composer. All state
 // (query, filter, selection, draft, scroll, expanded days) lives in services.stash, so the
@@ -240,11 +242,15 @@ FocusScope {
     DropArea {
         id: dropArea
         anchors.fill: parent
+        // What is held over the Stash, for the card that trails the pointer.
+        property var heldItems: []
         onEntered: drag => {
             drag.accepted = root.writable && !root.stash.exporting && DropLogic.supportsShelfOffer(drag.formats);
             if (drag.accepted) drag.accept(Qt.CopyAction);
+            heldItems = drag.accepted ? Chip.offerItems(drag) : [];
         }
-        onDropped: drop => root.receiveDrop(drop)
+        onExited: heldItems = []
+        onDropped: drop => { heldItems = []; root.receiveDrop(drop); }
     }
     ContinuousSurface {
         anchors.fill: parent
@@ -442,6 +448,14 @@ FocusScope {
             role: 'caption'; color: Theme.tokens.error; maximumLineCount: 2; elide: Text.ElideRight
         }
         StashComposer { id: composer; objectName: 'stash-composer'; width: parent.width; services: root.services }
+    }
+    // The held item trails the pointer over the Stash, above the list, and sinks in on the drop.
+    DragFollower {
+        anchors.fill: parent
+        services: root.services
+        active: root.dropInvited
+        point: Qt.point(dropArea.drag.x, dropArea.drag.y)
+        items: dropArea.heldItems
     }
     PentadMenu {
         id: contextMenu

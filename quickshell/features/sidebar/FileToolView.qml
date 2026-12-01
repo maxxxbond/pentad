@@ -190,7 +190,6 @@ Item {
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: size.left }
             services: root.services
             uris: [fileRow.entry.uri]
-            visual: thumb
             onActivated: Qt.openUrlExternally(fileRow.entry.uri)
         }
         PentadText {

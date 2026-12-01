@@ -4,6 +4,8 @@ import qs.theme
 import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/stash-view.mjs" as StashLogic
+import "../../logic/drag-chip.mjs" as Chip
+import "../sidebar"
 
 // The Activity menu's Stash tab: drop something in, grab something recent out, or open the
 // whole Stash. A drop zone, up to six newest photos, the three newest other entries and the
@@ -106,12 +108,19 @@ Item {
     DropArea {
         id: dropArea
         anchors.fill: parent
+        // What is held over the tab, for the card that trails the pointer.
+        property var heldItems: []
         onEntered: drag => {
             drag.accepted = root.writable && !root.exportInProgress && DropLogic.supportsShelfOffer(drag.formats);
             if (drag.accepted)
                 drag.accept(Qt.CopyAction);
+            heldItems = drag.accepted ? Chip.offerItems(drag) : [];
         }
-        onDropped: drop => root.receiveDrop(drop)
+        onExited: heldItems = []
+        onDropped: drop => {
+            heldItems = [];
+            root.receiveDrop(drop);
+        }
     }
     Column {
         id: layout
@@ -199,5 +208,13 @@ Item {
                 root.closeRequested();
             }
         }
+    }
+    // The held item trails the pointer over the tab, above everything, and sinks in on the drop.
+    DragFollower {
+        anchors.fill: parent
+        services: root.services
+        active: root.dropInvited
+        point: Qt.point(dropArea.drag.x, dropArea.drag.y)
+        items: dropArea.heldItems
     }
 }
