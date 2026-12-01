@@ -42,7 +42,8 @@ PanelWindow {
             const path = candidate.startsWith('/') ? candidate : Quickshell.iconPath(candidate, true);
             if (path) return path;
         }
-        return Quickshell.iconPath('application-x-executable');
+        // Unchecked, a missing icon would load Qt's placeholder; an empty source leaves the tile blank instead.
+        return Quickshell.iconPath('application-x-executable', true);
     }
     function handleKey(event) {
         const ctrl = !!(event.modifiers & Qt.ControlModifier);

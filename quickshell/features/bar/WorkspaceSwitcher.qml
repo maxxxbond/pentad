@@ -84,7 +84,14 @@ Item {
         var classIcon = String(app.appClass || "").trim().toLocaleLowerCase()
             .replace(/_/g, "-").replace(/[^a-z0-9.-]/g, "");
         if (classIcon && Quickshell.hasThemeIcon(classIcon)) sources.push(Quickshell.iconPath(classIcon, true));
-        sources.push(Quickshell.iconPath("preferences-system-windows-symbolic"));
+        // An unchecked iconPath of a missing icon loads Qt's placeholder; without a generic icon the number shows.
+        const generic = ["application-x-executable", "preferences-system-windows-symbolic"];
+        for (let g = 0; g < generic.length; g++) {
+            if (Quickshell.hasThemeIcon(generic[g])) {
+                sources.push(Quickshell.iconPath(generic[g], true));
+                break;
+            }
+        }
         return sources;
     }
     function revealActiveWorkspace() {
@@ -189,7 +196,7 @@ Item {
                             }
                             scale: (workspaceMouse.containsMouse ? 1.08 : 1) * (1 - 0.08 * root.heldProgress)
                             Behavior on scale { PentadSpatialAnimation { speed: "fast" } }
-                            visible: String(source) !== ""
+                            visible: String(source) !== "" && status !== Image.Error
                             fillMode: Image.PreserveAspectFit
                             sourceSize: Qt.size(width * 2, height * 2)
                             smooth: true
@@ -317,7 +324,7 @@ Item {
                     width: 26
                     height: 26
                     source: iconSources.length ? iconSources[Math.min(iconIndex, iconSources.length - 1)] : ""
-                    visible: String(source) !== ""
+                    visible: String(source) !== "" && status !== Image.Error
                     fillMode: Image.PreserveAspectFit
                     sourceSize: Qt.size(width * 2, height * 2)
                     smooth: true
