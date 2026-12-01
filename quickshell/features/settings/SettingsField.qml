@@ -219,6 +219,7 @@ SettingsRow {
             readonly property bool systemPanel: ["datetime", "default-apps", "about"].indexOf(field.item.panel) >= 0
             width: parent ? parent.width : implicitWidth
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
+                : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : String(field.item.panel).indexOf("network-") === 0 ? networkPanelComponent
                 : systemPanel ? systemPanelComponent : devicePanelComponent
         }
@@ -233,6 +234,10 @@ SettingsRow {
     Component {
         id: idlePanelComponent
         SettingsIdlePanel { services: field.services }
+    }
+    Component {
+        id: notificationAppsComponent
+        SettingsNotificationApps { services: field.services }
     }
     Component {
         id: devicePanelComponent

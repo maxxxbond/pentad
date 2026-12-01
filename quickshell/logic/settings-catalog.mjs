@@ -341,7 +341,7 @@ export const pages = [
   },
   {
     id: 'notifications', group: 'behavior', icon: 'material/notifications-symbolic.svg', label: 'Notifications',
-    keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration'],
+    keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration', 'focus', 'quiet', 'mute', 'app', 'schedule', 'fullscreen', 'screen share'],
     sections: [
       { id: 'general', label: 'General', items: [
         toggle('dnd', 'notifications', 'dnd', 'Do not disturb', false),
@@ -358,6 +358,24 @@ export const pages = [
         { key: 'notificationPopups', kind: 'integer', control: 'slider', document: 'interface', path: 'notificationPopups', default: 3,
           min: 1, max: 5, step: 1, label: 'On screen at once',
           help: 'Older popups move to the notification center.' },
+      ] },
+      { id: 'focus', label: 'Automatic Do not disturb', items: [
+        toggle('focusFullscreen', 'interface', 'focusFullscreen', 'While a window is fullscreen', true, {
+          keywords: ['game', 'video', 'film', 'presentation', 'focus'],
+          help: 'Games, films and slides are not interrupted. Critical notifications still appear.' }),
+        toggle('focusScreenShare', 'interface', 'focusScreenShare', 'While sharing the screen', true, {
+          keywords: ['screen share', 'call', 'meeting', 'presentation', 'privacy'],
+          help: 'Nobody watching your screen sees your messages. Critical notifications still appear.' }),
+        toggle('focusSchedule', 'interface', 'focusSchedule', 'On a schedule', false, {
+          keywords: ['night', 'evening', 'schedule', 'time'],
+          help: 'Every day between the two times. A range that passes midnight runs overnight.' }),
+        { key: 'focusFrom', kind: 'text', control: 'text', document: 'interface', path: 'focusFrom', default: '22:00',
+          label: 'From', help: 'Local time, 24-hour, for example 22:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
+        { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
+          label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
+      ] },
+      { id: 'apps', label: 'Applications', items: [
+        { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Applications' },
       ] },
     ],
   },

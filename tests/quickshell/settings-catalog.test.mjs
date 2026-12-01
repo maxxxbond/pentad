@@ -17,7 +17,9 @@ const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'pan
 test('catalog has the twenty pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'sound', 'power', 'bar',
     'control-center', 'widgets', 'spotlight', 'notifications', 'screenshots', 'session', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel'))
+  // The notification apps list edits its document through the settings controller, so it sits on
+  // the Notifications page; every other panel shows a live device or system service.
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && item.panel !== 'notification-apps'))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));

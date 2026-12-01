@@ -82,7 +82,7 @@ PanelWindow {
         onActivityHovered: surface.prepareSide('activity')
         onActivityRequested: function(instanceId) { window.services.popups.toggle('activity', window.outputId, instanceId) }
         onActionRequested: function(action) {
-            if (action === "dnd") window.services.notifications.setDnd(!window.services.notifications.state.dnd);
+            if (action === "dnd") window.services.notifications.toggleDnd(!window.services.notifications.quiet);
             else if (action === "screenshot") window.services.screenshot.open('edit', window.outputId);
             else if (action === "screenshot-copy") window.services.screenshot.open('copy', window.outputId);
             else if (action === "screenshot-settings") window.services.screenshot.openSettings();

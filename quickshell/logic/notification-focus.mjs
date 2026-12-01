@@ -1,0 +1,132 @@
+// Per-app notification rules and automatic Do not disturb. Both live in the interface document:
+//
+//   notificationRules   { "<app key>": "quiet" | "off" }. An app that is not listed shows popups.
+//                       "quiet" keeps its notifications in the center without a popup; "off" drops
+//                       them, so they never reach the center either.
+//   focusFullscreen     Do not disturb while the focused window is fullscreen (a game, a film, slides).
+//   focusScreenShare    Do not disturb while the screen or a window is being shared.
+//   focusSchedule       Do not disturb every day between focusFrom and focusTo ("HH:MM", local time;
+//                       a range that passes midnight runs overnight).
+//
+// Automatic Do not disturb is separate from the switch the user flips: it is never saved, it ends by
+// itself, and a critical notification (a low battery, a failed backup) still shows its popup.
+
+export const ruleValues = Object.freeze(['show', 'quiet', 'off']);
+export const maxRules = 200;
+const maxKeyLength = 128;
+const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const focusDefaults = Object.freeze({
+  focusFullscreen: true,
+  focusScreenShare: true,
+  focusSchedule: false,
+  focusFrom: '22:00',
+  focusTo: '07:00',
+});
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export function isTime(value) {
+  return typeof value === 'string' && timePattern.test(value);
+}
+
+export function minutesOf(value) {
+  const match = timePattern.exec(String(value));
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+// The key an app's rule is stored under: its desktop entry when it sends one, else its name.
+export function appKey(record) {
+  if (!record) return '';
+  const entry = String(record.desktopEntry || '').trim().toLowerCase();
+  const name = String(record.app || '').trim().toLowerCase();
+  return (entry || name).slice(0, maxKeyLength);
+}
+
+// A valid rules object: known values, bounded keys, "show" left out because it is the default.
+export function validRules(value) {
+  if (!isObject(value)) return false;
+  const entries = Object.entries(value);
+  return entries.length <= maxRules && entries.every(([key, rule]) =>
+    key !== '' && key.length <= maxKeyLength && (rule === 'quiet' || rule === 'off'));
+}
+
+export function ruleFor(rules, record) {
+  if (!isObject(rules)) return 'show';
+  const rule = rules[appKey(record)];
+  return rule === 'quiet' || rule === 'off' ? rule : 'show';
+}
+
+// The rules after one change; "show" removes the entry.
+export function withRule(rules, key, rule) {
+  const next = Object.assign({}, isObject(rules) ? rules : {});
+  if (!key) return next;
+  if (rule === 'quiet' || rule === 'off') next[key] = rule;
+  else delete next[key];
+  return next;
+}
+
+// Rows for the settings list: every app with a rule, then every app seen in the history, by name.
+export function knownApps(history, rules) {
+  const rows = new Map();
+  for (const record of Array.isArray(history) ? history : []) {
+    const key = appKey(record);
+    if (!key || rows.has(key)) continue;
+    rows.set(key, { key, name: String(record.app || key), icon: String(record.icon || ''), rule: ruleFor(rules, record) });
+  }
+  if (isObject(rules)) {
+    for (const [key, rule] of Object.entries(rules)) {
+      if (!rows.has(key) && (rule === 'quiet' || rule === 'off'))
+        rows.set(key, { key, name: key, icon: '', rule });
+    }
+  }
+  return Array.from(rows.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    || a.key.localeCompare(b.key));
+}
+
+export function focusSettings(preferences) {
+  const value = isObject(preferences) ? preferences : {};
+  const flag = (key) => typeof value[key] === 'boolean' ? value[key] : focusDefaults[key];
+  return {
+    fullscreen: flag('focusFullscreen'),
+    screenShare: flag('focusScreenShare'),
+    schedule: flag('focusSchedule'),
+    from: isTime(value.focusFrom) ? value.focusFrom : focusDefaults.focusFrom,
+    to: isTime(value.focusTo) ? value.focusTo : focusDefaults.focusTo,
+  };
+}
+
+// Whether a local time (minutes since midnight) falls in [from, to). Equal ends mean the whole day.
+export function inWindow(minutes, from, to) {
+  const start = minutesOf(from), end = minutesOf(to);
+  if (start === null || end === null) return false;
+  if (start === end) return true;
+  return start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
+}
+
+// Milliseconds from `date` to the next edge of the scheduled window, so a timer can wake up then.
+export function nextScheduleChange(date, from, to) {
+  const start = minutesOf(from), end = minutesOf(to);
+  if (start === null || end === null || start === end) return null;
+  const now = date.getHours() * 60 + date.getMinutes();
+  const ahead = edge => ((edge - now + 1440) % 1440 || 1440);
+  const minutes = Math.min(ahead(start), ahead(end));
+  return minutes * 60000 - date.getSeconds() * 1000 - date.getMilliseconds();
+}
+
+// The automatic state now. `snoozed` is the reason the user switched off for this time; it holds
+// until that reason ends, so the next fullscreen game or the next evening starts it again.
+export function focusState({ settings, minutes = 0, fullscreen = false, screenShare = false, snoozed = '' } = {}) {
+  const options = settings || focusSettings({});
+  const reasons = [];
+  if (options.screenShare && screenShare) reasons.push('screen-share');
+  if (options.fullscreen && fullscreen) reasons.push('fullscreen');
+  if (options.schedule && inWindow(minutes, options.from, options.to)) reasons.push('schedule');
+  const reason = reasons.find(item => item !== snoozed) || '';
+  return { active: reason !== '', reason, reasons };
+}
+
+// The snooze that is still meaningful: it drops once its reason has ended.
+export function keepSnooze(snoozed, reasons) {
+  return snoozed && Array.isArray(reasons) && reasons.includes(snoozed) ? snoozed : '';
+}

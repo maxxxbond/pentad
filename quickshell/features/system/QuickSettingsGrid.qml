@@ -87,7 +87,7 @@ Item {
             { key: "inhibit", title: t("Keep awake"), subtitle: "", icon: "controls/coffee-symbolic.svg", available: !!services.desktop && !services.desktop.preview && !services.desktop.safeMode, active: !!(desktopState.value && desktopState.value.inhibited), pending: !!(services.desktop && services.desktop.inhibitRequest) },
             { key: "overnight", title: t("Overnight mode"), subtitle: !overnightOn ? "" : overnightEnd ? t("Until {time}", { time: overnightEnd }) : t("Until turned off"), icon: "controls/bedtime-symbolic.svg", available: !!overnight && overnight.available === true, active: overnightOn, pending: !!overnight && overnight.pending === true },
             { key: "night", title: t("Night light"), subtitle: ready.nightAvailable ? "" : t("Unavailable"), icon: "controls/dark-mode-symbolic.svg", available: ready.nightAvailable === true, active: ready.night === true, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "night", error: ready.errorSetting === "night" ? ready.error : "" },
-            { key: "dnd", title: t("Do not disturb"), subtitle: notifyState.status === "available" ? "" : notifyState.status === "another-server" ? t("Other service") : t("No service"), reason: notifyState.status === "another-server" ? t("Another service manages notifications") : t("Notification service unavailable"), icon: "controls/notifications-off-symbolic.svg", available: notifyState.status === "available", active: notifyState.status === "available" && notifyState.dnd === true, pending: false },
+            { key: "dnd", title: t("Do not disturb"), subtitle: notifyState.status === "available" ? (notifyState.dnd !== true && notifyState.focus === true ? focusReasonLabel(notifyState.focusReason) : "") : notifyState.status === "another-server" ? t("Other service") : t("No service"), reason: notifyState.status === "another-server" ? t("Another service manages notifications") : t("Notification service unavailable"), icon: "controls/notifications-off-symbolic.svg", available: notifyState.status === "available", active: notifyState.status === "available" && (notifyState.dnd === true || notifyState.focus === true), pending: false },
             { key: "energy", title: t("Energy"), subtitle: actual ? profileLabel(actual) : t("No service"), icon: actual === "power-saver" || actual === "powersave" ? "controls/eco-symbolic.svg" : "controls/speed-symbolic.svg", available: profiles.length > 0, active: false, pending: profileState.kind === "ready" && profileState.value.pending, section: "energy" },
             { key: "appearance", title: t("Dark theme"), subtitle: themeDocument.appearance === "light" ? t("Off") : t("On"), icon: "controls/contrast-symbolic.svg", available: !services.preview, active: themeDocument.appearance !== "light", pending: !!themeRequest },
             { key: "screenshot", title: t("Screenshot"), subtitle: "", icon: "controls/screenshot-region-symbolic.svg", available: !!screenshot && !screenshot.active && !screenshot.busy, active: false, pending: false },
@@ -95,6 +95,14 @@ Item {
             { key: "audio-output", title: t("Volume"), subtitle: "", icon: "volume-up-symbolic.svg", available: true, active: false, pending: false },
             { key: "audio-input", title: t("Microphone"), subtitle: "", icon: "media/mic-symbolic.svg", available: true, active: false, pending: false },
         ];
+    }
+
+    // Why automatic Do not disturb is on (logic/notification-focus.mjs).
+    function focusReasonLabel(reason) {
+        if (reason === "fullscreen") return services.text("While fullscreen");
+        if (reason === "screen-share") return services.text("While sharing the screen");
+        if (reason === "schedule") return services.text("Scheduled");
+        return services.text("Automatic");
     }
 
     function openTailscale() {
@@ -115,7 +123,7 @@ Item {
         else if (action.kind === "vpn") quickSettings.toggleVpn(action.uuid);
         else if (action.kind === "inhibit") services.desktop.command("inhibit");
         else if (action.kind === "overnight") services.overnight.toggle();
-        else if (action.kind === "dnd") services.notifications.setDnd(action.enabled);
+        else if (action.kind === "dnd") services.notifications.toggleDnd(action.enabled);
         else if (action.kind === "appearance" && !themeRequest)
             themeRequest = services.config.save("theme", Object.assign({}, services.config.documents.theme,
                 { appearance: action.appearance })) || "";

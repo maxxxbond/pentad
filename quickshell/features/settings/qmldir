@@ -43,3 +43,4 @@ SettingsModelRoles 1.0 SettingsModelRoles.qml
 SettingsInstalledModels 1.0 SettingsInstalledModels.qml
 SettingsModelGrants 1.0 SettingsModelGrants.qml
 SettingsModelWorker 1.0 SettingsModelWorker.qml
+SettingsNotificationApps 1.0 SettingsNotificationApps.qml
