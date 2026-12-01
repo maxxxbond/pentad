@@ -64,6 +64,16 @@ Options live in `layout.json` under `barTools.overnight`:
 
 OpenRGB, openrazer (`python3` with `openrazer.client`) and the commands are all optional. Without OpenRGB or openrazer the summary lists them as skipped.
 
+## Administrator password prompts
+
+When an app or a Pentad setting asks polkit for an administrator action (a time zone change, a mount, a system service, a network secret), polkit sends the question to the authentication agent of the session. Pentad is that agent: `shell/PolkitAgentHost.qml` loads `shell/PolkitAgentSurface.qml`, which registers Quickshell's `PolkitAgent` and shows a modal card on the focused output with what the app asks for, an account chooser when several accounts may confirm, and the field for the answer PAM wants. Enter confirms, Escape and Cancel decline, a wrong password shakes the card and polkit starts a new attempt by itself. The typed text is cleared as soon as it is sent. The card is `features/polkit/PolkitDialog.qml`; the rules that turn a request into what it shows are in `logic/polkit-agent.mjs`, tested by `tests/quickshell/polkit-agent.test.mjs`.
+
+- **One agent per session.** Polkit accepts the first agent that registers. If another agent (hyprpolkitagent, polkit-gnome) already serves the session, Pentad's stays idle and changes nothing.
+- **Optional support.** Quickshell builds polkit support only with `-DSERVICE_POLKIT=ON` (the default). The agent is loaded by URL, so without it only this feature is off: the log says so and another agent has to answer.
+- **Off switch.** Settings → Session → Administrator rights (`interface.polkitAgent`, on by default). Turning it off unregisters the agent at once; turning it on registers it again if no other agent took the session meanwhile. A preview never registers.
+- **Doctor.** While the agent is registered, the shell writes `registered <pid>` to `$XDG_RUNTIME_DIR/pentad-polkit.state` and clears it when it stops. `pentad doctor` counts Pentad as the session's agent only while that process is alive.
+- **Not on the lock screen.** The lock screen is a separate process with its own PAM conversation; a polkit request that arrives while the session is locked waits under it.
+
 ## Diagnostics
 
 - `pentad doctor` names a missing `hypridle` or `hyprlock`, a missing `/etc/pam.d/login`, and a `hypridle.conf` without `lock_cmd`.

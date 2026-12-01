@@ -962,6 +962,23 @@ def polkit_agent(env, system_root: Path) -> bool | None:
             return True
     return False
 
+# Pentad's own agent runs inside the shell's process, so it cannot be told by name: the shell
+# writes "registered <pid>" to this file while polkit accepts it (logic/polkit-agent.mjs).
+PENTAD_POLKIT_STATE = "pentad-polkit.state"
+
+def pentad_polkit_agent(env, system_root: Path) -> bool:
+    """Whether Pentad's own polkit agent serves the session: its state file names a live process."""
+    runtime = env.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        return False
+    try:
+        words = (Path(runtime) / PENTAD_POLKIT_STATE).read_text(encoding="utf-8").split()
+    except (OSError, UnicodeDecodeError):
+        return False
+    if len(words) != 2 or words[0] != "registered" or not words[1].isdigit():
+        return False
+    return (system_root / "proc" / words[1]).is_dir()
+
 def is_arch(system_root: Path) -> bool:
     try:
         text = (system_root / "etc/os-release").read_text(encoding="utf-8")
@@ -1039,10 +1056,13 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
     geist = has(font("Geist"), env, families)
     report.row("ok" if geist else "unknown" if geist is None else "missing", text("Geist font"),
                "" if geist else text("without it the bar uses the default font; {geist_url}", geist_url=GEIST_URL))
-    agent = polkit_agent(env, system_root)
+    own_agent = pentad_polkit_agent(env, system_root)
+    agent = True if own_agent else polkit_agent(env, system_root)
     report.row("ok" if agent else "unknown" if agent is None else "missing",
                text("Polkit agent"),
-               "" if agent is not False else text("without one, administrator password prompts (network, date and time) never appear; install hyprpolkitagent and run systemctl --user enable --now hyprpolkitagent"))
+               text("Pentad") if own_agent
+               else "" if agent is not False
+               else text("without one, administrator password prompts (network, date and time) never appear; start Pentad with a Quickshell built with polkit support, or install hyprpolkitagent and run systemctl --user enable --now hyprpolkitagent"))
     if agent is False:
         optional_packages.append("hyprpolkitagent")
 
