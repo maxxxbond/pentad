@@ -230,12 +230,15 @@ ShellRoot {
     property int step: 0
     property real stepStarted: Date.now()
     property var plan: [
-        { name: "folder-scanned", until: function() { return wallpaper.images.length === 3; }, then: function() {
+        { name: "folder-scanned", until: function() { return wallpaper.folderImages.length === 3 && wallpaper.builtinImages.length > 0; }, then: function() {
             root.check("folder-sorted", wallpaper.images.map(function(path) { return path.split("/").pop(); }).join(",") === "blue.png,gray.png,orange.png",
                 JSON.stringify(wallpaper.images));
-            root.check("no-wallpaper-hides-window", background.visible === false && background.source === "");
+            // Nothing chosen yet: the shipped wallpaper for the theme is drawn, and accents come from it.
+            root.check("clean-install-draws-shipped-wallpaper", background.visible === true
+                && String(background.source).indexOf("/assets/wallpapers/emerald.jpg") >= 0, String(background.source));
+            root.check("accent-source-is-shipped-wallpaper", wallpaper.sharedPath === wallpaper.builtinPath
+                && wallpaper.builtinPath.endsWith("/emerald.jpg"), wallpaper.sharedPath);
             root.check("gallery-lists-folder", root.gallery && root.gallery.count === 3, root.gallery ? String(root.gallery.count) : "no gallery");
-            root.check("swatches-ask-for-wallpaper", swatchField.controlItem && swatchField.controlItem.candidates.length === 0);
             root.firstOrangeCard = root.cardFor(root.folder + "/orange.png");
             root.click(root.cardFor(root.folder + "/blue.png"));
         } },
