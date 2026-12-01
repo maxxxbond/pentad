@@ -1565,7 +1565,7 @@
     "With status": "Зі станом",
     "Within {value} s Pentad took over only: {held}. Check `pentad doctor` and `pentad logs`.": "Pentad за {value} с зайняв лише: {held}. Перевірте `pentad doctor` і `pentad logs`.",
     "without it the bar uses the default font; {geist_url}": "без нього панель бере типовий шрифт; {geist_url}",
-    "without one, administrator password prompts (network, date and time) never appear; install hyprpolkitagent and run systemctl --user enable --now hyprpolkitagent": "без нього не з'являється запит пароля адміністратора, наприклад для мережі чи часу; встановіть hyprpolkitagent і запустіть systemctl --user enable --now hyprpolkitagent",
+    "without one, administrator password prompts (network, date and time) never appear; start Pentad with a Quickshell built with polkit support, or install hyprpolkitagent and run systemctl --user enable --now hyprpolkitagent": "без нього не з'являється запит пароля адміністратора, наприклад для мережі чи часу; запустіть Pentad із Quickshell, зібраним з підтримкою polkit, або встановіть hyprpolkitagent і запустіть systemctl --user enable --now hyprpolkitagent",
     "Worker status": "Стан обробника",
     "Working changes · after git": "Робочі зміни · після git",
     "Working tree and staging status": "Стан робочих файлів та індексу",
@@ -1732,7 +1732,16 @@
       "other": "Знайдено {count} інструмента"
     },
     "tool view|All tools": "Усі",
-    "button|Translate": "Перекласти"
+    "button|Translate": "Перекласти",
+    "Authentication required": "Потрібне підтвердження",
+    "Authenticate": "Підтвердити",
+    "Account": "Обліковий запис",
+    "Group {name}": "Група {name}",
+    "That password did not work. Try again.": "Пароль не підійшов. Спробуйте ще раз.",
+    "An application wants to make a change that needs administrator rights.": "Програма хоче внести зміну, для якої потрібні права адміністратора.",
+    "Administrator rights": "Права адміністратора",
+    "Ask for the password in Pentad": "Запитувати пароль у Pentad",
+    "When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.": "Коли програмі чи налаштуванню потрібні права адміністратора, Pentad запитує ваш пароль. Вимкніть, щоб користуватися іншим агентом polkit: сеанс обслуговує лише один."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

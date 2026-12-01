@@ -27,7 +27,7 @@ You pick the pieces; Pentad keeps them consistent and pleasant to use.
 
 <p align="center">A notification that pulls you out of work, an app you open for a five-second job, a setting that needs a forum thread: each takes a few minutes, many times a day. Pentad is built to hand those minutes back.</p>
 
-Pentad replaces the pieces a bare Hyprland session is missing with one consistent shell: the bar, launcher, control center, notifications, wallpaper, on-screen displays and a screenshot editor. It never changes your Hyprland configuration unless you run `pentad setup` and confirm the changes it shows, and every program it calls is optional, so a missing one only turns off the feature that uses it. Pentad is young (version 0.1); expect changes, especially in the widget API.
+Pentad replaces the pieces a bare Hyprland session is missing with one consistent shell: the bar, launcher, control center, notifications, wallpaper, on-screen displays, the administrator password dialog and a screenshot editor. It never changes your Hyprland configuration unless you run `pentad setup` and confirm the changes it shows, and every program it calls is optional, so a missing one only turns off the feature that uses it. Pentad is young (version 0.1); expect changes, especially in the widget API.
 
 ## Five principles
 
@@ -91,6 +91,7 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Spotlight.** Tap Super for apps, a calculator, offline emoji search in 28 languages, clipboard history and web search.
 - **Overview and window switcher.** Super+Tab shows every workspace, and you can drag windows between them. Alt+Tab switches between all windows, Alt+` between the windows of one app.
 - **Keybind cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
+- **Administrator prompts.** Pentad's own polkit agent asks for your password when an app or a setting needs administrator rights, in the same card style as the rest of the shell.
 - **Notifications.** Pentad's own notification server: popups with actions and inline reply, history grouped by app, do not disturb.
 - **Screenshots and screen tools.** Capture a region, window or monitor, then annotate with arrows, shapes, text, highlight and redaction, crop, and copy or save. The bar adds text recognition, a color picker, search by image, translation and area recording.
 - **Stash.** A place to park files, links, images, notes and clipboard content: drag them onto the bar or paste them, find them by day or type, and drag them out where you need them. Open it with a shortcut as an overlay or as a normal window.

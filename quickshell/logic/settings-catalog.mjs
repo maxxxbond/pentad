@@ -373,7 +373,7 @@ export const pages = [
   },
   {
     id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
-    keywords: ['session', 'lock', 'media', 'weather', 'player'],
+    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator'],
     sections: [
       { id: 'lock', label: 'Lock screen', items: [
         toggle('showMediaOnLock', 'session', 'showMediaOnLock', 'Media on lock screen', false),
@@ -381,6 +381,11 @@ export const pages = [
         { key: 'preferredPlayerId', kind: 'text', control: 'text', document: 'session', path: 'preferredPlayerId', default: '',
           label: 'Preferred player',
           help: 'MPRIS player id; empty means any.' },
+      ] },
+      { id: 'admin', label: 'Administrator rights', items: [
+        toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
+          keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
+          help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
       ] },
     ],
   },

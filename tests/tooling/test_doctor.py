@@ -137,6 +137,26 @@ class DoctorTests(unittest.TestCase):
         output, _ = self.run_doctor()
         self.assertIn("unknown  Polkit agent", output)
 
+    def test_pentads_own_polkit_agent_counts_while_its_process_lives(self):
+        shutil.rmtree(self.system / "proc/1500")
+        runtime = self.temp / "xdg-runtime"
+        runtime.mkdir()
+        self.env["XDG_RUNTIME_DIR"] = str(runtime)
+        state = runtime / "pentad-polkit.state"
+        state.write_text("registered 4242\n", encoding="utf-8")
+        self.proc(4242, "qs", ["qs", "-p", "shell.qml"])
+        output, _ = self.run_doctor()
+        self.assertIn("ok       Polkit agent: Pentad", output)
+
+        # A file left by a shell that has since stopped says nothing.
+        shutil.rmtree(self.system / "proc/4242")
+        output, _ = self.run_doctor()
+        self.assertIn("missing  Polkit agent", output)
+
+        state.write_text("", encoding="utf-8")
+        output, _ = self.run_doctor()
+        self.assertIn("missing  Polkit agent", output)
+
     def test_lock_notes_name_a_missing_pam_service_and_lock_cmd(self):
         (self.system / "etc/pam.d/login").unlink()
         hypr = self.hypr_config()
