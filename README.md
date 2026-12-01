@@ -111,17 +111,39 @@ Most of a working day is moving something from where it is to where it needs to 
 
 ## Install
 
-Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it.
+Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
 
-Choose one way:
+### Quick start on a fresh Arch Linux
 
-- **Arch Linux**, from a clone of this repository: `cd packaging/arch && makepkg -si`. It pulls in the required packages and lists the optional ones.
+From a TTY on a system with nothing but `base` installed:
+
+```sh
+sudo pacman -S --needed hyprland kitty git base-devel
+git clone https://github.com/maxxxbond/pentad.git
+cd pentad/packaging/arch && makepkg -si
+start-hyprland
+```
+
+`makepkg -si` asks for your password up to three times: for the packages Pentad runs on, for Node.js (needed only to build), and to install the package. kitty is the terminal Hyprland's first config opens with Super+Q; any other terminal works if you change that binding.
+
+The first start writes Hyprland's own config to `~/.config/hypr/hyprland.lua` and shows a yellow warning about it. Open a terminal with Super+Q and run:
+
+```sh
+pentad setup
+pentad doctor --install
+```
+
+`pentad setup` shows the edits it is about to make and applies them after your yes: Pentad starts with Hyprland, its key bindings are loaded, and the warning goes because the config is now yours. Answer yes to "Switch to Pentad now" and the bar appears at once. `pentad doctor --install` lists what the optional features need and installs it with one `pacman` command after your yes.
+
+### Other ways
+
+- **Arch Linux** with your own Hyprland config: the same `makepkg -si`, then `pentad setup` inside Hyprland (see [First steps](#first-steps)).
 - **Release tarball**, with no build tools: unpack `pentad-<version>.tar.gz`, enter the directory and run `packaging/install.sh`.
 - **From source** on any distribution: run `packaging/install.sh` in a clone. It needs Node.js while installing, but not pnpm.
 
 `packaging/install.sh` installs into `~/.local` without sudo; with `sudo` it installs into `/usr/local`, and `--prefix DIR` picks another place. If `~/.local/bin` is not in your `PATH`, the installer tells you how to add it. On Arch, if something Pentad cannot start without is missing, such as Quickshell, the installer offers to install it with `pacman` and waits for your yes; elsewhere it names what to install.
 
-Then check what Pentad finds on your system:
+Check what Pentad finds on your system at any time:
 
 ```console
 $ pentad doctor
@@ -138,7 +160,7 @@ Features
   …
 ```
 
-On Arch it ends with the `pacman` command that installs whatever is missing.
+On Arch it ends with the `pacman` command that installs whatever is missing; `pentad doctor --install` runs it for you after asking. Elsewhere it names the programs to install with your distribution's package manager.
 
 To update, run `pentad stop`, install the new version the same way, then `pentad start`. To remove Pentad, run `packaging/install.sh --uninstall` (with the same prefix) or `sudo pacman -R pentad-git`. Your settings stay in `~/.config/pentad`.
 
@@ -146,14 +168,16 @@ Packagers: see [packaging](packaging/README.md) for the install layout and the f
 
 ## First steps
 
-1. Start Pentad with Hyprland. In `hyprland.lua`:
+1. **Switch the session to Pentad.** Inside Hyprland, run `pentad setup`. It writes Pentad's own `~/.config/hypr/pentad.lua` (or `pentad.conf`) and adds one line to your config that loads it, so your own file stays yours. If another shell, notification daemon or wallpaper program runs (Waybar, AGS, illogical-impulse, Noctalia, mako, dunst, hyprpaper, swaybg and the like), setup takes it out of autostart. It shows the exact edits first, rolls them back on its own if Hyprland reports new errors, and `pentad setup --undo` restores everything. Details: [switching to Pentad](docs/development/setup.md).
+
+   To do it by hand instead, add to `hyprland.lua`:
 
    ```lua
    hl.on("hyprland.start", function () hl.exec_cmd("pentad start") end)
    ```
 
-   or in `hyprland.conf`: `exec-once = pentad start`. Pentad shows notifications and draws the wallpaper itself, so other notification and wallpaper daemons (mako, dunst, hyprpaper, swaybg) and any other shell (Waybar, AGS, illogical-impulse, Noctalia and the like) have to leave autostart. `pentad doctor` names what is in the way and where it is started. `pentad setup` makes the switch for you: it shows the exact edits, applies them only after you confirm, rolls them back on its own if Hyprland reports new errors, and `pentad setup --undo` restores everything. Details: [switching to Pentad](docs/development/setup.md).
-2. Copy the key bindings you want from `share/pentad/quickshell/defaults/hyprland-quickshell.lua` in the install prefix:
+   or to `hyprland.conf`: `exec-once = pentad start`.
+2. **Key bindings.** On the config Hyprland generated, and when it replaces a shell that had its own, `pentad setup` loads Pentad's bindings. With a config of your own it leaves your keys alone and prints the line to add, `dofile("/usr/share/pentad/quickshell/defaults/hyprland-quickshell.lua")` (the path follows your install prefix), at the end of your bindings. The file unbinds the keys it takes first:
 
    | Keys | Action |
    | --- | --- |
@@ -161,9 +185,11 @@ Packagers: see [packaging](packaging/README.md) for the install layout and the f
    | Super+Tab | Overview |
    | Alt+Tab, Alt+Shift+Tab | Next or previous window |
    | Alt+`, Alt+Shift+` | Next or previous window of the same app |
+   | Super+V | Clipboard history |
+   | Super+. | Emoji |
    | Super+/ | Keybind cheatsheet |
 
-3. Open Settings from the gear in the control center to choose the wallpaper, appearance, language, bar layout, control center tiles and widgets.
+3. **Settings.** Click the clock to open the control center, then the gear for Settings: wallpaper, appearance, language, bar layout, control center tiles and widgets. Until you choose a wallpaper, Pentad draws one of its own (Emerald, or Mist in the light theme); put your pictures in `~/Pictures/Wallpapers`, or pick another folder in Settings → Wallpaper.
 
 Settings are saved as JSON in `~/.config/pentad`, and history such as notifications and Spotlight pins in `~/.local/state/pentad`.
 
@@ -193,6 +219,9 @@ The [widget API guide](packages/widget-api/v1/README.md) covers the manifest, sl
 ## Troubleshooting
 
 - Run `pentad doctor` first.
+- Super or Super+Space does nothing: Pentad's key bindings are not loaded. Run `pentad setup`, or add the `dofile(…)` line from [First steps](#first-steps).
+- Hyprland keeps showing "You're using an autogenerated config": the `autogenerated = true` line is still active. `pentad setup` comments it out; you can also delete it.
+- In a virtual machine, the brightness, Wi-Fi, Bluetooth and sound tiles say "unavailable": there is no such device to control.
 - `pentad status` and `pentad logs` show whether Pentad runs and what it reports.
 - No notifications appear: another notification daemon owns the bus name. Remove it from autostart and restart your session.
 - The wallpaper stays hidden: another wallpaper program draws over it.
