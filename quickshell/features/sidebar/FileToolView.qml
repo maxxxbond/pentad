@@ -54,7 +54,9 @@ Item {
         if (preset) {
             if (actions.some(item => item.id === preset.actionId)) selectAction(preset.actionId);
             for (const key of Object.keys(preset.options || {})) setOption(key, preset.options[key]);
-            Qt.callLater(function() { if (runButton.enabled) runButton.forceActiveFocus(Qt.OtherFocusReason); });
+            // Dropped on a one-step target whose action needs nothing more: it starts at once.
+            if (preset.run) Qt.callLater(function() { if (root.check.ok && !root.running) root.start(); });
+            else Qt.callLater(function() { if (runButton.enabled) runButton.forceActiveFocus(Qt.OtherFocusReason); });
         }
         return true;
     }
