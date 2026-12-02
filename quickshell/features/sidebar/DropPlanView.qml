@@ -26,7 +26,7 @@ Item {
     Behavior on opacity { PentadEffectsAnimation {} }
 
     function label(value) { return value ? root.sidebar.tr(value.source, value.args) : ''; }
-    function same(a, b) { return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+    function same(a, b) { return !!a && !!b && root.sidebar.aimKey(a) === root.sidebar.aimKey(b); }
 
     // Rises into place as the plan appears, one block after another.
     component Arrival: Translate {
@@ -248,9 +248,11 @@ Item {
                             Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                             Behavior on opacity { PentadEffectsAnimation {} }
                             Behavior on scale { PentadSpatialAnimation { speed: 'fast' } }
+                            // The rim marks only the target under the held item; at rest the cards stay calm.
                             DropOutline {
                                 anchors { fill: parent; margins: Metrics.space1 }
                                 extent: Metrics.radiusCard - Metrics.space1
+                                visible: best.hot
                                 active: best.hot
                                 strokeWidth: 1.5; dashLength: 6; gapLength: 5
                             }
@@ -409,27 +411,28 @@ Item {
                 }
             }
         }
-        Repeater {
-            model: [-1, 1]
-            delegate: DropArea {
-                id: edge
-                required property int modelData
-                readonly property real last: Math.max(0, body.contentHeight - body.height)
-                parent: body
-                anchors { left: parent.left; right: parent.right }
-                y: modelData < 0 ? 0 : body.height - height
-                height: 24
-                enabled: root.active && (modelData < 0 ? body.contentY > 0 : body.contentY < last)
-                onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag, edge))); }
-                onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, edge); }
-                onExited: root.sidebar.leaveDrag()
-                onDropped: function(drop) { root.sidebar.dropOnTile(drop, null, edge); }
-                Timer {
-                    interval: 16
-                    repeat: true
-                    running: edge.containsDrag
-                    onTriggered: body.contentY = Math.max(0, Math.min(edge.last, body.contentY + edge.modelData * 6))
-                }
+    }
+
+
+    Repeater {
+        model: [-1, 1]
+        delegate: DropArea {
+            id: edge
+            required property int modelData
+            readonly property real last: Math.max(0, body.contentHeight - body.height)
+            anchors { left: body.left; right: body.right }
+            y: modelData < 0 ? body.y : body.y + body.height - height
+            height: 24
+            enabled: root.active && (modelData < 0 ? body.contentY > 0 : body.contentY < last)
+            onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag, edge))); }
+            onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, edge); }
+            onExited: root.sidebar.leaveDrag()
+            onDropped: function(drop) { root.sidebar.dropOnTile(drop, null, edge); }
+            Timer {
+                interval: 16
+                repeat: true
+                running: edge.containsDrag
+                onTriggered: body.contentY = Math.max(0, Math.min(edge.last, body.contentY + edge.modelData * 6))
             }
         }
     }
@@ -450,6 +453,7 @@ Item {
             DropOutline {
                 anchors { fill: parent; margins: Metrics.space1 }
                 extent: Metrics.radiusCard - Metrics.space1
+                visible: stashDrop.hot
                 active: stashDrop.hot
                 strokeWidth: 1.5; dashLength: 6; gapLength: 5
             }

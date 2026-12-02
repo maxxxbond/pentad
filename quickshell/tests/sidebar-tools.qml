@@ -321,26 +321,30 @@ ShellRoot {
                     && root.findNamed(sidebar, 'sidebar-choose-files').height === 56);
                 sidebar.fileReadRequestId = '';
                 break;
-            case 18:
-                root.findNamed(sidebar, 'sidebar-category-selector').choicePopover.grabFocus = false;
-                root.findNamed(sidebar, 'sidebar-category-selector').click();
+            case 18: {
+                // One row of filter chips: choosing a category filters, choosing it again clears it.
+                const chip = root.findNamed(sidebar, 'sidebar-chip-Data');
+                if (chip) chip.toggled();
+                root.checkCatalog('filter-chip-chooses-category', !!chip && state.catalogCategory === 'Data' && chip.checked);
                 break;
+            }
             case 19: {
-                const selector = root.findNamed(sidebar, 'sidebar-category-selector');
-                const popover = selector.choicePopover;
-                root.checkCatalog('selector-viewport-fits-visible-choices', popover.contentItem.height >= popover.contentItem.implicitHeight);
+                const chip = root.findNamed(sidebar, 'sidebar-chip-Data');
+                if (chip) chip.toggled();
+                root.checkCatalog('filter-chip-clears-category', !!chip && state.catalogCategory === '' && !chip.checked);
                 root.captureBusy = true;
-                popover.surface.grabToImage(function(result) {
-                    root.checkCatalog('catalog-selector-capture', result.saveToFile(Quickshell.env('PENTAD_ARTIFACT_PATH') + '.choices.png'));
+                sidebar.grabToImage(function(result) {
+                    root.checkCatalog('catalog-chips-capture', result.saveToFile(Quickshell.env('PENTAD_ARTIFACT_PATH') + '.chips.png'));
                     root.captureBusy = false;
                 });
                 break;
             }
             case 20: {
-                const popover = root.findNamed(sidebar, 'sidebar-category-selector').choicePopover;
-                const dataChoice = root.findNamed(popover.contentItem, 'sidebar-choice-Data');
-                if (dataChoice) dataChoice.click();
-                root.checkCatalog('attached-selector-chooses-and-closes', dataChoice && state.catalogCategory === 'Data' && !popover.opened);
+                // Without widgets the tools take the whole drawer and have no grip to close them.
+                const catalog = root.findNamed(sidebar, 'sidebar-catalog');
+                catalog.collapse();
+                root.checkCatalog('tools-fill-the-drawer-without-widgets', !sidebar.hasGlance && catalog.open
+                    && !root.findNamed(sidebar, 'sidebar-sheet-grip').visible);
                 break;
             }
             default:

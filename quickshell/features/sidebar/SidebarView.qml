@@ -163,8 +163,16 @@ Item {
         dragTarget = target;
         if (area) dragTargetPoint = area.mapToItem(root, area.width / 2, Math.min(area.height / 2, 40));
     }
+    // One string per target, independent of how its object travelled through properties.
+    function aimKey(target) {
+        if (!target) return '';
+        const tile = target.tile || {};
+        const options = tile.options || {};
+        return [target.kind, target.toolId || tile.toolId || '', tile.actionId || '',
+            Object.keys(options).sort().map(key => key + '=' + options[key]).join(',')].join('|');
+    }
     function aimAway(target) {
-        if (dragTarget && target && JSON.stringify(dragTarget) === JSON.stringify(target)) dragTarget = null;
+        if (dragTarget && target && aimKey(dragTarget) === aimKey(target)) dragTarget = null;
     }
     // A release on the Stash target keeps the offer there, as a drop on the Stash itself would.
     function dropOnStash(drop, area) {
