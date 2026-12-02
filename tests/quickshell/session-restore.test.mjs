@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mode, parsePlan, windowCount, shouldOffer, expectations, workspaceSelector, match, MATCH_WINDOW_MS }
+import { mode, parsePlan, windowCount, shouldOffer, expectations, workspaceSelector, windowSelector, match, MATCH_WINDOW_MS }
   from '../../quickshell/logic/session-restore.mjs';
 
 const reply = { ok: true, savedAt: '2026-12-01T20:00:00+00:00', apps: [
@@ -44,4 +44,11 @@ test('windows go to the saved workspaces in order, by class, until the deadline'
 test('workspace selector', () => {
   assert.equal(workspaceSelector('4'), '4');
   assert.equal(workspaceSelector('chat'), 'name:chat');
+});
+
+test('a window selector always carries the 0x Hyprland expects', () => {
+  assert.equal(windowSelector('55d0c1a2b3f0'), 'address:0x55d0c1a2b3f0');
+  assert.equal(windowSelector('0x55D0C1A2B3F0'), 'address:0x55d0c1a2b3f0');
+  assert.equal(windowSelector(''), '');
+  assert.equal(windowSelector('title:x'), '');
 });

@@ -12,8 +12,8 @@ import "../logic/session-restore.mjs" as Rules
 // tools/pentad_session.py a minute after the window list last changed, so the windows closing during a
 // logout never overwrite the saved session. At start-up on an empty desktop (a fresh login), "ask" posts
 // a notification with a Restore button and "auto" restores at once: each app's command starts again and
-// its new windows move to the saved workspaces as they appear. Pentad reloads with windows open do
-// nothing. Preview and safe mode never save or start anything.
+// its new windows move to the saved workspaces as they appear. That happens once per login: a Pentad
+// restart later in the session does nothing, with or without windows open. Preview and safe mode never save or start anything.
 QtObject {
     id: root
     property var config
@@ -72,8 +72,10 @@ QtObject {
     function checkStartup() {
         if (root.startupChecked || !root.active) return;
         root.startupChecked = true;
-        if (root.modeValue === "off" || windows().length > 0) return;
-        root.request({ operation: "load" }, function (reply) {
+        if (root.modeValue === "off") return;
+        // Asked on every start, also with windows open: the helper answers with the session only the
+        // first time in a login, so a later restart on an empty desktop does not offer it again.
+        root.request({ operation: "load", once: true }, function (reply) {
             const plan = Rules.parsePlan(reply);
             if (!Rules.shouldOffer(root.modeValue, windows().length, plan)) return;
             if (root.modeValue === "auto") root.restore(plan);
@@ -120,8 +122,9 @@ QtObject {
         root.known = seen;
         const result = Rules.match(root.expected, fresh, now);
         for (const move of result.moves) {
-            if (root.hyprland && typeof root.hyprland.dispatchMove === "function")
-                root.hyprland.dispatchMove("address:" + move.address, move.workspace);
+            const selector = Rules.windowSelector(move.address);
+            if (selector !== "" && root.hyprland && typeof root.hyprland.dispatchMove === "function")
+                root.hyprland.dispatchMove(selector, move.workspace);
         }
         root.expected = result.expected;
         if (root.expected.length === 0) {

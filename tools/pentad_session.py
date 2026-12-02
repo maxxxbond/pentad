@@ -2,7 +2,7 @@
 """Remember which apps were open on which workspace, for Pentad's session restore.
 
   save    {"operation": "save"}
-  load    {"operation": "load"}
+  load    {"operation": "load", "once": false}
   clear   {"operation": "clear"}
 
 One JSON request line on stdin, one JSON reply line on stdout (the operation may also be argv[1]).
@@ -16,6 +16,9 @@ is $XDG_STATE_HOME/pentad/session.json.
 `load` replies {"ok": true, "savedAt": ISO, "apps": [{"command": [argv], "class": str,
 "workspaces": [str, ...]}]}: one entry per process, with the workspace of each of its windows in order.
 Pentad starts each command and moves the new windows to those workspaces. Nothing is started here.
+With "once", only the first load of a login answers with the apps: a marker in $XDG_RUNTIME_DIR, named
+after the Hyprland instance, makes later ones reply {"apps": [], "offered": true}, so restarting the
+shell on an empty desktop does not offer or reopen the session again.
 """
 
 from __future__ import annotations
@@ -47,6 +50,29 @@ class SessionError(Exception):
 def state_file() -> Path:
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local/state")
     return Path(base) / "pentad/session.json"
+
+
+def offered_marker() -> Path | None:
+    """The file that says this login was already offered its session, or None without a runtime directory."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        return None
+    instance = re.sub(r"[^A-Za-z0-9_.-]", "_", os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""))[:128]
+    return Path(runtime) / f"pentad-session-{instance or 'login'}.offered"
+
+
+def first_load() -> bool:
+    """True once per login; creating the marker is what claims it."""
+    marker = offered_marker()
+    if marker is None:
+        return True
+    try:
+        os.close(os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    except FileExistsError:
+        return False
+    except OSError:
+        return True
+    return True
 
 
 def clients() -> list[dict]:
@@ -154,7 +180,9 @@ def save(path: Path) -> dict:
     return {"ok": True, "count": len(apps), "kept": not apps}
 
 
-def load(path: Path) -> dict:
+def load(path: Path, once: bool = False) -> dict:
+    if once and not first_load():
+        return {"ok": True, "savedAt": None, "apps": [], "offered": True}
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -183,7 +211,7 @@ def handle(request: dict) -> dict:
     if operation == "save":
         return save(path)
     if operation == "load":
-        return load(path)
+        return load(path, request.get("once") is True)
     if operation == "clear":
         return clear(path)
     raise SessionError("unknown-operation")

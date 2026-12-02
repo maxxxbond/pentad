@@ -13,5 +13,7 @@
   saved command starts once; for 45 s new windows are matched by class, in order, to the saved windows and moved to
   their workspaces with `services.hyprland.dispatchMove` (named workspaces as `name:<name>`). Apps that restore their
   own windows (browsers) keep doing so; their windows still land on the saved workspaces.
+  The helper answers the start-up `load` with the session only once per login (a marker in `$XDG_RUNTIME_DIR` named
+  after the Hyprland instance), so restarting Pentad later on an empty desktop neither asks again nor reopens anything.
 - What it cannot do: reopen documents or tabs an app does not restore itself, or tell apart windows of one app that
   appear in a different order than they were saved.
