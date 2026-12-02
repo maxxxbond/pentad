@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circle, glyphPath, morph, morphPath, morphSprings, roundedPolygon, roundedRect, flowStretch } from "../../quickshell/logic/shape-morph.mjs";
-import { dot, gemFacet, gemFacets, pause, play } from "../../quickshell/logic/shapes.mjs";
+import { characterShape, characterShapes, dot, pause, play } from "../../quickshell/logic/shapes.mjs";
 
 // The outlines of a path as lists of cubics [x0, y0, x1, y1, x2, y2, x3, y3].
 function outlines(path) {
@@ -83,7 +83,7 @@ test("a morph starts as the first glyph and ends as the second", function () {
 });
 
 test("every frame of a morph is one closed outline, also past the ends", function () {
-    const pair = morph(dot, gemFacet(0));
+    const pair = morph(dot, characterShape(2));
     for (const mix of [-0.1, 0, 0.25, 0.5, 0.75, 1, 1.1]) {
         const [outline] = outlines(morphPath(pair, mix, 100));
         assert.ok(closed(outline), "open at " + mix);
@@ -143,21 +143,30 @@ test("play and pause morph half by half and stay mirrored top to bottom", functi
     assert.ok(Math.abs(Math.max(...bars.map(function (p) { return p[0]; })) - 732) < 0.5);
 });
 
-test("the five facets are one piece turned five ways, each inside its box", function () {
-    assert.equal(gemFacets.length, 5);
-    const areas = gemFacets.map(function (glyph) { return area(sample(glyph[0].cubics)); });
-    for (const value of areas) assert.ok(Math.abs(value - areas[0]) < 1e-6);
-    for (const glyph of gemFacets) {
+test("the character shapes are distinct, fit their box and weigh about the same", function () {
+    assert.equal(characterShapes.length, 6);
+    const areas = characterShapes.map(function (glyph) { return area(sample(glyph[0].cubics)); });
+    for (const value of areas) assert.ok(value > 0.5 && value < 0.8, String(value));
+    for (const glyph of characterShapes) {
+        assert.equal(glyph.length, 1);
         for (const p of sample(glyph[0].cubics)) assert.ok(p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1, String(p));
     }
-    assert.equal(new Set(gemFacets.map(function (glyph) { return glyphPath(glyph, 100); })).size, 5);
+    assert.equal(new Set(characterShapes.map(function (glyph) { return glyphPath(glyph, 100); })).size, 6);
 });
 
-test("the facet depends on the position only and repeats every five", function () {
-    assert.equal(gemFacet(0), gemFacets[0]);
-    assert.equal(gemFacet(7), gemFacets[2]);
-    assert.equal(gemFacet(-1), gemFacets[4]);
-    assert.equal(gemFacet("x"), gemFacets[0]);
+test("every character shape grows out of the dot as one closed outline", function () {
+    for (const glyph of characterShapes) {
+        const [outline] = outlines(morphPath(morph(dot, glyph), 0.5, 100));
+        assert.ok(closed(outline));
+        assert.ok(area(sample(outline)) > 0);
+    }
+});
+
+test("the shape depends on the position only and repeats after the last", function () {
+    assert.equal(characterShape(0), characterShapes[0]);
+    assert.equal(characterShape(7), characterShapes[1]);
+    assert.equal(characterShape(-1), characterShapes[5]);
+    assert.equal(characterShape("x"), characterShapes[0]);
 });
 
 test("the springs follow Material's expressive spatial tokens and the leading edge is the quicker one", function () {

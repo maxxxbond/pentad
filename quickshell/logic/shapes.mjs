@@ -28,42 +28,32 @@ export const pause = Object.freeze([
 // A dot: the shape something has before it becomes anything else.
 export const dot = Object.freeze([circle(0.5, 0.5, 0.3)]);
 
-// One outer facet of the Pentad stone (the top one of the logo's five, on a pentagon of
-// circumradius 1 centred on 0,0), with its corner radii. The logo's facets are this piece
-// turned in steps of 72°.
-const facet = Object.freeze({
-    points: Object.freeze([[-0.4439, -0.6775], [0, -1], [0.4439, -0.6775], [-0.372, -0.2513]]),
-    radii: Object.freeze([0.07, 0.22, 0.07, 0.07]),
-});
-
-function facetGlyph(step) {
-    const count = facet.points.length;
-    let cx = 0;
-    let cy = 0;
-    for (const p of facet.points) {
-        cx += p[0] / count;
-        cy += p[1] / count;
+// A regular polygon with rounded corners: `count` corners at `reach` from the centre, the first
+// one `turn` degrees clockwise from straight up.
+function regular(count, reach, radius, turn = 0, cy = 0.5) {
+    const points = [];
+    for (let k = 0; k < count; k++) {
+        const angle = (turn + 360 * k / count) * Math.PI / 180;
+        points.push([0.5 + reach * Math.sin(angle), cy - reach * Math.cos(angle)]);
     }
-    let reach = 0;
-    for (const p of facet.points) reach = Math.max(reach, Math.hypot(p[0] - cx, p[1] - cy));
-    // The facet's own centre goes to the middle of the box and its farthest corner to the edge.
-    const scale = 0.5 / reach;
-    const angle = step * 72 * Math.PI / 180;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const points = facet.points.map(function (p) {
-        const x = (p[0] - cx) * scale;
-        const y = (p[1] - cy) * scale;
-        return [0.5 + x * cos - y * sin, 0.5 + x * sin + y * cos];
-    });
-    return Object.freeze([roundedPolygon(points, facet.radii.map(function (r) { return r * scale; }))]);
+    return Object.freeze([roundedPolygon(points, radius)]);
 }
 
-// The five facets in the order they go round the stone, each centred in its own box: five of
-// them in a row are the five pieces of the logo.
-export const gemFacets = Object.freeze([0, 1, 2, 3, 4].map(facetGlyph));
+// The shapes a typed character settles into: clean, symmetric and of about the same weight, so
+// a row of them reads as one line. The pentagon and the triangle sit a little low, where their
+// weight is, so they look centred.
+export const characterShapes = Object.freeze([
+    Object.freeze([circle(0.5, 0.5, 0.48)]),
+    Object.freeze([roundedRect(0.06, 0.06, 0.88, 0.88, 0.26)]),
+    regular(5, 0.54, 0.14, 0, 0.53),
+    regular(4, 0.56, 0.14),
+    regular(6, 0.52, 0.12, 30),
+    regular(3, 0.66, 0.16, 0, 0.6),
+]);
 
-export function gemFacet(index) {
-    const count = gemFacets.length;
-    return gemFacets[((Math.trunc(Number(index) || 0) % count) + count) % count];
+// The shape for the character at a position. It depends on the position only, never on what
+// was typed, and repeats after the last one.
+export function characterShape(index) {
+    const count = characterShapes.length;
+    return characterShapes[((Math.trunc(Number(index) || 0) % count) + count) % count];
 }

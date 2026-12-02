@@ -289,7 +289,7 @@ Where it is used:
 
 - **Play and pause** in every `MediaButton`: the triangle is cut down the middle and each half becomes a bar. The player card's button also rounds from a square into a circle while music plays.
 - **The active workspace** in `WorkspaceSwitcher`: the circle flows to the next workspace. Its leading edge runs ahead on a quick spring (`lead`), the trailing edge lets go late (`trail`), and the capsule in between thins a little.
-- **Password characters** on the lock screen: each lands as a dot and settles into a facet of the Pentad stone (`gemFacet(index)`). The facet depends on the position only, never on the character, and five in a row are the five pieces of the logo.
+- **Password characters** on the lock screen: each lands as a dot and settles into one of six clean shapes (`characterShape(index)`): circle, rounded square, pentagon, diamond, hexagon, triangle. The shape depends on the position only, never on the character.
 
 Add a glyph to `shapes.mjs` on the grid of the icon it stands in for, so it sits where the icon sat, and cover it in `tests/quickshell/shape-morph.test.mjs`.
 

@@ -63,7 +63,7 @@ Item {
         onTriggered: root.shown = root.length
     }
 
-    readonly property real dotSize: Metrics.panelIcon
+    readonly property real dotSize: Metrics.space3
     readonly property real dotStep: dotSize + Metrics.statusGap
 
     opacity: auth.busy ? 0.6 : 1
@@ -155,14 +155,14 @@ Item {
                         width: root.dotStep
                         height: root.dotSize
 
-                        // Each character lands as a dot and settles into a facet of the Pentad stone:
-                        // five in a row are the five pieces of the logo. The facet depends on the
-                        // position only, so the row says nothing about what was typed.
+                        // Each character lands as a dot and settles into a shape of its own. The
+                        // shape depends on the position only, so the row says nothing about what
+                        // was typed.
                         PentadMorph {
                             width: root.dotSize
                             height: root.dotSize
                             enterFrom: Shapes.dot
-                            glyph: slot.lit ? Shapes.gemFacet(slot.index) : Shapes.dot
+                            glyph: slot.lit ? Shapes.characterShape(slot.index) : Shapes.dot
                             color: Theme.tokens.text
                             opacity: slot.lit ? 1 : 0
                             scale: slot.lit ? 1 : 0.5
