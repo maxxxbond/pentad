@@ -732,6 +732,8 @@ QtObject {
         ignoreUnknownSignals: true
         function onPicked(token, result) { root.pickDone(token, result); }
         function onPickCancelled(token) { root.pickCancelled(token); }
+        // The capture overlay already holds an area and the user chose one of the tools for it.
+        function onActionRequested(name) { root.command(name); }
     }
 
     function startScript(kind, requestId, forcedEngine) {

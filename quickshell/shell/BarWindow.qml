@@ -83,7 +83,7 @@ PanelWindow {
         onActivityRequested: function(instanceId) { window.services.popups.toggle('activity', window.outputId, instanceId) }
         onActionRequested: function(action) {
             if (action === "dnd") window.services.notifications.toggleDnd(!window.services.notifications.quiet);
-            else if (action === "screenshot") window.services.screenshot.open('edit', window.outputId);
+            else if (action === "screenshot") window.services.screenshot.open('capture', window.outputId);
             else if (action === "screenshot-copy") window.services.screenshot.open('copy', window.outputId);
             else if (action === "screenshot-settings") window.services.screenshot.openSettings();
             else if (action === "night") window.services.quickSettings.toggleNight();

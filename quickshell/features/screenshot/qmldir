@@ -7,3 +7,4 @@ ScreenshotCrosshair 1.0 ScreenshotCrosshair.qml
 ScreenshotIconButton 1.0 ScreenshotIconButton.qml
 ScreenshotSearchPanel 1.0 ScreenshotSearchPanel.qml
 ScreenshotLayers 1.0 ScreenshotLayers.qml
+ScreenshotActionBar 1.0 ScreenshotActionBar.qml

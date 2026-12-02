@@ -12,7 +12,7 @@ usage() {
     '  pentad recolor-wallpaper <input> [output] [--stops 0:#RRGGBB,...,1:#RRGGBB]' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
     '  pentad ping [--development | --path INSTALL_ROOT]' \
-    '  pentad screenshot <edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
+    '  pentad screenshot <capture|edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
     '  pentad panel <left|right|activity> <open|close|toggle> [--development | --path INSTALL_ROOT]' \
     '  pentad workspace-super <Super_L|Super_R> <press|release> [--development | --path INSTALL_ROOT]' \
     '  pentad workspace-slot <1..9> [--development | --path INSTALL_ROOT]' \
@@ -61,7 +61,7 @@ ipc_payload='{}'
 case "$command_name" in
   screenshot)
     [ "$#" -ge 1 ] || { usage >&2; exit 2; }
-    case "$1" in edit|copy|window|monitor|settings) ;; *) usage >&2; exit 2 ;; esac
+    case "$1" in capture|edit|copy|window|monitor|settings) ;; *) usage >&2; exit 2 ;; esac
     ipc_payload=$(printf '{"mode":"%s"}' "$1")
     shift
     ;;

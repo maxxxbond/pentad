@@ -61,6 +61,15 @@ Item {
             width: width,
             height: height
         }, toolbar.length, toolbar.thickness))
+    // Capture mode: the area is chosen, the action is not; the action bar takes the toolbar's place.
+    readonly property bool choosingAction: mode === 'capture'
+    readonly property var actionBarPlacement: Dock.dockGeometry(canvas.cropView, {
+            width: width,
+            height: height
+        }, actionBar.length, actionBar.thickness, toolbarDock || Dock.defaultDock(canvas.cropView, {
+            width: width,
+            height: height
+        }, actionBar.length, actionBar.thickness))
     // Image search: the engine list stays beside the chosen area until Search is pressed.
     readonly property bool searchPanelWanted: mode === 'pick' && screenshot.pickEngines.length > 0
     property bool searchChoosing: false
@@ -287,6 +296,8 @@ Item {
             event.accepted = true;
             return;
         }
+        if (choosingAction)
+            return;
         for (const name of ['select', 'brush', 'line', 'arrow', 'rectangle', 'ellipse', 'text', 'highlight', 'redact', 'crop'])
             if (shortcutMatches(event, keys[name])) {
                 tool = name;
@@ -298,6 +309,13 @@ Item {
         root.handleKey(event);
     }
     Component.onCompleted: resetDocument()
+    // A capture that turned into an image search already has its area: go straight to the engines.
+    onModeChanged: {
+        if (mode === 'pick' && !canvas.selecting && screenshot.pickEngines.length > 0) {
+            searchPanelPos = null;
+            searchChoosing = true;
+        }
+    }
     Connections {
         target: root.screenshot
         function onExported(closeAfter) {
@@ -404,7 +422,7 @@ Item {
     ScreenshotToolbar {
         id: toolbar
         objectName: 'screenshot-toolbar'
-        visible: !canvas.selecting && root.mode !== 'pick'
+        visible: !canvas.selecting && root.mode !== 'pick' && !root.choosingAction
         services: root.services
         tool: root.tool
         selectedType: root.selectedAnnotation ? root.selectedAnnotation.type : ''
@@ -486,6 +504,32 @@ Item {
         onRedoRequested: root.edit(Model.redo(root.document))
         onCopyRequested: root.exportAction('copy', false)
         onSaveRequested: root.exportAction('save', false)
+        onCloseRequested: root.requestClose()
+    }
+    ScreenshotActionBar {
+        id: actionBar
+        objectName: 'screenshot-action-bar'
+        visible: !canvas.selecting && root.choosingAction
+        services: root.services
+        pendingAction: root.lastAction
+        copied: root.copied
+        busy: root.busy
+        horizontal: root.actionBarPlacement.horizontal
+        x: root.actionBarPlacement.x
+        y: root.actionBarPlacement.y
+        onDragged: function (x, y, grabAlong) {
+            root.toolbarDock = Dock.dockFromPointer(canvas.cropView, {
+                x: x,
+                y: y
+            }, actionBar.length, grabAlong);
+        }
+        onActionChosen: function (id) {
+            if (id === 'copy' || id === 'save')
+                root.exportAction(id, true);
+            else if (!root.screenshot.runAction(id, root.document.crop) && id !== 'record')
+                root.localError = root.services.text('Could not start this tool. Try again.');
+            root.forceActiveFocus();
+        }
         onCloseRequested: root.requestClose()
     }
     ScreenshotLayers {
