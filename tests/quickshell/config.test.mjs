@@ -54,7 +54,7 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   for (const language of ['english', '', 'x y', 'de-', 7]) assert.equal(parseDocument('interface', JSON.stringify({ language })).ok, false, String(language));
   assert.deepEqual(parseDocument('interface', '{"language":"de"}').value,
     { language: 'de', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3, stashWindow: 'overlay',
-      barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' });
+      barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', batteryWarnings: true, batteryScreenOff: 'same' });
   assert.equal(parseDocument('interface', '{"firstDayOfWeek":"sunday","levelOverlay":false}').ok, true);
   assert.equal(parseDocument('interface', '{"firstDayOfWeek":"friday"}').ok, false);
   assert.equal(parseDocument('interface', '{"levelOverlay":1}').ok, false);
@@ -64,10 +64,10 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   // Bar menus: an interface document written before the setting existed keeps every value and gets
   // the default; the saved choice survives a round trip; anything else is rejected.
   const older = { language: 'en', firstDayOfWeek: 'monday', levelOverlay: false, notificationTimeout: 12, notificationPopups: 2 };
-  assert.deepEqual(parseDocument('interface', JSON.stringify(older)).value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' }));
+  assert.deepEqual(parseDocument('interface', JSON.stringify(older)).value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', batteryWarnings: true, batteryScreenOff: 'same' }));
   const memory = parseDocument('interface', JSON.stringify(Object.assign({}, older, { barMenus: 'memory' })));
   assert.equal(memory.ok, true);
-  assert.deepEqual(memory.value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'memory', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' }));
+  assert.deepEqual(memory.value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'memory', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', batteryWarnings: true, batteryScreenOff: 'same' }));
   assert.equal(parseDocument('interface', JSON.stringify(memory.value)).value.barMenus, 'memory');
   assert.equal(parseDocument('interface', '{"barMenus":"fast"}').ok, false);
   assert.equal(parseDocument('interface', '{"barMenus":true}').ok, false);
@@ -93,7 +93,7 @@ test('interface.stashWindow defaults to overlay, keeps window and rejects anythi
   const old = { language: 'en', firstDayOfWeek: 'sunday', levelOverlay: false, notificationTimeout: 12, notificationPopups: 5 };
   const parsed = parseDocument('interface', JSON.stringify(old));
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.value, { ...old, stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' });
+  assert.deepEqual(parsed.value, { ...old, stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', batteryWarnings: true, batteryScreenOff: 'same' });
 });
 test('interface.notificationStyle defaults to toast, keeps every style and rejects anything else', () => {
   assert.equal(defaults.interface.notificationStyle, 'toast');
@@ -127,10 +127,10 @@ test('interface.superKeyLogo defaults to the Pentad logo, keeps every symbol and
     stashWindow: 'window', barMenus: 'memory', notificationStyle: 'line' };
   const parsed = parseDocument('interface', JSON.stringify(old));
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.value, { ...old, superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' });
+  assert.deepEqual(parsed.value, { ...old, superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', batteryWarnings: true, batteryScreenOff: 'same' });
   // A choice survives next to keys this version does not know.
   const newer = parseDocument('interface', JSON.stringify({ ...old, superKeyLogo: 'tux', futureKey: 3 }));
-  assert.deepEqual(newer.value, { ...old, superKeyLogo: 'tux', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', futureKey: 3 });
+  assert.deepEqual(newer.value, { ...old, superKeyLogo: 'tux', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', batteryWarnings: true, batteryScreenOff: 'same', futureKey: 3 });
 });
 test('interface.polkitAgent is on by default, keeps a choice and rejects anything else', () => {
   assert.equal(defaults.interface.polkitAgent, true);
@@ -347,4 +347,12 @@ test('the calendars document keeps valid sources only', () => {
   const source = { id: 'home', kind: 'ics', label: 'Home', url: 'https://example.org/a.ics', user: '', color: '#4FA3F7', enabled: true };
   assert.equal(parseDocument('calendars', JSON.stringify({ sources: [source], reminders: false })).ok, true);
   assert.equal(parseDocument('calendars', JSON.stringify({ sources: [Object.assign({}, source, { id: '../x' })] })).ok, false);
+});
+
+test('interface battery care: warnings on and no extra screen-off delay by default, choices validated', () => {
+  assert.equal(defaults.interface.batteryWarnings, true);
+  assert.equal(defaults.interface.batteryScreenOff, 'same');
+  assert.equal(parseDocument('interface', '{"batteryScreenOff":"5"}').value.batteryScreenOff, '5');
+  assert.equal(parseDocument('interface', '{"batteryScreenOff":5}').ok, false);
+  assert.equal(parseDocument('interface', '{"batteryWarnings":"no"}').ok, false);
 });

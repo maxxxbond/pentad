@@ -27,6 +27,7 @@ optdepends=(
   'tailscale: Tailscale toggle'
   'kdeconnect: phone link'
   'pacman-contrib: update checks'
+  'upower: battery status, warnings and charge limit'
   'power-profiles-daemon: power profiles'
   'brightnessctl: screen brightness'
   'ddcutil: external monitor brightness'

@@ -17,6 +17,7 @@ import { validProfiles } from './display-layout.mjs';
 import { validOverrides as validInputOverrides } from './input-settings.mjs';
 import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
+import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -44,7 +45,8 @@ export const defaults = {
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
-    focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo },
+    focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
+    batteryWarnings: true, batteryScreenOff: 'same' },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -161,6 +163,8 @@ export function parseDocument(name, text) {
       for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');
+      if (typeof value.batteryWarnings !== 'boolean') throw new Error('Invalid battery warnings toggle');
+      if (!batteryScreenOffChoices.includes(value.batteryScreenOff)) throw new Error('Invalid battery screen-off delay');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

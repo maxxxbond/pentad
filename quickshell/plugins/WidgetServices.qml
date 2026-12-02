@@ -51,6 +51,7 @@ QtObject {
     property var calendars
     property var phone
     property var updates
+    property var batteryCare
     property var shelf
     property var stash
     property var cheatsheet

@@ -4,6 +4,7 @@ import qs.components
 import qs.theme
 import qs.features.system
 import "../../logic/settings-devices.mjs" as Devices
+import "../../logic/battery-care.mjs" as BatteryCare
 
 // A live device panel on a settings page (`control: 'panel'`). Wi-Fi and sound reuse the control
 // center's components; power and brightness lie as rows on one section card. Everything here is
@@ -201,6 +202,38 @@ Item {
                     visible: powerCard.profileState.kind !== "ready"
                     text: root.t("Unavailable")
                     color: Theme.tokens.textMuted
+                }
+            }
+            // UPower's charge limit; the row shows only when the battery supports thresholds.
+            SettingsRow {
+                id: limitRow
+                readonly property var care: root.services.batteryCare || null
+                readonly property var limit: care ? care.limit : null
+                property string limitError: ""
+                width: powerCard.width
+                visible: !!limit && limit.supported
+                label: BatteryCare.limitLabel(limit, root.t)
+                helpText: root.t("Keeps the battery from charging to full, which slows its wear when the laptop stays plugged in. The range comes from UPower.")
+                infoAccessibleName: root.t("About this setting")
+                pending: !!care && care.limitBusy
+                error: limitError !== ""
+                errorText: limitError
+                Component.onCompleted: if (care) care.refreshLimit()
+                PentadToggle {
+                    objectName: "settings-power-charge-limit"
+                    anchors.right: parent ? parent.right : undefined
+                    implicitHeight: Metrics.controlSmall
+                    accessibleName: limitRow.label
+                    checked: !!limitRow.limit && limitRow.limit.enabled
+                    pending: !!limitRow.care && limitRow.care.limitBusy
+                    requestedEnabled: !!limitRow.care && !limitRow.care.limitBusy && !root.services.safeMode
+                    onToggled: {
+                        limitRow.limitError = "";
+                        limitRow.care.setLimit(checked, function(result) {
+                            if (!result.ok) limitRow.limitError = root.t("Could not change the charge limit") + " (" + (result.reason || "failed") + ")";
+                        });
+                        checked = Qt.binding(function() { return !!limitRow.limit && limitRow.limit.enabled; });
+                    }
                 }
             }
         }

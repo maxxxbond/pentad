@@ -218,7 +218,7 @@ export const pages = [
   },
   {
     id: 'power', group: 'devices', icon: 'tabler/battery-symbolic.svg', label: 'Power',
-    keywords: ['power', 'battery', 'charge', 'profile', 'performance', 'saver', 'brightness', 'display', 'sleep', 'idle', 'screen off', 'hypridle'],
+    keywords: ['power', 'battery', 'charge', 'charge limit', 'battery health', 'low battery', 'profile', 'performance', 'saver', 'brightness', 'display', 'sleep', 'idle', 'screen off', 'hypridle'],
     sections: [
       { id: 'power', label: 'Battery and mode', items: [
         { key: 'powerPanel', kind: 'text', control: 'panel', panel: 'power', label: 'Battery and mode' },
@@ -229,6 +229,14 @@ export const pages = [
       { id: 'idle', label: 'Screen and sleep', items: [
         { key: 'idlePanel', kind: 'text', control: 'panel', panel: 'idle', label: 'Screen and sleep',
           help: 'Independent hypridle inactivity timers. Screen locking is configured separately.' },
+      ] },
+      { id: 'battery-care', label: 'Battery care', items: [
+        toggle('batteryWarnings', 'interface', 'batteryWarnings', 'Warn when the battery runs low', true,
+          { keywords: ['low battery', 'warning', 'critical'], help: 'A notification at 20%, 10% and 5% while on battery, once each time it discharges.' }),
+        { key: 'batteryScreenOff', kind: 'select', control: 'segmented', document: 'interface', path: 'batteryScreenOff', default: 'same',
+          label: 'Screen off on battery', keywords: ['idle', 'screen off', 'battery', 'ac'],
+          options: [opt('same', 'As plugged in'), opt('1', '1 min'), opt('2', '2 min'), opt('5', '5 min'), opt('10', '10 min')],
+          help: 'A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.' },
       ] },
       { id: 'bar', label: 'Bar', items: [
         toggle('showBatteryPercent', 'layout', 'showBatteryPercent', 'Battery percentage in bar', false),
