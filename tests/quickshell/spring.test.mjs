@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-    checkPoints, dropdownFoldSeconds, dropdownRowDelay, dropdownSprings, dropdownTiming, fileDropSprings, highlightSpan, maxFrame, menuWidthScale, parseSpring, partialPolyline, scrubberSprings, sharedSprings, springFromDuration, springSettled, stepSpring, toggleSprings, toggleStretchKick, uploadPace, holdSprings,
+    checkPoints, dropdownFoldSeconds, dropdownRowDelay, dropdownSprings, dropdownTiming, fileDropSprings, highlightSpan, maxFrame, menuWidthScale, parseSpring, partialPolyline, scrubberSprings, sharedSprings, springFromDuration, springSettled, stepSpring, stepSpringExact, toggleSprings, toggleStretchKick, uploadPace, holdSprings,
 } from "../../quickshell/logic/spring.mjs";
 
 test("a duration spring converts to stiffness and damping and settles in about its duration", () => {
@@ -215,4 +215,21 @@ test("the fold time counts a list still moving up from its opening", () => {
     const still = dropdownFoldSeconds(200);
     const rising = dropdownFoldSeconds(200, 3000);
     assert.ok(rising > still, `${rising} > ${still}`);
+});
+
+test("the exact step follows the closed-form path for every damping and any frame split", () => {
+    for (const [k, c] of [[440, 12], [560, 38], [400, 40], [300, 60]]) {
+        const whole = stepSpringExact(0.3, -2, 1, k, c, 1 / 40);
+        let parts = { value: 0.3, velocity: -2 };
+        for (let i = 0; i < 5; i++) parts = stepSpringExact(parts.value, parts.velocity, 1, k, c, 1 / 200);
+        assert.ok(Math.abs(whole.value - parts.value) < 1e-12, `value for ${k}/${c}`);
+        assert.ok(Math.abs(whole.velocity - parts.velocity) < 1e-10, `velocity for ${k}/${c}`);
+        // Fine Euler steps converge on the same path.
+        let euler = { value: 0.3, velocity: -2 };
+        for (let i = 0; i < 1000; i++) euler = stepSpring(euler.value, euler.velocity, 1, k, c, 1 / 40000);
+        assert.ok(Math.abs(whole.value - euler.value) < 1e-3, `Euler agrees for ${k}/${c}`);
+    }
+    assert.deepEqual(stepSpringExact(0.3, 1, 1, 400, 20, 0), { value: 0.3, velocity: 1 });
+    const capped = stepSpringExact(0, 0, 1, 400, 20, 5);
+    assert.deepEqual(capped, stepSpringExact(0, 0, 1, 400, 20, maxFrame), "a stalled frame counts as one long frame");
 });

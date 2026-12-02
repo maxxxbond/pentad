@@ -79,6 +79,43 @@ export function stepSpring(value, velocity, target, stiffness, damping, dt) {
     return { value: x, velocity: v };
 }
 
+// Advances {value, velocity} towards target over dt seconds by the spring's exact solution, for a
+// target that stays put during the step. Unlike stepSpring it does not depend on how the time is cut
+// into frames: 60 Hz, 144 Hz and an uneven frame all land on the same path. Use it for motion that
+// must look the same on every display; stepSpring stays for the springs copied from motion studies.
+export function stepSpringExact(value, velocity, target, stiffness, damping, dt) {
+    const t = Math.min(Math.max(0, Number(dt) || 0), maxFrame);
+    if (!(t > 0) || !(stiffness > 0)) return { value, velocity };
+    const x0 = value - target;
+    const w = Math.sqrt(stiffness);
+    const ratio = damping / (2 * w);
+    const decay = ratio * w;
+    if (ratio < 1 - 1e-6) {
+        const wd = w * Math.sqrt(1 - ratio * ratio);
+        const e = Math.exp(-decay * t);
+        const b = (velocity + decay * x0) / wd;
+        const cos = Math.cos(wd * t);
+        const sin = Math.sin(wd * t);
+        return {
+            value: target + e * (x0 * cos + b * sin),
+            velocity: e * ((b * wd - decay * x0) * cos - (x0 * wd + decay * b) * sin),
+        };
+    }
+    if (ratio <= 1 + 1e-6) {
+        const e = Math.exp(-w * t);
+        const b = velocity + w * x0;
+        return { value: target + e * (x0 + b * t), velocity: e * (b - w * (x0 + b * t)) };
+    }
+    const s = w * Math.sqrt(ratio * ratio - 1);
+    const r1 = -decay + s;
+    const r2 = -decay - s;
+    const c1 = (velocity - r2 * x0) / (r1 - r2);
+    const c2 = x0 - c1;
+    const e1 = Math.exp(r1 * t);
+    const e2 = Math.exp(r2 * t);
+    return { value: target + c1 * e1 + c2 * e2, velocity: c1 * r1 * e1 + c2 * r2 * e2 };
+}
+
 export function springSettled(value, velocity, target, epsilon = 0.0005) {
     return Math.abs(value - target) < epsilon && Math.abs(velocity) < epsilon * 10;
 }

@@ -1,49 +1,108 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { jellySpring, jellyLimits, smoothSpeed, deformTarget, shoulderSpread, jellyScale } from "../../quickshell/logic/jelly.mjs";
-import { expressive, sampleCurve } from "../../quickshell/logic/motion.mjs";
-import { stepSpring } from "../../quickshell/logic/spring.mjs";
+import { deformTarget, jellyLimits, jellyScale, jellySpring, shoulderSpread, stepDeform, stepTravel, travelSprings } from "../../quickshell/logic/jelly.mjs";
 
-// Runs the jelly the way the surface host does: progress on a curve, sampled at 60 Hz.
-function simulate(curve, duration, from = 0, to = 1, tail = 1) {
-    const dt = 1 / 60;
-    let speed = 0, value = 0, velocity = 0, last = from;
+// Runs a surface `length` px long the way the surface host does, at `hz` frames per second:
+// `events` is a list of [seconds, to]. Returns one {t, progress, velocity, deform} per frame.
+function simulate(events, { hz = 60, length = 400, seconds = 1.5 } = {}) {
+    const dt = 1 / hz;
+    const queue = events.slice();
+    let to = 0, moving = false, progress = 0, velocity = 0, deform = 0, rate = 0;
     const out = [];
-    for (let t = dt; t <= duration / 1000 + tail; t += dt) {
-        const x = Math.min(1, t / (duration / 1000));
-        const progress = from + (to - from) * sampleCurve(curve, x);
-        speed = smoothSpeed(speed, last, progress, dt);
-        last = progress;
-        ({ value, velocity } = stepSpring(value, velocity, deformTarget(speed), ...jellySpring, dt));
-        out.push(value);
+    for (let frame = 0; frame < Math.round(seconds * hz); frame++) {
+        while (queue.length && queue[0][0] <= frame * dt + 1e-9) { to = queue.shift()[1]; moving = true; }
+        if (moving) {
+            const next = stepTravel(progress, velocity, to, dt);
+            ({ progress, velocity } = next);
+            moving = !next.done;
+        }
+        ({ value: deform, velocity: rate } = stepDeform(deform, rate, velocity * length, dt));
+        out.push({ t: (frame + 1) * dt, progress, velocity, deform, moving });
     }
     return out;
 }
+const at = (run, seconds) => run.reduce((best, frame) => Math.abs(frame.t - seconds) < Math.abs(best.t - seconds) ? frame : best);
 
-test("the speed estimate follows steps and ignores empty frames", () => {
-    let speed = 0;
-    for (let i = 0; i < 30; i++) speed = smoothSpeed(speed, 0, 0.1, 1 / 60);
-    assert.ok(Math.abs(speed - 6) < 0.01);
-    assert.equal(smoothSpeed(2, 0, 1, 0), 2);
-    assert.equal(smoothSpeed(2, 0, 1, NaN), 2);
+test("an opening is thrown out fast, passes its place a little and lands exactly on it", () => {
+    const run = simulate([[0, 1]]);
+    assert.ok(at(run, 0.15).progress > 0.85, "most of the way within 150 ms");
+    const peak = Math.max(...run.map(frame => frame.progress));
+    assert.ok(peak > 1.005 && peak < 1.03, `overshoot ${peak}`);
+    const landed = run.find(frame => !frame.moving);
+    assert.ok(landed.t < 0.36, `landed at ${landed.t}`);
+    assert.equal(landed.progress, 1);
+    assert.equal(landed.velocity, 0);
+    // It starts from rest and gathers speed, instead of jumping to its top speed in the first frame.
+    const fine = simulate([[0, 1]], { hz: 240 });
+    const top = Math.max(...fine.map(frame => frame.velocity));
+    assert.ok(fine[0].velocity < top / 3, `first frame ${fine[0].velocity}, top ${top}`);
+});
+
+test("a closing reaches the bar quickly, never passes it and ends there", () => {
+    const run = simulate([[0, 1], [0.6, 0]]);
+    const closed = run.find(frame => frame.t > 0.6 && !frame.moving);
+    assert.ok(closed.t - 0.6 < 0.2, `closed after ${closed.t - 0.6}`);
+    assert.equal(closed.progress, 0);
+    assert.ok(run.every(frame => frame.progress >= 0));
+    assert.ok(travelSprings.close[0] > travelSprings.open[0], "leaving is brisker than arriving");
+});
+
+test("turning around half way keeps the speed, so the surface never jolts", () => {
+    const hz = 144;
+    const run = simulate([[0, 1], [0.06, 0], [0.1, 1]], { hz });
+    for (const moment of [0.06, 0.1]) {
+        const i = run.findIndex(frame => frame.t > moment + 1e-9);
+        const jump = Math.abs(run[i].velocity - run[i - 1].velocity);
+        assert.ok(jump < 2, `speed changed by ${jump} per second in one frame at ${moment}s`);
+    }
+    assert.equal(run[run.length - 1].progress, 1);
+});
+
+test("the motion is the same at 60 Hz, at 144 Hz and across uneven frames", () => {
+    const slow = simulate([[0, 1]], { hz: 60 });
+    const fast = simulate([[0, 1]], { hz: 144 });
+    for (const moment of [0.05, 0.1, 0.2, 0.3, 0.45]) {
+        const a = at(slow, moment), b = at(fast, moment + (a.t - moment));
+        // The frames nearest a moment are up to 3.5 ms apart; compare the fast run at the slow frame's time.
+        const nearest = fast.reduce((best, frame) => Math.abs(frame.t - a.t) < Math.abs(best.t - a.t) ? frame : best);
+        assert.ok(Math.abs(a.progress - nearest.progress) < 0.03, `progress at ${moment}s: ${a.progress} vs ${nearest.progress}`);
+        assert.ok(Math.abs(a.deform - nearest.deform) < 0.006, `deform at ${moment}s: ${a.deform} vs ${nearest.deform}`);
+        assert.ok(b);
+    }
+    // The travel alone is exact: one long frame lands where two short ones do.
+    const once = stepTravel(0.2, 3, 1, 1 / 60);
+    const half = stepTravel(0.2, 3, 1, 1 / 120);
+    const twice = stepTravel(half.progress, half.velocity, 1, 1 / 120);
+    assert.ok(Math.abs(once.progress - twice.progress) < 1e-12);
+    assert.ok(Math.abs(once.velocity - twice.velocity) < 1e-9);
 });
 
 test("the target is a bounded stretch whichever way the surface moves", () => {
     assert.equal(deformTarget(0), 0);
-    assert.equal(deformTarget(3), deformTarget(-3));
-    assert.equal(deformTarget(1e6), jellyLimits.max);
+    assert.equal(deformTarget(3000), deformTarget(-3000));
+    assert.ok(deformTarget(1500) > 0 && deformTarget(1500) < deformTarget(3000));
+    assert.ok(deformTarget(1e7) <= jellyLimits.max && deformTarget(1e7) > 0.99 * jellyLimits.max);
     assert.equal(deformTarget(NaN), 0);
 });
 
 test("an opening stretches, then squashes once on landing and settles", () => {
-    const d = simulate(expressive.defaultSpatial.curve, expressive.defaultSpatial.duration);
+    const d = simulate([[0, 1]]).map(frame => frame.deform);
     const peak = Math.max(...d);
     const trough = Math.min(...d);
-    assert.ok(peak > 0.02 && peak <= jellyLimits.max, `peak ${peak}`);
-    assert.ok(trough < -0.005, `trough ${trough}`);
-    assert.ok(trough > -peak, "the squash is smaller than the stretch");
+    assert.ok(peak > 0.03, `peak ${peak}`);
+    assert.ok(trough < -0.01, `trough ${trough}`);
+    assert.ok(trough > -peak / 2, "the squash is much smaller than the stretch");
     assert.ok(d.indexOf(peak) < d.indexOf(trough));
-    assert.ok(Math.abs(d[d.length - 1]) < 1e-3, "settled within a second after the motion");
+    const rebound = Math.max(...d.slice(d.indexOf(trough)));
+    assert.ok(rebound < -trough / 2, "each swing is less than half the one before");
+    assert.ok(Math.abs(d[Math.round(0.9 * 60)]) < 2e-3, "still within 0.9 s");
+    assert.ok(jellySpring[1] / (2 * Math.sqrt(jellySpring[0])) < 0.5, "underdamped");
+});
+
+test("a longer surface moves faster in px and deforms more", () => {
+    const peak = length => Math.max(...simulate([[0, 1]], { length }).map(frame => frame.deform));
+    assert.ok(peak(150) < peak(400) && peak(400) < peak(900));
+    assert.ok(peak(150) > 0.01);
 });
 
 test("shoulders spread with the stretch, tighten a little on the squash, and stay in their room", () => {
@@ -66,6 +125,8 @@ test("the scale keeps the deformation inside the shadow room", () => {
     const squashed = jellyScale(-jellyLimits.max, 400, 440, 32, 32);
     assert.ok(squashed.along < 1 && squashed.across > 1);
     assert.ok((squashed.across - 1) * 440 / 2 <= 32 + 1e-9);
+    const narrow = jellyScale(jellyLimits.max, 400, 440, 32, 2);
+    assert.ok(Math.abs((1 - narrow.across) * 440 / 2 - 2) < 1e-9, "the thinning is bounded by the room too");
     for (const deform of [jellyLimits.max, -jellyLimits.max]) {
         const flush = jellyScale(deform, 400, 900, 32, 0);
         assert.equal(flush.across, 1, "a surface flush across keeps its size across");
