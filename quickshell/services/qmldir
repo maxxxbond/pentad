@@ -3,6 +3,7 @@ Spotlight 1.0 Spotlight.qml
 SpotlightHelper 1.0 SpotlightHelper.qml
 SpotlightCommand 1.0 SpotlightCommand.qml
 Screenshot 1.0 Screenshot.qml
+CaptureHistory 1.0 CaptureHistory.qml
 WindowNavigation 1.0 WindowNavigation.qml
 Session 1.0 Session.qml
 ToolWorkspace 1.0 ToolWorkspace.qml

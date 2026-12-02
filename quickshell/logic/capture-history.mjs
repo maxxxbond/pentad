@@ -86,8 +86,9 @@ export function snippet(text, token, radius = 40) {
 }
 
 // Every word of the query must occur in the recognised text or in the file name. An empty query
-// lists everything. Results stay newest first; `match` is a piece of text around the first word.
-export function searchHistory(history, query) {
+// lists everything. Results stay newest first; `match` is a piece of text around the first word,
+// `radius` characters to each side.
+export function searchHistory(history, query, radius = 40) {
   const tokens = queryTokens(query);
   if (!tokens.length) return history.entries.map(item => Object.assign({}, item, { match: '' }));
   const results = [];
@@ -96,7 +97,7 @@ export function searchHistory(history, query) {
     const haystack = fold(text) + '\n' + fold(fileName(item.path));
     if (!tokens.every(token => haystack.includes(token))) continue;
     const inText = tokens.find(token => fold(text).includes(token));
-    results.push(Object.assign({}, item, { match: inText ? snippet(text, inText) : '' }));
+    results.push(Object.assign({}, item, { match: inText ? snippet(text, inText, radius) : '' }));
   }
   return results;
 }

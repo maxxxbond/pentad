@@ -60,6 +60,7 @@ test('search needs every word, ignores case and also reads the file name', () =>
   assert.deepEqual(searchHistory(history, '20261202').map(item => item.match), ['']);
   assert.deepEqual(searchHistory(history, 'nothing here'), []);
   assert.equal(searchHistory(history, 'due')[0].match, 'Total due: 1 250 EUR Invoice No. 2026-118');
+  assert.equal(searchHistory(history, 'eur', 6)[0].match, '…1 250 EUR Invoi…');
 });
 
 test('query words are folded and limited; a snippet marks what it cut', () => {

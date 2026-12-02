@@ -197,6 +197,18 @@ and the tool's `pick()` call receives the area that is already chosen, so nothin
 selected twice. Search by image shows its engine list beside the area first. The accept key copies
 and closes, as in the editor.
 
+## Capture history
+
+Every saved screenshot is recorded in `$XDG_STATE_HOME/pentad/captures.json` by
+`services/CaptureHistory.qml` (model: `quickshell/logic/capture-history.mjs`, at most 500 entries,
+newest first). A copy that is not saved is not recorded. After a save the resident worker reads the
+picture's text (`image.ocr`, the languages of the bar OCR tool), one capture at a time; without the
+worker the capture is still listed and found by file name. The Captures button on the action bar
+opens the list beside the chosen area. Its field needs every word of the query in the recognised
+text or in the file name. A click copies the capture back to the clipboard and closes the overlay;
+the corner button opens the file. Opening the list drops entries whose files are gone. The store
+stays on the machine and holds paths and recognised text only, never pixels.
+
 ## Choosing an area for other tools
 
 The selection overlay doubles as the area chooser for everything that works on part of the screen
