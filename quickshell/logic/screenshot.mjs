@@ -6,6 +6,11 @@ const MAX_TOTAL_POINTS = 100_000;
 const MAX_ANNOTATIONS = 1_000;
 const MAX_TEXT_LENGTH = 4_096;
 const MAX_HISTORY = 100;
+// A line or an arrow passes through its start, these bend points and its end.
+export const MAX_BEND_POINTS = 16;
+export const lineCaps = Object.freeze(['none', 'arrow', 'dot', 'bar']);
+export const lineDashes = Object.freeze(['solid', 'dashed']);
+const isPath = (type) => type === 'line' || type === 'arrow';
 
 const finite = (value, name) => {
   if (!Number.isFinite(value)) throw new TypeError(`${name} must be finite`);
@@ -59,7 +64,7 @@ function normalizeAnnotation(input, width, height) {
   // Arrays that went through a QML `var` property come back as array-likes, not real Arrays.
   const raw = input.points ?? [];
   const points = Array.isArray(raw) ? raw : raw && Number.isInteger(raw.length) && typeof raw !== 'string' ? Array.from(raw) : null;
-  if (!points || points.length > MAX_POINTS) throw new RangeError('annotation points exceed supported limits');
+  if (!points || points.length > (isPath(input.type) ? MAX_BEND_POINTS : MAX_POINTS)) throw new RangeError('annotation points exceed supported limits');
   const normalizedPoints = points.map((point) => ({
     x: bounded(finite(point?.x, 'point.x'), width),
     y: bounded(finite(point?.y, 'point.y'), height),
@@ -73,10 +78,160 @@ function normalizeAnnotation(input, width, height) {
   if (typeof text !== 'string') throw new TypeError('annotation text must be a string');
   if (text.length > MAX_TEXT_LENGTH) throw new RangeError('annotation text exceeds supported limits');
   if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) throw new TypeError('annotation color must be #RRGGBB');
-  return Object.assign({}, rect, {
+  const value = Object.assign({}, rect, {
     id: input.id, type: input.type, points: normalizedPoints,
     text, color, strokeWidth, fontSize,
   });
+  if (isPath(input.type)) {
+    // Annotations made before bends existed carry no caps: an arrow points at its end, a line has none.
+    value.startCap = input.startCap ?? 'none';
+    value.endCap = input.endCap ?? (input.type === 'arrow' ? 'arrow' : 'none');
+    value.dash = input.dash ?? 'solid';
+    if (!lineCaps.includes(value.startCap) || !lineCaps.includes(value.endCap)) throw new RangeError('unsupported line cap');
+    if (!lineDashes.includes(value.dash)) throw new RangeError('unsupported line dash');
+  }
+  return value;
+}
+
+// The points a line or an arrow passes through, start first.
+export function pathAnchors(annotation) {
+  const points = annotation.points || [];
+  const anchors = [{ x: annotation.x, y: annotation.y }];
+  for (let i = 0; i < points.length; i++) anchors.push({ x: points[i].x, y: points[i].y });
+  anchors.push({ x: annotation.x + annotation.width, y: annotation.y + annotation.height });
+  return anchors;
+}
+
+// The same path as cubic Bézier pieces (a Catmull-Rom spline through the anchors), one per pair of
+// neighbouring anchors. Without bend points it is a single straight piece. tools/pentad_screenshot.py
+// repeats this arithmetic for the exported picture.
+export function pathSegments(annotation) {
+  const anchors = pathAnchors(annotation);
+  const last = anchors.length - 1;
+  const segments = [];
+  for (let i = 0; i < last; i++) {
+    const before = anchors[Math.max(0, i - 1)], a = anchors[i], b = anchors[i + 1], after = anchors[Math.min(last, i + 2)];
+    segments.push({
+      a, b,
+      c1: { x: a.x + (b.x - before.x) / 6, y: a.y + (b.y - before.y) / 6 },
+      c2: { x: b.x - (after.x - a.x) / 6, y: b.y - (after.y - a.y) / 6 },
+    });
+  }
+  return segments;
+}
+
+export function segmentPoint(segment, t) {
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return {
+    x: a * segment.a.x + b * segment.c1.x + c * segment.c2.x + d * segment.b.x,
+    y: a * segment.a.y + b * segment.c1.y + c * segment.c2.y + d * segment.b.y,
+  };
+}
+
+// Direction in which the path arrives at its end (or leaves its start, reversed), as an angle.
+// A cap is drawn along it. Falls back to the chord when a control point sits on the end.
+export function pathEndAngle(annotation, atStart = false) {
+  const segments = pathSegments(annotation);
+  const s = atStart ? segments[0] : segments[segments.length - 1];
+  const tip = atStart ? s.a : s.b;
+  for (const from of atStart ? [s.c1, s.c2, s.b] : [s.c2, s.c1, s.a]) {
+    if (Math.hypot(tip.x - from.x, tip.y - from.y) > 1e-6) return Math.atan2(tip.y - from.y, tip.x - from.x);
+  }
+  return 0;
+}
+
+const FLATTEN_STEPS = 16;
+// Nearest place on the path to a point: its distance, the piece it lies on and where along that piece.
+export function nearestOnPath(annotation, point) {
+  const segments = pathSegments(annotation);
+  let best = { distance: Infinity, segment: 0, t: 0 };
+  segments.forEach((segment, index) => {
+    let from = segment.a;
+    for (let step = 1; step <= FLATTEN_STEPS; step++) {
+      const to = segmentPoint(segment, step / FLATTEN_STEPS);
+      const dx = to.x - from.x, dy = to.y - from.y, length = dx * dx + dy * dy;
+      const along = length ? Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / length)) : 0;
+      const distance = Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
+      if (distance < best.distance) best = { distance, segment: index, t: (step - 1 + along) / FLATTEN_STEPS };
+      from = to;
+    }
+  });
+  return best;
+}
+
+// What a pointer grabs on a selected line or arrow, nearest first within `tolerance`:
+// an end ('start', 'end'), a bend point ('point', with its index in `points`), or the middle of a
+// piece ('middle', with the index a new bend point would take). Null when nothing is close.
+export function pathHandleAt(annotation, point, tolerance) {
+  const anchors = pathAnchors(annotation), last = anchors.length - 1;
+  let best = null;
+  const offer = (kind, index, at) => {
+    const distance = Math.hypot(point.x - at.x, point.y - at.y);
+    if (distance <= tolerance && (!best || distance < best.distance)) best = { kind, index, distance, x: at.x, y: at.y };
+  };
+  // Real points win over the suggestions between them when both are in reach.
+  anchors.forEach((at, index) => offer(index === 0 ? 'start' : index === last ? 'end' : 'point', index - 1, at));
+  if (!best && last - 1 < MAX_BEND_POINTS) pathSegments(annotation).forEach((segment, index) => offer('middle', index, segmentPoint(segment, 0.5)));
+  return best ? { kind: best.kind, index: best.index, x: best.x, y: best.y } : null;
+}
+
+// Handles to draw for a selected line or arrow, in the same order pathHandleAt weighs them.
+export function pathHandles(annotation) {
+  const anchors = pathAnchors(annotation), last = anchors.length - 1;
+  const handles = anchors.map((at, index) => ({ kind: index === 0 ? 'start' : index === last ? 'end' : 'point', index: index - 1, x: at.x, y: at.y }));
+  if (last - 1 < MAX_BEND_POINTS) pathSegments(annotation).forEach((segment, index) => {
+    const at = segmentPoint(segment, 0.5);
+    handles.push({ kind: 'middle', index, x: at.x, y: at.y });
+  });
+  return handles;
+}
+
+// Patch that moves one handle of a line or an arrow to `point`. Dragging a 'middle' adds a bend point there.
+export function movePathHandle(annotation, handle, point) {
+  const points = (annotation.points || []).map(clonePoint);
+  const endX = annotation.x + annotation.width, endY = annotation.y + annotation.height;
+  if (handle.kind === 'start') return { x: point.x, y: point.y, width: endX - point.x, height: endY - point.y };
+  if (handle.kind === 'end') return { width: point.x - annotation.x, height: point.y - annotation.y };
+  if (handle.kind === 'middle') {
+    if (points.length >= MAX_BEND_POINTS) throw new RangeError('annotation points exceed supported limits');
+    points.splice(handle.index, 0, { x: point.x, y: point.y });
+  } else if (handle.kind === 'point' && handle.index >= 0 && handle.index < points.length) points[handle.index] = { x: point.x, y: point.y };
+  else throw new RangeError('unknown path handle');
+  return { points };
+}
+
+// Patch that adds a bend point where the path passes closest to `point`.
+export function insertPathPoint(annotation, point) {
+  const nearest = nearestOnPath(annotation, point);
+  const at = segmentPoint(pathSegments(annotation)[nearest.segment], nearest.t);
+  return movePathHandle(annotation, { kind: 'middle', index: nearest.segment }, at);
+}
+
+export function removePathPoint(annotation, index) {
+  const points = (annotation.points || []).map(clonePoint);
+  if (!Number.isInteger(index) || index < 0 || index >= points.length) throw new RangeError('unknown path handle');
+  points.splice(index, 1);
+  return { points };
+}
+
+// `point` moved onto the nearest ray from `origin` at a multiple of `stepDegrees`, keeping its distance.
+export function snapAngle(origin, point, stepDegrees = 15) {
+  const dx = point.x - origin.x, dy = point.y - origin.y, length = Math.hypot(dx, dy);
+  if (!length) return { x: point.x, y: point.y };
+  const step = stepDegrees * Math.PI / 180, angle = Math.round(Math.atan2(dy, dx) / step) * step;
+  return { x: origin.x + length * Math.cos(angle), y: origin.y + length * Math.sin(angle) };
+}
+
+// Box around everything a line or an arrow passes through, for the selection outline and for moving it.
+export function pathBounds(annotation) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const segment of pathSegments(annotation)) {
+    for (let step = 0; step <= FLATTEN_STEPS; step++) {
+      const at = segmentPoint(segment, step / FLATTEN_STEPS);
+      left = Math.min(left, at.x); right = Math.max(right, at.x); top = Math.min(top, at.y); bottom = Math.max(bottom, at.y);
+    }
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 function edited(doc, crop, annotations) {
@@ -143,7 +298,7 @@ function contains(annotation, point, tolerance) {
     if (points.length === 1) return Math.hypot(point.x - points[0].x, point.y - points[0].y) <= radius;
     return points.slice(1).some((p, i) => distanceToSegment(point, points[i], p) <= radius);
   }
-  if (type === 'line' || type === 'arrow') return distanceToSegment(point, { x, y }, { x: x + width, y: y + height }) <= radius;
+  if (isPath(type)) return nearestOnPath(annotation, point).distance <= radius;
   if (type === 'brush') return false;
   if (type === 'ellipse') {
     if (!width || !height) return Math.hypot(point.x - x, point.y - y) <= radius;

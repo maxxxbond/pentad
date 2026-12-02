@@ -23,6 +23,17 @@ allows moving the crop and dragging its corners/edges. Changing a crop does
 not discard annotations outside it, so widening it recovers them. Exported
 PNG contains only the current crop and visible annotation pixels.
 
+Lines and arrows bend. A new one stays selected and shows its handles: round ends, and a small
+dot in the middle of each piece that becomes a bend point when dragged. The path passes through
+its bend points as a smooth curve (a Catmull-Rom spline drawn as cubic Béziers), up to 16 of them.
+Double-click on the path adds a bend point and double-click on a bend point removes it; Delete
+removes the bend point that was grabbed last, or the whole annotation when none was. Shift while
+drawing or dragging an end keeps the angle to a multiple of 15°. The stroke popover adds a row for
+the cap at each end (none, arrowhead, dot, bar) and a dashed line; the choice is remembered per
+tool until the editor closes. The handles work with the select, line and arrow tools.
+`quickshell/logic/screenshot.mjs` (`pathSegments`) and `tools/pentad_screenshot.py`
+(`path_segments`) compute the same curve, so the saved picture matches the editor.
+
 Default editor keys are V/B/L/A/R/O/T/H/X/C for select/brush/line/arrow/rectangle/
 ellipse/text/highlight/redact/crop; Ctrl+Z and Ctrl+Shift+Z undo/redo; Delete
 removes the selection. Ctrl+C copies and keeps the editor open, Ctrl+S saves,

@@ -25,6 +25,22 @@ Item {
     property string color: services.config.documents.screenshots?.color || '#ff5252'
     property real strokeWidth: services.config.documents.screenshots?.strokeWidth || 4
     property real fontSize: services.config.documents.screenshots?.fontSize || 24
+    // Caps and dash last chosen for each of the two line tools, kept for this editor session.
+    property var lineStyles: ({
+            line: {
+                startCap: 'none',
+                endCap: 'none',
+                dash: 'solid'
+            },
+            arrow: {
+                startCap: 'none',
+                endCap: 'arrow',
+                dash: 'solid'
+            }
+        })
+    readonly property bool selectedIsLine: !!selectedAnnotation && (selectedAnnotation.type === 'line' || selectedAnnotation.type === 'arrow')
+    // What the toolbar shows: the selected line's own style, otherwise the style the active tool will draw with.
+    readonly property var shownLineStyle: selectedIsLine && (tool === 'select' || tool === selectedAnnotation.type) ? selectedAnnotation : lineStyles[tool] || lineStyles.arrow
     property string localError: ''
     property string statusMessage: ''
     property bool copied: false
@@ -311,6 +327,7 @@ Item {
         color: root.color
         strokeWidth: root.strokeWidth
         fontSize: root.fontSize
+        lineStyle: root.lineStyles[root.tool] || ({})
         interactive: canvas.imageReady && !root.busy && !root.confirmDiscard && !textInput.visible
         onEdited: function (next) {
             root.edit(next);
@@ -383,6 +400,9 @@ Item {
         annotationColor: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.color : root.color
         strokeWidth: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.strokeWidth : root.strokeWidth
         fontSize: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.fontSize : root.fontSize
+        startCap: root.shownLineStyle.startCap || 'none'
+        endCap: root.shownLineStyle.endCap || 'none'
+        dash: root.shownLineStyle.dash || 'solid'
         pendingAction: root.lastAction
         copied: root.copied
         busy: root.busy
@@ -422,6 +442,16 @@ Item {
             root.style({
                 fontSize: value
             });
+        }
+        onLineStyleChosen: function (patch) {
+            const kind = root.tool === 'select' ? (root.selectedAnnotation ? root.selectedAnnotation.type : '') : root.tool;
+            if (kind === 'line' || kind === 'arrow') {
+                const next = Object.assign({}, root.lineStyles);
+                next[kind] = Object.assign({}, next[kind], patch);
+                root.lineStyles = next;
+            }
+            if (root.selectedAnnotation && root.selectedAnnotation.type === kind)
+                root.style(patch);
         }
         onUndoRequested: root.edit(Model.undo(root.document))
         onRedoRequested: root.edit(Model.redo(root.document))
