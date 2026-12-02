@@ -3,6 +3,11 @@ import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 
+// One choice in a control-center list (a network, a Bluetooth device, an audio output, a profile).
+// The current choice is shown the way the control center's own rows show "on": its leading disc
+// fills with the accent and the glyph turns to the accent's ink. The status line names the state in
+// words ("Connected"), and the trailing edge holds facts about the item (a lock, signal bars), never
+// the selection itself. There is no checkmark, side bar or tinted row.
 Button {
     id: root
     property bool selected: false
@@ -10,13 +15,18 @@ Button {
     property url iconSource: ""
     // 1..4 draws signal bars at the trailing edge; -1 hides them.
     property int signalLevel: -1
+    // Draws a lock before the signal bars, for a network that asks for a key.
+    property bool secured: false
     property string tooltipText: text
     property string accessibleName: text + (selected ? " · selected" : "")
-    implicitHeight: subtitle || iconSource.toString() !== "" ? 64 : 52
+    readonly property bool hasDisc: iconSource.toString() !== ""
+    readonly property int discSize: 32
+    // Rows with a disc share one height whether or not they have a status line, so a list keeps one rhythm.
+    implicitHeight: hasDisc ? 56 : subtitle ? 64 : 52
     leftPadding: 14
     rightPadding: 14
-    topPadding: 10
-    bottomPadding: 10
+    topPadding: Metrics.space2
+    bottomPadding: Metrics.space2
     Accessible.name: accessibleName
     Accessible.role: Accessible.Button
     Accessible.description: selected ? "Selected" : ""
@@ -27,35 +37,38 @@ Button {
     }
 
     background: Rectangle {
-        radius: 14
-        color: root.down || root.hovered ? Theme.tokens.surfaceOverlay
-            : root.selected ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, 0.10)) : "transparent"
+        radius: Metrics.radiusCard
+        color: root.down || root.hovered ? Theme.tokens.surfaceOverlay : "transparent"
         opacity: root.enabled ? 1 : 0.58
         border.width: root.activeFocus ? 1 : 0
         border.color: Theme.tokens.accent
-        Rectangle {
-            visible: root.selected
-            x: 0
-            anchors.verticalCenter: parent.verticalCenter
-            width: 3
-            height: 24
-            radius: 1.5
-            color: Theme.tokens.accent
-        }
     }
     contentItem: Item {
-        PentadIcon {
-            id: deviceIcon
-            visible: root.iconSource.toString() !== ""
+        opacity: root.enabled ? 1 : 0.58
+        Rectangle {
+            id: disc
+            visible: root.hasDisc
+            width: root.discSize
+            height: root.discSize
+            radius: height / 2
             anchors.verticalCenter: parent.verticalCenter
-            source: root.iconSource
-            pixelSize: Metrics.menuIcon
-            color: root.selected ? Theme.tokens.accent : Theme.tokens.textMuted
-            Accessible.ignored: true
+            // The same disc as the control center's rows: accent when on, a tonal step when off,
+            // and an accent tint under the pointer so it stays visible on the hovered row.
+            color: root.selected ? Theme.tokens.accent
+                : root.down || root.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.4))
+                : Theme.tokens.surfaceOverlay
+            Behavior on color { ColorAnimation { duration: Motion.state } }
+            PentadIcon {
+                anchors.centerIn: parent
+                source: root.iconSource
+                pixelSize: Metrics.exposedIcon
+                color: root.selected ? Theme.tokens.onAccent : Theme.tokens.text
+                Accessible.ignored: true
+            }
         }
         Column {
-            x: deviceIcon.visible ? 36 : 0
-            width: Math.max(0, parent.width - x - 28 - (bars.visible ? bars.width + 8 : 0))
+            x: disc.visible ? disc.width + Metrics.space3 : 0
+            width: Math.max(0, parent.width - x - (trailing.width > 0 ? trailing.width + Metrics.space3 : 0))
             anchors.verticalCenter: parent.verticalCenter
             PentadText {
                 id: truncatedLabel
@@ -65,7 +78,7 @@ Button {
                 solid: true
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap
-                maximumLineCount: 2
+                maximumLineCount: root.subtitle !== "" ? 1 : 2
             }
             PentadText {
                 visible: root.subtitle !== ""
@@ -78,23 +91,24 @@ Button {
                 wrapMode: Text.NoWrap
             }
         }
-        SignalBars {
-            id: bars
-            visible: root.signalLevel >= 0
-            level: Math.max(0, root.signalLevel)
-            activeColor: root.selected ? Theme.tokens.accent : Theme.tokens.text
-            anchors.right: parent.right
-            anchors.rightMargin: root.selected ? 28 : 0
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        PentadIcon {
-            visible: root.selected
+        Row {
+            id: trailing
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            source: Qt.resolvedUrl("../../assets/icons/material/screenshot/check-symbolic.svg")
-            pixelSize: Metrics.textBody
-            color: Theme.tokens.accent
-            Accessible.ignored: true
+            spacing: Metrics.space2
+            PentadIcon {
+                visible: root.secured
+                anchors.verticalCenter: parent.verticalCenter
+                source: Qt.resolvedUrl("../../assets/icons/material/lock-symbolic.svg")
+                pixelSize: Metrics.panelIcon
+                color: Theme.tokens.textMuted
+                Accessible.ignored: true
+            }
+            SignalBars {
+                visible: root.signalLevel >= 0
+                anchors.verticalCenter: parent.verticalCenter
+                level: Math.max(0, root.signalLevel)
+            }
         }
     }
 }

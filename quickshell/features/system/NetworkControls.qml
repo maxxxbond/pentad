@@ -327,7 +327,11 @@ Item {
                         width: content.width
                         text: accessPoint.name
                         selected: accessPoint.connected
-                        subtitle: accessPoint.security
+                        iconSource: Qt.resolvedUrl("../../assets/icons/material/wifi-symbolic.svg")
+                        subtitle: root.services.text(NetworkLogic.accessPointStatus(accessPoint,
+                            !!root.pendingRequestId && root.requestName === accessPoint.name
+                            && root.requestDevice === accessPoint.device))
+                        secured: NetworkLogic.isSecured(accessPoint.security)
                         signalLevel: accessPoint.bars
                         accessibleName: accessPoint.name + (accessPoint.connected
                             ? root.services.text(" · connected") : "")
