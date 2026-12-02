@@ -3,6 +3,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import '../logic/screenshot-windows.mjs' as Windows
+import '../logic/capture.mjs' as Capture
 
 QtObject {
     id: root
@@ -51,16 +52,41 @@ QtObject {
     property var analysisQueue: []
     signal picked(string token, var result)
     signal pickCancelled(string token)
+    // Capture mode: the area is chosen first and the action second. An action that belongs to
+    // another tool is announced with `actionRequested`; that tool then calls pick() as usual and
+    // gets the area that is already chosen (`captureRect`) instead of a second selection.
+    property var captureRect: null
+    signal actionRequested(string command)
+
+    function runAction(id, rect) {
+        if (!active || mode !== 'capture' || phase !== 'editing' || worker) return false;
+        const action = Capture.captureAction(id);
+        if (!action) return false;
+        if (id === 'edit') { mode = 'edit'; return true; }
+        if (!action.command || !rect || !(rect.width > 0) || !(rect.height > 0)) return false;
+        captureRect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+        actionRequested(action.command);
+        captureRect = null;
+        return mode === 'pick';
+    }
 
     // Ask the user to choose an area. `options`: { label, scale (integer enlargement of the crop), output }.
     function pick(token, options) {
-        if (active || busy || !token) return false;
+        if (!token) return false;
+        const chosen = active && mode === 'capture' && phase === 'editing' && !worker ? captureRect : null;
+        if (!chosen && (active || busy)) return false;
         pickToken = token;
         pickLabel = options && options.label ? String(options.label) : '';
         pickScale = options && Number.isInteger(options.scale) && options.scale >= 1 && options.scale <= 8 ? options.scale : 1;
         pickEngines = options && Array.isArray(options.engines) ? options.engines : [];
         pickChoice = [];
-        if (open('pick', options && options.output ? options.output : '')) return true;
+        if (chosen) {
+            // The overlay is already open on this area: with engines to choose it shows their list,
+            // otherwise the crop starts at once.
+            mode = 'pick';
+            if (pickEngines.length > 0 || finishPick(chosen)) return true;
+            mode = 'capture';
+        } else if (open('pick', options && options.output ? options.output : '')) return true;
         pickToken = '';
         pickLabel = '';
         pickScale = 1;
@@ -124,7 +150,7 @@ QtObject {
 
     function open(requestedMode, requestedOutput) {
         if (active || busy) return false;
-        if (!['edit', 'copy', 'window', 'monitor', 'pick'].includes(requestedMode)) return false;
+        if (!['edit', 'copy', 'window', 'monitor', 'pick', 'capture'].includes(requestedMode)) return false;
         if (requestedMode === 'pick' && !pickToken) return false;
         focusReturnSerial++;
         focusReturnPending = false;
@@ -216,7 +242,7 @@ QtObject {
         if (!active || phase !== 'preparing' || !screenClearing || worker) return;
         captureGateDeadline.stop();
         screenClearing = false;
-        if (mode === 'edit' || mode === 'copy' || mode === 'pick') captureAllOutputs();
+        if (mode === 'edit' || mode === 'copy' || mode === 'pick' || mode === 'capture') captureAllOutputs();
         else captureOutput(pendingOutput);
     }
 
@@ -444,6 +470,7 @@ QtObject {
 
     function close() {
         const abandonedPick = pickToken;
+        captureRect = null;
         pickToken = '';
         pickLabel = '';
         pickScale = 1;

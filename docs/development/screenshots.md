@@ -1,9 +1,9 @@
 # Native screenshot editor
 
 Pentad has its own region selector and annotation editor, written in Quickshell/QML.
-Left-click the bar screenshot button to capture and edit a region. Right-click
-it for quick-copy mode and screenshot settings. CLI entry points are
-`pentad screenshot edit`, `copy`, `window`, `monitor`, and `settings`, with the
+Left-click the bar screenshot button to capture a region and choose what to do
+with it. Right-click it for quick-copy mode and screenshot settings. CLI entry points are
+`pentad screenshot capture`, `edit`, `copy`, `window`, `monitor`, and `settings`, with the
 same `--development`/`--path` options as other commands.
 
 Every capture, whatever starts it (a shortcut, the bar button, the CLI or a tool
@@ -183,6 +183,19 @@ toolbar docked vertically on both sides and the colour popover. It drives canvas
 state and toolbar drag signals directly instead of generating pointer input, so
 real pointer delivery, the hidden cursor on Hyprland, live capture and the
 clipboard need a manual check.
+
+## Capture mode: area first, action second
+
+`Screenshot.open('capture', output)` (the bar button, the `pentad:screenshot-capture` global
+shortcut and the IPC mode `capture`) shows the usual selection and then an action bar beside the
+chosen area instead of the editor toolbar. `quickshell/logic/capture.mjs` lists the actions: copy,
+save and annotate keep the picture; recognize text, translate, search by image and scan QR code
+read it; record area records it. Copy and save export the area as it is and close. Annotate turns
+the overlay into the editor on the same frame. The other actions belong to the area tools:
+`Screenshot.runAction(id, rect)` emits `actionRequested(command)`, `Desktop.command` runs that tool,
+and the tool's `pick()` call receives the area that is already chosen, so nothing is captured or
+selected twice. Search by image shows its engine list beside the area first. The accept key copies
+and closes, as in the editor.
 
 ## Choosing an area for other tools
 

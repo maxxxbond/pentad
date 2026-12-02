@@ -26,7 +26,7 @@ QtObject {
                 safeMode: services.safeMode, preview: services.preview });
         if (command === 'screenshot') {
             if (data.mode === 'settings') return JSON.stringify({ ok: services.screenshot.openSettings() });
-            if (!['edit', 'copy', 'window', 'monitor'].includes(data.mode)
+            if (!['edit', 'copy', 'window', 'monitor', 'capture'].includes(data.mode)
                 || (data.outputId !== undefined && typeof data.outputId !== 'string'))
                 return JSON.stringify({ ok: false, reason: 'invalid-payload' });
             const output = selectedOutput(data.outputId);
