@@ -33,6 +33,9 @@ Item {
     onRecordingChanged: { recordingSince = recording ? Date.now() : 0; activityNow = Date.now() }
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
+    readonly property var focusSessions: services.focusSessions || null
+    readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
+        ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining } : null
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
@@ -48,7 +51,7 @@ Item {
     property double activityNow: Date.now()
     readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, screenShare: screenShare,
-        timerVisible: timerRunning, fileJobs: fileJobs })
+        focus: focusActivity, timerVisible: timerRunning, fileJobs: fileJobs })
     readonly property bool timerVisible: !!activity && activity.kind === 'timer'
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
@@ -217,9 +220,13 @@ Item {
         anchors.fill: parent
         objectName: 'island-menu-trigger'
         acceptedButtons: Qt.LeftButton
-        // While recording, the island is the stop button, as its hover state says.
-        onPressed: root.activity && root.activity.kind === 'recording' && root.services.desktop
-            ? root.services.desktop.command('record') : root.activated()
+        // While recording or in a focus session, the island is the stop button, as its hover state says.
+        onPressed: {
+            const kind = root.activity ? root.activity.kind : '';
+            if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
+            else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
+            else root.activated();
+        }
         onWheel: function(wheel) { root.handleWheel(wheel) }
     }
     HoverHandler { id: hover; blocking: false }

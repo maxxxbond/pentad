@@ -10,6 +10,7 @@ LevelOverlay 1.0 LevelOverlay.qml
 PanelOrganizer 1.0 PanelOrganizer.qml
 PanelCalendar 1.0 PanelCalendar.qml
 TodoList 1.0 TodoList.qml
+FocusPanel 1.0 FocusPanel.qml
 QuickSettingsGrid 1.0 QuickSettingsGrid.qml
 QuickSettingsDetails 1.0 QuickSettingsDetails.qml
 SelectorOption 1.0 SelectorOption.qml

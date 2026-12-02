@@ -53,6 +53,7 @@ QtObject {
     property var updates
     property var batteryCare
     property var sessionRestore
+    property var focusSessions
     property var shelf
     property var stash
     property var cheatsheet

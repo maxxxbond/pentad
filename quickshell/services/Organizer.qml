@@ -115,7 +115,7 @@ QtObject {
     function setTab(tab) {
         const requestId = nextRequestId();
         if (!initialized) { finish(requestId, { ok: false, reason: "loading" }); return requestId; }
-        if (!['calendar', 'tasks'].includes(tab)) { finish(requestId, { ok: false, reason: "invalid" }); return requestId; }
+        if (!OrganizerLogic.organizerTabs.includes(tab)) { finish(requestId, { ok: false, reason: "invalid" }); return requestId; }
         if (document.tab !== tab) mutateDocument(Object.assign({}, document, { tab: tab }));
         finish(requestId, { ok: true });
         return requestId;

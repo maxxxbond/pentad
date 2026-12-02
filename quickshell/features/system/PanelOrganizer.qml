@@ -56,7 +56,8 @@ Item {
                     accessibleName: root.services.text("Organizer")
                     options: [
                         { value: "calendar", label: root.services.text("Calendar") },
-                        { value: "tasks", label: root.services.text("Tasks") }
+                        { value: "tasks", label: root.services.text("Tasks") },
+                        { value: "focus", label: root.services.text("Focus") }
                     ]
                     value: root.activeTab
                     onActivated: function(tab) { root.organizer.setTab(String(tab)); }
@@ -127,6 +128,12 @@ Item {
                 organizer: root.organizer
                 services: root.services
                 visible: root.activeTab === "tasks"
+                enabled: visible && content.enabled
+            }
+            FocusPanel {
+                anchors.fill: parent
+                services: root.services
+                visible: root.activeTab === "focus"
                 enabled: visible && content.enabled
             }
             PentadText {

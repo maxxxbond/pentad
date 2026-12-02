@@ -19,6 +19,7 @@ import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
+import { FOCUS_CHOICES } from './focus-session.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -47,7 +48,8 @@ export const defaults = {
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
-    batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask' },
+    batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask',
+    focusLength: 25, screenTime: true },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -167,6 +169,8 @@ export function parseDocument(name, text) {
       if (typeof value.batteryWarnings !== 'boolean') throw new Error('Invalid battery warnings toggle');
       if (!batteryScreenOffChoices.includes(value.batteryScreenOff)) throw new Error('Invalid battery screen-off delay');
       if (!sessionRestoreModes.includes(value.sessionRestore)) throw new Error('Invalid session restore mode');
+      if (!FOCUS_CHOICES.includes(value.focusLength)) throw new Error('Invalid focus session length');
+      if (typeof value.screenTime !== 'boolean') throw new Error('Invalid screen time toggle');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);
