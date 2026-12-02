@@ -135,6 +135,13 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property BatteryCare batteryCare: BatteryCare {
+        config: container.config
+        power: container.power
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Displays displays: Displays {
         config: container.config
         preview: container.preview
