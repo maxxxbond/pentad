@@ -63,7 +63,9 @@ Item {
         onTriggered: root.shown = root.length
     }
 
-    readonly property real dotSize: Metrics.space3
+    readonly property real dotSize: Metrics.space3 + 2
+    // A new number every time the field appears, so the shapes lean differently each time.
+    readonly property int tiltSeed: Math.floor(Math.random() * 0x7fffffff)
     readonly property real dotStep: dotSize + Metrics.statusGap
 
     opacity: auth.busy ? 0.6 : 1
@@ -155,9 +157,9 @@ Item {
                         width: root.dotStep
                         height: root.dotSize
 
-                        // Each character lands as a dot and settles into a shape of its own. The
-                        // shape depends on the position only, so the row says nothing about what
-                        // was typed.
+                        // Each character lands as a dot and settles into a shape of its own, turning
+                        // to a lean of its own as it does. Shape and lean depend on the position and
+                        // a per-screen random number only, so the row says nothing about what was typed.
                         PentadMorph {
                             width: root.dotSize
                             height: root.dotSize
@@ -166,6 +168,8 @@ Item {
                             color: Theme.tokens.text
                             opacity: slot.lit ? 1 : 0
                             scale: slot.lit ? 1 : 0.5
+                            rotation: slot.lit ? Shapes.characterTilt(slot.index, root.tiltSeed) : 0
+                            Behavior on rotation { PentadSpatialAnimation { speed: "fast" } }
                             Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
                             Behavior on scale { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
                         }

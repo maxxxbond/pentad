@@ -180,6 +180,31 @@ function measured(cubics, corners) {
     return Object.freeze({ cubics, starts, spans, features });
 }
 
+// The area an outline encloses and the centre of that area, as { area, x, y }.
+export function outlineMass(outline) {
+    const points = [];
+    for (const c of outline.cubics) {
+        for (let i = 0; i < 12; i++) {
+            const t = i / 12;
+            const m = 1 - t;
+            points.push([m * m * m * c[0] + 3 * m * m * t * c[2] + 3 * m * t * t * c[4] + t * t * t * c[6],
+                m * m * m * c[1] + 3 * m * m * t * c[3] + 3 * m * t * t * c[5] + t * t * t * c[7]]);
+        }
+    }
+    let doubled = 0;
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const q = points[(i + 1) % points.length];
+        const cross = p[0] * q[1] - q[0] * p[1];
+        doubled += cross;
+        x += (p[0] + q[0]) * cross;
+        y += (p[1] + q[1]) * cross;
+    }
+    return { area: Math.abs(doubled) / 2, x: x / (3 * doubled), y: y / (3 * doubled) };
+}
+
 // A circle is a square rounded all the way: four arcs, so its "corners" sit on the diagonals
 // and pair naturally with the corners of whatever it turns into. `turn` (degrees, clockwise)
 // moves them, for a shape whose own corners lie elsewhere.
