@@ -335,13 +335,17 @@ export const pages = [
   },
   {
     id: 'widgets', group: 'shell', icon: 'material/extension-symbolic.svg', label: 'Widgets',
-    keywords: ['widgets', 'modules', 'slots', 'placement'],
+    keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
     sections: [
       { id: 'catalog', label: 'Catalog',
         help: 'The switch turns a widget on, the gear opens its settings, dragging changes its order on the bar.',
         items: [
         { key: 'widgets', kind: 'select', control: 'catalog', document: 'layout', path: 'widgets',
           label: 'Widgets', keywords: ['add', 'enable', 'order'] },
+      ] },
+      { id: 'sources', label: 'From a link',
+        help: 'Widgets made by others, installed from a git repository into your plugins folder.', items: [
+        { key: 'widgetSourcesPanel', kind: 'text', control: 'panel', panel: 'widget-sources', label: 'Install from a link' },
       ] },
     ],
   },

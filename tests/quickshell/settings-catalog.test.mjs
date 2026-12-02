@@ -18,8 +18,9 @@ test('catalog has the twenty-two pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
     'control-center', 'widgets', 'spotlight', 'notifications', 'screenshots', 'session', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
   // The notification apps list edits its document through the settings controller, so it sits on
-  // the Notifications page; every other panel shows a live device or system service.
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && item.panel !== 'notification-apps'))
+  // the Notifications page, and the widget installer sits with the widgets it installs; every other
+  // panel shows a live device or system service.
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'widget-sources'].includes(item.panel)))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
