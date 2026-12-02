@@ -1,0 +1,21 @@
+{
+  "license": "Apache-2.0",
+  "revision": "737e3324305806514d7909874fa1818ae1808232",
+  "icons": [
+    {
+      "file": "system-update-alt-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/system_update_alt/materialsymbolsrounded/system_update_alt_fill1_20px.svg",
+      "sha256": "998c857fad0592a4a73fb4cf531ff80cb097b814ba9e9cae35957b2de1973d76"
+    },
+    {
+      "file": "newspaper-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/newspaper/materialsymbolsrounded/newspaper_fill1_20px.svg",
+      "sha256": "3b7719df027930ef0c03704a8f6d970d3b39ccb8f066daafb64faf8f18242ced"
+    },
+    {
+      "file": "open-in-new-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/open_in_new/materialsymbolsrounded/open_in_new_fill1_20px.svg",
+      "sha256": "3d9c3377b25e82ab9cbde34a7255eb94457bc69dda629bfba69075246f0bd1a3"
+    }
+  ]
+}

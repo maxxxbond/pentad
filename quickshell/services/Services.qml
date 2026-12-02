@@ -130,6 +130,11 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property Updates updates: Updates {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Displays displays: Displays {
         config: container.config
         preview: container.preview
