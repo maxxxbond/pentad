@@ -16,6 +16,7 @@ PentadHint 1.0 PentadHint.qml
 PentadSeparator 1.0 PentadSeparator.qml
 ContinuousSurface 1.0 ContinuousSurface.qml
 AttachedSideSurface 1.0 AttachedSideSurface.qml
+AttachedTopSurface 1.0 AttachedTopSurface.qml
 OverlayShadowEffect 1.0 OverlayShadowEffect.qml
 SurfaceRegion 1.0 SurfaceRegion.qml
 PentadScrollView 1.0 PentadScrollView.qml
@@ -38,6 +39,7 @@ DropOutline 1.0 DropOutline.qml
 PentadFileDrop 1.0 PentadFileDrop.qml
 PentadSpring 1.0 PentadSpring.qml
 PentadJelly 1.0 PentadJelly.qml
+PentadTravel 1.0 PentadTravel.qml
 PentadHoldButton 1.0 PentadHoldButton.qml
 PentadSectionHeader 1.0 PentadSectionHeader.qml
 PentadListRow 1.0 PentadListRow.qml
