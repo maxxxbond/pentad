@@ -1,0 +1,136 @@
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+import pentad_sources as sources
+import pentad_spotlight as spotlight
+
+
+class HistoryTest(unittest.TestCase):
+    def test_remembers_commands_sources_and_files_but_pins_only_apps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'pentad'
+            for identity in ('cmd-lock', 'src-ssh-box', 'file-/home/u/a.txt'):
+                reply = spotlight.handle({'operation': 'record', 'id': identity}, root, '')
+                self.assertEqual(reply['history']['recent'][0]['id'], identity)
+            for identity in ('window-0x1', 'cmd-run', 'calc-1+1'):
+                with self.assertRaises(ValueError):
+                    spotlight.handle({'operation': 'record', 'id': identity}, root, '')
+            with self.assertRaises(ValueError):
+                spotlight.handle({'operation': 'pin', 'id': 'cmd-lock'}, root, '')
+
+    def test_keeps_two_hundred_recent_results(self):
+        recent = [{'id': f'app-{n}.desktop', 'count': 1, 'used': n} for n in range(300)]
+        value = spotlight.history_value(json.dumps({'version': 1, 'pinned': [], 'recent': recent}))
+        self.assertEqual(len(value['recent']), 200)
+        self.assertEqual(value['recent'][0]['id'], 'app-299.desktop')
+
+
+class SourceOperationTest(unittest.TestCase):
+    def test_runs_a_source_in_its_folder_and_reads_json_lines(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / 'list.py'
+            script.write_text('import os\nprint(\'{"title": "%s"}\' % os.path.basename(os.getcwd()))\nprint("noise")\n')
+            reply = spotlight.handle({'operation': 'source', 'list': [sys.executable, str(script)], 'cwd': directory}, '', '')
+            self.assertEqual(reply['items'], [{'title': Path(directory).name}])
+
+    def test_refuses_a_relative_folder_and_a_shell_string(self):
+        with self.assertRaises(ValueError):
+            spotlight.handle({'operation': 'source', 'list': ['true'], 'cwd': 'relative'}, '', '')
+        with self.assertRaises(ValueError):
+            spotlight.handle({'operation': 'source', 'list': 'echo hi'}, '', '')
+
+    def test_terminal_prefers_xdg_terminal_exec_then_the_users_terminal(self):
+        which = {'xdg-terminal-exec': None, 'foot': '/usr/bin/foot', 'kitty': '/usr/bin/kitty'}
+        with patch.object(spotlight.shutil, 'which', side_effect=lambda name: which.get(name)), \
+                patch.dict(os.environ, {'TERMINAL': 'foot'}):
+            self.assertEqual(spotlight.terminal_command(['ssh', 'box']), ['/usr/bin/foot', '--', 'ssh', 'box'])
+        which['xdg-terminal-exec'] = '/usr/bin/xdg-terminal-exec'
+        with patch.object(spotlight.shutil, 'which', side_effect=lambda name: which.get(name)):
+            self.assertEqual(spotlight.terminal_command(['ssh', 'box']), ['xdg-terminal-exec', 'ssh', 'box'])
+        with patch.object(spotlight.shutil, 'which', return_value=None), self.assertRaises(ValueError):
+            spotlight.terminal_command(['ssh', 'box'])
+
+    def test_spawn_validates_argv_and_detaches(self):
+        with patch.object(spotlight.subprocess, 'Popen') as popen:
+            self.assertTrue(spotlight.handle({'operation': 'spawn', 'argv': ['true']}, '', '')['ok'])
+            self.assertTrue(popen.call_args.kwargs['start_new_session'])
+        with self.assertRaises(ValueError):
+            spotlight.handle({'operation': 'spawn', 'argv': ['']}, '', '')
+
+
+class BuiltinSourcesTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.home = Path(self.directory.name)
+        patches = [patch.object(sources, 'HOME', self.home), patch.object(sources, 'CONFIG', self.home / '.config')]
+        for item in patches:
+            item.start()
+            self.addCleanup(item.stop)
+        self.addCleanup(self.directory.cleanup)
+
+    def test_ssh_lists_named_hosts_from_config_and_includes(self):
+        ssh = self.home / '.ssh'
+        (ssh / 'conf.d').mkdir(parents=True)
+        (ssh / 'config').write_text('Include conf.d/*\nHost box web-?\n  HostName 10.0.0.2\n  User me\nHost *\n  User x\n')
+        (ssh / 'conf.d' / 'work').write_text('Host build\n  HostName build.example\n')
+        items = sources.ssh()
+        self.assertEqual([item['title'] for item in items], ['box', 'build'])
+        self.assertEqual(items[0]['subtitle'], 'me@10.0.0.2')
+        self.assertEqual(items[0]['actions'][0], {'label': 'Connect', 'terminal': ['ssh', 'box']})
+
+    def test_vscode_reads_recent_folders_without_locking(self):
+        project = self.home / 'src' / 'pentad'
+        project.mkdir(parents=True)
+        storage = self.home / '.config' / 'Code' / 'User' / 'globalStorage'
+        storage.mkdir(parents=True)
+        with sqlite3.connect(storage / 'state.vscdb') as connection:
+            connection.execute('CREATE TABLE ItemTable (key TEXT, value TEXT)')
+            entries = {'entries': [{'folderUri': project.as_uri()}, {'folderUri': 'vscode-remote://x/y'},
+                                   {'fileUri': (self.home / 'a.txt').as_uri()}]}
+            connection.execute('INSERT INTO ItemTable VALUES (?, ?)', ('history.recentlyOpenedPathsList', json.dumps(entries)))
+        with patch.object(sources.shutil, 'which', side_effect=lambda name: '/usr/bin/code' if name == 'code' else None):
+            items = sources.vscode()
+        self.assertEqual([(item['title'], item['subtitle']) for item in items], [('pentad', '~/src')])
+        self.assertEqual(items[0]['actions'][0]['run'], ['/usr/bin/code', str(project)])
+
+    def test_obsidian_links_notes_by_vault_and_skips_hidden_folders(self):
+        vault = self.home / 'Notes'
+        (vault / 'Daily').mkdir(parents=True)
+        (vault / '.obsidian').mkdir()
+        (vault / 'Daily' / 'Plan & ideas.md').write_text('x')
+        (vault / '.obsidian' / 'hidden.md').write_text('x')
+        config = self.home / '.config' / 'obsidian'
+        config.mkdir(parents=True)
+        (config / 'obsidian.json').write_text(json.dumps({'vaults': {'a': {'path': str(vault)}}}))
+        items = sources.obsidian()
+        self.assertEqual([item['title'] for item in items], ['Plan & ideas'])
+        self.assertEqual(items[0]['actions'][0]['open'], 'obsidian://open?vault=Notes&file=Daily%2FPlan%20%26%20ideas')
+
+    def test_tmux_and_missing_programs_are_empty(self):
+        with patch.object(sources.shutil, 'which', return_value=None):
+            self.assertEqual(sources.tmux(), [])
+            self.assertEqual(sources.vscode(), [])
+        output = subprocess.CompletedProcess([], 0, stdout='main\t2\t1\nscratch\t1\t0\n')
+        with patch.object(sources.shutil, 'which', return_value='/usr/bin/tmux'), \
+                patch.object(sources.subprocess, 'run', return_value=output):
+            items = sources.tmux()
+        self.assertEqual([(item['title'], item['subtitle']) for item in items],
+                         [('main', '2 windows · attached'), ('scratch', '1 window')])
+
+    def test_cli_prints_an_empty_list_for_a_missing_config(self):
+        script = Path(__file__).resolve().parents[2] / 'tools' / 'pentad_sources.py'
+        env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / '.config'))
+        output = subprocess.run([sys.executable, str(script), 'ssh'], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(json.loads(output.stdout), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

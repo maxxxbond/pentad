@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell.Io
 import '../logic/spotlight-helper.mjs' as Protocol
 
-// One long-lived `pentad_spotlight.py --serve` process for Spotlight's requests, so typing
+// One long-lived `pentad_spotlight.py --serve` process (or another helper speaking its protocol,
+// such as pentad-find) for Spotlight's requests, so typing
 // does not start an interpreter and re-read the emoji bundle per keystroke. It starts with
 // the first request, restarts after a crash or a stuck reply, and stops once Spotlight has
 // been closed and idle for `idleInterval`. Replies are parsed here and handed to `done` as
@@ -18,6 +19,8 @@ QtObject {
     property int replyTimeout: 10000
     property var client: new Protocol.HelperClient()
     property bool workerStarted: false
+    // The process to serve requests; pentad-find replaces it with its own command.
+    property var command: ['python3', root.helperPath, '--state-root', root.stateRoot, '--emoji-data', root.emojiPath, '--serve']
 
     onActiveChanged: watch()
 
@@ -72,7 +75,7 @@ QtObject {
     }
 
     property Process worker: Process {
-        command: ['python3', root.helperPath, '--state-root', root.stateRoot, '--emoji-data', root.emojiPath, '--serve']
+        command: root.command
         stdinEnabled: true
         stdout: SplitParser {
             onRead: line => root.receive(line)

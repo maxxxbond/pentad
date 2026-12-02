@@ -83,30 +83,30 @@ ShellRoot {
                 const indicator = root.findNamedItem(switcher, "active-workspace-indicator");
                 check("selection-reversal-starts-from-current-position", indicator && indicator.x > switcher.slotStride + switcher.circleInset && indicator.x < 23 * switcher.slotStride,
                     indicator ? String(indicator.x) : "indicator missing");
-            } else if (phase === 14) {
+            } else if (phase === 34) {
                 const indicator = root.findNamedItem(switcher, "active-workspace-indicator");
                 check("selection-reversal-settles-at-confirmed-workspace", indicator && indicator.x === switcher.slotStride + switcher.circleInset,
                     indicator ? String(indicator.x) : "indicator missing");
                 root.activeId = "24";
-            } else if (phase === 25) {
+            } else if (phase === 65) {
                 const indicator = root.findNamedItem(switcher, "active-workspace-indicator");
                 const strip = root.findNamedItem(switcher, "workspace-strip");
                 check("confirmed-active-slot-settles-and-remains-visible", indicator && indicator.x === 23 * switcher.slotStride + switcher.circleInset && strip
                     && indicator.x - switcher.circleInset - strip.contentX >= 0 && indicator.x - switcher.circleInset - strip.contentX + switcher.slotSize <= strip.width,
                     indicator && strip ? JSON.stringify({ x: indicator.x, contentX: strip.contentX, width: strip.width }) : "indicator or strip missing");
                 switcher.barRegionHovered = false;
-            } else if (phase === 26) {
+            } else if (phase === 66) {
                 check("reversal-samples-intermediate-width", switcher.width > 36 && switcher.width < 300, String(switcher.width));
                 switcher.barRegionHovered = true;
-            } else if (phase === 27) {
+            } else if (phase === 67) {
                 check("layout-reversal-samples-intermediate-width", switcher.width > 36 && switcher.width < 300, String(switcher.width));
                 switcher.presentationSuppressed = true;
-            } else if (phase === 28) {
+            } else if (phase === 68) {
                 check("suppression-overrides-hover-expansion", !switcher.expanded && switcher.width < 300);
                 Theme.resolve(Object.assign({}, Theme.config, { reducedMotion: true }));
                 switcher.presentationSuppressed = false;
                 switcher.barRegionHovered = true;
-            } else if (phase === 29) {
+            } else if (phase === 69) {
                 check("reduced-motion-snaps-geometry-and-opacity", switcher.width === 300
                     && root.findNamedItem(switcher, "workspace-strip").opacity === 1
                     && root.findNamedItem(switcher, "collapsed-face").opacity === 0,
@@ -115,7 +115,7 @@ ShellRoot {
                         collapsedOpacity: root.findNamedItem(switcher, "collapsed-face").opacity }));
                 switcher.barRegionHovered = false;
                 root.findNamedItem(switcher, "workspace-capsule").forceActiveFocus();
-            } else if (phase === 30) {
+            } else if (phase === 70) {
                 check("keyboard-focus-on-capsule-expands-strip", switcher.expanded
                     && root.findNamedItem(switcher, "workspace-capsule").activeFocus
                     && root.findNamedItem(switcher, "workspace-capsule").color.toString().toLowerCase() === Theme.tokens.surfaceOverlay.toString().toLowerCase(),
@@ -125,7 +125,7 @@ ShellRoot {
                         expected: Theme.tokens.surfaceOverlay.toString() }));
                 root.findNamedItem(switcher, "workspace-focus-target-24").forceActiveFocus();
                 switcher.held = true;
-            } else if (phase === 32) {
+            } else if (phase === 72) {
                 switcher.grabToImage(function(result) {
                     check("held-workspace-capsule-capture", result.saveToFile(Quickshell.env("PENTAD_ARTIFACT_PATH")));
                     finish();

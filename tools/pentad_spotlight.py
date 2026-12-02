@@ -24,6 +24,13 @@ from pentad_files import StoreError, _locked, _read, _root, _write_locked
 REQUEST_LIMIT = 1024 * 1024
 REPLY_LIMIT = 32 * 1024 * 1024
 
+MAX_RECENT = 200
+
+def remembered(value):
+    """Results whose use counts for ranking (frecency): apps, commands, source items and files."""
+    return (isinstance(value, str) and len(value) < 512 and re.match(r'(?:app|cmd|src|file)-', value) is not None
+            and value not in ('cmd-run', 'cmd-run-terminal'))
+
 def history_value(text):
     empty = {"version": 1, "pinned": [], "recent": []}
     try:
@@ -36,10 +43,10 @@ def history_value(text):
     pinned = list(dict.fromkeys(v for v in value.get('pinned', []) if valid(v)))[:40] if isinstance(value.get('pinned'), list) else []
     recent = {}
     for item in value.get('recent', []) if isinstance(value.get('recent'), list) else []:
-        if (isinstance(item, dict) and valid(item.get('id')) and type(item.get('count')) is int
+        if (isinstance(item, dict) and remembered(item.get('id')) and type(item.get('count')) is int
                 and item['count'] > 0 and type(item.get('used')) in (int, float) and 0 <= item['used'] < 1e16):
             recent[item['id']] = dict(id=item['id'], count=min(10000, item['count']), used=item['used'])
-    return dict(version=1, pinned=pinned, recent=sorted(recent.values(), key=lambda v: -v['used'])[:100])
+    return dict(version=1, pinned=pinned, recent=sorted(recent.values(), key=lambda v: -v['used'])[:MAX_RECENT])
 
 def command(argv, data=None):
     result = subprocess.run(argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3, check=True)
@@ -158,6 +165,65 @@ def find_files(query, home, config_home):
             break
     return files
 
+SOURCE_OUTPUT_LIMIT = 4 * 1024 * 1024
+
+def valid_argv(argv):
+    if (not isinstance(argv, list) or not 0 < len(argv) <= 64
+            or not all(isinstance(part, str) and len(part) <= 4096 and '\0' not in part for part in argv) or not argv[0]):
+        raise ValueError('Invalid command')
+    return argv
+
+def run_source(argv, cwd):
+    """Runs a result source's list command and returns what it printed: a JSON array (or an object
+    with `items`), or one JSON object per line. Spotlight validates every item it gets."""
+    argv = valid_argv(argv)
+    if cwd is not None and (not isinstance(cwd, str) or not os.path.isabs(cwd) or not os.path.isdir(cwd)):
+        raise ValueError('Invalid folder')
+    try:
+        result = subprocess.run(argv, cwd=cwd or str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=5)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError('Source timed out') from error
+    output = result.stdout[:SOURCE_OUTPUT_LIMIT].decode('utf-8', errors='replace').strip()
+    if not output:
+        return []
+    try:
+        value = json.loads(output)
+    except ValueError:
+        value = []
+        for line in output.splitlines()[:1000]:
+            try:
+                value.append(json.loads(line))
+            except ValueError:
+                continue
+    if isinstance(value, dict):
+        value = value.get('items', [])
+    return value[:1000] if isinstance(value, list) else []
+
+# How each terminal takes a command to run; `--` ends their own options where they have them.
+TERMINALS = (('kitty', ['--']), ('foot', ['--']), ('alacritty', ['-e']), ('ghostty', ['-e']),
+             ('wezterm', ['start', '--']), ('konsole', ['-e']), ('gnome-terminal', ['--']), ('ptyxis', ['--']),
+             ('kgx', ['--']), ('xfce4-terminal', ['-x']), ('tilix', ['-e']), ('xterm', ['-e']))
+
+def terminal_command(argv):
+    """argv wrapped for the user's terminal: xdg-terminal-exec when present (it honours the user's
+    choice), then $TERMINAL when it is one we know how to call, then the first known one installed."""
+    if shutil.which('xdg-terminal-exec'):
+        return ['xdg-terminal-exec', *argv]
+    preferred = os.path.basename(os.environ.get('TERMINAL', '').split(' ')[0])
+    known = dict(TERMINALS)
+    order = ([preferred] if preferred in known else []) + [name for name, _ in TERMINALS]
+    for name in order:
+        path = shutil.which(name)
+        if path:
+            return [path, *known[name], *argv]
+    raise ValueError('No terminal found')
+
+def spawn(argv):
+    """Starts a program detached from Spotlight, with its output discarded."""
+    subprocess.Popen(argv, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
 def emoji_records(emoji_path, languages, cache=None):
     """Decode the requested locales. A serving helper passes its own `cache` dict, which keeps the
     parsed bundle and the decoded locales until the bundle file changes on disk."""
@@ -186,8 +252,8 @@ def handle(request, state_root, emoji_path, cache=None):
             text, _ = _read(root / 'spotlight.json')
             return dict(ok=True, history=history_value(text))
         identity = request.get('id')
-        if not isinstance(identity, str) or not identity.startswith('app-') or len(identity) >= 512:
-            raise ValueError('Invalid app identity')
+        if not remembered(identity) or (operation == 'pin' and not identity.startswith('app-')):
+            raise ValueError('Invalid result identity')
         with _locked(root):
             text, revision = _read(root / 'spotlight.json')
             history = history_value(text)
@@ -196,7 +262,7 @@ def handle(request, state_root, emoji_path, cache=None):
                                      else (history['pinned'] + [identity])[-40:])
             else:
                 count = next((v['count'] for v in history['recent'] if v['id'] == identity), 0)
-                history['recent'] = [dict(id=identity, count=min(10000, count + 1), used=int(time.time() * 1000))] + [v for v in history['recent'] if v['id'] != identity][:99]
+                history['recent'] = [dict(id=identity, count=min(10000, count + 1), used=int(time.time() * 1000))] + [v for v in history['recent'] if v['id'] != identity][:MAX_RECENT - 1]
             _write_locked(root, 'spotlight', json.dumps(history, ensure_ascii=False), revision)
         return dict(ok=True, history=history)
     if operation == 'emoji':
@@ -229,6 +295,14 @@ def handle(request, state_root, emoji_path, cache=None):
         home = Path.home()
         config_home = os.environ.get('XDG_CONFIG_HOME') or str(home / '.config')
         return dict(ok=True, files=find_files(query, home, config_home))
+    if operation == 'source':
+        return dict(ok=True, items=run_source(request.get('list'), request.get('cwd')))
+    if operation == 'spawn':
+        argv = valid_argv(request.get('argv'))
+        if request.get('terminal') is True:
+            argv = terminal_command(argv)
+        spawn(argv)
+        return dict(ok=True)
     if operation == 'steam-icons':
         return dict(ok=True, icons=steam_icons())
     if operation == 'clipboard-list':

@@ -53,6 +53,8 @@ export interface WidgetManifest {
   pentads?: WidgetZone[];
   defaults?: Record<string, SettingValue>; settingsFields?: SettingsField[];
   tool?: ToolMetadata;
+  /** Result sources the widget adds to Spotlight. Hosts older than this key ignore it. */
+  spotlight?: SpotlightMetadata;
   /**
    * Capabilities the widget may call through `services.capabilities`: unique dotted names, at most 16.
    * A call to an undeclared capability fails with `denied`. Hosts older than this key ignore it.
@@ -61,6 +63,45 @@ export interface WidgetManifest {
   /** Secret-store references only; never secret values. */
   credentials?: Record<string, `secret://${string}`>;
 }
+export interface SpotlightMetadata {
+  protocolVersion: 1;
+  sources: SpotlightSource[];
+}
+/**
+ * A list command Spotlight runs (argv, no shell; "./name" is inside the widget's folder, which is also
+ * its working directory). It prints a JSON array of `SpotlightItem`, an object with `items`, or one
+ * item per line, within 5 seconds and 4 MiB. Spotlight filters and ranks the items itself.
+ */
+export interface SpotlightSource {
+  id: string;
+  title: string;
+  list: string[];
+  /** Typing the keyword and a space lists this source alone. */
+  keyword?: string;
+  /** How long a listing stays fresh; 0 lists again on every open. Default 60. */
+  cacheSeconds?: number;
+  /** Items answer only in the ">" command mode. */
+  commands?: boolean;
+  /** Items join the general search; false keeps them behind the keyword. Default true. */
+  global?: boolean;
+  /** An icon theme name or "./file.svg" in the widget's folder. */
+  icon?: string;
+}
+export interface SpotlightItem {
+  id?: string;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  keywords?: string[];
+  /** The first action is what Enter does; Tab lists the others. */
+  actions: SpotlightItemAction[];
+}
+export type SpotlightItemAction = { label: string } & (
+  | { run: string[] }
+  | { terminal: string[] }
+  | { open: string }
+  | { copy: string }
+);
 export interface ToolMetadata {
   protocolVersion: 1;
   category: string;

@@ -293,7 +293,8 @@ Column {
                         prominent: true
                         diameter: 40
                         glyphPixelSize: 24
-                        cornerRadius: 12
+                        // A rounded square while paused; it rounds up into a circle while music plays.
+                        cornerRadius: pausedProminent ? 12 : diameter / 2
                         pausedProminent: !root.player || root.player.playback !== "playing"
                         accent: root.artAccent
                         enabled: !!root.player && !!root.player.canPlayPause

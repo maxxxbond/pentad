@@ -359,7 +359,8 @@ export const pages = [
   },
   {
     id: 'spotlight', group: 'shell', icon: 'material/radio-button-checked-symbolic.svg', label: 'Spotlight',
-    keywords: ['spotlight', 'search', 'emoji', 'languages', 'calculator', 'web', 'engine', 'clipboard', 'paste'],
+    keywords: ['spotlight', 'search', 'emoji', 'languages', 'calculator', 'web', 'engine', 'clipboard', 'paste',
+      'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes'],
     sections: [
       { id: 'results', label: 'Results', items: [
         toggle('calculator', 'spotlight', 'calculator', 'Calculator', true,
@@ -370,6 +371,20 @@ export const pages = [
           label: 'Search engine',
           options: webSearchEngines.map(engine => opt(engine.id, engine.name)),
           visibleWhen: { key: 'webSearch', equals: true } },
+        toggle('windows', 'spotlight', 'windows', 'Open windows', true,
+          { help: 'Finds windows by title or app and switches to them.' }),
+        toggle('fileIndex', 'spotlight', 'fileIndex', 'Live file index', true,
+          { help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
+      ] },
+      { id: 'sources', label: 'Sources', items: [
+        toggle('sourceSsh', 'spotlight', 'sources.ssh', 'SSH hosts', true,
+          { help: 'Hosts from ~/.ssh/config. Type ssh to list them all.' }),
+        toggle('sourceVscode', 'spotlight', 'sources.vscode', 'Recent projects', true,
+          { help: 'Folders recently opened in VS Code, VSCodium or Cursor. Type code to list them all.' }),
+        toggle('sourceTmux', 'spotlight', 'sources.tmux', 'Terminal sessions', true,
+          { help: 'Running tmux sessions. Type tmux to list them all.' }),
+        toggle('sourceObsidian', 'spotlight', 'sources.obsidian', 'Notes', true,
+          { help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
       ] },
       { id: 'clipboard', label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',

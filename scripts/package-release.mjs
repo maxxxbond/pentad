@@ -31,7 +31,8 @@ try {
   const root = path.join(work, name);
   // The same paths as in the repository, so packaging/install.sh works unchanged; runtime/ replaces the build.
   run(process.execPath, [path.join(repo, 'scripts/build-quickshell.mjs'), '--output', path.join(root, 'runtime')]);
-  for (const file of ['README.md', 'LICENSE', 'TRADEMARK.md', 'LICENSES', 'packaging/install.sh', 'packaging/README.md', 'scripts/pentad']) {
+  for (const file of ['README.md', 'LICENSE', 'TRADEMARK.md', 'LICENSES', 'packaging/install.sh', 'packaging/README.md', 'scripts/pentad', 'scripts/build-native.sh',
+    'native/pentad-find/Cargo.toml', 'native/pentad-find/Cargo.lock', 'native/pentad-find/src']) {
     await cp(path.join(repo, file), path.join(root, file), { recursive: true });
   }
   const tarball = path.join(work, `${name}.tar`);

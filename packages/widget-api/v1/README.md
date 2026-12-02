@@ -79,10 +79,32 @@ function acceptInput(items, choice) {
 }
 ```
 
+## Spotlight sources
+
+A widget can add results to Spotlight with a `spotlight` object. Each source names a list command that Spotlight runs when it opens (at most once per `cacheSeconds`, default 60), and Spotlight filters, ranks and remembers the items itself, so a source never sees what the user types.
+
+```json
+"spotlight": {
+  "protocolVersion": 1,
+  "sources": [
+    { "id": "hosts", "title": "Servers", "keyword": "srv", "list": ["./list-servers.py"], "cacheSeconds": 300 }
+  ]
+}
+```
+
+- `list` is an argv array, never a shell string. `./name` runs a program in the widget's folder, which is also the working directory; a bare name is looked up on `PATH`. The program prints, within 5 seconds and 4 MiB, a JSON array of items, an object with `items`, or one JSON item per line.
+- An item is `{ "id", "title", "subtitle", "icon", "keywords", "actions" }`; only `title` and one action are required. Actions are `{ "label": "Connect", "terminal": ["ssh", "box"] }` (runs in the user's terminal), `{ "label", "run": [argv] }` (starts a program), `{ "label", "open": "https://…" }` (an absolute path or an http, https, mailto, file, obsidian, vscode and similar app link) or `{ "label", "copy": "text" }`. The first action is what Enter does; Tab lists the others. Items that break these rules are dropped, at most 500 are kept.
+- With `keyword`, typing it and a space lists the source alone. Items also join the general search, ranked below applications, unless `global` is `false`. With `commands: true` they answer only in the `>` command mode.
+- `icon` is an icon theme name or `./file.svg` in the widget's folder.
+- Users can turn a widget's sources off in Settings > Spotlight (`sources.<widget id>: false` in `spotlight.json`).
+
+Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`) and Obsidian notes (`notes`).
+
 ## Compatibility notes
 
 - **External widgets receive only the documented services.** Earlier development snapshots forwarded every adapter of the runtime's service container to every widget, so an external widget could read undocumented members such as `services.config`, `services.plugins`, `services.fileTools`, `services.desktop` or `services.popups`. These members are host-internal and are now `undefined` for external widgets (`services.chat` is `null`); built-in widgets are unchanged. An external widget that relied on one of them must use a documented service instead, or guard the member (`services.config && …`) and degrade. `apiVersion` stays `1`: the documented contract did not change.
 - `services.capabilities` is additive; see the compatibility note under [Capabilities](#capabilities).
+- `spotlight` is additive: hosts before it ignore the key, so a widget that declares sources still loads there without them.
 
 ## Capabilities
 

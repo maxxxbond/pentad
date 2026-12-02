@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.theme
 import qs.components
+import "../../logic/shapes.mjs" as Shapes
 
 Button {
     id: control
@@ -16,6 +17,8 @@ Button {
     readonly property url iconSource: glyph ? Qt.resolvedUrl('../../assets/icons/material/media/'
         + glyph.replace(/_/g, '-') + '-symbolic.svg') : ''
     readonly property bool iconReady: symbol.imageStatus === Image.Ready
+    // Play and pause are drawn as one glyph that morphs between the two, not as two icons.
+    readonly property var morphGlyph: glyph === "play_arrow" ? Shapes.play : glyph === "pause" ? Shapes.pause : null
     implicitWidth: diameter
     implicitHeight: diameter
     property color foreground: !enabled ? Theme.tokens.textMuted
@@ -37,11 +40,25 @@ Button {
             pixelSize: control.glyphPixelSize
             source: control.iconSource
             color: control.foreground
+            visible: control.morphGlyph === null
             Accessible.ignored: true
+        }
+        PentadMorph {
+            anchors.centerIn: parent
+            width: control.glyphPixelSize
+            height: control.glyphPixelSize
+            visible: control.morphGlyph !== null
+            glyph: control.morphGlyph
+            color: control.foreground
         }
     }
     background: Rectangle {
         radius: control.cornerRadius
+        Behavior on radius {
+            PentadSpatialAnimation {
+                speed: "fast"
+            }
+        }
         color: control.prominent ? (control.pausedProminent
                 ? control.down ? Qt.alpha(control.accent, 0.42)
                 : control.hovered ? Qt.alpha(control.accent, 0.88)

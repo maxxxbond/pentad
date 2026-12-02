@@ -5,6 +5,9 @@ import Quickshell.Hyprland
 import '../logic/spotlight-apps.mjs' as Apps
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-dispatch.mjs' as Dispatch
+import '../logic/spotlight-sources.mjs' as Sources
+import '../logic/settings-catalog.mjs' as SettingsCatalog
+import '../logic/bar-tools.mjs' as BarTools
 
 QtObject {
     id: root
@@ -27,6 +30,46 @@ QtObject {
     property var history: Dispatch.emptyHistory()
     property var clipboard: []
     property var files: []
+    // Open windows, read from Hyprland when Spotlight opens.
+    property var windows: []
+    // Result sources: the built-in ones and those widget manifests declare under "spotlight".
+    readonly property string helpersDir: services.config.helperPath.replace(/\/[^/]*$/, '')
+    readonly property var builtinSources: [
+        { id: 'ssh', title: 'SSH hosts', keyword: 'ssh', icon: 'asset:tabler/plug-connected-symbolic.svg', cacheSeconds: 300 },
+        { id: 'vscode', title: 'Projects', keyword: 'code', icon: 'asset:material/tools/code-symbolic.svg', cacheSeconds: 120 },
+        { id: 'tmux', title: 'Terminal sessions', keyword: 'tmux', icon: 'asset:tabler/device-desktop-symbolic.svg', cacheSeconds: 0 },
+        { id: 'obsidian', title: 'Notes', keyword: 'notes', icon: 'asset:material/planner-review-symbolic.svg', cacheSeconds: 120 }
+    ].filter(source => (services.config.documents.spotlight?.sources || {})[source.id] !== false)
+        .map(source => Object.assign(Sources.parseSourceDeclaration(Object.assign({}, source, {
+            list: ['python3', helpersDir + '/pentad_sources.py', source.id] })), { title: tr(source.title), cwd: '' }))
+    readonly property var pluginSources: {
+        const found = [];
+        const catalog = services.plugins?.catalog || {};
+        for (const id of Object.keys(catalog)) {
+            const entry = catalog[id], spotlight = entry?.manifest?.spotlight;
+            if (!spotlight || !Array.isArray(spotlight.sources) || (services.config.documents.spotlight?.sources || {})[id] === false) continue;
+            const folder = decodeURIComponent(String(entry.baseUrl || '').replace(/^file:\/\//, '')).replace(/\/[^/]*\.json$/, '').replace(/\/$/, '');
+            for (const raw of spotlight.sources.slice(0, 8)) {
+                const source = Sources.parseSourceDeclaration(raw, id);
+                if (!source || !folder.startsWith('/')) continue;
+                // "./list" names a program inside the widget's folder; icons may too.
+                if (source.list[0].startsWith('./')) source.list[0] = folder + source.list[0].slice(1);
+                if (source.icon.startsWith('./')) source.icon = folder + source.icon.slice(1);
+                source.cwd = folder;
+                found.push(source);
+            }
+        }
+        return found;
+    }
+    readonly property var sources: builtinSources.concat(pluginSources)
+    // Items by source id, and when each was listed; a source is listed again after its cacheSeconds.
+    property var sourceItems: ({})
+    property var sourceListed: ({})
+    readonly property var commands: Sources.shellCommands({ pages: SettingsCatalog.pages, tools: BarTools.barTools,
+        text: (source, args) => tr(source, args) })
+    readonly property bool windowsEnabled: services.config.documents.spotlight?.windows !== false
+    // pentad-find, the live file index; false once it turned out not to be installed.
+    property bool fileIndexAvailable: services.config.documents.spotlight?.fileIndex !== false
     // Clipboard image shown in the preview pane for the selected entry; decoded lazily.
     property string selectionImage: ''
     // Full text of the selected clipboard entry as { text, length, lines }, or null until decoded:
@@ -67,6 +110,8 @@ QtObject {
             clipboardPastes ? { id: 'copy', label: tr('Copy'), shortcut: 'Ctrl+C' }
                 : pasteTarget ? { id: 'paste', label: tr('Paste'), shortcut: 'Shift+Enter' } : null,
             { id: 'delete', label: tr('Delete'), shortcut: 'Ctrl+Delete' }].filter(item => item) : []),
+        ...(selectedResult.category === 'source' ? selectedResult.actions.slice(1).map((item, index) => ({
+            id: 'source-' + (index + 1), label: tr(item.label), shortcut: '' })) : []),
         ...(selectedResult.category === 'file' ? [
             { id: 'reveal', label: tr('Show in folder'), shortcut: '' },
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
@@ -74,7 +119,8 @@ QtObject {
         ] : []),
         { id: 'mode-app', label: tr('Applications'), shortcut: '' },
         { id: 'mode-clipboard', label: tr('Clipboard'), shortcut: 'cb' },
-        { id: 'mode-emoji', label: 'Emoji', shortcut: ':' }
+        { id: 'mode-emoji', label: 'Emoji', shortcut: ':' },
+        { id: 'mode-command', label: tr('Commands'), shortcut: '>' }
     ]
     onQueryChanged: {
         page = 'results'; previewImage = ''; error = ''; status = '';
@@ -178,6 +224,16 @@ QtObject {
         emojiPath: decodeURIComponent(Qt.resolvedUrl('../assets/spotlight/emoji.json').toString().replace(/^file:\/\//, ''))
         active: root.visible
     }
+    property SpotlightHelper fileIndex: SpotlightHelper {
+        helperPath: ''
+        stateRoot: ''
+        emojiPath: ''
+        command: [root.helpersDir + '/pentad-find', 'serve', '--exclude', 'node_modules', '--exclude', '__pycache__', '--cache',
+            (Quickshell.env('XDG_CACHE_HOME') || Quickshell.env('HOME') + '/.cache') + '/pentad/file-index']
+        active: root.visible
+        // Live updates need it running; after ten idle minutes it stops and reloads its saved index next time.
+        idleInterval: 600000
+    }
     function request(payload, done, key) {
         if (services.preview || services.safeMode) { Qt.callLater(() => done({ ok: false, reason: 'denied' })); return; }
         helper.request(payload, done, key);
@@ -205,17 +261,44 @@ QtObject {
         pasteTarget = typeof services.hyprland?.activeWindow === 'function' ? services.hyprland.activeWindow() : null;
         pendingPaste = null; pasteTimer.stop();
         pointerSeen = false;
+        windows = windowsEnabled ? currentWindows() : [];
         session.open(); visible = true; search();
+        loadSources();
+        if (fileIndexAvailable && !services.preview && !services.safeMode)
+            fileIndex.request({ operation: 'status' }, reply => { if (reply.reason === 'unavailable') fileIndexAvailable = false; });
         if (!steamIconsRequested) {
             steamIconsRequested = true;
             request({ operation: 'steam-icons' }, result => { if (result.ok) steamIcons = result.icons; });
+        }
+    }
+    function currentWindows() {
+        if (typeof services.hyprland?.nativeClientRows !== 'function' || services.preview) return [];
+        return services.hyprland.nativeClientRows().rows.filter(row => row.mapped !== false && row.address !== pasteTarget?.address)
+            .map(row => ({ address: row.address, title: row.title, class: row.class || row.initialClass,
+                workspace: row.workspace?.id ?? '' }));
+    }
+    function loadSources() {
+        if (services.preview || services.safeMode) return;
+        const now = Date.now();
+        for (const source of sources) {
+            if (now - (sourceListed[source.id] || 0) < source.cacheSeconds * 1000) continue;
+            const id = source.id;
+            const payload = { operation: 'source', list: source.list };
+            if (source.cwd) payload.cwd = source.cwd;
+            requestLatest('source-' + id, payload, reply => {
+                if (!reply.ok) return;
+                sourceItems = Object.assign({}, sourceItems, { [id]: Sources.parseSourceItems(reply.items, id) });
+                sourceListed = Object.assign({}, sourceListed, { [id]: Date.now() });
+                // Fresh items join the results on screen; clipboard and emoji modes do not show sources.
+                if (visible && !searchPending && query.trim() && !/^(?::|cb(?: |$))/.test(query.trim())) search();
+            });
         }
     }
     function close() {
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
         query = ''; results = []; selectedIndex = 0; page = 'results';
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
-        files = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
+        files = []; windows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
         selectionText = null; textCache.clear();
     }
     function clipTextId(result) {
@@ -242,10 +325,15 @@ QtObject {
     function accept(token) {
         if (!session.current(token)) return;
         dispatcher.cancel();
-        dispatcher = Dispatch.createSearchDispatcher(Search.createDefaultProviders({
+        const providers = Search.createDefaultProviders({
             apps: catalog, clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files,
             options: services.config.documents.spotlight || {}
-        }));
+        });
+        providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
+        if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog));
+        for (const source of sources) if (sourceItems[source.id]?.length)
+            providers.push(Sources.createSourceProvider(source, sourceItems[source.id]));
+        dispatcher = Dispatch.createSearchDispatcher(providers);
         dispatcher.query(query, true).then(items => {
             if (!session.accept(token, items)) return;
             const previous = results[selectedIndex]?.id;
@@ -288,12 +376,24 @@ QtObject {
         } else {
             accept(token);
             // Files arrive as a second wave so applications never wait for the file search.
-            if (clean.length >= 2 && !/^[=?]/.test(clean)) requestLatest('files', { operation: 'files', query: clean }, reply => {
-                if (!session.current(token) || !reply.ok) return;
-                files = reply.files;
-                accept(token);
-            });
+            if (clean.length >= 2 && !/^[=?>]/.test(clean)) findFiles(clean, token);
         }
+    }
+    // The live index answers when installed; plocate and fd (through the Python helper) otherwise.
+    function findFiles(text, token) {
+        const done = reply => {
+            if (reply.reason === 'unavailable' && fileIndexAvailable) {
+                fileIndexAvailable = false;
+                findFiles(text, token);
+                return;
+            }
+            if (!session.current(token) || !reply.ok) return;
+            files = reply.files;
+            accept(token);
+        };
+        if (fileIndexAvailable && !services.preview && !services.safeMode)
+            fileIndex.request({ operation: 'files', query: text }, done, 'files');
+        else requestLatest('files', { operation: 'files', query: text }, done);
     }
     function rerank() {
         const id = selectedResult?.id;
@@ -336,6 +436,9 @@ QtObject {
         });
     }
     function primaryLabel(result) {
+        if (result?.category === 'window') return tr('Switch to');
+        if (result?.category === 'command') return tr('Run');
+        if (result?.category === 'source') return tr(result.actions[0]?.label || 'Open');
         return result?.category === 'app' || result?.category === 'file' ? tr('Open')
             : result?.category === 'web' ? tr('Search')
             : result?.category === 'clipboard' && clipboardPastes ? tr('Paste') : tr('Copy');
@@ -348,11 +451,12 @@ QtObject {
         }
         return ({ app: tr('Applications'), calc: tr('Calculator'),
             clipboard: tr('Clipboard'), emoji: 'Emoji', file: tr('Files'),
-            web: tr('Web search') })[result.category] || '';
+            web: tr('Web search'), window: tr('Windows'), command: tr('Commands'),
+            source: result.group || '' })[result.category] || '';
     }
     function runAction(id) {
-        if (id === 'mode-app' || id === 'mode-clipboard' || id === 'mode-emoji') {
-            const nextQuery = id === 'mode-app' ? '' : id === 'mode-clipboard' ? 'cb ' : ':';
+        if (id === 'mode-app' || id === 'mode-clipboard' || id === 'mode-emoji' || id === 'mode-command') {
+            const nextQuery = id === 'mode-app' ? '' : id === 'mode-clipboard' ? 'cb ' : id === 'mode-command' ? '> ' : ':';
             page = 'results';
             if (query === nextQuery && pending) {
                 session.revision++; dispatcher.cancel(); searchPending = true; queryTimer.restart();
@@ -365,6 +469,7 @@ QtObject {
         else if (id === 'copy') activate(selectedIndex, false, false, false, false);
         else if (id === 'paste') activate(selectedIndex, false, false, false, true);
         else if (id === 'reveal') activate(selectedIndex, false, false, true);
+        else if (id.startsWith('source-')) runResult(selectedResult, Number(id.slice(7)));
         else activate(selectedIndex, id === 'delete');
     }
     // paste: undefined follows the Enter setting, false only copies, true pastes into pasteTarget.
@@ -373,6 +478,7 @@ QtObject {
         if (index !== undefined) selectedIndex = index;
         const result = selectedResult;
         if (!result) return false;
+        if (['window', 'command', 'source'].includes(result.category)) return runResult(result, 0);
         const target = pasteTarget;
         const pasting = result.category === 'clipboard' && !remove && !keepOpen && !!target
             && (paste === undefined ? clipboardPastes : paste);
@@ -381,7 +487,7 @@ QtObject {
         actionPending = session.actionPending; error = ''; status = '';
         const done = reply => {
             const current = session.endAction(token);
-            if (reply.ok && result.category === 'app') {
+            if (reply.ok && Dispatch.remembered(result.id)) {
                 history = Dispatch.recordLaunch(history, result.id);
                 request({ operation: 'record', id: result.id }, saved => {
                     if (saved.ok) history = Dispatch.parseHistory(JSON.stringify(saved.history));
@@ -420,5 +526,66 @@ QtObject {
             request({ operation: remove ? 'delete-clip' : 'copy-clip', id: result.preview.metadata.ID }, done);
         } else request({ operation: 'copy-text', text: result.category === 'file' ? result.preview.path : result.actions[0].data.text }, done);
         return true;
+    }
+    function remember(result) {
+        if (!Dispatch.remembered(result.id) || services.preview || services.safeMode) return;
+        history = Dispatch.recordLaunch(history, result.id);
+        request({ operation: 'record', id: result.id }, saved => {
+            if (saved.ok) history = Dispatch.parseHistory(JSON.stringify(saved.history));
+        });
+    }
+    // Windows, commands and source items: Spotlight closes first, so what they open gets the focus
+    // (and a screenshot does not catch the overlay).
+    function runResult(result, actionIndex) {
+        if (services.preview || services.safeMode || pending || !result) return false;
+        if (result.category === 'window') {
+            const address = result.actions[0].data.address;
+            if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
+            close();
+            services.hyprland.dispatch('hl.dsp.focus({ window = ' + JSON.stringify('address:' + address) + ' })',
+                'focuswindow address:' + address);
+            return true;
+        }
+        const entry = result.actions[actionIndex]?.data;
+        if (!entry) return false;
+        const output = outputName;
+        remember(result);
+        close();
+        if (result.category === 'command') runCommand(entry, output);
+        else if (entry.kind === 'run' || entry.kind === 'terminal')
+            request({ operation: 'spawn', argv: entry.argv, terminal: entry.kind === 'terminal' }, reportFailure);
+        else if (entry.kind === 'open')
+            request({ operation: 'spawn', argv: ['xdg-open', entry.target] }, reportFailure);
+        else if (entry.kind === 'copy') request({ operation: 'copy-text', text: entry.text }, reportFailure);
+        return true;
+    }
+    function reportFailure(reply) {
+        if (!reply.ok) console.warn('Spotlight: the action did not start (' + (reply.message || reply.reason) + ')');
+    }
+    function runCommand(run, output) {
+        if (run.kind === 'settings') services.settings.openPage(run.page || undefined);
+        else if (run.kind === 'session') services.session.request(run.action);
+        else if (run.kind === 'shell') request({ operation: 'spawn', argv: run.argv, terminal: run.terminal === true }, reportFailure);
+        else if (run.kind === 'bar') runBarAction(run.action, output);
+    }
+    // The bar's own dispatch (BarWindow.onActionRequested) for the tools Spotlight offers as commands.
+    function runBarAction(action, output) {
+        if (action === 'dnd') services.notifications.toggleDnd(!services.notifications.quiet);
+        else if (action === 'screenshot') services.screenshot.open('edit', output);
+        else if (action === 'night') services.quickSettings.toggleNight();
+        else if (action === 'bluetooth') services.quickSettings.toggleBluetooth();
+        else if (action === 'airplane') services.quickSettings.toggleAirplane();
+        else if (action === 'overnight') services.overnight.toggle();
+        else if (action === 'privacy') services.notifications.privacy = !services.notifications.privacy;
+        else if (action === 'saver') {
+            const state = services.power.profileState;
+            if (state.kind !== 'ready') return;
+            const balanced = state.value.profiles.indexOf('balanced') >= 0 ? 'balanced' : state.value.profiles[0];
+            services.power.setProfile(state.value.actual === 'power-saver' ? balanced : 'power-saver');
+        } else if (action === 'focus') {
+            const entering = !services.desktop.state.value.focus;
+            services.desktop.command('focus');
+            services.notifications.setDnd(entering);
+        } else services.desktop.command(action);
     }
 }
