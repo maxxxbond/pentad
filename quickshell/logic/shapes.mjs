@@ -46,9 +46,9 @@ export const characterShapes = Object.freeze([
     Object.freeze([circle(0.5, 0.5, 0.48)]),
     Object.freeze([roundedRect(0.06, 0.06, 0.88, 0.88, 0.26)]),
     regular(5, 0.54, 0.14, 0, 0.53),
-    regular(4, 0.56, 0.14),
-    regular(6, 0.52, 0.12, 30),
-    regular(3, 0.66, 0.16, 0, 0.6),
+    regular(4, 0.55, 0.14),
+    regular(6, 0.51, 0.12, 30),
+    regular(3, 0.68, 0.16, 0, 0.6),
 ]);
 
 // The shape for the character at a position. It depends on the position only, never on what
