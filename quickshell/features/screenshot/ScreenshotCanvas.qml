@@ -170,6 +170,8 @@ Item {
     function deleteSelected() {
         if (!selectedId) return;
         const a = annotationById(selectedId);
+        // A locked layer is protected from the keyboard as well as from the pointer.
+        if (a && a.locked) return;
         // With a bend point grabbed, Delete straightens that bend and keeps the line.
         if (isPath(a) && selectedPoint >= 0 && selectedPoint < a.points.length) {
             try { edited(Model.updateAnnotation(document, selectedId, Model.removePathPoint(a, selectedPoint))); }
@@ -224,7 +226,7 @@ Item {
             if (!full && crop.width > 0 && crop.height > 0) {
                 ctx.save();
                 ctx.beginPath(); ctx.rect(crop.x, crop.y, crop.width, crop.height); ctx.clip();
-                for (const a of root.document.annotations) root.paintAnnotation(ctx, root.shown(a));
+                for (const a of root.document.annotations) if (!a.hidden) root.paintAnnotation(ctx, root.shown(a));
                 if (root.draft && root.draft.kind === 'annotation') root.paintAnnotation(ctx, root.draft.annotation);
                 ctx.restore();
             }
@@ -232,8 +234,11 @@ Item {
             if (root.selectedId) {
                 const stored = root.annotationById(root.selectedId);
                 const a = stored ? root.shown(stored) : null;
-                if (root.isPath(a)) root.paintPathHandles(ctx, a);
-                else if (a) {
+                if (a && a.hidden) {
+                    // Nothing to outline: the layer list shows which hidden layer is selected.
+                } else if (root.isPath(a)) {
+                    if (!a.locked) root.paintPathHandles(ctx, a);
+                } else if (a) {
                     const x = root.offsetX+Math.min(a.x,a.x+a.width)*root.imageScale;
                     const y = root.offsetY+Math.min(a.y,a.y+a.height)*root.imageScale;
                     ctx.strokeStyle = Theme.tokens.accent; ctx.lineWidth = 1;
@@ -394,7 +399,7 @@ Item {
             }
             // The selected line or arrow offers its handles to the select tool and to the two line tools.
             const selected = root.tool === 'select' || root.tool === 'line' || root.tool === 'arrow' ? root.annotationById(root.selectedId) : null;
-            const grabbed = root.isPath(selected) ? Model.pathHandleAt(selected,p,9/root.imageScale) : null;
+            const grabbed = root.isPath(selected) && !selected.locked && !selected.hidden ? Model.pathHandleAt(selected,p,9/root.imageScale) : null;
             if (grabbed) {
                 root.selectedPoint = grabbed.kind === 'point' ? grabbed.index : -1;
                 root.gesture={kind:'handle',id:selected.id,handle:grabbed,start:p};
@@ -465,7 +470,7 @@ Item {
             const p=root.clampPoint(root.imagePoint(mouse.x,mouse.y));
             const selected=root.annotationById(root.selectedId);
             // Double-click on the selected line or arrow: on a bend point removes it, anywhere else adds one.
-            if (root.isPath(selected) && Model.nearestOnPath(selected,p).distance <= 9/root.imageScale + selected.strokeWidth/2) {
+            if (root.isPath(selected) && !selected.locked && !selected.hidden && Model.nearestOnPath(selected,p).distance <= 9/root.imageScale + selected.strokeWidth/2) {
                 const at=Model.pathHandleAt(selected,p,9/root.imageScale);
                 root.gesture=null; root.draft=null;
                 try {

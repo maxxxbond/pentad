@@ -17,6 +17,7 @@ ContinuousSurface {
     property string startCap: 'none'
     property string endCap: 'none'
     property string dash: 'solid'
+    property bool layersOpen: false
     property bool busy: false
     property string pendingAction: ''
     property bool copied: false
@@ -43,6 +44,7 @@ ContinuousSurface {
     signal widthChosen(real width)
     signal fontSizeChosen(real size)
     signal lineStyleChosen(var patch)
+    signal layersToggled
     signal undoRequested
     signal redoRequested
     signal copyRequested
@@ -391,6 +393,15 @@ ContinuousSurface {
                     text: Math.round(root.fontSize)
                 }
             }
+        }
+        ScreenshotIconButton {
+            tipBeside: !root.horizontal
+            iconSource: root.icon('layers')
+            accessibleName: root.services.text('Layers')
+            checkable: true
+            checked: root.layersOpen
+            requestedEnabled: !root.busy
+            onClicked: root.layersToggled()
         }
         Divider {
             horizontal: root.horizontal

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addAnnotation, createDocument, deleteAnnotation, exportDocument, hitTest,
   imageToView, redo, setCrop, undo, updateAnnotation, viewToImage,
-  MAX_BEND_POINTS, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
+  MAX_BEND_POINTS, MAX_NAME_LENGTH, layerList, moveAnnotation, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
   pathEndAngle, pathHandleAt, pathHandles, pathSegments, removePathPoint, segmentPoint, snapAngle,
 } from '../../quickshell/logic/screenshot.mjs';
 
@@ -227,4 +227,43 @@ test('snapAngle keeps the distance and lands on multiples of the step', () => {
   const diagonal = snapAngle({ x: 0, y: 0 }, { x: 50, y: 46 });
   assert.ok(Math.abs(diagonal.x - diagonal.y) < 1e-9);
   assert.deepEqual(snapAngle({ x: 3, y: 4 }, { x: 3, y: 4 }), { x: 3, y: 4 });
+});
+
+test('layers: names, hidden and locked are kept only when set and validated', () => {
+  let doc = addAnnotation(createDocument(100, 80), annotation('a'));
+  assert.deepEqual(Object.keys(doc.annotations[0]).filter((key) => ['name', 'hidden', 'locked'].includes(key)), []);
+  doc = updateAnnotation(doc, 'a', { name: 'Box', hidden: true, locked: true });
+  assert.deepEqual([doc.annotations[0].name, doc.annotations[0].hidden, doc.annotations[0].locked], ['Box', true, true]);
+  doc = updateAnnotation(doc, 'a', { name: '', hidden: false, locked: false });
+  assert.deepEqual(Object.keys(doc.annotations[0]).filter((key) => ['name', 'hidden', 'locked'].includes(key)), []);
+  assert.throws(() => updateAnnotation(doc, 'a', { name: 'x'.repeat(MAX_NAME_LENGTH + 1) }), /name exceeds/);
+  assert.throws(() => updateAnnotation(doc, 'a', { name: 7 }), /name must be a string/);
+});
+
+test('layers: reordering changes what is on top and can be undone', () => {
+  let doc = createDocument(100, 80);
+  for (const id of ['a', 'b', 'c']) doc = addAnnotation(doc, annotation(id));
+  assert.deepEqual(layerList(doc).map(({ annotation: item, index }) => item.id + index), ['c2', 'b1', 'a0']);
+  assert.equal(hitTest(doc, { x: 15, y: 15 }), 'c');
+  const raised = moveAnnotation(doc, 'a', 2);
+  assert.deepEqual(raised.annotations.map((item) => item.id), ['b', 'c', 'a']);
+  assert.equal(hitTest(raised, { x: 15, y: 15 }), 'a');
+  assert.deepEqual(undo(raised).annotations.map((item) => item.id), ['a', 'b', 'c']);
+  assert.deepEqual(moveAnnotation(doc, 'c', -5).annotations.map((item) => item.id), ['c', 'a', 'b']);
+  assert.deepEqual(moveAnnotation(doc, 'a', 99).annotations.map((item) => item.id), ['b', 'c', 'a']);
+  assert.equal(moveAnnotation(doc, 'b', 1), doc);
+  assert.equal(moveAnnotation(doc, 'missing', 0), doc);
+  assert.throws(() => moveAnnotation(doc, 'a', 1.5), /integer/);
+});
+
+test('layers: hidden and locked ones are not hit, and hidden ones are left out of the export', () => {
+  let doc = createDocument(100, 80);
+  for (const id of ['under', 'over']) doc = addAnnotation(doc, annotation(id));
+  assert.equal(hitTest(updateAnnotation(doc, 'over', { locked: true }), { x: 15, y: 15 }), 'under');
+  const hidden = updateAnnotation(doc, 'over', { hidden: true, name: 'Secret' });
+  assert.equal(hitTest(hidden, { x: 15, y: 15 }), 'under');
+  assert.deepEqual(exportDocument(hidden).annotations.map((item) => item.id), ['under']);
+  const named = exportDocument(updateAnnotation(doc, 'over', { name: 'Secret', locked: true })).annotations[1];
+  assert.deepEqual(['name', 'hidden', 'locked'].filter((key) => key in named), []);
+  assert.equal(hidden.annotations.length, 2);
 });

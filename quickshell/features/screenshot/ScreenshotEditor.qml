@@ -72,6 +72,16 @@ Item {
             width: width,
             height: height
         }, searchPanel.height, searchPanel.width))
+    // Layer list: opened from the toolbar, it stays beside the chosen area until moved or closed.
+    property bool layersOpen: false
+    property var layersPos: null
+    readonly property var layersAuto: Dock.dockGeometry(canvas.cropView, {
+            width: width,
+            height: height
+        }, layersPanel.height, layersPanel.width, Dock.defaultSideDock(canvas.cropView, {
+            width: width,
+            height: height
+        }, layersPanel.height, layersPanel.width))
     readonly property bool dirty: JSON.stringify(Model.exportDocument(document)) !== savedState
     readonly property bool busy: screenshot.busy || screenshot.phase === 'exporting'
     readonly property bool ready: canvas.imageReady
@@ -85,6 +95,7 @@ Item {
         searchChoosing = false;
         searchPanelPos = null;
         toolbarDock = null;
+        layersPos = null;
         canvas.selectedId = '';
         canvas.resetView();
         savedState = JSON.stringify(Model.exportDocument(document));
@@ -403,6 +414,11 @@ Item {
         startCap: root.shownLineStyle.startCap || 'none'
         endCap: root.shownLineStyle.endCap || 'none'
         dash: root.shownLineStyle.dash || 'solid'
+        layersOpen: root.layersOpen
+        onLayersToggled: {
+            root.layersOpen = !root.layersOpen;
+            root.forceActiveFocus();
+        }
         pendingAction: root.lastAction
         copied: root.copied
         busy: root.busy
@@ -458,6 +474,41 @@ Item {
         onCopyRequested: root.exportAction('copy', false)
         onSaveRequested: root.exportAction('save', false)
         onCloseRequested: root.requestClose()
+    }
+    ScreenshotLayers {
+        id: layersPanel
+        objectName: 'screenshot-layers'
+        visible: root.layersOpen && toolbar.visible
+        services: root.services
+        document: root.document
+        selectedId: canvas.selectedId
+        busy: root.busy
+        x: root.layersPos ? root.layersPos.x : root.layersAuto.x
+        y: root.layersPos ? root.layersPos.y : root.layersAuto.y
+        onDragged: function (x, y) {
+            root.layersPos = {
+                x: Math.max(8, Math.min(root.width - width - 8, x)),
+                y: Math.max(8, Math.min(root.height - height - 8, y))
+            };
+        }
+        onSelected: function (id) {
+            canvas.selectedId = id;
+        }
+        onPatched: function (id, patch) {
+            try {
+                root.edit(Model.updateAnnotation(root.document, id, patch));
+            } catch (error) {
+                root.localError = String(error);
+            }
+        }
+        onMoved: function (id, index) {
+            try {
+                root.edit(Model.moveAnnotation(root.document, id, index));
+            } catch (error) {
+                root.localError = String(error);
+            }
+        }
+        onRenameFinished: root.forceActiveFocus()
     }
     ScreenshotSearchPanel {
         id: searchPanel

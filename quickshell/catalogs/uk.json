@@ -2070,7 +2070,10 @@
     "90 min": "90 хв",
     "Start a session from the Focus tab under the calendar. Do not disturb stays on until it ends, then a 5-minute break follows.": "Запускайте сесію на вкладці «Фокус» під календарем. «Не турбувати» діє до її кінця, далі буде 5 хвилин перерви.",
     "Count screen time": "Рахувати екранний час",
-    "How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.": "Скільки часу кожен застосунок був в активному вікні сьогодні; видно на вкладці «Фокус». Зберігається лише на цьому комп'ютері 14 днів."
+    "How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.": "Скільки часу кожен застосунок був в активному вікні сьогодні; видно на вкладці «Фокус». Зберігається лише на цьому комп'ютері 14 днів.",
+    "Layers": "Шари",
+    "Layer name": "Назва шару",
+    "Nothing drawn yet": "Ще нічого не намальовано"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

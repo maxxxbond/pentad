@@ -6,6 +6,7 @@ const MAX_TOTAL_POINTS = 100_000;
 const MAX_ANNOTATIONS = 1_000;
 const MAX_TEXT_LENGTH = 4_096;
 const MAX_HISTORY = 100;
+export const MAX_NAME_LENGTH = 64;
 // A line or an arrow passes through its start, these bend points and its end.
 export const MAX_BEND_POINTS = 16;
 export const lineCaps = Object.freeze(['none', 'arrow', 'dot', 'bar']);
@@ -25,6 +26,12 @@ function dimensions(width, height) {
 
 const clonePoint = (point) => ({ x: point.x, y: point.y });
 const cloneAnnotation = (annotation) => Object.assign({}, annotation, { points: annotation.points.map(clonePoint) });
+// What the exporter needs to draw: no layer names or editor-only state.
+const exportAnnotation = (annotation) => {
+  const value = cloneAnnotation(annotation);
+  delete value.name; delete value.hidden; delete value.locked;
+  return value;
+};
 const snapshot = (doc) => ({ crop: Object.assign({}, doc.crop), annotations: doc.annotations.slice() });
 const restore = (doc, state, history, future) => ({
   width: doc.width, height: doc.height, crop: Object.assign({}, state.crop),
@@ -82,6 +89,13 @@ function normalizeAnnotation(input, width, height) {
     id: input.id, type: input.type, points: normalizedPoints,
     text, color, strokeWidth, fontSize,
   });
+  // Layer state. Stored only when set, so annotations without it stay as they were.
+  const name = input.name ?? '';
+  if (typeof name !== 'string') throw new TypeError('annotation name must be a string');
+  if (name.length > MAX_NAME_LENGTH) throw new RangeError('annotation name exceeds supported limits');
+  if (name) value.name = name;
+  if (input.hidden === true) value.hidden = true;
+  if (input.locked === true) value.locked = true;
   if (isPath(input.type)) {
     // Annotations made before bends existed carry no caps: an arrow points at its end, a line has none.
     value.startCap = input.startCap ?? 'none';
@@ -274,6 +288,23 @@ export function deleteAnnotation(doc, id) {
   return annotations.length === doc.annotations.length ? doc : edited(doc, doc.crop, annotations);
 }
 
+// Moves an annotation to `index` in the stacking order; the last one is drawn on top.
+export function moveAnnotation(doc, id, index) {
+  const from = doc.annotations.findIndex((item) => item.id === id);
+  if (from < 0) return doc;
+  if (!Number.isInteger(index)) throw new TypeError('index must be an integer');
+  const to = Math.max(0, Math.min(doc.annotations.length - 1, index));
+  if (to === from) return doc;
+  const annotations = doc.annotations.slice();
+  annotations.splice(to, 0, annotations.splice(from, 1)[0]);
+  return edited(doc, doc.crop, annotations);
+}
+
+// The annotations as a layer list shows them: topmost first, each with its place in the stacking order.
+export function layerList(doc) {
+  return doc.annotations.map((annotation, index) => ({ annotation, index })).reverse();
+}
+
 export function undo(doc) {
   if (!doc.history.length) return doc;
   return restore(doc, doc.history[doc.history.length - 1], doc.history.slice(0, -1), [snapshot(doc)].concat(doc.future).slice(0, MAX_HISTORY));
@@ -312,7 +343,11 @@ function contains(annotation, point, tolerance) {
 export function hitTest(doc, point, tolerance = 0) {
   finite(point?.x, 'point.x'); finite(point?.y, 'point.y'); finite(tolerance, 'tolerance');
   if (tolerance < 0) throw new RangeError('tolerance must be non-negative');
-  for (let i = doc.annotations.length - 1; i >= 0; i--) if (contains(doc.annotations[i], point, tolerance)) return doc.annotations[i].id;
+  // Hidden and locked layers let the pointer through to what lies under them.
+  for (let i = doc.annotations.length - 1; i >= 0; i--) {
+    const item = doc.annotations[i];
+    if (!item.hidden && !item.locked && contains(item, point, tolerance)) return item.id;
+  }
   return null;
 }
 
@@ -330,5 +365,5 @@ export function exportDocument(doc) {
   const x = Math.floor(doc.crop.x), y = Math.floor(doc.crop.y);
   const right = Math.min(doc.width, Math.ceil(doc.crop.x + doc.crop.width));
   const bottom = Math.min(doc.height, Math.ceil(doc.crop.y + doc.crop.height));
-  return { width: doc.width, height: doc.height, crop: { x, y, width: right - x, height: bottom - y }, annotations: doc.annotations.map(cloneAnnotation) };
+  return { width: doc.width, height: doc.height, crop: { x, y, width: right - x, height: bottom - y }, annotations: doc.annotations.filter((item) => !item.hidden).map(exportAnnotation) };
 }
