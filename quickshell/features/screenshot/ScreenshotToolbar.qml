@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.theme
 import qs.components
+import "../../logic/screenshot.mjs" as Model
 
 ContinuousSurface {
     id: root
@@ -13,6 +14,9 @@ ContinuousSurface {
     property string annotationColor: '#ff5252'
     property real strokeWidth: 4
     property real fontSize: 24
+    property string startCap: 'none'
+    property string endCap: 'none'
+    property string dash: 'solid'
     property bool busy: false
     property string pendingAction: ''
     property bool copied: false
@@ -22,6 +26,13 @@ ContinuousSurface {
     readonly property bool hasColor: !!parameterTool && parameterTool !== 'crop' && parameterTool !== 'select'
     readonly property bool hasWidth: hasColor && parameterTool !== 'text' && parameterTool !== 'redact'
     readonly property bool hasFontSize: parameterTool === 'text'
+    readonly property bool hasLineStyle: parameterTool === 'line' || parameterTool === 'arrow'
+    readonly property var capLabels: ({
+            none: 'No cap',
+            arrow: 'Arrowhead',
+            dot: 'Dot',
+            bar: 'Bar'
+        })
     readonly property int padding: 6
     readonly property real thickness: Metrics.controlSmall + 2 * padding
     readonly property real length: Math.max(body.implicitWidth, body.implicitHeight) + 2 * padding
@@ -31,6 +42,7 @@ ContinuousSurface {
     signal colorChosen(string color)
     signal widthChosen(real width)
     signal fontSizeChosen(real size)
+    signal lineStyleChosen(var patch)
     signal undoRequested
     signal redoRequested
     signal copyRequested
@@ -101,6 +113,9 @@ ContinuousSurface {
         const key = services.config.documents.screenshots?.localKeys?.[action] || '';
         return label + (key ? ' · ' + key : '');
     }
+    function nextCap(cap) {
+        return Model.lineCaps[(Model.lineCaps.indexOf(cap) + 1) % Model.lineCaps.length];
+    }
     function inkOn(color) {
         const hex = String(color).replace('#', '');
         if (hex.length !== 6)
@@ -153,6 +168,66 @@ ContinuousSurface {
     onHorizontalChanged: {
         colorPopup.close();
         sizePopup.close();
+    }
+
+    // A short stroke with the given cap at its right end; mirrored for the start of a line.
+    component LineGlyph: Item {
+        id: glyph
+        property string cap: 'none'
+        property bool dashed: false
+        property bool mirrored: false
+        property color ink: Theme.tokens.text
+        implicitWidth: Metrics.exposedIcon
+        implicitHeight: Metrics.exposedIcon
+        onCapChanged: glyphCanvas.requestPaint()
+        onDashedChanged: glyphCanvas.requestPaint()
+        onInkChanged: glyphCanvas.requestPaint()
+        Canvas {
+            id: glyphCanvas
+            anchors.centerIn: parent
+            width: 20
+            height: 20
+            onPaint: glyph.paint(getContext('2d'), width, height)
+        }
+        function paint(ctx, width, height) {
+            ctx.reset();
+            ctx.strokeStyle = ink;
+            ctx.fillStyle = ink;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            if (mirrored) {
+                ctx.translate(width, 0);
+                ctx.scale(-1, 1);
+            }
+            const y = height / 2, tip = width - 3;
+            if (dashed) {
+                for (let x = 2; x < tip; x += 6) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(Math.min(tip, x + 3), y);
+                    ctx.stroke();
+                }
+                return;
+            }
+            ctx.beginPath();
+            ctx.moveTo(2, y);
+            ctx.lineTo(tip, y);
+            ctx.stroke();
+            ctx.beginPath();
+            if (cap === 'arrow') {
+                ctx.moveTo(tip - 5, y - 5);
+                ctx.lineTo(tip, y);
+                ctx.lineTo(tip - 5, y + 5);
+                ctx.stroke();
+            } else if (cap === 'dot') {
+                ctx.arc(tip - 1, y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (cap === 'bar') {
+                ctx.moveTo(tip, y - 5);
+                ctx.lineTo(tip, y + 5);
+                ctx.stroke();
+            }
+        }
     }
 
     component Divider: Rectangle {
@@ -427,7 +502,7 @@ ContinuousSurface {
         readonly property var presets: root.hasFontSize ? root.fontPresets : root.strokePresets
         padding: 8
         implicitWidth: 5 * Metrics.controlSmall + 4 * 4 + 16
-        implicitHeight: 2 * Metrics.controlSmall + 8 + 16
+        implicitHeight: (root.hasLineStyle ? 3 : 2) * Metrics.controlSmall + (root.hasLineStyle ? 16 : 8) + 16
         background: ContinuousSurface {
             extent: 14
             fill: Theme.tokens.surfaceRaised
@@ -435,6 +510,44 @@ ContinuousSurface {
         }
         contentItem: Column {
             spacing: 8
+            Row {
+                visible: root.hasLineStyle
+                spacing: Metrics.space1
+                ScreenshotIconButton {
+                    id: startCapButton
+                    accessibleName: root.services.text('Start') + ': ' + root.services.text(root.capLabels[root.startCap] || '')
+                    onClicked: root.lineStyleChosen({
+                        startCap: root.nextCap(root.startCap)
+                    })
+                    contentItem: LineGlyph {
+                        cap: root.startCap
+                        mirrored: true
+                    }
+                }
+                ScreenshotIconButton {
+                    id: dashButton
+                    accessibleName: root.services.text('Dashed line')
+                    checkable: true
+                    checked: root.dash === 'dashed'
+                    onClicked: root.lineStyleChosen({
+                        dash: root.dash === 'dashed' ? 'solid' : 'dashed'
+                    })
+                    contentItem: LineGlyph {
+                        dashed: true
+                        ink: dashButton.checked ? Theme.tokens.accent : Theme.tokens.text
+                    }
+                }
+                ScreenshotIconButton {
+                    id: endCapButton
+                    accessibleName: root.services.text('End') + ': ' + root.services.text(root.capLabels[root.endCap] || '')
+                    onClicked: root.lineStyleChosen({
+                        endCap: root.nextCap(root.endCap)
+                    })
+                    contentItem: LineGlyph {
+                        cap: root.endCap
+                    }
+                }
+            }
             Row {
                 spacing: 4
                 Repeater {

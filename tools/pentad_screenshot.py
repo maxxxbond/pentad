@@ -35,6 +35,10 @@ MAX_POINTS = 100_000
 MAX_REQUEST_BYTES = 12 * 1024 * 1024
 TIMEOUT = 20
 TYPES = {"brush", "line", "arrow", "rectangle", "ellipse", "text", "highlight", "redact"}
+PATH_TYPES = {"line", "arrow"}
+LINE_CAPS = {"none", "arrow", "dot", "bar"}
+LINE_DASHES = {"solid", "dashed"}
+MAX_BEND_POINTS = 16
 
 class RequestError(ValueError):
     pass
@@ -162,6 +166,12 @@ def _validate_document(document: object, width: int, height: int) -> tuple[dict,
         points = a.get("points", [])
         if not isinstance(points, list):
             raise RequestError("invalid annotation points")
+        if a.get("type") in PATH_TYPES:
+            if len(points) > MAX_BEND_POINTS:
+                raise RequestError("too many annotation points")
+            if (a.get("startCap", "none") not in LINE_CAPS or a.get("endCap", "none") not in LINE_CAPS
+                    or a.get("dash", "solid") not in LINE_DASHES):
+                raise RequestError("invalid annotation line style")
         count += len(points)
         if count > MAX_POINTS:
             raise RequestError("too many annotation points")
@@ -177,6 +187,66 @@ def _rgba(value: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
     r, g, b = (int(raw[i:i + 2], 16) / 255 for i in (0, 2, 4))
     a = int(raw[6:8], 16) / 255 if len(raw) == 8 else 1.0
     return r, g, b, a * alpha
+
+def path_segments(a: dict) -> list[tuple[tuple[float, float], ...]]:
+    """Cubic Bézier pieces of a line or an arrow: a Catmull-Rom spline through its start, bend points and end.
+
+    The same arithmetic as pathSegments in quickshell/logic/screenshot.mjs, so the saved picture matches the editor.
+    Each piece is (start, control 1, control 2, end).
+    """
+    x, y = float(a.get("x", 0)), float(a.get("y", 0))
+    anchors = [(x, y)]
+    anchors += [(float(p["x"]), float(p["y"])) for p in a.get("points") or []]
+    anchors.append((x + float(a.get("width", 0)), y + float(a.get("height", 0))))
+    last = len(anchors) - 1
+    segments = []
+    for i in range(last):
+        before, start, end, after = anchors[max(0, i - 1)], anchors[i], anchors[i + 1], anchors[min(last, i + 2)]
+        segments.append((start,
+                         (start[0] + (end[0] - before[0]) / 6, start[1] + (end[1] - before[1]) / 6),
+                         (end[0] - (after[0] - start[0]) / 6, end[1] - (after[1] - start[1]) / 6),
+                         end))
+    return segments
+
+def _end_angle(segment: tuple[tuple[float, float], ...], at_start: bool) -> float:
+    tip, others = (segment[0], segment[1:]) if at_start else (segment[3], segment[2::-1])
+    for other in others:
+        if math.hypot(tip[0] - other[0], tip[1] - other[1]) > 1e-6:
+            return math.atan2(tip[1] - other[1], tip[0] - other[0])
+    return 0.0
+
+def _draw_cap(ctx: cairo.Context, cap: str, tip: tuple[float, float], angle: float, stroke: float) -> None:
+    x, y = tip
+    if cap == "arrow":
+        size = max(12, stroke * 4)
+        for side in (-1, 1):
+            ctx.move_to(x, y)
+            ctx.line_to(x - size * math.cos(angle + side * math.pi / 6), y - size * math.sin(angle + side * math.pi / 6))
+        ctx.stroke()
+    elif cap == "dot":
+        ctx.arc(x, y, max(4, stroke * 1.5), 0, math.tau)
+        ctx.fill()
+    elif cap == "bar":
+        half = max(6, stroke * 2)
+        nx, ny = -math.sin(angle) * half, math.cos(angle) * half
+        ctx.move_to(x + nx, y + ny)
+        ctx.line_to(x - nx, y - ny)
+        ctx.stroke()
+
+def _draw_path(ctx: cairo.Context, a: dict, stroke: float) -> None:
+    segments = path_segments(a)
+    ctx.set_line_width(stroke)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.move_to(*segments[0][0])
+    for _start, c1, c2, end in segments:
+        ctx.curve_to(*c1, *c2, *end)
+    if a.get("dash", "solid") == "dashed":
+        ctx.set_dash([2 * stroke, 3 * stroke])
+    ctx.stroke()
+    ctx.set_dash([])
+    _draw_cap(ctx, a.get("endCap", "arrow" if a["type"] == "arrow" else "none"), segments[-1][3], _end_angle(segments[-1], False), stroke)
+    _draw_cap(ctx, a.get("startCap", "none"), segments[0][0], _end_angle(segments[0], True), stroke)
 
 def _draw_annotation(ctx: cairo.Context, a: dict, font_family: str) -> None:
     kind = a["type"]
@@ -200,7 +270,10 @@ def _draw_annotation(ctx: cairo.Context, a: dict, font_family: str) -> None:
             ctx.move_to(x, y + ascent + font_size * index * 1.2)
             ctx.show_text(line)
         return
-    if kind in ("brush", "line", "arrow"):
+    if kind in PATH_TYPES:
+        _draw_path(ctx, a, stroke)
+        return
+    if kind == "brush":
         points = a.get("points") or [{"x": x, "y": y}, {"x": x + w, "y": y + h}]
         ctx.set_line_width(stroke)
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -213,18 +286,6 @@ def _draw_annotation(ctx: cairo.Context, a: dict, font_family: str) -> None:
         for p in points[1:]:
             ctx.line_to(float(p["x"]), float(p["y"]))
         ctx.stroke()
-        if kind == "arrow" and len(points) > 1:
-            p0, p1 = points[-2], points[-1]
-            dx, dy = float(p1["x"]) - float(p0["x"]), float(p1["y"]) - float(p0["y"])
-            length = math.hypot(dx, dy)
-            if length:
-                size = max(12, stroke * 4)
-                angle = math.atan2(dy, dx)
-                ctx.move_to(float(p1["x"]), float(p1["y"]))
-                ctx.line_to(float(p1["x"]) - size * math.cos(angle - math.pi / 6), float(p1["y"]) - size * math.sin(angle - math.pi / 6))
-                ctx.move_to(float(p1["x"]), float(p1["y"]))
-                ctx.line_to(float(p1["x"]) - size * math.cos(angle + math.pi / 6), float(p1["y"]) - size * math.sin(angle + math.pi / 6))
-                ctx.stroke()
         return
     ctx.set_line_width(stroke)
     if kind == "ellipse":
