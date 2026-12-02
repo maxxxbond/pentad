@@ -23,3 +23,5 @@ CLAUDE.local.md
 !.claude/settings.json
 !.claude/hooks/
 !.claude/skills/
+
+native/*/target/

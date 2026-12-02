@@ -112,6 +112,13 @@ if [ -z "$runtime" ]; then
   fi
 fi
 [ -f "$runtime/shell.qml" ] || fail "Not a Pentad Quickshell runtime: $runtime"
+if [ ! -x "$runtime/helpers/pentad-find" ] && [ -f "$script_dir/native/pentad-find/Cargo.toml" ]; then
+  # Spotlight's live file index is optional: without cargo it falls back to plocate or fd.
+  mkdir -p "$work/runtime-native"
+  cp -R "$runtime/." "$work/runtime-native/"
+  runtime=$work/runtime-native
+  sh "$script_dir/scripts/build-native.sh" "$runtime/helpers"
+fi
 
 mkdir -p "$share"
 staging=$(mktemp -d "$share/.quickshell-new.XXXXXX")
