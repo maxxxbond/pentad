@@ -14,10 +14,15 @@ Item {
     property bool active: false
     property point point: Qt.point(0, 0)
     property var items: []
+    // A drop target under the pointer pulls the card part of the way towards its middle.
+    property point attractor: Qt.point(0, 0)
+    property real pull: 0
     // The last items shown, kept while the chip sinks away after the drag has ended.
     property var shownItems: []
-    readonly property real targetX: point.x + Chip.CHIP_OFFSET.x - chip.room
-    readonly property real targetY: point.y + Chip.CHIP_OFFSET.y - chip.room
+    readonly property real heldX: point.x + (attractor.x - point.x) * pull
+    readonly property real heldY: point.y + (attractor.y - point.y) * pull
+    readonly property real targetX: heldX + Chip.CHIP_OFFSET.x - chip.room
+    readonly property real targetY: heldY + Chip.CHIP_OFFSET.y - chip.room
     readonly property bool shown: active && items.length > 0
     readonly property var springs: [xs, ys, presence]
     readonly property bool moving: springs.some(spring => !spring.settled)

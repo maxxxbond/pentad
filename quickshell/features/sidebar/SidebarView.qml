@@ -9,6 +9,7 @@ import '../../logic/sidebar.mjs' as Sidebar
 import '../../logic/tool-catalog.mjs' as ToolLogic
 import '../../logic/drag-drop.mjs' as DropLogic
 import '../../logic/file-tools.mjs' as Files
+import '../../logic/drop-plan.mjs' as Plan
 
 Item {
     id: root
@@ -36,6 +37,29 @@ Item {
     property string fileReadTargetId: ''
     property var fileReadOtherItems: []
     property var dragHover: ({ compatibleIds: [], mime: '' })
+    // Tool names in the interface language, for the drag plan and its preview.
+    readonly property var toolNames: {
+        const names = {};
+        for (const entry of root.toolEntries) names[entry.manifest.id] = root.tr(entry.manifest.name);
+        return names;
+    }
+    readonly property var toolSymbols: {
+        const symbols = {};
+        for (const entry of root.toolEntries) symbols[entry.manifest.id] = root.toolSymbol(entry.manifest.id);
+        return symbols;
+    }
+    // While something is dragged over the catalog: its one-step targets, the tools that take it
+    // and how many were left out (logic/drop-plan.mjs).
+    readonly property var dropPlan: root.dragHover.mime
+        ? Plan.dropPlan(root.dragHover.items || [], root.toolEntries, { symbols: root.toolSymbols, names: root.toolNames })
+        : ({ best: [], tools: [], hidden: 0, unknown: false })
+    // The target under the held item, as the header previews it: { kind: 'action', tile },
+    // { kind: 'tool', toolId } or { kind: 'stash' }; its middle pulls the held card in.
+    property var dragTarget: null
+    property point dragTargetPoint: Qt.point(0, 0)
+    readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
+    // Info widgets placed in the drawer; with none, the tools take the whole drawer.
+    readonly property bool hasGlance: root.visiblePlacements.length > 0
     property string dragSignature: ''
     // The pointer of a drag over the drawer, in drawer coordinates, for the card that trails it.
     property point dragPoint: Qt.point(0, 0)
@@ -132,6 +156,43 @@ Item {
         hoverClear.stop();
         dragSignature = '';
         dragHover = ({ compatibleIds: [], mime: '' });
+        dragTarget = null;
+    }
+    // A target under the held item announces itself; leaving clears it only if it is still the one.
+    function aimAt(target, area) {
+        dragTarget = target;
+        if (area) dragTargetPoint = area.mapToItem(root, area.width / 2, Math.min(area.height / 2, 40));
+    }
+    // One string per target, independent of how its object travelled through properties.
+    function aimKey(target) {
+        if (!target) return '';
+        const tile = target.tile || {};
+        const options = tile.options || {};
+        return [target.kind, target.toolId || tile.toolId || '', tile.actionId || '',
+            Object.keys(options).sort().map(key => key + '=' + options[key]).join(',')].join('|');
+    }
+    function aimAway(target) {
+        if (dragTarget && target && aimKey(dragTarget) === aimKey(target)) dragTarget = null;
+    }
+    // A release on the Stash target keeps the offer there, as a drop on the Stash itself would.
+    function dropOnStash(drop, area) {
+        clearDrag();
+        if (area && typeof drop.x === 'number' && typeof drop.y === 'number') noticePoint = area.mapToItem(root, drop.x, drop.y);
+        droppedInput = true;
+        ingressError = '';
+        const shelf = root.services.shelf;
+        const offer = root.stashWritable ? DropLogic.readShelfOffer(drop) : { ok: false };
+        const request = offer.ok ? DropLogic.shelfDropRequest(offer.offer) : null;
+        const requestId = request ? shelf[request.method](request.uris || request.offer) : '';
+        if (requestId) {
+            drop.accept(Qt.CopyAction);
+            dropNotice = root.tr('Kept in Stash');
+            noticeHold.restart();
+        } else {
+            drop.accepted = false;
+            ingressError = root.tr('The Stash could not keep this.');
+        }
+        dropHandled();
     }
     Timer { id: hoverClear; interval: 120; onTriggered: root.clearDrag() }
     // Some sources hand their data over only on release. Until then nothing is known about the
@@ -155,7 +216,8 @@ Item {
     function dropOnTile(drop, tile, area) {
         clearDrag();
         if (area && typeof drop.x === 'number' && typeof drop.y === 'number') noticePoint = area.mapToItem(root, drop.x, drop.y);
-        root.toolState.preset = tile && tile.actionId ? { toolId: tile.toolId, actionId: tile.actionId, options: tile.options || {} } : null;
+        // A one-step target whose action needs nothing more starts as soon as the tool has the input.
+        root.toolState.preset = tile && tile.actionId ? { toolId: tile.toolId, actionId: tile.actionId, options: tile.options || {}, run: !!tile.runs } : null;
         handleDrop(drop, tile ? tile.toolId : '');
     }
     // Pressing a tile opens its tool; with pending input it delivers that input, as a drop would.
@@ -244,11 +306,14 @@ Item {
     }
     // A refused drop says why at the point of release, and keeps the reason in the drawer after that.
     onIngressErrorChanged: {
+        if (ingressError) dropNotice = '';
         if (ingressError && droppedInput) noticeHold.restart();
-        else if (!ingressError) noticeHold.stop();
+        else if (!ingressError && !dropNotice) noticeHold.stop();
     }
-    Timer { id: noticeHold; interval: 4000 }
-    readonly property bool noticeShown: noticeHold.running && !!ingressError
+    // A short confirmation at the point of release, such as a drop kept in the Stash.
+    property string dropNotice: ''
+    Timer { id: noticeHold; interval: 4000; onTriggered: root.dropNotice = '' }
+    readonly property bool noticeShown: noticeHold.running && !!(ingressError || dropNotice)
     Item {
         x: root.noticePoint.x
         y: root.noticePoint.y
@@ -256,7 +321,7 @@ Item {
         z: 30
         PentadHint {
             objectName: 'sidebar-drop-notice'
-            text: root.ingressError
+            text: root.ingressError || root.dropNotice
             shown: root.noticeShown
             delay: 0
         }
@@ -349,7 +414,7 @@ Item {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: widgetSection.top; margins: 16; bottomMargin: widgetSection.visible ? 16 : 20 }
+        anchors { fill: parent; margins: 16; bottomMargin: 20 }
     }
     Item {
         id: workspaceHeader
@@ -443,17 +508,31 @@ Item {
             }
         }
     }
+    // Info widgets. Over the catalog they stand on top and the tools sheet rests below them; the
+    // sheet covers them when it opens or something is dragged in. Beside an open tool they keep
+    // a strip at the bottom.
     Column {
         id: widgetSection
-        visible: root.visiblePlacements.length > 0
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: visible ? 16 : 0 }
-        height: visible ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40) : 0
+        readonly property bool toolMode: !!root.toolState.selectedTool
+        readonly property bool covered: !toolMode && catalog.covering
+        objectName: 'sidebar-glance'
+        visible: root.hasGlance && opacity > 0
+        anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space4; rightMargin: Metrics.space4
+            top: toolMode ? undefined : parent.top; topMargin: Metrics.space4
+            bottom: toolMode ? parent.bottom : undefined; bottomMargin: visible ? 16 : 0 }
+        height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
+            : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12)
         spacing: 12
-        PentadText { text: 'Widgets'; role: 'section' }
+        opacity: covered ? 0 : 1
+        scale: covered ? 0.94 : 1
+        transformOrigin: Item.Top
+        Behavior on opacity { PentadEffectsAnimation {} }
+        Behavior on scale { PentadSpatialAnimation {} }
+        PentadText { id: widgetTitle; visible: widgetSection.toolMode; text: root.tr('Widgets'); role: 'section' }
         PentadScrollView {
             id: widgetScroll
             width: parent.width
-            height: Math.max(0, widgetSection.height - 44)
+            height: Math.max(0, widgetSection.height - (widgetTitle.visible ? 44 : 0))
             contentWidth: availableWidth
             contentHeight: widgetColumn.implicitHeight
             Column {
@@ -504,6 +583,8 @@ Item {
         services: root.services
         active: !!root.dragHover.mime
         point: root.dragPoint
+        attractor: root.dragTargetPoint
+        pull: root.dragTarget && !Theme.tokens.reducedMotion ? 0.28 : 0
         items: root.dragHover.items || []
     }
 }

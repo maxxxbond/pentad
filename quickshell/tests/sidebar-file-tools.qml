@@ -313,25 +313,26 @@ ShellRoot {
             root.hover('text/uri-list', root.fixture('pages.pdf') + '\n');
             return true;
         },
-        // In the catalog nothing moves: tools that take the input wear the rim, the rest step back.
+        // Over the catalog the drop plan takes its place: one-step targets, only the tools that take
+        // the input (the rest fold away) and a preview of the result for the target under the pointer.
         function() {
             if (root.stageTicks < 8) return false;
             const overlay = root.findNamed(sidebar, 'sidebar-drop-actions');
-            const summary = root.findNamed(sidebar, 'sidebar-catalog-drop-summary');
             const catalog = root.findNamed(sidebar, 'sidebar-catalog');
-            const taking = root.findNamed(catalog, 'sidebar-tool-pentad.pdf');
-            const other = catalog.rows.map(row => row.manifest.id).filter(id => sidebar.dragHover.compatibleIds.indexOf(id) < 0)
-                .map(id => root.findNamed(catalog, 'sidebar-tool-' + id)).find(item => !!item);
-            root.check('catalog-stays-in-place-while-dragging', !overlay.visible && catalog.visible && !!summary && summary.visible
-                && !!root.findNamed(summary, 'sidebar-tile-pentad.pdf-pdf.compress'));
-            root.check('catalog-marks-tools-that-take-the-drag', !!taking && taking.takesDrag && taking.opacity === 1
-                && root.findNamed(taking, 'sidebar-row-rim').visible, taking ? taking.opacity : 'no pdf row');
-            root.check('catalog-dims-tools-that-do-not', !!other && !other.takesDrag && other.opacity < 0.5
-                && !root.findNamed(other, 'sidebar-row-rim').visible, other ? other.opacity : 'no other row');
-            const up = root.findNamed(catalog, 'sidebar-scroll-up');
-            const down = root.findNamed(catalog, 'sidebar-scroll-down');
-            root.check('list-edge-scrolls-only-where-there-is-more', !!up && !!down && !up.enabled
-                && down.enabled === (catalog.listView.contentHeight > catalog.listView.height));
+            const plan = root.findNamed(sidebar, 'sidebar-drop-plan');
+            root.check('drop-plan-replaces-the-catalog', !overlay.visible && catalog.visible && !!plan && plan.visible
+                && !!root.findNamed(plan, 'sidebar-best-pentad.pdf-pdf.compress'));
+            const taking = root.findNamed(plan, 'sidebar-plan-tool-pentad.pdf');
+            const other = sidebar.toolIds.filter(id => sidebar.dragHover.compatibleIds.indexOf(id) < 0)
+                .map(id => root.findNamed(plan, 'sidebar-plan-tool-' + id)).find(item => !!item);
+            root.check('drop-plan-keeps-tools-that-take-the-drag', !!taking && taking.takes && taking.height > 0, taking ? taking.height : 'no pdf row');
+            root.check('drop-plan-folds-away-tools-that-do-not', !!other && !other.takes && other.height === 0, other ? other.height : 'no other row');
+            const tile = sidebar.dropPlan.best.find(item => item.actionId === 'pdf.compress');
+            sidebar.aimAt({ kind: 'action', tile: tile }, null);
+            const result = root.findNamed(plan, 'sidebar-drop-result');
+            root.check('drop-plan-previews-the-result', !!result && result.text === 'pages-compressed.pdf', result ? result.text : 'no preview');
+            sidebar.aimAway({ kind: 'action', tile: tile });
+            root.check('leaving-a-target-clears-the-preview', !sidebar.dragTarget);
             return true;
         },
         function() {
