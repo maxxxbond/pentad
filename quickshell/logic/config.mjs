@@ -156,6 +156,7 @@ export function parseDocument(name, text) {
       // How the cheatsheet and the submap hint draw the Super key: a logo, or the word "Super".
       if (!['pentad', 'tux', 'text'].includes(value.superKeyLogo)) throw new Error('Invalid Super key symbol');
       if (typeof value.polkitAgent !== 'boolean') throw new Error('Invalid polkit agent toggle');
+      if (value.welcomed !== undefined && typeof value.welcomed !== 'boolean') throw new Error('Invalid welcome flag');
       if (!validRules(value.notificationRules)) throw new Error('Invalid notification rules');
       for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);

@@ -569,10 +569,14 @@ export const pages = [
   },
   {
     id: 'about', group: 'system', icon: 'pentad/info-symbolic.svg', label: 'About',
-    keywords: ['about', 'system', 'hostname', 'kernel', 'cpu', 'memory', 'version', 'uptime'],
+    keywords: ['about', 'system', 'hostname', 'kernel', 'cpu', 'memory', 'version', 'uptime', 'welcome', 'tour', 'first start'],
     sections: [
       { id: 'device', label: 'Device', items: [
         { key: 'aboutPanel', kind: 'text', control: 'panel', panel: 'about', label: 'Details' },
+      ] },
+      { id: 'tour', label: 'Welcome tour', items: [
+        { key: 'welcomeTour', kind: 'text', control: 'button', action: 'welcome.open', label: 'Show the welcome tour',
+          help: 'The cards from the first start: language, look, keyboard and the keys to know.' },
       ] },
     ],
   },
