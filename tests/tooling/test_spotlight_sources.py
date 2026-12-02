@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from pathlib import Path
@@ -40,6 +41,23 @@ class SourceOperationTest(unittest.TestCase):
             script.write_text('import os\nprint(\'{"title": "%s"}\' % os.path.basename(os.getcwd()))\nprint("noise")\n')
             reply = spotlight.handle({'operation': 'source', 'list': [sys.executable, str(script)], 'cwd': directory}, '', '')
             self.assertEqual(reply['items'], [{'title': Path(directory).name}])
+
+    def test_a_slow_source_does_not_hold_up_other_requests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            slow = Path(directory) / 'slow.py'
+            slow.write_text('import time\ntime.sleep(0.6)\nprint(\'[{"title": "late"}]\')\n')
+            lines = [json.dumps({'id': 1, 'request': {'operation': 'source', 'list': [sys.executable, str(slow)]}}),
+                     json.dumps({'id': 2, 'request': {'operation': 'source', 'list': 'not argv'}}),
+                     json.dumps({'id': 3, 'request': {'operation': 'history'}})]
+            stdout = io.BytesIO()
+            spotlight.serve(str(Path(directory) / 'state'), '', io.BytesIO(('\n'.join(lines) + '\n').encode()), stdout)
+            replies = [json.loads(line) for line in stdout.getvalue().splitlines()]
+            self.assertEqual([reply['id'] for reply in replies][-1], 1, 'the slow source answers last')
+            self.assertEqual(sorted(reply['id'] for reply in replies), [1, 2, 3])
+            by_id = {reply['id']: reply['result'] for reply in replies}
+            self.assertEqual(by_id[1]['items'], [{'title': 'late'}])
+            self.assertEqual(by_id[2], {'ok': False, 'reason': 'io', 'message': 'ValueError'})
+            self.assertTrue(by_id[3]['ok'])
 
     def test_refuses_a_relative_folder_and_a_shell_string(self):
         with self.assertRaises(ValueError):

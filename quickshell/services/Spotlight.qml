@@ -30,6 +30,8 @@ QtObject {
     property var history: Dispatch.emptyHistory()
     property var clipboard: []
     property var files: []
+    // The text `files` answers; the live index ranks its files for exactly this text.
+    property string filesQuery: ''
     // Open windows, read from Hyprland when Spotlight opens.
     property var windows: []
     // Result sources: the built-in ones and those widget manifests declare under "spotlight".
@@ -66,6 +68,8 @@ QtObject {
     // Items by source id, and when each was listed; a source is listed again after its cacheSeconds.
     property var sourceItems: ({})
     property var sourceListed: ({})
+    // For query sources: the typed text their items in sourceItems answer.
+    property var sourceAnswered: ({})
     readonly property var commands: Sources.shellCommands({ pages: SettingsCatalog.pages, tools: BarTools.barTools,
         text: (source, args) => tr(source, args) })
     readonly property bool windowsEnabled: services.config.documents.spotlight?.windows !== false
@@ -282,7 +286,7 @@ QtObject {
         if (services.preview || services.safeMode) return;
         const now = Date.now();
         for (const source of sources) {
-            if (now - (sourceListed[source.id] || 0) < source.cacheSeconds * 1000) continue;
+            if (source.query || now - (sourceListed[source.id] || 0) < source.cacheSeconds * 1000) continue;
             const id = source.id;
             const payload = { operation: 'source', list: source.list };
             if (source.cwd) payload.cwd = source.cwd;
@@ -295,11 +299,30 @@ QtObject {
             });
         }
     }
+    // A query source searches by itself: it is run with the text typed after its keyword, and its
+    // answer joins the results if that text is still the one on screen.
+    function askSources(text, token) {
+        if (services.preview || services.safeMode) return;
+        for (const source of sources) {
+            if (!source.query) continue;
+            const typed = Sources.sourceQueryText(text, source);
+            if (!typed || sourceAnswered[source.id] === typed) continue;
+            const id = source.id;
+            const payload = { operation: 'source', list: source.list.concat([typed]) };
+            if (source.cwd) payload.cwd = source.cwd;
+            requestLatest('source-' + id, payload, reply => {
+                if (!reply.ok || !session.current(token)) return;
+                sourceItems = Object.assign({}, sourceItems, { [id]: Sources.parseSourceItems(reply.items, id) });
+                sourceAnswered = Object.assign({}, sourceAnswered, { [id]: typed });
+                accept(token);
+            });
+        }
+    }
     function close() {
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
         query = ''; results = []; selectedIndex = 0; page = 'results';
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
-        files = []; windows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
+        files = []; filesQuery = ''; sourceAnswered = ({}); windows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
         selectionText = null; textCache.clear();
     }
     function clipTextId(result) {
@@ -327,13 +350,13 @@ QtObject {
         if (!session.current(token)) return;
         dispatcher.cancel();
         const providers = Search.createDefaultProviders({
-            apps: catalog, clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files,
+            apps: catalog, clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
             options: services.config.documents.spotlight || {}
         });
         providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
         if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog));
         for (const source of sources) if (sourceItems[source.id]?.length)
-            providers.push(Sources.createSourceProvider(source, sourceItems[source.id]));
+            providers.push(Sources.createSourceProvider(source, sourceItems[source.id], sourceAnswered[source.id] || ''));
         dispatcher = Dispatch.createSearchDispatcher(providers);
         dispatcher.query(query, true).then(items => {
             if (!session.accept(token, items)) return;
@@ -378,6 +401,7 @@ QtObject {
             accept(token);
             // Files arrive as a second wave so applications never wait for the file search.
             if (clean.length >= 2 && !/^[=?>]/.test(clean)) findFiles(clean, token);
+            askSources(clean, token);
         }
     }
     // The live index answers when installed; plocate and fd (through the Python helper) otherwise.
@@ -390,6 +414,7 @@ QtObject {
             }
             if (!session.current(token) || !reply.ok) return;
             files = reply.files;
+            filesQuery = text;
             accept(token);
         };
         if (fileIndexAvailable && !services.preview && !services.safeMode)

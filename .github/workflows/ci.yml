@@ -37,4 +37,15 @@ jobs:
         run: |
           timeout 120 python3 -m unittest discover -s tests/files -q
           cd tests/tooling
-          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_packaging_aur -q
+          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_spotlight_sources test_packaging_aur -q
+
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: pentad-find format and tests
+        working-directory: native/pentad-find
+        run: |
+          cargo fmt --check
+          timeout 300 cargo test --locked

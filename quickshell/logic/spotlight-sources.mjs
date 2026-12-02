@@ -86,8 +86,21 @@ export function parseSourceDeclaration(input, owner = '') {
   if (!id || !title || !list) return null;
   const keyword = typeof input.keyword === 'string' && /^[a-z0-9]{1,16}$/.test(input.keyword) ? input.keyword : '';
   const ttl = Number.isInteger(input.cacheSeconds) ? Math.max(0, Math.min(86400, input.cacheSeconds)) : 60;
-  return { id: owner ? `${owner}.${id}` : id, title, keyword, list, cacheSeconds: ttl,
-    commands: input.commands === true, global: input.global !== false, icon: cleanText(input.icon, 512) };
+  // A query source is asked again for every text typed after its keyword, so it needs one and
+  // cannot also be a command source.
+  const live = input.query === true;
+  if (live && (!keyword || input.commands === true)) return null;
+  return { id: owner ? `${owner}.${id}` : id, title, keyword, list, cacheSeconds: ttl, query: live,
+    commands: input.commands === true, global: live ? false : input.global !== false, icon: cleanText(input.icon, 512) };
+}
+
+// The text typed after a source's keyword ("pkg fire" gives "fire"), or null when the query does
+// not address the source. A query source is run with this text as its last argument.
+export function sourceQueryText(query, source) {
+  const raw = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
+  if (!source || !source.keyword || commandQuery(raw) !== null) return null;
+  if (raw === source.keyword) return '';
+  return raw.startsWith(source.keyword + ' ') ? raw.slice(source.keyword.length).trim() : null;
 }
 
 function itemScore(query, item) {
@@ -108,10 +121,17 @@ function sourceResult(source, item, score) {
 
 // Results of one source for a query. A source with a keyword ("ssh") lists everything after
 // "ssh " on its own; without it, its items join the general search once two characters are typed.
-// Command sources answer only after the ">" prefix.
-export function searchSource(query, source, items) {
+// Command sources answer only after the ">" prefix. A query source did the matching itself: its
+// items are shown in the order it printed them, and only while they answer the text now typed
+// (`answered` is the text the items were printed for).
+export function searchSource(query, source, items, answered = '') {
   const raw = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!source || !Array.isArray(items)) return [];
+  if (source.query) {
+    const typed = sourceQueryText(raw, source);
+    if (!typed || typed !== answered) return [];
+    return items.slice(0, 100).map((item, index) => sourceResult(source, item, 110 - index * 0.01));
+  }
   const command = commandQuery(raw);
   let text;
   let own = false;
@@ -136,12 +156,12 @@ export function searchSource(query, source, items) {
   return results.sort((a, b) => b.score - a.score).slice(0, own || source.commands ? 100 : 8);
 }
 
-export function createSourceProvider(source, items) {
+export function createSourceProvider(source, items, answered = '') {
   return {
     // A command source answers in the ">" mode, which only asks providers of the command category.
     id: `source-${source.id}`, category: source.commands ? 'command' : 'source',
     matches: query => typeof query === 'string' && query.trim().length > 0,
-    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchSource(query, source, items)); },
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchSource(query, source, items, answered)); },
   };
 }
 
