@@ -319,5 +319,34 @@ class ScreenshotTests(unittest.TestCase):
             with self.assertRaises(shot.RequestError):
                 shot.export(self.session, self.doc, "save", "", False)
 
+    def test_blur_averages_the_screenshot_into_squares_and_keeps_the_rest(self):
+        # The fixture is white with a blue 4x4 square at (2, 2); a blur over it mixes the two.
+        rendered = self.render({"type": "blur", "x": 0, "y": 0, "width": 12, "height": 12, "strokeWidth": 2})
+        mixed = rgba_at(rendered, 3, 3)
+        self.assertEqual(mixed, rgba_at(rendered, 0, 0))            # one 6 px square has one colour
+        self.assertTrue(0 < mixed[0] < 255 and mixed[2] == 255)      # white mixed with blue
+        self.assertEqual(rgba_at(rendered, 15, 6), (255, 255, 255, 255))
+        rendered.finish()
+        self.assertEqual([shot.blur_block({"strokeWidth": width}) for width in (1, 4, 8, 100)], [6, 12, 24, 64])
+
+    def test_spotlight_dims_everything_outside_it(self):
+        rendered = self.render({"type": "spotlight", "x": 10, "y": 2, "width": 6, "height": 6})
+        self.assertEqual(rgba_at(rendered, 12, 4), (255, 255, 255, 255))
+        outside = rgba_at(rendered, 18, 10)
+        self.assertTrue(100 < outside[0] < 130 and outside[0] == outside[1] == outside[2])
+        self.assertLess(rgba_at(rendered, 3, 3)[2], 130)
+        rendered.finish()
+
+    def test_step_is_a_filled_circle_with_a_readable_number(self):
+        rendered = self.render({"type": "step", "x": 4, "y": 0, "width": 12, "height": 12, "number": 1})
+        self.assertEqual(rgba_at(rendered, 5, 6)[:3], (255, 0, 0))
+        self.assertEqual(rgba_at(rendered, 4, 0), (255, 255, 255, 255))   # the corner of its box stays clear
+        ink = [rgba_at(rendered, x, y) for x in range(6, 14) for y in range(2, 10)]
+        self.assertTrue(any(r > 200 and g > 200 and b > 200 for r, g, b, _ in ink))
+        rendered.finish()
+        self.doc["annotations"] = [{"id": "a", "type": "step", "x": 1, "y": 1, "width": 5, "height": 5, "number": 0}]
+        with self.assertRaises(shot.RequestError):
+            shot.export(self.session, self.doc, "save", "", False)
+
 if __name__ == "__main__":
     unittest.main()

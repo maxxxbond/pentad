@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addAnnotation, createDocument, deleteAnnotation, exportDocument, hitTest,
   imageToView, redo, setCrop, undo, updateAnnotation, viewToImage,
-  MAX_BEND_POINTS, MAX_NAME_LENGTH, layerList, moveAnnotation, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
+  MAX_BEND_POINTS, MAX_NAME_LENGTH, MAX_STEP_NUMBER, blurBlock, inkOn, nextStepNumber, layerList, moveAnnotation, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
   pathEndAngle, pathHandleAt, pathHandles, pathSegments, removePathPoint, segmentPoint, snapAngle,
 } from '../../quickshell/logic/screenshot.mjs';
 
@@ -266,4 +266,38 @@ test('layers: hidden and locked ones are not hit, and hidden ones are left out o
   const named = exportDocument(updateAnnotation(doc, 'over', { name: 'Secret', locked: true })).annotations[1];
   assert.deepEqual(['name', 'hidden', 'locked'].filter((key) => key in named), []);
   assert.equal(hidden.annotations.length, 2);
+});
+
+test('steps number themselves after the highest one and validate their number', () => {
+  let doc = createDocument(200, 100);
+  assert.equal(nextStepNumber(doc), 1);
+  const step = (id, number) => annotation(id, { type: 'step', x: 10, y: 10, width: 24, height: 24, number });
+  doc = addAnnotation(doc, step('one', nextStepNumber(doc)));
+  doc = addAnnotation(doc, step('two', nextStepNumber(doc)));
+  doc = addAnnotation(doc, step('three', nextStepNumber(doc)));
+  assert.deepEqual(doc.annotations.map((item) => item.number), [1, 2, 3]);
+  assert.equal(nextStepNumber(deleteAnnotation(doc, 'two')), 4);
+  assert.equal(nextStepNumber(deleteAnnotation(doc, 'three')), 3);
+  assert.equal(addAnnotation(createDocument(50, 50), annotation('s', { type: 'step' })).annotations[0].number, 1);
+  assert.equal(exportDocument(doc).annotations[2].number, 3);
+  assert.equal(hitTest(doc, { x: 20, y: 20 }), 'three');
+  for (const number of [0, 1.5, MAX_STEP_NUMBER + 1, '2']) assert.throws(() => addAnnotation(doc, step('bad', number)), /step number/);
+  assert.equal(nextStepNumber(addAnnotation(doc, step('last', MAX_STEP_NUMBER))), MAX_STEP_NUMBER);
+  assert.equal('number' in addAnnotation(createDocument(50, 50), annotation('box')).annotations[0], false);
+});
+
+test('blur and spotlight are rectangles; blur squares follow the stroke width within limits', () => {
+  let doc = createDocument(200, 100);
+  doc = addAnnotation(doc, annotation('blur', { type: 'blur', x: 150, y: 60, width: -40, height: -20 }));
+  doc = addAnnotation(doc, annotation('light', { type: 'spotlight', x: 10, y: 10, width: 400, height: 20 }));
+  assert.deepEqual(doc.annotations.map(({ x, y, width, height }) => ({ x, y, width, height })), [
+    { x: 110, y: 40, width: 40, height: 20 }, { x: 10, y: 10, width: 190, height: 20 },
+  ]);
+  assert.equal(hitTest(doc, { x: 120, y: 50 }), 'blur');
+  assert.deepEqual([1, 4, 8, 100].map((strokeWidth) => blurBlock({ strokeWidth })), [6, 12, 24, 64]);
+  assert.equal(blurBlock({}), 12);
+});
+
+test('inkOn picks the readable ink', () => {
+  assert.deepEqual(['#ff5252', '#fff176', '#111111', '#ffffff', 'bad'].map(inkOn), ['#ffffff', '#111111', '#ffffff', '#111111', '#ffffff']);
 });

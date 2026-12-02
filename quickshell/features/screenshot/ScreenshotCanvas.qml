@@ -204,11 +204,47 @@ Item {
         source: root.imagePath ? encodeURI('file://' + root.imagePath) : ''
         fillMode: Image.Stretch
         smooth: true
+        // Mipmaps let a blur average each of its squares instead of picking one pixel from it.
+        mipmap: true
         cache: false
         // Decoded off the interface thread, so every monitor's frame decodes at once and the editor
         // appears as soon as its own frame is ready.
         asynchronous: true
         onStatusChanged: if (status === Image.Error) root.imageFailed()
+    }
+    // Blurs replace the screenshot itself, so they sit under every drawing: each is the frozen
+    // frame sampled at one texel per square. The exporter averages the same squares.
+    readonly property var blurs: {
+        const list = [];
+        if (!document || selecting) return list;
+        for (const a of document.annotations) if (a.type === 'blur' && !a.hidden) list.push(shown(a));
+        if (draft && draft.kind === 'annotation' && draft.annotation.type === 'blur') list.push(draft.annotation);
+        return list;
+    }
+    Item {
+        id: blurLayer
+        readonly property var crop: root.cropView || ({ x: 0, y: 0, width: 0, height: 0 })
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        clip: true
+        Repeater {
+            // Counted, not listed: a drag changes the list on every pointer move, and a list model
+            // would destroy and rebuild every texture each time.
+            model: root.blurs.length
+            ShaderEffectSource {
+                required property int index
+                readonly property var modelData: root.blurs[index] || ({ x: 0, y: 0, width: 0, height: 0 })
+                readonly property real block: Model.blurBlock(modelData)
+                x: root.offsetX + modelData.x * root.imageScale - blurLayer.x
+                y: root.offsetY + modelData.y * root.imageScale - blurLayer.y
+                width: modelData.width * root.imageScale
+                height: modelData.height * root.imageScale
+                visible: modelData.width >= 1 && modelData.height >= 1
+                sourceItem: frozenImage
+                sourceRect: Qt.rect(modelData.x * root.imageScale, modelData.y * root.imageScale, width, height)
+                textureSize: Qt.size(Math.max(1, Math.ceil(modelData.width / block)), Math.max(1, Math.ceil(modelData.height / block)))
+                smooth: false
+            }
+        }
     }
     Canvas {
         id: layer
@@ -226,6 +262,7 @@ Item {
             if (!full && crop.width > 0 && crop.height > 0) {
                 ctx.save();
                 ctx.beginPath(); ctx.rect(crop.x, crop.y, crop.width, crop.height); ctx.clip();
+                root.paintSpotlights(ctx, crop);
                 for (const a of root.document.annotations) if (!a.hidden) root.paintAnnotation(ctx, root.shown(a));
                 if (root.draft && root.draft.kind === 'annotation') root.paintAnnotation(ctx, root.draft.annotation);
                 ctx.restore();
@@ -306,8 +343,22 @@ Item {
         }
         ctx.restore();
     }
+    // Spotlights dim the chosen area except their own rectangles, under every other drawing.
+    function paintSpotlights(ctx, crop) {
+        const lights = [];
+        for (const a of document.annotations) if (a.type === 'spotlight' && !a.hidden) lights.push(shown(a));
+        if (draft && draft.kind === 'annotation' && draft.annotation.type === 'spotlight') lights.push(draft.annotation);
+        if (!lights.length) return;
+        ctx.save();
+        ctx.fillStyle = Qt.rgba(0, 0, 0, 0.55);
+        ctx.fillRect(crop.x, crop.y, crop.width, crop.height);
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = 'black';
+        for (const a of lights) ctx.fillRect(a.x, a.y, a.width, a.height);
+        ctx.restore();
+    }
     function paintAnnotation(ctx, a) {
-        if (!a) return;
+        if (!a || a.type === 'blur' || a.type === 'spotlight') return;
         ctx.save();
         ctx.strokeStyle = a.color || color;
         ctx.fillStyle = a.color || color;
@@ -334,6 +385,15 @@ Item {
         } else if (a.type === 'ellipse') {
             ctx.beginPath(); ctx.save(); ctx.translate(x+a.width/2,y+a.height/2);
             ctx.scale(Math.max(0.01,a.width/2),Math.max(0.01,a.height/2)); ctx.arc(0,0,1,0,Math.PI*2); ctx.restore(); ctx.stroke();
+        } else if (a.type === 'step') {
+            const r = Math.min(a.width, a.height) / 2, label = String(a.number || 1);
+            if (r > 0) {
+                ctx.beginPath(); ctx.arc(x+a.width/2,y+a.height/2,r,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle = Model.inkOn(a.color || color);
+                ctx.font = 'bold ' + String(Math.max(1, Math.round(r*(label.length < 3 ? 1.1 : 0.85)))) + 'px ' + Theme.tokens.fontFamily;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(label,x+a.width/2,y+a.height/2);
+            }
         } else if (a.type === 'text') {
             ctx.font = String(a.fontSize || fontSize) + 'px ' + Theme.tokens.fontFamily;
             ctx.textBaseline = 'top';
@@ -415,6 +475,15 @@ Item {
                 return;
             }
             if (root.tool === 'text') { root.textRequested(p,''); return; }
+            if (root.tool === 'step') {
+                // One click places a step centred on the pointer; its size follows the text size.
+                const r = Math.max(10, root.fontSize*0.75);
+                const cx = Math.max(r, Math.min(root.document.width-r, p.x)), cy = Math.max(r, Math.min(root.document.height-r, p.y));
+                try {
+                    root.edited(Model.addAnnotation(root.document,{id:'a-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),type:'step',x:cx-r,y:cy-r,width:2*r,height:2*r,points:[],text:'',color:root.color,strokeWidth:root.strokeWidth,fontSize:root.fontSize,number:Model.nextStepNumber(root.document)}));
+                } catch (error) { root.operationError(String(error)); }
+                return;
+            }
             const a={id:'a-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),type:root.tool,x:p.x,y:p.y,width:0,height:0,points:root.tool==='brush'?[p]:[],text:'',color:root.color,strokeWidth:root.strokeWidth,fontSize:root.fontSize};
             if (root.isPath(a)) Object.assign(a, root.lineStyle || {});
             root.gesture={kind:'draw',start:p,annotation:a};

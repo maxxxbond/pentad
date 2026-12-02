@@ -49,6 +49,18 @@ ContinuousSurface {
             redact: {
                 icon: 'format-color-fill',
                 label: 'Redact'
+            },
+            step: {
+                icon: 'counter-1',
+                label: 'Numbered step'
+            },
+            blur: {
+                icon: 'blur-on',
+                label: 'Blur'
+            },
+            spotlight: {
+                icon: 'flare',
+                label: 'Focus area'
             }
         })
     // Row being renamed, and the row gap a dragged row would drop into (-1 when nothing is dragged).
@@ -74,6 +86,10 @@ ContinuousSurface {
         if (annotation.name)
             return annotation.name;
         const firstLine = annotation.type === 'text' ? String(annotation.text || '').split('\n')[0].trim() : '';
+        if (annotation.type === 'step')
+            return services.text('Step {number}', {
+                number: annotation.number
+            });
         return firstLine || services.text(kinds[annotation.type] ? kinds[annotation.type].label : '');
     }
     function finishRename(id, text) {
