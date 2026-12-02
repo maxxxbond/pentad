@@ -22,7 +22,9 @@ QtObject {
     property bool checking: false
     readonly property string helperPath: config && config.helperPath ? config.helperPath.replace(/pentad-files\.py$/, 'pentad_updates.py') : ''
     readonly property bool active: !preview && !safeMode && helperPath !== ''
-    readonly property bool supported: state.kind === 'ready' || state.reason === 'starting'
+    // Only a system without checkupdates stops the checks for good; a failed check (no network yet, a
+    // locked database) is tried again on the next round.
+    readonly property bool supported: Rules.keepsChecking(state)
 
     function request(payload, timeout, done) {
         if (!root.active) {
