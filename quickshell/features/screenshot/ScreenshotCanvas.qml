@@ -22,6 +22,10 @@ Item {
     property bool selecting: false
     property bool interactive: true
     property string selectedId: ''
+    // Caps and dash given to a new line or arrow: { startCap, endCap, dash }.
+    property var lineStyle: ({})
+    // Bend point of the selected line or arrow that Delete removes; -1 when none was grabbed.
+    property int selectedPoint: -1
     property real zoom: 1
     property real panX: 0
     property real panY: 0
@@ -140,9 +144,22 @@ Item {
         if (g.handle.indexOf('s') >= 0) y2 += dy;
         return rectFrom(clampPoint({x:x1,y:y1}), clampPoint({x:x2,y:y2}));
     }
+    function isPath(a) { return !!a && (a.type === 'line' || a.type === 'arrow'); }
+    function annotationById(id) { return document.annotations.find(function(item) { return item.id === id; }) || null; }
+    // The annotation as it looks right now: with the move or the handle drag in progress applied.
+    function shown(a) {
+        if (!draft || draft.id !== a.id) return a;
+        if (draft.kind === 'move') return Object.assign({}, a, translated(a, draft.dx, draft.dy));
+        if (draft.kind === 'handle') return Object.assign({}, a, draft.patch);
+        return a;
+    }
+    function snapped(origin, point, modifiers) {
+        return modifiers & Qt.ShiftModifier ? clampPoint(Model.snapAngle(origin, point)) : point;
+    }
     function translated(a, dx, dy) {
-        const left=Math.min(a.x,a.x+a.width),right=Math.max(a.x,a.x+a.width);
-        const top=Math.min(a.y,a.y+a.height),bottom=Math.max(a.y,a.y+a.height);
+        const box = isPath(a) ? Model.pathBounds(a) : a;
+        const left=Math.min(box.x,box.x+box.width),right=Math.max(box.x,box.x+box.width);
+        const top=Math.min(box.y,box.y+box.height),bottom=Math.max(box.y,box.y+box.height);
         dx=Math.max(-left,Math.min(document.width-right,dx));
         dy=Math.max(-top,Math.min(document.height-bottom,dy));
         const patch = {x: a.x + dx, y: a.y + dy};
@@ -152,6 +169,16 @@ Item {
     function cancelGesture() { gesture = null; draft = null; layer.requestPaint(); }
     function deleteSelected() {
         if (!selectedId) return;
+        const a = annotationById(selectedId);
+        // A locked layer is protected from the keyboard as well as from the pointer.
+        if (a && a.locked) return;
+        // With a bend point grabbed, Delete straightens that bend and keeps the line.
+        if (isPath(a) && selectedPoint >= 0 && selectedPoint < a.points.length) {
+            try { edited(Model.updateAnnotation(document, selectedId, Model.removePathPoint(a, selectedPoint))); }
+            catch (error) { operationError(String(error)); }
+            selectedPoint = -1;
+            return;
+        }
         try { edited(Model.deleteAnnotation(document, selectedId)); }
         catch (error) { operationError(String(error)); }
         selectedId = '';
@@ -162,7 +189,8 @@ Item {
     onContentRegionsChanged: if (selecting && !gesture && pointer.containsMouse) updateHover(clampPoint(imagePoint(pointer.mouseX, pointer.mouseY)))
     onDocumentChanged: layer.requestPaint()
     onDraftChanged: layer.requestPaint()
-    onSelectedIdChanged: layer.requestPaint()
+    onSelectedIdChanged: { selectedPoint = -1; layer.requestPaint(); }
+    onSelectedPointChanged: layer.requestPaint()
     onImageScaleChanged: layer.requestPaint()
     onOffsetXChanged: layer.requestPaint()
     onOffsetYChanged: layer.requestPaint()
@@ -176,11 +204,47 @@ Item {
         source: root.imagePath ? encodeURI('file://' + root.imagePath) : ''
         fillMode: Image.Stretch
         smooth: true
+        // Mipmaps let a blur average each of its squares instead of picking one pixel from it.
+        mipmap: true
         cache: false
         // Decoded off the interface thread, so every monitor's frame decodes at once and the editor
         // appears as soon as its own frame is ready.
         asynchronous: true
         onStatusChanged: if (status === Image.Error) root.imageFailed()
+    }
+    // Blurs replace the screenshot itself, so they sit under every drawing: each is the frozen
+    // frame sampled at one texel per square. The exporter averages the same squares.
+    readonly property var blurs: {
+        const list = [];
+        if (!document || selecting) return list;
+        for (const a of document.annotations) if (a.type === 'blur' && !a.hidden) list.push(shown(a));
+        if (draft && draft.kind === 'annotation' && draft.annotation.type === 'blur') list.push(draft.annotation);
+        return list;
+    }
+    Item {
+        id: blurLayer
+        readonly property var crop: root.cropView || ({ x: 0, y: 0, width: 0, height: 0 })
+        x: crop.x; y: crop.y; width: crop.width; height: crop.height
+        clip: true
+        Repeater {
+            // Counted, not listed: a drag changes the list on every pointer move, and a list model
+            // would destroy and rebuild every texture each time.
+            model: root.blurs.length
+            ShaderEffectSource {
+                required property int index
+                readonly property var modelData: root.blurs[index] || ({ x: 0, y: 0, width: 0, height: 0 })
+                readonly property real block: Model.blurBlock(modelData)
+                x: root.offsetX + modelData.x * root.imageScale - blurLayer.x
+                y: root.offsetY + modelData.y * root.imageScale - blurLayer.y
+                width: modelData.width * root.imageScale
+                height: modelData.height * root.imageScale
+                visible: modelData.width >= 1 && modelData.height >= 1
+                sourceItem: frozenImage
+                sourceRect: Qt.rect(modelData.x * root.imageScale, modelData.y * root.imageScale, width, height)
+                textureSize: Qt.size(Math.max(1, Math.ceil(modelData.width / block)), Math.max(1, Math.ceil(modelData.height / block)))
+                smooth: false
+            }
+        }
     }
     Canvas {
         id: layer
@@ -198,19 +262,20 @@ Item {
             if (!full && crop.width > 0 && crop.height > 0) {
                 ctx.save();
                 ctx.beginPath(); ctx.rect(crop.x, crop.y, crop.width, crop.height); ctx.clip();
-                for (const a of root.document.annotations) {
-                    let item = a;
-                    if (root.draft && root.draft.kind === 'move' && root.draft.id === a.id)
-                        item = Object.assign({}, a, root.translated(a, root.draft.dx, root.draft.dy));
-                    root.paintAnnotation(ctx, item);
-                }
+                root.paintSpotlights(ctx, crop);
+                for (const a of root.document.annotations) if (!a.hidden) root.paintAnnotation(ctx, root.shown(a));
                 if (root.draft && root.draft.kind === 'annotation') root.paintAnnotation(ctx, root.draft.annotation);
                 ctx.restore();
             }
             ctx.restore();
             if (root.selectedId) {
-                const a = root.document.annotations.find(function(item) { return item.id === root.selectedId; });
-                if (a) {
+                const stored = root.annotationById(root.selectedId);
+                const a = stored ? root.shown(stored) : null;
+                if (a && a.hidden) {
+                    // Nothing to outline: the layer list shows which hidden layer is selected.
+                } else if (root.isPath(a)) {
+                    if (!a.locked) root.paintPathHandles(ctx, a);
+                } else if (a) {
                     const x = root.offsetX+Math.min(a.x,a.x+a.width)*root.imageScale;
                     const y = root.offsetY+Math.min(a.y,a.y+a.height)*root.imageScale;
                     ctx.strokeStyle = Theme.tokens.accent; ctx.lineWidth = 1;
@@ -241,8 +306,59 @@ Item {
             return Math.floor(p.x) + ', ' + Math.floor(p.y);
         }
     }
+    // Canvas takes a dash pattern in units of the line width; the model and the exporter think in image pixels.
+    function dashUnit(width) { return Math.max(0.01, width); }
+    // A cap at (x, y) of a path that arrives there along `angle`. Kept in step with tools/pentad_screenshot.py.
+    function paintCap(ctx, cap, x, y, angle, w) {
+        if (cap === 'arrow') {
+            const length = Math.max(12, w*4);
+            ctx.beginPath(); ctx.moveTo(x,y);
+            ctx.lineTo(x-length*Math.cos(angle-Math.PI/6),y-length*Math.sin(angle-Math.PI/6));
+            ctx.moveTo(x,y);
+            ctx.lineTo(x-length*Math.cos(angle+Math.PI/6),y-length*Math.sin(angle+Math.PI/6)); ctx.stroke();
+        } else if (cap === 'dot') {
+            ctx.beginPath(); ctx.arc(x,y,Math.max(4,w*1.5),0,Math.PI*2); ctx.fill();
+        } else if (cap === 'bar') {
+            const half = Math.max(6, w*2), nx = -Math.sin(angle)*half, ny = Math.cos(angle)*half;
+            ctx.beginPath(); ctx.moveTo(x+nx,y+ny); ctx.lineTo(x-nx,y-ny); ctx.stroke();
+        }
+    }
+    // Handles of the selected line or arrow, in view pixels: round ends, diamond bend points, and a
+    // small dot in the middle of each piece that turns into a bend point when dragged.
+    function paintPathHandles(ctx, a) {
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        for (const handle of Model.pathHandles(a)) {
+            const at = viewPoint(handle);
+            ctx.beginPath();
+            if (handle.kind === 'point') {
+                const r = handle.index === selectedPoint ? 7 : 6;
+                ctx.moveTo(at.x, at.y-r); ctx.lineTo(at.x+r, at.y); ctx.lineTo(at.x, at.y+r); ctx.lineTo(at.x-r, at.y); ctx.closePath();
+                ctx.fillStyle = Theme.tokens.accent; ctx.strokeStyle = 'white';
+            } else {
+                ctx.arc(at.x, at.y, handle.kind === 'middle' ? 3.5 : 5.5, 0, Math.PI*2);
+                ctx.fillStyle = handle.kind === 'middle' ? Qt.rgba(1, 1, 1, 0.7) : 'white'; ctx.strokeStyle = Qt.rgba(0, 0, 0, 0.45);
+            }
+            ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    }
+    // Spotlights dim the chosen area except their own rectangles, under every other drawing.
+    function paintSpotlights(ctx, crop) {
+        const lights = [];
+        for (const a of document.annotations) if (a.type === 'spotlight' && !a.hidden) lights.push(shown(a));
+        if (draft && draft.kind === 'annotation' && draft.annotation.type === 'spotlight') lights.push(draft.annotation);
+        if (!lights.length) return;
+        ctx.save();
+        ctx.fillStyle = Qt.rgba(0, 0, 0, 0.55);
+        ctx.fillRect(crop.x, crop.y, crop.width, crop.height);
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = 'black';
+        for (const a of lights) ctx.fillRect(a.x, a.y, a.width, a.height);
+        ctx.restore();
+    }
     function paintAnnotation(ctx, a) {
-        if (!a) return;
+        if (!a || a.type === 'blur' || a.type === 'spotlight') return;
         ctx.save();
         ctx.strokeStyle = a.color || color;
         ctx.fillStyle = a.color || color;
@@ -255,14 +371,13 @@ Item {
             if (a.points.length === 1) ctx.lineTo(a.points[0].x+0.01,a.points[0].y);
             ctx.stroke();
         } else if (a.type === 'line' || a.type === 'arrow') {
-            ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2); ctx.stroke();
-            if (a.type === 'arrow') {
-                const angle = Math.atan2(a.height,a.width), length = Math.max(12,(a.strokeWidth || strokeWidth)*4);
-                ctx.beginPath(); ctx.moveTo(x2,y2);
-                ctx.lineTo(x2-length*Math.cos(angle-Math.PI/6),y2-length*Math.sin(angle-Math.PI/6));
-                ctx.moveTo(x2,y2);
-                ctx.lineTo(x2-length*Math.cos(angle+Math.PI/6),y2-length*Math.sin(angle+Math.PI/6)); ctx.stroke();
-            }
+            const segments = Model.pathSegments(a), w = ctx.lineWidth;
+            ctx.beginPath(); ctx.moveTo(x,y);
+            for (const s of segments) ctx.bezierCurveTo(s.c1.x,s.c1.y,s.c2.x,s.c2.y,s.b.x,s.b.y);
+            if (a.dash === 'dashed') ctx.setLineDash([2*w/root.dashUnit(w),3*w/root.dashUnit(w)]);
+            ctx.stroke(); ctx.setLineDash([]);
+            paintCap(ctx, a.endCap || (a.type === 'arrow' ? 'arrow' : 'none'), x2, y2, Model.pathEndAngle(a, false), w);
+            paintCap(ctx, a.startCap || 'none', x, y, Model.pathEndAngle(a, true), w);
         } else if (a.type === 'rectangle' || a.type === 'redact' || a.type === 'highlight') {
             if (a.type === 'highlight') { ctx.globalAlpha = 0.3; ctx.fillRect(x,y,a.width,a.height); }
             else if (a.type === 'redact') ctx.fillRect(x,y,a.width,a.height);
@@ -270,6 +385,15 @@ Item {
         } else if (a.type === 'ellipse') {
             ctx.beginPath(); ctx.save(); ctx.translate(x+a.width/2,y+a.height/2);
             ctx.scale(Math.max(0.01,a.width/2),Math.max(0.01,a.height/2)); ctx.arc(0,0,1,0,Math.PI*2); ctx.restore(); ctx.stroke();
+        } else if (a.type === 'step') {
+            const r = Math.min(a.width, a.height) / 2, label = String(a.number || 1);
+            if (r > 0) {
+                ctx.beginPath(); ctx.arc(x+a.width/2,y+a.height/2,r,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle = Model.inkOn(a.color || color);
+                ctx.font = 'bold ' + String(Math.max(1, Math.round(r*(label.length < 3 ? 1.1 : 0.85)))) + 'px ' + Theme.tokens.fontFamily;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(label,x+a.width/2,y+a.height/2);
+            }
         } else if (a.type === 'text') {
             ctx.font = String(a.fontSize || fontSize) + 'px ' + Theme.tokens.fontFamily;
             ctx.textBaseline = 'top';
@@ -298,6 +422,16 @@ Item {
             if (g.kind === 'new-crop') root.draft = {kind:'crop',rect:root.rectFrom(g.start,p)};
             else if (g.kind === 'crop') root.draft = {kind:'crop',rect:root.cropForGesture(g,p)};
             else if (g.kind === 'move') root.draft = {kind:'move',id:g.id,dx:p.x-g.start.x,dy:p.y-g.start.y};
+            else if (g.kind === 'handle') {
+                const a = root.annotationById(g.id);
+                // A click on a handle changes nothing; only a real drag moves it or adds a bend point.
+                if (!a || (!root.draft && Math.hypot(p.x-g.start.x,p.y-g.start.y)*root.imageScale < 2)) return;
+                const anchors = Model.pathAnchors(a);
+                const q = g.handle.kind === 'start' ? root.snapped(anchors[1],p,mouse.modifiers)
+                    : g.handle.kind === 'end' ? root.snapped(anchors[anchors.length-2],p,mouse.modifiers) : p;
+                try { root.draft = {kind:'handle',id:g.id,patch:Model.movePathHandle(a,g.handle,q)}; }
+                catch (error) { root.gesture = null; root.draft = null; root.operationError(String(error)); }
+            }
             else if (g.kind === 'draw') {
                 let a = Object.assign({},g.annotation);
                 if (a.type === 'brush') {
@@ -309,7 +443,7 @@ Item {
                     const bounds = {x:Math.min(a.x,p.x),y:Math.min(a.y,p.y),right:Math.max(a.x+a.width,p.x),bottom:Math.max(a.y+a.height,p.y)};
                     a.x=bounds.x; a.y=bounds.y; a.width=bounds.right-bounds.x; a.height=bounds.bottom-bounds.y;
                     g.annotation = a;
-                } else if (a.type === 'line' || a.type === 'arrow') { a.width=p.x-g.start.x; a.height=p.y-g.start.y; }
+                } else if (a.type === 'line' || a.type === 'arrow') { const q=root.snapped(g.start,p,mouse.modifiers); a.width=q.x-g.start.x; a.height=q.y-g.start.y; }
                 else Object.assign(a,root.rectFrom(g.start,p));
                 root.draft = {kind:'annotation',annotation:a};
             }
@@ -323,6 +457,14 @@ Item {
                 root.gesture = handle ? {kind:'crop',handle:handle,start:p,original:root.document.crop} : {kind:'new-crop',start:p};
                 return;
             }
+            // The selected line or arrow offers its handles to the select tool and to the two line tools.
+            const selected = root.tool === 'select' || root.tool === 'line' || root.tool === 'arrow' ? root.annotationById(root.selectedId) : null;
+            const grabbed = root.isPath(selected) && !selected.locked && !selected.hidden ? Model.pathHandleAt(selected,p,9/root.imageScale) : null;
+            if (grabbed) {
+                root.selectedPoint = grabbed.kind === 'point' ? grabbed.index : -1;
+                root.gesture={kind:'handle',id:selected.id,handle:grabbed,start:p};
+                return;
+            }
             const handle = root.resizeHandle(p);
             if (handle) { root.gesture={kind:'crop',handle:handle,start:p,original:root.document.crop}; return; }
             if (!root.contains(root.document.crop,p)) return;
@@ -333,7 +475,17 @@ Item {
                 return;
             }
             if (root.tool === 'text') { root.textRequested(p,''); return; }
+            if (root.tool === 'step') {
+                // One click places a step centred on the pointer; its size follows the text size.
+                const r = Math.max(10, root.fontSize*0.75);
+                const cx = Math.max(r, Math.min(root.document.width-r, p.x)), cy = Math.max(r, Math.min(root.document.height-r, p.y));
+                try {
+                    root.edited(Model.addAnnotation(root.document,{id:'a-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),type:'step',x:cx-r,y:cy-r,width:2*r,height:2*r,points:[],text:'',color:root.color,strokeWidth:root.strokeWidth,fontSize:root.fontSize,number:Model.nextStepNumber(root.document)}));
+                } catch (error) { root.operationError(String(error)); }
+                return;
+            }
             const a={id:'a-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),type:root.tool,x:p.x,y:p.y,width:0,height:0,points:root.tool==='brush'?[p]:[],text:'',color:root.color,strokeWidth:root.strokeWidth,fontSize:root.fontSize};
+            if (root.isPath(a)) Object.assign(a, root.lineStyle || {});
             root.gesture={kind:'draw',start:p,annotation:a};
             root.draft={kind:'annotation',annotation:a};
         }
@@ -355,9 +507,16 @@ Item {
                 else if (g.kind==='move' && root.draft && (root.draft.dx || root.draft.dy)) {
                     const a=root.document.annotations.find(function(item){return item.id===g.id;});
                     if (a) root.edited(Model.updateAnnotation(root.document,g.id,root.translated(a,root.draft.dx,root.draft.dy)));
+                } else if (g.kind==='handle' && root.draft) {
+                    root.edited(Model.updateAnnotation(root.document,g.id,root.draft.patch));
+                    if (g.handle.kind==='middle') root.selectedPoint=g.handle.index;
                 } else if (g.kind==='draw' && root.draft) {
                     const a=root.draft.annotation;
-                    if (a.type==='brush' || Math.hypot(a.width,a.height)>1/root.imageScale) root.edited(Model.addAnnotation(root.document,a));
+                    if (a.type==='brush' || Math.hypot(a.width,a.height)>1/root.imageScale) {
+                        root.edited(Model.addAnnotation(root.document,a));
+                        // A new line or arrow stays selected, so its bend handles are there at once.
+                        if (root.isPath(a)) root.selectedId=a.id;
+                    }
                 }
             } catch (error) { root.operationError(String(error)); }
             root.draft=null;
@@ -376,8 +535,21 @@ Item {
             wheel.accepted=true;
         }
         onDoubleClicked: function(mouse) {
-            if (root.tool !== 'select') return;
+            if (root.tool !== 'select' && root.tool !== 'line' && root.tool !== 'arrow') return;
             const p=root.clampPoint(root.imagePoint(mouse.x,mouse.y));
+            const selected=root.annotationById(root.selectedId);
+            // Double-click on the selected line or arrow: on a bend point removes it, anywhere else adds one.
+            if (root.isPath(selected) && !selected.locked && !selected.hidden && Model.nearestOnPath(selected,p).distance <= 9/root.imageScale + selected.strokeWidth/2) {
+                const at=Model.pathHandleAt(selected,p,9/root.imageScale);
+                root.gesture=null; root.draft=null;
+                try {
+                    if (at && at.kind==='point') root.edited(Model.updateAnnotation(root.document,selected.id,Model.removePathPoint(selected,at.index)));
+                    else if (!at || at.kind==='middle') root.edited(Model.updateAnnotation(root.document,selected.id,Model.insertPathPoint(selected,p)));
+                } catch (error) { root.operationError(String(error)); }
+                root.selectedPoint=-1;
+                return;
+            }
+            if (root.tool !== 'select') return;
             const id=Model.hitTest(root.document,p,8/root.imageScale);
             const a=root.document.annotations.find(function(item){return item.id===id;});
             if (a && a.type==='text') root.textRequested({x:a.x,y:a.y},a.id);

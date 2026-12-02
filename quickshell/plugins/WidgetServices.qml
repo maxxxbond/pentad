@@ -36,6 +36,7 @@ QtObject {
     property var navigation
     property var spotlight
     property var screenshot
+    property var captureHistory
     property var workspaceHeld
     property var activity
     property var clock

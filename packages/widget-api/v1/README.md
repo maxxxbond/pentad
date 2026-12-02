@@ -99,7 +99,7 @@ A widget can add results to Spotlight with a `spotlight` object. Each source nam
 - `icon` is an icon theme name or `./file.svg` in the widget's folder.
 - Users can turn a widget's sources off in Settings > Spotlight (`sources.<widget id>: false` in `spotlight.json`).
 
-Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`) and Obsidian notes (`notes`).
+Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`), Obsidian notes (`notes`) and saved screenshots (`shot`).
 
 ## Compatibility notes
 

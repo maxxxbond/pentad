@@ -25,6 +25,22 @@ Item {
     property string color: services.config.documents.screenshots?.color || '#ff5252'
     property real strokeWidth: services.config.documents.screenshots?.strokeWidth || 4
     property real fontSize: services.config.documents.screenshots?.fontSize || 24
+    // Caps and dash last chosen for each of the two line tools, kept for this editor session.
+    property var lineStyles: ({
+            line: {
+                startCap: 'none',
+                endCap: 'none',
+                dash: 'solid'
+            },
+            arrow: {
+                startCap: 'none',
+                endCap: 'arrow',
+                dash: 'solid'
+            }
+        })
+    readonly property bool selectedIsLine: !!selectedAnnotation && (selectedAnnotation.type === 'line' || selectedAnnotation.type === 'arrow')
+    // What the toolbar shows: the selected line's own style, otherwise the style the active tool will draw with.
+    readonly property var shownLineStyle: selectedIsLine && (tool === 'select' || tool === selectedAnnotation.type) ? selectedAnnotation : lineStyles[tool] || lineStyles.arrow
     property string localError: ''
     property string statusMessage: ''
     property bool copied: false
@@ -33,6 +49,8 @@ Item {
     }) || null
     property string lastAction: ''
     property bool lastCloseAfter: false
+    // The next saved picture also goes into Stash.
+    property bool stashNext: false
     property bool confirmDiscard: false
     property string savedState: ''
     property string editingTextId: ''
@@ -45,6 +63,25 @@ Item {
             width: width,
             height: height
         }, toolbar.length, toolbar.thickness))
+    // Capture mode: the area is chosen, the action is not; the action bar takes the toolbar's place.
+    readonly property bool choosingAction: mode === 'capture'
+    readonly property var actionBarPlacement: Dock.dockGeometry(canvas.cropView, {
+            width: width,
+            height: height
+        }, actionBar.length, actionBar.thickness, toolbarDock || Dock.defaultDock(canvas.cropView, {
+            width: width,
+            height: height
+        }, actionBar.length, actionBar.thickness))
+    // Saved captures, opened from the action bar.
+    property bool historyOpen: false
+    property var historyPos: null
+    readonly property var historyAuto: Dock.dockGeometry(canvas.cropView, {
+            width: width,
+            height: height
+        }, historyPanel.height, historyPanel.width, Dock.defaultSideDock(canvas.cropView, {
+            width: width,
+            height: height
+        }, historyPanel.height, historyPanel.width))
     // Image search: the engine list stays beside the chosen area until Search is pressed.
     readonly property bool searchPanelWanted: mode === 'pick' && screenshot.pickEngines.length > 0
     property bool searchChoosing: false
@@ -56,6 +93,16 @@ Item {
             width: width,
             height: height
         }, searchPanel.height, searchPanel.width))
+    // Layer list: opened from the toolbar, it stays beside the chosen area until moved or closed.
+    property bool layersOpen: false
+    property var layersPos: null
+    readonly property var layersAuto: Dock.dockGeometry(canvas.cropView, {
+            width: width,
+            height: height
+        }, layersPanel.height, layersPanel.width, Dock.defaultSideDock(canvas.cropView, {
+            width: width,
+            height: height
+        }, layersPanel.height, layersPanel.width))
     readonly property bool dirty: JSON.stringify(Model.exportDocument(document)) !== savedState
     readonly property bool busy: screenshot.busy || screenshot.phase === 'exporting'
     readonly property bool ready: canvas.imageReady
@@ -68,7 +115,10 @@ Item {
         canvas.selecting = !initialCrop;
         searchChoosing = false;
         searchPanelPos = null;
+        historyOpen = false;
+        historyPos = null;
         toolbarDock = null;
+        layersPos = null;
         canvas.selectedId = '';
         canvas.resetView();
         savedState = JSON.stringify(Model.exportDocument(document));
@@ -109,6 +159,10 @@ Item {
             return;
         lastAction = action;
         lastCloseAfter = closeAfter;
+        // Stash is a save whose file is then handed to Stash.
+        stashNext = action === 'stash';
+        if (stashNext)
+            action = 'save';
         localError = '';
         statusMessage = '';
         copied = false;
@@ -260,6 +314,8 @@ Item {
             event.accepted = true;
             return;
         }
+        if (choosingAction)
+            return;
         for (const name of ['select', 'brush', 'line', 'arrow', 'rectangle', 'ellipse', 'text', 'highlight', 'redact', 'crop'])
             if (shortcutMatches(event, keys[name])) {
                 tool = name;
@@ -271,6 +327,13 @@ Item {
         root.handleKey(event);
     }
     Component.onCompleted: resetDocument()
+    // A capture that turned into an image search already has its area: go straight to the engines.
+    onModeChanged: {
+        if (mode === 'pick' && !canvas.selecting && screenshot.pickEngines.length > 0) {
+            searchPanelPos = null;
+            searchChoosing = true;
+        }
+    }
     Connections {
         target: root.screenshot
         function onExported(closeAfter) {
@@ -280,6 +343,11 @@ Item {
             root.copied = !!result.copied;
             if (root.copied)
                 copyFeedback.restart();
+            if (root.stashNext) {
+                root.stashNext = false;
+                if (result.saved && result.path && root.services.shelf)
+                    root.services.shelf.addUris([encodeURI('file://' + result.path)]);
+            }
             root.rememberStyle();
             if (!closeAfter)
                 root.savedState = JSON.stringify(Model.exportDocument(root.document));
@@ -311,6 +379,7 @@ Item {
         color: root.color
         strokeWidth: root.strokeWidth
         fontSize: root.fontSize
+        lineStyle: root.lineStyles[root.tool] || ({})
         interactive: canvas.imageReady && !root.busy && !root.confirmDiscard && !textInput.visible
         onEdited: function (next) {
             root.edit(next);
@@ -376,13 +445,21 @@ Item {
     ScreenshotToolbar {
         id: toolbar
         objectName: 'screenshot-toolbar'
-        visible: !canvas.selecting && root.mode !== 'pick'
+        visible: !canvas.selecting && root.mode !== 'pick' && !root.choosingAction
         services: root.services
         tool: root.tool
         selectedType: root.selectedAnnotation ? root.selectedAnnotation.type : ''
         annotationColor: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.color : root.color
         strokeWidth: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.strokeWidth : root.strokeWidth
         fontSize: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.fontSize : root.fontSize
+        startCap: root.shownLineStyle.startCap || 'none'
+        endCap: root.shownLineStyle.endCap || 'none'
+        dash: root.shownLineStyle.dash || 'solid'
+        layersOpen: root.layersOpen
+        onLayersToggled: {
+            root.layersOpen = !root.layersOpen;
+            root.forceActiveFocus();
+        }
         pendingAction: root.lastAction
         copied: root.copied
         busy: root.busy
@@ -419,15 +496,136 @@ Item {
         }
         onFontSizeChosen: function (value) {
             root.fontSize = value;
+            const a = root.selectedAnnotation;
+            if (a && a.type === 'step') {
+                // A step is as big as its number: resize the circle around its centre.
+                const r = Math.max(10, value * 0.75);
+                root.style({
+                    fontSize: value,
+                    x: a.x + a.width / 2 - r,
+                    y: a.y + a.height / 2 - r,
+                    width: 2 * r,
+                    height: 2 * r
+                });
+                return;
+            }
             root.style({
                 fontSize: value
             });
+        }
+        onLineStyleChosen: function (patch) {
+            const kind = root.tool === 'select' ? (root.selectedAnnotation ? root.selectedAnnotation.type : '') : root.tool;
+            if (kind === 'line' || kind === 'arrow') {
+                const next = Object.assign({}, root.lineStyles);
+                next[kind] = Object.assign({}, next[kind], patch);
+                root.lineStyles = next;
+            }
+            if (root.selectedAnnotation && root.selectedAnnotation.type === kind)
+                root.style(patch);
         }
         onUndoRequested: root.edit(Model.undo(root.document))
         onRedoRequested: root.edit(Model.redo(root.document))
         onCopyRequested: root.exportAction('copy', false)
         onSaveRequested: root.exportAction('save', false)
         onCloseRequested: root.requestClose()
+    }
+    ScreenshotActionBar {
+        id: actionBar
+        objectName: 'screenshot-action-bar'
+        visible: !canvas.selecting && root.choosingAction
+        services: root.services
+        pendingAction: root.lastAction
+        copied: root.copied
+        busy: root.busy
+        horizontal: root.actionBarPlacement.horizontal
+        x: root.actionBarPlacement.x
+        y: root.actionBarPlacement.y
+        onDragged: function (x, y, grabAlong) {
+            root.toolbarDock = Dock.dockFromPointer(canvas.cropView, {
+                x: x,
+                y: y
+            }, actionBar.length, grabAlong);
+        }
+        onActionChosen: function (id) {
+            if (id === 'copy' || id === 'save' || id === 'stash')
+                root.exportAction(id, true);
+            else if (!root.screenshot.runAction(id, root.document.crop) && id !== 'record')
+                root.localError = root.services.text('Could not start this tool. Try again.');
+            root.forceActiveFocus();
+        }
+        historyOpen: root.historyOpen
+        onHistoryToggled: {
+            root.historyOpen = !root.historyOpen;
+            if (root.historyOpen) {
+                if (root.services.captureHistory)
+                    root.services.captureHistory.refresh();
+                historyPanel.focusSearch();
+            } else
+                root.forceActiveFocus();
+        }
+        onCloseRequested: root.requestClose()
+    }
+    ScreenshotHistory {
+        id: historyPanel
+        objectName: 'screenshot-history'
+        visible: root.historyOpen && actionBar.visible
+        services: root.services
+        store: root.services.captureHistory || null
+        x: root.historyPos ? root.historyPos.x : root.historyAuto.x
+        y: root.historyPos ? root.historyPos.y : root.historyAuto.y
+        onDragged: function (x, y) {
+            root.historyPos = {
+                x: Math.max(8, Math.min(root.width - width - 8, x)),
+                y: Math.max(8, Math.min(root.height - height - 8, y))
+            };
+        }
+        onCopyRequested: function (path) {
+            if (root.services.captureHistory.copy(path))
+                root.screenshot.close();
+        }
+        onOpenRequested: function (path) {
+            if (root.services.captureHistory.openFile(path))
+                root.screenshot.close();
+        }
+        onCloseRequested: {
+            root.historyOpen = false;
+            root.forceActiveFocus();
+        }
+    }
+    ScreenshotLayers {
+        id: layersPanel
+        objectName: 'screenshot-layers'
+        visible: root.layersOpen && toolbar.visible
+        services: root.services
+        document: root.document
+        selectedId: canvas.selectedId
+        busy: root.busy
+        x: root.layersPos ? root.layersPos.x : root.layersAuto.x
+        y: root.layersPos ? root.layersPos.y : root.layersAuto.y
+        onDragged: function (x, y) {
+            root.layersPos = {
+                x: Math.max(8, Math.min(root.width - width - 8, x)),
+                y: Math.max(8, Math.min(root.height - height - 8, y))
+            };
+        }
+        onSelected: function (id) {
+            canvas.selectedId = id;
+        }
+        onPatched: function (id, patch) {
+            try {
+                root.edit(Model.updateAnnotation(root.document, id, patch));
+            } catch (error) {
+                root.localError = String(error);
+            }
+        }
+        onMoved: function (id, index) {
+            try {
+                root.edit(Model.moveAnnotation(root.document, id, index));
+            } catch (error) {
+                root.localError = String(error);
+            }
+        }
+        onRenameFinished: root.forceActiveFocus()
     }
     ScreenshotSearchPanel {
         id: searchPanel

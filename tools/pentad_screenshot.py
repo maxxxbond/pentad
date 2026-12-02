@@ -34,7 +34,13 @@ MAX_ANNOTATIONS = 2000
 MAX_POINTS = 100_000
 MAX_REQUEST_BYTES = 12 * 1024 * 1024
 TIMEOUT = 20
-TYPES = {"brush", "line", "arrow", "rectangle", "ellipse", "text", "highlight", "redact"}
+TYPES = {"brush", "line", "arrow", "rectangle", "ellipse", "text", "highlight", "redact", "step", "blur", "spotlight"}
+MAX_STEP_NUMBER = 999
+SPOTLIGHT_DIM = 0.55
+PATH_TYPES = {"line", "arrow"}
+LINE_CAPS = {"none", "arrow", "dot", "bar"}
+LINE_DASHES = {"solid", "dashed"}
+MAX_BEND_POINTS = 16
 
 class RequestError(ValueError):
     pass
@@ -150,6 +156,10 @@ def _validate_document(document: object, width: int, height: int) -> tuple[dict,
             if key in a:
                 if abs(_number(a[key], f"annotation {key}")) > MAX_DIMENSION * 4:
                     raise RequestError("annotation geometry exceeds limits")
+        if a.get("type") == "step":
+            number = a.get("number", 1)
+            if type(number) is not int or not 1 <= number <= MAX_STEP_NUMBER:
+                raise RequestError("invalid step number")
         if a.get("type") == "text" and (not isinstance(a.get("text"), str) or len(a["text"]) > 4096):
             raise RequestError("invalid annotation text")
         color = a.get("color", "#ff5252")
@@ -162,6 +172,12 @@ def _validate_document(document: object, width: int, height: int) -> tuple[dict,
         points = a.get("points", [])
         if not isinstance(points, list):
             raise RequestError("invalid annotation points")
+        if a.get("type") in PATH_TYPES:
+            if len(points) > MAX_BEND_POINTS:
+                raise RequestError("too many annotation points")
+            if (a.get("startCap", "none") not in LINE_CAPS or a.get("endCap", "none") not in LINE_CAPS
+                    or a.get("dash", "solid") not in LINE_DASHES):
+                raise RequestError("invalid annotation line style")
         count += len(points)
         if count > MAX_POINTS:
             raise RequestError("too many annotation points")
@@ -178,8 +194,143 @@ def _rgba(value: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
     a = int(raw[6:8], 16) / 255 if len(raw) == 8 else 1.0
     return r, g, b, a * alpha
 
+def path_segments(a: dict) -> list[tuple[tuple[float, float], ...]]:
+    """Cubic Bézier pieces of a line or an arrow: a Catmull-Rom spline through its start, bend points and end.
+
+    The same arithmetic as pathSegments in quickshell/logic/screenshot.mjs, so the saved picture matches the editor.
+    Each piece is (start, control 1, control 2, end).
+    """
+    x, y = float(a.get("x", 0)), float(a.get("y", 0))
+    anchors = [(x, y)]
+    anchors += [(float(p["x"]), float(p["y"])) for p in a.get("points") or []]
+    anchors.append((x + float(a.get("width", 0)), y + float(a.get("height", 0))))
+    last = len(anchors) - 1
+    segments = []
+    for i in range(last):
+        before, start, end, after = anchors[max(0, i - 1)], anchors[i], anchors[i + 1], anchors[min(last, i + 2)]
+        segments.append((start,
+                         (start[0] + (end[0] - before[0]) / 6, start[1] + (end[1] - before[1]) / 6),
+                         (end[0] - (after[0] - start[0]) / 6, end[1] - (after[1] - start[1]) / 6),
+                         end))
+    return segments
+
+def _end_angle(segment: tuple[tuple[float, float], ...], at_start: bool) -> float:
+    tip, others = (segment[0], segment[1:]) if at_start else (segment[3], segment[2::-1])
+    for other in others:
+        if math.hypot(tip[0] - other[0], tip[1] - other[1]) > 1e-6:
+            return math.atan2(tip[1] - other[1], tip[0] - other[0])
+    return 0.0
+
+def _draw_cap(ctx: cairo.Context, cap: str, tip: tuple[float, float], angle: float, stroke: float) -> None:
+    x, y = tip
+    if cap == "arrow":
+        size = max(12, stroke * 4)
+        for side in (-1, 1):
+            ctx.move_to(x, y)
+            ctx.line_to(x - size * math.cos(angle + side * math.pi / 6), y - size * math.sin(angle + side * math.pi / 6))
+        ctx.stroke()
+    elif cap == "dot":
+        ctx.arc(x, y, max(4, stroke * 1.5), 0, math.tau)
+        ctx.fill()
+    elif cap == "bar":
+        half = max(6, stroke * 2)
+        nx, ny = -math.sin(angle) * half, math.cos(angle) * half
+        ctx.move_to(x + nx, y + ny)
+        ctx.line_to(x - nx, y - ny)
+        ctx.stroke()
+
+def _draw_path(ctx: cairo.Context, a: dict, stroke: float) -> None:
+    segments = path_segments(a)
+    ctx.set_line_width(stroke)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.move_to(*segments[0][0])
+    for _start, c1, c2, end in segments:
+        ctx.curve_to(*c1, *c2, *end)
+    if a.get("dash", "solid") == "dashed":
+        ctx.set_dash([2 * stroke, 3 * stroke])
+    ctx.stroke()
+    ctx.set_dash([])
+    _draw_cap(ctx, a.get("endCap", "arrow" if a["type"] == "arrow" else "none"), segments[-1][3], _end_angle(segments[-1], False), stroke)
+    _draw_cap(ctx, a.get("startCap", "none"), segments[0][0], _end_angle(segments[0], True), stroke)
+
+def blur_block(a: dict) -> int:
+    """Side of the squares a blur is made of; the same rule as blurBlock in quickshell/logic/screenshot.mjs."""
+    return max(6, min(64, round(float(a.get("strokeWidth", 4)) * 3)))
+
+def _ink_on(color: str) -> tuple[float, float, float]:
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return (0.07, 0.07, 0.07) if 0.299 * r + 0.587 * g + 0.114 * b > 150 else (1.0, 1.0, 1.0)
+
+def _rect(a: dict) -> tuple[float, float, float, float]:
+    x, y = float(a.get("x", 0)), float(a.get("y", 0))
+    w, h = float(a.get("width", 0)), float(a.get("height", 0))
+    return min(x, x + w), min(y, y + h), abs(w), abs(h)
+
+def _draw_blur(ctx: cairo.Context, source: cairo.ImageSurface, a: dict) -> None:
+    """Replaces a rectangle of the screenshot with squares of its averaged colour."""
+    x, y, w, h = _rect(a)
+    left, top = max(0, math.floor(x)), max(0, math.floor(y))
+    right, bottom = min(source.get_width(), math.ceil(x + w)), min(source.get_height(), math.ceil(y + h))
+    if right <= left or bottom <= top:
+        return
+    block = blur_block(a)
+    columns, rows = max(1, math.ceil((right - left) / block)), max(1, math.ceil((bottom - top) / block))
+    small = cairo.ImageSurface(cairo.FORMAT_RGB24, columns, rows)
+    shrink = cairo.Context(small)
+    shrink.scale(1 / block, 1 / block)
+    shrink.set_source_surface(source, -left, -top)
+    shrink.get_source().set_filter(cairo.FILTER_GOOD)
+    shrink.paint()
+    small.flush()
+    ctx.save()
+    ctx.rectangle(left, top, right - left, bottom - top)
+    ctx.clip()
+    ctx.translate(left, top)
+    ctx.scale(block, block)
+    ctx.set_source_surface(small, 0, 0)
+    ctx.get_source().set_filter(cairo.FILTER_NEAREST)
+    ctx.paint()
+    ctx.restore()
+    small.finish()
+
+def _draw_spotlights(ctx: cairo.Context, spotlights: list[dict], width: int, height: int) -> None:
+    """Dims the whole picture except the spotlight rectangles."""
+    ctx.push_group()
+    ctx.set_source_rgba(0, 0, 0, SPOTLIGHT_DIM)
+    ctx.rectangle(0, 0, width, height)
+    ctx.fill()
+    ctx.set_operator(cairo.OPERATOR_CLEAR)
+    for a in spotlights:
+        ctx.rectangle(*_rect(a))
+        ctx.fill()
+    ctx.pop_group_to_source()
+    ctx.paint()
+
+def _draw_step(ctx: cairo.Context, a: dict, font_family: str) -> None:
+    x, y, w, h = _rect(a)
+    radius = min(w, h) / 2
+    if radius <= 0:
+        return
+    color = a.get("color", "#ff5252")
+    ctx.set_source_rgba(*_rgba(color))
+    ctx.arc(x + w / 2, y + h / 2, radius, 0, math.tau)
+    ctx.fill()
+    label = str(a.get("number", 1))
+    ctx.select_font_face(font_family, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(radius * (1.1 if len(label) < 3 else 0.85))
+    extents = ctx.text_extents(label)
+    ctx.set_source_rgb(*_ink_on(color))
+    ctx.move_to(x + w / 2 - extents.x_bearing - extents.width / 2, y + h / 2 - extents.y_bearing - extents.height / 2)
+    ctx.show_text(label)
+
 def _draw_annotation(ctx: cairo.Context, a: dict, font_family: str) -> None:
     kind = a["type"]
+    if kind in ("blur", "spotlight"):
+        return  # drawn under every other annotation, see _render
+    if kind == "step":
+        _draw_step(ctx, a, font_family)
+        return
     x, y = float(a.get("x", 0)), float(a.get("y", 0))
     w, h = float(a.get("width", 0)), float(a.get("height", 0))
     color = a.get("color", "#ff5252")
@@ -200,7 +351,10 @@ def _draw_annotation(ctx: cairo.Context, a: dict, font_family: str) -> None:
             ctx.move_to(x, y + ascent + font_size * index * 1.2)
             ctx.show_text(line)
         return
-    if kind in ("brush", "line", "arrow"):
+    if kind in PATH_TYPES:
+        _draw_path(ctx, a, stroke)
+        return
+    if kind == "brush":
         points = a.get("points") or [{"x": x, "y": y}, {"x": x + w, "y": y + h}]
         ctx.set_line_width(stroke)
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -213,18 +367,6 @@ def _draw_annotation(ctx: cairo.Context, a: dict, font_family: str) -> None:
         for p in points[1:]:
             ctx.line_to(float(p["x"]), float(p["y"]))
         ctx.stroke()
-        if kind == "arrow" and len(points) > 1:
-            p0, p1 = points[-2], points[-1]
-            dx, dy = float(p1["x"]) - float(p0["x"]), float(p1["y"]) - float(p0["y"])
-            length = math.hypot(dx, dy)
-            if length:
-                size = max(12, stroke * 4)
-                angle = math.atan2(dy, dx)
-                ctx.move_to(float(p1["x"]), float(p1["y"]))
-                ctx.line_to(float(p1["x"]) - size * math.cos(angle - math.pi / 6), float(p1["y"]) - size * math.sin(angle - math.pi / 6))
-                ctx.move_to(float(p1["x"]), float(p1["y"]))
-                ctx.line_to(float(p1["x"]) - size * math.cos(angle + math.pi / 6), float(p1["y"]) - size * math.sin(angle + math.pi / 6))
-                ctx.stroke()
         return
     ctx.set_line_width(stroke)
     if kind == "ellipse":
@@ -248,6 +390,13 @@ def _render(source: cairo.ImageSurface, document: dict, crop: tuple[int, int, in
     ctx.paint()
     ctx.save()
     ctx.translate(-x, -y)
+    # Blur changes the screenshot itself and spotlights dim it, so both lie under every drawing.
+    for annotation in document["annotations"]:
+        if annotation["type"] == "blur":
+            _draw_blur(ctx, source, annotation)
+    spotlights = [annotation for annotation in document["annotations"] if annotation["type"] == "spotlight"]
+    if spotlights:
+        _draw_spotlights(ctx, spotlights, source.get_width(), source.get_height())
     for annotation in document["annotations"]:
         _draw_annotation(ctx, annotation, font_family)
     ctx.restore()
@@ -435,6 +584,7 @@ def export(session: object, document: object, action: object, directory: object,
         try:
             result["path"] = _save(directory, png)
             result["saved"] = True
+            result["width"], result["height"] = crop[2], crop[3]
         except (OSError, RequestError) as exc:
             result["saveError"] = str(exc)[:1000]
     result["ok"] = result["copied"] or result["saved"]

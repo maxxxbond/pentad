@@ -1,9 +1,9 @@
 # Native screenshot editor
 
 Pentad has its own region selector and annotation editor, written in Quickshell/QML.
-Left-click the bar screenshot button to capture and edit a region. Right-click
-it for quick-copy mode and screenshot settings. CLI entry points are
-`pentad screenshot edit`, `copy`, `window`, `monitor`, and `settings`, with the
+Left-click the bar screenshot button to capture a region and choose what to do
+with it. Right-click it for quick-copy mode and screenshot settings. CLI entry points are
+`pentad screenshot capture`, `edit`, `copy`, `window`, `monitor`, and `settings`, with the
 same `--development`/`--path` options as other commands.
 
 Every capture, whatever starts it (a shortcut, the bar button, the CLI or a tool
@@ -22,6 +22,33 @@ it. Mouse wheel zooms around the pointer; middle-button drag pans. Crop mode
 allows moving the crop and dragging its corners/edges. Changing a crop does
 not discard annotations outside it, so widening it recovers them. Exported
 PNG contains only the current crop and visible annotation pixels.
+
+Lines and arrows bend. A new one stays selected and shows its handles: round ends, and a small
+dot in the middle of each piece that becomes a bend point when dragged. The path passes through
+its bend points as a smooth curve (a Catmull-Rom spline drawn as cubic Béziers), up to 16 of them.
+Double-click on the path adds a bend point and double-click on a bend point removes it; Delete
+removes the bend point that was grabbed last, or the whole annotation when none was. Shift while
+drawing or dragging an end keeps the angle to a multiple of 15°. The stroke popover adds a row for
+the cap at each end (none, arrowhead, dot, bar) and a dashed line; the choice is remembered per
+tool until the editor closes. The handles work with the select, line and arrow tools.
+`quickshell/logic/screenshot.mjs` (`pathSegments`) and `tools/pentad_screenshot.py`
+(`path_segments`) compute the same curve, so the saved picture matches the editor.
+
+The Layers button in the toolbar opens a list of the annotations beside the chosen area, topmost
+first. A row selects its annotation, dragging a row changes the stacking order, and double-click
+renames it (up to 64 characters; without a name a layer shows its kind, a text its first line). The
+eye hides a layer: it is not drawn, not hit and not exported. The lock keeps a layer from being
+selected on the canvas, moved or deleted, and clicks pass through it to what lies under. Reordering,
+hiding, locking and renaming are undoable like any other edit. Names and the lock are editor state
+and never reach the exporter.
+
+Three tools mark up a walkthrough. A numbered step is a filled circle placed with one click; its
+number continues from the highest one on the picture, and the text size sets its diameter. Blur
+pixelates a rectangle of the screenshot itself, so it always lies under every drawing whatever its
+place in the layer list; the stroke size sets the square size (`blurBlock`, 6 to 64 pixels). A focus
+area (type `spotlight`) dims everything outside it, and several areas share one dim layer that is
+drawn above the blurs and under the other annotations. The exporter draws in the same order:
+screenshot, blurs, dim, then the rest.
 
 Default editor keys are V/B/L/A/R/O/T/H/X/C for select/brush/line/arrow/rectangle/
 ellipse/text/highlight/redact/crop; Ctrl+Z and Ctrl+Shift+Z undo/redo; Delete
@@ -156,6 +183,33 @@ toolbar docked vertically on both sides and the colour popover. It drives canvas
 state and toolbar drag signals directly instead of generating pointer input, so
 real pointer delivery, the hidden cursor on Hyprland, live capture and the
 clipboard need a manual check.
+
+## Capture mode: area first, action second
+
+`Screenshot.open('capture', output)` (the bar button, the `pentad:screenshot-capture` global
+shortcut and the IPC mode `capture`) shows the usual selection and then an action bar beside the
+chosen area instead of the editor toolbar. `quickshell/logic/capture.mjs` lists the actions: copy,
+save, add to Stash and annotate keep the picture; recognize text, translate, search by image and scan QR code
+read it; record area records it. Copy and save export the area as it is and close. Add to Stash
+saves it the same way and hands the saved file to Stash (`Shelf.addUris`). Annotate turns
+the overlay into the editor on the same frame. The other actions belong to the area tools:
+`Screenshot.runAction(id, rect)` emits `actionRequested(command)`, `Desktop.command` runs that tool,
+and the tool's `pick()` call receives the area that is already chosen, so nothing is captured or
+selected twice. Search by image shows its engine list beside the area first. The accept key copies
+and closes, as in the editor.
+
+## Capture history
+
+Every saved screenshot is recorded in `$XDG_STATE_HOME/pentad/captures.json` by
+`services/CaptureHistory.qml` (model: `quickshell/logic/capture-history.mjs`, at most 500 entries,
+newest first). A copy that is not saved is not recorded. After a save the resident worker reads the
+picture's text (`image.ocr`, the languages of the bar OCR tool), one capture at a time; without the
+worker the capture is still listed and found by file name. The Captures button on the action bar
+opens the list beside the chosen area. Its field needs every word of the query in the recognised
+text or in the file name. A click copies the capture back to the clipboard and closes the overlay;
+the corner button opens the file. Opening the list drops entries whose files are gone. The store
+stays on the machine and holds paths and recognised text only, never pixels. Spotlight reads the
+same store through its `captures` source (`shot`), so a word from a screenshot finds it there too.
 
 ## Choosing an area for other tools
 

@@ -40,7 +40,8 @@ QtObject {
         { id: 'ssh', title: 'SSH hosts', keyword: 'ssh', icon: 'asset:tabler/plug-connected-symbolic.svg', cacheSeconds: 300 },
         { id: 'vscode', title: 'Projects', keyword: 'code', icon: 'asset:material/tools/code-symbolic.svg', cacheSeconds: 120 },
         { id: 'tmux', title: 'Terminal sessions', keyword: 'tmux', icon: 'asset:tabler/device-desktop-symbolic.svg', cacheSeconds: 0 },
-        { id: 'obsidian', title: 'Notes', keyword: 'notes', icon: 'asset:material/planner-review-symbolic.svg', cacheSeconds: 120 }
+        { id: 'obsidian', title: 'Notes', keyword: 'notes', icon: 'asset:material/planner-review-symbolic.svg', cacheSeconds: 120 },
+        { id: 'captures', title: 'Captures', keyword: 'shot', icon: 'asset:material/screenshot-region-symbolic.svg', cacheSeconds: 0 }
     ].filter(source => (services.config.documents.spotlight?.sources || {})[source.id] !== false)
         .map(source => Object.assign(Sources.parseSourceDeclaration(Object.assign({}, source, {
             list: ['python3', helpersDir + '/pentad_sources.py', source.id] })), { title: tr(source.title), cwd: '' }))

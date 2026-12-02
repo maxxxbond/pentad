@@ -209,6 +209,7 @@ class ScreenshotTests(unittest.TestCase):
         result = shot.export(self.session, self.doc, "save", str(directory), False)
         saved = Path(result["path"])
         self.assertTrue(result["saved"])
+        self.assertEqual((result["width"], result["height"]), (8, 7))
         self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
         self.assertEqual(shot._png(saved)[1:], (8, 7))
 
@@ -274,6 +275,79 @@ class ScreenshotTests(unittest.TestCase):
         lower_head = any(rgba_at(rendered, x, y)[0] > 128 for x in range(14, 18) for y in range(9, 12))
         self.assertTrue(upper_head and lower_head)
         rendered.finish()
+
+    def render(self, annotation: dict, width: int = 20, height: int = 12):
+        self.doc["crop"] = {"x": 0, "y": 0, "width": width, "height": height}
+        self.doc["annotations"] = [dict({"id": "a", "points": [], "text": "", "color": "#ff0000",
+                                         "strokeWidth": 2, "fontSize": 24}, **annotation)]
+        output = self.runtime / "path.png"
+        with patch.object(shot, "_save", side_effect=lambda _directory, png: (output.write_bytes(png), str(output))[1]):
+            shot.export(self.session, self.doc, "save", "", False)
+        return shot._png(output)[0]
+
+    def test_bent_line_passes_through_its_bend_point_and_leaves_the_chord(self):
+        rendered = self.render({"type": "line", "x": 2, "y": 2, "width": 16, "height": 0, "points": [{"x": 10, "y": 10}]})
+        self.assertEqual(rgba_at(rendered, 10, 9)[:3], (255, 0, 0))
+        self.assertNotEqual(rgba_at(rendered, 10, 2)[:3], (255, 0, 0))
+        rendered.finish()
+
+    def test_path_segments_match_the_editor_arithmetic(self):
+        segments = shot.path_segments({"x": 0, "y": 0, "width": 100, "height": 0, "points": [{"x": 50, "y": 40}]})
+        self.assertEqual(len(segments), 2)
+        self.assertEqual(segments[0][0], (0.0, 0.0))
+        self.assertEqual(segments[0][3], (50.0, 40.0))
+        for got, want in zip(segments[0][1] + segments[0][2], (50 / 6, 40 / 6, 50 - 100 / 6, 40.0)):
+            self.assertAlmostEqual(got, want)
+        straight = shot.path_segments({"x": 10, "y": 20, "width": 90, "height": 0})
+        self.assertEqual(len(straight), 1)
+        self.assertTrue(all(abs(point[1] - 20) < 1e-9 for point in straight[0]))
+
+    def test_caps_and_dash_are_drawn(self):
+        dotted = self.render({"type": "line", "x": 5, "y": 6, "width": 10, "height": 0, "startCap": "dot", "endCap": "bar"})
+        self.assertEqual(rgba_at(dotted, 5, 3)[:3], (255, 0, 0))    # the dot is wider than the 2 px stroke
+        self.assertEqual(rgba_at(dotted, 15, 2)[:3], (255, 0, 0))   # the bar stands across the end
+        self.assertNotEqual(rgba_at(dotted, 11, 3)[:3], (255, 0, 0))
+        dotted.finish()
+        dashed = self.render({"type": "line", "x": 1, "y": 6, "width": 18, "height": 0, "dash": "dashed"})
+        row = [rgba_at(dashed, x, 6)[:3] == (255, 0, 0) for x in range(1, 19)]
+        self.assertTrue(any(row) and not all(row))
+        dashed.finish()
+
+    def test_unknown_line_style_and_too_many_bend_points_are_rejected(self):
+        base = {"id": "a", "type": "arrow", "x": 1, "y": 1, "width": 5, "height": 5, "points": []}
+        for change in ({"endCap": "star"}, {"dash": "dotted"}, {"points": [{"x": 1, "y": 1}] * 17}):
+            self.doc["annotations"] = [dict(base, **change)]
+            with self.assertRaises(shot.RequestError):
+                shot.export(self.session, self.doc, "save", "", False)
+
+    def test_blur_averages_the_screenshot_into_squares_and_keeps_the_rest(self):
+        # The fixture is white with a blue 4x4 square at (2, 2); a blur over it mixes the two.
+        rendered = self.render({"type": "blur", "x": 0, "y": 0, "width": 12, "height": 12, "strokeWidth": 2})
+        mixed = rgba_at(rendered, 3, 3)
+        self.assertEqual(mixed, rgba_at(rendered, 0, 0))            # one 6 px square has one colour
+        self.assertTrue(0 < mixed[0] < 255 and mixed[2] == 255)      # white mixed with blue
+        self.assertEqual(rgba_at(rendered, 15, 6), (255, 255, 255, 255))
+        rendered.finish()
+        self.assertEqual([shot.blur_block({"strokeWidth": width}) for width in (1, 4, 8, 100)], [6, 12, 24, 64])
+
+    def test_spotlight_dims_everything_outside_it(self):
+        rendered = self.render({"type": "spotlight", "x": 10, "y": 2, "width": 6, "height": 6})
+        self.assertEqual(rgba_at(rendered, 12, 4), (255, 255, 255, 255))
+        outside = rgba_at(rendered, 18, 10)
+        self.assertTrue(100 < outside[0] < 130 and outside[0] == outside[1] == outside[2])
+        self.assertLess(rgba_at(rendered, 3, 3)[2], 130)
+        rendered.finish()
+
+    def test_step_is_a_filled_circle_with_a_readable_number(self):
+        rendered = self.render({"type": "step", "x": 4, "y": 0, "width": 12, "height": 12, "number": 1})
+        self.assertEqual(rgba_at(rendered, 5, 6)[:3], (255, 0, 0))
+        self.assertEqual(rgba_at(rendered, 4, 0), (255, 255, 255, 255))   # the corner of its box stays clear
+        ink = [rgba_at(rendered, x, y) for x in range(6, 14) for y in range(2, 10)]
+        self.assertTrue(any(r > 200 and g > 200 and b > 200 for r, g, b, _ in ink))
+        rendered.finish()
+        self.doc["annotations"] = [{"id": "a", "type": "step", "x": 1, "y": 1, "width": 5, "height": 5, "number": 0}]
+        with self.assertRaises(shot.RequestError):
+            shot.export(self.session, self.doc, "save", "", False)
 
 if __name__ == "__main__":
     unittest.main()

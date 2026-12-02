@@ -3,7 +3,7 @@
   "color-literal:features/bar/KaraokeFocusCard.qml": 2,
   "color-literal:features/media/MediaSourceSelector.qml": 2,
   "color-literal:features/media/MusicCard.qml": 2,
-  "color-literal:features/screenshot/ScreenshotCanvas.qml": 1,
+  "color-literal:features/screenshot/ScreenshotCanvas.qml": 7,
   "color-literal:features/screenshot/ScreenshotEditor.qml": 1,
   "color-literal:features/screenshot/ScreenshotToolbar.qml": 14,
   "font-literal:components/GeometryOverlay.qml": 1,

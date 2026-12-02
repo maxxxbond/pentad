@@ -49,6 +49,14 @@ Variants {
                 window.initialCrop = initialCrop;
                 window.captureReady = true;
             }
+            // A capture turns into annotating or into another tool's pick without a new frame.
+            function onModeChanged() {
+                const service = window.screenshot;
+                if (service.active && window.captureMode === 'capture' && (service.mode === 'edit' || service.mode === 'pick'))
+                    window.captureMode = service.mode;
+                else if (service.active && window.captureMode === 'pick' && service.mode === 'capture')
+                    window.captureMode = 'capture';
+            }
             function onActiveChanged() {
                 if (!window.screenshot.active)
                     window.captureReady = false;

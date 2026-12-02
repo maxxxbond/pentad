@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   addAnnotation, createDocument, deleteAnnotation, exportDocument, hitTest,
   imageToView, redo, setCrop, undo, updateAnnotation, viewToImage,
+  MAX_BEND_POINTS, MAX_NAME_LENGTH, MAX_STEP_NUMBER, blurBlock, inkOn, nextStepNumber, layerList, moveAnnotation, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
+  pathEndAngle, pathHandleAt, pathHandles, pathSegments, removePathPoint, segmentPoint, snapAngle,
 } from '../../quickshell/logic/screenshot.mjs';
 
 const annotation = (id, changes = {}) => ({ id, type: 'rectangle', x: 10, y: 12, width: 30, height: 20, ...changes });
@@ -127,4 +129,175 @@ test('annotations edited repeatedly accept array-like points from QML var proper
   }
   assert.equal(doc.annotations[0].x, 30);
   assert.deepEqual(doc.annotations[0].points, []);
+});
+
+test('lines and arrows get caps and a dash, with defaults for annotations made before them', () => {
+  let doc = createDocument(200, 100);
+  doc = addAnnotation(doc, annotation('arrow', { type: 'arrow', x: 10, y: 10, width: 100, height: 0 }));
+  doc = addAnnotation(doc, annotation('line', { type: 'line', x: 10, y: 30, width: 100, height: 0 }));
+  doc = addAnnotation(doc, annotation('box'));
+  assert.deepEqual(doc.annotations.map(({ startCap, endCap, dash }) => ({ startCap, endCap, dash })), [
+    { startCap: 'none', endCap: 'arrow', dash: 'solid' },
+    { startCap: 'none', endCap: 'none', dash: 'solid' },
+    { startCap: undefined, endCap: undefined, dash: undefined },
+  ]);
+  doc = updateAnnotation(doc, 'line', { startCap: 'dot', endCap: 'bar', dash: 'dashed' });
+  assert.deepEqual([doc.annotations[1].startCap, doc.annotations[1].endCap, doc.annotations[1].dash], ['dot', 'bar', 'dashed']);
+  assert.throws(() => updateAnnotation(doc, 'line', { endCap: 'star' }), /line cap/);
+  assert.throws(() => updateAnnotation(doc, 'line', { dash: 'dotted' }), /line dash/);
+  assert.throws(() => updateAnnotation(doc, 'line', { points: Array(MAX_BEND_POINTS + 1).fill({ x: 1, y: 1 }) }), /points/);
+});
+
+test('a path without bend points is one straight piece and bends pass through their points', () => {
+  const straight = { type: 'arrow', x: 10, y: 20, width: 90, height: 0, points: [] };
+  const [only] = pathSegments(straight);
+  assert.equal(pathSegments(straight).length, 1);
+  for (const t of [0, 0.25, 0.5, 1]) {
+    const at = segmentPoint(only, t);
+    assert.ok(Math.abs(at.y - 20) < 1e-9 && at.x >= 10 && at.x <= 100);
+  }
+  assert.equal(pathEndAngle(straight), 0);
+  assert.ok(Math.abs(pathEndAngle(straight, true) - Math.PI) < 1e-9);
+
+  const bent = { type: 'arrow', x: 0, y: 0, width: 100, height: 0, points: [{ x: 50, y: 40 }] };
+  const segments = pathSegments(bent);
+  assert.deepEqual(pathAnchors(bent), [{ x: 0, y: 0 }, { x: 50, y: 40 }, { x: 100, y: 0 }]);
+  assert.deepEqual([segments[0].b, segments[1].a], [{ x: 50, y: 40 }, { x: 50, y: 40 }]);
+  // Smooth through the bend: the tangent on both sides of it has the same direction.
+  const into = { x: segments[0].b.x - segments[0].c2.x, y: segments[0].b.y - segments[0].c2.y };
+  const out = { x: segments[1].c1.x - segments[1].a.x, y: segments[1].c1.y - segments[1].a.y };
+  assert.ok(Math.abs(into.x * out.y - into.y * out.x) < 1e-9 && into.x * out.x + into.y * out.y > 0);
+  // The arrowhead follows the curve, not the straight chord.
+  assert.ok(pathEndAngle(bent) < -0.3);
+  const bounds = pathBounds(bent);
+  assert.ok(bounds.y === 0 && bounds.height >= 40 && bounds.height < 45 && bounds.x === 0 && bounds.width === 100);
+});
+
+test('hit testing and the nearest point follow the curve', () => {
+  const doc = addAnnotation(createDocument(200, 100), annotation('curve', { type: 'arrow', x: 0, y: 10, width: 100, height: 0, points: [{ x: 50, y: 60 }], strokeWidth: 2 }));
+  assert.equal(hitTest(doc, { x: 50, y: 60 }, 1), 'curve');
+  assert.equal(hitTest(doc, { x: 50, y: 10 }, 1), null);
+  const nearest = nearestOnPath(doc.annotations[0], { x: 80, y: 40 });
+  assert.equal(nearest.segment, 1);
+  assert.ok(nearest.distance < 6 && nearest.t > 0 && nearest.t < 1);
+});
+
+test('handles: ends, bend points and the middle of each piece', () => {
+  const path = { type: 'arrow', x: 0, y: 0, width: 100, height: 0, points: [] };
+  assert.deepEqual(pathHandles(path).map(({ kind, index }) => kind + index), ['start-1', 'end0', 'middle0']);
+  assert.deepEqual(pathHandleAt(path, { x: 1, y: 1 }, 5), { kind: 'start', index: -1, x: 0, y: 0 });
+  assert.deepEqual(pathHandleAt(path, { x: 99, y: 0 }, 5), { kind: 'end', index: 0, x: 100, y: 0 });
+  assert.deepEqual(pathHandleAt(path, { x: 51, y: 2 }, 5), { kind: 'middle', index: 0, x: 50, y: 0 });
+  assert.equal(pathHandleAt(path, { x: 30, y: 30 }, 5), null);
+
+  // Dragging the middle makes a bend point; dragging that point moves it; ends keep the other end still.
+  const bent = Object.assign({}, path, movePathHandle(path, { kind: 'middle', index: 0 }, { x: 50, y: 30 }));
+  assert.deepEqual(bent.points, [{ x: 50, y: 30 }]);
+  assert.equal(pathHandleAt(bent, { x: 50, y: 31 }, 5).kind, 'point');
+  assert.deepEqual(movePathHandle(bent, { kind: 'point', index: 0 }, { x: 40, y: 20 }), { points: [{ x: 40, y: 20 }] });
+  assert.deepEqual(movePathHandle(bent, { kind: 'start', index: -1 }, { x: 10, y: 5 }), { x: 10, y: 5, width: 90, height: -5 });
+  assert.deepEqual(movePathHandle(bent, { kind: 'end', index: 1 }, { x: 80, y: 8 }), { width: 80, height: 8 });
+  assert.throws(() => movePathHandle(bent, { kind: 'point', index: 3 }, { x: 1, y: 1 }), /unknown path handle/);
+  assert.deepEqual(path.points, []);
+
+  // A second point lands in order along the path, and removing one straightens that bend.
+  const twice = Object.assign({}, bent, insertPathPoint(bent, { x: 80, y: 18 }));
+  assert.equal(twice.points.length, 2);
+  assert.deepEqual(twice.points[0], { x: 50, y: 30 });
+  assert.ok(twice.points[1].x > 50 && twice.points[1].x < 100);
+  assert.deepEqual(removePathPoint(twice, 0).points, [twice.points[1]]);
+  assert.throws(() => removePathPoint(twice, 2), /unknown path handle/);
+
+  const full = Object.assign({}, path, { points: Array.from({ length: MAX_BEND_POINTS }, (_, i) => ({ x: 5 + i * 5, y: 3 })) });
+  assert.ok(pathHandles(full).every(({ kind }) => kind !== 'middle'));
+  assert.throws(() => insertPathPoint(full, { x: 50, y: 3 }), /points/);
+});
+
+test('moving a bent path through the document keeps its bend points with it', () => {
+  let doc = addAnnotation(createDocument(200, 100), annotation('curve', { type: 'line', x: 10, y: 10, width: 60, height: 0, points: [{ x: 40, y: 30 }] }));
+  doc = updateAnnotation(doc, 'curve', { x: 30, y: 20, points: [{ x: 60, y: 40 }] });
+  assert.deepEqual(pathAnchors(doc.annotations[0]), [{ x: 30, y: 20 }, { x: 60, y: 40 }, { x: 90, y: 20 }]);
+  assert.deepEqual(exportDocument(doc).annotations[0].points, [{ x: 60, y: 40 }]);
+  assert.equal(undo(doc).annotations[0].points[0].y, 30);
+});
+
+test('snapAngle keeps the distance and lands on multiples of the step', () => {
+  const snapped = snapAngle({ x: 10, y: 10 }, { x: 110, y: 18 });
+  assert.ok(Math.abs(snapped.y - 10) < 1e-9 && Math.abs(snapped.x - (10 + Math.hypot(100, 8))) < 1e-9);
+  const diagonal = snapAngle({ x: 0, y: 0 }, { x: 50, y: 46 });
+  assert.ok(Math.abs(diagonal.x - diagonal.y) < 1e-9);
+  assert.deepEqual(snapAngle({ x: 3, y: 4 }, { x: 3, y: 4 }), { x: 3, y: 4 });
+});
+
+test('layers: names, hidden and locked are kept only when set and validated', () => {
+  let doc = addAnnotation(createDocument(100, 80), annotation('a'));
+  assert.deepEqual(Object.keys(doc.annotations[0]).filter((key) => ['name', 'hidden', 'locked'].includes(key)), []);
+  doc = updateAnnotation(doc, 'a', { name: 'Box', hidden: true, locked: true });
+  assert.deepEqual([doc.annotations[0].name, doc.annotations[0].hidden, doc.annotations[0].locked], ['Box', true, true]);
+  doc = updateAnnotation(doc, 'a', { name: '', hidden: false, locked: false });
+  assert.deepEqual(Object.keys(doc.annotations[0]).filter((key) => ['name', 'hidden', 'locked'].includes(key)), []);
+  assert.throws(() => updateAnnotation(doc, 'a', { name: 'x'.repeat(MAX_NAME_LENGTH + 1) }), /name exceeds/);
+  assert.throws(() => updateAnnotation(doc, 'a', { name: 7 }), /name must be a string/);
+});
+
+test('layers: reordering changes what is on top and can be undone', () => {
+  let doc = createDocument(100, 80);
+  for (const id of ['a', 'b', 'c']) doc = addAnnotation(doc, annotation(id));
+  assert.deepEqual(layerList(doc).map(({ annotation: item, index }) => item.id + index), ['c2', 'b1', 'a0']);
+  assert.equal(hitTest(doc, { x: 15, y: 15 }), 'c');
+  const raised = moveAnnotation(doc, 'a', 2);
+  assert.deepEqual(raised.annotations.map((item) => item.id), ['b', 'c', 'a']);
+  assert.equal(hitTest(raised, { x: 15, y: 15 }), 'a');
+  assert.deepEqual(undo(raised).annotations.map((item) => item.id), ['a', 'b', 'c']);
+  assert.deepEqual(moveAnnotation(doc, 'c', -5).annotations.map((item) => item.id), ['c', 'a', 'b']);
+  assert.deepEqual(moveAnnotation(doc, 'a', 99).annotations.map((item) => item.id), ['b', 'c', 'a']);
+  assert.equal(moveAnnotation(doc, 'b', 1), doc);
+  assert.equal(moveAnnotation(doc, 'missing', 0), doc);
+  assert.throws(() => moveAnnotation(doc, 'a', 1.5), /integer/);
+});
+
+test('layers: hidden and locked ones are not hit, and hidden ones are left out of the export', () => {
+  let doc = createDocument(100, 80);
+  for (const id of ['under', 'over']) doc = addAnnotation(doc, annotation(id));
+  assert.equal(hitTest(updateAnnotation(doc, 'over', { locked: true }), { x: 15, y: 15 }), 'under');
+  const hidden = updateAnnotation(doc, 'over', { hidden: true, name: 'Secret' });
+  assert.equal(hitTest(hidden, { x: 15, y: 15 }), 'under');
+  assert.deepEqual(exportDocument(hidden).annotations.map((item) => item.id), ['under']);
+  const named = exportDocument(updateAnnotation(doc, 'over', { name: 'Secret', locked: true })).annotations[1];
+  assert.deepEqual(['name', 'hidden', 'locked'].filter((key) => key in named), []);
+  assert.equal(hidden.annotations.length, 2);
+});
+
+test('steps number themselves after the highest one and validate their number', () => {
+  let doc = createDocument(200, 100);
+  assert.equal(nextStepNumber(doc), 1);
+  const step = (id, number) => annotation(id, { type: 'step', x: 10, y: 10, width: 24, height: 24, number });
+  doc = addAnnotation(doc, step('one', nextStepNumber(doc)));
+  doc = addAnnotation(doc, step('two', nextStepNumber(doc)));
+  doc = addAnnotation(doc, step('three', nextStepNumber(doc)));
+  assert.deepEqual(doc.annotations.map((item) => item.number), [1, 2, 3]);
+  assert.equal(nextStepNumber(deleteAnnotation(doc, 'two')), 4);
+  assert.equal(nextStepNumber(deleteAnnotation(doc, 'three')), 3);
+  assert.equal(addAnnotation(createDocument(50, 50), annotation('s', { type: 'step' })).annotations[0].number, 1);
+  assert.equal(exportDocument(doc).annotations[2].number, 3);
+  assert.equal(hitTest(doc, { x: 20, y: 20 }), 'three');
+  for (const number of [0, 1.5, MAX_STEP_NUMBER + 1, '2']) assert.throws(() => addAnnotation(doc, step('bad', number)), /step number/);
+  assert.equal(nextStepNumber(addAnnotation(doc, step('last', MAX_STEP_NUMBER))), MAX_STEP_NUMBER);
+  assert.equal('number' in addAnnotation(createDocument(50, 50), annotation('box')).annotations[0], false);
+});
+
+test('blur and spotlight are rectangles; blur squares follow the stroke width within limits', () => {
+  let doc = createDocument(200, 100);
+  doc = addAnnotation(doc, annotation('blur', { type: 'blur', x: 150, y: 60, width: -40, height: -20 }));
+  doc = addAnnotation(doc, annotation('light', { type: 'spotlight', x: 10, y: 10, width: 400, height: 20 }));
+  assert.deepEqual(doc.annotations.map(({ x, y, width, height }) => ({ x, y, width, height })), [
+    { x: 110, y: 40, width: 40, height: 20 }, { x: 10, y: 10, width: 190, height: 20 },
+  ]);
+  assert.equal(hitTest(doc, { x: 120, y: 50 }), 'blur');
+  assert.deepEqual([1, 4, 8, 100].map((strokeWidth) => blurBlock({ strokeWidth })), [6, 12, 24, 64]);
+  assert.equal(blurBlock({}), 12);
+});
+
+test('inkOn picks the readable ink', () => {
+  assert.deepEqual(['#ff5252', '#fff176', '#111111', '#ffffff', 'bad'].map(inkOn), ['#ffffff', '#111111', '#ffffff', '#111111', '#ffffff']);
 });
