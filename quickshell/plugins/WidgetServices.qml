@@ -49,6 +49,7 @@ QtObject {
     property var displays
     property var inputSettings
     property var calendars
+    property var phone
     property var shelf
     property var stash
     property var cheatsheet

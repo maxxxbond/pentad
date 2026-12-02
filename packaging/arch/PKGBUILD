@@ -25,6 +25,7 @@ optdepends=(
   'modemmanager: mobile modem in network settings'
   'bluez-utils: Bluetooth'
   'tailscale: Tailscale toggle'
+  'kdeconnect: phone link'
   'power-profiles-daemon: power profiles'
   'brightnessctl: screen brightness'
   'ddcutil: external monitor brightness'
