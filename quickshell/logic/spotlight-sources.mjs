@@ -1,0 +1,253 @@
+// Spotlight results beyond the built-in kinds: open windows, Pentad commands (the ">" mode) and
+// result sources, lists of items that widgets and the built-in sources (SSH hosts, editor projects,
+// terminal sessions, notes) hand to Spotlight. Everything a source sends is untrusted: it is
+// validated here before it can become a result or an action.
+import { fuzzyScore } from './spotlight-providers.mjs';
+
+const MAX_QUERY = 256;
+const MAX_SOURCE_ITEMS = 500;
+const MAX_WINDOWS = 200;
+export const COMMAND_PREFIX = '>';
+// Schemes a source may open; anything else (javascript:, data:, …) is refused.
+const OPEN_SCHEMES = /^(?:https?|mailto|file|obsidian|vscode|vscodium|cursor|zed|steam|spotify|tg|discord):/i;
+
+const cleanText = (value, limit) => typeof value === 'string'
+  ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, limit) : '';
+const action = (id, label, shortcut, data) => ({ id, label, shortcut, data });
+
+// The text after the ">" prefix, or null when the query is not a command query.
+export function commandQuery(query) {
+  const trimmed = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
+  return trimmed.startsWith(COMMAND_PREFIX) ? trimmed.slice(COMMAND_PREFIX.length).trim() : null;
+}
+
+function validArgv(value) {
+  if (!Array.isArray(value) || !value.length || value.length > 64) return null;
+  const argv = [];
+  for (const part of value) {
+    if (typeof part !== 'string' || part.length > 4096 || part.includes('\0')) return null;
+    argv.push(part);
+  }
+  return argv[0] ? argv : null;
+}
+
+// One action of a source item: { label, run: [argv] } runs a program, { label, terminal: [argv] }
+// runs it in the user's terminal, { label, open: url-or-path } opens it, { label, copy: text } copies.
+export function parseSourceAction(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const label = cleanText(input.label, 80);
+  if (!label) return null;
+  for (const kind of ['run', 'terminal']) {
+    if (input[kind] === undefined) continue;
+    const argv = validArgv(input[kind]);
+    return argv ? { label, kind, argv } : null;
+  }
+  if (typeof input.open === 'string') {
+    const target = input.open.trim();
+    if (target.length > 4096 || !(target.startsWith('/') || OPEN_SCHEMES.test(target))) return null;
+    return { label, kind: 'open', target };
+  }
+  if (typeof input.copy === 'string' && input.copy.length <= 65536) return { label, kind: 'copy', text: input.copy };
+  return null;
+}
+
+// Validates the items a source printed. Items without a title or a usable first action are dropped;
+// ids are made unique within the source.
+export function parseSourceItems(input, sourceId) {
+  const list = Array.isArray(input) ? input : input && Array.isArray(input.items) ? input.items : [];
+  const items = [], seen = new Set();
+  for (const raw of list.slice(0, MAX_SOURCE_ITEMS * 2)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const title = cleanText(raw.title, 256);
+    const actions = (Array.isArray(raw.actions) ? raw.actions : []).slice(0, 8).map(parseSourceAction).filter(Boolean);
+    if (!title || !actions.length) continue;
+    const key = cleanText(raw.id, 200) || title;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({
+      id: `src-${sourceId}-${key}`, title, subtitle: cleanText(raw.subtitle, 512),
+      icon: cleanText(raw.icon, 512),
+      keywords: (Array.isArray(raw.keywords) ? raw.keywords : []).slice(0, 16).map(word => cleanText(word, 64)).filter(Boolean),
+      actions,
+    });
+    if (items.length >= MAX_SOURCE_ITEMS) break;
+  }
+  return items;
+}
+
+// A source declaration from a widget manifest or the built-in list, made safe to use.
+export function parseSourceDeclaration(input, owner = '') {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const id = typeof input.id === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(input.id) ? input.id : '';
+  const title = cleanText(input.title, 64);
+  const list = validArgv(input.list);
+  if (!id || !title || !list) return null;
+  const keyword = typeof input.keyword === 'string' && /^[a-z0-9]{1,16}$/.test(input.keyword) ? input.keyword : '';
+  const ttl = Number.isInteger(input.cacheSeconds) ? Math.max(0, Math.min(86400, input.cacheSeconds)) : 60;
+  return { id: owner ? `${owner}.${id}` : id, title, keyword, list, cacheSeconds: ttl,
+    commands: input.commands === true, global: input.global !== false, icon: cleanText(input.icon, 512) };
+}
+
+function itemScore(query, item) {
+  const title = fuzzyScore(query, item.title);
+  const subtitle = item.subtitle ? fuzzyScore(query, item.subtitle) * 0.6 : 0;
+  const keywords = item.keywords.reduce((best, word) => Math.max(best, fuzzyScore(query, word) * 0.9), 0);
+  return Math.max(title, subtitle, keywords);
+}
+
+function sourceResult(source, item, score) {
+  return {
+    id: item.id, category: 'source', source: source.id, group: source.title, title: item.title,
+    subtitle: item.subtitle, icon: item.icon || source.icon, score,
+    actions: item.actions.map((entry, index) => action(`source-${index}`, entry.label, index === 0 ? 'Enter' : '', entry)),
+    preview: { type: 'source', content: item.subtitle || item.title, metadata: { Source: source.title } },
+  };
+}
+
+// Results of one source for a query. A source with a keyword ("ssh") lists everything after
+// "ssh " on its own; without it, its items join the general search once two characters are typed.
+// Command sources answer only after the ">" prefix.
+export function searchSource(query, source, items) {
+  const raw = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
+  if (!source || !Array.isArray(items)) return [];
+  const command = commandQuery(raw);
+  let text;
+  let own = false;
+  if (source.commands) {
+    if (command === null) return [];
+    text = command;
+  } else {
+    if (command !== null) return [];
+    if (source.keyword && (raw === source.keyword || raw.startsWith(source.keyword + ' '))) {
+      text = raw.slice(source.keyword.length).trim();
+      own = true;
+    } else if (source.global && raw.length >= 2) text = raw;
+    else return [];
+  }
+  const results = [];
+  for (const item of items) {
+    if (!text) { if (own || source.commands) results.push(sourceResult(source, item, 60 - results.length * 0.01)); continue; }
+    const score = itemScore(text, item);
+    // Sources rank below applications (which score up to 150) unless asked for by keyword.
+    if (score > 15) results.push(sourceResult(source, item, own ? score + 50 : score * 0.7));
+  }
+  return results.sort((a, b) => b.score - a.score).slice(0, own || source.commands ? 100 : 8);
+}
+
+export function createSourceProvider(source, items) {
+  return {
+    // A command source answers in the ">" mode, which only asks providers of the command category.
+    id: `source-${source.id}`, category: source.commands ? 'command' : 'source',
+    matches: query => typeof query === 'string' && query.trim().length > 0,
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchSource(query, source, items)); },
+  };
+}
+
+// Open windows from Hyprland. `apps` is the application catalog, used to find each window's icon.
+export function windowIcon(windowClass, apps = []) {
+  const name = String(windowClass || '').trim();
+  if (!name) return 'application-x-executable';
+  const lower = name.toLowerCase();
+  const short = lower.split('.').pop();
+  const app = (Array.isArray(apps) ? apps : []).find(entry => {
+    const id = String(entry?.id || '').replace(/\.desktop$/, '').toLowerCase();
+    return id === lower || id.split('.').pop() === short;
+  });
+  return app?.iconName || name;
+}
+
+export function searchWindows(query, windows, apps = []) {
+  const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
+  if (!clean || commandQuery(clean) !== null || !Array.isArray(windows)) return [];
+  const results = [];
+  for (const window of windows.slice(0, MAX_WINDOWS)) {
+    if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]+$/i.test(window.address)) continue;
+    const title = cleanText(window.title, 256), windowClass = cleanText(window.class, 128);
+    const score = Math.max(fuzzyScore(clean, title), fuzzyScore(clean, windowClass) * 0.9);
+    if (score <= 15) continue;
+    const workspace = cleanText(String(window.workspace ?? ''), 32);
+    results.push({
+      id: `window-${window.address}`, category: 'window', title: title || windowClass, subtitle: windowClass,
+      icon: windowIcon(windowClass, apps), score: score * 0.9, workspace,
+      actions: [action('focus-window', 'Switch to window', 'Enter', { address: window.address })],
+      preview: { type: 'window', content: title, metadata: { Application: windowClass, Workspace: workspace } },
+    });
+  }
+  return results.sort((a, b) => b.score - a.score).slice(0, 10);
+}
+
+export function createWindowsProvider(windows, apps) {
+  return {
+    id: 'windows', category: 'window',
+    matches: query => typeof query === 'string' && query.trim().length > 0 && commandQuery(query) === null,
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchWindows(query, windows, apps)); },
+  };
+}
+
+// Pentad's own commands for the ">" mode. Each command carries `run`, which the shell executes:
+// { kind: 'settings', page }, { kind: 'session', action }, { kind: 'bar', action } or
+// { kind: 'shell', argv, terminal }. Labels are English; the view translates them.
+export function shellCommands({ pages = [], tools = [] } = {}) {
+  const commands = [];
+  const add = (id, title, icon, run, keywords = []) => commands.push({ id: `cmd-${id}`, title, icon, run, keywords });
+  add('settings', 'Open Settings', 'asset:material/tools/extension-symbolic.svg', { kind: 'settings', page: '' }, ['preferences']);
+  for (const page of Array.isArray(pages) ? pages : []) {
+    if (!page || typeof page.id !== 'string' || typeof page.label !== 'string') continue;
+    add(`settings-${page.id}`, `${page.label} settings`, page.icon ? `asset:${page.icon}` : '',
+      { kind: 'settings', page: page.id }, Array.isArray(page.keywords) ? page.keywords.slice(0, 16) : []);
+  }
+  for (const tool of Array.isArray(tools) ? tools : []) {
+    if (!tool || typeof tool.id !== 'string' || typeof tool.label !== 'string') continue;
+    const verb = tool.kind === 'toggle' ? `Toggle ${tool.label.toLowerCase()}` : tool.label;
+    add(`bar-${tool.id}`, verb, tool.icon ? `asset:material/${tool.icon}` : '', { kind: 'bar', action: barAction(tool.id) });
+  }
+  add('lock', 'Lock screen', 'asset:material/lock-symbolic.svg', { kind: 'session', action: 'lock' });
+  add('logout', 'Log out', 'asset:material/logout-symbolic.svg', { kind: 'session', action: 'logout' });
+  add('reboot', 'Restart', 'asset:material/restart-symbolic.svg', { kind: 'session', action: 'reboot' }, ['reboot']);
+  add('poweroff', 'Shut down', 'asset:material/power-symbolic.svg', { kind: 'session', action: 'poweroff' }, ['power off']);
+  return commands;
+}
+
+// Bar tool ids to the action names the bar dispatches.
+export function barAction(id) {
+  return ({ imageSearch: 'image-search', qrScan: 'qr-scan', audioOutput: 'audio-output' })[id] || id;
+}
+
+function commandResult(command, score) {
+  return {
+    id: command.id, category: 'command', title: command.title, subtitle: command.subtitle || '',
+    icon: command.icon, score, run: command.run,
+    actions: [action('run-command', 'Run', 'Enter', command.run)],
+    preview: { type: 'command', content: command.title, metadata: {} },
+  };
+}
+
+// Commands matching the text after ">". Text that matches nothing well can still be run as a
+// program: "Run" starts it in the background, "Run in terminal" opens it in the terminal.
+export function searchCommands(query, commands) {
+  const text = commandQuery(query);
+  if (text === null || !Array.isArray(commands)) return [];
+  const results = [];
+  for (const command of commands) {
+    const score = text ? Math.max(fuzzyScore(text, command.title),
+      ...(command.keywords || []).map(word => fuzzyScore(text, word) * 0.8)) : 50;
+    if (score > 15) results.push(commandResult(command, score));
+  }
+  results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+  if (text && text.length <= 1024) {
+    const argv = ['sh', '-c', text];
+    results.push(commandResult({ id: 'cmd-run', title: `Run ${text}`, subtitle: 'Shell command',
+      icon: 'asset:material/tools/input-symbolic.svg', run: { kind: 'shell', argv, terminal: false } }, 12));
+    results.push(commandResult({ id: 'cmd-run-terminal', title: `Run ${text} in terminal`, subtitle: 'Shell command',
+      icon: 'asset:material/tools/input-symbolic.svg', run: { kind: 'shell', argv, terminal: true } }, 11));
+  }
+  return results;
+}
+
+export function createCommandsProvider(commands) {
+  return {
+    id: 'commands', category: 'command',
+    matches: query => commandQuery(query) !== null,
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchCommands(query, commands)); },
+  };
+}

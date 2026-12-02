@@ -37,6 +37,12 @@ export function createSearchDispatcher(providers = []) {
 }
 
 export const emptyHistory = () => ({ version: 1, pinned: [], recent: [] });
+const MAX_RECENT = 200;
+// Only applications can be pinned; applications, commands, source items and files are remembered
+// for ranking. Windows and one-off results (a calculation, a typed shell command) are not.
+const pinnable = id => typeof id === 'string' && id.startsWith('app-') && id.length < 512;
+export const remembered = id => typeof id === 'string' && id.length < 512
+  && /^(?:app|cmd|src|file)-/.test(id) && id !== 'cmd-run' && id !== 'cmd-run-terminal';
 
 export function moveGridSelection(index, count, columns, direction) {
   if (count <= 0) return 0;
@@ -56,42 +62,49 @@ export function parseHistory(text) {
   try {
     const value = JSON.parse(text);
     if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1) return empty;
-    const validId = id => typeof id === 'string' && id.startsWith('app-') && id.length < 512;
     const pinned = [];
     if (Array.isArray(value.pinned)) {
-      for (const id of value.pinned) if (validId(id) && !pinned.includes(id) && pinned.length < 40) pinned.push(id);
+      for (const id of value.pinned) if (pinnable(id) && !pinned.includes(id) && pinned.length < 40) pinned.push(id);
     }
     const byId = new Map();
     if (Array.isArray(value.recent)) for (const item of value.recent) {
-      if (!item || !validId(item.id) || !Number.isSafeInteger(item.count) || item.count <= 0
+      if (!item || !remembered(item.id) || !Number.isSafeInteger(item.count) || item.count <= 0
           || !Number.isFinite(item.used) || item.used < 0) continue;
       byId.set(item.id, { id: item.id, count: Math.min(10000, item.count), used: item.used });
     }
     const recent = [];
     byId.forEach(item => recent.push(item));
     recent.sort((a, b) => b.used - a.used);
-    return { version: 1, pinned, recent: recent.slice(0, 100) };
+    return { version: 1, pinned, recent: recent.slice(0, MAX_RECENT) };
   } catch (error) { return empty; }
 }
 
 export function togglePinned(history, id) {
-  if (typeof id !== 'string' || !id.startsWith('app-') || id.length >= 512) return history;
+  if (!pinnable(id)) return history;
   const pinned = history.pinned.includes(id) ? history.pinned.filter(value => value !== id) : history.pinned.concat([id]).slice(-40);
   return Object.assign({}, history, { pinned });
 }
 
 export function recordLaunch(history, id, now = Date.now()) {
-  if (typeof id !== 'string' || !id.startsWith('app-') || id.length >= 512 || !Number.isFinite(now) || now < 0) return history;
+  if (!remembered(id) || !Number.isFinite(now) || now < 0) return history;
   const old = history.recent.find(item => item.id === id);
   const recent = [{ id, count: Math.min(10000, (old?.count || 0) + 1), used: now }]
-    .concat(history.recent.filter(item => item.id !== id)).slice(0, 100);
+    .concat(history.recent.filter(item => item.id !== id)).slice(0, MAX_RECENT);
   return Object.assign({}, history, { recent });
 }
 
-export function rankResults(results, history, home = false) {
+// Frecency: how often a result was chosen, faded by how long ago. A result used every day keeps
+// its lead; one used often a month ago gives way to what is used now. Half-life of two weeks.
+const HALF_LIFE = 14 * 24 * 3600 * 1000;
+export function frecency(entry, now = Date.now()) {
+  if (!entry || !(entry.count > 0)) return 0;
+  const age = Math.max(0, now - (Number(entry.used) || 0));
+  return Math.min(8, Math.log2(entry.count + 1) * 2) * Math.pow(0.5, age / HALF_LIFE);
+}
+
+export function rankResults(results, history, home = false, now = Date.now()) {
   const usage = new Map(history.recent.map(item => [item.id, item]));
-  const bonus = item => item.category === 'app'
-    ? (history.pinned.includes(item.id) ? 6 : 0) + Math.min(4, Math.log2((usage.get(item.id)?.count || 0) + 1)) : 0;
+  const bonus = item => (history.pinned.includes(item.id) ? 6 : 0) + frecency(usage.get(item.id), now);
   return results.slice().sort((a, b) => {
     if (home) {
       const ap = history.pinned.indexOf(a.id), bp = history.pinned.indexOf(b.id);
