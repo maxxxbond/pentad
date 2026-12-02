@@ -53,7 +53,7 @@ function spotlightErrors(spotlight) {
   spotlight.sources.forEach((source, index) => {
     const at = `manifest.spotlight.sources[${index}]`;
     if (!object(source)) { errors.push(`${at} must be an object`); return; }
-    for (const key of Object.keys(source)) if (!['id', 'title', 'list', 'keyword', 'cacheSeconds', 'commands', 'global', 'icon'].includes(key)) errors.push(`${at}.${key} is not supported`);
+    for (const key of Object.keys(source)) if (!['id', 'title', 'list', 'keyword', 'cacheSeconds', 'commands', 'global', 'query', 'icon'].includes(key)) errors.push(`${at}.${key} is not supported`);
     if (typeof source.id !== 'string' || !sourceIdPattern.test(source.id) || ids.has(source.id)) errors.push(`${at}.id must be a unique lower-case id`);
     ids.add(source.id);
     if (typeof source.title !== 'string' || !source.title.trim() || source.title.length > 64) errors.push(`${at}.title must be a short non-empty string`);
@@ -62,7 +62,8 @@ function spotlightErrors(spotlight) {
         || !programPattern.test(source.list[0]) || source.list[0].split('/').includes('..')) errors.push(`${at}.list must be an argv array starting with ./program or a program name`);
     if (source.keyword !== undefined && (typeof source.keyword !== 'string' || !/^[a-z0-9]{1,16}$/.test(source.keyword))) errors.push(`${at}.keyword must be 1 to 16 lower-case letters or digits`);
     if (source.cacheSeconds !== undefined && (!Number.isInteger(source.cacheSeconds) || source.cacheSeconds < 0 || source.cacheSeconds > 86400)) errors.push(`${at}.cacheSeconds must be between 0 and 86400`);
-    for (const key of ['commands', 'global']) if (source[key] !== undefined && typeof source[key] !== 'boolean') errors.push(`${at}.${key} must be boolean`);
+    for (const key of ['commands', 'global', 'query']) if (source[key] !== undefined && typeof source[key] !== 'boolean') errors.push(`${at}.${key} must be boolean`);
+    if (source.query === true && (typeof source.keyword !== 'string' || source.commands === true)) errors.push(`${at}.query needs a keyword and cannot be combined with commands`);
     if (source.icon !== undefined && (typeof source.icon !== 'string' || source.icon.length > 256
         || !(/^[A-Za-z0-9._-]+$/.test(source.icon) || (source.icon.startsWith('./') && safePath(source.icon.slice(2), '.svg')))))
       errors.push(`${at}.icon must be an icon name or ./file.svg`);

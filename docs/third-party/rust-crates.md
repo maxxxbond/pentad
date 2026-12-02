@@ -7,9 +7,7 @@ each crate's source, which cargo downloads into `~/.cargo/registry` during the b
 
 | Crate | Version | License |
 | --- | --- | --- |
-| inotify, inotify-sys | 0.11.5, 0.1.8 | ISC |
 | libc | 0.2.191 | MIT or Apache-2.0 |
-| bitflags | 2.13.2 | MIT or Apache-2.0 |
 | serde_json, serde_core | 1.0.154, 1.0.229 | MIT or Apache-2.0 |
 | itoa | 1.0.19 | MIT or Apache-2.0 |
 | memchr | 2.8.3 | Unlicense or MIT |

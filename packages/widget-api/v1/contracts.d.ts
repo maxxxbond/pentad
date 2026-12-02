@@ -70,7 +70,8 @@ export interface SpotlightMetadata {
 /**
  * A list command Spotlight runs (argv, no shell; "./name" is inside the widget's folder, which is also
  * its working directory). It prints a JSON array of `SpotlightItem`, an object with `items`, or one
- * item per line, within 5 seconds and 4 MiB. Spotlight filters and ranks the items itself.
+ * item per line, within 5 seconds and 4 MiB. Spotlight filters and ranks the items itself, unless
+ * the source sets `query`.
  */
 export interface SpotlightSource {
   id: string;
@@ -84,6 +85,11 @@ export interface SpotlightSource {
   commands?: boolean;
   /** Items join the general search; false keeps them behind the keyword. Default true. */
   global?: boolean;
+  /**
+   * The source answers what is typed: `list` runs again with the text after the keyword as its last
+   * argument, and its items are shown in the order printed. Needs `keyword`; not with `commands`.
+   */
+  query?: boolean;
   /** An icon theme name or "./file.svg" in the widget's folder. */
   icon?: string;
 }

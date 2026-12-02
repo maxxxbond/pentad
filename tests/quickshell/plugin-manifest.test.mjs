@@ -52,13 +52,17 @@ test('spotlight sources: schema and runtime validator agree', async () => {
   assert.equal(validateSchema({ ...valid, spotlight }), true);
   assert.equal(validateManifest({ ...valid, spotlight }).ok, true);
   assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 1, sources: [{ id: 'a', title: 'A', list: ['python3', 'x.py'] }] } }).ok, true);
-  for (const change of [{ cacheSeconds: -1 }, { keyword: 'Two Words' }, { list: 'sh -c x' }, { title: '' }, { unknown: 1 }]) {
+  const asking = { ...valid, spotlight: { protocolVersion: 1, sources: [{ ...source, query: true }] } };
+  assert.equal(validateSchema(asking), true);
+  assert.equal(validateManifest(asking).ok, true);
+  for (const change of [{ cacheSeconds: -1 }, { keyword: 'Two Words' }, { list: 'sh -c x' }, { title: '' }, { unknown: 1 }, { query: 'yes' }]) {
     const manifest = { ...valid, spotlight: { protocolVersion: 1, sources: [{ ...source, ...change }] } };
     assert.equal(validateSchema(manifest), false, JSON.stringify(change));
     assert.equal(validateManifest(manifest).ok, false, JSON.stringify(change));
   }
   // Runtime-only rules: where the program may live, unique ids, icon paths.
-  for (const change of [{ list: ['../escape'] }, { list: ['/usr/bin/env', 'x'] }, { list: ['./a/../../b'] }, { icon: '../x.svg' }, { icon: 'https://x/y.svg' }])
+  for (const change of [{ list: ['../escape'] }, { list: ['/usr/bin/env', 'x'] }, { list: ['./a/../../b'] }, { icon: '../x.svg' }, { icon: 'https://x/y.svg' },
+    { query: true, keyword: undefined }, { query: true, commands: true }])
     assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 1, sources: [{ ...source, ...change }] } }).ok, false, JSON.stringify(change));
   assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 1, sources: [source, source] } }).ok, false);
   assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 2, sources: [source] } }).ok, false);
