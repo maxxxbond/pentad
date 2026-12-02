@@ -18,7 +18,9 @@ ContinuousSurface {
     readonly property real thickness: Metrics.controlSmall + 2 * padding
     readonly property real length: Math.max(body.implicitWidth, body.implicitHeight) + 2 * padding
     readonly property var actions: Capture.captureBar()
+    property bool historyOpen: false
     signal actionChosen(string id)
+    signal historyToggled
     signal closeRequested
     signal dragged(real x, real y, real grabAlong)
 
@@ -126,6 +128,16 @@ ContinuousSurface {
         }
         Divider {
             horizontal: root.horizontal
+        }
+        ScreenshotIconButton {
+            objectName: 'capture-history-button'
+            tipBeside: !root.horizontal
+            iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/history-symbolic.svg')
+            accessibleName: root.services.text('Captures')
+            checkable: true
+            checked: root.historyOpen
+            requestedEnabled: !root.busy
+            onClicked: root.historyToggled()
         }
         ScreenshotIconButton {
             tipBeside: !root.horizontal

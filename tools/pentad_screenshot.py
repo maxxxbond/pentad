@@ -584,6 +584,7 @@ def export(session: object, document: object, action: object, directory: object,
         try:
             result["path"] = _save(directory, png)
             result["saved"] = True
+            result["width"], result["height"] = crop[2], crop[3]
         except (OSError, RequestError) as exc:
             result["saveError"] = str(exc)[:1000]
     result["ok"] = result["copied"] or result["saved"]
