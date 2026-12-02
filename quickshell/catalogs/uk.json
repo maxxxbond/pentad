@@ -1992,7 +1992,19 @@
     "2 min": "2 хв",
     "5 min": "5 хв",
     "10 min": "10 хв",
-    "A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.": "Коротша затримка лише від батареї, на додачу до таймерів вище. Застосунки, що не дають екрану згаснути, і далі це роблять."
+    "A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.": "Коротша затримка лише від батареї, на додачу до таймерів вище. Застосунки, що не дають екрану згаснути, і далі це роблять.",
+    "Restore": "Відновити",
+    "Restore last session?": "Відновити минулий сеанс?",
+    "{count} window from your last session can open on its workspace.": {
+      "one": "{count} вікно з минулого сеансу можна відкрити на його робочому столі.",
+      "few": "{count} вікна з минулого сеансу можна відкрити на їхніх робочих столах.",
+      "many": "{count} вікон з минулого сеансу можна відкрити на їхніх робочих столах.",
+      "other": "{count} вікна з минулого сеансу можна відкрити на їхніх робочих столах."
+    },
+    "Restore apps": "Відновлення застосунків",
+    "Reopen apps after login": "Відновлювати після входу",
+    "Always": "Завжди",
+    "Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.": "Pentad пам'ятає, які застосунки були відкриті на яких робочих столах. Після наступного входу він може запустити їх знову й повернути вікна на місця."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

@@ -52,6 +52,7 @@ QtObject {
     property var phone
     property var updates
     property var batteryCare
+    property var sessionRestore
     property var shelf
     property var stash
     property var cheatsheet
