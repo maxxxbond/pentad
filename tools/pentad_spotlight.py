@@ -15,6 +15,7 @@ import re
 import shutil
 import stat
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
@@ -336,48 +337,83 @@ def handle(request, state_root, emoji_path, cache=None):
         return dict(ok=True)
     raise ValueError('Unsupported operation')
 
+SOURCE_WORKERS = 4
+
 def serve(state_root, emoji_path, stdin, stdout):
-    """Answer one JSON line per request line until stdin closes. Requests run in order; a bad
-    request fails alone and never ends the loop. Replies echo the request id so the client can
-    drop a reply it no longer waits for."""
+    """Answer one JSON line per request line until stdin closes. Requests run in order, except
+    result sources: their programs may take seconds, so up to SOURCE_WORKERS of them run beside
+    the rest and answer when they finish. A bad request fails alone and never ends the loop.
+    Replies echo the request id, so the client matches them in any order and drops one it no
+    longer waits for."""
     cache = {}
-    while True:
-        line = stdin.readline(REQUEST_LIMIT + 1)
-        if not line:
-            return
-        identity = None
-        if len(line) > REQUEST_LIMIT and not line.endswith(b'\n'):
-            # Oversized: recover the id the client writes first, then skip to the next line.
-            match = re.match(rb'\{"id":(\d{1,15})[,}]', line)
-            identity = int(match.group(1)) if match else None
-            while line and not line.endswith(b'\n'):
-                line = stdin.readline(REQUEST_LIMIT + 1)
-            result = dict(ok=False, reason='io', message='ValueError')
-        elif not line.strip():
-            continue
-        else:
-            try:
-                message = json.loads(line)
-                if not isinstance(message, dict):
-                    raise ValueError('Invalid message')
-                if type(message.get('id')) is int:
-                    identity = message['id']
-                if identity is None or not isinstance(message.get('request'), dict):
-                    raise ValueError('Invalid request')
-                result = handle(message['request'], state_root, emoji_path, cache)
-            except Exception as error:  # one broken request must not end the session
-                result = dict(ok=False, reason='io', message=type(error).__name__)
+    writing = threading.Lock()
+    slots = threading.Semaphore(SOURCE_WORKERS)
+    workers = []
+
+    def answer(request):
+        try:
+            return handle(request, state_root, emoji_path, cache)
+        except Exception as error:  # one broken request must not end the session
+            return dict(ok=False, reason='io', message=type(error).__name__)
+
+    def send(identity, result):
         try:
             reply = json.dumps(dict(id=identity, result=result), ensure_ascii=False).encode()
         except ValueError as error:  # e.g. a lone surrogate read from a damaged state file
             reply = json.dumps(dict(id=identity, result=dict(ok=False, reason='io', message=type(error).__name__))).encode()
         if len(reply) > REPLY_LIMIT:
             reply = json.dumps(dict(id=identity, result=dict(ok=False, reason='io', message='TooLarge'))).encode()
-        try:
-            stdout.write(reply + b'\n')
-            stdout.flush()
-        except BrokenPipeError:
-            return
+        with writing:
+            try:
+                stdout.write(reply + b'\n')
+                stdout.flush()
+            except (BrokenPipeError, ValueError):
+                return False
+        return True
+
+    def run_beside(identity, request):
+        with slots:
+            send(identity, answer(request))
+
+    try:
+        while True:
+            line = stdin.readline(REQUEST_LIMIT + 1)
+            if not line:
+                return
+            identity = None
+            if len(line) > REQUEST_LIMIT and not line.endswith(b'\n'):
+                # Oversized: recover the id the client writes first, then skip to the next line.
+                match = re.match(rb'\{"id":(\d{1,15})[,}]', line)
+                identity = int(match.group(1)) if match else None
+                while line and not line.endswith(b'\n'):
+                    line = stdin.readline(REQUEST_LIMIT + 1)
+                result = dict(ok=False, reason='io', message='ValueError')
+            elif not line.strip():
+                continue
+            else:
+                try:
+                    message = json.loads(line)
+                    if not isinstance(message, dict):
+                        raise ValueError('Invalid message')
+                    if type(message.get('id')) is int:
+                        identity = message['id']
+                    if identity is None or not isinstance(message.get('request'), dict):
+                        raise ValueError('Invalid request')
+                    if message['request'].get('operation') == 'source':
+                        workers[:] = [worker for worker in workers if worker.is_alive()]
+                        worker = threading.Thread(target=run_beside, args=(identity, message['request']), daemon=True)
+                        workers.append(worker)
+                        worker.start()
+                        continue
+                    result = answer(message['request'])
+                except ValueError as error:
+                    result = dict(ok=False, reason='io', message=type(error).__name__)
+            if not send(identity, result):
+                return
+    finally:
+        # Sources still running answer before the helper goes; each is bounded by its timeout.
+        for worker in workers:
+            worker.join()
 
 def main():
     parser = argparse.ArgumentParser()

@@ -4,7 +4,7 @@ import { detectIntent } from '../../quickshell/logic/spotlight-intent.mjs';
 import { createSearchDispatcher, frecency, parseHistory, rankResults, recordLaunch, remembered } from '../../quickshell/logic/spotlight-dispatch.mjs';
 import {
   barAction, commandQuery, createCommandsProvider, createSourceProvider, createWindowsProvider, parseSourceAction,
-  parseSourceDeclaration, parseSourceItems, searchCommands, searchSource, searchWindows, shellCommands, windowIcon,
+  parseSourceDeclaration, parseSourceItems, searchCommands, searchSource, searchWindows, shellCommands, sourceQueryText, windowIcon,
 } from '../../quickshell/logic/spotlight-sources.mjs';
 
 const ssh = parseSourceDeclaration({ id: 'ssh', title: 'SSH hosts', keyword: 'ssh', list: ['python3', 'x.py', 'ssh'] });
@@ -133,4 +133,28 @@ test('every kind of result is remembered except windows and typed commands', () 
   const results = [{ id: 'src-ssh-box', category: 'source', title: 'box', score: 40 },
     { id: 'src-ssh-build', category: 'source', title: 'build', score: 39 }];
   assert.deepEqual(rankResults(results, history, false, 1000).map(item => item.id), ['src-ssh-build', 'src-ssh-box']);
+});
+
+test('a query source is asked with the text after its keyword and keeps the order it printed', () => {
+  const source = parseSourceDeclaration({ id: 'pkg', title: 'Packages', keyword: 'pkg', query: true, list: ['./search'] });
+  assert.equal(source.query, true);
+  assert.equal(source.global, false);
+  assert.equal(sourceQueryText('pkg fire fox ', source), 'fire fox');
+  assert.equal(sourceQueryText('pkg', source), '');
+  assert.equal(sourceQueryText('pkgs fire', source), null);
+  assert.equal(sourceQueryText('fire', source), null);
+  assert.equal(sourceQueryText('> pkg fire', source), null);
+  const items = parseSourceItems([
+    { title: 'zebra', actions: [{ label: 'Copy', copy: 'zebra' }] },
+    { title: 'firefox', actions: [{ label: 'Copy', copy: 'firefox' }] },
+  ], source.id);
+  // The source matched by itself: nothing is filtered or re-ordered here.
+  assert.deepEqual(searchSource('pkg fire', source, items, 'fire').map(result => result.title), ['zebra', 'firefox']);
+  // Items printed for other text, or text without the keyword, show nothing.
+  assert.deepEqual(searchSource('pkg fired', source, items, 'fire'), []);
+  assert.deepEqual(searchSource('zebra', source, items, 'fire'), []);
+  assert.deepEqual(searchSource('pkg', source, items, ''), []);
+  // A query source needs a keyword and is not a command source.
+  assert.equal(parseSourceDeclaration({ id: 'a', title: 'A', query: true, list: ['./a'] }), null);
+  assert.equal(parseSourceDeclaration({ id: 'a', title: 'A', keyword: 'a', commands: true, query: true, list: ['./a'] }), null);
 });
