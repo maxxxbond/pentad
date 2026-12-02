@@ -135,6 +135,13 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property SessionRestore sessionRestore: SessionRestore {
+        config: container.config
+        hyprland: container.hyprland
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property BatteryCare batteryCare: BatteryCare {
         config: container.config
         power: container.power

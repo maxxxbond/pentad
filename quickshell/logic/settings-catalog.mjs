@@ -443,7 +443,7 @@ export const pages = [
   },
   {
     id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
-    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator'],
+    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator', 'restore', 'reopen', 'apps'],
     sections: [
       { id: 'lock', label: 'Lock screen', items: [
         toggle('showMediaOnLock', 'session', 'showMediaOnLock', 'Media on lock screen', false),
@@ -451,6 +451,12 @@ export const pages = [
         { key: 'preferredPlayerId', kind: 'text', control: 'text', document: 'session', path: 'preferredPlayerId', default: '',
           label: 'Preferred player',
           help: 'MPRIS player id; empty means any.' },
+      ] },
+      { id: 'restore', label: 'Restore apps', items: [
+        { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
+          label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
+          options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
+          help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
       ] },
       { id: 'admin', label: 'Administrator rights', items: [
         toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
