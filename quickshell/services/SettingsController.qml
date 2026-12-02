@@ -19,6 +19,9 @@ QtObject {
     property string pendingKey: ''
     property string error: ''
     property string flow: ''
+    // The welcome tour (shell/WelcomeWindow.qml): open on a fresh start or from Settings → About.
+    property bool welcomeOpen: false
+    property int welcomeStep: 0
     property var checkpoints: ({})
     property var checkpointRequests: ({})
     readonly property var actionDocuments: ['layout', 'theme']
@@ -138,6 +141,22 @@ QtObject {
         open = false;
     }
 
+    function openWelcome() {
+        close();
+        welcomeStep = 0;
+        welcomeOpen = true;
+        return true;
+    }
+    // Ends the tour and remembers it, so it does not come back on the next start.
+    function finishWelcome(thenOpenSettings) {
+        welcomeOpen = false;
+        const config = services.config;
+        const current = config && config.documents ? config.documents.interface : null;
+        if (config && current && current.welcomed !== true && !services.preview)
+            config.save('interface', Object.assign({}, current, { welcomed: true }));
+        if (thenOpenSettings) open = true;
+    }
+
     function setQuery(text) {
         query = text === undefined || text === null ? '' : String(text);
     }
@@ -170,6 +189,7 @@ QtObject {
 
     function runAction(name) {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
+        if (name === 'welcome.open') return openWelcome();
         if (name === 'widgets.add') {
             flow = 'add-widget';
             return true;

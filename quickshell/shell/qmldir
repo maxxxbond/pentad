@@ -23,3 +23,5 @@ SubmapHintHost 1.0 SubmapHintHost.qml
 PolkitAgentHost 1.0 PolkitAgentHost.qml
 AppAppearance 1.0 AppAppearance.qml
 PolkitAgentSurface 1.0 PolkitAgentSurface.qml
+WelcomeWindow 1.0 WelcomeWindow.qml
+WelcomeHost 1.0 WelcomeHost.qml
