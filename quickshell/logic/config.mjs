@@ -15,6 +15,7 @@ import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validProfiles } from './display-layout.mjs';
 import { validOverrides as validInputOverrides } from './input-settings.mjs';
+import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 
 export const slots = widgetSlots;
@@ -52,6 +53,7 @@ export const defaults = {
   models: modelsDefaults,
   displays: { schemaVersion: 1, restore: true, profiles: {} },
   input: { schemaVersion: 1, overrides: {} },
+  calendars: calendarDefaults,
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -63,6 +65,7 @@ export function parseDocument(name, text) {
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };
+    if (name === 'calendars') return { ok: true, value: parseCalendars(value) };
     if (name === 'input') {
       if (value.schemaVersion !== 1 || !validInputOverrides(value.overrides)) throw new Error('Invalid input settings');
       return { ok: true, value: { schemaVersion: 1, overrides: value.overrides } };

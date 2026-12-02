@@ -40,6 +40,7 @@ Tray 1.0 Tray.qml
 Desktop 1.0 Desktop.qml
 Displays 1.0 Displays.qml
 InputSettings 1.0 InputSettings.qml
+Calendars 1.0 Calendars.qml
 Media 1.0 Media.qml
 Artwork 1.0 Artwork.qml
 ArtworkRequest 1.0 ArtworkRequest.qml
