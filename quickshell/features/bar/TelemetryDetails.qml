@@ -59,7 +59,7 @@ Item {
                 property real displayedFraction: fraction
                 Behavior on displayedFraction {
                     enabled: !Motion.reducedMotion && Number.isFinite(resource.ratio)
-                    NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
                 }
                 ShapePath {
                     fillColor: Theme.tokens.surfaceRaised
@@ -73,7 +73,7 @@ Item {
                 }
                 ShapePath {
                     fillColor: "transparent"
-                    strokeColor: ring.displayedFraction > 0 ? Qt.alpha(Theme.tokens.text, 0.7) : "transparent"
+                    strokeColor: ring.displayedFraction > 0 ? Theme.tokens.textMuted : "transparent"
                     strokeWidth: 3
                     capStyle: ShapePath.RoundCap
                     PathAngleArc {

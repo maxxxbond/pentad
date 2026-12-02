@@ -33,7 +33,7 @@ ContinuousSurface {
     height: horizontal ? thickness : length
     extent: thickness / 2
     fill: Theme.tokens.surface
-    edge: Qt.alpha(Theme.tokens.text, 0.08)
+    edge: Theme.tokens.layerWell
     clipContent: false
 
     component Divider: Rectangle {
@@ -45,7 +45,7 @@ ContinuousSurface {
         Layout.bottomMargin: horizontal ? 0 : 4
         implicitWidth: horizontal ? 1 : Metrics.controlSmall - 10
         implicitHeight: horizontal ? Metrics.controlSmall - 10 : 1
-        color: Qt.alpha(Theme.tokens.text, 0.14)
+        color: Theme.tokens.layerTrack
     }
 
     GridLayout {

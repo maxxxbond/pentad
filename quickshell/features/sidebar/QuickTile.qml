@@ -33,13 +33,13 @@ Button {
     }
     background: ContinuousSurface {
         fill: control.dropTarget ? Theme.tokens.surfaceOverlay
-            : control.down ? Qt.alpha(Theme.tokens.text, 0.12)
+            : control.down ? Theme.tokens.layerPressed
             : control.visualFocus || control.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
         extent: Metrics.radiusCard
         Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         DropOutline {
             anchors.fill: parent
-            anchors.margins: 4
+            anchors.margins: Metrics.space1
             extent: Metrics.radiusCard - 4
             visible: control.accepting || control.dropTarget
             active: control.dropTarget
@@ -56,7 +56,7 @@ Button {
             source: Qt.resolvedUrl('../../assets/icons/material/' + control.tile.symbol + '-symbolic.svg')
             pixelSize: control.stacked ? 24 : Metrics.statusIcon
             color: control.dropTarget ? Theme.tokens.accent
-                : control.hovered || control.visualFocus ? Qt.alpha(Theme.tokens.text, 0.9) : Qt.alpha(Theme.tokens.text, 0.7)
+                : control.hovered || control.visualFocus ? Theme.tokens.text : Theme.tokens.textMuted
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         }
         PentadText {
@@ -74,7 +74,7 @@ Button {
             lineHeightMode: control.stacked ? Text.FixedHeight : Text.ProportionalHeight
             lineHeight: control.stacked ? Metrics.textCaption : 1
             elide: Text.ElideRight
-            color: control.dropTarget || control.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8)
+            color: control.dropTarget || control.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
         }
     }
     DropArea {

@@ -84,7 +84,7 @@ Switch {
         height: 26
         radius: height / 2
         color: control.error ? Qt.alpha(Theme.tokens.error, 0.15)
-            : Qt.tint(Qt.tint(Qt.alpha(Theme.tokens.text, Metrics.trackRest), Qt.alpha(Theme.tokens.accent, control.travel)),
+            : Qt.tint(Qt.tint(Theme.tokens.layerTrack, Qt.alpha(Theme.tokens.accent, control.travel)),
                 Qt.alpha(Theme.tokens.text, control.hoverLayer))
         // Borderless at rest; only the error state draws a softened status edge.
         border.width: control.error ? 1 : 0

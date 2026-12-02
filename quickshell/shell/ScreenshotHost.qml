@@ -78,7 +78,7 @@ Variants {
         Rectangle {
             anchors.fill: parent
             visible: window.visible && !window.capture
-            color: '#99000000'
+            color: Theme.tokens.scrim
             focus: visible
             Keys.onEscapePressed: window.screenshot.close()
             ContinuousSurface {
@@ -92,7 +92,7 @@ Variants {
                     x: 8
                     y: 8
                     width: parent.width - 16
-                    spacing: 8
+                    spacing: Metrics.space2
                     PentadText {
                         width: parent.width
                         wrapMode: Text.Wrap
@@ -111,7 +111,7 @@ Variants {
                     }
                     Flow {
                         width: parent.width
-                        spacing: 8
+                        spacing: Metrics.space2
                         Screenshot.ScreenshotIconButton {
                             text: host.services.text('Retry')
                             iconSource: Qt.resolvedUrl('../assets/icons/material/screenshot/redo-symbolic.svg')

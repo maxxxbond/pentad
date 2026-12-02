@@ -187,7 +187,7 @@ Item {
         if (Theme.tokens.reducedMotion) switchProgress = 1;
         else { switchProgress = 0; switchEnter.restart(); }
     }
-    NumberAnimation { id: switchEnter; target: root; property: 'switchProgress'; to: 1; duration: Motion.state; easing.type: Easing.OutCubic }
+    NumberAnimation { id: switchEnter; target: root; property: 'switchProgress'; to: 1; duration: Motion.state; easing.type: Motion.easeStandard }
     Timer { id: sourceHint; interval: 1400 }
     onKaraokeChanged: sync()
     onPlayingChanged: sync()
@@ -214,7 +214,7 @@ Item {
         border.width: 0
         opacity: 1 - root.expandProgress
         visible: root.pill && opacity > 0
-        Behavior on color { ColorAnimation { duration: Theme.tokens.reducedMotion ? 0 : 140 } }
+        Behavior on color { ColorAnimation { duration: Motion.state } }
     }
     MouseArea {
         anchors.fill: parent
@@ -257,10 +257,10 @@ Item {
         text: root.timerState.status === 'finished' ? root.text('Finished')
             : ClockLogic.formatTimer(root.timerState.remainingSeconds)
                 + (root.timerState.status === 'paused' ? ' · ' + root.text('paused') : '')
-        color: Qt.alpha(Theme.tokens.text, 0.8)
+        color: Theme.tokens.textStrong
         font.family: Theme.tokens.fontFamily
         renderType: Text.NativeRendering
-        font.pixelSize: 12
+        font.pixelSize: Metrics.textCaption
         elide: Text.ElideRight
         width: parent.width - 24
         horizontalAlignment: Text.AlignHCenter
@@ -291,7 +291,7 @@ Item {
                         ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
                         : [5, 9, 12, 7][index]
                     radius: 1.5
-                    color: Qt.alpha(Theme.tokens.text, root.playing ? 0.82 : 0.5)
+                    color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
@@ -300,7 +300,7 @@ Item {
     Item {
         objectName: 'right-channel-equalizer'
         anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.rightMargin: Metrics.space2
         width: 20
         height: parent.height
         opacity: (1 - root.hoverProgress) * (1 - root.expandProgress)
@@ -320,7 +320,7 @@ Item {
                         ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
                         : [7, 12, 9, 5][index]
                     radius: 1.5
-                    color: Qt.alpha(Theme.tokens.text, root.playing ? 0.82 : 0.5)
+                    color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
@@ -329,7 +329,7 @@ Item {
     Row {
         objectName: 'island-hover-controls'
         anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
         opacity: root.hoverProgress * (1 - root.expandProgress)
@@ -363,7 +363,7 @@ Item {
             marqueeEnabled: root.islandHovered && !root.menuOpen
             xAlign: 0.5 * (1 - root.hoverProgress)
             fontSize: 13
-            color: Qt.alpha(Theme.tokens.text, 0.92)
+            color: Theme.tokens.text
         }
         Text {
             x: (parent.width - width) * 0.5 * (1 - root.hoverProgress)
@@ -451,7 +451,7 @@ Item {
                 x: expandedSurface.cornerGeometry.shoulder + 12
                 y: Math.max(0, (parent.height - implicitHeight) / 2)
                 width: parent.width - 2 * x
-                spacing: 4
+                spacing: Metrics.space1
                 opacity: (1 - root.hoverProgress) * Math.max(0, 2 * root.expandProgress - 1)
                 visible: opacity > 0
                 transform: Translate { y: -4 * root.hoverProgress }

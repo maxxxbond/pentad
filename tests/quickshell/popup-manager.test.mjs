@@ -9,7 +9,7 @@ function fixture() {
   const deferred = [];
   const events = [];
   const m = vm.createContext({
-    surfaces: [], children: [], hosts: [], visibleHosts: {}, capturePending: false,
+    surfaces: [], children: [], hosts: [], visibleHosts: {}, capturePending: false, captureHolding: false,
     Qt: { callLater(callback) { deferred.push(callback); } },
     changed() { events.push('changed'); },
     capturePreparing() { events.push('preparing'); },
@@ -191,6 +191,37 @@ test('open settings windows are captured, not waited for', () => {
   assert.deepEqual(Object.keys(m.visibleHosts).sort(), ['screenshot-settings', 'settings']);
   m.prepareCapture(); flush();
   assert.equal(events.filter(event => event === 'ready').length, 2, 'settings alone never block a capture');
+});
+
+test('a kept capture leaves menus in the frame and closes them once the frame is taken', () => {
+  const { m, events, flush } = fixture();
+  m.open('left', 'DP-1');
+  m.hostVisibility('DP-1/left', true);
+  const a = child(null); m.registerChild(a);
+  m.prepareCapture(true);
+  assert.equal(a.closed, 0, 'a menu stays open for the frame');
+  assert.equal(m.surface, 'left');
+  assert.equal(events.includes('preparing'), false, 'hosts are not told to step aside yet');
+  flush();
+  assert.equal(events.filter(event => event === 'ready').length, 1, 'visible menus do not hold a kept capture');
+  m.releaseCapture();
+  assert.equal(a.closed, 1);
+  assert.equal(m.surfaces.length, 0);
+  assert.equal(events.filter(event => event === 'preparing').length, 1);
+  m.releaseCapture();
+  assert.equal(events.filter(event => event === 'preparing').length, 1, 'a second release changes nothing');
+});
+
+test('releasing without a kept capture leaves menus alone; a menu opened meanwhile cancels a kept capture', () => {
+  const { m, events, flush } = fixture();
+  m.open('right', 'DP-1');
+  m.releaseCapture();
+  assert.equal(m.surface, 'right');
+  m.prepareCapture(true);
+  m.open('left', 'DP-1'); flush();
+  assert.equal(events.includes('ready'), false);
+  m.releaseCapture();
+  assert.equal(m.surface, 'left', 'the cancelled capture no longer owns the menus');
 });
 
 test('invalid requests preserve capture and menus; reopening cancels stale capture readiness', () => {

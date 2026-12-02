@@ -51,7 +51,7 @@ PanelWindow {
     Rectangle {
         id: scrim
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.5)
+        color: Theme.tokens.scrim
         MouseArea {
             anchors.fill: parent
             onClicked: card.forceActiveFocus()

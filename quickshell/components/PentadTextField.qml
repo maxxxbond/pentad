@@ -17,7 +17,7 @@ TextField {
     color: Theme.tokens.text
     placeholderTextColor: Theme.tokens.textMuted
     font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-    leftPadding: 12; rightPadding: 12
+    leftPadding: Metrics.space3; rightPadding: Metrics.space3
     // The line is centred in the whole height. The style's 6 px above and below would leave a
     // short field (28 px) less room than a line of text needs, and the text would sit off-centre.
     topPadding: 0; bottomPadding: 0
@@ -27,8 +27,8 @@ TextField {
     // Borderless: tonal fill with hover and focus state layers. The edge is drawn only for
     // keyboard focus (visualFocus) and for an error, in the palette's softened status red.
     background: ContinuousSurface {
-        fill: control.activeFocus ? Qt.tint(control.fill, Qt.alpha(Theme.tokens.text, 0.06))
-            : control.hovered ? Qt.tint(control.fill, Qt.alpha(Theme.tokens.text, 0.05)) : control.fill
+        fill: control.activeFocus ? Qt.tint(control.fill, Theme.tokens.layerHover)
+            : control.hovered ? Qt.tint(control.fill, Theme.tokens.layerHover) : control.fill
         edge: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : control.visualFocus ? Theme.tokens.accent : "transparent"
         extent: Metrics.radiusSmall
         capsule: control.capsule

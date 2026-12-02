@@ -62,7 +62,7 @@ FocusScope {
         background: Rectangle {
             radius: Metrics.radiusSmall
             color: ghost.down || ghost.checked ? Theme.tokens.surfaceOverlay
-                : ghost.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+                : ghost.hovered ? Theme.tokens.layerHover : "transparent"
             border.width: ghost.visualFocus ? 2 : 0
             border.color: Theme.tokens.accent
         }
@@ -90,8 +90,8 @@ FocusScope {
             Accessible.role: Accessible.ListItem
             Accessible.name: modelData.label
             Accessible.description: root.moveHint
-            Behavior on x { enabled: !card.dragging && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
-            Behavior on y { enabled: !card.dragging && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
+            Behavior on x { enabled: !card.dragging && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard } }
+            Behavior on y { enabled: !card.dragging && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard } }
 
             function moveBy(delta) {
                 const target = Math.max(0, Math.min(root.count - 1, index + delta));
@@ -118,7 +118,7 @@ FocusScope {
             ContinuousSurface {
                 anchors.fill: parent
                 fill: card.dragging ? Theme.tokens.surfaceOverlay
-                    : cardHover.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, 0.05)) : Theme.tokens.surfaceRaised
+                    : cardHover.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover) : Theme.tokens.surfaceRaised
                 edge: card.visualFocus ? Theme.tokens.accent : "transparent"
                 extent: Metrics.radiusCard
                 Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
@@ -238,9 +238,9 @@ FocusScope {
             Column {
                 id: actions
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: Metrics.space3
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
+                spacing: Metrics.space1
                 PentadToggle {
                     objectName: "enableToggle"
                     anchors.right: parent.right
@@ -298,19 +298,19 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             radius: Metrics.radiusCard
-            color: addHover.hovered || addTap.pressed ? Qt.alpha(Theme.tokens.text, 0.06) : Qt.alpha(Theme.tokens.text, 0.03)
+            color: addHover.hovered || addTap.pressed ? Theme.tokens.layerHover : Theme.tokens.layerWash
             border.width: addCard.visualFocus ? 2 : 0
             border.color: Theme.tokens.accent
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         }
         Row {
             anchors.centerIn: parent
-            spacing: 12
+            spacing: Metrics.space3
             Rectangle {
                 width: Metrics.controlMedium
                 height: Metrics.controlMedium
                 radius: width / 2
-                color: addHover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, 0.05)) : Theme.tokens.surfaceOverlay
+                color: addHover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
                 anchors.verticalCenter: parent.verticalCenter
                 PentadIcon {
                     anchors.centerIn: parent

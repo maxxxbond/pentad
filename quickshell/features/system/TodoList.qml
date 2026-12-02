@@ -50,10 +50,10 @@ Item {
     }
     Column {
         anchors.fill: parent
-        spacing: 8
+        spacing: Metrics.space2
         Row {
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             PentadTextField {
                 id: draft
                 width: Math.max(0, parent.width - add.width - 8)
@@ -93,7 +93,7 @@ Item {
             Column {
                 id: taskColumn
                 width: parent.width
-                spacing: 4
+                spacing: Metrics.space1
                 Repeater {
                     model: root.organizer.orderedTasks
                     delegate: Row {

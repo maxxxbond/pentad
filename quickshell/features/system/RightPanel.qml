@@ -66,7 +66,7 @@ Item {
         enabled: !Theme.tokens.reducedMotion
         NumberAnimation {
             duration: Motion.short
-            easing.type: Easing.OutCubic
+            easing.type: Motion.easeStandard
             onStopped: if (root.detailsSection === "" && root.detailProgress === 0) root.renderedSection = ""
         }
     }
@@ -113,7 +113,7 @@ Item {
             Column {
                 id: controls
                 width: stage.width
-                spacing: 8
+                spacing: Metrics.space2
                 enabled: root.detailsSection === ""
                 visible: root.detailProgress < 1
                 opacity: 1 - root.detailProgress
@@ -136,7 +136,7 @@ Item {
                 Column {
                     id: rightWidgets
                     width: controls.width
-                    spacing: 8
+                    spacing: Metrics.space2
                     visible: root.rightPlacements.length > 0
                     Repeater {
                         model: root.rightPlacements
@@ -189,7 +189,7 @@ Item {
                 QuickSettingsDetails {
                     id: quickDetails
                     anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.margins: Metrics.space3
                     services: root.services
                     section: root.renderedSection
                     onBackRequested: root.closeDetails()

@@ -14,7 +14,7 @@ Button {
     hoverEnabled: true
     Accessible.name: text
     scale: down ? 0.96 : 1
-    Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeStandard } }
     background: Rectangle {
         radius: height / 2
         color: chip.prominent ? (chip.hovered ? Qt.lighter(Theme.tokens.accent, 1.08) : Theme.tokens.accent)

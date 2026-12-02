@@ -80,7 +80,7 @@ Item {
         extent: Metrics.radiusMedium
         readonly property string tone: row.badge.tone
         fill: preview.visible ? Theme.tokens.surfaceRaised
-            : row.selected || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, 0.06))
+            : row.selected || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover)
             : tone === 'archive' || tone === 'neutral' ? Theme.tokens.surfaceRaised : Theme.tokens.surfaceOverlay
         Image {
             id: preview
@@ -138,7 +138,7 @@ Item {
         anchors.left: lead.right
         anchors.leftMargin: 10
         anchors.right: trailing.left
-        anchors.rightMargin: 8
+        anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
         PentadText {
             id: title
@@ -182,7 +182,7 @@ Item {
             id: actions
             anchors.right: parent.right
             visible: row.showActions
-            spacing: 4
+            spacing: Metrics.space1
             PentadButton {
                 objectName: 'stash-row-pin'
                 width: 28

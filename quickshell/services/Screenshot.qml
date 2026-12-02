@@ -196,9 +196,10 @@ QtObject {
         return phase === 'preparing';
     }
 
-    // Shell menus and overlays leave the screen before the frame is taken, whatever started the capture
-    // (a shortcut, a bar button, IPC or a tool asking for an area). Only windows the user opened on
-    // purpose stay in the picture; the popup manager knows which those are.
+    // Whatever started the capture (a shortcut, a bar button, IPC or a tool asking for an area), open
+    // menus and overlays stay in a region or monitor shot and leave once the frame is taken. A window
+    // shot shows the active window alone, so they leave first; windows the user opened on purpose
+    // stay even then, and the popup manager knows which those are.
     function clearScreen() {
         if (services.navigation) services.navigation.cancel();
         if (!services.popups || !services.popups.prepareCapture) {
@@ -207,7 +208,7 @@ QtObject {
         }
         screenClearing = true;
         captureGateDeadline.restart();
-        services.popups.prepareCapture();
+        services.popups.prepareCapture(mode !== 'window');
     }
 
     function captureWindowSnapshot() {
@@ -247,6 +248,7 @@ QtObject {
     }
 
     function prepareSelection(initialCrop) {
+        releaseMenus();
         settingsOpen = false;
         phase = 'selecting';
         error = '';
@@ -521,7 +523,13 @@ QtObject {
         phase = 'error';
     }
 
+    function releaseMenus() {
+        if (services.popups && typeof services.popups.releaseCapture === 'function')
+            services.popups.releaseCapture();
+    }
+
     function fail(message) {
+        releaseMenus();
         captureGateDeadline.stop();
         screenClearing = false;
         error = message;

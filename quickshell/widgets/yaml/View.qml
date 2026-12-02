@@ -75,7 +75,7 @@ Item {
     }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         TextArea {
             id: source; objectName: 'yaml-tool-source'; width: parent.width; height: 112; wrapMode: TextEdit.Wrap
             placeholderText: 'Paste or drop YAML or JSON'; text: root.services.toolWorkspace.draftFor('pentad.yaml')
@@ -85,7 +85,7 @@ Item {
             background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
         }
         Flow {
-            width: parent.width; spacing: 8
+            width: parent.width; spacing: Metrics.space2
             PentadButton { objectName: 'yaml-tool-to-json'; text: 'To JSON'; requestedEnabled: !root.running; onPressed: root.convert(true) }
             PentadButton { objectName: 'yaml-tool-to-yaml'; text: 'To YAML'; requestedEnabled: !root.running; onPressed: root.convert(false) }
             PentadButton { objectName: 'yaml-tool-cancel'; text: 'Cancel'; visible: root.running; onPressed: root.cancel() }

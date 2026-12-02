@@ -158,7 +158,7 @@ Control {
                 Row {
                     id: segmentContent
                     anchors.centerIn: parent
-                    spacing: 8
+                    spacing: Metrics.space2
                     layoutDirection: root.rtl ? Qt.RightToLeft : Qt.LeftToRight
                     PentadIcon {
                         visible: segment.iconSource !== ""

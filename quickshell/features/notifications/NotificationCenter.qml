@@ -126,14 +126,14 @@ Item {
 
     Column {
         anchors.fill: parent
-        spacing: 8
+        spacing: Metrics.space2
         Item {
             width: parent.width
             height: 28
             Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
+                spacing: Metrics.space2
                 PentadText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.services.text("Notifications")
@@ -153,7 +153,7 @@ Item {
                     opacity: shown ? 1 : 0
                     clip: true
                     color: Qt.alpha(Theme.tokens.accent, 0.22)
-                    Behavior on width { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
                     Behavior on opacity { NumberAnimation { duration: Motion.state } }
                     PentadText {
                         id: count
@@ -198,7 +198,7 @@ Item {
                 }
                 background: Rectangle {
                     radius: Math.min(width, height) / 2
-                    color: clearAll.down || clearAll.hovered ? Qt.alpha(Theme.tokens.text, 0.10) : Qt.alpha(Theme.tokens.text, 0.05)
+                    color: clearAll.down || clearAll.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWell
                     border.width: clearAll.activeFocus ? 1 : 0
                     border.color: Theme.tokens.accent
                 }
@@ -224,7 +224,7 @@ Item {
             width: parent.width
             height: Math.max(0, parent.height - y)
             clip: true
-            spacing: 8
+            spacing: Metrics.space2
             model: root.renderedGroups
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
@@ -280,8 +280,8 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, Math.max(0, parent.width - clearGroup.width - 6))
                             controlHeight: 26
-                            leftPadding: 8
-                            rightPadding: 8
+                            leftPadding: Metrics.space2
+                            rightPadding: Metrics.space2
                             text: group.modelData.app
                             accessibleName: group.modelData.app + " · " + group.modelData.records.length
                                 + root.services.text(" notifications")
@@ -306,7 +306,7 @@ Item {
                                     width: Math.max(height, groupCountLabel.implicitWidth + 10)
                                     height: 18
                                     radius: Math.min(width, height) / 2
-                                    color: group.modelData.unread ? Qt.alpha(Theme.tokens.accent, 0.22) : Qt.alpha(Theme.tokens.text, 0.08)
+                                    color: group.modelData.unread ? Qt.alpha(Theme.tokens.accent, 0.22) : Theme.tokens.layerWell
                                     PentadText {
                                         id: groupCountLabel
                                         anchors.centerIn: parent
@@ -327,7 +327,7 @@ Item {
                             }
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
-                                color: groupHeading.down || groupHeading.hovered ? Qt.alpha(Theme.tokens.text, 0.08) : "transparent"
+                                color: groupHeading.down || groupHeading.hovered ? Theme.tokens.layerHover : "transparent"
                                 border.width: groupHeading.activeFocus ? 1 : 0
                                 border.color: Theme.tokens.accent
                             }
@@ -344,7 +344,7 @@ Item {
                             accessibleName: root.services.text("Clear ") + group.modelData.app
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
-                                color: clearGroup.down || clearGroup.hovered ? Qt.alpha(Theme.tokens.text, 0.10) : "transparent"
+                                color: clearGroup.down || clearGroup.hovered ? Theme.tokens.layerHover : "transparent"
                                 border.width: clearGroup.activeFocus ? 1 : 0
                                 border.color: Theme.tokens.accent
                             }
@@ -379,7 +379,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     source: Qt.resolvedUrl("../../assets/icons/material/notifications/notifications-symbolic.svg")
                     pixelSize: Metrics.statusIcon
-                    color: Qt.alpha(Theme.tokens.textMuted, 0.7)
+                    color: Theme.tokens.textFaint
                     Accessible.ignored: true
                 }
                 PentadText {

@@ -30,7 +30,7 @@ Item {
     }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         TextArea {
             id: source; objectName: 'json-tool-source'; width: parent.width; height: 112; wrapMode: TextEdit.Wrap
             placeholderText: 'Paste or drop JSON'; text: root.services.toolWorkspace.draftFor('pentad.json')

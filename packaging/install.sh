@@ -150,8 +150,12 @@ case ":$PATH:" in
 esac
 offer_required_packages
 printf '%s\n' '' 'Next steps:' \
-  "  1. Check what Pentad finds on this system:  $pentad doctor" \
-  '  2. Start Pentad with Hyprland. In hyprland.lua:' \
+  '  1. Start Hyprland: run start-hyprland from a TTY, or pick Hyprland in your display manager.' \
+  "  2. In a terminal inside Hyprland, switch the session to Pentad:  $pentad setup" \
+  '     It shows every edit and asks first: Pentad starts with Hyprland, and a fresh config also gets its key bindings.' \
+  "  3. Check what Pentad finds on this system:  $pentad doctor" \
+  "     On Arch, $pentad doctor --install installs what the optional features use." \
+  '  To wire it up by hand instead, in hyprland.lua:' \
   "       hl.on(\"hyprland.start\", function () hl.exec_cmd(\"$pentad start\") end)" \
   "     or in hyprland.conf:  exec-once = $pentad start" \
-  "  3. Key bindings to include in hyprland.lua: $prefix/share/pentad/quickshell/defaults/hyprland-quickshell.lua"
+  "     Key bindings to include: $prefix/share/pentad/quickshell/defaults/hyprland-quickshell.lua"

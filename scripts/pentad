@@ -7,7 +7,7 @@ usage() {
     '  pentad dev [--safe-mode]' \
     '  pentad stop|restart|status|logs [--development | --path INSTALL_ROOT]' \
     '  pentad lock [--development | --path INSTALL_ROOT]' \
-    '  pentad doctor [--development | --path INSTALL_ROOT]' \
+    '  pentad doctor [--install] [--development | --path INSTALL_ROOT]' \
     '  pentad setup [--undo] [--development | --path INSTALL_ROOT]' \
     '  pentad recolor-wallpaper <input> [output] [--stops 0:#RRGGBB,...,1:#RRGGBB]' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
@@ -122,6 +122,7 @@ mode=install
 install_root=$default_root
 safe_mode=0
 setup_undo=0
+doctor_install=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --development) mode=development; shift ;;
@@ -133,6 +134,10 @@ while [ "$#" -gt 0 ]; do
     --undo)
       [ "$command_name" = setup ] || { echo '--undo applies only to setup' >&2; exit 2; }
       setup_undo=1; shift
+      ;;
+    --install)
+      [ "$command_name" = doctor ] || { echo '--install applies only to doctor' >&2; exit 2; }
+      doctor_install=1; shift
       ;;
     -h|--help) usage; exit 0 ;;
     *)
@@ -171,6 +176,9 @@ fi
 if [ "$command_name" = doctor ]; then
   command -v python3 >/dev/null 2>&1 || { echo 'Pentad needs Python 3; install python3 and run pentad doctor again.' >&2; exit 1; }
   doctor_helper=$(helper_path pentad_doctor.py "$install_root") || exit 1
+  if [ "$doctor_install" -eq 1 ]; then
+    exec python3 "$doctor_helper" --install --qs "$qs_binary" --root "$install_root"
+  fi
   exec python3 "$doctor_helper" --qs "$qs_binary" --root "$install_root"
 fi
 if [ "$command_name" = setup ]; then

@@ -314,7 +314,7 @@ Item {
             Column {
                 id: menuContent
                 width: parent.width
-                spacing: 4
+                spacing: Metrics.space1
                 PentadScrollView {
                     id: listViewport
                     width: parent.width
@@ -360,7 +360,7 @@ Item {
                                     Accessible.checked: row.modelData.checkState !== undefined
                                         && row.modelData.checkState !== Qt.Unchecked
                                     contentItem: RowLayout {
-                                        spacing: 8
+                                        spacing: Metrics.space2
                                         Text {
                                             visible: row.modelData.buttonType !== undefined
                                                 && row.modelData.buttonType !== QsMenuButtonType.None
@@ -395,7 +395,7 @@ Item {
                                     }
                                     background: ContinuousSurface {
                                         fill: itemButton.hovered || row.focusPainted || itemButton.down
-                                            ? Qt.alpha(Theme.tokens.text, 0.08) : "transparent"
+                                            ? Theme.tokens.layerHover : "transparent"
                                         extent: Metrics.radiusMedium
                                         opacity: itemButton.enabled ? 1 : 0.4
                                     }

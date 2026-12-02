@@ -133,7 +133,7 @@ Row {
                     width: 40
                     height: 40
                     radius: width / 2
-                    color: Qt.alpha(Theme.tokens.text, muteButton.pressed ? 0.22 : 0.14)
+                    color: muteButton.pressed ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
                     opacity: muteButton.enabled && (muteButton.hovered || muteButton.pressed) ? 1 : 0
                     border.width: muteButton.activeFocus ? 2 : 0
                     border.color: Theme.tokens.accent
@@ -164,7 +164,7 @@ Row {
                     width: 40
                     height: 40
                     radius: width / 2
-                    color: Qt.alpha(Theme.tokens.text, picker.down ? 0.22 : 0.14)
+                    color: picker.down ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
                     opacity: picker.enabled && (picker.down || picker.hovered) ? 1 : 0
                     border.width: picker.visualFocus ? 2 : 0
                     border.color: Theme.tokens.accent

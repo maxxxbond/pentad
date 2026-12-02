@@ -13,6 +13,8 @@ QtObject {
     property var hosts: []
     property var visibleHosts: ({})
     property bool capturePending: false
+    // A region or monitor shot keeps the menus in the picture until releaseCapture().
+    property bool captureHolding: false
     readonly property var focusWindows: focusWindowList()
     readonly property bool focusActive: needsFocusGrab()
 
@@ -68,11 +70,30 @@ QtObject {
         visibleHosts = next;
         finishCapturePreparation();
     }
-    function prepareCapture() {
+    // capturePreparing() tells hosts to leave the screen: before the frame for a shot that must not
+    // show them, after it (releaseCapture) for one that keeps the open menus in the picture.
+    function prepareCapture(keepInFrame) {
         capturePending = true;
+        captureHolding = !!keepInFrame;
+        if (captureHolding) {
+            Qt.callLater(function() {
+                if (!capturePending) return;
+                capturePending = false;
+                captureReady();
+            });
+            return;
+        }
         close();
         capturePreparing();
         finishCapturePreparation();
+    }
+    // The frame of a kept capture is taken: menus step aside before the selection needs the screen
+    // (Hyprland draws popups above every layer, the screenshot overlay included).
+    function releaseCapture() {
+        if (!captureHolding) return;
+        captureHolding = false;
+        close();
+        capturePreparing();
     }
     // Hosts that must be gone before a screenshot is taken: transient menus and overlays.
     // Windows the user opened on purpose (the settings dialogs) are part of the picture.
@@ -91,6 +112,7 @@ QtObject {
     function open(name, output, instance) {
         if (!['left', 'right', 'activity'].includes(name)) return false;
         capturePending = false;
+        captureHolding = false;
         const previous = surfaces.find(item => item.name === name && item.output === output);
         if (previous && previous.instance !== (instance || '')) closeOwnedChildren(name, output);
         surfaces = surfaces.filter(item => item.name !== name || item.output !== output)

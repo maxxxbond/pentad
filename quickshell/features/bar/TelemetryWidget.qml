@@ -62,9 +62,9 @@ Item {
             width: childrenRect.width
             height: childrenRect.height
             anchors.left: parent.left
-            anchors.leftMargin: 4
+            anchors.leftMargin: Metrics.space1
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Metrics.space2
             Repeater {
                 id: metrics
                 model: [
@@ -77,13 +77,13 @@ Item {
                     required property var modelData
                     readonly property var metricRatio: root.metricRatio(modelData.name)
                     readonly property string labelText: root.metricText(modelData.name)
-                    spacing: 4
+                    spacing: Metrics.space1
                     height: 20
                     TelemetryDisc {
                         glyph: modelData.glyph
                         fallbackSource: modelData.fallback
                         ratio: Number.isFinite(parent.metricRatio) ? parent.metricRatio : 0
-                        ink: Qt.alpha(Theme.tokens.text, 0.8)
+                        ink: Theme.tokens.textStrong
                     }
                     Text {
                         height: parent.height
@@ -96,7 +96,7 @@ Item {
                         font.weight: Font.Normal
                         font.features: ({ tnum: 1 })
                         renderType: Text.NativeRendering
-                        color: Qt.alpha(Theme.tokens.text, 0.8)
+                        color: Theme.tokens.textStrong
                         Accessible.name: modelData.name + ": " + parent.labelText
                     }
                 }

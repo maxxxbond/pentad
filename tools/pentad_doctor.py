@@ -1056,7 +1056,8 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
 
     families = font_families(env)
     report.heading(text("Recommended"))
-    geist = has(font("Geist"), env, families)
+    # The runtime ships Geist and loads it itself; the system font only matters for an older or partial install.
+    geist = (root / "assets/fonts/Geist-Variable.ttf").is_file() or has(font("Geist"), env, families)
     report.row("ok" if geist else "unknown" if geist is None else "missing", text("Geist font"),
                "" if geist else text("without it the bar uses the default font; {geist_url}", geist_url=GEIST_URL))
     own_agent = pentad_polkit_agent(env, system_root)
@@ -1103,23 +1104,74 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         if optional_packages:
             report.note(text("For every feature: ")
                         + "sudo pacman -S --needed " + " ".join(dict.fromkeys(optional_packages)))
+        report.note(text("Or let pentad doctor --install run it for you."))
     elif missing_required:
         report.heading(text("Next"))
         report.note(text("Install what is missing with your distribution's package manager."))
     packages = list(dict.fromkeys(required_packages)) if arch else []
-    return "\n".join(report.lines) + "\n", 1 if missing_required else 0, packages
+    optional = [name for name in dict.fromkeys(optional_packages) if name not in packages] if arch else []
+    return "\n".join(report.lines) + "\n", 1 if missing_required else 0, packages, optional
 
-def main(argv=None, env=None, system_root: Path = Path("/")) -> int:
+def ask(stdin, prompt: str) -> bool:
+    sys.stdout.write(prompt)
+    sys.stdout.flush()
+    answer = stdin.readline()
+    if not answer:
+        sys.stdout.write("\n")
+    return answer.strip().lower() in ("y", "yes")
+
+def install(packages: list[str], status: int, env, system_root: Path, stdin, runner) -> int:
+    """Offer one pacman command for everything the report found missing, and run it after a yes."""
+    text = Text.from_env(env)
+    sys.stdout.write("\n")
+    if not is_arch(system_root) or which("pacman", env) is None:
+        sys.stdout.write(text("pentad doctor --install uses pacman, which is for Arch Linux; install the programs named above with your distribution's package manager.") + "\n")
+        return 1
+    if not packages:
+        sys.stdout.write(text("Nothing to install: every package Pentad uses is already here.") + "\n")
+        return status
+    command = (["sudo"] if os.geteuid() != 0 else []) + ["pacman", "-S", "--needed", *packages]
+    shown = " ".join(command)
+    if not ask(stdin, text("Install them now with \"{command}\"? [y/N] ", command=shown)):
+        sys.stdout.write(text("Nothing installed. Install them later with: {command}", command=shown) + "\n")
+        return 1
+    if runner(command) != 0:
+        sys.stdout.write(text("pacman did not finish; install them later with: {command}", command=shown) + "\n")
+        return 1
+    if "hyprpolkitagent" in packages:
+        enable = ["systemctl", "--user", "enable", "--now", "hyprpolkitagent"]
+        sys.stdout.write(" ".join(enable) + "\n")
+        if runner(enable) != 0:
+            sys.stdout.write(text("The polkit agent did not start; run {command} yourself.", command=" ".join(enable)) + "\n")
+    sys.stdout.write(text("Done. Run pentad doctor again to see what Pentad finds now.") + "\n")
+    return 0
+
+def run_inherited(command: list[str]) -> int:
+    """Run with the terminal attached, so sudo can ask for the password."""
+    try:
+        return subprocess.run(command, check=False).returncode
+    except OSError:
+        return 127
+
+def main(argv=None, env=None, system_root: Path = Path("/"), stdin=None, runner=None) -> int:
     parser = argparse.ArgumentParser(description="Check what Pentad needs on this system.")
     parser.add_argument("--root", type=Path, required=True, help="installed Pentad Quickshell root")
     parser.add_argument("--qs", default="qs", help="Quickshell executable")
     parser.add_argument("--required-packages", action="store_true",
                         help="print only the missing required Arch packages, for the installer")
+    parser.add_argument("--install", action="store_true",
+                        help="on Arch, offer to install every missing package with pacman after the report")
     args = parser.parse_args(argv)
     env = os.environ if env is None else env
     color = sys.stdout.isatty() and "NO_COLOR" not in env and env.get("TERM") != "dumb"
-    output, status, packages = check(args.root, args.qs, env, system_root, color)
-    sys.stdout.write(" ".join(packages) + "\n" if args.required_packages else output)
+    output, status, packages, optional = check(args.root, args.qs, env, system_root, color)
+    if args.required_packages:
+        sys.stdout.write(" ".join(packages) + "\n")
+        return status
+    sys.stdout.write(output)
+    if args.install:
+        return install(packages + optional, status, env, system_root, sys.stdin if stdin is None else stdin,
+                       run_inherited if runner is None else runner)
     return status
 
 if __name__ == "__main__":

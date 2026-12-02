@@ -41,7 +41,7 @@ Item {
         width: root.width - Metrics.space2 * 2
         height: Wheel.itemHeight
         radius: Metrics.radiusMedium
-        color: Qt.alpha(Theme.tokens.text, 0.08)
+        color: Theme.tokens.layerWell
     }
 
     Row {

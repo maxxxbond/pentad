@@ -136,6 +136,23 @@ export function stepWallpaper(paths, current, direction) {
   return list[(index + (direction < 0 ? -1 : 1) + list.length) % list.length];
 }
 
+// Wallpapers that ship with Pentad: the light one for a light theme, the brand one otherwise.
+export const builtinDefaults = Object.freeze({ dark: 'emerald', light: 'mist' });
+
+// The picture a screen draws when the document names none: a shipped wallpaper that suits the theme,
+// else the first shipped one, else nothing.
+export function builtinDefault(paths, appearance) {
+  const list = Array.isArray(paths) ? paths.filter(isImagePath) : [];
+  const wanted = builtinDefaults[appearance === 'light' ? 'light' : 'dark'];
+  return list.find(path => displayName(path) === wanted) || list[0] || '';
+}
+
+// The images the picker and the rotation use: the user's folder, or the shipped ones while it has none.
+export function availableImages(folderImages, builtinImages) {
+  const own = Array.isArray(folderImages) ? folderImages.filter(isImagePath) : [];
+  return own.length ? own : (Array.isArray(builtinImages) ? builtinImages.filter(isImagePath) : []);
+}
+
 export function displayName(path) {
   const base = String(path || '').split('/').pop() || '';
   return base.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || base;

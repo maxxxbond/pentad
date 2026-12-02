@@ -12,7 +12,7 @@ Column {
         : action === "reboot" ? services.text("Restart PC")
         : action === "poweroff" ? services.text("Power off PC")
         : services.text("Lock")
-    spacing: 12
+    spacing: Metrics.space3
 
     PentadText {
         width: parent.width

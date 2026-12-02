@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  animatedTransitions, collapseHome, displayName, expandHome, fileUrlToPath, isImagePath, parseWallpaper, pickRandom,
+  animatedTransitions, availableImages, builtinDefault, collapseHome, displayName, expandHome, fileUrlToPath, isImagePath, parseWallpaper, pickRandom,
   pickTransition, rotateIntervals, rotateSeconds, shaderTransitions, stepWallpaper, transitionOrigin, transitions,
   wallpaperDefaults, wallpaperFor, withWallpaper,
 } from "../../quickshell/logic/wallpaper.mjs";
@@ -169,4 +169,25 @@ test("recolor stops reproduce Moldavite for the default theme", () => {
   const light = recolorStops({ appearance: "light", accent: "#3E4A37" });
   assert.equal(light[4][1], "#F9FAF7");
   assert.match(stopsArgument(stops), /^0:#111311,0\.2:#191D18,0\.5:#[0-9A-F]{6},0\.75:#869677,1:#[0-9A-F]{6}$/);
+});
+
+test("a clean install draws a shipped wallpaper that suits the theme", () => {
+  const shipped = ["/usr/share/pentad/quickshell/assets/wallpapers/dusk.jpg",
+    "/usr/share/pentad/quickshell/assets/wallpapers/emerald.jpg",
+    "/usr/share/pentad/quickshell/assets/wallpapers/mist.jpg"];
+  assert.equal(builtinDefault(shipped, "dark"), shipped[1]);
+  assert.equal(builtinDefault(shipped, "light"), shipped[2]);
+  assert.equal(builtinDefault(shipped, undefined), shipped[1]);
+  assert.equal(builtinDefault([shipped[0]], "light"), shipped[0]);
+  assert.equal(builtinDefault([], "dark"), "");
+  assert.equal(builtinDefault(null, "dark"), "");
+});
+
+test("the picker shows the user's folder, or the shipped wallpapers while it is empty", () => {
+  const shipped = ["/usr/share/pentad/quickshell/assets/wallpapers/emerald.jpg"];
+  assert.deepEqual(availableImages([], shipped), shipped);
+  assert.deepEqual(availableImages(undefined, shipped), shipped);
+  assert.deepEqual(availableImages(["/home/u/Pictures/Wallpapers/a.png", "/home/u/notes.txt"], shipped),
+    ["/home/u/Pictures/Wallpapers/a.png"]);
+  assert.deepEqual(availableImages([], undefined), []);
 });

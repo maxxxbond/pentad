@@ -19,7 +19,7 @@ Item {
     property bool diagonal: false
     readonly property bool dark: Theme.config.appearance !== "light"
     readonly property color topColor: hue.a > 0 ? Qt.tint(base, Qt.alpha(hue, tint))
-        : dark ? Qt.tint(base, Qt.alpha(Theme.tokens.text, 0.025)) : base
+        : dark ? Qt.tint(base, Theme.tokens.layerWash) : base
     readonly property string contour: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), extent, 0, 0).path
     default property alias content: host.data
 

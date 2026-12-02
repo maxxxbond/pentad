@@ -66,7 +66,7 @@ PanelWindow {
         Behavior on opacity {
             NumberAnimation {
                 duration: Motion.short
-                easing.type: Easing.OutCubic
+                easing.type: Motion.easeStandard
             }
         }
         // Presses inside the frame never reach the closing area behind it.

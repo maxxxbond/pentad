@@ -12,7 +12,7 @@ Column {
     readonly property var layout: services.config.documents.layout
     property string pendingId: ''
     property string error: ''
-    spacing: 8
+    spacing: Metrics.space2
 
     function save(widgets) {
         if (pendingId) return;
@@ -49,10 +49,10 @@ Column {
             property bool editingSettings: false
             readonly property var entry: editor.services.plugins.catalog[modelData.moduleId] || null
             width: editor.width
-            spacing: 4
+            spacing: Metrics.space1
             PentadText { text: placement.modelData.moduleId + ' · ' + placement.modelData.instanceId }
             Row {
-                spacing: 8
+                spacing: Metrics.space2
                 PentadToggle {
                     accessibleName: placement.modelData.moduleId
                     checked: placement.modelData.enabled

@@ -155,9 +155,9 @@ Item {
         visible: root.artworkSource !== ""
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.rgba(0.06, 0.07, 0.09, 0.52) }
-            GradientStop { position: 0.45; color: Qt.rgba(0.06, 0.07, 0.09, 0.36) }
-            GradientStop { position: 1; color: Qt.rgba(0.06, 0.07, 0.09, 0.56) }
+            GradientStop { position: 0; color: Qt.alpha(Theme.tokens.glass, 0.52) }
+            GradientStop { position: 0.45; color: Qt.alpha(Theme.tokens.glass, 0.36) }
+            GradientStop { position: 1; color: Qt.alpha(Theme.tokens.glass, 0.56) }
         }
     }
     Shape {

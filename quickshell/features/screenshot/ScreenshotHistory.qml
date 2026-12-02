@@ -47,7 +47,7 @@ ContinuousSurface {
     height: panelHeight
     extent: Metrics.radiusCard
     fill: Theme.tokens.surface
-    edge: Qt.alpha(Theme.tokens.text, 0.08)
+    edge: Theme.tokens.layerWell
     clipContent: false
     onVisibleChanged: {
         if (!visible)
@@ -178,7 +178,7 @@ ContinuousSurface {
                         radius: Metrics.radiusMedium
                         color: Theme.tokens.surfaceRaised
                         border.width: 1
-                        border.color: cell.hovered ? Theme.tokens.accent : Qt.alpha(Theme.tokens.text, 0.08)
+                        border.color: cell.hovered ? Theme.tokens.accent : Theme.tokens.layerWell
                         clip: true
                         Image {
                             anchors.fill: parent

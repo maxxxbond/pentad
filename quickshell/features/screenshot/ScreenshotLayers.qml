@@ -120,7 +120,7 @@ ContinuousSurface {
     height: panelHeight
     extent: Metrics.radiusCard
     fill: Theme.tokens.surface
-    edge: Qt.alpha(Theme.tokens.text, 0.08)
+    edge: Theme.tokens.layerWell
     clipContent: false
     onVisibleChanged: {
         if (!visible && renamingId)

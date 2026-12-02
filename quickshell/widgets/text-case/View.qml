@@ -46,7 +46,7 @@ Item {
     }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         TextArea {
             id: source; objectName: 'text-case-tool-source'; width: parent.width; height: 96; wrapMode: TextEdit.Wrap
             placeholderText: 'Text to convert'; text: root.services.toolWorkspace.draftFor('pentad.text-case')
@@ -63,7 +63,7 @@ Item {
                 + count(root.stats.lines, 'line') + ' · ' + count(root.stats.bytes, 'byte')
         }
         Flow {
-            width: parent.width; spacing: 8
+            width: parent.width; spacing: Metrics.space2
             Repeater {
                 model: root.modes
                 PentadButton {
@@ -76,7 +76,7 @@ Item {
             }
         }
         Flow {
-            width: parent.width; spacing: 8
+            width: parent.width; spacing: Metrics.space2
             PentadButton { objectName: 'text-case-tool-copy'; text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
             PentadButton { objectName: 'text-case-tool-handoff'; text: 'Use in another tool'; requestedEnabled: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }
         }

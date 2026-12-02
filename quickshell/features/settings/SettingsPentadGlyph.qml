@@ -33,7 +33,7 @@ Item {
                 height: menu ? root.menuHeight : root.segmentHeight
                 anchors.verticalCenter: parent.verticalCenter
                 radius: Metrics.radiusMicro / 2
-                color: active ? Theme.tokens.accent : Qt.alpha(Theme.tokens.text, 0.12)
+                color: active ? Theme.tokens.accent : Theme.tokens.layerTrack
             }
         }
     }

@@ -26,16 +26,23 @@ QtObject {
     // The theme as it looks now: an automatic appearance resolved to light or dark.
     readonly property var look: Theme.config
     readonly property string directory: Rules.expandHome(document.directory, home)
-    readonly property string sharedPath: Rules.expandHome(document.path, home)
+    // The wallpapers that ship with Pentad: what a clean install draws and offers until the user picks their own.
+    readonly property string builtinDirectory: Rules.fileUrlToPath(String(Qt.resolvedUrl('../assets/wallpapers')))
+    property var builtinImages: []
+    readonly property string builtinPath: Rules.builtinDefault(builtinImages, theme ? theme.appearance : 'dark')
+    readonly property string sharedPath: Rules.expandHome(document.path, home) || builtinPath
     // Absolute paths of the images in the folder, in name order.
-    property var images: []
+    property var folderImages: []
+    // What the picker and the rotation offer: the folder's images, or the shipped ones while it has none.
+    readonly property var images: Rules.availableImages(folderImages, builtinImages)
+    readonly property bool showingBuiltin: folderImages.length === 0 && builtinImages.length > 0
     property string error: ''
     // Screens a picture can target: connector name and the monitor's model for a label.
     readonly property var outputs: Quickshell.screens.map(function(screen) {
         return { value: screen.name, label: screen.model ? String(screen.model).trim() : screen.name };
     })
 
-    function pathFor(output) { return Rules.expandHome(Rules.wallpaperFor(document, output), home); }
+    function pathFor(output) { return Rules.expandHome(Rules.wallpaperFor(document, output), home) || builtinPath; }
 
     // What a screen actually draws: the recolored copy while one is ready, else the original.
     function displayPathFor(output) {
@@ -86,7 +93,22 @@ QtObject {
     function collect() {
         const list = [];
         for (let i = 0; i < folder.count; i++) list.push(String(folder.get(i, 'filePath')));
-        images = list;
+        folderImages = list;
+    }
+    property FolderListModel builtinFolder: FolderListModel {
+        folder: root.builtinDirectory ? 'file://' + root.builtinDirectory : ''
+        nameFilters: root.folder.nameFilters
+        showDirs: false
+        showDotAndDotDot: false
+        showOnlyReadable: true
+        sortField: FolderListModel.Name
+        onCountChanged: Qt.callLater(root.collectBuiltin)
+        onStatusChanged: Qt.callLater(root.collectBuiltin)
+    }
+    function collectBuiltin() {
+        const list = [];
+        for (let i = 0; i < builtinFolder.count; i++) list.push(String(builtinFolder.get(i, 'filePath')));
+        builtinImages = list;
     }
 
     // Automatic rotation: while the user picked an interval and the folder holds more than one
@@ -153,7 +175,7 @@ QtObject {
     readonly property bool tinting: tintProcess.running
     readonly property var wantedTints: {
         if (document.tint !== 'theme') return [];
-        const paths = [document.path].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
+        const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
             .filter(function(path) { return path; })
             .map(function(path) { return Rules.expandHome(path, root.home); });
         return paths.filter(function(path, index) { return paths.indexOf(path) === index; });

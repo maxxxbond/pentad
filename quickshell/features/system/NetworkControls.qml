@@ -242,13 +242,13 @@ Item {
             objectName: "network-selector-content"
             anchors.fill: parent
             anchors.margins: root.selectorMode ? 0 : 12
-            spacing: 8
+            spacing: Metrics.space2
 
             Row {
                 // In the details view the toggle and the scan button live in its header.
                 visible: !root.selectorMode
                 width: content.width
-                spacing: 8
+                spacing: Metrics.space2
                 PentadText { visible: !root.selectorMode; text: root.services.text("Network"); role: "section"; width: Math.max(0, parent.width - wifiToggle.width - scanButton.width - 20) }
                 PentadToggle {
                     id: wifiToggle
@@ -360,7 +360,7 @@ Item {
                             x: 8
                             y: 8
                             width: parent.width - 16
-                            spacing: 8
+                            spacing: Metrics.space2
                             PentadTextField {
                                 id: passwordField
                                 width: Math.max(0, promptRow.width - connectButton.width - cancelButton.width - 16)

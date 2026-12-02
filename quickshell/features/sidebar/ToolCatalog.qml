@@ -166,7 +166,7 @@ Item {
                 Glyph { x: 12; anchors.verticalCenter: parent.verticalCenter; symbol: 'media/search' }
                 SidebarButton {
                     visible: !!search.text
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
                     width: 32; text: ''; accessibleName: root.t('Clear search')
                     background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusSmall }
                     Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
@@ -226,7 +226,7 @@ Item {
                         font.weight: Font.Medium
                     }
                     PentadText {
-                        anchors { right: well.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        anchors { right: well.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                         text: String(root.sidebar.toolEntries.length)
                         role: 'caption'; color: Theme.tokens.textMuted; font.features: ({ tnum: 1 })
                     }
@@ -235,7 +235,7 @@ Item {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         width: 28; height: 28
                         radius: Metrics.radiusPill
-                        color: Qt.alpha(Theme.tokens.text, allTools.hovered || allTools.visualFocus ? 0.12 : 0.06)
+                        color: allTools.hovered || allTools.visualFocus ? Theme.tokens.layerPressed : Theme.tokens.layerHover
                         PentadChevron {
                             anchors.centerIn: parent
                             direction: 'up'
@@ -252,7 +252,7 @@ Item {
         Item {
             id: openTools
             objectName: 'sidebar-open-tools'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: 12; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: parent.bottom }
             opacity: root.open ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
@@ -307,24 +307,24 @@ Item {
         ListView {
             id: results
             objectName: 'sidebar-tool-results'
-            anchors { top: countRow.bottom; topMargin: 4; left: parent.left; right: parent.right; bottom: catalogFooter.top; bottomMargin: 12 }
+            anchors { top: countRow.bottom; topMargin: Metrics.space1; left: parent.left; right: parent.right; bottom: catalogFooter.top; bottomMargin: Metrics.space3 }
             clip: true
             model: root.rows
-            spacing: 4
+            spacing: Metrics.space1
             section.property: root.resting ? 'section' : ''
             section.delegate: Item {
                 required property string section
                 width: results.width
                 height: 32
                 PentadText {
-                    x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 4
+                    x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space1
                     text: root.t(parent.section, { context: 'tool category' })
                     role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
                 }
             }
             header: Column {
                 width: results.width
-                spacing: 8
+                spacing: Metrics.space2
                 bottomPadding: root.pendingTiles.length || root.pinned.length || root.history.length ? 8 : 0
                 Grid {
                     objectName: 'sidebar-pending-actions'
@@ -361,13 +361,13 @@ Item {
                 Column {
                     visible: root.history.length > 0
                     width: parent.width
-                    spacing: 4
+                    spacing: Metrics.space1
                     PentadText { x: 14; text: root.t('Recent results'); role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted }
                     ListView {
                         objectName: 'sidebar-recent-results'
                         width: parent.width; height: 56
                         orientation: ListView.Horizontal
-                        spacing: 8
+                        spacing: Metrics.space2
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: root.history
@@ -415,7 +415,7 @@ Item {
                     implicitHeight: 36
                     radius: Metrics.radiusPill
                     color: resultsBar.pressed ? Theme.tokens.accent
-                        : resultsBar.hovered ? Qt.alpha(Theme.tokens.text, 0.45) : Qt.alpha(Theme.tokens.text, 0.24)
+                        : resultsBar.hovered ? Theme.tokens.textFaint : Theme.tokens.layerHandle
                     opacity: resultsBar.active ? 1 : 0
                     Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                     Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
@@ -434,16 +434,16 @@ Item {
                 ContinuousSurface {
                     anchors.fill: parent
                     objectName: 'sidebar-row-surface'
-                    fill: launch.down ? Qt.alpha(Theme.tokens.text, 0.12)
+                    fill: launch.down ? Theme.tokens.layerPressed
                         : launch.visualFocus || root.keyboardSelection && row.ListView.isCurrentItem ? Theme.tokens.surfaceOverlay
-                        : launch.hovered || favoriteAction.hovered ? Qt.alpha(Theme.tokens.text, 0.05) : 'transparent'
+                        : launch.hovered || favoriteAction.hovered ? Theme.tokens.layerHover : 'transparent'
                     Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                     extent: Metrics.radiusMedium
                 }
                 Button {
                     id: launch
                     objectName: 'sidebar-launch-' + row.manifest.id
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: favoriteAction.left; rightMargin: 4 }
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: favoriteAction.left; rightMargin: Metrics.space1 }
                     hoverEnabled: true
                     Accessible.name: root.t(row.manifest.name)
                     Accessible.description: root.description(row.manifest) + '. ' + root.t(row.manifest.tool.execution, { context: 'tool execution' })
@@ -453,19 +453,19 @@ Item {
                     }
                     background: Item {}
                     contentItem: Item {
-                        Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.symbol(row.manifest.id); color: launch.hovered || launch.visualFocus ? Qt.alpha(Theme.tokens.text, 0.8) : Theme.tokens.textMuted }
+                        Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.symbol(row.manifest.id); color: launch.hovered || launch.visualFocus ? Theme.tokens.textStrong : Theme.tokens.textMuted }
                         Item {
                             x: 48; width: parent.width - 56; height: parent.height
                             PentadText {
                                 id: toolName
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.min(implicitWidth, parent.width - (executionBadge.visible ? executionBadge.implicitWidth + 8 : 0))
-                                text: root.t(row.manifest.name); color: launch.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8); font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                text: root.t(row.manifest.name); color: launch.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
                             }
                             PentadText {
                                 id: executionBadge
                                 visible: row.manifest.tool.execution !== 'local'
-                                anchors { left: toolName.right; leftMargin: 8; baseline: toolName.baseline }
+                                anchors { left: toolName.right; leftMargin: Metrics.space2; baseline: toolName.baseline }
                                 text: row.manifest.tool.execution === 'ai' ? root.t('AI') : root.t('Web')
                                 role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap
                             }
@@ -479,7 +479,7 @@ Item {
                 SidebarButton {
                     id: favoriteAction
                     objectName: 'sidebar-favorite-' + row.manifest.id
-                    anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
                     width: 32; text: ''; accessibleName: row.favorite ? root.t('Remove favorite {name}', { name: root.t(row.manifest.name) }) : root.t('Favorite {name}', { name: root.t(row.manifest.name) })
                     background: ContinuousSurface { fill: favoriteAction.visualFocus || favoriteAction.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusSmall }
                     // Only pinned tools show their star at rest; others reveal it on hover or keyboard focus.
@@ -488,7 +488,7 @@ Item {
                         opacity: row.favorite || row.engaged ? 1 : 0
                         Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
                         color: row.favorite ? Theme.tokens.accent
-                            : favoriteAction.hovered || favoriteAction.visualFocus ? Qt.alpha(Theme.tokens.text, 0.8) : Qt.alpha(Theme.tokens.textMuted, 0.7)
+                            : favoriteAction.hovered || favoriteAction.visualFocus ? Theme.tokens.textStrong : Theme.tokens.textFaint
                     }
                     onClicked: root.state.toggleFavorite(row.manifest.id)
                 }
@@ -496,7 +496,7 @@ Item {
             Column {
                 visible: results.count === 0
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 28 }
-                spacing: 12
+                spacing: Metrics.space3
                 PentadText { width: parent.width; text: root.state.pendingInput ? root.t('No compatible tools found') : root.t('No tools found'); role: 'section'; horizontalAlignment: Text.AlignHCenter; Accessible.role: Accessible.StaticText }
                 SidebarButton { objectName: 'sidebar-reset-filters'; anchors.horizontalCenter: parent.horizontalCenter; text: root.t('Reset filters'); onClicked: root.resetFilters() }
             }
@@ -504,7 +504,7 @@ Item {
         Column {
             id: catalogFooter
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            spacing: 8
+            spacing: Metrics.space2
             PentadText { visible: !!root.sidebar.ingressError; width: parent.width; text: root.sidebar.ingressError; role: 'caption'; color: Theme.tokens.error }
             SidebarButton { visible: !!root.sidebar.fileReadRequestId; text: root.t('Cancel file read'); onClicked: root.sidebar.services.fileInput.cancel(root.sidebar.fileReadRequestId) }
             Button {
@@ -527,30 +527,30 @@ Item {
                 background: ContinuousSurface {
                     extent: Metrics.radiusMedium
                     objectName: 'sidebar-import-surface'
-                    fill: fileImport.down ? Qt.alpha(Theme.tokens.text, 0.12)
+                    fill: fileImport.down ? Theme.tokens.layerPressed
                         : root.sidebar.dragHover.mime || fileImport.visualFocus ? Theme.tokens.surfaceOverlay
-                        : fileImport.hovered ? Qt.alpha(Theme.tokens.text, 0.05) : Theme.tokens.surfaceRaised
+                        : fileImport.hovered ? Theme.tokens.layerHover : Theme.tokens.surfaceRaised
                     Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                 }
                 contentItem: Item {
                     Glyph {
                         x: 18; anchors.verticalCenter: parent.verticalCenter
                         symbol: root.sidebar.dragHover.mime ? 'tools/input' : 'tools/folder-open'
-                        color: fileImport.hovered || fileImport.visualFocus ? Qt.alpha(Theme.tokens.text, 0.8) : Theme.tokens.textMuted
+                        color: fileImport.hovered || fileImport.visualFocus ? Theme.tokens.textStrong : Theme.tokens.textMuted
                     }
                     Column {
                         x: 52; width: parent.width - 88
-                        anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        anchors.verticalCenter: parent.verticalCenter; spacing: Metrics.space1
                         PentadText {
                             objectName: 'sidebar-import-label'
                             width: parent.width
                             text: root.sidebar.dragHover.mime ? root.t('Release to find a tool') : root.t('Choose files')
-                            font.weight: Font.Medium; color: fileImport.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8); wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            font.weight: Font.Medium; color: fileImport.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
                         }
                     }
                     BusyIndicator {
                         id: importBusy
-                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
                         width: 20; height: 20
                         running: !!root.sidebar.fileReadRequestId || !!(root.sidebar.services.filePicker && root.sidebar.services.filePicker.busy)
                         visible: running

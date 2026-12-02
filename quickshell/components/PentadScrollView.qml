@@ -27,8 +27,8 @@ ScrollView {
                 radius: Metrics.radiusPill
                 color: verticalBar.pressed ? Theme.tokens.accent
                     : verticalBar.hovered || verticalBar.activeFocus
-                        ? Qt.alpha(Theme.tokens.text, 0.45)
-                        : Qt.alpha(Theme.tokens.text, 0.24)
+                        ? Theme.tokens.textFaint
+                        : Theme.tokens.layerHandle
                 Behavior on color {
                     enabled: !Theme.tokens.reducedMotion
                     ColorAnimation { duration: Motion.short }
@@ -59,8 +59,8 @@ ScrollView {
                 radius: Metrics.radiusPill
                 color: horizontalBar.pressed ? Theme.tokens.accent
                     : horizontalBar.hovered || horizontalBar.activeFocus
-                        ? Qt.alpha(Theme.tokens.text, 0.45)
-                        : Qt.alpha(Theme.tokens.text, 0.24)
+                        ? Theme.tokens.textFaint
+                        : Theme.tokens.layerHandle
                 Behavior on color {
                     enabled: !Theme.tokens.reducedMotion
                     ColorAnimation { duration: Motion.short }

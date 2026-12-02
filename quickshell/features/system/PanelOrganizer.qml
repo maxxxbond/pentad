@@ -15,7 +15,7 @@ Item {
 
     Behavior on height {
         enabled: !Theme.tokens.reducedMotion
-        NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
     }
     function errorText() {
         if (organizer.error === "organizer-conflict") return services.text("Organizer changed elsewhere. Retry writes your local version.");
@@ -33,11 +33,11 @@ Item {
     }
     Column {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: Metrics.space3
+        anchors.rightMargin: Metrics.space3
         anchors.topMargin: root.collapsed ? 2 : 12
         anchors.bottomMargin: root.collapsed ? 2 : 12
-        spacing: 4
+        spacing: Metrics.space1
         Row {
             width: parent.width
             height: 36

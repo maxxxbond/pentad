@@ -149,7 +149,7 @@ Slider {
         readonly property real centerX: root.leftPadding + 8 + (root.availableWidth - 16) * root.chipRatio
         visible: opacity > 0
         opacity: root.enabled && (root.hovered || root.pressed) ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
         x: Math.max(0, Math.min(root.width - width, centerX - width / 2))
         y: -height - 2
         z: 10

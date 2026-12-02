@@ -119,7 +119,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     height: Metrics.space1
                     radius: height / 2
-                    color: Qt.alpha(Theme.tokens.text, 0.08)
+                    color: Theme.tokens.layerWell
                     Rectangle {
                         width: Math.max(height, parent.width * appRow.modelData.share)
                         height: parent.height

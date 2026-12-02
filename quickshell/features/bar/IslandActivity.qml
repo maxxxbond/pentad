@@ -15,7 +15,7 @@ Item {
         : presentation.tone === 'error' ? Theme.tokens.error
         : presentation.tone === 'warning' ? Theme.tokens.warning
         : presentation.tone === 'success' ? Theme.tokens.success
-        : Qt.alpha(Theme.tokens.text, 0.8)
+        : Theme.tokens.textStrong
 
     Row {
         id: row
@@ -37,7 +37,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, root.width - 2 * Metrics.space3 - Metrics.panelIcon - row.spacing - (detail.visible ? detail.width + row.spacing : 0))
             text: !root.presentation ? '' : root.actionShown ? root.presentation.hoverTitle : root.presentation.title
-            color: Qt.alpha(Theme.tokens.text, 0.92)
+            color: Theme.tokens.text
             role: 'caption'
             wrapMode: Text.NoWrap
             renderType: Text.NativeRendering

@@ -42,7 +42,7 @@ Item {
             renderType: Text.NativeRendering
             anchors.fill: parent
             text: root.text
-            color: Qt.alpha(Theme.tokens.text, 0.4)
+            color: Theme.tokens.textFaint
             font.family: Theme.tokens.fontFamily
             font.pixelSize: root.pixelSize
             font.weight: Font.Bold

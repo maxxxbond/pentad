@@ -108,7 +108,7 @@ Item {
                     height: Metrics.trayIcon
                     source: trayEntry.nativeItem ? trayEntry.nativeItem.icon : ""
                     pixelSize: Metrics.trayIcon
-                    color: trayEntry.symbolicSource ? Qt.alpha(Theme.tokens.text, 0.8) : Theme.tokens.text
+                    color: trayEntry.symbolicSource ? Theme.tokens.textStrong : Theme.tokens.text
                     symbolic: trayEntry.symbolicSource || !trayEntry.showingColor
                     preserveLuminance: !trayEntry.symbolicSource
                     accessibleName: trayEntry.nativeItem ? trayEntry.nativeItem.title : ""

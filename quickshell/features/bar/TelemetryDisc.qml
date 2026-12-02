@@ -15,7 +15,7 @@ Item {
     property real displayedRatio: Math.max(0, Math.min(1, ratio))
     Behavior on displayedRatio {
         enabled: !Motion.reducedMotion
-        NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
     }
 
     Shape {
@@ -75,7 +75,7 @@ Item {
             visible: root.glyphFontAvailable
             text: root.glyph
             font.family: "Material Symbols Rounded"
-            font.pixelSize: 16
+            font.pixelSize: Metrics.textSection
             font.weight: Font.DemiBold
             font.variableAxes: ({ FILL: 1, wght: 600, opsz: 16, GRAD: 0 })
             renderType: Text.NativeRendering

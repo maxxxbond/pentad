@@ -133,7 +133,7 @@ Item {
             y: 0
             width: root.togglesWidth
             height: 28
-            radius: 14
+            radius: Metrics.radiusCard
             visible: root.toggleCount > 0
             color: Theme.tokens.surfaceRaised
         }
@@ -143,7 +143,7 @@ Item {
             y: 0
             width: root.actionsWidth
             height: 28
-            radius: 14
+            radius: Metrics.radiusCard
             visible: root.actionCount > 0
             color: Theme.tokens.surfaceRaised
         }
@@ -160,9 +160,9 @@ Item {
             property bool seen: false
             Behavior on x {
                 enabled: hoverIndicator.seen && !Theme.tokens.reducedMotion
-                NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
             }
-            Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 180; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 180; easing.type: Motion.easeStandard } }
             onOpacityChanged: seen = opacity > 0
         }
         Repeater {
@@ -186,7 +186,7 @@ Item {
                 Accessible.description: pending ? "In progress" : ""
                 Rectangle {
                     anchors.fill: parent
-                    radius: 16
+                    radius: Metrics.radiusLarge
                     color: root.contextControl === control && (contextMenu.opened || searchMenu.opened) ? Theme.tokens.surface
                         : control.active
                         ? (modelData.action === 'record' ? Qt.alpha(Theme.tokens.error, 0.1) : Theme.tokens.surfaceOverlay)
@@ -199,8 +199,8 @@ Item {
                     pixelSize: Metrics.panelIcon
                     color: modelData.action === 'record' && control.active
                         ? Theme.tokens.error
-                        : Qt.alpha(Theme.tokens.text, modelData.kind === "toggle" && !control.active
-                            ? (pointer.containsMouse ? 0.65 : 0.45) : 0.8)
+                        : modelData.kind === "toggle" && !control.active
+                            ? (pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint) : Theme.tokens.textStrong
                     accessibleName: modelData.label
                 }
                 PentadText {
@@ -256,7 +256,7 @@ Item {
             Column {
                 id: contextContent
                 width: parent.width
-                spacing: 4
+                spacing: Metrics.space1
                 Column {
                     width: parent.width
                     PentadText {
@@ -364,7 +364,7 @@ Item {
             Column {
                 id: searchContent
                 width: parent.width
-                spacing: 4
+                spacing: Metrics.space1
                 PentadText {
                     id: searchTitle
                     width: parent.width

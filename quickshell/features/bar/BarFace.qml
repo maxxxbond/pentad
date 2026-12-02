@@ -55,7 +55,7 @@ Item {
     readonly property alias workspaceSwitcher: workspaces
     readonly property var workspaceState: services.hyprland.state
     readonly property var desktopState: services.desktop.state
-    readonly property color ink: Qt.alpha(Theme.tokens.text, 0.8)
+    readonly property color ink: Theme.tokens.textStrong
     readonly property string identityFont: Qt.fontFamilies().indexOf('Google Sans Flex') >= 0 ? 'Google Sans Flex' : Theme.tokens.fontFamily
     readonly property alias tooltip: sharedTooltip
     PentadToolTip {
@@ -126,7 +126,7 @@ Item {
         x: root.horizontalInset
         height: parent.height
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        spacing: Metrics.space2
         BarSlot { id: navigation; services: root.services; slot: 'navigation'; outputId: root.outputId; height: parent.height }
         WorkspaceSwitcher {
             id: workspaces
@@ -153,7 +153,7 @@ Item {
             width: visible ? Math.max(0, Math.min(320, center.x - left.x - x - 8)) : 0
             anchors.verticalCenter: parent.verticalCenter
             spacing: -2
-            Text { width: parent.width; height: 12; text: parent.value ? parent.value.activeClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: 12; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            Text { width: parent.width; height: 12; text: parent.value ? parent.value.activeClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             Text { width: parent.width; height: 15; text: parent.value ? parent.value.activeTitle : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: 15; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
         }
     }
@@ -174,7 +174,7 @@ Item {
             height: parent.height
             enabled: root.telemetryShown
             opacity: enabled ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
         }
         BarSlot {
             id: activity
@@ -190,7 +190,7 @@ Item {
             height: parent.height
             enabled: root.toolsShown
             opacity: enabled ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
             onActivated: function(action) { root.actionRequested(action) }
         }
     }

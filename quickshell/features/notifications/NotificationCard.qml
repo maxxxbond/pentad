@@ -152,7 +152,7 @@ FocusScope {
         iconSize: Metrics.panelIcon
         background: Rectangle {
             radius: Math.min(width, height) / 2
-            color: headerButton.down || headerButton.hovered ? Qt.alpha(Theme.tokens.text, 0.12) : "transparent"
+            color: headerButton.down || headerButton.hovered ? Theme.tokens.layerHover : "transparent"
             border.width: headerButton.visualFocus ? 1 : 0
             border.color: Theme.tokens.accent
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.state } }
@@ -200,8 +200,8 @@ FocusScope {
         // The primary action is a tonal capsule, the rest are quiet text until hovered; accent never fills.
         background: Rectangle {
             radius: Math.min(width, height) / 2
-            color: Qt.alpha(Theme.tokens.text, pill.primary && !pill.quiet ? (pill.down ? 0.2 : pill.hovered ? 0.16 : 0.11)
-                : (pill.down ? 0.12 : pill.hovered ? 0.07 : 0))
+            color: Qt.alpha(Theme.tokens.text, (pill.primary && !pill.quiet ? Metrics.stateSelected : 0)
+                + (pill.down ? Metrics.statePressed : pill.hovered ? Metrics.stateHover : 0))
             border.width: pill.visualFocus ? 1 : 0
             border.color: Theme.tokens.accent
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.state } }
@@ -228,7 +228,7 @@ FocusScope {
             : "transparent"
         Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.state } }
         onXChanged: if (card.leaving && card.x >= card.width + 24) root.dismiss()
-        Behavior on x { enabled: !swipe.active && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: !swipe.active && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard } }
 
         HoverHandler {
             id: hover
@@ -295,7 +295,7 @@ FocusScope {
                         anchors.fill: parent
                         radius: root.variant === "toast" ? Metrics.radiusMedium : Math.min(width, height) / 2
                         visible: root.appIconSource === ""
-                        color: root.critical ? Qt.alpha(Theme.tokens.error, 0.14) : Qt.alpha(Theme.tokens.text, 0.08)
+                        color: root.critical ? Qt.alpha(Theme.tokens.error, 0.14) : Theme.tokens.layerWell
                     }
                     PentadIcon {
                         anchors.centerIn: parent
@@ -323,7 +323,7 @@ FocusScope {
                             anchors.fill: parent
                             radius: Metrics.radiusTag
                             visible: root.appIconSource === ""
-                            color: root.critical ? Qt.alpha(Theme.tokens.error, 0.2) : Qt.alpha(Theme.tokens.text, 0.1)
+                            color: root.critical ? Qt.alpha(Theme.tokens.error, 0.2) : Theme.tokens.layerWell
                         }
                         PentadIcon {
                             anchors.centerIn: parent
@@ -414,7 +414,7 @@ FocusScope {
                     height: 18
                     radius: Math.min(width, height) / 2
                     visible: root.record.repeat > 1
-                    color: Qt.alpha(Theme.tokens.text, 0.08)
+                    color: Theme.tokens.layerWell
                     Accessible.role: Accessible.StaticText
                     Accessible.name: root.services.text("Repeats: ") + root.record.repeat
                     PentadText {
@@ -505,7 +505,7 @@ FocusScope {
                         text: root.message.detail
                         textFormat: Text.PlainText
                         role: root.variant === "toast" ? "caption" : "body"
-                        color: root.source ? Qt.alpha(Theme.tokens.text, 0.72) : Theme.tokens.textMuted
+                        color: root.source ? Theme.tokens.textMuted : Theme.tokens.textMuted
                         lineHeight: 1.2
                         wrapMode: Text.Wrap
                         maximumLineCount: root.expanded ? 12 : 2
@@ -518,7 +518,7 @@ FocusScope {
                         height: root.thumbSize
                         visible: root.hasImage
                         extent: Metrics.radiusSmall
-                        fill: Qt.alpha(Theme.tokens.text, 0.06)
+                        fill: Theme.tokens.layerWell
                         Image {
                             id: thumbImage
                             anchors.fill: parent
@@ -576,7 +576,7 @@ FocusScope {
                     id: replyField
                     anchors.left: parent.left
                     anchors.right: sendButton.left
-                    anchors.rightMargin: 8
+                    anchors.rightMargin: Metrics.space2
                     height: parent.height
                     placeholderText: root.record.reply && root.record.reply.placeholder
                         ? root.record.reply.placeholder : root.services.text("Reply…")
@@ -597,7 +597,7 @@ FocusScope {
                     accessibleName: root.services.text("Send")
                     background: Rectangle {
                         radius: Math.min(width, height) / 2
-                            color: Qt.alpha(Theme.tokens.text, sendButton.enabled ? (sendButton.hovered ? 0.16 : 0.11) : 0.06)
+                            color: Qt.alpha(Theme.tokens.text, sendButton.enabled ? Metrics.stateSelected + (sendButton.hovered ? Metrics.stateHover : 0) : Metrics.stateHover)
                         border.width: sendButton.visualFocus ? 1 : 0
                         border.color: Theme.tokens.accent
                     }
@@ -617,7 +617,7 @@ FocusScope {
             Rectangle {
                 width: parent.width
                 height: 1
-                color: Qt.alpha(Theme.tokens.text, 0.08)
+                color: Theme.tokens.layerWell
             }
             Row {
                 id: splitRow
@@ -636,11 +636,11 @@ FocusScope {
                             width: 1
                             height: parent.height
                             visible: splitCell.index > 0
-                            color: Qt.alpha(Theme.tokens.text, 0.08)
+                            color: Theme.tokens.layerWell
                         }
                         ActionPill {
                             anchors.fill: parent
-                            anchors.margins: 4
+                            anchors.margins: Metrics.space1
                             text: splitCell.modelData.label
                             primary: splitCell.modelData.primary
                             quiet: true

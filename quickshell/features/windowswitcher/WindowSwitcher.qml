@@ -50,11 +50,11 @@ Item {
             + Math.max(0, root.candidates.length - 1) * 8 + 16)
         height: root.implicitHeight
         anchors.centerIn: parent
-        radius: 16
+        radius: Metrics.radiusLarge
         color: Theme.tokens.surface
         MouseArea { anchors.fill: parent; onClicked: {} }
         Item {
-            anchors.fill: parent; anchors.margins: 8
+            anchors.fill: parent; anchors.margins: Metrics.space2
             Row {
                 id: heading
                 width: parent.width; height: 24
@@ -66,7 +66,7 @@ Item {
                         ? String(root.session?.anchorApp || root.candidates[0]?.appClass || root.candidates[0]?.appId || root.tr('Application'))
                         : root.tr('Windows')
                     color: Theme.tokens.text
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: 16
+                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textSection
                     elide: Text.ElideRight
                 }
                 Text {
@@ -76,7 +76,7 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                     text: root.candidates.length ? (root.selectedIndex + 1) + ' / ' + root.candidates.length : '0 / 0'
                     color: Theme.tokens.textMuted
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: 12
+                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
                 }
             }
             Flickable {
@@ -88,7 +88,7 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Row {
-                    spacing: 8
+                    spacing: Metrics.space2
                     Repeater {
                         model: root.candidates
                         delegate: Rectangle {
@@ -97,7 +97,7 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool selected: index === root.selectedIndex
-                            width: root.cardWidth; height: 164; radius: 8
+                            width: root.cardWidth; height: 164; radius: Metrics.radiusMedium
                             color: selected ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                             Accessible.name: String(modelData.title || modelData.appClass || '')
                             Accessible.role: Accessible.Button
@@ -122,11 +122,11 @@ Item {
                                 x: 8; y: 129; width: parent.width - 16
                                 text: String(card.modelData.title || card.modelData.appClass || '')
                                 color: Theme.tokens.text
-                                font.family: Theme.tokens.fontFamily; font.pixelSize: 14
+                                font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
                                 elide: Text.ElideRight
                             }
                             Row {
-                                x: 8; y: 143; width: parent.width - 16; height: 12; spacing: 4
+                                x: 8; y: 143; width: parent.width - 16; height: 12; spacing: Metrics.space1
                                 Rectangle {
                                     visible: card.modelData.address === root.navigation.snapshot?.activeAddress
                                     width: visible ? 4 : 0; height: 4; radius: 2
@@ -141,7 +141,7 @@ Item {
                                         + (root.multipleOutputs && card.modelData.monitorId
                                             ? ' · ' + card.modelData.monitorId : '')
                                     color: Theme.tokens.textMuted
-                                    font.family: Theme.tokens.fontFamily; font.pixelSize: 12
+                                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
                                     elide: Text.ElideRight
                                 }
                             }
