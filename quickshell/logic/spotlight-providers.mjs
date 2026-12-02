@@ -241,21 +241,31 @@ export function formatFileSize(bytes, units = ['B', 'KB', 'MB', 'GB', 'TB']) {
 }
 
 // Files rank below applications (whose matches score above 15) and above web search.
-export function searchFileEntries(query, entries) {
-  const terms = typeof query === 'string' ? query.toLowerCase().trim().slice(0, MAX_QUERY).split(/\s+/).filter(Boolean) : [];
+// `rankedFor` is the query the entries were found for, when the finder ranks them itself (the
+// live index sends a `score` with each file: it also matches words in the folders above a file
+// and letters in order, which a look at the name alone would throw away). For that query the
+// entries are kept as they came, best first. For any other text (the user typed on and the next
+// answer is on its way) the names are filtered here.
+export function searchFileEntries(query, entries, rankedFor = '') {
+  const clean = typeof query === 'string' ? query.toLowerCase().trim().slice(0, MAX_QUERY) : '';
+  const terms = clean.split(/\s+/).filter(Boolean);
   if (!terms.length || !Array.isArray(entries)) return [];
+  const list = entries.slice(0, MAX_FILES);
+  const ranked = typeof rankedFor === 'string' && rankedFor.toLowerCase().trim() === clean
+    && list.length > 0 && list.every(entry => entry && Number.isFinite(entry.score));
   const results = [];
-  for (const entry of entries.slice(0, MAX_FILES)) {
+  for (const entry of list) {
     if (!entry || typeof entry.path !== 'string' || typeof entry.name !== 'string' || !entry.path.startsWith('/')) continue;
     const name = entry.name.toLowerCase();
-    if (!terms.every(term => name.includes(term))) continue;
+    if (!ranked && !terms.every(term => name.includes(term))) continue;
     const start = name.startsWith(terms[0]) ? 3 : name.includes(` ${terms[0]}`) || name.includes(`_${terms[0]}`)
       || name.includes(`-${terms[0]}`) ? 2 : 0;
     const depth = Math.min(9, (entry.folder || '').split('/').length);
     const kind = fileKind(entry.name, entry.directory === true);
     results.push({
       id: `file-${entry.path}`, category: 'file', title: entry.name.slice(0, 512), subtitle: (entry.folder || '').slice(0, 1024),
-      icon: fileKindIcons[kind], score: 10 + start - depth * 0.1 - results.length * 0.001,
+      icon: fileKindIcons[kind],
+      score: ranked ? 13 - results.length * 0.05 : 10 + start - depth * 0.1 - results.length * 0.001,
       actions: [action('open-file', 'Open', 'Enter', { path: entry.path }), action('copy-path', 'Copy path', 'Ctrl+C', { text: entry.path })],
       preview: { type: 'file', kind, path: entry.path, content: entry.path,
         size: entry.directory === true ? -1 : Number(entry.size), modified: Number(entry.modified) },
@@ -264,13 +274,14 @@ export function searchFileEntries(query, entries) {
   return results;
 }
 
-export function createFilesProvider(initialEntries = []) {
+export function createFilesProvider(initialEntries = [], rankedFor = '') {
   let entries = Array.isArray(initialEntries) ? initialEntries.slice(0, MAX_FILES) : [];
+  let answered = rankedFor;
   return {
     id: 'files', category: 'file',
     matches(query) { return query.trim().length >= 2; },
-    setEntries(value) { entries = Array.isArray(value) ? value.slice(0, MAX_FILES) : []; },
-    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchFileEntries(query, entries)); },
+    setEntries(value, query = '') { entries = Array.isArray(value) ? value.slice(0, MAX_FILES) : []; answered = query; },
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchFileEntries(query, entries, answered)); },
   };
 }
 
@@ -540,11 +551,11 @@ export function createEmojiProvider(recordsByLocale, options = {}) {
     search(query, signal) { return Promise.resolve(searchEmojiRecords(query, recordsByLocale, options, signal)); } };
 }
 
-export function createDefaultProviders({ apps = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], webTemplate, options = {} } = {}) {
+export function createDefaultProviders({ apps = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, options = {} } = {}) {
   const settings = Object.assign({}, spotlightOptionDefaults, options);
   const engine = webSearchEngines.find(item => item.id === settings.webEngine) || webSearchEngines[0];
   const providers = [createAppsProvider(apps), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
-    createFilesProvider(files)];
+    createFilesProvider(files, filesQuery)];
   if (settings.calculator !== false) providers.unshift(createMathProvider());
   if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name));
   return providers;

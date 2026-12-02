@@ -30,6 +30,8 @@ QtObject {
     property var history: Dispatch.emptyHistory()
     property var clipboard: []
     property var files: []
+    // The text `files` answers; the live index ranks its files for exactly this text.
+    property string filesQuery: ''
     // Open windows, read from Hyprland when Spotlight opens.
     property var windows: []
     // Result sources: the built-in ones and those widget manifests declare under "spotlight".
@@ -298,7 +300,7 @@ QtObject {
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
         query = ''; results = []; selectedIndex = 0; page = 'results';
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
-        files = []; windows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
+        files = []; filesQuery = ''; windows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
         selectionText = null; textCache.clear();
     }
     function clipTextId(result) {
@@ -326,7 +328,7 @@ QtObject {
         if (!session.current(token)) return;
         dispatcher.cancel();
         const providers = Search.createDefaultProviders({
-            apps: catalog, clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files,
+            apps: catalog, clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
             options: services.config.documents.spotlight || {}
         });
         providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
@@ -389,6 +391,7 @@ QtObject {
             }
             if (!session.current(token) || !reply.ok) return;
             files = reply.files;
+            filesQuery = text;
             accept(token);
         };
         if (fileIndexAvailable && !services.preview && !services.safeMode)

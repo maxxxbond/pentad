@@ -255,6 +255,20 @@ test('file results match every word of the name and rank between applications an
   assert.equal(results[2].preview.size, -1, 'folders carry no size');
   assert.deepEqual(searchFileEntries('sea notes', entries).map(item => item.title), [], 'every word must be in the name');
   assert.deepEqual(searchFileEntries('sea sunset', entries).map(item => item.title), ['Sea Sunset.png']);
+  // The live index ranks its files itself and sends a score with each: for the text they answer
+  // they are kept as they came, including ones found by a folder name or by letters in order.
+  const scored = [
+    { path: '/home/u/pentad/README.md', name: 'README.md', folder: '~/pentad', size: 1, modified: 1, score: 65.6 },
+    { path: '/home/u/Notes/pentad-readme.txt', name: 'pentad-readme.txt', folder: '~/Notes', size: 1, modified: 1, score: 40 },
+  ];
+  assert.deepEqual(searchFileEntries('pentad readme', scored, 'Pentad readme ').map(item => item.title), ['README.md', 'pentad-readme.txt']);
+  const rankedScores = searchFileEntries('pentad readme', scored, 'pentad readme').map(item => item.score);
+  assert.ok(rankedScores[0] > rankedScores[1] && rankedScores.every(score => score > 0 && score <= 15), 'the order they came in is kept, below applications');
+  assert.deepEqual(searchFileEntries('pentad readme q', scored, 'pentad readme').map(item => item.title), [],
+    'for other text the names are filtered here until the next answer arrives');
+  assert.deepEqual(searchFileEntries('readme', scored, 'pentad readme').map(item => item.title), ['README.md', 'pentad-readme.txt']);
+  assert.deepEqual(searchFileEntries('sunset', entries, 'sunset').map(item => item.title), ['Sea Sunset.png', 'sunset-notes.md', 'Sunsets'],
+    'entries without scores (plocate, fd) are filtered and ranked here');
   const provider = createFilesProvider(entries);
   assert.equal(provider.matches('s'), false);
   const dispatched = await createSearchDispatcher([createAppsProvider([{ id: 'sunset.desktop', name: 'Sunset', exec: 'sunset' }]),
