@@ -189,8 +189,9 @@ clipboard need a manual check.
 `Screenshot.open('capture', output)` (the bar button, the `pentad:screenshot-capture` global
 shortcut and the IPC mode `capture`) shows the usual selection and then an action bar beside the
 chosen area instead of the editor toolbar. `quickshell/logic/capture.mjs` lists the actions: copy,
-save and annotate keep the picture; recognize text, translate, search by image and scan QR code
-read it; record area records it. Copy and save export the area as it is and close. Annotate turns
+save, add to Stash and annotate keep the picture; recognize text, translate, search by image and scan QR code
+read it; record area records it. Copy and save export the area as it is and close. Add to Stash
+saves it the same way and hands the saved file to Stash (`Shelf.addUris`). Annotate turns
 the overlay into the editor on the same frame. The other actions belong to the area tools:
 `Screenshot.runAction(id, rect)` emits `actionRequested(command)`, `Desktop.command` runs that tool,
 and the tool's `pick()` call receives the area that is already chosen, so nothing is captured or

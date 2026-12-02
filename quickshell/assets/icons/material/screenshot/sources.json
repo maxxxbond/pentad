@@ -126,6 +126,11 @@
       "file": "history-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/history/materialsymbolsrounded/history_fill1_20px.svg",
       "sha256": "bc9808e1e0dd51bf6a4271110da4212e4e347ef7e4a0b5f957342479230e66c9"
+    },
+    {
+      "file": "inventory-2-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/inventory_2/materialsymbolsrounded/inventory_2_fill1_20px.svg",
+      "sha256": "c2f7535f09d46287e37cc78a2aafae98695343a73898f9c5ee261e6c68ef8214"
     }
   ]
 }

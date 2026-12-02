@@ -16,7 +16,7 @@ test('copy leads the bar and every command is an area tool', () => {
   assert.equal(captureActions[0].id, 'copy');
   for (const action of captureActions)
     if (action.command) assert.ok(regionActions.includes(action.command), action.command);
-  for (const id of ['copy', 'save', 'edit']) assert.equal(captureAction(id).command, undefined);
+  for (const id of ['copy', 'save', 'stash', 'edit']) assert.equal(captureAction(id).command, undefined);
   assert.equal(captureAction('missing'), null);
 });
 
