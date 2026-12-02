@@ -232,15 +232,19 @@ PanelWindow {
             readonly property real restWidth: Math.max(0, parent.width - 2 * popup.shadowRoom)
             readonly property real baseHeight: Math.max(0, parent.height - popup.bottomRoom)
             readonly property real grown: baseHeight * popup.travel + Math.min(popup.bottomRoom, baseHeight * popup.overshoot)
+            // Below the height its corners need, the outline would flatten into a wide ledge under the
+            // bar; there it keeps its full corners and slides up behind the bar instead.
+            readonly property real cornerFloor: Math.min(baseHeight, extent + concaveShoulder)
+            readonly property real tucked: Math.max(0, cornerFloor - grown)
             readonly property real spread: jelly.shoulderFor(popup.shadowRoom - popup.jellyMargin)
             readonly property var jellyScale: jelly.scaleFor(grown, restWidth,
                 Math.max(0, baseHeight + popup.bottomRoom - grown - popup.jellyMargin),
                 popup.shadowRoom - Math.max(0, spread))
             x: popup.shadowRoom - spread
-            y: 0
+            y: -tucked
             width: restWidth + 2 * spread
             height: baseHeight + popup.bottomRoom
-            shapeHeight: grown
+            shapeHeight: grown + tucked
             transform: Scale {
                 origin.x: outline.width / 2
                 origin.y: 0
@@ -257,7 +261,7 @@ PanelWindow {
             PentadScrollView {
                 id: scroller
                 x: outline.cornerGeometry.shoulder + Metrics.activityPadding
-                y: Metrics.activityPadding - outline.baseHeight * (1 - popup.travel)
+                y: Metrics.activityPadding - outline.baseHeight * (1 - popup.travel) + outline.tucked
                 width: parent.width - 2 * x
                 height: Math.max(0, outline.baseHeight - 2 * Metrics.activityPadding)
                 contentWidth: availableWidth
