@@ -1,4 +1,5 @@
-const TYPES = new Set(['brush', 'line', 'arrow', 'rectangle', 'ellipse', 'text', 'highlight', 'redact']);
+const TYPES = new Set(['brush', 'line', 'arrow', 'rectangle', 'ellipse', 'text', 'highlight', 'redact', 'step', 'blur', 'spotlight']);
+export const MAX_STEP_NUMBER = 999;
 const MAX_DIMENSION = 16_384;
 const MAX_PIXELS = 64 * 1024 * 1024;
 const MAX_POINTS = 10_000;
@@ -89,6 +90,11 @@ function normalizeAnnotation(input, width, height) {
     id: input.id, type: input.type, points: normalizedPoints,
     text, color, strokeWidth, fontSize,
   });
+  if (input.type === 'step') {
+    const number = input.number ?? 1;
+    if (!Number.isInteger(number) || number < 1 || number > MAX_STEP_NUMBER) throw new RangeError('step number is outside supported limits');
+    value.number = number;
+  }
   // Layer state. Stored only when set, so annotations without it stay as they were.
   const name = input.name ?? '';
   if (typeof name !== 'string') throw new TypeError('annotation name must be a string');
@@ -286,6 +292,26 @@ export function updateAnnotation(doc, id, patch) {
 export function deleteAnnotation(doc, id) {
   const annotations = doc.annotations.filter((item) => item.id !== id);
   return annotations.length === doc.annotations.length ? doc : edited(doc, doc.crop, annotations);
+}
+
+// The number a new step gets: one more than the highest so far, so deleting a step leaves no duplicate.
+export function nextStepNumber(doc) {
+  const highest = doc.annotations.reduce((most, item) => item.type === 'step' ? Math.max(most, item.number) : most, 0);
+  return Math.min(MAX_STEP_NUMBER, highest + 1);
+}
+
+// Side of the squares a blur is made of, in image pixels, from the annotation's stroke width.
+// tools/pentad_screenshot.py uses the same rule.
+export function blurBlock(annotation) {
+  return Math.max(6, Math.min(64, Math.round((annotation.strokeWidth || 4) * 3)));
+}
+
+// Black or white, whichever reads on `color` (#RRGGBB); used for the number inside a step.
+export function inkOn(color) {
+  const hex = String(color).replace('#', '');
+  if (hex.length !== 6) return '#ffffff';
+  const r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111111' : '#ffffff';
 }
 
 // Moves an annotation to `index` in the stacking order; the last one is drawn on top.

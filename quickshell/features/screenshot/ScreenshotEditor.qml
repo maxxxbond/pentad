@@ -455,6 +455,19 @@ Item {
         }
         onFontSizeChosen: function (value) {
             root.fontSize = value;
+            const a = root.selectedAnnotation;
+            if (a && a.type === 'step') {
+                // A step is as big as its number: resize the circle around its centre.
+                const r = Math.max(10, value * 0.75);
+                root.style({
+                    fontSize: value,
+                    x: a.x + a.width / 2 - r,
+                    y: a.y + a.height / 2 - r,
+                    width: 2 * r,
+                    height: 2 * r
+                });
+                return;
+            }
             root.style({
                 fontSize: value
             });

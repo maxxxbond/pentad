@@ -24,9 +24,10 @@ ContinuousSurface {
     property bool canUndo: false
     property bool canRedo: false
     readonly property string parameterTool: tool === 'select' ? selectedType : tool
-    readonly property bool hasColor: !!parameterTool && parameterTool !== 'crop' && parameterTool !== 'select'
-    readonly property bool hasWidth: hasColor && parameterTool !== 'text' && parameterTool !== 'redact'
-    readonly property bool hasFontSize: parameterTool === 'text'
+    readonly property bool hasColor: !!parameterTool && ['crop', 'select', 'blur', 'spotlight'].indexOf(parameterTool) < 0
+    // For a blur the width sets how coarse its squares are.
+    readonly property bool hasWidth: parameterTool === 'blur' || (hasColor && ['text', 'step', 'redact'].indexOf(parameterTool) < 0)
+    readonly property bool hasFontSize: parameterTool === 'text' || parameterTool === 'step'
     readonly property bool hasLineStyle: parameterTool === 'line' || parameterTool === 'arrow'
     readonly property var capLabels: ({
             none: 'No cap',
@@ -100,9 +101,24 @@ ContinuousSurface {
             label: 'Text'
         },
         {
+            id: 'step',
+            icon: 'counter-1',
+            label: 'Numbered step'
+        },
+        {
             id: 'redact',
             icon: 'format-color-fill',
             label: 'Redact'
+        },
+        {
+            id: 'blur',
+            icon: 'blur-on',
+            label: 'Blur'
+        },
+        {
+            id: 'spotlight',
+            icon: 'flare',
+            label: 'Focus area'
         }
     ]
     readonly property var inkColors: ['#ff5252', '#ffb74d', '#fff176', '#81c784', '#64b5f6', '#7986cb', '#ba68c8', '#ffffff', '#9e9e9e', '#111111']

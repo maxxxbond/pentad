@@ -42,6 +42,14 @@ selected on the canvas, moved or deleted, and clicks pass through it to what lie
 hiding, locking and renaming are undoable like any other edit. Names and the lock are editor state
 and never reach the exporter.
 
+Three tools mark up a walkthrough. A numbered step is a filled circle placed with one click; its
+number continues from the highest one on the picture, and the text size sets its diameter. Blur
+pixelates a rectangle of the screenshot itself, so it always lies under every drawing whatever its
+place in the layer list; the stroke size sets the square size (`blurBlock`, 6 to 64 pixels). A focus
+area (type `spotlight`) dims everything outside it, and several areas share one dim layer that is
+drawn above the blurs and under the other annotations. The exporter draws in the same order:
+screenshot, blurs, dim, then the rest.
+
 Default editor keys are V/B/L/A/R/O/T/H/X/C for select/brush/line/arrow/rectangle/
 ellipse/text/highlight/redact/crop; Ctrl+Z and Ctrl+Shift+Z undo/redo; Delete
 removes the selection. Ctrl+C copies and keeps the editor open, Ctrl+S saves,
