@@ -139,7 +139,7 @@ Item {
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: -Math.max(0, root.length - dotArea.capacity) * root.dotStep
-                Behavior on x { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
 
                 Repeater {
                     model: dots
@@ -161,8 +161,8 @@ Item {
                             color: Theme.tokens.text
                             opacity: slot.lit ? 1 : 0
                             scale: slot.lit ? 1 : 0.5
-                            Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
-                            Behavior on scale { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
+                            Behavior on scale { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
                         }
                     }
                 }

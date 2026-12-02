@@ -75,7 +75,7 @@ Item {
                 textFormat: Text.PlainText
                 color: Theme.tokens.text
                 scale: cell.selected ? 1.08 : 1
-                Behavior on scale { NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
             }
             background: ContinuousSurface {
                 x: 3; y: 3; width: cell.width - 6; height: cell.height - 6
@@ -136,7 +136,7 @@ Item {
             contentItem: Item {
                 Row {
                     anchors.centerIn: parent
-                    spacing: 8
+                    spacing: Metrics.space2
                     PentadText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.services.text('Copy')
@@ -151,7 +151,7 @@ Item {
             }
             background: ContinuousSurface {
                 extent: height / 2; clipContent: false
-                fill: Qt.alpha(Theme.tokens.text, copyButton.down ? 0.12 : copyButton.hovered ? 0.09 : 0.06)
+                fill: Qt.alpha(Theme.tokens.text, copyButton.down ? Metrics.statePressed : copyButton.hovered ? Metrics.stateWell : Metrics.stateHover)
             }
         }
     }

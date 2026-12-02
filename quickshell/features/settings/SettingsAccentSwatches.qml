@@ -17,17 +17,11 @@ Item {
     implicitWidth: candidates.length ? row.implicitWidth : hint.implicitWidth
     implicitHeight: Metrics.controlSmall
 
-    function readableOn(hex) {
-        const c = Qt.color(hex);
-        const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-        return luminance > 0.5 ? "#111311" : "#F2F4F1";
-    }
-
     Row {
         id: row
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        spacing: Metrics.space2
         visible: root.candidates.length > 0
         Repeater {
             id: swatches
@@ -66,7 +60,7 @@ Item {
                     visible: swatch.selected
                     source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
                     pixelSize: 16
-                    color: root.readableOn(swatch.modelData.hex)
+                    color: Theme.inkOn(swatch.modelData.hex)
                     Accessible.ignored: true
                 }
                 HoverHandler { id: swatchHover; enabled: root.enabled; cursorShape: Qt.PointingHandCursor }

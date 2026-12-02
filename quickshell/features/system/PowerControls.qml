@@ -29,8 +29,8 @@ Item {
         Column {
             id: content
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 8
+            anchors.margins: Metrics.space3
+            spacing: Metrics.space2
 
             PentadText { text: "Power"; role: "section" }
             PentadText {

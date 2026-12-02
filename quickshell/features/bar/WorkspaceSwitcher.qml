@@ -29,7 +29,7 @@ Item {
     readonly property var active: choices.find(function(item) { return item.active; }) || null
     readonly property int activeIndex: active ? choices.indexOf(active) : -1
     readonly property bool expanded: !presentationSuppressed && (held || barRegionHovered || hover.hovered || capsule.activeFocus || focusedWorkspaceId !== "")
-    readonly property color fg: Qt.alpha(Theme.tokens.text, 0.8)
+    readonly property color fg: Theme.tokens.textStrong
     readonly property int slotSize: 32
     readonly property int slotStride: slotSize + 2
     readonly property int circleInset: 2
@@ -163,7 +163,7 @@ Item {
                             radius: Metrics.radiusPill
                             border.width: 0
                             color: workspaceMouse.activeFocus || parent.keyboardFocused
-                                ? modelData.active ? Qt.alpha(Theme.tokens.text, 0.1) : Theme.tokens.surfaceOverlay
+                                ? modelData.active ? Theme.tokens.layerSelected : Theme.tokens.surfaceOverlay
                                 : 'transparent'
                             Behavior on color {
                                 enabled: !parent.keyboardFocused && !Theme.tokens.reducedMotion
@@ -205,7 +205,7 @@ Item {
                             opacity: workspaceIcon.visible ? root.heldProgress : 1
                             scale: workspaceIcon.visible ? 0.8 + 0.2 * root.heldProgress : 1
                             color: parent.keyboardFocused || workspaceMouse.activeFocus || root.held
-                                ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.5)
+                                ? Theme.tokens.text : Theme.tokens.textMuted
                             font.family: Qt.fontFamilies().indexOf('Google Sans Flex') >= 0 ? 'Google Sans Flex' : Theme.tokens.fontFamily
                             font.pixelSize: workspaceIcon.visible || root.held ? 17 : 14
                             font.weight: parent.keyboardFocused || workspaceMouse.activeFocus || root.held ? 700 : Font.Normal
@@ -269,7 +269,7 @@ Item {
                 width: root.circleSize
                 height: root.circleSize
                 radius: Metrics.radiusPill
-                color: Qt.alpha(Theme.tokens.text, 0.35)
+                color: Theme.tokens.textFaint
                 border.width: 0
                 visible: root.activeIndex >= 0
                 z: 0
@@ -303,7 +303,7 @@ Item {
                     objectName: "collapsed-workspace-fallback"
                     anchors.centerIn: parent
                     text: '•'
-                    color: Qt.alpha(Theme.tokens.text, 0.5)
+                    color: Theme.tokens.textMuted
                     font.family: Theme.tokens.fontFamily
                     font.pixelSize: 11
                     visible: !collapsedAppIcon.visible

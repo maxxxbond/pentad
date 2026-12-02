@@ -359,7 +359,7 @@ Control {
             Rectangle {
                 anchors.fill: parent
                 radius: Metrics.radiusPill
-                color: root.expanded || triggerHover.hovered ? Qt.tint(root.fill, Qt.alpha(Theme.tokens.text, Metrics.stateHover)) : root.fill
+                color: root.expanded || triggerHover.hovered ? Qt.tint(root.fill, Theme.tokens.layerHover) : root.fill
                 border.width: root.visualFocus ? 1 : 0
                 border.color: Theme.tokens.accent
                 opacity: root.enabled ? 1 : 0.55
@@ -504,7 +504,7 @@ Control {
                         y: root.highlight.top
                         height: root.highlight.height
                         radius: Metrics.radiusPopover - root.menuPadding
-                        color: Qt.alpha(Theme.tokens.text, 0.08)
+                        color: Theme.tokens.layerWell
                         opacity: root.clamp01(highlightFade.value) * root.clamp01(fadeSpring.value)
                         visible: opacity > 0.001
                     }
@@ -560,7 +560,7 @@ Control {
                                 text: root.entryText(row.index)
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
-                                color: row.current || root.hoveredIndex === row.index ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8)
+                                color: row.current || root.hoveredIndex === row.index ? Theme.tokens.text : Theme.tokens.textStrong
                                 font.family: Theme.tokens.fontFamily
                                 font.pixelSize: Metrics.textBody
                                 font.weight: Font.Medium

@@ -33,7 +33,7 @@ Item {
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             shadowEnabled: true
-            shadowColor: '#000000'
+            shadowColor: Theme.tokens.shadow
             shadowOpacity: Metrics.heldShadowOpacity
             shadowBlur: 1
             blurMax: Metrics.heldShadowBlur * 2

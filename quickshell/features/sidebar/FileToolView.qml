@@ -195,27 +195,27 @@ Item {
             onActivated: Qt.openUrlExternally(fileRow.entry.uri)
         }
         PentadText {
-            anchors { left: thumb.right; leftMargin: 12; right: size.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: thumb.right; leftMargin: Metrics.space3; right: size.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
             text: fileRow.entry.name; wrapMode: Text.NoWrap; elide: Text.ElideMiddle
-            color: Qt.alpha(Theme.tokens.text, 0.8)
+            color: Theme.tokens.textStrong
         }
         Caption {
             id: size
-            anchors { right: trailing.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { right: trailing.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
             text: fileRow.entry.kind === 'folder' ? 'Folder · ' + Files.formatBytes(fileRow.entry.sizeBytes) : Files.formatBytes(fileRow.entry.sizeBytes)
             font.features: ({ tnum: 1 })
         }
         Row {
             id: trailing
-            anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-            spacing: 4
+            anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
+            spacing: Metrics.space1
         }
     }
 
     Column {
         id: content
         width: root.width
-        spacing: 12
+        spacing: Metrics.space3
 
         // Files
         Item {
@@ -229,13 +229,13 @@ Item {
                 pixelSize: Metrics.statusIcon; color: Theme.tokens.textMuted
             }
             PentadText {
-                anchors { left: parent.left; leftMargin: 48; right: choose.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                text: 'Drop files here'; color: Qt.alpha(Theme.tokens.text, 0.8); wrapMode: Text.NoWrap; elide: Text.ElideRight
+                anchors { left: parent.left; leftMargin: 48; right: choose.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                text: 'Drop files here'; color: Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
             }
             PentadButton {
                 id: choose
                 objectName: root.toolId + '-choose'
-                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: Metrics.space4; verticalCenter: parent.verticalCenter }
                 text: 'Choose'; pending: !!root.readRequestId || root.picking
                 onClicked: root.chooseFiles()
             }
@@ -262,7 +262,7 @@ Item {
             Item {
                 width: parent.width; height: Metrics.controlMedium
                 Caption {
-                    anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
                     text: (root.files.length > 6 ? '+' + (root.files.length - 6) + ' more · ' : '')
                         + root.files.length + (root.files.length === 1 ? ' file · ' : ' files · ')
                         + Files.formatBytes(root.files.reduce((sum, item) => sum + Math.max(0, item.sizeBytes), 0))
@@ -270,7 +270,7 @@ Item {
                 }
                 Row {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    spacing: 4
+                    spacing: Metrics.space1
                     PentadButton { text: 'Add'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; pending: !!root.readRequestId || root.picking; onClicked: root.chooseFiles() }
                     PentadButton { objectName: root.toolId + '-clear'; text: 'Clear'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; onClicked: root.setFiles([]) }
                 }
@@ -282,7 +282,7 @@ Item {
             objectName: root.toolId + '-actions'
             visible: root.actions.length > 1
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             Repeater {
                 model: root.actions
                 delegate: PentadButton {
@@ -302,12 +302,12 @@ Item {
                 id: optionBlock
                 required property var modelData
                 width: content.width
-                spacing: 4
+                spacing: Metrics.space1
                 Caption { text: optionBlock.modelData.label }
                 Flow {
                     visible: optionBlock.modelData.type === 'choice'
                     width: parent.width
-                    spacing: 8
+                    spacing: Metrics.space2
                     Repeater {
                         model: optionBlock.modelData.type === 'choice' ? root.choicesFor(optionBlock.modelData) : []
                         delegate: PentadButton {
@@ -344,7 +344,7 @@ Item {
 
         // Run
         Row {
-            spacing: 8
+            spacing: Metrics.space2
             PentadButton {
                 id: runButton
                 objectName: root.toolId + '-run'
@@ -354,7 +354,7 @@ Item {
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
                 contentItem: Row {
-                    spacing: 8
+                    spacing: Metrics.space2
                     PentadIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         source: Qt.resolvedUrl('../../assets/icons/material/' + (root.running ? 'media/close' : 'media/play-arrow') + '-symbolic.svg')
@@ -392,13 +392,13 @@ Item {
                 id: resultColumn
                 x: 8; y: 8
                 width: parent.width - 16
-                spacing: 4
+                spacing: Metrics.space1
                 Item {
                     visible: !!(root.result && root.result.summary)
                     width: parent.width; height: 28
                     PentadText {
                         objectName: root.toolId + '-summary'
-                        anchors { left: parent.left; leftMargin: 8; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: Metrics.space2; right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                         text: root.result && root.result.summary || ''
                         role: 'caption'; color: Theme.tokens.textMuted
                         wrapMode: Text.NoWrap; elide: Text.ElideRight
@@ -409,9 +409,9 @@ Item {
                 Column {
                     visible: resultCard.sizeChange
                     x: 8; width: parent.width - 16
-                    spacing: 4
-                    bottomPadding: 4
-                    Rectangle { width: parent.width; height: 4; radius: 2; color: Qt.alpha(Theme.tokens.text, 0.18) }
+                    spacing: Metrics.space1
+                    bottomPadding: Metrics.space1
+                    Rectangle { width: parent.width; height: 4; radius: 2; color: Theme.tokens.layerTrack }
                     Rectangle {
                         width: root.result && root.result.inputBytes ? Math.max(4, parent.width * root.result.outputBytes / root.result.inputBytes) : 0
                         height: 4; radius: 2; color: Theme.tokens.accent
@@ -441,7 +441,7 @@ Item {
                         visible: root.handoffTargets.length > 0
                         width: parent.width; height: Metrics.controlMedium
                         PentadButton {
-                            anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                            anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
                             text: 'Use in another tool'
                             controlHeight: Metrics.controlSmall
                             onClicked: root.services.toolWorkspace.receive(root.handoffItems, root.handoffTargets, '')
@@ -453,7 +453,7 @@ Item {
         Column {
             visible: !!(root.result && root.result.text)
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             PentadText {
                 objectName: root.toolId + '-text-summary'
                 visible: !!(root.result && root.result.summary)
@@ -478,7 +478,7 @@ Item {
                 }
             }
             Row {
-                spacing: 8
+                spacing: Metrics.space2
                 PentadButton { text: 'Copy'; onClicked: { resultText.selectAll(); resultText.copy(); resultText.deselect(); } }
                 PentadButton {
                     text: 'Use in another tool'

@@ -68,7 +68,7 @@ Column {
         const tone = String(cover.source) ? Artwork.coverAccent(artColors.colors) : null;
         return tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e";
     }
-    spacing: 12
+    spacing: Metrics.space3
     width: 420
     visible: !!player
 
@@ -151,8 +151,8 @@ Column {
         }
         Row {
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 12
+            anchors.margins: Metrics.space3
+            spacing: Metrics.space3
             Item {
                 objectName: 'music-player-cover'
                 width: 112; height: 112
@@ -187,7 +187,7 @@ Column {
                 ContinuousSurface {
                     anchors.fill: parent
                     extent: Math.max(0, Metrics.radiusBlock - 12)
-                    fill: Qt.alpha(Theme.tokens.text, 0.055)
+                    fill: Theme.tokens.layerWell
                     z: 2
                     visible: cover.status !== Image.Ready
                     PentadIcon {
@@ -213,7 +213,7 @@ Column {
                 width: parent.width - 124
                 height: implicitHeight
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
+                spacing: Metrics.space1
                 Column {
                     width: parent.width
                     // The title is centred in the 26 px button row; pull the artist up under it.
@@ -221,7 +221,7 @@ Column {
                     Row {
                         width: parent.width
                         height: 26
-                        spacing: 8
+                        spacing: Metrics.space2
                         PentadMarquee {
                             objectName: 'music-player-title'
                             width: parent.width - 52 - 2 * parent.spacing
@@ -272,7 +272,7 @@ Column {
                     objectName: 'music-player-time-row'
                     width: parent.width
                     height: 44
-                    spacing: 8
+                    spacing: Metrics.space2
                     Text {
                         width: parent.width - timeRow.spacing - playButton.width
                         height: parent.height
@@ -284,7 +284,7 @@ Column {
                         font.features: ({ tnum: 1 })
                         font.capitalization: Font.MixedCase
                         verticalAlignment: Text.AlignBottom
-                        bottomPadding: 4
+                        bottomPadding: Metrics.space1
                     }
                     MediaButton {
                         id: playButton

@@ -68,7 +68,7 @@ ContinuousSurface {
                 width: index === card.stepIndex ? Metrics.space5 : Metrics.space2
                 height: Metrics.space2
                 radius: height / 2
-                color: index <= card.stepIndex ? Theme.tokens.accent : Qt.alpha(Theme.tokens.text, 0.18)
+                color: index <= card.stepIndex ? Theme.tokens.accent : Theme.tokens.layerTrack
                 Behavior on width {
                     enabled: !Theme.tokens.reducedMotion
                     NumberAnimation {

@@ -140,7 +140,7 @@ Item {
                 : slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
             y: root.vertical ? slider.topPadding + slider.visualPosition * (slider.availableHeight - height)
                 : (slider.availableHeight - height) / 2 + slider.topPadding
-            radius: 6
+            radius: Metrics.radiusSmall
             color: slider.pressed ? Theme.tokens.accent : Theme.tokens.text
             border.width: slider.activeFocus ? 2 : 0
             border.color: Theme.tokens.accent

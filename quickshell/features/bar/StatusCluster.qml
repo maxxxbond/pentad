@@ -40,7 +40,7 @@ Row {
             pixelSize: Metrics.statusIcon
             accessibleName: root.text("Network")
             source: Qt.resolvedUrl("../../assets/icons/" + networkIndicator.indicator.icon)
-            color: networkIndicator.indicator.problem ? root.problemColor : Qt.alpha(Theme.tokens.text, 0.8)
+            color: networkIndicator.indicator.problem ? root.problemColor : Theme.tokens.textStrong
         }
         MouseArea { anchors.fill: parent; onPressed: root.activate() }
         PentadToolTip {
@@ -92,7 +92,7 @@ Row {
                     + (audioIndicator.device ? " · " + audioIndicator.device.label
                         + (audioIndicator.device.muted ? " · " + root.text("Muted") : "") : "")
                 source: Qt.resolvedUrl("../../assets/icons/" + audioIndicator.indicator.icon)
-                color: audioIndicator.indicator.problem ? root.problemColor : Qt.alpha(Theme.tokens.text, 0.8)
+                color: audioIndicator.indicator.problem ? root.problemColor : Theme.tokens.textStrong
             }
             MouseArea {
                 id: audioMouse
@@ -163,7 +163,7 @@ Row {
                     Column {
                         id: menuContent
                         width: parent.width
-                        spacing: 4
+                        spacing: Metrics.space1
                         // The level of the default device, with its own mute on the icon; the whole popup is the
                         // place to hear less of one thing and more of another.
                         PentadScrubber {
@@ -283,7 +283,7 @@ Row {
             text: batteryIndicator.showPercent ? Math.round(batteryIndicator.battery.percent) + "%" : ""
             font.features: { "tnum": 1 }
             wrapMode: Text.NoWrap
-            color: Qt.alpha(Theme.tokens.text, 0.8)
+            color: Theme.tokens.textStrong
         }
         PentadIcon {
             width: Metrics.statusIcon

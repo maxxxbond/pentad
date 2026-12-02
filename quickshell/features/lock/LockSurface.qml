@@ -254,14 +254,14 @@ Item {
 
     ParallelAnimation {
         id: enter
-        NumberAnimation { target: backdrop; property: "scale"; from: 1; to: 1.06; duration: Motion.long * 4; easing.type: Easing.OutCubic }
-        NumberAnimation { target: stage; property: "opacity"; from: 0; to: 1; duration: Motion.long * 2; easing.type: Easing.OutCubic }
-        NumberAnimation { target: slide; property: "offset"; to: 0; duration: Motion.long * 2; easing.type: Easing.OutCubic }
+        NumberAnimation { target: backdrop; property: "scale"; from: 1; to: 1.06; duration: Motion.long * 4; easing.type: Motion.easeStandard }
+        NumberAnimation { target: stage; property: "opacity"; from: 0; to: 1; duration: Motion.long * 2; easing.type: Motion.easeStandard }
+        NumberAnimation { target: slide; property: "offset"; to: 0; duration: Motion.long * 2; easing.type: Motion.easeStandard }
     }
 
     SequentialAnimation {
         id: leave
-        NumberAnimation { target: root; property: "opacity"; to: 0; duration: Motion.long; easing.type: Easing.InCubic }
+        NumberAnimation { target: root; property: "opacity"; to: 0; duration: Motion.long; easing.type: Motion.easeExit }
         ScriptAction { script: root.finished() }
     }
 }

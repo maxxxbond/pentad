@@ -29,7 +29,7 @@ Control {
     readonly property int nearest: count === 0 ? 0 : loop ? Wheel.wrapIndex(base, count) : Math.max(0, Math.min(count - 1, base))
     readonly property real half: Wheel.drumHeight / 2
     readonly property real bandInset: Metrics.space2
-    readonly property color mutedInk: Qt.alpha(Theme.tokens.text, 0.4)
+    readonly property color mutedInk: Theme.tokens.textFaint
     readonly property bool moving: !spring.settled || dragging || wheelIdle.running
     property bool dragging: false
     // True from the first user input until the owner sets a value again; only then is moved() sent.
@@ -139,9 +139,9 @@ Control {
         width: root.width - root.bandInset * 2
         height: Wheel.itemHeight
         radius: Metrics.radiusMedium
-        color: Qt.alpha(Theme.tokens.text, 0.08)
-        Rectangle { x: 0; y: parent.height / 2; width: 4; height: 1; color: Qt.alpha(Theme.tokens.text, 0.3) }
-        Rectangle { x: parent.width - 4; y: parent.height / 2; width: 4; height: 1; color: Qt.alpha(Theme.tokens.text, 0.3) }
+        color: Theme.tokens.layerWell
+        Rectangle { x: 0; y: parent.height / 2; width: 4; height: 1; color: Theme.tokens.layerHandle }
+        Rectangle { x: parent.width - 4; y: parent.height / 2; width: 4; height: 1; color: Theme.tokens.layerHandle }
     }
 
     // The drum, every row muted.

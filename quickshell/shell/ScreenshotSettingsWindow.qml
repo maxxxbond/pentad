@@ -33,7 +33,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible && !services.screenshot.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.5)
+        color: Theme.tokens.scrim
         MouseArea {
             anchors.fill: parent
             onClicked: card.forceActiveFocus()

@@ -40,7 +40,7 @@ Rectangle {
     readonly property bool windowSelectedHere: !!navigation?.selectedWindow
         && String(navigation.selectedWindow.workspaceId) === workspaceId
     color: scene ? 'transparent'
-        : Qt.alpha(Theme.tokens.text, dropHover ? 0.16 : highlighted ? 0.1 : workspaceHover.hovered ? 0.07 : 0.035)
+        : dropHover ? Theme.tokens.layerTrack : highlighted ? Theme.tokens.layerSelected : workspaceHover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
     implicitHeight: 44 + Math.max(0, width - 16) * workarea.height / Math.max(1, workarea.width)
         + (otherOutput ? 22 : 0)
     height: implicitHeight
@@ -74,7 +74,7 @@ Rectangle {
         text: root.game ? root.game.title : root.workspace.name && String(root.workspace.name) !== root.workspaceId
             ? root.workspaceId + ' · ' + root.workspace.name : root.workspaceId
         textFormat: Text.PlainText
-        color: Qt.alpha(Theme.tokens.text, root.selected ? 1 : 0.6)
+        color: root.selected ? Theme.tokens.text : Theme.tokens.textMuted
         font.family: Theme.tokens.fontFamily; font.pixelSize: 13
         elide: Text.ElideRight
         width: Math.max(0, parent.width - x - 24)
@@ -91,7 +91,7 @@ Rectangle {
         z: 3
         x: 10; y: parent.height - 20
         text: String(root.workspace.monitor || '')
-        color: Qt.alpha(Theme.tokens.text, 0.55)
+        color: Theme.tokens.textMuted
         font.family: Theme.tokens.fontFamily; font.pixelSize: 11
         elide: Text.ElideRight; width: parent.width - 20
     }
@@ -100,7 +100,7 @@ Rectangle {
         z: 3
         x: 12; y: parent.height - 22
         text: String(root.workspace.monitor || '')
-        color: Qt.alpha(Theme.tokens.text, 0.55)
+        color: Theme.tokens.textMuted
         font.family: Theme.tokens.fontFamily; font.pixelSize: 11
         elide: Text.ElideRight; width: parent.width - 24
     }
@@ -162,7 +162,7 @@ Rectangle {
             anchors.centerIn: parent
             text: /^[0-9]+$/.test(root.workspaceId) ? root.workspaceId
                 : String(root.workspace.name || root.workspaceId).slice(0, 3)
-            color: Qt.alpha(Theme.tokens.text, root.occupied ? 0.1 : 0.2)
+            color: root.occupied ? Theme.tokens.layerWell : Theme.tokens.layerHandle
             font.family: Theme.tokens.fontFamily
             font.pixelSize: Math.max(18, Math.min(96, parent.height * 0.5))
             font.weight: Font.Medium
@@ -171,14 +171,14 @@ Rectangle {
             visible: !root.occupied && !root.cell
             anchors.centerIn: parent
             width: 30; height: 22; radius: 5
-            color: Qt.alpha(Theme.tokens.text, 0.08)
+            color: Theme.tokens.layerWell
         }
         PentadText {
             visible: root.scene && !root.occupied && canvas.width >= 180 && canvas.height >= 100
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height / 2 + 28
             text: root.services.text('Empty workspace')
-            color: Qt.alpha(Theme.tokens.text, 0.55)
+            color: Theme.tokens.textMuted
         }
         Repeater {
             model: ScriptModel { values: Presentation.overviewWindowIds(root.clients) }
@@ -320,11 +320,11 @@ Rectangle {
                 Rectangle {
                     visible: !root.miniature && (windowItem.selected || hoverHandler.hovered) && windowItem.width >= 88 && windowItem.height >= 44
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                    anchors.margins: 4
-                    height: 24; radius: 6
+                    anchors.margins: Metrics.space1
+                    height: 24; radius: Metrics.radiusSmall
                     color: Qt.alpha(Theme.tokens.surface, 0.9)
                     Text {
-                        anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                        anchors.fill: parent; anchors.leftMargin: Metrics.space2; anchors.rightMargin: Metrics.space2
                         verticalAlignment: Text.AlignVCenter
                         text: String(windowItem.client.title || windowItem.client.appClass || '')
                         textFormat: Text.PlainText

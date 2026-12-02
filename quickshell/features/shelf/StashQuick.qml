@@ -125,7 +125,7 @@ Item {
     Column {
         id: layout
         width: root.width
-        spacing: 8
+        spacing: Metrics.space2
         // While a file is held it opens full height with its circle; as the empty tab's invitation it is
         // a short strip; at rest beside the Stash's content it takes no room.
         PentadFileDrop {
@@ -141,14 +141,14 @@ Item {
                 enabled: !Theme.tokens.reducedMotion
                 NumberAnimation {
                     duration: Motion.state
-                    easing.type: Easing.OutCubic
+                    easing.type: Motion.easeStandard
                 }
             }
             Behavior on opacity {
                 enabled: !Theme.tokens.reducedMotion
                 NumberAnimation {
                     duration: Motion.state
-                    easing.type: Easing.OutCubic
+                    easing.type: Motion.easeStandard
                 }
             }
             awake: root.dropHeld

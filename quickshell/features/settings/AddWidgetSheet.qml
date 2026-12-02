@@ -123,7 +123,7 @@ FocusScope {
             PentadText {
                 anchors.left: parent.left
                 anchors.right: closeButton.left
-                anchors.rightMargin: 12
+                anchors.rightMargin: Metrics.space3
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.t("Add a widget")
                 textFormat: Text.PlainText
@@ -146,7 +146,7 @@ FocusScope {
                 accessibleName: root.t("Close")
                 background: Rectangle {
                     radius: width / 2
-                    color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+                    color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Theme.tokens.layerHover : "transparent"
                     border.width: closeButton.visualFocus ? 2 : 0
                     border.color: Theme.tokens.accent
                 }
@@ -216,7 +216,7 @@ FocusScope {
                             objectName: "widgetPickCount"
                             visible: card.added > 0
                             anchors.right: parent.right
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: Metrics.space3
                             y: 12
                             width: badgeText.implicitWidth + 16
                             height: 20
@@ -236,7 +236,7 @@ FocusScope {
                         Column {
                             x: 12
                             anchors.top: art.bottom
-                            anchors.topMargin: 8
+                            anchors.topMargin: Metrics.space2
                             width: parent.width - 24
                             PentadText {
                                 objectName: "widgetPickName"

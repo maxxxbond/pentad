@@ -27,11 +27,11 @@ Item {
     Column {
         id: content
         width: root.width
-        spacing: 12
+        spacing: Metrics.space3
         Row {
             id: heading
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             PentadText { text: 'Workspaces'; role: 'section'; width: parent.width - focusLabel.implicitWidth - 8 }
             PentadText {
                 id: focusLabel
@@ -44,7 +44,7 @@ Item {
         Flow {
             id: workspaceGrid
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             Repeater {
                 model: root.choices
                 delegate: PentadButton {

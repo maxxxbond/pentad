@@ -67,7 +67,7 @@ FocusScope {
     RowLayout {
         id: row
         width: parent.width
-        spacing: 4
+        spacing: Metrics.space1
         layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
         Item { Layout.fillWidth: true; visible: root.compact }
         // A Control hosts the keycaps so a compact field can take keyboard focus (visualFocus).
@@ -90,7 +90,7 @@ FocusScope {
             }
             contentItem: Row {
             id: capsRow
-            spacing: 4
+            spacing: Metrics.space1
             Repeater {
                 model: root.recording ? [root.pressText] : root.empty ? [root.disabledText] : root.parts
                 delegate: Item {
@@ -102,7 +102,7 @@ FocusScope {
                     // Keycaps are tonal plaques; recording breathes and lights the label with the accent.
                     ContinuousSurface {
                         anchors.fill: parent
-                        fill: cap.placeholder && !root.recording ? Qt.alpha(Theme.tokens.text, 0.04) : Theme.tokens.surfaceOverlay
+                        fill: cap.placeholder && !root.recording ? Theme.tokens.layerWash : Theme.tokens.surfaceOverlay
                         edge: caps.visualFocus ? Theme.tokens.accent : "transparent"
                         extent: Metrics.radiusSmall
                         SequentialAnimation on opacity {
@@ -144,7 +144,7 @@ FocusScope {
             background: Rectangle {
                 radius: height / 2
                 color: clearButton.down ? Theme.tokens.surfaceOverlay
-                    : clearButton.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+                    : clearButton.hovered ? Theme.tokens.layerHover : "transparent"
                 border.width: clearButton.visualFocus ? 2 : 0
                 border.color: Theme.tokens.accent
             }

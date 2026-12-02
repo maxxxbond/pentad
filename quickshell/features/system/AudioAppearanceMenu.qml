@@ -28,7 +28,7 @@ AttachedPopover {
     manager: services.popups || null
     contentItem: Column {
         width: 228
-        spacing: 4
+        spacing: Metrics.space1
         PentadButton {
             width: parent.width
             text: menu.services.text("Choose device")
@@ -37,7 +37,7 @@ AttachedPopover {
         PentadText { text: menu.services.text("Appearance"); role: "caption" }
         Flow {
             width: parent.width
-            spacing: 4
+            spacing: Metrics.space1
             Repeater {
                 model: [
                     { value: "range-horizontal", label: "Horizontal" },

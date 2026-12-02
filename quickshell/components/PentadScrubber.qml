@@ -73,7 +73,7 @@ Control {
     // Ink on the accent fill is `onAccent`, on the bare track `text`: each glyph is drawn twice and clipped
     // at the fill edge, so it changes colour exactly where the fill ends.
     readonly property color fillColor: joined ? Theme.tokens.surface
-        : muted ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, 0.08)) : Theme.tokens.accent
+        : muted ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerWell) : Theme.tokens.accent
     readonly property color fillInk: joined ? Theme.tokens.text : Theme.tokens.onAccent
     readonly property bool settling: valueKnown && !steering && Number.isFinite(confirmedPosition)
         && Math.abs(confirmedPosition - position) > 0.008
@@ -253,7 +253,7 @@ Control {
                 width: track.width
                 height: track.height
                 radius: track.radius
-                color: Qt.alpha(Theme.tokens.text, 0.06)
+                color: Theme.tokens.layerWell
             }
         }
         // Ticks stay between the icon and the separator, where they do not meet either.
@@ -269,7 +269,7 @@ Control {
                 width: 1
                 height: 6
                 radius: width / 2
-                color: centre < root.fillExtent && !root.muted ? Qt.alpha(root.fillInk, 0.35) : Qt.alpha(Theme.tokens.text, 0.25)
+                color: centre < root.fillExtent && !root.muted ? Qt.alpha(root.fillInk, 0.35) : Theme.tokens.layerHandle
             }
         }
         Rectangle {
@@ -278,7 +278,7 @@ Control {
             y: (track.height - height) / 2
             width: 1
             height: 20
-            color: root.separatorOnFill ? Qt.alpha(root.fillInk, 0.3) : Qt.alpha(Theme.tokens.text, 0.16)
+            color: root.separatorOnFill ? Qt.alpha(root.fillInk, 0.3) : Theme.tokens.layerTrack
         }
         // The capsule sits just inside the fill edge. Clipped by the track, it leaves at 0 %.
         Item {
@@ -427,7 +427,7 @@ Control {
                 width: Math.min(40, iconPad.height - 4)
                 height: width
                 radius: width / 2
-                color: Qt.alpha(Theme.tokens.text, iconPad.pressed ? 0.22 : 0.14)
+                color: iconPad.pressed ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
                 opacity: iconPad.enabled && (iconPad.hovered || iconPad.pressed) ? 1 : 0
                 border.width: iconPad.visualFocus ? 2 : 0
                 border.color: Theme.tokens.accent

@@ -18,7 +18,7 @@ Item {
     opacity: trayArea.editing ? 1 : 0
     enabled: trayArea.editing
     clip: true
-    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
     Flow {
         id: tray
         width: parent.width

@@ -39,7 +39,7 @@ Item {
     TextInput { id: clipboard; visible: false; readOnly: true }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         PentadTextField {
             id: source; objectName: 'color-tool-source'; width: parent.width
             placeholderText: '#12abef, rgb(), hsl() or oklch()'
@@ -63,7 +63,7 @@ Item {
                 PentadText { id: rowLabel; text: modelData.label; role: 'caption'; color: Theme.tokens.textMuted; width: 52; anchors.verticalCenter: parent.verticalCenter }
                 PentadText {
                     text: root.formats[modelData.id]; wrapMode: Text.NoWrap; elide: Text.ElideRight; color: Theme.tokens.text
-                    anchors { left: rowLabel.right; right: copyButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    anchors { left: rowLabel.right; right: copyButton.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                 }
                 PentadButton {
                     id: copyButton; objectName: 'color-tool-copy-' + modelData.id

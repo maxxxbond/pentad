@@ -104,7 +104,7 @@ Slider {
     // a muted or unknown level is muted throughout.
     readonly property bool inkMuted: muted || !valueKnown
     readonly property color fillColor: joined ? Theme.tokens.surface : error ? Theme.tokens.error
-        : muted ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, 0.08)) : Theme.tokens.accent
+        : muted ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerWell) : Theme.tokens.accent
     readonly property color fillInk: joined ? Theme.tokens.text : error ? Theme.tokens.surface : Theme.tokens.onAccent
     // The large handle is a quiet stick 12 px inside the asked level's fill end, solid while held. It fades
     // out before the separator, so it never meets the parent's action.
@@ -241,7 +241,7 @@ Slider {
             anchors.fill: parent
             radius: Math.min(width, height) / 2
             color: control.joined ? Theme.tokens.surface : control.hovered && control.enabled
-                ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, Metrics.stateHover)) : Theme.tokens.surfaceOverlay
+                ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
             Behavior on color { ColorAnimation { duration: Motion.state } }
         }
         // The band between the real and the asked level, then the solid fill up to the real one.
@@ -262,7 +262,7 @@ Slider {
             y: control.upright ? control.trailingSlot - 1 : (parent.height - height) / 2
             width: control.upright ? 20 : 1
             height: control.upright ? 1 : 20
-            color: control.separatorOnFill ? Qt.alpha(control.fillInk, 0.3) : Qt.alpha(Theme.tokens.text, 0.16)
+            color: control.separatorOnFill ? Qt.alpha(control.fillInk, 0.3) : Theme.tokens.layerTrack
         }
         Clip {
             visible: control.large

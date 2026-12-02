@@ -13,7 +13,7 @@ Item {
     readonly property bool showDate: controllerReady && !context.compact && controller.showDate !== false
     readonly property bool stacked: showDate && controller.stacked
     readonly property bool emphasis: stacked && controller.emphasis
-    readonly property color ink: Qt.alpha(Theme.tokens.text, 0.8)
+    readonly property color ink: Theme.tokens.textStrong
 
     // Two-line clock: digits have no descenders, so the date's digits start 2 px below the time's
     // baseline, and the stack is centred on the digits rather than on the font's ascent and descent.

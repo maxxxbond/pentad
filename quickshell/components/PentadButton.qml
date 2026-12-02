@@ -64,7 +64,7 @@ Button {
     // softened outline with a faint tint; otherwise the only edge is the keyboard focus ring.
     background: Rectangle {
         readonly property color baseFill: control.checked
-            ? (control.customFill ? Qt.tint(control.restFill, Qt.alpha(Theme.tokens.text, 0.08)) : Theme.tokens.surfaceOverlay)
+            ? (control.customFill ? Qt.tint(control.restFill, Theme.tokens.layerWell) : Theme.tokens.surfaceOverlay)
             : control.restFill
         readonly property color statusFill: control.error ? Qt.tint(baseFill, Qt.alpha(Theme.tokens.error, 0.12)) : baseFill
         readonly property real stateLayer: control.down ? Metrics.statePressed : control.hovered ? Metrics.stateHover : 0

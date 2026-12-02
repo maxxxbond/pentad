@@ -39,11 +39,11 @@ Item {
 
     Column {
         anchors.fill: parent
-        spacing: 4
+        spacing: Metrics.space1
         Row {
             width: parent.width
             height: 30
-            spacing: 4
+            spacing: Metrics.space1
             PentadText {
                 width: Math.max(0, parent.width - 3 * 28 - 3 * 4)
                 // Stand-alone form: a heading uses the nominative month name, not the genitive some languages use in "MMMM yyyy".
@@ -128,7 +128,7 @@ Item {
                         contentItem: Item {
                             Text {
                                 anchors.fill: parent
-                                anchors.bottomMargin: 4
+                                anchors.bottomMargin: Metrics.space1
                                 text: dayButton.text
                                 color: dateCell.isToday ? Theme.tokens.accent
                                     : dateCell.currentMonth ? Theme.tokens.text : Theme.tokens.textMuted
@@ -197,7 +197,7 @@ Item {
             Column {
                 id: agenda
                 width: parent.width
-                spacing: 4
+                spacing: Metrics.space1
                 Repeater {
                     model: root.dayEvents
                     delegate: ContinuousSurface {
@@ -228,9 +228,9 @@ Item {
                         }
                         Column {
                             anchors.left: markCircle.right
-                            anchors.leftMargin: 8
+                            anchors.leftMargin: Metrics.space2
                             anchors.right: parent.right
-                            anchors.rightMargin: 16
+                            anchors.rightMargin: Metrics.space4
                             anchors.verticalCenter: parent.verticalCenter
                             PentadText {
                                 width: parent.width

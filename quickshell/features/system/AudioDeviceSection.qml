@@ -137,7 +137,7 @@ Column {
                 id: volumeRow
                 visible: !section.owner.compact
                 width: section.width
-                spacing: 8
+                spacing: Metrics.space2
                 PentadButton {
                     id: muteButton
                     text: ""

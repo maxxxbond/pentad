@@ -468,7 +468,7 @@ ComboBox {
         width: control.wellSize
         height: control.wellSize
         radius: width / 2
-        color: Qt.alpha(Theme.tokens.text, control.engaged ? 0.12 : 0.06)
+        color: control.engaged ? Theme.tokens.layerPressed : Theme.tokens.layerHover
         transform: Scale {
             origin.x: control.width / 2 - well.x
             origin.y: control.height / 2 - well.y
@@ -497,7 +497,7 @@ ComboBox {
         id: capsule
         readonly property color statusFill: control.error ? Qt.tint(control.fill, Qt.alpha(Theme.tokens.error, 0.12)) : control.fill
         radius: Metrics.radiusPill
-        color: control.listOpen || control.down || control.hovered ? Qt.tint(statusFill, Qt.alpha(Theme.tokens.text, Metrics.stateHover)) : statusFill
+        color: control.listOpen || control.down || control.hovered ? Qt.tint(statusFill, Theme.tokens.layerHover) : statusFill
         border.width: control.error || control.visualFocus ? 1 : 0
         border.color: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
         opacity: control.enabled ? 1 : 0.55
@@ -576,7 +576,7 @@ ComboBox {
                     height: control.highlightSpan.height
                     z: 0
                     radius: Metrics.radiusPopover - control.listPadding
-                    color: Qt.alpha(Theme.tokens.text, 0.08)
+                    color: Theme.tokens.layerWell
                     opacity: control.clamp01(highlightFade.value)
                     visible: opacity > 0.001
                 }
@@ -584,7 +584,7 @@ ComboBox {
                 ScrollBar.vertical: ScrollBar {
                     policy: options.contentHeight > options.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
                     implicitWidth: 6
-                    contentItem: Rectangle { radius: Metrics.radiusTag; color: Qt.alpha(Theme.tokens.text, 0.24) }
+                    contentItem: Rectangle { radius: Metrics.radiusTag; color: Theme.tokens.layerHandle }
                 }
             }
         }
@@ -597,7 +597,7 @@ ComboBox {
         readonly property bool current: control.currentIndex === index
         width: ListView.view ? ListView.view.width : control.width
         height: Metrics.controlMedium
-        leftPadding: 12
+        leftPadding: Metrics.space3
         rightPadding: 10
         text: {
             const entry = modelData;
@@ -619,7 +619,7 @@ ComboBox {
                 id: rowLabel
                 anchors.left: parent.left
                 anchors.right: check.left
-                anchors.rightMargin: 8
+                anchors.rightMargin: Metrics.space2
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.text
                 textFormat: Text.PlainText

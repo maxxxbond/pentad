@@ -116,9 +116,9 @@ Item {
         }
         PentadText {
             anchors.left: titleIcon.right
-            anchors.leftMargin: 12
+            anchors.leftMargin: Metrics.space3
             anchors.right: closeButton.left
-            anchors.rightMargin: 12
+            anchors.rightMargin: Metrics.space3
             anchors.verticalCenter: parent.verticalCenter
             text: root.tr('Screenshots')
             textFormat: Text.PlainText
@@ -141,7 +141,7 @@ Item {
             accessibleName: root.tr('Close')
             background: Rectangle {
                 radius: height / 2
-                color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+                color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Theme.tokens.layerHover : "transparent"
                 border.width: closeButton.visualFocus ? 2 : 0
                 border.color: Theme.tokens.accent
             }
@@ -162,8 +162,8 @@ Item {
             x: root.gutter
             width: Math.max(0, scroll.availableWidth - 2 * root.gutter)
             topPadding: 20
-            bottomPadding: 24
-            spacing: 24
+            bottomPadding: Metrics.space5
+            spacing: Metrics.space5
 
             SettingsSection {
                 width: body.width
@@ -337,7 +337,7 @@ Item {
                     color: Theme.tokens.text
                     font.family: 'monospace'
                     font.pixelSize: Metrics.textCaption
-                    padding: 16
+                    padding: Metrics.space4
                     text: {
                         try {
                             return Settings.hyprlandScreenshotBindings(root.draft);
@@ -363,9 +363,9 @@ Item {
             anchors.left: parent.left
             anchors.leftMargin: root.gutter
             anchors.right: actions.left
-            anchors.rightMargin: 16
+            anchors.rightMargin: Metrics.space4
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Metrics.space2
             visible: root.message !== ''
             PentadIcon {
                 visible: root.failed
@@ -392,7 +392,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: root.gutter
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Metrics.space2
             PentadButton {
                 id: resetButton
                 objectName: "screenshot-settings-reset"
@@ -401,7 +401,7 @@ Item {
                 controlHeight: Metrics.controlMedium
                 background: Rectangle {
                     radius: height / 2
-                    color: resetButton.down ? Theme.tokens.surfaceOverlay : resetButton.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+                    color: resetButton.down ? Theme.tokens.surfaceOverlay : resetButton.hovered ? Theme.tokens.layerHover : "transparent"
                     border.width: resetButton.visualFocus ? 2 : 0
                     border.color: Theme.tokens.accent
                 }

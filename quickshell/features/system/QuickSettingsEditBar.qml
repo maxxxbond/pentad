@@ -21,7 +21,7 @@ Item {
     opacity: bar.editing ? 1 : 0
     enabled: bar.editing
     clip: true
-    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
 
     Rectangle {
         id: columnTrack
@@ -43,7 +43,7 @@ Item {
             height: Metrics.controlSmall
             radius: height / 2
             color: Theme.tokens.accent
-            Behavior on x { NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard } }
         }
         Row {
             id: columnRow

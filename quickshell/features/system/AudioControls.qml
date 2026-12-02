@@ -174,13 +174,13 @@ Item {
             id: content
             anchors.fill: parent
             anchors.margins: root.compact ? 0 : 12
-            spacing: 8
+            spacing: Metrics.space2
 
             Row {
                 visible: root.compact && !root.detailsExpanded && !root.ranged
                 width: content.width
                 height: root.presentation === "tile" ? 104 : 48
-                spacing: 8
+                spacing: Metrics.space2
                 Repeater {
                     model: root.kinds
                     PentadControl {

@@ -70,7 +70,7 @@ Item {
             + (hasDetails ? Metrics.controlLarge : 0) : Metrics.controlLarge
     visible: compatible
     scale: (primary.down || details.down) && presentation !== "range-horizontal" && presentation !== "range-vertical" ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeStandard } }
     activeFocusOnTab: !primary.enabled && !details.visible
         && !(rangeControl.visible && rangeControl.slider.enabled)
     Accessible.role: Accessible.Grouping
@@ -460,14 +460,14 @@ Item {
             PentadChevron {
                 visible: root.rowToggleDetails
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: Metrics.space3
                 anchors.verticalCenter: parent.verticalCenter
                 engaged: details.hovered || details.visualFocus || details.down
             }
             Text {
                 visible: root.rowToggleDetails && (root.pending || !!(root.controlState && root.controlState.error))
                 anchors.right: parent.right
-                anchors.rightMargin: 32
+                anchors.rightMargin: Metrics.space6
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.controlState && root.controlState.error ? "!" : "…"
                 color: root.controlState && root.controlState.error ? Theme.tokens.error : Theme.tokens.textMuted
@@ -550,7 +550,7 @@ Item {
             Column {
                 id: choiceRows
                 width: choiceScroll.availableWidth
-                spacing: 4
+                spacing: Metrics.space1
                 Repeater {
                     model: root.controlState && Array.isArray(root.controlState.choices) ? root.controlState.choices : []
                     PentadButton {

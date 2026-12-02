@@ -28,7 +28,7 @@ Menu {
         onDismissRequested: control.close()
     }
 
-    padding: 4
+    padding: Metrics.space1
     spacing: 0
 
     background: ContinuousSurface {
@@ -74,7 +74,7 @@ Menu {
             }
 
             background: ContinuousSurface {
-                fill: !row.separator && row.highlighted ? Qt.alpha(Theme.tokens.text, 0.08) : "transparent"
+                fill: !row.separator && row.highlighted ? Theme.tokens.layerHover : "transparent"
                 extent: Metrics.radiusMedium
                 opacity: row.enabled ? 1 : 0.4
             }

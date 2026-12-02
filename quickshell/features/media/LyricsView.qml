@@ -116,7 +116,7 @@ Column {
         visible: root.lyricsMode === "synced"
         width: parent.width
         height: 36
-        spacing: 8
+        spacing: Metrics.space2
         MediaButton {
             text: root.singalong ? "Switch to reading lyrics" : "Switch to sing-along lyrics"
             glyph: root.singalong ? "mic_external_on" : "format_align_left"
@@ -149,7 +149,7 @@ Column {
             implicitWidth: 54
             implicitHeight: 28
             contentItem: Text { text: offsetReset.text; color: root.accent; font.family: "monospace"; font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { color: "transparent"; radius: 6 }
+            background: Rectangle { color: "transparent"; radius: Metrics.radiusSmall }
             onPressed: root.services.lyrics.offsetMs = 0
         }
         MediaButton { text: "Later by 250 milliseconds"; glyph: "add"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.min(10000, root.services.lyrics.offsetMs + 250) }
@@ -173,7 +173,7 @@ Column {
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
-                radius: 8
+                radius: Metrics.radiusMedium
                 color: followButton.down ? root.accent : followButton.hovered
                     ? Qt.alpha(root.accent, 0.8) : Qt.alpha(root.accent, 0.16)
                 border.width: 1
@@ -185,7 +185,7 @@ Column {
         id: searchBox
         visible: false
         width: parent.width
-        spacing: 4
+        spacing: Metrics.space1
         TextField {
             id: lyricsSearch
             width: parent.width - 36
@@ -215,7 +215,7 @@ Column {
             Column {
                 id: lyricList
                 width: lyricsFlick.width
-                spacing: 8
+                spacing: Metrics.space2
                 Text {
                     id: plainLyrics
                     visible: root.lyricsMode === "plain"
@@ -242,8 +242,8 @@ Column {
                         Text {
                             id: lyricText
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
+                            anchors.leftMargin: Metrics.space2
+                            anchors.rightMargin: Metrics.space2
                             anchors.topMargin: 6
                             anchors.bottomMargin: 6
                             text: modelData.text || "♪"

@@ -11,7 +11,7 @@ Item {
     // Switched-off widgets keep their footprint but lose the accent.
     property bool dimmed: false
     readonly property color litColor: dimmed ? Qt.alpha(Theme.tokens.accent, 0.4) : Theme.tokens.accent
-    readonly property color dimColor: Qt.alpha(Theme.tokens.text, 0.12)
+    readonly property color dimColor: Theme.tokens.layerTrack
     readonly property real inset: 5
     readonly property real barHeight: 7
     readonly property real menuWidth: 14
@@ -30,7 +30,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Metrics.radiusTag
-        color: Qt.alpha(Theme.tokens.text, 0.05)
+        color: Theme.tokens.layerWell
     }
     Rectangle {
         x: root.inset; y: root.inset

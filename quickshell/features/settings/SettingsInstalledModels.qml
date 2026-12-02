@@ -121,7 +121,7 @@ Item {
                                 SequentialAnimation on scale {
                                     running: card.modelData.loaded && !Theme.tokens.reducedMotion && root.visible
                                     loops: Animation.Infinite
-                                    NumberAnimation { from: 0.6; to: 1.15; duration: Motion.long * 3; easing.type: Easing.OutCubic }
+                                    NumberAnimation { from: 0.6; to: 1.15; duration: Motion.long * 3; easing.type: Motion.easeStandard }
                                     NumberAnimation { from: 1.15; to: 0.6; duration: Motion.long * 3; easing.type: Easing.InOutQuad }
                                 }
                             }

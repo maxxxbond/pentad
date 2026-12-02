@@ -16,7 +16,7 @@ Item {
     property var selectedIds: []
     // 64 in the window; the quick tab passes 56.
     property int tileHeight: 64
-    readonly property int spacing: 4
+    readonly property int spacing: Metrics.space1
     // The view passes its own count, so keyboard navigation sees the same tiles.
     property int slots: Math.max(1, Math.floor((width + spacing) / (tileHeight + spacing)))
     readonly property bool overflows: photos.length > slots

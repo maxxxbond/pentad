@@ -191,7 +191,7 @@ PanelWindow {
         color: Theme.tokens.surfaceRaised
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Motion.short } }
-        Behavior on y { NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
         Rectangle {
             anchors.fill: parent
             z: -1
@@ -292,7 +292,7 @@ PanelWindow {
                 text: root.message
                 color: Theme.tokens.textMuted
                 font.family: Theme.tokens.fontFamily
-                font.pixelSize: 12
+                font.pixelSize: Metrics.textCaption
                 elide: Text.ElideRight
             }
         }

@@ -30,11 +30,11 @@ Item {
     Column {
         id: content
         width: root.width
-        spacing: 8
+        spacing: Metrics.space2
         PentadTextField { id: amount; width: parent.width; placeholderText: 'Value'; text: root.services.toolWorkspace.draftFor('pentad.units'); onTextChanged: root.services.toolWorkspace.setDraft('pentad.units', text) }
         PentadComboBox { id: category; width: parent.width; model: ['length','mass','time','temperature'] }
         Row {
-            width: parent.width; spacing: 8
+            width: parent.width; spacing: Metrics.space2
             PentadComboBox { id: from; width: (parent.width - 8) / 2; model: root.unitList }
             PentadComboBox { id: to; width: (parent.width - 8) / 2; model: root.unitList; currentIndex: Math.min(1, count - 1) }
         }

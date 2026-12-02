@@ -145,12 +145,12 @@ Item {
 
     Column {
         anchors.fill: parent
-        spacing: 8
+        spacing: Metrics.space2
         Row {
             id: header
             width: parent.width
             height: 40
-            spacing: 8
+            spacing: Metrics.space2
             PentadButton {
                 objectName: "control-center-details-back"
                 chevron: "left"
@@ -236,7 +236,7 @@ Item {
             Column {
                 id: details
                 width: scroller.width
-                spacing: 8
+                spacing: Metrics.space2
                 // Only the shown section exists; the others are built when they are opened.
                 Loader {
                     id: networkLoader

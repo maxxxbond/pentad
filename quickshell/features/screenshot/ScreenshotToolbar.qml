@@ -128,7 +128,7 @@ ContinuousSurface {
     height: horizontal ? thickness : length
     extent: thickness / 2
     fill: Theme.tokens.surface
-    edge: Qt.alpha(Theme.tokens.text, 0.08)
+    edge: Theme.tokens.layerWell
     clipContent: false
     onVisibleChanged: {
         if (!visible) {
@@ -164,7 +164,7 @@ ContinuousSurface {
         Layout.bottomMargin: horizontal ? 0 : 4
         implicitWidth: horizontal ? 1 : Metrics.controlSmall - 10
         implicitHeight: horizontal ? Metrics.controlSmall - 10 : 1
-        color: Qt.alpha(Theme.tokens.text, 0.14)
+        color: Theme.tokens.layerTrack
     }
 
     GridLayout {
@@ -272,14 +272,14 @@ ContinuousSurface {
                     radius: 5
                     color: root.annotationColor
                     border.width: 1
-                    border.color: Qt.alpha(Theme.tokens.text, 0.35)
+                    border.color: Theme.tokens.textFaint
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 1
-                        radius: 4
+                        radius: Metrics.radiusTag
                         color: 'transparent'
                         border.width: 1
-                        border.color: Qt.rgba(1, 1, 1, 0.25)
+                        border.color: Qt.alpha(Theme.tokens.onGlass, 0.25)
                     }
                 }
             }
@@ -373,17 +373,17 @@ ContinuousSurface {
 
     PentadPopup {
         id: colorPopup
-        padding: 8
+        padding: Metrics.space2
         implicitWidth: 5 * Metrics.controlSmall + 4 * 4 + 16
         implicitHeight: 2 * Metrics.controlSmall + 4 + 16
         background: ContinuousSurface {
             extent: 14
             fill: Theme.tokens.surfaceRaised
-            edge: Qt.alpha(Theme.tokens.text, 0.08)
+            edge: Theme.tokens.layerWell
         }
         contentItem: Grid {
             columns: 5
-            spacing: 4
+            spacing: Metrics.space1
             Repeater {
                 id: swatches
                 model: root.inkColors
@@ -400,7 +400,7 @@ ContinuousSurface {
                         radius: height / 2
                         color: swatchButton.modelData
                         border.width: swatchButton.visualFocus || swatchButton.hovered ? 2 : 1
-                        border.color: swatchButton.visualFocus || swatchButton.hovered ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.2)
+                        border.color: swatchButton.visualFocus || swatchButton.hovered ? Theme.tokens.text : Theme.tokens.layerHandle
                     }
                     onClicked: {
                         root.colorChosen(modelData);
@@ -425,18 +425,18 @@ ContinuousSurface {
     PentadPopup {
         id: sizePopup
         readonly property var presets: root.hasFontSize ? root.fontPresets : root.strokePresets
-        padding: 8
+        padding: Metrics.space2
         implicitWidth: 5 * Metrics.controlSmall + 4 * 4 + 16
         implicitHeight: 2 * Metrics.controlSmall + 8 + 16
         background: ContinuousSurface {
             extent: 14
             fill: Theme.tokens.surfaceRaised
-            edge: Qt.alpha(Theme.tokens.text, 0.08)
+            edge: Theme.tokens.layerWell
         }
         contentItem: Column {
-            spacing: 8
+            spacing: Metrics.space2
             Row {
-                spacing: 4
+                spacing: Metrics.space1
                 Repeater {
                     model: sizePopup.presets
                     ScreenshotIconButton {

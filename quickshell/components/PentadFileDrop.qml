@@ -53,7 +53,7 @@ Control {
     // How far the ring and the success flood are shown, 0..1, for hosts and tests.
     readonly property color ink: Theme.tokens.text
     readonly property color page: Theme.tokens.surface
-    readonly property color disc: Qt.alpha(Theme.tokens.text, 0.08)
+    readonly property color disc: Theme.tokens.layerWell
     // The circle and its glyph, inverting as the file comes over the zone.
     readonly property color circleColor: mix(disc, ink, hot)
     readonly property color glyphColor: mix(ink, page, hot)
@@ -196,7 +196,7 @@ Control {
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
                     fillColor: "transparent"
-                    strokeColor: Qt.alpha(Theme.tokens.text, 0.14)
+                    strokeColor: Theme.tokens.layerTrack
                     strokeWidth: 3 * core.unit
                     PathAngleArc {
                         centerX: core.width / 2

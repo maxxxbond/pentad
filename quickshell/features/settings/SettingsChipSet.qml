@@ -50,7 +50,7 @@ FocusScope {
         ContinuousSurface {
             anchors.fill: parent
             fill: chip.checked ? Theme.tokens.surfaceOverlay
-                : chipHover.hovered ? Qt.alpha(Theme.tokens.text, 0.08) : Qt.alpha(Theme.tokens.text, 0.04)
+                : chipHover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
             edge: chip.visualFocus ? Theme.tokens.accent : "transparent"
             // Chips are capsules (user decision, 2026-10-19).
             capsule: true
@@ -59,7 +59,7 @@ FocusScope {
         Row {
             id: content
             anchors.centerIn: parent
-            spacing: 4
+            spacing: Metrics.space1
             PentadIcon {
                 visible: chip.checked
                 anchors.verticalCenter: parent.verticalCenter
@@ -86,7 +86,7 @@ FocusScope {
     Flow {
         id: flow
         width: parent.width
-        spacing: 4
+        spacing: Metrics.space1
         layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
         Chip {
             objectName: "chip_" + root.sentinel

@@ -12,7 +12,7 @@ Column {
     property string pendingRequestId: ""
     property string errorMessage: ""
     readonly property bool canControl: !!controller && !services.preview && !services.safeMode
-    spacing: 8
+    spacing: Metrics.space2
     width: 220
 
     function request(action) {
@@ -50,7 +50,7 @@ Column {
         Accessible.name: text
     }
     Row {
-        spacing: 8
+        spacing: Metrics.space2
         PentadButton {
             text: root.timerState.status === "running" ? "Pause"
                 : root.timerState.status === "paused" ? "Resume"

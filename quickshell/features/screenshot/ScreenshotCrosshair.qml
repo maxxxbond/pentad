@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.components
+import qs.theme
 
 Item {
     id: root
@@ -33,11 +34,11 @@ Item {
                 Rectangle {
                     x: -1; y: -1
                     width: arm.width + 2; height: arm.height + 2
-                    color: Qt.rgba(0, 0, 0, 0.55)
+                    color: Theme.tokens.glassEdge
                 }
                 Rectangle {
                     anchors.fill: parent
-                    color: 'white'
+                    color: Theme.tokens.onGlass
                 }
             }
         }
@@ -46,8 +47,8 @@ Item {
         visible: !root.camera
         x: root.px - 1; y: root.py - 1
         width: 3; height: 3
-        color: Qt.rgba(0, 0, 0, 0.55)
-        Rectangle { x: 1; y: 1; width: 1; height: 1; color: 'white' }
+        color: Theme.tokens.glassEdge
+        Rectangle { x: 1; y: 1; width: 1; height: 1; color: Theme.tokens.onGlass }
     }
 
     Rectangle {
@@ -58,14 +59,14 @@ Item {
         width: 34
         height: 34
         radius: height / 2
-        color: Qt.rgba(0.07, 0.08, 0.09, 0.78)
+        color: Theme.tokens.glass
         border.width: 1.5
-        border.color: Qt.rgba(1, 1, 1, 0.85)
+        border.color: Theme.tokens.onGlass
         PentadIcon {
             anchors.centerIn: parent
             source: Qt.resolvedUrl('../../assets/icons/material/media/photo-camera-symbolic.svg')
             pixelSize: 18
-            color: 'white'
+            color: Theme.tokens.onGlass
         }
     }
 
@@ -79,12 +80,12 @@ Item {
         width: readout.implicitWidth + 14
         height: 20
         radius: 6
-        color: Qt.rgba(0.07, 0.08, 0.09, 0.78)
+        color: Theme.tokens.glass
         PentadText {
             id: readout
             anchors.centerIn: parent
             role: 'caption'
-            color: 'white'
+            color: Theme.tokens.onGlass
             wrapMode: Text.NoWrap
             font.features: ({ 'tnum': 1 })
             text: root.label

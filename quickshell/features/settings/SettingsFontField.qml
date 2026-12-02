@@ -55,7 +55,7 @@ Control {
         id: face
         anchors.fill: parent
         radius: Metrics.radiusPill
-        color: root.open || tap.pressed || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, Metrics.stateHover)) : Theme.tokens.surfaceOverlay
+        color: root.open || tap.pressed || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
         border.width: root.visualFocus ? 1 : 0
         border.color: Theme.tokens.accent
         opacity: root.enabled ? 1 : 0.55
@@ -65,8 +65,8 @@ Control {
         objectName: "fontCurrent"
         anchors.left: parent.left
         anchors.right: chevron.left
-        anchors.leftMargin: 16
-        anchors.rightMargin: 8
+        anchors.leftMargin: Metrics.space4
+        anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
         text: root.value
         textFormat: Text.PlainText
@@ -79,12 +79,12 @@ Control {
         id: chevron
         readonly property bool engaged: hover.hovered || root.visualFocus || root.open
         anchors.right: parent.right
-        anchors.rightMargin: 4
+        anchors.rightMargin: Metrics.space1
         anchors.verticalCenter: parent.verticalCenter
         width: root.height - 8
         height: width
         radius: Metrics.radiusPill
-        color: Qt.alpha(Theme.tokens.text, engaged ? 0.12 : 0.06)
+        color: engaged ? Theme.tokens.layerPressed : Theme.tokens.layerHover
         opacity: root.enabled ? 1 : 0.55
         PentadChevron {
             anchors.centerIn: parent
@@ -105,20 +105,20 @@ Control {
     PentadPopup {
         id: picker
         objectName: "fontPicker"
-        padding: 8
-        margins: 8
+        padding: Metrics.space2
+        margins: Metrics.space2
         implicitWidth: Math.max(root.width, 280)
         onOpened: { root.filter = ""; filterField.text = ""; filterField.forceActiveFocus(); list.positionViewAtIndex(Math.max(0, root.shown.indexOf(root.value)), ListView.Center); }
         onClosed: root.filter = ""
         contentItem: Column {
-            spacing: 8
+            spacing: Metrics.space2
             PentadTextField {
                 id: filterField
                 width: parent.width
                 implicitHeight: Metrics.controlSmall + 4
                 capsule: Metrics.settingsFieldCapsule
                 fill: Theme.tokens.surfaceOverlay
-                leftPadding: 32
+                leftPadding: Metrics.space6
                 placeholderText: root.searchPlaceholder
                 accessibleName: root.searchPlaceholder
                 onTextEdited: { root.filter = text; list.currentIndex = root.shown.length > 0 ? 0 : -1; }
@@ -148,7 +148,7 @@ Control {
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded
                     implicitWidth: 6
-                    contentItem: Rectangle { radius: Metrics.radiusTag; color: Qt.alpha(Theme.tokens.text, 0.24) }
+                    contentItem: Rectangle { radius: Metrics.radiusTag; color: Theme.tokens.layerHandle }
                 }
                 delegate: Item {
                     id: entry
@@ -169,8 +169,8 @@ Control {
                     PentadText {
                         anchors.left: parent.left
                         anchors.right: mark.left
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 8
+                        anchors.leftMargin: Metrics.space3
+                        anchors.rightMargin: Metrics.space2
                         anchors.verticalCenter: parent.verticalCenter
                         text: entry.modelData
                         textFormat: Text.PlainText
@@ -183,7 +183,7 @@ Control {
                     PentadIcon {
                         id: mark
                         anchors.right: parent.right
-                        anchors.rightMargin: 12
+                        anchors.rightMargin: Metrics.space3
                         anchors.verticalCenter: parent.verticalCenter
                         visible: entry.current
                         source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
