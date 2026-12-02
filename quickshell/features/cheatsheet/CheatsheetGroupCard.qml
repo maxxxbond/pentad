@@ -147,7 +147,7 @@ Item {
             anchors.baseline: actionLabel.baseline
             text: leader.visible ? '.'.repeat(leader.dots) : ''
             textFormat: Text.PlainText
-            color: Qt.alpha(Theme.tokens.textMuted, 0.55)
+            color: Theme.tokens.textFaint
             font.letterSpacing: block.leaderPitch - block.dotAdvance
             wrapMode: Text.NoWrap
             Accessible.ignored: true

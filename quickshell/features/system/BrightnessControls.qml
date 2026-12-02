@@ -127,7 +127,7 @@ Item {
             id: content
             anchors.fill: parent
             anchors.margins: root.compact ? 0 : 12
-            spacing: 4
+            spacing: Metrics.space1
 
             Row {
                 width: content.width

@@ -81,8 +81,8 @@ FocusScope {
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 8
+                    anchors.margins: Metrics.space2
+                    spacing: Metrics.space2
                     Item {
                         id: art
                         Layout.fillWidth: true

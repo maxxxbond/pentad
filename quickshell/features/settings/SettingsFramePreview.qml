@@ -35,7 +35,7 @@ ColumnLayout {
         return Bindings.readValue(documents, { document: item.document, path: item.path.replace(/_[a-z]+$/, key), default: fallback });
     }
 
-    spacing: 8
+    spacing: Metrics.space2
     Accessible.role: Accessible.Graphic
     Accessible.name: t("Frame")
     Accessible.description: t("Margin {margin}, padding {padding}, inner radius {radius} px",
@@ -53,8 +53,8 @@ ColumnLayout {
             height: surface.height + 2 * root.margin * root.unit
             radius: root.marginRadius
             color: Qt.alpha(Theme.tokens.warning, 0.12)
-            Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
-            Behavior on height { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+            Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
+            Behavior on height { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
             Rectangle {
                 id: surface
                 anchors.centerIn: parent
@@ -62,7 +62,7 @@ ColumnLayout {
                 height: root.contentHeight + 2 * root.padding * root.unit
                 radius: root.surfaceRadius
                 color: root.background === "solid" ? Theme.tokens.surfaceOverlay
-                    : root.background === "subtle" ? Theme.tokens.surfaceRaised : Qt.alpha(Theme.tokens.text, 0.05)
+                    : root.background === "subtle" ? Theme.tokens.surfaceRaised : Theme.tokens.layerWell
                 Rectangle {
                     anchors.centerIn: parent
                     width: root.contentWidth
@@ -76,7 +76,7 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Metrics.space3
         Repeater {
             model: [
                 { color: Theme.tokens.warning, text: root.t("Margin ") + root.margin + " px" },

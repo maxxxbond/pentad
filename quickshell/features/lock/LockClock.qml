@@ -76,10 +76,10 @@ Item {
 
         ParallelAnimation {
             id: roll
-            NumberAnimation { target: current; property: "y"; from: cell.height / 2; to: 0; duration: Motion.long * 1.4; easing.type: Easing.OutCubic }
-            NumberAnimation { target: current; property: "opacity"; from: 0; to: 1; duration: Motion.long * 1.4; easing.type: Easing.OutCubic }
-            NumberAnimation { target: old; property: "y"; from: 0; to: -cell.height / 2; duration: Motion.long * 1.4; easing.type: Easing.OutCubic }
-            NumberAnimation { target: old; property: "opacity"; from: 1; to: 0; duration: Motion.long * 1.4; easing.type: Easing.OutCubic }
+            NumberAnimation { target: current; property: "y"; from: cell.height / 2; to: 0; duration: Motion.long * 1.4; easing.type: Motion.easeStandard }
+            NumberAnimation { target: current; property: "opacity"; from: 0; to: 1; duration: Motion.long * 1.4; easing.type: Motion.easeStandard }
+            NumberAnimation { target: old; property: "y"; from: 0; to: -cell.height / 2; duration: Motion.long * 1.4; easing.type: Motion.easeStandard }
+            NumberAnimation { target: old; property: "opacity"; from: 1; to: 0; duration: Motion.long * 1.4; easing.type: Motion.easeStandard }
         }
     }
 

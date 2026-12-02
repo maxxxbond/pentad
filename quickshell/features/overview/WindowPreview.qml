@@ -22,8 +22,8 @@ Rectangle {
     readonly property bool themeIconAvailable: [client?.appId, client?.appClass]
         .some(name => name && Quickshell.hasThemeIcon(String(name)))
     property bool sourceStopped: false
-    radius: 4
-    color: Qt.alpha(Theme.tokens.text, 0.08)
+    radius: Metrics.radiusTag
+    color: Theme.tokens.layerWell
     clip: true
     Accessible.name: caption
     Accessible.role: Accessible.Graphic
@@ -64,11 +64,11 @@ Rectangle {
         Text {
             visible: root.showFallbackTitle && root.width >= 104 && root.height >= 64
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            anchors.margins: 4
+            anchors.margins: Metrics.space1
             text: root.caption
-            color: Qt.alpha(Theme.tokens.text, 0.6)
+            color: Theme.tokens.textMuted
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Metrics.textCaption
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
         }
@@ -79,6 +79,6 @@ Rectangle {
         pixelSize: Math.min(48, Math.max(24, Math.min(root.width, root.height) * 0.4))
         source: root.iconPath()
         symbolic: !root.themeIconAvailable
-        color: Qt.alpha(Theme.tokens.text, 0.6)
+        color: Theme.tokens.textMuted
     }
 }

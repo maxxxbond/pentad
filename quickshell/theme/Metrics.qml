@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import QtQml
+import "../logic/theme.mjs" as ThemeLogic
 
 QtObject {
     readonly property int textCaption: 12
@@ -14,15 +15,18 @@ QtObject {
     readonly property int space4: 16
     readonly property int space5: 24
     readonly property int space6: 32
-    // State layers: the share of the foreground laid over a control's resting fill.
-    readonly property real stateHover: 0.05
-    readonly property real statePressed: 0.12
+    // State layers: the share of the foreground laid over a control's resting fill. The strengths
+    // are the palette's layers (logic/theme.mjs); `Theme.tokens.layer*` are the same as colours.
+    readonly property real stateHover: ThemeLogic.layers.hover
+    readonly property real statePressed: ThemeLogic.layers.pressed
+    // A resting fill that holds something: an icon disc, an empty cover.
+    readonly property real stateWell: ThemeLogic.layers.well
     readonly property real stateDisabled: 0.35
     // A selected item's resting layer: tonal elevation one step above its surroundings, never an accent fill.
-    readonly property real stateSelected: 0.1
+    readonly property real stateSelected: ThemeLogic.layers.selected
     // The empty track of a switch: the share of the foreground laid over whatever is behind it, so
     // the track reads on every tonal level.
-    readonly property real trackRest: 0.16
+    readonly property real trackRest: ThemeLogic.layers.track
     readonly property int controlSmall: 28
     readonly property int controlMedium: 34
     readonly property int controlLarge: 44

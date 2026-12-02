@@ -38,7 +38,7 @@ Item {
     Behavior on exposure {
         NumberAnimation {
             duration: Motion.medium
-            easing.type: Easing.OutCubic
+            easing.type: Motion.easeStandard
         }
     }
     property string currentText: ""
@@ -152,7 +152,7 @@ Item {
         property: "progress"
         from: 0; to: 1
         duration: Theme.tokens.reducedMotion ? 0 : 180
-        easing.type: Easing.OutCubic
+        easing.type: Motion.easeStandard
         onFinished: Qt.callLater(root.updateContent)
     }
 
@@ -215,15 +215,15 @@ Item {
         readonly property bool animateGeometry: root.sharedRenderer && root.exposure > 0 && !Theme.tokens.reducedMotion
         Behavior on animatedCenterX {
             enabled: bubble.animateGeometry
-            NumberAnimation { duration: Motion.long; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Motion.long; easing.type: Motion.easeStandard }
         }
         Behavior on animatedWidth {
             enabled: bubble.animateGeometry
-            NumberAnimation { duration: Motion.long; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Motion.long; easing.type: Motion.easeStandard }
         }
         Behavior on animatedHeight {
             enabled: bubble.animateGeometry
-            NumberAnimation { duration: Motion.long; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Motion.long; easing.type: Motion.easeStandard }
         }
         anchor.rect.x: {
             const centeredX = animatedCenterX - animatedWidth / 2;
@@ -242,11 +242,11 @@ Item {
         anchor.gravity: Edges.Bottom | Edges.Right
         anchor.adjustment: PopupAdjustment.SlideX
 
-        TextMetrics { id: requestedTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; text: root.text }
-        TextMetrics { id: currentTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; text: root.currentText }
-        TextMetrics { id: currentDetailMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: 12; text: root.currentDetail }
-        TextMetrics { id: previousTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; text: root.previousText }
-        TextMetrics { id: previousDetailMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: 12; text: root.previousDetail }
+        TextMetrics { id: requestedTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.text }
+        TextMetrics { id: currentTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.currentText }
+        TextMetrics { id: currentDetailMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; text: root.currentDetail }
+        TextMetrics { id: previousTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.previousText }
+        TextMetrics { id: previousDetailMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; text: root.previousDetail }
         PentadText {
             id: currentTextMeasure
             solid: true
@@ -254,7 +254,7 @@ Item {
             width: bubble.labelWidth
             text: root.currentText
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Metrics.textCaption
             font.weight: Font.Medium
             wrapMode: Text.WordWrap
             maximumLineCount: 2
@@ -266,7 +266,7 @@ Item {
             width: bubble.labelWidth
             text: root.currentDetail
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Metrics.textCaption
             wrapMode: Text.WordWrap
             maximumLineCount: 2
         }
@@ -277,7 +277,7 @@ Item {
             width: bubble.labelWidth
             text: root.previousText
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Metrics.textCaption
             font.weight: Font.Medium
             wrapMode: Text.WordWrap
             maximumLineCount: 2
@@ -289,7 +289,7 @@ Item {
             width: bubble.labelWidth
             text: root.previousDetail
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: Metrics.textCaption
             wrapMode: Text.WordWrap
             maximumLineCount: 2
         }
@@ -350,7 +350,7 @@ Item {
                                 text: parent ? parent.displayText : ""
                                 textFormat: Text.PlainText
                                 solid: true
-                                font.pixelSize: 12
+                                font.pixelSize: Metrics.textCaption
                                 font.weight: Font.Medium
                                 verticalAlignment: root && root.bar ? Text.AlignVCenter : Text.AlignTop
                                 wrapMode: root && root.bar ? Text.NoWrap : Text.WordWrap
@@ -366,7 +366,7 @@ Item {
                                     ? root.activeBarSizeMode === "status" && text.length > 0 : text.length > 0
                                 textFormat: Text.PlainText
                                 solid: true
-                                font.pixelSize: 12
+                                font.pixelSize: Metrics.textCaption
                                 color: Theme.tokens.textMuted
                                 verticalAlignment: root && root.bar ? Text.AlignVCenter : Text.AlignTop
                                 wrapMode: root && root.bar ? Text.NoWrap : Text.WordWrap

@@ -139,7 +139,7 @@ FocusScope {
                     height: card.height - 2 * inset
                     extent: Metrics.radiusCard - inset
                     fill: Theme.tokens.surfaceRaised
-                    Behavior on inset { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+                    Behavior on inset { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
                     Image {
                         id: thumb
                         objectName: "wallpaperThumb"
@@ -151,7 +151,7 @@ FocusScope {
                         smooth: true
                         scale: cardHover.hovered && !card.selected ? 1.04 : 1
                         opacity: status === Image.Ready ? 1 : 0
-                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
+                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard } }
                         Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
                     }
                     PentadIcon {
@@ -171,19 +171,19 @@ FocusScope {
                         opacity: cardHover.hovered || card.visualFocus ? 1 : 0
                         gradient: Gradient {
                             GradientStop { position: 0; color: "transparent" }
-                            GradientStop { position: 1; color: Qt.alpha("#000000", 0.55) }
+                            GradientStop { position: 1; color: Theme.tokens.scrim }
                         }
                         Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
                         PentadText {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: 8
+                            anchors.margins: Metrics.space2
                             text: card.name
                             textFormat: Text.PlainText
                             role: "caption"
                             solid: true
-                            color: "#FFFFFF"
+                            color: Theme.tokens.onGlass
                             elide: Text.ElideMiddle
                             wrapMode: Text.NoWrap
                         }
@@ -225,11 +225,11 @@ FocusScope {
         width: parent.width
         height: 136
         radius: Metrics.radiusCard
-        color: Qt.alpha(Theme.tokens.text, 0.03)
+        color: Theme.tokens.layerWash
         Column {
             anchors.centerIn: parent
             width: parent.width - 32
-            spacing: 4
+            spacing: Metrics.space1
             PentadIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 source: Qt.resolvedUrl("../../assets/icons/tabler/photo-symbolic.svg")

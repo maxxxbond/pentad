@@ -75,7 +75,7 @@ PentadButton {
             visible: !explanation.visible
             source: Qt.resolvedUrl("../assets/icons/pentad/help-symbolic.svg")
             pixelSize: control.iconSize
-            color: control.engaged ? Theme.tokens.text : Qt.alpha(Theme.tokens.textMuted, 0.9)
+            color: control.engaged ? Theme.tokens.text : Theme.tokens.textMuted
             Accessible.ignored: true
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         }
@@ -99,7 +99,7 @@ PentadButton {
     background: Rectangle {
         radius: width / 2
         color: control.down && !explanation.visible ? Theme.tokens.surfaceOverlay
-            : control.hovered && !explanation.visible ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+            : control.hovered && !explanation.visible ? Theme.tokens.layerHover : "transparent"
         border.width: control.visualFocus ? 2 : 0
         border.color: Theme.tokens.accent
         Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }

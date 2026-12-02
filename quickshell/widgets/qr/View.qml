@@ -94,7 +94,7 @@ Item {
     }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         TextArea {
             id: source; width: parent.width; height: 84
             placeholderText: 'Text or URL (up to 4 KiB)'

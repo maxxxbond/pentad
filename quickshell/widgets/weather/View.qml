@@ -132,10 +132,10 @@ Item {
     Column {
         id: content
         width: root.width
-        spacing: 12
+        spacing: Metrics.space3
         Row {
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             Column {
                 width: parent.width - temperatureLabel.implicitWidth - 48
                 PentadText {
@@ -178,7 +178,7 @@ Item {
 
         Row {
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             PentadButton {
                 id: changeCityButton
                 objectName: 'weather-change-city'
@@ -237,7 +237,7 @@ Item {
 
         Row {
             width: parent.width
-            spacing: 8
+            spacing: Metrics.space2
             visible: !!root.weatherState.value
             Repeater {
                 model: root.weatherState.value ? root.weatherState.value.days : []

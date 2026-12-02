@@ -11,7 +11,7 @@ Column {
     readonly property var choices: state.kind === 'ready' ? Workspaces.workspaceChoicesForOutput(state.value, outputId,
         services.config.documents.layout.workspaceCount) : []
     width: 420
-    spacing: 8
+    spacing: Metrics.space2
     PentadText { text: 'Workspaces'; role: 'title' }
     Repeater {
         model: root.choices

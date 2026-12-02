@@ -86,7 +86,7 @@ FocusScope {
         id: band
         objectName: "settings-sidebar-band"
         anchors.fill: parent
-        color: Qt.alpha(Theme.tokens.text, 0.025)
+        color: Theme.tokens.layerWash
     }
 
     // Search: a field in the full sidebar, a 40x40 button in the rail that opens

@@ -12,7 +12,7 @@ Row {
     // The bar shows its wing slots whole or not at all, so it never asks a widget to shrink.
     property bool compact: false
     signal activated(string action, string instanceId)
-    spacing: 8
+    spacing: Metrics.space2
     readonly property var inputRegions: {
         const result = [];
         for (let i = 0; i < views.count; i++) {

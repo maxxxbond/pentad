@@ -86,7 +86,7 @@ Button {
             width: Math.max(height, badgeLabel.implicitWidth + Metrics.space3)
             height: 20
             radius: height / 2
-            color: Qt.alpha(Theme.tokens.text, Metrics.stateSelected)
+            color: Theme.tokens.layerSelected
             anchors.verticalCenter: parent.verticalCenter
             x: control.mirrored ? 0 : parent.width - width
             PentadText {

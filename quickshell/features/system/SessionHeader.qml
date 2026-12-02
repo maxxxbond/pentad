@@ -63,9 +63,9 @@ Item {
     }
     Column {
         anchors.left: logoMark.right
-        anchors.leftMargin: 12
+        anchors.leftMargin: Metrics.space3
         anchors.right: actionGroup.left
-        anchors.rightMargin: 12
+        anchors.rightMargin: Metrics.space3
         anchors.verticalCenter: parent.verticalCenter
         PentadText {
             objectName: "control-center-user-name"
@@ -105,7 +105,7 @@ Item {
             text: action.text
             shown: action.hovered || action.visualFocus
         }
-        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeStandard } }
         background: Rectangle {
             radius: height / 2
             opacity: action.enabled ? 1 : 0.4

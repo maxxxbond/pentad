@@ -5,7 +5,7 @@ import qs.theme
 Popup {
     id: control
 
-    padding: 4
+    padding: Metrics.space1
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 

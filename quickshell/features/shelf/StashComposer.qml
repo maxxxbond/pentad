@@ -56,14 +56,14 @@ Item {
         id: box
         anchors.left: parent.left
         anchors.right: add.left
-        anchors.rightMargin: 8
+        anchors.rightMargin: Metrics.space2
         anchors.bottom: parent.bottom
         height: Math.min(Math.max(36, field.implicitHeight + 16), 116)
         extent: Metrics.radiusMedium
         clipContent: false
         // Same tones as PentadTextField; the edge only for focus that came from the keyboard.
-        fill: field.activeFocus ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, 0.06))
-            : field.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, 0.05)) : Theme.tokens.surfaceRaised
+        fill: field.activeFocus ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover)
+            : field.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover) : Theme.tokens.surfaceRaised
         edge: field.keyboardFocus ? Theme.tokens.accent : 'transparent'
         Flickable {
             id: scroll

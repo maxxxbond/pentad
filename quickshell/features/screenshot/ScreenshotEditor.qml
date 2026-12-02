@@ -357,14 +357,14 @@ Item {
         width: Math.min(parent.width - 16, message.implicitWidth + 28)
         height: 32
         radius: height / 2
-        color: Qt.rgba(0.07, 0.08, 0.09, 0.78)
+        color: Theme.tokens.glass
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        border.color: Qt.alpha(Theme.tokens.onGlass, 0.12)
         PentadText {
             id: message
             anchors.centerIn: parent
             width: Math.min(implicitWidth, parent.width - 28)
-            color: 'white'
+            color: Theme.tokens.onGlass
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             readonly property string cancelKey: root.services.config.documents.screenshots?.localKeys?.cancel || ''
@@ -479,10 +479,10 @@ Item {
             x: 8
             y: 8
             width: parent.width - 16
-            spacing: 8
+            spacing: Metrics.space2
             Row {
                 width: parent.width
-                spacing: 8
+                spacing: Metrics.space2
                 PentadIcon {
                     source: Qt.resolvedUrl('../../assets/icons/material/screenshot/error-symbolic.svg')
                     color: Theme.tokens.error
@@ -505,7 +505,7 @@ Item {
     Rectangle {
         visible: root.confirmDiscard
         anchors.fill: parent
-        color: '#aa000000'
+        color: Theme.tokens.scrim
         MouseArea {
             anchors.fill: parent
             onClicked: {}
@@ -521,7 +521,7 @@ Item {
                 x: 8
                 y: 8
                 width: parent.width - 16
-                spacing: 8
+                spacing: Metrics.space2
                 PentadText {
                     width: parent.width
                     text: root.services.text('Discard changes?')
@@ -529,7 +529,7 @@ Item {
                 }
                 Flow {
                     width: parent.width
-                    spacing: 8
+                    spacing: Metrics.space2
                     ScreenshotIconButton {
                         text: root.services.text('Keep editing')
                         iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/edit-symbolic.svg')
@@ -571,7 +571,7 @@ Item {
         font.pixelSize: Math.max(12, root.fontSize * canvas.imageScale)
         wrapMode: TextEdit.Wrap
         placeholderText: root.services.text('Enter text')
-        padding: 8
+        padding: Metrics.space2
         background: ContinuousSurface {
             fill: textInput.activeFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.12)) : Theme.tokens.surface
             extent: 16

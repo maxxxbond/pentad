@@ -30,7 +30,7 @@ ColumnLayout {
         }
     }
 
-    spacing: 8
+    spacing: Metrics.space2
     Accessible.name: accessibleName
     Accessible.role: Accessible.Grouping
 
@@ -38,7 +38,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: Metrics.space2
         Repeater {
             model: Pentads.zones
             delegate: Control {
@@ -71,7 +71,7 @@ ColumnLayout {
                 }
                 Column {
                     anchors.fill: parent
-                    anchors.margins: 8
+                    anchors.margins: Metrics.space2
                     spacing: 6
                     opacity: cell.supported ? 1 : 0.55
                     // Mini diagram: side menus, bar with three sections.
@@ -93,7 +93,7 @@ ColumnLayout {
                                 width: menu ? menuWidth : barWidth - root.inset / 2
                                 height: menu ? diagram.height : diagram.height / 3
                                 radius: Metrics.radiusSmall - root.inset
-                                color: modelData.id === cell.modelData.id ? Theme.tokens.accent : Qt.alpha(Theme.tokens.text, 0.12)
+                                color: modelData.id === cell.modelData.id ? Theme.tokens.accent : Theme.tokens.layerTrack
                             }
                         }
                     }

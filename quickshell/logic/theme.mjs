@@ -6,30 +6,174 @@ export function isHexColor(value) {
 }
 const forbiddenFontCharacters = /[\x00-\x1f\x7f;{}<>"'\\():]/;
 
-function luminance(hex) {
-  const channels = [1, 3, 5].map(index => {
-    const value = parseInt(hex.slice(index, index + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+// Perceptual lightness contrast, APCA (the constants of APCA-W3 0.0.98G-4g; see docs/third-party/apca.md).
+// Returns Lc: positive for dark ink on a light fill, negative for light ink on a dark one, about
+// -108 to 106. Unlike a luminance ratio it knows that light text on dark needs more difference, and
+// that a mid-tone fill carries light ink better than dark. Compare magnitudes with contrastLc().
+function screenLuminance(hex) {
+  const coefficients = [0.2126729, 0.7151522, 0.072175];
+  const y = [1, 3, 5].reduce((sum, index, channel) =>
+    sum + (parseInt(hex.slice(index, index + 2), 16) / 255) ** 2.4 * coefficients[channel], 0);
+  return y < 0.022 ? y + (0.022 - y) ** 1.414 : y;
 }
 
-function contrast(first, second) {
-  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+export function lightnessContrast(ink, fill) {
+  const text = screenLuminance(ink);
+  const under = screenLuminance(fill);
+  if (Math.abs(under - text) < 0.0005) return 0;
+  if (under > text) {
+    const value = (under ** 0.56 - text ** 0.57) * 1.14;
+    return value < 0.1 ? 0 : (value - 0.027) * 100;
+  }
+  const value = (under ** 0.65 - text ** 0.62) * 1.14;
+  return value > -0.1 ? 0 : (value + 0.027) * 100;
 }
 
-const minimumAccentContrast = 3;
+export function contrastLc(ink, fill) {
+  return Math.abs(lightnessContrast(ink, fill));
+}
 
-// `hex` scaled toward black in small steps until it has `ratio` contrast with `against`.
-export function readableOn(hex, against, ratio) {
-  const target = luminance(against);
+// The APCA levels the palette rules use.
+export const contrastLevels = {
+  body: 75, // text that is read: titles, values, the words in a hint
+  content: 60, // labels and icons of things that are pressed
+  secondary: 45, // secondary text, status colours, the ink on an accent fill
+  faint: 30, // the least any text may have: placeholders, inactive lines; and what marks a state
+};
+
+// `hex` scaled toward black in small steps until it has `level` contrast (Lc) on `against`.
+export function readableOn(hex, against, level) {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
   let color = hex.toUpperCase();
-  for (let step = 0; step <= 20 && contrast(luminance(color), target) < ratio; step++) {
+  for (let step = 0; step <= 20 && contrastLc(color, against) < level; step++) {
     const factor = 1 - step * 0.04;
     color = "#" + channels.map(value => Math.round(value * factor).toString(16).padStart(2, "0")).join("").toUpperCase();
   }
   return color;
+}
+
+// The base roles: everything a palette has to supply. Every other colour in the shell is derived
+// from these in derivedRoles(), so a palette taken from somewhere else (a wallpaper, a preset) only
+// replaces this table and has to pass contrastProblems().
+// The light palette carries the same sage tint as the dark one, so the two read as one family.
+export const palettes = {
+  dark: {
+    surface: "#111311",
+    surfaceRaised: "#191D18",
+    surfaceOverlay: "#242A22",
+    text: "#F2F4F1",
+    textMuted: "#989F93",
+    outline: "#2E352B",
+    // Hints and explanations: one step up on the dark theme, leaning on its shadow.
+    bubble: "#242A22",
+    onBubble: "#F2F4F1",
+    accent: "#869677",
+    success: "#5BD99F",
+    warning: "#F6B865",
+    error: "#FF786B",
+  },
+  light: {
+    surface: "#F9FAF7",
+    surfaceRaised: "#EEF0EA",
+    surfaceOverlay: "#E2E6DD",
+    text: "#161A15",
+    textMuted: "#555E51",
+    outline: "#C3C9BD",
+    // Hints and explanations: dark ink on the light theme.
+    bubble: "#1C211B",
+    onBubble: "#F2F4F1",
+    accent: "#3E4A37",
+    success: "#216E3A",
+    warning: "#855500",
+    error: "#A5231B",
+  },
+};
+
+// Foreground layers: the share of `text` laid over whatever is behind, so one value reads on every
+// tonal level and in both appearances. These seven are the only strengths a fill may use.
+export const layers = {
+  wash: 0.03, // a resting fill that is barely there: a quiet chip, a placeholder key
+  hover: 0.06,
+  well: 0.08, // a resting fill that holds something: an icon disc, an empty cover, a hairline
+  selected: 0.1,
+  pressed: 0.12,
+  track: 0.16, // the empty part of a switch, a slider, a step indicator
+  handle: 0.24, // a scrollbar handle, a tick, a dashed drop outline
+};
+
+const strongInk = 0.8;
+
+function channels(hex) {
+  return [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
+}
+
+// `hex` at `alpha`, as the #AARRGGBB string QML reads as a colour.
+export function withAlpha(hex, alpha) {
+  const byte = Math.round(Math.min(1, Math.max(0, alpha)) * 255).toString(16).padStart(2, "0");
+  return ("#" + byte + hex.slice(1)).toUpperCase();
+}
+
+// What `hex` at `alpha` looks like over the opaque `under`.
+export function composite(hex, alpha, under) {
+  const below = channels(under);
+  return "#" + channels(hex).map((value, index) => Math.round(value * alpha + below[index] * (1 - alpha))
+    .toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+// Of two inks, the one that reads better on `fill`.
+export function inkOn(fill, first, second) {
+  return contrastLc(first, fill) >= contrastLc(second, fill) ? first : second;
+}
+
+const tonalLevels = ["surface", "surfaceRaised", "surfaceOverlay"];
+
+// The roles computed from the base ones. Inks and layers are `text` at a strength; the faint ink is
+// the weakest strength that still has the faint level on every tonal level, so it differs per palette.
+export function derivedRoles(base) {
+  let faint = 0.35;
+  const readable = strength => tonalLevels.every(level =>
+    contrastLc(composite(base.text, strength, base[level]), base[level]) >= contrastLevels.faint);
+  while (faint < 1 && !readable(faint)) faint = Math.round((faint + 0.05) * 100) / 100;
+  const roles = {
+    // Icons and the labels of things that are pressed: 80 % of the foreground.
+    textStrong: withAlpha(base.text, strongInk),
+    // The quietest ink that is still readable: disabled labels, inactive lines, placeholders.
+    textFaint: withAlpha(base.text, faint),
+    // The dim behind a modal window, and the colours of what is drawn over arbitrary screen content
+    // (the screenshot tools, the magnifier): these do not follow the appearance.
+    scrim: withAlpha("#000000", 0.5),
+    shadow: "#000000",
+    glass: withAlpha("#121417", 0.78),
+    onGlass: "#FFFFFF",
+    glassEdge: withAlpha("#000000", 0.45),
+  };
+  for (const name of Object.keys(layers))
+    roles["layer" + name[0].toUpperCase() + name.slice(1)] = withAlpha(base.text, layers[name]);
+  return roles;
+}
+
+// The contrast rules a palette has to keep, checked on all three tonal levels. Returns the rules
+// that fail as text; an empty list means the palette is usable. The built-in palettes are tested
+// against it, and a generated palette must be too before it is applied.
+export function contrastProblems(tokens) {
+  const problems = [];
+  const need = (name, ink, fill, level) => {
+    const got = contrastLc(ink, fill);
+    if (got < level) problems.push(`${name}: Lc ${got.toFixed(1)} < ${level}`);
+  };
+  const faint = parseInt(tokens.textFaint.slice(1, 3), 16) / 255;
+  for (const level of tonalLevels) {
+    const fill = tokens[level];
+    need(`text on ${level}`, tokens.text, fill, contrastLevels.body);
+    need(`textStrong on ${level}`, composite(tokens.text, strongInk, fill), fill, contrastLevels.content);
+    need(`textMuted on ${level}`, tokens.textMuted, fill, contrastLevels.secondary);
+    need(`textFaint on ${level}`, composite(tokens.text, faint, fill), fill, contrastLevels.faint);
+    for (const status of ["success", "warning", "error"]) need(`${status} on ${level}`, tokens[status], fill, contrastLevels.secondary);
+    need(`accent on ${level}`, tokens.accent, fill, contrastLevels.faint);
+  }
+  need("onAccent on accent", tokens.onAccent, tokens.accent, contrastLevels.secondary);
+  need("onBubble on bubble", tokens.onBubble, tokens.bubble, contrastLevels.body);
+  return problems;
 }
 
 export function resolveTheme(config) {
@@ -51,32 +195,15 @@ export function resolveTheme(config) {
     throw new TypeError("Invalid reducedMotion setting");
   }
 
-  const dark = appearance === "dark";
-  // The light palette carries the same sage tint as the dark one, so the two read as one family.
-  const tokens = {
-    surface: dark ? "#111311" : "#F9FAF7",
-    surfaceRaised: dark ? "#191D18" : "#EEF0EA",
-    surfaceOverlay: dark ? "#242A22" : "#E2E6DD",
-    text: dark ? "#F2F4F1" : "#161A15",
-    textMuted: dark ? "#8E9689" : "#555E51",
-    outline: dark ? "#2E352B" : "#C3C9BD",
-    // Hints and explanations: dark ink on the light theme; on the dark theme one step up, leaning on its shadow.
-    bubble: dark ? "#242A22" : "#1C211B",
-    onBubble: "#F2F4F1",
-    accent: legacyAccents.has(accent.toUpperCase())
-      ? dark ? "#869677" : "#3E4A37"
-      : accent,
-    success: dark ? "#5BD99F" : "#216E3A",
-    warning: dark ? "#F6B865" : "#855500",
-    error: dark ? "#FF786B" : "#A5231B",
+  const base = palettes[appearance];
+  const tokens = Object.assign({}, base, {
+    accent: legacyAccents.has(accent.toUpperCase()) ? base.accent : accent,
     fontFamily,
     reducedMotion,
-  };
+  });
   // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
   // hue, until it stands out from the light surfaces.
-  if (!dark) tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, minimumAccentContrast);
-  const accentLuminance = luminance(tokens.accent);
-  tokens.onAccent = contrast(accentLuminance, luminance(tokens.text))
-    >= contrast(accentLuminance, luminance(tokens.surface)) ? tokens.text : tokens.surface;
-  return tokens;
+  if (appearance === "light") tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, contrastLevels.secondary);
+  tokens.onAccent = inkOn(tokens.accent, tokens.text, tokens.surface);
+  return Object.assign(tokens, derivedRoles(tokens));
 }

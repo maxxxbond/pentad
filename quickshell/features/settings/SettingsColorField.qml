@@ -30,13 +30,6 @@ Item {
         if (!ColorLogic.sameColor(normalized, root.value)) root.committed(normalized);
         return true;
     }
-    // Check-mark color with the better contrast against a swatch.
-    function inkFor(hex) {
-        const color = Qt.color(hex);
-        const channel = function(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-        const luminance = 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
-        return luminance > 0.45 ? "#111311" : "#F2F4F1";
-    }
     onValueChanged: if (!input.activeFocus) revert()
     Component.onCompleted: revert()
 
@@ -87,14 +80,14 @@ Item {
                         radius: width / 2
                         color: sw.modelData
                         scale: swHover.hovered && !sw.on ? 1.1 : 1
-                        Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
-                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+                        Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
+                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
                         PentadIcon {
                             anchors.centerIn: parent
                             visible: sw.on
                             source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
                             pixelSize: 12
-                            color: root.inkFor(sw.modelData)
+                            color: Theme.inkOn(sw.modelData)
                             Accessible.ignored: true
                         }
                     }
@@ -130,7 +123,7 @@ Item {
                     width: Metrics.space4
                     height: Metrics.space4
                     radius: width / 2
-                    color: root.valid ? root.normalized : Qt.alpha(Theme.tokens.text, 0.08)
+                    color: root.valid ? root.normalized : Theme.tokens.layerWell
                 }
             }
         }

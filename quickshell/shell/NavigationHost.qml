@@ -38,7 +38,7 @@ Variants {
             id: entrance
             target: window; property: 'entranceOffset'; to: 0
             duration: window.navigation.mode === 'overview' ? Motion.medium : Motion.short
-            easing.type: Easing.OutCubic
+            easing.type: Motion.easeStandard
         }
         Item {
             id: keys

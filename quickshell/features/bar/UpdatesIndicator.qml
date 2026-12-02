@@ -58,7 +58,7 @@ Item {
         objectName: "bar-updates-icon"
         anchors.fill: parent
         pixelSize: Metrics.statusIcon
-        color: root.tone === "warning" ? Theme.tokens.warning : Qt.alpha(Theme.tokens.text, 0.8)
+        color: root.tone === "warning" ? Theme.tokens.warning : Theme.tokens.textStrong
         accessibleName: root.hint
         source: Qt.resolvedUrl("../../assets/icons/material/updates/system-update-alt-symbolic.svg")
     }

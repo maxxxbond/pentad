@@ -8,7 +8,7 @@ Item {
     property var placements: []
     property int columns: 4
     property real cellHeight: 72
-    property real spacing: 8
+    property real spacing: Metrics.space2
     property Component delegate
     // Editing shows the true spans and the free cells; at rest a short line stretches to the edge.
     property bool editing: false
@@ -31,7 +31,7 @@ Item {
 
     implicitHeight: layoutHeight
     Behavior on implicitHeight {
-        NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
     }
 
     function syncKeys() {
@@ -63,12 +63,12 @@ Item {
             width: root.cellWidth
             height: root.cellHeight
             radius: Math.min(width, height) / 2
-            color: Qt.alpha(Theme.tokens.text, 0.04)
+            color: Theme.tokens.layerWash
             border.width: 1
-            border.color: Qt.alpha(Theme.tokens.text, 0.16)
+            border.color: Theme.tokens.layerTrack
             opacity: 0
             Component.onCompleted: opacity = 1
-            Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
         }
     }
 
@@ -93,19 +93,19 @@ Item {
             sourceComponent: root.delegate
             Behavior on x {
                 enabled: cell.settled && !cell.dragged
-                NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
             }
             Behavior on y {
                 enabled: cell.settled && !cell.dragged
-                NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
             }
             Behavior on width {
                 enabled: cell.settled
-                NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
             }
             Behavior on height {
                 enabled: cell.settled
-                NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
             }
 
             function updateDelegatePlacement() {

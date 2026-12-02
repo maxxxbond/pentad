@@ -38,7 +38,7 @@ PanelWindow {
         id: stage
         objectName: "magnifier-stage"
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.55)
+        color: Theme.tokens.scrim
         focus: true
         Keys.onEscapePressed: window.services.desktop.closeMagnifier()
         MouseArea {
@@ -68,9 +68,9 @@ PanelWindow {
         PentadText {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: frame.bottom
-            anchors.topMargin: 12
+            anchors.topMargin: Metrics.space3
             role: "caption"
-            color: Qt.rgba(1, 1, 1, 0.8)
+            color: Theme.tokens.onGlass
             text: window.services.text("Esc or click to close")
         }
     }

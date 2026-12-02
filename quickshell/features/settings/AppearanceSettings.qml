@@ -12,7 +12,7 @@ Column {
     property string error: ''
     readonly property alias themeEditor: themeForm
     readonly property alias barEditor: barForm
-    spacing: 12
+    spacing: Metrics.space3
     readonly property var themeFields: ({ defaults: {}, settingsFields: [
         { key: 'appearance', label: 'Appearance', kind: 'select', options: [
             { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }

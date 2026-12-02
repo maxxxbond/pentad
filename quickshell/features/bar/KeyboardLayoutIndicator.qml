@@ -9,7 +9,7 @@ import "../../logic/keyboard-layout.mjs" as KeyboardLayout
 Item {
     id: root
     required property var services
-    property color ink: Qt.alpha(Theme.tokens.text, 0.8)
+    property color ink: Theme.tokens.textStrong
     readonly property var desktopState: services.desktop.state
     readonly property var value: desktopState.kind === 'ready' ? desktopState.value : null
     readonly property var layouts: value && value.keyboardLayouts ? value.keyboardLayouts : []
@@ -129,7 +129,7 @@ Item {
             Column {
                 id: menuContent
                 width: parent.width
-                spacing: 4
+                spacing: Metrics.space1
                 PentadText {
                     id: menuTitle
                     width: parent.width

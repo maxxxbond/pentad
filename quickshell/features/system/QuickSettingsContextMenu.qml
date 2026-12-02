@@ -45,7 +45,7 @@ AttachedPopover {
     }
 
     contentItem: Column {
-        spacing: 4
+        spacing: Metrics.space1
         width: 220
         PentadText {
             width: parent.width
@@ -74,7 +74,7 @@ AttachedPopover {
         }
         Flow {
             width: parent.width
-            spacing: 4
+            spacing: Metrics.space1
             Repeater {
                 model: menu.contextDefinition ? menu.contextDefinition.templates : []
                 PentadButton {
@@ -89,7 +89,7 @@ AttachedPopover {
         }
         PentadText { text: menu.services.text("Size in cells"); role: "caption" }
         Row {
-            spacing: 4
+            spacing: Metrics.space1
             Repeater {
                 model: menu.contextPlacement ? menu.sizesFor(menu.contextPlacement.template) : []
                 PentadButton {

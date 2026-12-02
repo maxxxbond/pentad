@@ -261,13 +261,13 @@ Item {
                                 x: Metrics.space3; y: Metrics.space3
                                 width: 36; height: 36
                                 radius: Metrics.radiusPill
-                                color: best.hot ? Theme.tokens.accent : Qt.alpha(Theme.tokens.text, 0.06)
+                                color: best.hot ? Theme.tokens.accent : Theme.tokens.layerWell
                                 Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                                 PentadIcon {
                                     anchors.centerIn: parent
                                     source: Qt.resolvedUrl('../../assets/icons/material/' + best.modelData.symbol + '-symbolic.svg')
                                     pixelSize: Metrics.statusIcon
-                                    color: best.hot ? Theme.tokens.onAccent : Qt.alpha(Theme.tokens.text, 0.8)
+                                    color: best.hot ? Theme.tokens.onAccent : Theme.tokens.textStrong
                                     Accessible.ignored: true
                                 }
                             }
@@ -368,7 +368,7 @@ Item {
                     PentadText {
                         anchors { left: toolIcon.right; leftMargin: 14; right: purpose.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                         text: root.sidebar.tr(toolRow.modelData.manifest.name)
-                        font.weight: Font.Medium; color: Qt.alpha(Theme.tokens.text, 0.85)
+                        font.weight: Font.Medium; color: Theme.tokens.textStrong
                         wrapMode: Text.NoWrap; elide: Text.ElideRight
                     }
                     PentadText {
@@ -463,13 +463,13 @@ Item {
             x: Metrics.space4; anchors.verticalCenter: parent.verticalCenter
             source: Qt.resolvedUrl('../../assets/icons/material/tools/folder-open-symbolic.svg')
             pixelSize: Metrics.statusIcon
-            color: stashDrop.hot ? Theme.tokens.accent : Qt.alpha(Theme.tokens.text, 0.7)
+            color: stashDrop.hot ? Theme.tokens.accent : Theme.tokens.textMuted
             Accessible.ignored: true
         }
         PentadText {
             anchors { left: stashIcon.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
             text: root.sidebar.tr('Keep in Stash')
-            font.weight: Font.Medium; color: Qt.alpha(Theme.tokens.text, 0.85)
+            font.weight: Font.Medium; color: Theme.tokens.textStrong
         }
         PentadText {
             anchors { right: parent.right; rightMargin: Metrics.space4; verticalCenter: parent.verticalCenter }

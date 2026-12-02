@@ -185,7 +185,7 @@ Item {
             id: pager
             x: parent.width - width
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Metrics.space2
             Repeater {
                 model: [-1, 0, 1]
                 delegate: Item {
@@ -199,7 +199,7 @@ Item {
                         anchors.centerIn: parent
                         text: root.pageStart + '–' + (root.pageStart + 9)
                         textFormat: Text.PlainText; font.pixelSize: 13
-                        color: Qt.alpha(Theme.tokens.text, 0.55)
+                        color: Theme.tokens.textMuted
                     }
                     ToolButton {
                         id: pageButton
@@ -220,7 +220,7 @@ Item {
                         }
                         background: Rectangle {
                             radius: height / 2
-                            color: Qt.alpha(Theme.tokens.text, pageButton.down ? 0.18 : pageButton.hovered ? 0.12 : 0.06)
+                            color: Qt.alpha(Theme.tokens.text, Metrics.stateHover + (pageButton.down ? Metrics.statePressed : pageButton.hovered ? Metrics.stateHover : 0))
                             opacity: pageButton.enabled ? 1 : 0.4
                             Behavior on color { ColorAnimation { duration: Motion.short } }
                         }
@@ -234,7 +234,7 @@ Item {
         visible: root.pinnedClients.length > 0
         x: root.layout.x; y: sceneHeader.y + sceneHeader.height
         width: root.layout.width; height: root.layout.pinnedHeight
-        orientation: ListView.Horizontal; spacing: 8; clip: true
+        orientation: ListView.Horizontal; spacing: Metrics.space2; clip: true
         model: root.pinnedClients
         delegate: ToolButton {
             id: pinnedButton
@@ -249,7 +249,7 @@ Item {
                 text: String(pinnedButton.modelData.title || pinnedButton.modelData.appClass || '')
                 textFormat: Text.PlainText; role: 'caption'; elide: Text.ElideRight; wrapMode: Text.NoWrap
             }
-            background: ContinuousSurface { extent: 8; clipContent: false; fill: Qt.alpha(Theme.tokens.text, pinnedButton.hovered ? 0.1 : 0.05) }
+            background: ContinuousSurface { extent: 8; clipContent: false; fill: pinnedButton.hovered ? Theme.tokens.layerPressed : Theme.tokens.layerHover }
         }
     }
     Item {
@@ -287,7 +287,7 @@ Item {
             : root.navigation.selectedWindow ? String(root.navigation.selectedWindow.title || root.navigation.selectedWindow.appClass || '')
             : String(root.sceneWorkspace.monitor || '')
         textFormat: Text.PlainText; elide: Text.ElideRight; wrapMode: Text.NoWrap
-        font.pixelSize: 14; color: root.navigation.error ? Theme.tokens.error : Qt.alpha(Theme.tokens.text, 0.55)
+        font.pixelSize: Metrics.textBody; color: root.navigation.error ? Theme.tokens.error : Theme.tokens.textMuted
     }
     Item { id: dragOverlay; anchors.fill: parent; z: 100 }
 }

@@ -15,7 +15,7 @@ Column {
     function t(source) { return services && typeof services.text === 'function' ? services.text(source) : source; }
     signal settingsEdited(var validatedSettings)
     readonly property var validatedSettings: Rules.validateSettings(manifest, settings)
-    spacing: 8
+    spacing: Metrics.space2
     function change(key, value) {
         var next = Object.assign({}, settings, { [key]: value });
         var result = Rules.validateSettings(manifest, next);
@@ -29,7 +29,7 @@ Column {
             id: fieldRow
             required property var modelData
             width: form.width
-            spacing: 4
+            spacing: Metrics.space1
             readonly property string label: modelData.label ? form.t(modelData.label) : (modelData.labelKey || modelData.key)
             readonly property var value: {
                 var validated = form.validatedSettings;

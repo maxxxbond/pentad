@@ -414,23 +414,23 @@ Item {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { fill: parent; margins: 16; bottomMargin: 20 }
+        anchors { fill: parent; margins: Metrics.space4; bottomMargin: 20 }
     }
     Item {
         id: workspaceHeader
         visible: !!root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
         height: visible ? 34 : 0
         SidebarButton {
             id: backButton
             objectName: 'sidebar-back-to-tools'
             text: ''; width: 34; accessibleName: 'Back to tools'
-            background: ContinuousSurface { fill: backButton.down ? Qt.alpha(Theme.tokens.text, 0.12) : backButton.hovered || backButton.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
-            PentadIcon { anchors.centerIn: parent; source: Qt.resolvedUrl('../../assets/icons/material/media/arrow-back-symbolic.svg'); pixelSize: Metrics.statusIcon; color: Qt.alpha(Theme.tokens.text, 0.8) }
+            background: ContinuousSurface { fill: backButton.down ? Theme.tokens.layerPressed : backButton.hovered || backButton.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
+            PentadIcon { anchors.centerIn: parent; source: Qt.resolvedUrl('../../assets/icons/material/media/arrow-back-symbolic.svg'); pixelSize: Metrics.statusIcon; color: Theme.tokens.textStrong }
             onClicked: root.showCatalog()
         }
         Column {
-            anchors { left: backButton.right; leftMargin: 8; right: workspaceFavorite.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: backButton.right; leftMargin: Metrics.space2; right: workspaceFavorite.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
             PentadText {
                 width: parent.width
                 text: root.toolEntries.find(entry => entry.manifest.id === root.toolState.selectedTool)?.manifest.name || 'Tool'
@@ -449,7 +449,7 @@ Item {
             anchors.right: parent.right; width: 34
             text: ''
             accessibleName: favorite ? 'Unpin tool' : 'Pin tool'
-            background: ContinuousSurface { fill: workspaceFavorite.down ? Qt.alpha(Theme.tokens.text, 0.12) : workspaceFavorite.hovered || workspaceFavorite.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
+            background: ContinuousSurface { fill: workspaceFavorite.down ? Theme.tokens.layerPressed : workspaceFavorite.hovered || workspaceFavorite.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
             PentadIcon {
                 anchors.centerIn: parent
                 source: Qt.resolvedUrl('../../assets/icons/material/tools/star-symbolic.svg')
@@ -463,13 +463,13 @@ Item {
     PentadScrollView {
         id: mainScroll
         visible: !!root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: 16 }
+        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: Metrics.space4 }
         contentWidth: availableWidth
         contentHeight: content.implicitHeight
         Column {
             id: content
             width: mainScroll.availableWidth
-            spacing: 12
+            spacing: Metrics.space3
             Item {
                 visible: !!root.toolState.selectedTool
                 width: parent.width
@@ -477,7 +477,7 @@ Item {
                 Column {
                     id: activeContent
                     width: parent.width
-                    spacing: 8
+                    spacing: Metrics.space2
                     PluginHost {
                         id: activeTool
                         objectName: 'sidebar-active-tool'
@@ -493,7 +493,7 @@ Item {
                     }
                     Row {
                         visible: !!root.toolState.pendingInput
-                        width: parent.width; spacing: 8
+                        width: parent.width; spacing: Metrics.space2
                         SidebarButton { text: 'Replace'; visible: !!root.ingressError; requestedEnabled: !!root.toolState.pendingInput && root.toolState.pendingInput.compatibleIds.indexOf(root.toolState.selectedTool) >= 0; onClicked: root.applyIncoming('replace') }
                         SidebarButton { text: 'Append'; visible: !!root.ingressError && !!activeTool.view && !!activeTool.view.canAppendInput; requestedEnabled: !!root.toolState.pendingInput; onClicked: root.applyIncoming('append') }
                         SidebarButton { text: 'Cancel'; onClicked: root.toolState.clearIngress() }
@@ -522,7 +522,7 @@ Item {
             bottom: toolMode ? parent.bottom : undefined; bottomMargin: visible ? 16 : 0 }
         height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
             : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12)
-        spacing: 12
+        spacing: Metrics.space3
         opacity: covered ? 0 : 1
         scale: covered ? 0.94 : 1
         transformOrigin: Item.Top
@@ -538,7 +538,7 @@ Item {
             Column {
                 id: widgetColumn
                 width: widgetScroll.availableWidth
-                spacing: 12
+                spacing: Metrics.space3
                 Repeater {
                     model: root.visiblePlacements
                     delegate: PentadCard {
@@ -570,7 +570,7 @@ Item {
         }
     }
     DropActions {
-        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: 16 }
+        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: Metrics.space4 }
         anchors.bottomMargin: widgetSection.visible ? 16 : 20
         z: 20
         visible: !!root.dragHover.mime && !root.fileReadRequestId && !!root.toolState.selectedTool

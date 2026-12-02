@@ -163,7 +163,7 @@ PanelWindow {
         visible: opacity > 0
         Behavior on opacity {
             enabled: window.animate
-            NumberAnimation { duration: window.fadeDuration; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: window.fadeDuration; easing.type: Motion.easeStandard }
         }
         onStatusChanged: {
             if (status === Image.Ready) window.reveal(layer);

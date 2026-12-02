@@ -26,11 +26,11 @@ Item {
     Accessible.ignored: true
     Behavior on rotation {
         enabled: !Theme.tokens.reducedMotion
-        NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard }
     }
     Behavior on opacity {
         enabled: !Theme.tokens.reducedMotion
-        NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard }
     }
     PentadIcon {
         anchors.fill: parent

@@ -57,7 +57,7 @@ ContinuousSurface {
         // Concentric with the card: its extent minus the 8 px cover inset.
         Rectangle { id: coverMask; anchors.fill: parent; radius: Math.max(0, root.extent - 8); color: 'white'; visible: false }
         ShaderEffectSource { id: coverMaskTexture; anchors.fill: parent; sourceItem: coverMask; hideSource: true; live: true; visible: false }
-        Rectangle { anchors.fill: parent; radius: coverMask.radius; color: Qt.alpha(Theme.tokens.text, 0.055) }
+        Rectangle { anchors.fill: parent; radius: coverMask.radius; color: Theme.tokens.layerWell }
         Item {
             id: coverSource
             anchors.fill: parent
@@ -109,13 +109,13 @@ ContinuousSurface {
             fontSize: 16
             xAlign: 0
             marqueeEnabled: root.visible
-            color: Qt.alpha(Theme.tokens.text, 0.8)
+            color: Theme.tokens.textStrong
         }
         Text {
             width: parent.width
             height: 14
             text: root.player ? root.player.artist : ''
-            color: Theme.tokens.textMuted; font.family: Theme.tokens.fontFamily; font.pixelSize: 12
+            color: Theme.tokens.textMuted; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
             renderType: Text.NativeRendering
             elide: Text.ElideRight
         }
@@ -123,23 +123,23 @@ ContinuousSurface {
     MediaButton {
         id: exitButton
         objectName: 'island-focus-exit'
-        anchors.right: parent.right; anchors.rightMargin: 8
+        anchors.right: parent.right; anchors.rightMargin: Metrics.space2
         y: 6
         diameter: 20; glyphPixelSize: 14
         text: 'Disable karaoke'; glyph: 'close'
-        foreground: hovered || down ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.35)
+        foreground: hovered || down ? Theme.tokens.text : Theme.tokens.textFaint
         onClicked: root.services.activity.karaoke = false
     }
     Row {
         id: transport
-        anchors.right: parent.right; anchors.rightMargin: 12
+        anchors.right: parent.right; anchors.rightMargin: Metrics.space3
         anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-        spacing: 8
+        spacing: Metrics.space2
         MediaButton {
             objectName: 'island-focus-previous'
             anchors.verticalCenter: parent.verticalCenter
             diameter: 28; text: 'Previous'; glyph: 'skip_previous'
-            foreground: hovered ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.82)
+            foreground: hovered ? Theme.tokens.text : Theme.tokens.textStrong
             enabled: !!root.player && root.player.canPrevious
             onClicked: root.services.media.command(root.player.id, 'previous')
         }
@@ -151,7 +151,7 @@ ContinuousSurface {
             glyph: root.player && root.player.playback === 'playing' ? 'pause' : 'play_arrow'
             enabled: !!root.player && root.player.canPlayPause
             background: Rectangle {
-                radius: 8
+                radius: Metrics.radiusMedium
                 color: playButton.down ? Qt.darker(root.accent, 1.15)
                     : playButton.hovered ? Qt.lighter(root.accent, 1.15) : root.accent
                 opacity: playButton.enabled ? 1 : 0.35
@@ -162,7 +162,7 @@ ContinuousSurface {
             objectName: 'island-focus-next'
             anchors.verticalCenter: parent.verticalCenter
             diameter: 28; text: 'Next'; glyph: 'skip_next'
-            foreground: hovered ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.82)
+            foreground: hovered ? Theme.tokens.text : Theme.tokens.textStrong
             enabled: !!root.player && root.player.canNext
             onClicked: root.services.media.command(root.player.id, 'next')
         }

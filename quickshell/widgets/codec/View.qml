@@ -51,7 +51,7 @@ Item {
     }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         TextArea {
             id: source; objectName: 'codec-tool-source'; width: parent.width; height: 96; wrapMode: TextEdit.Wrap
             placeholderText: 'Text to encode or decode'; text: root.services.toolWorkspace.draftFor('pentad.codec')
@@ -62,7 +62,7 @@ Item {
         }
         Flow {
             objectName: 'codec-tool-modes'
-            width: parent.width; spacing: 8
+            width: parent.width; spacing: Metrics.space2
             Repeater {
                 model: root.modes
                 PentadButton {
@@ -75,7 +75,7 @@ Item {
             }
         }
         Flow {
-            width: parent.width; spacing: 8
+            width: parent.width; spacing: Metrics.space2
             PentadButton { objectName: 'codec-tool-encode'; text: 'Encode'; requestedEnabled: root.mode !== 'jwt'; onPressed: root.run(false) }
             PentadButton { objectName: 'codec-tool-decode'; text: 'Decode'; onPressed: root.run(true) }
             PentadButton { objectName: 'codec-tool-auto'; text: 'Auto'; onPressed: root.runAuto() }

@@ -8,7 +8,7 @@ Item {
     property string source: ""
     property string accessibleName: ""
     property int pixelSize: Metrics.panelIcon
-    property color color: Qt.alpha(Theme.tokens.text, 0.8)
+    property color color: Theme.tokens.textStrong
     property bool symbolic: true
     property bool preserveLuminance: false
     readonly property alias imageStatus: glyphImage.status

@@ -134,7 +134,7 @@ Item {
         property: "shift"
         to: 0
         duration: root.slideDuration
-        easing.type: Easing.OutCubic
+        easing.type: Motion.easeStandard
     }
 
     TextMetrics {
@@ -158,8 +158,8 @@ Item {
         Behavior on foreground { ColorAnimation { duration: arrow.host.hoverDuration } }
         background: Rectangle {
             radius: width / 2
-            color: arrow.down ? Qt.alpha(Theme.tokens.text, 0.14)
-                : arrow.hovered ? Qt.alpha(Theme.tokens.text, 0.07) : "transparent"
+            color: arrow.down ? Theme.tokens.layerPressed
+                : arrow.hovered ? Theme.tokens.layerHover : "transparent"
             border.width: arrow.visualFocus ? 2 : 0
             border.color: Theme.tokens.accent
             Behavior on color { ColorAnimation { duration: arrow.host.hoverDuration } }
@@ -211,7 +211,7 @@ Item {
         readonly property real pairFactor: !host.pair ? 1 : Math.abs(offset) > 1 ? 0
             : offset < 0 ? Math.min(1, Math.abs(host.shift)) : 1
         readonly property real restOpacity: (1 - outside) * pairFactor
-        Behavior on focusLevel { NumberAnimation { duration: label.host.hoverDuration; easing.type: Easing.OutCubic } }
+        Behavior on focusLevel { NumberAnimation { duration: label.host.hoverDuration; easing.type: Motion.easeStandard } }
         width: host.labelWidth
         height: host.height
         x: host.trackWidth / 2 + slot * host.slotSpacing - width / 2 - offset * 4 * focusLevel
@@ -267,9 +267,9 @@ Item {
         // The capsule leans a little towards the side the pointer is about to pick.
         x: (root.width - width) / 2 + ((root.nextEngaged ? 1 : 0) - (root.previousEngaged ? 1 : 0)) * 2
         radius: Metrics.radiusPill
-        color: Qt.alpha(Theme.tokens.text, 0.07)
-        Behavior on x { NumberAnimation { duration: root.hoverDuration; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: root.slideDuration; easing.type: Easing.OutCubic } }
+        color: Theme.tokens.layerWell
+        Behavior on x { NumberAnimation { duration: root.hoverDuration; easing.type: Motion.easeStandard } }
+        Behavior on width { NumberAnimation { duration: root.slideDuration; easing.type: Motion.easeStandard } }
         Accessible.name: root.currentName
         Accessible.role: Accessible.StaticText
     }

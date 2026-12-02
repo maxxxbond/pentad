@@ -9,7 +9,7 @@ ContinuousSurface {
     required property var services
     property var engines: []
     property var selected: ({})
-    readonly property int padding: 8
+    readonly property int padding: Metrics.space2
     readonly property int rowHeight: Metrics.controlSmall + 4
     readonly property var chosen: root.engines.filter(function (engine) {
         return root.selected[engine.id] === true;
@@ -32,7 +32,7 @@ ContinuousSurface {
     height: panelHeight
     extent: Metrics.radiusCard
     fill: Theme.tokens.surface
-    edge: Qt.alpha(Theme.tokens.text, 0.08)
+    edge: Theme.tokens.layerWell
     clipContent: false
 
     Column {
@@ -49,7 +49,7 @@ ContinuousSurface {
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 4
-                spacing: 8
+                spacing: Metrics.space2
                 PentadIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     source: Qt.resolvedUrl('../../assets/icons/material/image-search-symbolic.svg')

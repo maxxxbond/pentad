@@ -337,10 +337,10 @@ Item {
         width: root.width
         columns: root.displayColumns
         cellHeight: 48
-        spacing: 8
+        spacing: Metrics.space2
         editing: root.editing
         placements: root.activeMenu.items
-        Behavior on y { NumberAnimation { duration: Motion.short; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
         delegate: Component {
             FocusScope {
                 id: cell
@@ -455,7 +455,7 @@ Item {
                     fill: "transparent"
                     edge: cell.activeFocus || cell.lifted ? Theme.tokens.accent : Qt.alpha(Theme.tokens.accent, 0.55)
                     extent: Metrics.radiusLarge + 3
-                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -466,7 +466,7 @@ Item {
                     color: "transparent"
                     border.width: cell.activeFocus || cell.lifted ? 2 : 1
                     border.color: cell.activeFocus || cell.lifted ? Theme.tokens.accent : Qt.alpha(Theme.tokens.accent, 0.55)
-                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
                 }
                 MouseArea {
                     id: dragArea
@@ -512,7 +512,7 @@ Item {
                     enabled: root.editing
                     focusPolicy: Qt.NoFocus
                     Accessible.name: root.services.text("Hide ") + tile.label
-                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
                     Behavior on scale { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutBack } }
                     onClicked: root.hideItem(cell.placement.instanceId)
                     background: Rectangle {
@@ -547,7 +547,7 @@ Item {
                     scale: root.editing ? (resizeArea.pressed ? 1.15 : 1) : 0.4
                     Accessible.role: Accessible.Button
                     Accessible.name: root.services.text("Resize ") + tile.label
-                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
                     Behavior on scale { NumberAnimation { duration: Motion.reveal; easing.type: Easing.OutBack } }
                     Behavior on color { ColorAnimation { duration: Motion.state } }
                     PentadIcon {

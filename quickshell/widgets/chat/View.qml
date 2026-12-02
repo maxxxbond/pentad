@@ -336,7 +336,7 @@ Item {
             hoverEnabled: true
             // Borderless like PentadTextField: one elevation step above the card, tinted on hover and focus.
             background: Rectangle {
-                color: composer.activeFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, 0.06)) : composer.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, Metrics.stateHover)) : Theme.tokens.surfaceOverlay
+                color: composer.activeFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : composer.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
                 radius: Metrics.radiusSmall
             }
             onTextChanged: {

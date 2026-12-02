@@ -12,7 +12,7 @@ PentadButton {
     contentItem: Text {
         text: control.text
         textFormat: Text.PlainText
-        color: control.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8)
+        color: control.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
         font.family: Theme.tokens.fontFamily
         font.pixelSize: Metrics.textBody
         horizontalAlignment: Text.AlignHCenter
@@ -21,9 +21,9 @@ PentadButton {
     }
     background: ContinuousSurface {
         fill: control.opened ? Theme.tokens.surface
-            : control.down ? Qt.alpha(Theme.tokens.text, 0.12)
+            : control.down ? Theme.tokens.layerPressed
             : control.visualFocus || control.checked ? Theme.tokens.surfaceOverlay
-            : control.hovered ? Qt.alpha(Theme.tokens.text, 0.05) : Theme.tokens.surfaceRaised
+            : control.hovered ? Theme.tokens.layerHover : Theme.tokens.surfaceRaised
         extent: Metrics.radiusSmall
     }
 }

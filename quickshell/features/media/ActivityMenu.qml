@@ -45,7 +45,7 @@ Column {
     readonly property bool dragHovered: quick.dragHovered || localDrop.containsDrag || dropTabIndex >= 0
     readonly property bool dragOutActive: quick.exportInProgress
     width: 420
-    spacing: 12
+    spacing: Metrics.space3
 
     // The activity facade has no text(); the full services the Stash tab receives carry the shell language.
     function tr(source, args) { return stashServices.text(source, args); }
@@ -194,7 +194,7 @@ Column {
             id: mediaPage
             width: parent.width
             visible: root.currentIndex === 0
-            spacing: 12
+            spacing: Metrics.space3
             PentadText {
                 width: parent.width
                 visible: root.services.media.writable === false
@@ -215,7 +215,7 @@ Column {
                 visible: !card.player
                 Column {
                     anchors.centerIn: parent
-                    spacing: 12
+                    spacing: Metrics.space3
                     PentadIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         source: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
@@ -230,7 +230,7 @@ Column {
             id: localPage
             width: parent.width
             visible: root.currentIndex === 1
-            spacing: 12
+            spacing: Metrics.space3
             Item {
                 id: phoneLine
                 objectName: "activity-phone-line"
@@ -249,7 +249,7 @@ Column {
                         pixelSize: Metrics.statusIcon
                         width: Metrics.statusIcon
                         height: Metrics.statusIcon
-                        color: Qt.alpha(Theme.tokens.text, 0.8)
+                        color: Theme.tokens.textStrong
                     }
                     PentadText {
                         objectName: "activity-phone-name"
@@ -389,7 +389,7 @@ Column {
                 Column {
                     width: parent.width - 40
                     anchors.centerIn: parent
-                    spacing: 12
+                    spacing: Metrics.space3
                     PentadIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         source: Qt.resolvedUrl("../../assets/icons/material/media/cloud-symbolic.svg")

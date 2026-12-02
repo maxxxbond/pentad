@@ -53,9 +53,17 @@ export function scan() {
       const found = (code.match(pattern) || []).length;
       if (found) hits[`${rule}:${rel}`] = found;
     };
-    count("spacing-literal", /\b(?:spacing|[a-zA-Z]*[Mm]argins?|[a-zA-Z]*[Pp]adding):\s*[1-9]\d*\s*$/gm);
-    count("font-literal", /\bpixelSize:\s*\d+\s*$/gm);
-    count("radius-literal", /\b[a-zA-Z]*[Rr]adius:\s*[1-9]\d*\s*$/gm);
+    // A literal ends the line or a one-line block: `spacing: 8`, `{ radius: 6; color: … }`.
+    count("spacing-literal", /\b(?:spacing|[a-zA-Z]*[Mm]argins?|[a-zA-Z]*[Pp]adding):\s*[1-9]\d*\s*(?:$|[;}])/gm);
+    count("font-literal", /\bpixelSize:\s*\d+\s*(?:$|[;}])/gm);
+    count("radius-literal", /\b[a-zA-Z]*[Rr]adius:\s*[1-9]\d*\s*(?:$|[;}])/gm);
+    // Colour comes from Theme.tokens: no colour written out, no foreground strength picked by hand
+    // (the palette has textStrong, textFaint and the layer* fills), no curve named in place.
+    if (!rel.startsWith("theme" + path.sep)) {
+      count("color-literal", /["']#[\da-fA-F]{3,8}["']|["'](?:white|black)["']|\bQt\.(?:rgba|hsla|hsva)\(\s*[\d.]+\s*,/g);
+      count("ink-literal", /\bQt\.alpha\(Theme\.tokens\.text(?:Muted)?,[^)\n]*?\b0?\.\d+/g);
+      count("easing-literal", /\bEasing\.(?:OutCubic|InCubic)\b/g);
+    }
     if (!rel.startsWith("components" + path.sep)) {
       count("raw-control", /^\s*(?:Text|Button|Slider|ComboBox|TextField|Switch)\s*\{/gm);
     }
@@ -73,9 +81,9 @@ if (process.env.UI_CONTRACT_WRITE === "1" && !existsSync(baselinePath)) {
 }
 const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : {};
 
-test("no new motion literal, default-duration animation, glyph icon, font icon, tooltip delay literal or stray chevron", () => {
+test("no new motion, colour, spacing, type or radius literal, glyph icon, font icon, tooltip delay literal or stray chevron", () => {
   const added = Object.entries(hits)
     .filter(([key, count]) => count > (baseline[key] || 0))
     .map(([key, count]) => `${key} (found ${count}, allowed ${baseline[key] || 0})`);
-  assert.deepEqual(added, [], "New contract violations. Use Motion tokens, SVG icons, Metrics.tooltipDelay, PentadChevron, the Metrics spacing, text and radius tokens, and the Pentad* kit controls.");
+  assert.deepEqual(added, [], "New contract violations. Use Motion tokens, Theme.tokens colours, SVG icons, Metrics.tooltipDelay, PentadChevron, the Metrics spacing, text and radius tokens, and the Pentad* kit controls.");
 });

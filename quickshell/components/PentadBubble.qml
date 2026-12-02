@@ -128,7 +128,7 @@ Popup {
                 height: Math.round(width / Math.max(0.25, bubble.mediaRatio))
                 // Concentric with the bubble: its radius less the inset.
                 extent: Metrics.radiusPopover - bubble.inset
-                fill: Theme.config.appearance === "dark" ? Theme.tokens.surface : "#FFFFFF"
+                fill: Theme.tokens.surface
                 Loader {
                     anchors.fill: parent
                     active: bubble.visible && bubble.hasMedia && !bubble.video
@@ -190,7 +190,7 @@ Popup {
                     PentadIcon {
                         id: externalMark
                         anchors.right: parent.right
-                        anchors.rightMargin: 12
+                        anchors.rightMargin: Metrics.space3
                         anchors.verticalCenter: parent.verticalCenter
                         visible: bubble.actionUrl.toString() !== ""
                         source: Qt.resolvedUrl("../assets/icons/material/stash/open-in-new-symbolic.svg")
@@ -212,15 +212,15 @@ Popup {
 
     enter: Transition {
         ParallelAnimation {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.tokens.reducedMotion ? 0 : Motion.short }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.short }
             NumberAnimation {
                 property: "scale"; from: 0.94; to: 1
-                duration: Theme.tokens.reducedMotion ? 0 : Motion.medium
-                easing.type: Easing.OutCubic
+                duration: Motion.medium
+                easing.type: Motion.easeStandard
             }
         }
     }
     exit: Transition {
-        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.tokens.reducedMotion ? 0 : Motion.short }
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.short }
     }
 }

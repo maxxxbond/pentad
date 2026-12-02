@@ -25,6 +25,11 @@ QtObject {
     readonly property var tokens: ThemeLogic.resolveTheme(config)
     readonly property bool automatic: document.appearance === "auto"
 
+    // Of the palette's two inks, the one that reads better on `fill` (a swatch, a user colour).
+    function inkOn(fill) {
+        return ThemeLogic.isHexColor(fill) ? ThemeLogic.inkOn(fill, tokens.text, tokens.surface) : tokens.text;
+    }
+
     function resolve(document) {
         const config = Appearance.resolvedAt(document, new Date());
         ThemeLogic.resolveTheme(config);

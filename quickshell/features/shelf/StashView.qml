@@ -265,7 +265,7 @@ FocusScope {
         x: 12; y: 12; width: root.width - 24; height: 32
         Row {
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
+            spacing: Metrics.space2
             PentadText { id: title; text: root.services.text('Stash'); role: 'section'; font.weight: Font.DemiBold; wrapMode: Text.NoWrap }
             PentadText {
                 anchors.baseline: title.baseline
@@ -275,7 +275,7 @@ FocusScope {
         }
         Row {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
+            spacing: Metrics.space1
             PentadButton {
                 objectName: 'stash-detach'
                 width: 28; controlHeight: 28; iconSize: Metrics.panelIcon; focusPolicy: Qt.TabFocus
@@ -309,7 +309,7 @@ FocusScope {
     Row {
         id: filters
         x: 12; y: search.y + search.height + 8; height: 28
-        spacing: 4
+        spacing: Metrics.space1
         Repeater {
             model: [{ id: 'all', label: 'All' }, { id: 'file', label: 'Files' }, { id: 'photo', label: 'Photos' },
                 { id: 'link', label: 'Links' }, { id: 'text', label: 'Text' }]
@@ -320,14 +320,14 @@ FocusScope {
                 readonly property int count: root.counts[modelData.id] || 0
                 objectName: 'stash-filter-' + modelData.id
                 height: 28
-                leftPadding: 12; rightPadding: 12
+                leftPadding: Metrics.space3; rightPadding: Metrics.space3
                 focusPolicy: Qt.TabFocus
                 text: root.services.text(modelData.label)
                 Accessible.name: text + ' ' + count
                 Accessible.checked: current
                 onClicked: root.stash.filter = modelData.id
                 contentItem: Row {
-                    spacing: 4
+                    spacing: Metrics.space1
                     PentadText { anchors.verticalCenter: parent.verticalCenter; text: chip.text; wrapMode: Text.NoWrap; color: chip.current ? Theme.tokens.text : Theme.tokens.textMuted }
                     PentadText { anchors.verticalCenter: parent.verticalCenter; visible: chip.count > 0; text: chip.count; role: 'caption'; wrapMode: Text.NoWrap; color: Theme.tokens.textMuted }
                 }
@@ -344,7 +344,7 @@ FocusScope {
         x: 6; y: filters.y + filters.height + 8; width: root.width - 12
         height: Math.max(0, bottomBar.y - y - 4)
         opacity: root.dropInvited ? 0.22 : 1
-        Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 140 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.state } }
         ListView {
             id: list
             objectName: 'stash-list'
@@ -426,7 +426,7 @@ FocusScope {
         readonly property bool shown: root.shelf.ready && root.shelf.entries.length === 0 || root.dropInvited || root.justAdded
         opacity: shown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 140 } }
+        Behavior on opacity { NumberAnimation { duration: Motion.state } }
         active: root.dropInvited
         phase: root.justAdded && !root.dropInvited ? 'done' : 'idle'
         fill: root.shelf.entries.length ? Qt.alpha(Theme.tokens.surfaceRaised, 0.94) : Theme.tokens.surfaceRaised
@@ -439,7 +439,7 @@ FocusScope {
         id: bottomBar
         x: 12; width: root.width - 24
         y: root.height - height - 12
-        spacing: 8
+        spacing: Metrics.space2
         PentadText {
             objectName: 'stash-message'
             width: parent.width
@@ -496,7 +496,7 @@ FocusScope {
         property string text: ''
         x: 24; y: 64; width: root.width - 48
         height: Math.min(implicitHeight, root.height - 128)
-        padding: 16
+        padding: Metrics.space4
         background: ContinuousSurface { fill: Theme.tokens.surfaceRaised; extent: Metrics.radiusCard }
         contentItem: PentadScrollView {
             TextArea {

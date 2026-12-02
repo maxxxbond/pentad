@@ -36,7 +36,7 @@ Item {
     TextInput { id: clipboard; visible: false; readOnly: true }
     Column {
         id: content
-        width: root.width; spacing: 8
+        width: root.width; spacing: Metrics.space2
         PentadTextField {
             id: source; objectName: 'timestamp-tool-source'; width: parent.width
             placeholderText: 'Unix time, ISO 8601 or RFC 2822'
@@ -58,7 +58,7 @@ Item {
                 PentadText { id: rowLabel; text: modelData.label; role: 'caption'; color: Theme.tokens.textMuted; width: 88; anchors.verticalCenter: parent.verticalCenter }
                 PentadText {
                     text: modelData.value; wrapMode: Text.NoWrap; elide: Text.ElideRight; color: Theme.tokens.text
-                    anchors { left: rowLabel.right; right: copyButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    anchors { left: rowLabel.right; right: copyButton.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                 }
                 PentadButton {
                     id: copyButton; objectName: 'timestamp-tool-copy-' + modelData.id

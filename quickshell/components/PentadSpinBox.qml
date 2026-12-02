@@ -30,8 +30,8 @@ SpinBox {
     font.pixelSize: Metrics.textBody
     editable: true
     leftPadding: 10
-    topPadding: 4
-    bottomPadding: 4
+    topPadding: Metrics.space1
+    bottomPadding: Metrics.space1
     rightPadding: 40 + endInset
 
     contentItem: TextInput {

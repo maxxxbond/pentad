@@ -15,7 +15,7 @@ Item {
     property real strokeWidth: 2
     property real dashLength: 10
     property real gapLength: 6
-    property color restColor: Qt.alpha(Theme.tokens.text, 0.22)
+    property color restColor: Theme.tokens.layerHandle
     property color activeColor: Qt.alpha(Theme.tokens.accent, 0.9)
     // A faint wash inside the rim, for targets that have no surface of their own (the bar).
     property color fill: "transparent"

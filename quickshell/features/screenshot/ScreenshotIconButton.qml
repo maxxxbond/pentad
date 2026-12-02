@@ -13,7 +13,7 @@ PentadButton {
     property bool tipBeside: false
     property real tipOffset: 12
     readonly property color stateAccent: confirmed ? Theme.tokens.success : error ? Theme.tokens.error : Theme.tokens.accent
-    property color foreground: confirmed || error || checked || emphasized ? stateAccent : visualFocus ? Theme.tokens.text : hovered || down ? Qt.alpha(Theme.tokens.text, 0.8) : Theme.tokens.textMuted
+    property color foreground: confirmed || error || checked || emphasized ? stateAccent : visualFocus ? Theme.tokens.text : hovered || down ? Theme.tokens.textStrong : Theme.tokens.textMuted
     readonly property color stateFill: visualFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateAccent, 0.24)) : down ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateAccent, 0.18)) : checked || emphasized || confirmed ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(stateAccent, hovered ? 0.18 : 0.10)) : hovered ? Theme.tokens.surfaceOverlay : 'transparent'
     controlHeight: Metrics.controlSmall
     implicitWidth: text ? buttonContent.implicitWidth + 16 : controlHeight
@@ -30,7 +30,7 @@ PentadButton {
         opacity: control.enabled || control.pending ? 1 : 0.35
         Row {
             anchors.centerIn: parent
-            spacing: 8
+            spacing: Metrics.space2
             PentadIcon {
                 source: control.iconSource
                 pixelSize: Metrics.exposedIcon
@@ -40,7 +40,7 @@ PentadButton {
                 id: label
                 visible: !!control.text
                 text: control.text
-                color: control.visualFocus ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.8)
+                color: control.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
                 wrapMode: Text.NoWrap
             }
         }

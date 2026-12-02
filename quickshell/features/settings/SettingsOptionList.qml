@@ -45,7 +45,7 @@ Item {
         background: Rectangle {
             radius: height / 2
             color: ghost.down || ghost.checked ? Theme.tokens.surfaceOverlay
-                : ghost.hovered ? Qt.alpha(Theme.tokens.text, 0.06) : "transparent"
+                : ghost.hovered ? Theme.tokens.layerHover : "transparent"
             border.width: ghost.visualFocus ? 2 : 0
             border.color: Theme.tokens.accent
         }
@@ -93,7 +93,7 @@ Item {
                 ContinuousSurface {
                     anchors.fill: parent
                     fill: row.dragging ? Theme.tokens.surfaceOverlay
-                        : rowHover.hovered ? Qt.alpha(Theme.tokens.text, 0.05) : Qt.alpha(Theme.tokens.text, 0.025)
+                        : rowHover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
                     edge: row.visualFocus ? Theme.tokens.accent : "transparent"
                     extent: Metrics.radiusMedium
                     Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
@@ -102,8 +102,8 @@ Item {
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 6
-                    anchors.rightMargin: 8
-                    spacing: 8
+                    anchors.rightMargin: Metrics.space2
+                    spacing: Metrics.space2
 
                     Item {
                         id: handle
