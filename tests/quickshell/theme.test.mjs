@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveTheme } from "../../quickshell/logic/theme.mjs";
+import { composite, contrastProblems, contrastRatio, inkOn, layers, palettes, resolveTheme, withAlpha } from "../../quickshell/logic/theme.mjs";
 
 const base = { appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: false };
 
@@ -36,4 +36,53 @@ test("keeps active icons and calendar dates legible for light and dark custom ac
     assert.equal(lightAccent.onAccent, appearance === "dark" ? lightAccent.surface : lightAccent.text);
   }
   assert.equal(resolveTheme({ ...base, appearance: "light" }).onAccent, "#161A15");
+});
+
+test("both palettes supply the same base roles and pass the contrast rules", () => {
+  assert.deepEqual(Object.keys(palettes.light), Object.keys(palettes.dark));
+  for (const appearance of ["dark", "light"]) {
+    assert.deepEqual(contrastProblems(resolveTheme({ ...base, appearance })), [], appearance);
+  }
+});
+
+test("the contrast rules name what a weak palette breaks", () => {
+  const weak = { ...resolveTheme(base), textMuted: "#3A3F38", success: "#2C4A3A" };
+  const problems = contrastProblems(weak).join("\n");
+  assert.match(problems, /textMuted on surfaceOverlay/);
+  assert.match(problems, /success on surface:/);
+  assert.doesNotMatch(problems, /^text on/m);
+});
+
+test("derived inks and layers are the foreground at a fixed strength", () => {
+  for (const appearance of ["dark", "light"]) {
+    const tokens = resolveTheme({ ...base, appearance });
+    assert.equal(tokens.textStrong, withAlpha(tokens.text, 0.8));
+    assert.equal(tokens.layerHover, withAlpha(tokens.text, layers.hover));
+    assert.equal(tokens.layerHandle, withAlpha(tokens.text, layers.handle));
+    assert.match(tokens.textFaint, /^#[\dA-F]{8}$/);
+    assert.equal(tokens.textFaint.slice(3), tokens.text.slice(1));
+    // Readable on the highest tonal level, where a translucent ink is weakest.
+    const strength = parseInt(tokens.textFaint.slice(1, 3), 16) / 255;
+    assert.ok(contrastRatio(composite(tokens.text, strength, tokens.surfaceOverlay), tokens.surfaceOverlay) >= 3, appearance);
+  }
+  const strengths = Object.values(layers);
+  assert.deepEqual(strengths, strengths.slice().sort((a, b) => a - b));
+});
+
+test("the faint ink is stronger on the light palette, where the same strength reads weaker", () => {
+  const strength = appearance => parseInt(resolveTheme({ ...base, appearance }).textFaint.slice(1, 3), 16);
+  assert.ok(strength("light") > strength("dark"));
+});
+
+test("colours drawn over screen content do not follow the appearance", () => {
+  const dark = resolveTheme(base);
+  const light = resolveTheme({ ...base, appearance: "light" });
+  for (const role of ["scrim", "shadow", "glass", "onGlass", "glassEdge"]) assert.equal(dark[role], light[role], role);
+  assert.equal(withAlpha("#000000", 0.5), "#80000000");
+  assert.equal(composite("#FFFFFF", 0.5, "#000000"), "#808080");
+});
+
+test("picks the ink that reads better on a colour", () => {
+  assert.equal(inkOn("#FFE082", "#161A15", "#F9FAF7"), "#161A15");
+  assert.equal(inkOn("#123456", "#161A15", "#F9FAF7"), "#F9FAF7");
 });
