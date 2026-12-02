@@ -39,7 +39,7 @@ Required at runtime:
 | Qt SVG | icons | `qt6-svg` |
 | Python 3 | helpers for files, screenshots, Spotlight and wallpapers | `python` |
 
-Recommended: the [Geist](https://github.com/vercel/geist-font) font, the default UI typeface. Without it Qt falls back to the default sans-serif font. It is not in the official Arch repositories.
+The default UI typeface, [Geist](https://github.com/vercel/geist-font), ships in `quickshell/assets/fonts/` (SIL Open Font License 1.1, `LICENSES/geist-OFL-1.1.txt`) and Pentad loads it itself, so no font package is needed; it is not in the official Arch repositories. Installing Geist system-wide only matters for the hyprlock fallback lock screen.
 
 Optional. A missing program only turns off the feature that uses it:
 
@@ -71,7 +71,7 @@ Optional. A missing program only turns off the feature that uses it:
 | Update checks and Arch news in the bar | `checkupdates` (`pacman-contrib`); AUR updates through `paru` or `yay` and Flatpak updates when they are installed |
 | Battery status, low-battery warnings, charge limit | `upower` (the charge limit needs UPower 1.90 and a battery whose firmware supports thresholds) with `busctl` (`systemd`) |
 
-Pentad serves desktop notifications and draws the wallpaper itself once one is chosen in Settings → Wallpaper. Another notification daemon (mako, dunst, swaync) or wallpaper daemon (hyprpaper, swaybg, swww) conflicts with it; `pentad doctor` warns when one is running. Bind keys to `pentad wallpaper random|next|previous` or `pentad wallpaper set <file>`.
+Pentad serves desktop notifications and draws the wallpaper itself: the one chosen in Settings → Wallpaper, or until then one of the three it ships in `quickshell/assets/wallpapers/` (original artwork under Pentad's license, drawn by `scripts/generate-wallpapers.py`). Another notification daemon (mako, dunst, swaync) or wallpaper daemon (hyprpaper, swaybg, swww) conflicts with it; `pentad doctor` warns when one is running. Bind keys to `pentad wallpaper random|next|previous` or `pentad wallpaper set <file>`.
 
 The native screenshot editor needs no external annotation application. `xdg-user-dir` is used when available to find the Pictures folder. Right-click the screenshot button to configure shortcuts and export a Hyprland Lua fragment; the fragment is not activated automatically.
 

@@ -629,5 +629,60 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(suggested - listed, set())
         self.assertLessEqual({"quickshell", "hyprland", "qt6-5compat", "qt6-svg"}, listed)
 
+    def run_install(self, answer: str) -> tuple[str, int, list[list[str]]]:
+        calls: list[list[str]] = []
+        def runner(command):
+            calls.append(command)
+            return 0
+        output = io.StringIO()
+        with redirect_stdout(output):
+            status = doctor.main(["--root", str(self.root), "--qs", "qs", "--install"], self.env, self.system,
+                                 io.StringIO(answer), runner)
+        return output.getvalue(), status, calls
+
+    def test_install_runs_one_pacman_command_after_a_yes(self):
+        self.fake("pacman")
+        (self.bin / "wf-recorder").unlink()
+        (self.bin / "qs").unlink()
+        output, status, calls = self.run_install("y\n")
+        self.assertEqual(status, 0, output)
+        self.assertIn("  Or let pentad doctor --install run it for you.\n", output)
+        self.assertEqual(calls, [["sudo", "pacman", "-S", "--needed", "quickshell", "wf-recorder"]])
+        self.assertIn('Install them now with "sudo pacman -S --needed quickshell wf-recorder"? [y/N] ', output)
+        self.assertTrue(output.endswith("Done. Run pentad doctor again to see what Pentad finds now.\n"), output)
+
+    def test_install_enables_the_polkit_agent_it_installed(self):
+        self.fake("pacman")
+        shutil.rmtree(self.system / "proc/1500")
+        output, status, calls = self.run_install("y\n")
+        self.assertEqual(status, 0, output)
+        self.assertEqual(calls, [["sudo", "pacman", "-S", "--needed", "hyprpolkitagent"],
+                                 ["systemctl", "--user", "enable", "--now", "hyprpolkitagent"]])
+
+    def test_install_declined_or_not_needed_runs_nothing(self):
+        self.fake("pacman")
+        (self.bin / "wf-recorder").unlink()
+        output, status, calls = self.run_install("\n")
+        self.assertEqual((status, calls), (1, []))
+        self.assertIn("Nothing installed. Install them later with: sudo pacman -S --needed wf-recorder\n", output)
+        self.fake("wf-recorder")
+        output, status, calls = self.run_install("")
+        self.assertEqual((status, calls), (0, []))
+        self.assertTrue(output.endswith("Nothing to install: every package Pentad uses is already here.\n"), output)
+
+    def test_install_elsewhere_points_to_the_distribution(self):
+        write(self.system / "etc/os-release", "ID=fedora\n")
+        output, status, calls = self.run_install("y\n")
+        self.assertEqual((status, calls), (1, []))
+        self.assertIn("pentad doctor --install uses pacman, which is for Arch Linux", output)
+
+    def test_the_bundled_geist_counts_without_the_system_font(self):
+        self.fake("fc-list", 'echo "Noto Sans"')
+        output, _ = self.run_doctor()
+        self.assertIn("missing  Geist font", output)
+        write(self.root / "assets/fonts/Geist-Variable.ttf")
+        output, _ = self.run_doctor()
+        self.assertIn("ok       Geist font", output)
+
 if __name__ == "__main__":
     unittest.main()

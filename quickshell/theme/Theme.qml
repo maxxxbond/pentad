@@ -24,6 +24,13 @@ QtObject {
         })
     readonly property var tokens: ThemeLogic.resolveTheme(config)
     readonly property bool automatic: document.appearance === "auto"
+    // Geist ships with Pentad, so the default face does not depend on the fonts the system has installed.
+    readonly property FontLoader geist: FontLoader {
+        source: Qt.resolvedUrl("../assets/fonts/Geist-Variable.ttf")
+    }
+    readonly property FontLoader geistItalic: FontLoader {
+        source: Qt.resolvedUrl("../assets/fonts/Geist-Italic-Variable.ttf")
+    }
 
     // Of the palette's two inks, the one that reads better on `fill` (a swatch, a user colour).
     function inkOn(fill) {

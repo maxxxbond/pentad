@@ -29,7 +29,10 @@ function fixture({ manualGate = false } = {}) {
         focusWindow(target, forceDispatch) { events.push({ focus: target, forceDispatch }); },
         state: { kind: 'ready', value: { focusedOutputId: 'DP-1', outputs: [{ id: 'DP-1', name: 'DP-1' }] } } },
       navigation: { cancel() { events.push('cancel-navigation'); } },
-      popups: { prepareCapture() { events.push('close-menus'); if (!manualGate) context.onCaptureReady(); } },
+      popups: {
+        prepareCapture(keepInFrame) { events.push(keepInFrame ? 'keep-menus' : 'close-menus'); if (!manualGate) context.onCaptureReady(); },
+        releaseCapture() { events.push('release-menus'); },
+      },
     },
     Windows: { capturedWindowRegions() { return []; }, activeWindowCrop() { return null; } },
     requestComponent: { createObject(_parent, { payload }) {
@@ -62,10 +65,12 @@ function capturedResult(request) {
   })) };
 }
 
-for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} closes shell menus before the frame is taken, then shows the selector`, () => {
+// Menus stay in a region or monitor shot and leave once the frame is taken; a window shot shows the
+// active window alone, so they leave before it.
+for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} ${mode === 'window' ? 'closes shell menus before' : 'keeps shell menus in'} the frame, then shows the selector`, () => {
   const { context: s, events, requests } = fixture({ manualGate: true });
   assert.equal(s.open(mode, ''), true);
-  assert.deepEqual(events, ['cancel-navigation', 'close-menus'], 'nothing is captured while menus may still be on screen');
+  assert.deepEqual(events, ['cancel-navigation', mode === 'window' ? 'close-menus' : 'keep-menus'], 'nothing is captured before the gate opens');
   assert.equal(requests.length, 0);
   assert.equal(s.settingsOpen, true, 'settings must remain visible in the source capture');
   assert.equal(s.open('copy', ''), false, 'repeat request must not replace an active capture');
@@ -79,6 +84,7 @@ for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} closes s
     : { ok: true, path: '/fake/DP-1.png', width: 100, height: 80, session: request.payload.session });
   assert.equal(s.settingsOpen, false);
   assert.equal(s.phase, 'selecting');
+  assert.equal(events.at(-2), 'release-menus', 'menus leave before the selector needs the screen');
   assert.equal(events.at(-1).selector, mode);
   if (mode === 'monitor') assert.equal(events.at(-1).crop.width, 100);
   const shown = events.length;
@@ -91,6 +97,7 @@ test('capture failure shows the error and permits a fresh request after close', 
   s.open('copy', '');
   requests[0].complete({ ok: false, error: 'fake capture failure' });
   assert.equal(s.phase, 'error');
+  assert.equal(events.includes('release-menus'), true, 'kept menus leave for the error message');
   assert.equal(s.error, 'fake capture failure');
   s.onCaptureReady();
   assert.equal(events.some(event => event.selector), false);
