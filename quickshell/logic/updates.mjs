@@ -44,6 +44,11 @@ export function parseCheck(reply, previous, now) {
   };
 }
 
+// Whether the periodic check keeps running: always, except on a system the helper called unavailable.
+export function keepsChecking(state) {
+  return !state || state.kind === 'ready' || state.reason !== 'unavailable';
+}
+
 export function counts(state) {
   const result = { total: 0, repo: 0, aur: 0, flatpak: 0, news: 0 };
   if (!state || state.kind !== 'ready') return result;

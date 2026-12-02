@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCheck, counts, hasAttention, indicatorTone, visiblePackages, versionLabel, sampleState }
+import { parseCheck, counts, hasAttention, indicatorTone, visiblePackages, versionLabel, sampleState, keepsChecking }
   from '../../quickshell/logic/updates.mjs';
 
 test('a system without checkupdates is unavailable and shows nothing', () => {
@@ -54,4 +54,13 @@ test('version label shows the change when both ends are known', () => {
   assert.equal(versionLabel({ from: '1', to: '2' }), '1 → 2');
   assert.equal(versionLabel({ from: '', to: '3.2' }), '3.2');
   assert.equal(versionLabel(null), '');
+});
+
+test('a failed first check is tried again; only a system without checkupdates stops the checks', () => {
+  const starting = { kind: 'unavailable', reason: 'starting', packages: [], news: [], checkedAt: 0, upgrader: 'pacman', error: '' };
+  assert.equal(keepsChecking(starting), true);
+  for (const reason of ['failed', 'timeout', 'io'])
+    assert.equal(keepsChecking(parseCheck({ ok: false, reason }, starting, 5)), true, reason);
+  assert.equal(keepsChecking(parseCheck({ ok: false, reason: 'unavailable' }, starting, 5)), false);
+  assert.equal(keepsChecking(parseCheck({ ok: true, packages: [] }, starting, 5)), true);
 });
