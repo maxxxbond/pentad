@@ -25,6 +25,21 @@ export function signalBars(percent) {
   return 1;
 }
 
+// Whether a network asks for a key, which the list shows as a lock. Open, Enhanced Open (encrypted but
+// keyless) and an unreadable type draw none.
+export function isSecured(securityLabel) {
+  return !!securityLabel && securityLabel !== 'Open' && securityLabel !== 'Enhanced Open' && securityLabel !== 'Unknown';
+}
+
+// The English status line under a network's name, or '' for a network that is merely in range.
+// The security type is not a status: it is shown as the lock, so jargon like "WPA2" stays out of the row.
+export function accessPointStatus(item, connecting) {
+  if (!item) return '';
+  if (item.connected) return 'Connected';
+  if (connecting) return 'Connecting…';
+  return item.known ? 'Saved' : '';
+}
+
 // Connected first, then the strongest signal; ties prefer saved networks, then name.
 export function sortAccessPoints(accessPoints) {
   return accessPoints.slice().sort((a, b) =>

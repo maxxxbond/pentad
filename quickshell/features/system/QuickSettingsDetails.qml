@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
+import "../../logic/settings-devices.mjs" as Devices
 
 Item {
     id: root
@@ -64,6 +65,11 @@ Item {
         if (profile === "performance") return services.text("Performance");
         if (profile === "power-saver" || profile === "powersave") return services.text("Power saver");
         return profile;
+    }
+    function profileIcon(profile) {
+        if (profile === "power-saver" || profile === "powersave") return "controls/eco-symbolic.svg";
+        if (profile === "performance") return "controls/speed-symbolic.svg";
+        return "balance-symbolic.svg";
     }
     function selectProfile(profile) {
         if (!services.power.active || services.power.safeMode || profileState.kind !== "ready"
@@ -281,6 +287,7 @@ Item {
                                     objectName: "control-center-profile-" + modelData
                                     width: details.width
                                     text: root.profileLabel(modelData)
+                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/" + root.profileIcon(modelData))
                                     selected: modelData === root.profileValue.actual
                                     subtitle: selected ? root.services.text("Current profile") : ""
                                     enabled: root.services.power.active && !root.services.power.safeMode
@@ -327,7 +334,10 @@ Item {
                                     required property var modelData
                                     width: details.width
                                     text: modelData.label
-                                    subtitle: modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + " %" : ""
+                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind))
+                                    subtitle: [modelData.connected ? root.services.text("Connected") : "",
+                                        modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + " %" : ""]
+                                        .filter(function(part) { return part !== ""; }).join(" · ")
                                     selected: modelData.connected
                                     accessibleName: modelData.label + (modelData.connected
                                         ? root.services.text(" · connected") : "")
@@ -351,6 +361,7 @@ Item {
                                     required property var modelData
                                     width: details.width
                                     text: modelData.label
+                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind))
                                     subtitle: modelData.pairing ? root.services.text("Pairing…") : ""
                                     accessibleName: root.services.text("Pair ") + modelData.label
                                     enabled: !root.quickValue.busy && !modelData.pairing && !root.headerRequestId
@@ -391,7 +402,8 @@ Item {
                                     required property var modelData
                                     width: details.width
                                     text: modelData.name
-                                    subtitle: modelData.detail || ""
+                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/network/vpn-lock-symbolic.svg")
+                                    subtitle: modelData.active ? root.services.text("Connected") : modelData.detail || ""
                                     selected: modelData.active
                                     accessibleName: root.services.text("Toggle VPN ") + modelData.name
                                     enabled: !root.quickValue.busy

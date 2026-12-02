@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   connectionState, connectivityName, failureReason, mergeAccessPoints, ownerProbeInterval, requestIsCurrent,
-  securityName, signalBars, sortAccessPoints, supportsPsk, wifiReadbackInterval, networkIndicator
+  accessPointStatus, isSecured, securityName, signalBars, sortAccessPoints, supportsPsk, wifiReadbackInterval, networkIndicator
 } from '../../quickshell/logic/network.mjs';
 
 test('maps native network enums to stable UI labels', () => {
@@ -27,6 +27,20 @@ test('turns signal strength into zero to four bars', () => {
   assert.equal(signalBars(60), 3);
   assert.equal(signalBars(75), 4);
   assert.equal(signalBars(100), 4);
+});
+
+test('shows a lock only for networks that ask for a key', () => {
+  for (const label of ['WPA3', 'WPA2', 'WPA2 Enterprise', 'WPA', 'WEP', 'LEAP']) assert.equal(isSecured(label), true, label);
+  for (const label of ['Open', 'Enhanced Open', 'Unknown', '', undefined]) assert.equal(isSecured(label), false, String(label));
+});
+
+test('names the connection state under a network and never its security type', () => {
+  assert.equal(accessPointStatus({ connected: true, known: true, security: 'WPA2' }, false), 'Connected');
+  assert.equal(accessPointStatus({ connected: true }, true), 'Connected');
+  assert.equal(accessPointStatus({ connected: false, known: false }, true), 'Connecting…');
+  assert.equal(accessPointStatus({ connected: false, known: true }, false), 'Saved');
+  assert.equal(accessPointStatus({ connected: false, known: false, security: 'WPA2' }, false), '');
+  assert.equal(accessPointStatus(null, false), '');
 });
 
 test('sorts connected first, then by signal, then saved, then by name', () => {
