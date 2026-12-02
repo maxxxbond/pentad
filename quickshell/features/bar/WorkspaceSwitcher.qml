@@ -35,7 +35,7 @@ Item {
     readonly property int circleInset: 2
     readonly property int circleSize: slotSize - circleInset * 2
     property real heldProgress: held ? 1 : 0
-    Behavior on heldProgress { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 240; easing.type: Easing.OutCubic } }
+    Behavior on heldProgress { PentadEffectsAnimation {} }
     readonly property int restingWidth: 36
     // The bar caps the expanded strip at the room it has; past that the strip scrolls.
     property real maximumWidth: 300
@@ -46,7 +46,7 @@ Item {
     height: 40
     implicitWidth: width
     implicitHeight: height
-    Behavior on width { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 240; easing.type: Easing.OutCubic } }
+    Behavior on width { PentadSpatialAnimation {} }
 
     function activate(id) {
         if (!hyprland || !id) return;
@@ -137,7 +137,7 @@ Item {
             enabled: root.expanded
             onWidthChanged: root.revealActiveWorkspace()
             onContentWidthChanged: Qt.callLater(root.revealActiveWorkspace)
-            Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 240; easing.type: Easing.OutCubic } }
+            Behavior on opacity { PentadEffectsAnimation {} }
             clip: true
             contentWidth: workspaceRow.width
             contentHeight: height
@@ -167,7 +167,7 @@ Item {
                                 : 'transparent'
                             Behavior on color {
                                 enabled: !parent.keyboardFocused && !Theme.tokens.reducedMotion
-                                ColorAnimation { duration: 180; easing.type: Easing.InOutCubic }
+                                PentadColorAnimation {}
                             }
                         }
                         Image {
@@ -188,7 +188,7 @@ Item {
                                 saturation: -0.15 * root.heldProgress
                             }
                             scale: (workspaceMouse.containsMouse ? 1.08 : 1) * (1 - 0.08 * root.heldProgress)
-                            Behavior on scale { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 240; easing.type: Easing.OutCubic } }
+                            Behavior on scale { PentadSpatialAnimation { speed: "fast" } }
                             visible: String(source) !== ""
                             fillMode: Image.PreserveAspectFit
                             sourceSize: Qt.size(width * 2, height * 2)
@@ -212,7 +212,7 @@ Item {
                             renderType: Text.NativeRendering
                             Behavior on color {
                                 enabled: !parent.keyboardFocused && !Theme.tokens.reducedMotion
-                                ColorAnimation { duration: 180; easing.type: Easing.InOutCubic }
+                                PentadColorAnimation {}
                             }
                         }
                         MouseArea {
@@ -256,9 +256,9 @@ Item {
                 property bool seen: false
                 Behavior on x {
                     enabled: hoverIndicator.seen && !Theme.tokens.reducedMotion
-                    NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                    PentadSpatialAnimation { speed: "fast" }
                 }
-                Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 180; easing.type: Easing.OutCubic } }
+                Behavior on opacity { PentadEffectsAnimation { speed: "fast" } }
                 onOpacityChanged: seen = opacity > 0
             }
             Rectangle {
@@ -277,7 +277,7 @@ Item {
                 Component.onCompleted: motionReady = true
                 Behavior on x {
                     enabled: workspaceIndicator.motionReady && !Theme.tokens.reducedMotion
-                    NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                    PentadSpatialAnimation { speed: "fast" }
                 }
             }
             WheelHandler {
@@ -295,7 +295,7 @@ Item {
             spacing: 0
             opacity: root.expanded ? 0 : 1
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : 240; easing.type: Easing.OutCubic } }
+            Behavior on opacity { PentadEffectsAnimation {} }
             Item {
                 width: 30
                 height: 24

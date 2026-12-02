@@ -207,11 +207,9 @@ Item {
                                 }
                             }
                         }
-                        NumberAnimation on reveal {
+                        PentadSpatialAnimation on reveal {
                             from: 0
                             to: 1
-                            duration: Motion.medium
-                            easing.type: Easing.OutCubic
                         }
                         HoverHandler {
                             enabled: !slot.muted

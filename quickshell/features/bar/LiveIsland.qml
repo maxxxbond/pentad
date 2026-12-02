@@ -50,7 +50,7 @@ Item {
     // 0 is the resting pill, 1 the karaoke overhang. One value drives the island width, the overhang
     // depth and the cross-fade, so the island and the overhang grow as one shape.
     property real expandProgress: expanded ? 1 : 0
-    Behavior on expandProgress { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
+    Behavior on expandProgress { PentadSpatialAnimation {} }
     readonly property real expandedWidth: 360
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
@@ -64,7 +64,7 @@ Item {
     }
     Timer { id: hoverGrace; interval: 120; onTriggered: root.islandHovered = root.pointerInside }
     property real hoverProgress: islandHovered ? 1 : 0
-    Behavior on hoverProgress { NumberAnimation { duration: Motion.state; easing.type: Easing.OutCubic } }
+    Behavior on hoverProgress { PentadEffectsAnimation {} }
     readonly property real renderedHeight: implicitHeight
     // Where the island sits in its window. Reading every ancestor's position makes this follow the bar's
     // relayout: expanding widens the island and the bar recentres it.

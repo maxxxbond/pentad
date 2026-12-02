@@ -131,15 +131,20 @@ PanelWindow {
             }
         }
     }
-    // Surfaces arrive and leave quickly: a panel the user summoned must feel there at once.
-    NumberAnimation { id: slideIn; target: popup; property: 'slideProgress'; to: 1; duration: Motion.short; easing.type: Easing.OutCubic }
-    NumberAnimation {
+    // A summoned surface arrives on the default spatial curve: most of the travel in the first
+    // fifth, then a soft settle, so it feels there at once and lands without a jolt. It leaves on the
+    // effects curve, quickly and without overshoot. The curve may pass 1 for a moment; the surfaces
+    // read `travel`, which is clamped, because they are flush with the bar or a screen edge; the part
+    // past 1 stretches the free edge outward instead (`stretch`, px), inside the shadow room, so the
+    // panel grows out of the bar and settles back without opening a gap at the seam.
+    readonly property real travel: Math.min(1, slideProgress)
+    readonly property real overshoot: Math.max(0, slideProgress - 1)
+    PentadSpatialAnimation { id: slideIn; target: popup; property: 'slideProgress'; to: 1 }
+    PentadEffectsAnimation {
         id: slideOut
         target: popup
         property: 'slideProgress'
         to: 0
-        duration: Motion.state
-        easing.type: Easing.InQuad
         onFinished: popup.visible = false
     }
     Item {
@@ -162,9 +167,11 @@ PanelWindow {
         }
         AttachedSideSurface {
             id: attached
-            x: popup.shownSurface === 'left' ? -width * (1 - popup.slideProgress)
-                : popup.shadowRoom + width * (1 - popup.slideProgress)
-            width: Math.max(0, parent.width - popup.shadowRoom)
+            readonly property real stretch: Math.min(popup.shadowRoom, baseWidth * popup.overshoot)
+            readonly property real baseWidth: Math.max(0, parent.width - popup.shadowRoom)
+            x: popup.shownSurface === 'left' ? -baseWidth * (1 - popup.travel)
+                : popup.shadowRoom + baseWidth * (1 - popup.travel) - stretch
+            width: baseWidth + stretch
             height: Math.max(0, parent.height - popup.bottomRoom)
             side: popup.shownSurface
             contentComponent: popup.shownComponent
@@ -199,9 +206,10 @@ PanelWindow {
         ContinuousSurface {
             id: outline
             x: popup.shadowRoom
-            y: -height * (1 - popup.slideProgress)
+            readonly property real baseHeight: Math.max(0, parent.height - popup.bottomRoom)
+            y: -baseHeight * (1 - popup.travel)
             width: Math.max(0, parent.width - 2 * popup.shadowRoom)
-            height: Math.max(0, parent.height - popup.bottomRoom)
+            height: baseHeight + Math.min(popup.bottomRoom, baseHeight * popup.overshoot)
             castsShadow: true
             extent: Metrics.attachedRadius
             concaveShoulder: Metrics.attachedShoulder
