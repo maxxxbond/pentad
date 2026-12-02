@@ -102,6 +102,7 @@ Item {
         if (reason === "fullscreen") return services.text("While fullscreen");
         if (reason === "screen-share") return services.text("While sharing the screen");
         if (reason === "schedule") return services.text("Scheduled");
+        if (reason === "focus-session") return services.text("Focus session");
         return services.text("Automatic");
     }
 

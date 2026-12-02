@@ -80,3 +80,9 @@ test('organizer parser rejects invalid or oversized documents', () => {
   assert.throws(() => parseOrganizer({ schemaVersion: 1, tab: 'calendar', collapsed: false,
     tasks: [{ id: 'x', text: 'x'.repeat(501), done: false, createdAt: 0 }] }), TypeError);
 });
+
+test('the organizer keeps the focus tab', () => {
+  const parsed = parseOrganizer({ schemaVersion: 1, tab: 'focus', collapsed: false, tasks: [] });
+  assert.equal(parsed.tab, 'focus');
+  assert.throws(() => parseOrganizer({ schemaVersion: 1, tab: 'other', collapsed: false, tasks: [] }));
+});

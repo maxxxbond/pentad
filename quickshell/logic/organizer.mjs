@@ -77,8 +77,11 @@ function validateTask(task, ids) {
   return { id: task.id, text: task.text, done: task.done, createdAt: task.createdAt };
 }
 
+// The organizer's tabs; 'focus' holds focus sessions and screen time.
+export const organizerTabs = Object.freeze(['calendar', 'tasks', 'focus']);
+
 export function parseOrganizer(value) {
-  if (!object(value) || value.schemaVersion !== 1 || !['calendar', 'tasks'].includes(value.tab)
+  if (!object(value) || value.schemaVersion !== 1 || !organizerTabs.includes(value.tab)
     || typeof value.collapsed !== 'boolean' || !Array.isArray(value.tasks) || value.tasks.length > 500)
     throw new TypeError('Invalid organizer document');
   const ids = new Set();

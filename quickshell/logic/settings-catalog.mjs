@@ -426,6 +426,15 @@ export const pages = [
         { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
           label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
       ] },
+      { id: 'focus-sessions', label: 'Focus sessions', items: [
+        { key: 'focusLength', kind: 'select', control: 'segmented', document: 'interface', path: 'focusLength', default: 25,
+          label: 'Session length', keywords: ['focus', 'pomodoro', 'timer', 'work', 'session'],
+          options: [opt(15, '15 min'), opt(25, '25 min'), opt(50, '50 min'), opt(90, '90 min')],
+          help: 'Start a session from the Focus tab under the calendar. Do not disturb stays on until it ends, then a 5-minute break follows.' },
+        toggle('screenTime', 'interface', 'screenTime', 'Count screen time', true, {
+          keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
+          help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
+      ] },
       { id: 'apps', label: 'Applications', items: [
         { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Applications' },
       ] },

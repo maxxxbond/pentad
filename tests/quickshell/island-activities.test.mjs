@@ -40,6 +40,11 @@ test('steady activities follow a fixed priority and fall back to the player', ()
   assert.equal(islandActivity({ fileJobs: 2, timerVisible: true }).kind, 'timer');
   assert.equal(islandActivity({ timerVisible: true, screenShare: true }).kind, 'screen-share');
   assert.equal(islandActivity({ screenShare: true, recording: true }).kind, 'recording');
+  assert.deepEqual(islandActivity({ timerVisible: true, focus: { phase: 'focus', remainingSeconds: 90.6 } }),
+    { kind: 'focus', remainingSeconds: 90 });
+  assert.equal(islandActivity({ focus: { phase: 'break', remainingSeconds: 5 } }).kind, 'focus-break');
+  assert.equal(islandActivity({ focus: { phase: 'idle' }, fileJobs: 1 }).kind, 'file-jobs');
+  assert.equal(islandActivity({ focus: { phase: 'focus' }, screenShare: true }).kind, 'screen-share');
 });
 
 test('recording time counts from the recording start', () => {
@@ -67,7 +72,8 @@ test('presentation goes through the text functions and names an icon from the bu
 test('every icon the island can name is bundled', async () => {
   const { access } = await import('node:fs/promises');
   const kinds = [{ kind: 'recording', elapsedSeconds: 0 }, { kind: 'screen-share' }, { kind: 'charging', percent: 1 },
-    { kind: 'file-jobs', count: 1 }, ...['headphones', 'headset', 'speaker', 'keyboard', 'mouse', 'phone', 'other']
+    { kind: 'file-jobs', count: 1 }, { kind: 'focus', remainingSeconds: 1 }, { kind: 'focus-break', remainingSeconds: 1 },
+    ...['headphones', 'headset', 'speaker', 'keyboard', 'mouse', 'phone', 'other']
       .map(deviceKind => ({ kind: 'device', label: 'x', deviceKind, battery: null }))];
   for (const activity of kinds) {
     const view = activityPresentation(activity);

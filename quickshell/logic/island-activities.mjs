@@ -32,16 +32,18 @@ export function transientFrom(event, now) {
 }
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
-// screen recording, screen sharing, the timer, and running file jobs. `null` leaves the island to the
+// screen recording, screen sharing, a focus session or its break, the timer, and running file jobs. `null` leaves the island to the
 // player or the idle logo.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0,
-  screenShare = false, timerVisible = false, fileJobs = 0 } = {}) {
+  screenShare = false, focus = null, timerVisible = false, fileJobs = 0 } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
     return { kind: 'recording', elapsedSeconds: elapsed };
   }
   if (screenShare) return { kind: 'screen-share' };
+  if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
+    return { kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) };
   if (timerVisible) return { kind: 'timer' };
   if (fileJobs > 0) return { kind: 'file-jobs', count: Math.floor(fileJobs) };
   return null;
@@ -66,6 +68,12 @@ export function activityPresentation(activity, text = english, plural = englishP
         detail: formatTimer(activity.elapsedSeconds), hoverIcon: 'activity/stop-circle', hoverTitle: text('Stop recording') };
     case 'screen-share':
       return { icon: 'activity/screen-share', tone: 'warning', title: text('Sharing screen'), detail: '' };
+    case 'focus':
+      return { icon: 'focus', tone: 'text', title: text('Focus'), detail: formatTimer(activity.remainingSeconds),
+        hoverIcon: 'activity/stop-circle', hoverTitle: text('End focus session') };
+    case 'focus-break':
+      return { icon: 'controls/coffee', tone: 'success', title: text('Break'), detail: formatTimer(activity.remainingSeconds),
+        hoverIcon: 'activity/stop-circle', hoverTitle: text('End break') };
     case 'charging':
       return { icon: 'activity/bolt', tone: 'success', title: text('Charging'),
         detail: activity.percent === null ? '' : `${activity.percent}%` };

@@ -86,3 +86,11 @@ test('automatic Do not disturb names its reason, and a snooze lasts until that r
   const off = focusSettings({ focusFullscreen: false, focusScreenShare: false });
   assert.equal(focusState({ settings: off, fullscreen: true, screenShare: true }).active, false);
 });
+
+test('a running focus session is an automatic reason that comes first and can be snoozed', () => {
+  const settings = focusSettings({});
+  assert.deepEqual(focusState({ settings, session: true }), { active: true, reason: 'focus-session', reasons: ['focus-session'] });
+  assert.equal(focusState({ settings, session: true, fullscreen: true }).reason, 'focus-session');
+  assert.equal(focusState({ settings, session: true, snoozed: 'focus-session' }).active, false);
+  assert.equal(focusState({ settings }).active, false);
+});
