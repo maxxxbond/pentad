@@ -79,7 +79,7 @@ Item {
         y: flipY ? root.py - 18 - height : root.py + 18
         width: readout.implicitWidth + 14
         height: 20
-        radius: 6
+        radius: Metrics.radiusSmall
         color: Theme.tokens.glass
         PentadText {
             id: readout
