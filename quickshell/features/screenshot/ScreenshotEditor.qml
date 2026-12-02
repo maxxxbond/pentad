@@ -70,6 +70,16 @@ Item {
             width: width,
             height: height
         }, actionBar.length, actionBar.thickness))
+    // Saved captures, opened from the action bar.
+    property bool historyOpen: false
+    property var historyPos: null
+    readonly property var historyAuto: Dock.dockGeometry(canvas.cropView, {
+            width: width,
+            height: height
+        }, historyPanel.height, historyPanel.width, Dock.defaultSideDock(canvas.cropView, {
+            width: width,
+            height: height
+        }, historyPanel.height, historyPanel.width))
     // Image search: the engine list stays beside the chosen area until Search is pressed.
     readonly property bool searchPanelWanted: mode === 'pick' && screenshot.pickEngines.length > 0
     property bool searchChoosing: false
@@ -103,6 +113,8 @@ Item {
         canvas.selecting = !initialCrop;
         searchChoosing = false;
         searchPanelPos = null;
+        historyOpen = false;
+        historyPos = null;
         toolbarDock = null;
         layersPos = null;
         canvas.selectedId = '';
@@ -530,7 +542,44 @@ Item {
                 root.localError = root.services.text('Could not start this tool. Try again.');
             root.forceActiveFocus();
         }
+        historyOpen: root.historyOpen
+        onHistoryToggled: {
+            root.historyOpen = !root.historyOpen;
+            if (root.historyOpen) {
+                if (root.services.captureHistory)
+                    root.services.captureHistory.refresh();
+                historyPanel.focusSearch();
+            } else
+                root.forceActiveFocus();
+        }
         onCloseRequested: root.requestClose()
+    }
+    ScreenshotHistory {
+        id: historyPanel
+        objectName: 'screenshot-history'
+        visible: root.historyOpen && actionBar.visible
+        services: root.services
+        store: root.services.captureHistory || null
+        x: root.historyPos ? root.historyPos.x : root.historyAuto.x
+        y: root.historyPos ? root.historyPos.y : root.historyAuto.y
+        onDragged: function (x, y) {
+            root.historyPos = {
+                x: Math.max(8, Math.min(root.width - width - 8, x)),
+                y: Math.max(8, Math.min(root.height - height - 8, y))
+            };
+        }
+        onCopyRequested: function (path) {
+            if (root.services.captureHistory.copy(path))
+                root.screenshot.close();
+        }
+        onOpenRequested: function (path) {
+            if (root.services.captureHistory.openFile(path))
+                root.screenshot.close();
+        }
+        onCloseRequested: {
+            root.historyOpen = false;
+            root.forceActiveFocus();
+        }
     }
     ScreenshotLayers {
         id: layersPanel

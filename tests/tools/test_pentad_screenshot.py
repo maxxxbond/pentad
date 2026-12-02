@@ -209,6 +209,7 @@ class ScreenshotTests(unittest.TestCase):
         result = shot.export(self.session, self.doc, "save", str(directory), False)
         saved = Path(result["path"])
         self.assertTrue(result["saved"])
+        self.assertEqual((result["width"], result["height"]), (8, 7))
         self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
         self.assertEqual(shot._png(saved)[1:], (8, 7))
 

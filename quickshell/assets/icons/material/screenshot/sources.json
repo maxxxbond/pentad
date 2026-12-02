@@ -121,6 +121,11 @@
       "file": "flare-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/flare/materialsymbolsrounded/flare_fill1_20px.svg",
       "sha256": "fea5bed45fda7ecd46fc8201f671ee0b9f559d5845a5ccdae29cd63af9c6b5de"
+    },
+    {
+      "file": "history-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/history/materialsymbolsrounded/history_fill1_20px.svg",
+      "sha256": "bc9808e1e0dd51bf6a4271110da4212e4e347ef7e4a0b5f957342479230e66c9"
     }
   ]
 }
