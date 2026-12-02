@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.theme
 import '../../logic/lock-screen.mjs' as LockLogic
+import '../../logic/shapes.mjs' as Shapes
 
 // The password field: typed characters show as dots, never as text, unless PAM asks a question
 // whose answer it marks visible. The text lives in one TextInput per screen and in auth.draft.
@@ -62,7 +63,7 @@ Item {
         onTriggered: root.shown = root.length
     }
 
-    readonly property real dotSize: Metrics.statusGap + 2
+    readonly property real dotSize: Metrics.panelIcon
     readonly property real dotStep: dotSize + Metrics.statusGap
 
     opacity: auth.busy ? 0.6 : 1
@@ -154,10 +155,14 @@ Item {
                         width: root.dotStep
                         height: root.dotSize
 
-                        Rectangle {
+                        // Each character lands as a dot and settles into a facet of the Pentad stone:
+                        // five in a row are the five pieces of the logo. The facet depends on the
+                        // position only, so the row says nothing about what was typed.
+                        PentadMorph {
                             width: root.dotSize
                             height: root.dotSize
-                            radius: width / 2
+                            enterFrom: Shapes.dot
+                            glyph: slot.lit ? Shapes.gemFacet(slot.index) : Shapes.dot
                             color: Theme.tokens.text
                             opacity: slot.lit ? 1 : 0
                             scale: slot.lit ? 1 : 0.5

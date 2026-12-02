@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Effects
 import Quickshell
 import "../../logic/workspaces.mjs" as Workspaces
+import "../../logic/shape-morph.mjs" as MorphLogic
 import qs.theme
 import qs.components
 
@@ -264,20 +265,54 @@ Item {
             Rectangle {
                 id: workspaceIndicator
                 objectName: "active-workspace-indicator"
-                x: Math.max(0, root.activeIndex) * root.slotStride + root.circleInset
-                y: root.circleInset
-                width: root.circleSize
-                height: root.circleSize
+                // The circle flows to the next workspace instead of sliding there: the edge in front
+                // runs ahead on a quick spring and the edge behind lets go late, so on the way it is a
+                // capsule reaching across, and it thins a little while it is stretched.
+                readonly property real restX: Math.max(0, root.activeIndex) * root.slotStride + root.circleInset
+                readonly property real stretch: Math.max(0, MorphLogic.flowStretch(leftEdge.value, rightEdge.value, root.circleSize))
+                x: leftEdge.value
+                y: root.circleInset + (root.circleSize - height) / 2
+                width: Math.max(root.circleSize / 2, rightEdge.value - leftEdge.value)
+                height: root.circleSize * (1 - 0.14 * Math.min(1, stretch))
                 radius: Metrics.radiusPill
                 color: Qt.alpha(Theme.tokens.text, 0.35)
                 border.width: 0
                 visible: root.activeIndex >= 0
                 z: 0
                 property bool motionReady: false
-                Component.onCompleted: motionReady = true
-                Behavior on x {
-                    enabled: workspaceIndicator.motionReady && !Theme.tokens.reducedMotion
-                    PentadSpatialAnimation { speed: "fast" }
+                function follow(edge, preset) {
+                    edge.stiffness = preset[0];
+                    edge.damping = preset[1];
+                }
+                function flow() {
+                    const forward = restX >= leftEdge.target;
+                    follow(leftEdge, forward ? MorphLogic.morphSprings.trail : MorphLogic.morphSprings.lead);
+                    follow(rightEdge, forward ? MorphLogic.morphSprings.lead : MorphLogic.morphSprings.trail);
+                    leftEdge.target = restX;
+                    rightEdge.target = restX + root.circleSize;
+                    // A hidden strip does not animate: the marker is simply there when it shows again.
+                    if (!motionReady || !strip.visible) {
+                        leftEdge.snap();
+                        rightEdge.snap();
+                    }
+                }
+                onRestXChanged: flow()
+                Component.onCompleted: {
+                    flow();
+                    motionReady = true;
+                }
+                PentadSpring {
+                    id: leftEdge
+                }
+                PentadSpring {
+                    id: rightEdge
+                }
+                FrameAnimation {
+                    running: strip.visible && !(leftEdge.settled && rightEdge.settled)
+                    onTriggered: {
+                        leftEdge.advance(frameTime);
+                        rightEdge.advance(frameTime);
+                    }
                 }
             }
             WheelHandler {
