@@ -1937,7 +1937,17 @@
       "other": "Обробка {count} файлового завдання"
     },
     "Finished": "Готово",
-    "paused": "пауза"
+    "paused": "пауза",
+    "Phone": "Телефон",
+    "Find my phone": "Знайти телефон",
+    "Send clipboard": "Надіслати буфер обміну",
+    "Only files and links can go to the phone.": "На телефон можна надіслати лише файли й посилання.",
+    "Could not send to {name}.": "Не вдалося надіслати на {name}.",
+    "Could not reach {name}.": "Не вдалося зв’язатися з {name}.",
+    "Sent to {name}": "Надіслано на {name}",
+    "Sending…": "Надсилання…",
+    "Release to send": "Відпустіть для надсилання",
+    "They go to {name} through KDE Connect": "Їх буде надіслано на {name} через KDE Connect"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

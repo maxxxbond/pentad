@@ -1,0 +1,21 @@
+{
+  "license": "Apache-2.0",
+  "revision": "737e3324305806514d7909874fa1818ae1808232",
+  "icons": [
+    {
+      "file": "phonelink-ring-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/phonelink_ring/materialsymbolsrounded/phonelink_ring_fill1_20px.svg",
+      "sha256": "54f91aa8d08b0e2c087004238e5a0b812a0ef604222081fe4d377c65a4866767"
+    },
+    {
+      "file": "content-paste-go-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/content_paste_go/materialsymbolsrounded/content_paste_go_fill1_20px.svg",
+      "sha256": "493ea59eaeae5cbaeba8857d30f2410752746458e17d04369b607970a0479a24"
+    },
+    {
+      "file": "bolt-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/bolt/materialsymbolsrounded/bolt_fill1_20px.svg",
+      "sha256": "16f535da0dae5bce970f8c6444e92e28e66875f5185cea3990fcd994eed21642"
+    }
+  ]
+}
