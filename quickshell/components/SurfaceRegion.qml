@@ -14,6 +14,9 @@ Region {
     property real originX: origin.x
     property real originY: origin.y
     property bool active: !!surface && surface.visible
+    // While true the region is the surface's whole box instead of its traced outline: cheap enough
+    // to rebuild on every frame of an animation that reshapes the outline.
+    property bool approximate: false
     property bool disposed: false
     property var rows: []
     property var bands: []
@@ -43,7 +46,9 @@ Region {
         if (!root || disposed) return;
         const old = rows;
         const nextBands = [];
-        if (active && surface && surface.width > 0 && surface.height > 0) {
+        if (active && approximate && surface && surface.width > 0 && surface.height > 0) {
+            nextBands.push({ x: 0, y: 0, width: Math.ceil(surface.width), height: Math.ceil(surface.height) });
+        } else if (active && surface && surface.width > 0 && surface.height > 0) {
             const w = Math.ceil(surface.width);
             for (let y = 0; y < Math.ceil(surface.height); y++) {
                 let mid = Math.floor(w / 2);
@@ -103,6 +108,7 @@ Region {
     onOriginYChanged: reposition()
     onSurfaceChanged: Qt.callLater(rebuild)
     onActiveChanged: Qt.callLater(rebuild)
+    onApproximateChanged: Qt.callLater(rebuild)
     Component.onCompleted: Qt.callLater(rebuild)
     Component.onDestruction: disposed = true
     property Connections geometry: Connections {
