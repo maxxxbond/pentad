@@ -114,6 +114,25 @@ class BuiltinSourcesTest(unittest.TestCase):
         self.assertEqual([item['title'] for item in items], ['Plan & ideas'])
         self.assertEqual(items[0]['actions'][0]['open'], 'obsidian://open?vault=Notes&file=Daily%2FPlan%20%26%20ideas')
 
+    def test_captures_lists_existing_files_with_their_text(self):
+        state = self.home / 'state'
+        (state / 'pentad').mkdir(parents=True)
+        kept = self.home / 'Pentad-1.png'
+        kept.write_bytes(b'png')
+        entries = [dict(path=str(kept), time=1796213100000, width=8, height=7, text='Invoice total\n1 250 EUR'),
+                   dict(path=str(self.home / 'gone.png'), time=1, text='gone'), dict(path='relative.png', time=1), 'junk']
+        (state / 'pentad' / 'captures.json').write_text(json.dumps(dict(version=1, entries=entries)))
+        with patch.object(sources, 'STATE', state):
+            items = sources.captures()
+        self.assertEqual([item['title'] for item in items], ['Pentad-1.png'])
+        self.assertTrue(items[0]['subtitle'].endswith(' · Invoice total 1 250 EUR'))
+        self.assertEqual(items[0]['actions'][0], dict(label='Open', open=str(kept)))
+        (state / 'pentad' / 'captures.json').write_text('{"version": 2}')
+        with patch.object(sources, 'STATE', state):
+            self.assertEqual(sources.captures(), [])
+        with patch.object(sources, 'STATE', self.home / 'missing'):
+            self.assertEqual(sources.captures(), [])
+
     def test_tmux_and_missing_programs_are_empty(self):
         with patch.object(sources.shutil, 'which', return_value=None):
             self.assertEqual(sources.tmux(), [])

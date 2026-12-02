@@ -208,7 +208,8 @@ worker the capture is still listed and found by file name. The Captures button o
 opens the list beside the chosen area. Its field needs every word of the query in the recognised
 text or in the file name. A click copies the capture back to the clipboard and closes the overlay;
 the corner button opens the file. Opening the list drops entries whose files are gone. The store
-stays on the machine and holds paths and recognised text only, never pixels.
+stays on the machine and holds paths and recognised text only, never pixels. Spotlight reads the
+same store through its `captures` source (`shot`), so a word from a screenshot finds it there too.
 
 ## Choosing an area for other tools
 

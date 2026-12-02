@@ -6,6 +6,7 @@ source protocol (see packages/widget-api/v1/README.md, "Spotlight sources"):
   vscode    folders and workspaces recently opened in VS Code, VSCodium or Cursor
   tmux      running tmux sessions
   obsidian  notes in the Obsidian vaults the app knows
+  captures  saved screenshots, found by the text recognised in them
 
 A source that finds nothing (the program is not installed, no config) prints an empty list.
 """
@@ -16,12 +17,14 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
 MAX_ITEMS = 500
 HOME = Path.home()
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or HOME / '.config')
+STATE = Path(os.environ.get('XDG_STATE_HOME') or HOME / '.local/state')
 
 
 def tilde(path):
@@ -186,7 +189,31 @@ def obsidian():
     return items
 
 
-SOURCES = dict(ssh=ssh, vscode=vscode, tmux=tmux, obsidian=obsidian)
+def captures():
+    # The capture history the screenshot overlay keeps: paths and the text recognised in each.
+    try:
+        history = json.loads((STATE / 'pentad' / 'captures.json').read_text())
+    except (OSError, ValueError):
+        return []
+    entries = history.get('entries') if isinstance(history, dict) and history.get('version') == 1 else None
+    items = []
+    for entry in entries if isinstance(entries, list) else []:
+        path = entry.get('path') if isinstance(entry, dict) else None
+        if not isinstance(path, str) or not path.startswith('/') or not os.path.isfile(path):
+            continue
+        text = entry.get('text') if isinstance(entry.get('text'), str) else ''
+        stamp = entry.get('time') if isinstance(entry.get('time'), (int, float)) else 0
+        day = time.strftime('%Y-%m-%d %H:%M', time.localtime(stamp / 1000)) if stamp > 0 else ''
+        words = ' '.join(text.split())[:400]
+        items.append(dict(id=path, title=Path(path).name, subtitle=' · '.join(part for part in (day, words) if part),
+                          keywords=['screenshot', 'capture'],
+                          actions=[dict(label='Open', open=path), dict(label='Copy path', copy=path)]))
+        if len(items) >= MAX_ITEMS:
+            break
+    return items
+
+
+SOURCES = dict(ssh=ssh, vscode=vscode, tmux=tmux, obsidian=obsidian, captures=captures)
 
 
 def main():

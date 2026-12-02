@@ -360,7 +360,7 @@ export const pages = [
   {
     id: 'spotlight', group: 'shell', icon: 'material/radio-button-checked-symbolic.svg', label: 'Spotlight',
     keywords: ['spotlight', 'search', 'emoji', 'languages', 'calculator', 'web', 'engine', 'clipboard', 'paste',
-      'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes'],
+      'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes', 'captures'],
     sections: [
       { id: 'results', label: 'Results', items: [
         toggle('calculator', 'spotlight', 'calculator', 'Calculator', true,
@@ -385,6 +385,8 @@ export const pages = [
           { help: 'Running tmux sessions. Type tmux to list them all.' }),
         toggle('sourceObsidian', 'spotlight', 'sources.obsidian', 'Notes', true,
           { help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
+        toggle('sourceCaptures', 'spotlight', 'sources.captures', 'Captures', true,
+          { help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
       ] },
       { id: 'clipboard', label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',

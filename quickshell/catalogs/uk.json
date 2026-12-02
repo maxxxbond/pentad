@@ -2072,6 +2072,7 @@
     "Count screen time": "Рахувати екранний час",
     "How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.": "Скільки часу кожен застосунок був в активному вікні сьогодні; видно на вкладці «Фокус». Зберігається лише на цьому комп'ютері 14 днів.",
     "Layers": "Шари",
+    "Saved screenshots, found by the text in them. Type shot to list them all.": "Збережені скріншоти, які можна знайти за текстом у них. Введіть shot, щоб побачити всі.",
     "Captures": "Захоплення",
     "Search text in captures": "Пошук тексту в захопленнях",
     "Saved captures appear here": "Тут з’являться збережені захоплення",
