@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appKey, focusSettings, focusState, inWindow, isTime, keepSnooze, knownApps, nextScheduleChange, ruleFor,
+  appKey, coversScreen, focusSettings, focusState, inWindow, isTime, keepSnooze, knownApps, nextScheduleChange, ruleFor,
   validRules, withRule, maxRules,
 } from '../../quickshell/logic/notification-focus.mjs';
 
@@ -93,4 +93,15 @@ test('a running focus session is an automatic reason that comes first and can be
   assert.equal(focusState({ settings, session: true, fullscreen: true }).reason, 'focus-session');
   assert.equal(focusState({ settings, session: true, snoozed: 'focus-session' }).active, false);
   assert.equal(focusState({ settings }).active, false);
+});
+
+test('a maximised window is not fullscreen; only one that covers the screen is', () => {
+  assert.equal(coversScreen({ fullscreen: 0 }), false);
+  assert.equal(coversScreen({ fullscreen: 1 }), false);
+  assert.equal(coversScreen({ fullscreen: 2 }), true);
+  assert.equal(coversScreen({ fullscreen: 3 }), true);
+  assert.equal(coversScreen({ fullscreen: true, fullscreenMode: 1 }), false);
+  assert.equal(coversScreen({ fullscreen: true, fullscreenMode: 0 }), true);
+  assert.equal(coversScreen({}), false);
+  assert.equal(coversScreen(null), false);
 });

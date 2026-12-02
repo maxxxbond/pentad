@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import "../logic/overview.mjs" as Overview
 import "../logic/overview-layout.mjs" as OverviewLayout
 import "../logic/hyprland-preview.mjs" as HyprlandPreview
+import "../logic/notification-focus.mjs" as NotificationFocus
 
 QtObject {
     id: root
@@ -70,23 +71,45 @@ QtObject {
         function onFocusedWorkspaceChanged() { root.readActiveFullscreen(); }
     }
 
+    // Hyprland sets the workspace flag and the "fullscreen" event for a maximised window as well. Only a
+    // window that covers the screen counts here, and that is in the window's own state, which is read
+    // again from Hyprland first: without a fullscreen window the answer is known at once, otherwise it
+    // follows a moment later.
     function readActiveFullscreen() {
         if (preview) return;
         var workspace = Hyprland.focusedWorkspace;
-        if (workspace && workspace.hasFullscreen !== undefined) {
-            activeFullscreen = workspace.hasFullscreen === true;
+        if (workspace && workspace.hasFullscreen === false) {
+            fullscreenRead.stop();
+            activeFullscreen = false;
             return;
         }
-        var active = Hyprland.activeToplevel;
-        var details = active ? (active.lastIpcObject || ({ })) : ({ });
-        activeFullscreen = details.fullscreen === true || Number(details.fullscreen) > 0;
+        Hyprland.refreshToplevels();
+        fullscreenRead.restart();
+    }
+    function resolveActiveFullscreen() {
+        var workspace = Hyprland.focusedWorkspace;
+        if (workspace && workspace.hasFullscreen === false) { activeFullscreen = false; return; }
+        if (!workspace) {
+            var active = Hyprland.activeToplevel;
+            activeFullscreen = !!active && NotificationFocus.coversScreen(active.lastIpcObject);
+            return;
+        }
+        var toplevels = Hyprland.toplevels.values;
+        var found = false;
+        for (var i = 0; i < toplevels.length && !found; i++)
+            found = !!toplevels[i] && toplevels[i].workspace === workspace
+                && NotificationFocus.coversScreen(toplevels[i].lastIpcObject);
+        activeFullscreen = found;
+    }
+    property Timer fullscreenRead: Timer {
+        interval: 200
+        onTriggered: root.resolveActiveFullscreen()
     }
 
-    // Hyprland reports "fullscreen>>1|0" for the focused workspace and "screencast>>STATE,OWNER".
+    // Hyprland reports "fullscreen>>1|0" for the focused window and "screencast>>STATE,OWNER".
     function noteFocusEvent(name, data) {
-        if (name === 'fullscreen') activeFullscreen = data === '1';
-        else if (name === 'screencast') screencasting = data.split(',')[0] === '1';
-        else if (name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
+        if (name === 'screencast') screencasting = data.split(',')[0] === '1';
+        else if (name === 'fullscreen' || name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
             || name === 'movewindowv2') Qt.callLater(root.readActiveFullscreen);
     }
 
