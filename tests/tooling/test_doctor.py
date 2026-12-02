@@ -624,10 +624,17 @@ class DoctorTests(unittest.TestCase):
         pkgbuild = (ROOT / "packaging/arch/PKGBUILD").read_text(encoding="utf-8")
         listed = set(re.findall(r"^  '([^':]+):", pkgbuild, re.MULTILINE))
         listed.update(name.split(">=")[0] for name in re.findall(r"'([^']+)'", pkgbuild.split("depends=(", 1)[1].split(")", 1)[0]))
-        suggested = {need.arch for feature in doctor.FEATURES for need in feature.needs if need.arch}
+        suggested = {package for feature in doctor.FEATURES for need in feature.needs for package in need.arch.split()}
         suggested.discard("systemd")
         self.assertEqual(suggested - listed, set())
         self.assertLessEqual({"quickshell", "hyprland", "qt6-5compat", "qt6-svg"}, listed)
+
+    def test_text_recognition_brings_the_english_language_pack(self):
+        # Without a pack named, pacman asks which of its 128 providers to install, defaulting to Afrikaans.
+        (self.bin / "tesseract").unlink()
+        output, _ = self.run_doctor()
+        self.assertIn("missing  Text recognition: needs tesseract\n", output)
+        self.assertRegex(output, r"For every feature: sudo pacman -S --needed tesseract tesseract-data-eng\n")
 
     def run_install(self, answer: str) -> tuple[str, int, list[list[str]]]:
         calls: list[list[str]] = []
