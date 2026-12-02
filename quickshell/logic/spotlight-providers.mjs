@@ -291,7 +291,8 @@ export const webSearchEngines = Object.freeze([
 export const clipboardEnterActions = Object.freeze(['paste', 'copy']);
 export const pasteShortcuts = Object.freeze(['auto', 'ctrl-v', 'ctrl-shift-v', 'shift-insert']);
 export const spotlightOptionDefaults = Object.freeze({ calculator: true, webSearch: true, webEngine: 'duckduckgo',
-  clipboardEnter: 'paste', pasteShortcut: 'auto' });
+  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true,
+  sources: Object.freeze({ ssh: true, vscode: true, tmux: true, obsidian: true }) });
 
 // Terminals paste with Ctrl+Shift+V because Ctrl+V reaches the program inside them.
 const TERMINAL_CLASSES = new Set(['kitty', 'foot', 'footclient', 'alacritty', 'org.wezfurlong.wezterm', 'wezterm',
@@ -320,7 +321,7 @@ export function pasteKeys(shortcut, windowClass) {
 export function parseSpotlightOptions(input) {
   const value = Object.assign({}, spotlightOptionDefaults);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return value;
-  for (const key of ['calculator', 'webSearch']) {
+  for (const key of ['calculator', 'webSearch', 'windows', 'fileIndex']) {
     if (input[key] === undefined) continue;
     if (typeof input[key] !== 'boolean') throw new Error(key + ' must be a boolean');
     value[key] = input[key];
@@ -328,6 +329,16 @@ export function parseSpotlightOptions(input) {
   if (input.webEngine !== undefined) {
     if (!webSearchEngines.some(engine => engine.id === input.webEngine)) throw new Error('webEngine is not supported');
     value.webEngine = input.webEngine;
+  }
+  // Result sources by id (built-in names or widget ids), each on unless set to false.
+  if (input.sources !== undefined) {
+    if (!input.sources || typeof input.sources !== 'object' || Array.isArray(input.sources)) throw new Error('sources must be an object');
+    const sources = Object.assign({}, spotlightOptionDefaults.sources);
+    for (const [id, enabled] of Object.entries(input.sources).slice(0, 256)) {
+      if (typeof enabled !== 'boolean' || id.length > 128) throw new Error('sources values must be booleans');
+      sources[id] = enabled;
+    }
+    value.sources = sources;
   }
   for (const [key, allowed] of [['clipboardEnter', clipboardEnterActions], ['pasteShortcut', pasteShortcuts]]) {
     if (input[key] === undefined) continue;

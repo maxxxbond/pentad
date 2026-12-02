@@ -44,6 +44,26 @@ test('tool metadata schema and runtime validator agree on v1 declarations', asyn
   }
 });
 
+test('spotlight sources: schema and runtime validator agree', async () => {
+  const schema = JSON.parse(await readFile(new URL('../../packages/widget-api/v1/manifest.schema.json', import.meta.url)));
+  const validateSchema = new Ajv({ allErrors: true, schemaId: 'auto' }).compile(schema);
+  const source = { id: 'hosts', title: 'Servers', keyword: 'srv', list: ['./list.py', '--json'], cacheSeconds: 300, global: false, icon: './srv.svg' };
+  const spotlight = { protocolVersion: 1, sources: [source] };
+  assert.equal(validateSchema({ ...valid, spotlight }), true);
+  assert.equal(validateManifest({ ...valid, spotlight }).ok, true);
+  assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 1, sources: [{ id: 'a', title: 'A', list: ['python3', 'x.py'] }] } }).ok, true);
+  for (const change of [{ cacheSeconds: -1 }, { keyword: 'Two Words' }, { list: 'sh -c x' }, { title: '' }, { unknown: 1 }]) {
+    const manifest = { ...valid, spotlight: { protocolVersion: 1, sources: [{ ...source, ...change }] } };
+    assert.equal(validateSchema(manifest), false, JSON.stringify(change));
+    assert.equal(validateManifest(manifest).ok, false, JSON.stringify(change));
+  }
+  // Runtime-only rules: where the program may live, unique ids, icon paths.
+  for (const change of [{ list: ['../escape'] }, { list: ['/usr/bin/env', 'x'] }, { list: ['./a/../../b'] }, { icon: '../x.svg' }, { icon: 'https://x/y.svg' }])
+    assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 1, sources: [{ ...source, ...change }] } }).ok, false, JSON.stringify(change));
+  assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 1, sources: [source, source] } }).ok, false);
+  assert.equal(validateManifest({ ...valid, spotlight: { protocolVersion: 2, sources: [source] } }).ok, false);
+});
+
 test('accepts v1 manifests and enforces requested slots', () => {
   assert.deepEqual(validateManifest(valid), { ok: true, manifest: valid });
   assert.equal(validateManifest(valid, { slot: 'system' }).ok, true);

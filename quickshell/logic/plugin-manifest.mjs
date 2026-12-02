@@ -39,6 +39,37 @@ export function settingDefault(manifest, field) {
     ? manifest.defaults[field.key] : field.default;
 }
 
+// Spotlight result sources (see packages/widget-api/v1/README.md, "Spotlight sources"). A list
+// command is an argv array: "./name" runs a program in the widget's folder, a bare name one on PATH.
+const sourceIdPattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const programPattern = /^(?:\.\/[A-Za-z0-9._+-]+(?:\/[A-Za-z0-9._+-]+)*|[A-Za-z0-9._+-]+)$/;
+function spotlightErrors(spotlight) {
+  if (!object(spotlight)) return ['manifest.spotlight must be an object'];
+  const errors = [];
+  for (const key of Object.keys(spotlight)) if (!['protocolVersion', 'sources'].includes(key)) errors.push(`manifest.spotlight.${key} is not supported`);
+  if (spotlight.protocolVersion !== 1) errors.push('manifest.spotlight.protocolVersion must be 1');
+  if (!Array.isArray(spotlight.sources) || !spotlight.sources.length || spotlight.sources.length > 8) return errors.concat(['manifest.spotlight.sources must hold 1 to 8 sources']);
+  const ids = new Set();
+  spotlight.sources.forEach((source, index) => {
+    const at = `manifest.spotlight.sources[${index}]`;
+    if (!object(source)) { errors.push(`${at} must be an object`); return; }
+    for (const key of Object.keys(source)) if (!['id', 'title', 'list', 'keyword', 'cacheSeconds', 'commands', 'global', 'icon'].includes(key)) errors.push(`${at}.${key} is not supported`);
+    if (typeof source.id !== 'string' || !sourceIdPattern.test(source.id) || ids.has(source.id)) errors.push(`${at}.id must be a unique lower-case id`);
+    ids.add(source.id);
+    if (typeof source.title !== 'string' || !source.title.trim() || source.title.length > 64) errors.push(`${at}.title must be a short non-empty string`);
+    if (!Array.isArray(source.list) || !source.list.length || source.list.length > 64
+        || source.list.some(part => typeof part !== 'string' || part.length > 4096 || part.includes('\0'))
+        || !programPattern.test(source.list[0]) || source.list[0].split('/').includes('..')) errors.push(`${at}.list must be an argv array starting with ./program or a program name`);
+    if (source.keyword !== undefined && (typeof source.keyword !== 'string' || !/^[a-z0-9]{1,16}$/.test(source.keyword))) errors.push(`${at}.keyword must be 1 to 16 lower-case letters or digits`);
+    if (source.cacheSeconds !== undefined && (!Number.isInteger(source.cacheSeconds) || source.cacheSeconds < 0 || source.cacheSeconds > 86400)) errors.push(`${at}.cacheSeconds must be between 0 and 86400`);
+    for (const key of ['commands', 'global']) if (source[key] !== undefined && typeof source[key] !== 'boolean') errors.push(`${at}.${key} must be boolean`);
+    if (source.icon !== undefined && (typeof source.icon !== 'string' || source.icon.length > 256
+        || !(/^[A-Za-z0-9._-]+$/.test(source.icon) || (source.icon.startsWith('./') && safePath(source.icon.slice(2), '.svg')))))
+      errors.push(`${at}.icon must be an icon name or ./file.svg`);
+  });
+  return errors;
+}
+
 function toolErrors(tool) {
   const errors = [];
   if (!object(tool)) return ['manifest.tool must be an object'];
@@ -88,6 +119,7 @@ export function validateManifest(manifest, { slot, requirePentads = false } = {}
   if (typeof manifest.version !== 'string' || !semver.test(manifest.version)) errors.push('manifest.version must be semantic versioning');
   if (manifest.apiVersion !== 1) errors.push('manifest.apiVersion must be 1');
   if (own(manifest, 'tool')) errors.push(...toolErrors(manifest.tool));
+  if (own(manifest, 'spotlight')) errors.push(...spotlightErrors(manifest.spotlight));
   if (own(manifest, 'capabilities')) {
     for (const error of capabilityErrors(manifest.capabilities)) errors.push(error);
     for (const error of manifestCapabilityErrors(manifest)) errors.push(error);

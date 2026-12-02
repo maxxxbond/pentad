@@ -58,7 +58,7 @@ export function moveGridSelection(index, count, columns, direction) {
 
 export function parseHistory(text) {
   const empty = emptyHistory();
-  if (typeof text !== 'string' || text.length > 65536) return empty;
+  if (typeof text !== 'string' || text.length > 262144) return empty;
   try {
     const value = JSON.parse(text);
     if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1) return empty;

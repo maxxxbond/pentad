@@ -205,7 +205,7 @@ test('history is bounded and ranked without promoting an unrelated app above exa
   const results = [app('weak', 80), { ...app('web', 500), category: 'web' }, app('exact', 150)];
   const ranked = rankResults(results, history);
   assert.deepEqual(ranked.map(item => item.id), ['app-exact', 'app-weak', 'app-web']);
-  assert.equal(parseHistory('x'.repeat(70000)).recent.length, 0);
+  assert.equal(parseHistory('x'.repeat(300000)).recent.length, 0);
 });
 
 test('launcher session rejects stale updates and preserves selected identity', () => {
