@@ -7,6 +7,7 @@ import qs.features.shelf
 import qs.theme
 import '../../logic/drag-drop.mjs' as DropLogic
 import '../../logic/shelf.mjs' as ShelfLogic
+import '../../logic/phone.mjs' as PhoneLogic
 
 Column {
     id: root
@@ -29,7 +30,17 @@ Column {
     // The bar's drag ingress hands drops over the activity side to this.
     readonly property alias shelfGrid: quick
     readonly property alias tabIndicator: tabs.indicator
-    readonly property var labels: [tr("Media"), "LocalSend", tr("Stash"), tr("Cloud")]
+    // A paired phone in reach through KDE Connect turns the LocalSend tab into the phone's tab: files go
+    // straight to it, and LocalSend stays one button away below.
+    readonly property var phoneService: stashServices && stashServices.phone ? stashServices.phone : null
+    readonly property var phone: phoneService ? phoneService.primary : null
+    readonly property string phoneConsumer: "activity-phone:" + outputId
+    readonly property bool phoneWanted: visible && !readOnly && !!phoneService
+    onPhoneWantedChanged: if (phoneService) { if (phoneWanted) phoneService.acquire(phoneConsumer); else phoneService.release(phoneConsumer); }
+    Component.onDestruction: if (phoneService) phoneService.release(phoneConsumer)
+    // idle, working, done; the drop zone shows it after a drop on the phone.
+    property string phonePhase: "idle"
+    readonly property var labels: [tr("Media"), phone ? tr("Phone") : "LocalSend", tr("Stash"), tr("Cloud")]
     readonly property var currentPage: [mediaPage, localPage, quick, cloudPage][currentIndex]
     readonly property bool dragHovered: quick.dragHovered || localDrop.containsDrag || dropTabIndex >= 0
     readonly property bool dragOutActive: quick.exportInProgress
@@ -60,9 +71,43 @@ Column {
         launchCheck.restart();
         return true;
     }
+    function sendToPhone(uris) {
+        if (readOnly || !phone || !PhoneLogic.can(phone, "share") || phonePhase === "working") return false;
+        const checked = PhoneLogic.shareableUris(uris);
+        if (!checked.ok) { message = tr('Only files and links can go to the phone.'); return false; }
+        message = "";
+        phonePhase = "working";
+        const name = phone.name;
+        phoneService.share(phone.id, checked.uris, function(result) {
+            root.phonePhase = result && result.ok ? "done" : "idle";
+            if (result && result.ok) phoneDoneShown.restart();
+            else root.message = root.tr('Could not send to {name}.', { name: name });
+        });
+        return true;
+    }
+    function phoneAction(action) {
+        if (!phone || !PhoneLogic.can(phone, action)) return;
+        const name = phone.name;
+        const done = function(result) {
+            if (!result || !result.ok) root.message = root.tr('Could not reach {name}.', { name: name });
+        };
+        message = "";
+        if (action === "ring") phoneService.ring(phone.id, done);
+        else if (action === "clipboard") phoneService.sendClipboard(phone.id, done);
+    }
+    Timer {
+        id: phoneDoneShown
+        interval: 2600
+        onTriggered: root.phonePhase = "idle"
+    }
     function receiveLocalDrop(drop) {
         const offer = DropLogic.readOffer(drop, true);
         const parsed = offer.ok ? ShelfLogic.parseUriList(offer.value) : { ok: false };
+        if (phone && PhoneLogic.can(phone, "share")) {
+            if (parsed.ok && sendToPhone(parsed.uris)) drop.accept(Qt.CopyAction);
+            else drop.accepted = false;
+            return;
+        }
         if (!parsed.ok || !openLocalSend(parsed.uris)) {
             drop.accepted = false;
             if (!readOnly) message = 'Could not hand these files to LocalSend.';
@@ -186,6 +231,88 @@ Column {
             width: parent.width
             visible: root.currentIndex === 1
             spacing: 12
+            Item {
+                id: phoneLine
+                objectName: "activity-phone-line"
+                visible: !!root.phone
+                width: parent.width
+                height: Metrics.controlLarge
+                Row {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Metrics.space2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - phoneActions.width - Metrics.space4
+                    spacing: Metrics.space2
+                    PentadIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Qt.resolvedUrl("../../assets/icons/material/media/smartphone-symbolic.svg")
+                        pixelSize: Metrics.statusIcon
+                        width: Metrics.statusIcon
+                        height: Metrics.statusIcon
+                        color: Qt.alpha(Theme.tokens.text, 0.8)
+                    }
+                    PentadText {
+                        objectName: "activity-phone-name"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, parent.width - Metrics.statusIcon - phoneBattery.width - 2 * parent.spacing)
+                        text: root.phone ? root.phone.name : ""
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
+                    }
+                    Row {
+                        id: phoneBattery
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: PhoneLogic.batteryLabel(root.phone) !== ""
+                        spacing: Metrics.space1
+                        PentadIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !!root.phone && !!root.phone.battery && root.phone.battery.charging
+                            source: Qt.resolvedUrl("../../assets/icons/material/phone/bolt-symbolic.svg")
+                            pixelSize: Metrics.panelIcon
+                            width: Metrics.panelIcon
+                            height: Metrics.panelIcon
+                            color: Theme.tokens.success
+                        }
+                        PentadText {
+                            objectName: "activity-phone-battery"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: PhoneLogic.batteryLabel(root.phone)
+                            role: "caption"
+                            wrapMode: Text.NoWrap
+                            color: Theme.tokens.textMuted
+                            font.features: { "tnum": 1 }
+                            renderType: Text.NativeRendering
+                        }
+                    }
+                }
+                Row {
+                    id: phoneActions
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space1
+                    PentadButton {
+                        objectName: "activity-phone-ring"
+                        implicitWidth: implicitHeight
+                        visible: PhoneLogic.can(root.phone, "ring")
+                        iconSource: Qt.resolvedUrl("../../assets/icons/material/phone/phonelink-ring-symbolic.svg")
+                        text: root.tr('Find my phone')
+                        accessibleName: text
+                        onPressed: root.phoneAction("ring")
+                        PentadToolTip { visible: parent.hovered; text: parent.text }
+                    }
+                    PentadButton {
+                        objectName: "activity-phone-clipboard"
+                        implicitWidth: implicitHeight
+                        visible: PhoneLogic.can(root.phone, "clipboard")
+                        iconSource: Qt.resolvedUrl("../../assets/icons/material/phone/content-paste-go-symbolic.svg")
+                        text: root.tr('Send clipboard')
+                        accessibleName: text
+                        onPressed: root.phoneAction("clipboard")
+                        PentadToolTip { visible: parent.hovered; text: parent.text }
+                    }
+                }
+            }
             PentadFileDrop {
                 objectName: "activity-localsend-drop-zone"
                 width: parent.width
@@ -194,18 +321,24 @@ Column {
                 readonly property bool dropHere: localDrop.containsDrag || root.dropTabIndex === 1
                 awake: root.dragAwake || root.dragHovered
                 active: dropHere
-                phase: root.localHandedOff ? "done" : "idle"
+                readonly property bool toPhone: !!root.phone && PhoneLogic.can(root.phone, "share")
+                phase: toPhone ? root.phonePhase : root.localHandedOff ? "done" : "idle"
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/smartphone-symbolic.svg")
-                title: root.localHandedOff ? root.tr('Handed to LocalSend')
+                title: toPhone ? (root.phonePhase === "done" ? root.tr('Sent to {name}', { name: root.phone.name })
+                        : root.phonePhase === "working" ? root.tr('Sending…')
+                        : dropHere ? root.tr('Release to send') : root.tr('Drop files here'))
+                    : root.localHandedOff ? root.tr('Handed to LocalSend')
                     : dropHere ? root.tr('Release to share')
                     : root.tr('Drop files here')
-                hint: root.localHandedOff ? root.tr('Pick the device in LocalSend')
+                hint: toPhone ? root.tr('They go to {name} through KDE Connect', { name: root.phone.name })
+                    : root.localHandedOff ? root.tr('Pick the device in LocalSend')
                     : root.tr('You pick the receiving device in LocalSend')
                 DropArea {
                     id: localDrop
                     anchors.fill: parent
                     onEntered: drag => {
-                        drag.accepted = !root.readOnly && !launcher.running && !!DropLogic.offerMime(drag.formats, true);
+                        drag.accepted = !root.readOnly && (root.phone ? root.phonePhase !== "working" : !launcher.running)
+                            && !!DropLogic.offerMime(drag.formats, true);
                         if (drag.accepted) drag.accept(Qt.CopyAction);
                     }
                     onDropped: drop => root.receiveLocalDrop(drop)

@@ -102,6 +102,7 @@ QtObject {
     readonly property Notifications notifications: Notifications {
         config: container.config
         hyprland: container.hyprland
+        focusSession: container.focusSessions.focusing
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -121,6 +122,36 @@ QtObject {
     }
     readonly property Calendars calendars: Calendars {
         config: container.config
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property Phone phone: Phone {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property Updates updates: Updates {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property FocusSessions focusSessions: FocusSessions {
+        config: container.config
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property SessionRestore sessionRestore: SessionRestore {
+        config: container.config
+        hyprland: container.hyprland
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property BatteryCare batteryCare: BatteryCare {
+        config: container.config
+        power: container.power
         i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode

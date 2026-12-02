@@ -53,3 +53,8 @@ SystemSettings 1.0 SystemSettings.qml
 SystemRequest 1.0 SystemRequest.qml
 NetworkSettings 1.0 NetworkSettings.qml
 I18n 1.0 I18n.qml
+Phone 1.0 Phone.qml
+Updates 1.0 Updates.qml
+BatteryCare 1.0 BatteryCare.qml
+SessionRestore 1.0 SessionRestore.qml
+FocusSessions 1.0 FocusSessions.qml

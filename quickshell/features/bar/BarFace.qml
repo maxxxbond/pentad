@@ -237,6 +237,7 @@ Item {
                 ink: root.ink
                 anchors.verticalCenter: parent.verticalCenter
             }
+            UpdatesIndicator { services: root.services; anchors.verticalCenter: parent.verticalCenter }
             StatusCluster { objectName: "bar-status-cluster"; services: root.services; onActivated: root.sideRequested('right') }
             Item {
                 objectName: "clock-status-divider"

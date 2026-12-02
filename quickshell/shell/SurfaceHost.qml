@@ -139,6 +139,13 @@ PanelWindow {
     // panel grows out of the bar and settles back without opening a gap at the seam.
     readonly property real travel: Math.min(1, slideProgress)
     readonly property real overshoot: Math.max(0, slideProgress - 1)
+    // The surfaces are soft (PentadJelly): fast travel stretches them along their way and spreads
+    // the shoulders at the bar like the neck of a drop; the landing squashes them once. Every part
+    // of it stays inside the shadow room and leaves the bar seam and screen edges where they are.
+    PentadJelly { id: jelly; progress: popup.slideProgress; active: popup.visible }
+    // Half the shadow's blur stays clear past a deformed edge, so the shadow fades out before the window edge.
+    readonly property int jellyMargin: Math.round(Metrics.overlayShadowBlur / 2)
+    readonly property bool surfaceMoving: slideIn.running || slideOut.running || !jelly.resting
     PentadSpatialAnimation { id: slideIn; target: popup; property: 'slideProgress'; to: 1 }
     PentadEffectsAnimation {
         id: slideOut
@@ -167,12 +174,26 @@ PanelWindow {
         }
         AttachedSideSurface {
             id: attached
+            readonly property bool fromLeft: popup.shownSurface === 'left'
             readonly property real stretch: Math.min(popup.shadowRoom, baseWidth * popup.overshoot)
             readonly property real baseWidth: Math.max(0, parent.width - popup.shadowRoom)
-            x: popup.shownSurface === 'left' ? -baseWidth * (1 - popup.travel)
-                : popup.shadowRoom + baseWidth * (1 - popup.travel) - stretch
-            width: baseWidth + stretch
+            // The shoulder spreads toward the middle of the screen; the item widens by as much, so
+            // the panel and its content stay put. A full-height panel is flush at the bottom too
+            // and never changes height.
+            readonly property real spread: jelly.shoulderFor(popup.shadowRoom - stretch - popup.jellyMargin)
+            readonly property var jellyScale: jelly.scaleFor(baseWidth, height,
+                popup.shadowRoom - stretch - Math.max(0, spread), popup.bottomRoom)
+            x: fromLeft ? -baseWidth * (1 - popup.travel)
+                : popup.shadowRoom + baseWidth * (1 - popup.travel) - stretch - spread
+            width: baseWidth + stretch + spread
             height: Math.max(0, parent.height - popup.bottomRoom)
+            shoulderSize: Metrics.attachedShoulder + spread
+            transform: Scale {
+                origin.x: attached.fromLeft ? -attached.x : attached.parent.width - attached.x
+                origin.y: 0
+                xScale: attached.jellyScale.along
+                yScale: attached.jellyScale.across
+            }
             side: popup.shownSurface
             contentComponent: popup.shownComponent
             loadContent: popup.shownSurface === 'left' ? !popup.leftComponent : !popup.rightComponent
@@ -203,16 +224,36 @@ PanelWindow {
                 visible: popup.shownSurface === 'right'
             }
         }
+        // The activity surface grows out of the bar: its outline, shoulders included, is drawn at the
+        // height shown so far while the content slides down with the free edge, and the overshoot
+        // pushes the free edge into the shadow room before it settles.
         ContinuousSurface {
             id: outline
-            x: popup.shadowRoom
+            readonly property real restWidth: Math.max(0, parent.width - 2 * popup.shadowRoom)
             readonly property real baseHeight: Math.max(0, parent.height - popup.bottomRoom)
-            y: -baseHeight * (1 - popup.travel)
-            width: Math.max(0, parent.width - 2 * popup.shadowRoom)
-            height: baseHeight + Math.min(popup.bottomRoom, baseHeight * popup.overshoot)
+            readonly property real grown: baseHeight * popup.travel + Math.min(popup.bottomRoom, baseHeight * popup.overshoot)
+            // Below the height its corners need, the outline would flatten into a wide ledge under the
+            // bar; there it keeps its full corners and slides up behind the bar instead.
+            readonly property real cornerFloor: Math.min(baseHeight, extent + concaveShoulder)
+            readonly property real tucked: Math.max(0, cornerFloor - grown)
+            readonly property real spread: jelly.shoulderFor(popup.shadowRoom - popup.jellyMargin)
+            readonly property var jellyScale: jelly.scaleFor(grown, restWidth,
+                Math.max(0, baseHeight + popup.bottomRoom - grown - popup.jellyMargin),
+                popup.shadowRoom - Math.max(0, spread))
+            x: popup.shadowRoom - spread
+            y: -tucked
+            width: restWidth + 2 * spread
+            height: baseHeight + popup.bottomRoom
+            shapeHeight: grown + tucked
+            transform: Scale {
+                origin.x: outline.width / 2
+                origin.y: 0
+                xScale: outline.jellyScale.across
+                yScale: outline.jellyScale.along
+            }
             castsShadow: true
             extent: Metrics.attachedRadius
-            concaveShoulder: Metrics.attachedShoulder
+            concaveShoulder: Metrics.attachedShoulder + spread
             joinOffset: 0
             fill: Theme.tokens.surface
             visible: !popup.sideSurface
@@ -220,9 +261,9 @@ PanelWindow {
             PentadScrollView {
                 id: scroller
                 x: outline.cornerGeometry.shoulder + Metrics.activityPadding
-                y: Metrics.activityPadding
+                y: Metrics.activityPadding - outline.baseHeight * (1 - popup.travel) + outline.tucked
                 width: parent.width - 2 * x
-                height: Math.max(0, parent.height - 2 * Metrics.activityPadding)
+                height: Math.max(0, outline.baseHeight - 2 * Metrics.activityPadding)
                 contentWidth: availableWidth
                 Loader {
                     id: body
@@ -236,7 +277,13 @@ PanelWindow {
             }
         }
     }
-    mask: SurfaceRegion { id: outlineRegion; surface: popup.sideSurface ? attached : outline }
+    mask: SurfaceRegion {
+        id: outlineRegion
+        surface: popup.sideSurface ? attached : outline
+        // The outline changes on every frame while the surface moves; tracing it each time is too
+        // slow, so the whole surface box takes input until it rests.
+        approximate: popup.surfaceMoving
+    }
     Component.onCompleted: services.popups.registerHost(popup)
     Component.onDestruction: {
         services.popups.unregisterHost(popup);

@@ -218,7 +218,7 @@ export const pages = [
   },
   {
     id: 'power', group: 'devices', icon: 'tabler/battery-symbolic.svg', label: 'Power',
-    keywords: ['power', 'battery', 'charge', 'profile', 'performance', 'saver', 'brightness', 'display', 'sleep', 'idle', 'screen off', 'hypridle'],
+    keywords: ['power', 'battery', 'charge', 'charge limit', 'battery health', 'low battery', 'profile', 'performance', 'saver', 'brightness', 'display', 'sleep', 'idle', 'screen off', 'hypridle'],
     sections: [
       { id: 'power', label: 'Battery and mode', items: [
         { key: 'powerPanel', kind: 'text', control: 'panel', panel: 'power', label: 'Battery and mode' },
@@ -229,6 +229,14 @@ export const pages = [
       { id: 'idle', label: 'Screen and sleep', items: [
         { key: 'idlePanel', kind: 'text', control: 'panel', panel: 'idle', label: 'Screen and sleep',
           help: 'Independent hypridle inactivity timers. Screen locking is configured separately.' },
+      ] },
+      { id: 'battery-care', label: 'Battery care', items: [
+        toggle('batteryWarnings', 'interface', 'batteryWarnings', 'Warn when the battery runs low', true,
+          { keywords: ['low battery', 'warning', 'critical'], help: 'A notification at 20%, 10% and 5% while on battery, once each time it discharges.' }),
+        { key: 'batteryScreenOff', kind: 'select', control: 'segmented', document: 'interface', path: 'batteryScreenOff', default: 'same',
+          label: 'Screen off on battery', keywords: ['idle', 'screen off', 'battery', 'ac'],
+          options: [opt('same', 'As plugged in'), opt('1', '1 min'), opt('2', '2 min'), opt('5', '5 min'), opt('10', '10 min')],
+          help: 'A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.' },
       ] },
       { id: 'bar', label: 'Bar', items: [
         toggle('showBatteryPercent', 'layout', 'showBatteryPercent', 'Battery percentage in bar', false),
@@ -433,6 +441,15 @@ export const pages = [
         { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
           label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
       ] },
+      { id: 'focus-sessions', label: 'Focus sessions', items: [
+        { key: 'focusLength', kind: 'select', control: 'segmented', document: 'interface', path: 'focusLength', default: 25,
+          label: 'Session length', keywords: ['focus', 'pomodoro', 'timer', 'work', 'session'],
+          options: [opt(15, '15 min'), opt(25, '25 min'), opt(50, '50 min'), opt(90, '90 min')],
+          help: 'Start a session from the Focus tab under the calendar. Do not disturb stays on until it ends, then a 5-minute break follows.' },
+        toggle('screenTime', 'interface', 'screenTime', 'Count screen time', true, {
+          keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
+          help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
+      ] },
       { id: 'apps', label: 'Applications', items: [
         { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Applications' },
       ] },
@@ -450,7 +467,7 @@ export const pages = [
   },
   {
     id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
-    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator'],
+    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator', 'restore', 'reopen', 'apps'],
     sections: [
       { id: 'lock', label: 'Lock screen', items: [
         toggle('showMediaOnLock', 'session', 'showMediaOnLock', 'Media on lock screen', false),
@@ -458,6 +475,12 @@ export const pages = [
         { key: 'preferredPlayerId', kind: 'text', control: 'text', document: 'session', path: 'preferredPlayerId', default: '',
           label: 'Preferred player',
           help: 'MPRIS player id; empty means any.' },
+      ] },
+      { id: 'restore', label: 'Restore apps', items: [
+        { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
+          label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
+          options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
+          help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
       ] },
       { id: 'admin', label: 'Administrator rights', items: [
         toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {

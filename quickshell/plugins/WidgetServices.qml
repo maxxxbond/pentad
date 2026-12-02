@@ -49,6 +49,11 @@ QtObject {
     property var displays
     property var inputSettings
     property var calendars
+    property var phone
+    property var updates
+    property var batteryCare
+    property var sessionRestore
+    property var focusSessions
     property var shelf
     property var stash
     property var cheatsheet

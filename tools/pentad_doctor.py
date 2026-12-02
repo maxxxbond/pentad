@@ -93,6 +93,9 @@ FEATURES = (
     Feature("Model provider keys in the keyring",
             (program("secret-tool", "libsecret"),)),
     Feature("LocalSend", (Need("program", "localsend"),)),
+    Feature("Phone link", (program("kdeconnect-cli", "kdeconnect"), program("busctl", "systemd"))),
+    Feature("Update checks", (program("checkupdates", "pacman-contrib"),)),
+    Feature("Battery and charge limit", (program("upower"), program("busctl", "systemd"))),
 )
 
 NOTIFICATIONS_NAME = "org.freedesktop.Notifications"

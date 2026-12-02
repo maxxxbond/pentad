@@ -370,13 +370,15 @@ QtObject {
     // Per-app rules and automatic Do not disturb (logic/notification-focus.mjs).
     readonly property var rules: config.documents.interface.notificationRules || ({})
     readonly property var focusSettings: Focus.focusSettings(config.documents.interface)
+    // True while a focus session runs (services.focusSessions); Services.qml binds it.
+    property bool focusSession: false
     // Minutes since local midnight, refreshed at each edge of the schedule.
     property int clockMinutes: root.minutesNow()
     // The reason the user switched automatic Do not disturb off for; see Focus.focusState.
     property string snoozed: ""
     readonly property var focus: Focus.focusState({ settings: focusSettings, minutes: clockMinutes,
         fullscreen: !!hyprland && hyprland.activeFullscreen === true,
-        screenShare: !!hyprland && hyprland.screencasting === true, snoozed: snoozed })
+        screenShare: !!hyprland && hyprland.screencasting === true, session: focusSession, snoozed: snoozed })
     onFocusChanged: {
         const kept = Focus.keepSnooze(root.snoozed, root.focus.reasons);
         if (kept !== root.snoozed) root.snoozed = kept;
