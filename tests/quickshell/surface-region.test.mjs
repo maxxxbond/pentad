@@ -17,11 +17,12 @@ function qmlFunction(name) {
   assert.fail(`unclosed QML function ${name}`);
 }
 
-function fixture({ active = true, visible = true } = {}) {
+function fixture({ active = true, visible = true, approximate = false } = {}) {
   const events = [];
   const root = {
     disposed: false,
     active,
+    approximate,
     originX: 10,
     originY: 20,
     rows: [],
@@ -103,4 +104,15 @@ test('hidden windows and disposed regions do not request native frames', () => {
   disposed.root.disposed = true;
   disposed.root.requestInputMaskFrame();
   assert.equal(disposed.events.length, 0);
+});
+
+test('an approximate region is the whole surface box in one row, without tracing the outline', () => {
+  const { root } = fixture({ approximate: true });
+  let traced = 0;
+  const contains = root.surface.contains;
+  root.surface.contains = point => { traced++; return contains.call(root.surface, point); };
+  root.rebuild();
+  assert.equal(traced, 0);
+  assert.equal(JSON.stringify(root.rows.map(row => ({ x: row.x, y: row.y, width: row.width, height: row.height }))),
+    JSON.stringify([{ x: 10, y: 20, width: 8, height: 4 }]));
 });

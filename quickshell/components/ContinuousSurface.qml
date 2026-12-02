@@ -16,11 +16,17 @@ Item {
     property bool castsShadow: false
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(
         Math.max(0, width), Math.max(0, height), extent, concaveShoulder, joinOffset)
+    // The silhouette may be shorter than the item, from the top: a surface growing out of the bar
+    // draws its outline at the height shown so far while its content keeps the full layout, and the
+    // corners shrink with it once it is too short for them. cornerGeometry stays the full layout.
+    property real shapeHeight: height
+    readonly property var shapeGeometry: shapeHeight >= height ? cornerGeometry
+        : CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, shapeHeight), extent, concaveShoulder, joinOffset)
     // A true capsule with semicircular ends, for controls: at control height a continuous corner of
     // half the height reads as a rounded rectangle next to the buttons, which are true capsules.
     property bool capsule: false
     property string contour: capsule ? CornerGeometry.capsuleGeometry(Math.max(0, width), Math.max(0, height)).path
-        : cornerGeometry.path
+        : shapeGeometry.path
     default property alias content: contentHost.data
     containmentMask: surfaceShape
 

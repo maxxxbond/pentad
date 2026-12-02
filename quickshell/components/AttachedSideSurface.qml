@@ -9,7 +9,10 @@ Item {
     required property Component contentComponent
     property bool loadContent: true
     readonly property alias contentContainer: contentHost
-    readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), 0, Metrics.attachedShoulder)
+    // The concave shoulder joining the panel to the bar; a host may spread it for a moment
+    // (PentadJelly) and widens the item by the same amount, so the panel itself keeps its size.
+    property real shoulderSize: Metrics.attachedShoulder
+    readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), 0, shoulderSize)
     readonly property real shoulder: cornerGeometry.shoulder
     readonly property real panelWidth: Math.max(0, width - shoulder)
     readonly property real totalWidth: width
@@ -23,6 +26,7 @@ Item {
     onWidthChanged: contourChanged()
     onHeightChanged: contourChanged()
     onSideChanged: contourChanged()
+    onShoulderSizeChanged: contourChanged()
 
     Shape {
         id: surfaceShape
