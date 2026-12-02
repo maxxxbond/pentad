@@ -68,6 +68,7 @@ Optional. A missing program only turns off the feature that uses it:
 | Model provider keys in the keyring | `secret-tool` (`libsecret`) with a Secret Service such as GNOME Keyring or KWallet |
 | Translation, YAML widget, LocalSend | `trans` (`translate-shell`) or `jq`, `yq` (`go-yq`), `localsend` |
 | Phone link (battery, find my phone, send clipboard and files) | KDE Connect (`kdeconnect`, its daemon running and the phone paired) with `busctl` (`systemd`) |
+| Update checks and Arch news in the bar | `checkupdates` (`pacman-contrib`); AUR updates through `paru` or `yay` and Flatpak updates when they are installed |
 
 Pentad serves desktop notifications and draws the wallpaper itself once one is chosen in Settings → Wallpaper. Another notification daemon (mako, dunst, swaync) or wallpaper daemon (hyprpaper, swaybg, swww) conflicts with it; `pentad doctor` warns when one is running. Bind keys to `pentad wallpaper random|next|previous` or `pentad wallpaper set <file>`.
 

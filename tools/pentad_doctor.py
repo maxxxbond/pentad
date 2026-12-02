@@ -94,6 +94,7 @@ FEATURES = (
             (program("secret-tool", "libsecret"),)),
     Feature("LocalSend", (Need("program", "localsend"),)),
     Feature("Phone link", (program("kdeconnect-cli", "kdeconnect"), program("busctl", "systemd"))),
+    Feature("Update checks", (program("checkupdates", "pacman-contrib"),)),
 )
 
 NOTIFICATIONS_NAME = "org.freedesktop.Notifications"

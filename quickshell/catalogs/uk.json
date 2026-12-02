@@ -1947,7 +1947,32 @@
     "Sent to {name}": "Надіслано на {name}",
     "Sending…": "Надсилання…",
     "Release to send": "Відпустіть для надсилання",
-    "They go to {name} through KDE Connect": "Їх буде надіслано на {name} через KDE Connect"
+    "They go to {name} through KDE Connect": "Їх буде надіслано на {name} через KDE Connect",
+    "{count} update": {
+      "one": "{count} оновлення",
+      "few": "{count} оновлення",
+      "many": "{count} оновлень",
+      "other": "{count} оновлення"
+    },
+    "and {count} more": {
+      "one": "і ще {count}",
+      "few": "і ще {count}",
+      "many": "і ще {count}",
+      "other": "і ще {count}"
+    },
+    "Arch news": "Новини Arch",
+    "{count} official": "{count} офіційних",
+    "{count} AUR": "{count} з AUR",
+    "{count} Flatpak": "{count} Flatpak",
+    "No terminal found. Set $TERMINAL or install one.": "Термінал не знайдено. Задайте $TERMINAL або встановіть термінал.",
+    "Could not open a terminal.": "Не вдалося відкрити термінал.",
+    "Read the Arch news before upgrading": "Прочитайте новини Arch перед оновленням",
+    "Arch news since your last upgrade": "Новини Arch після останнього оновлення",
+    "Open in browser": "Відкрити в браузері",
+    "Packages": "Пакети",
+    "The last check failed; this list may be out of date.": "Остання перевірка не вдалася; список може бути застарілим.",
+    "Update in terminal": "Оновити в терміналі",
+    "Check again": "Перевірити ще раз"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

@@ -26,6 +26,7 @@ optdepends=(
   'bluez-utils: Bluetooth'
   'tailscale: Tailscale toggle'
   'kdeconnect: phone link'
+  'pacman-contrib: update checks'
   'power-profiles-daemon: power profiles'
   'brightnessctl: screen brightness'
   'ddcutil: external monitor brightness'
