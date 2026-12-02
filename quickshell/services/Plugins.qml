@@ -80,6 +80,63 @@ QtObject {
         Object.keys(controllers).forEach(function(id) { if (!retained[id]) controllers[id].destroy(); });
         controllers = retained;
     }
+    // ---- widgets installed from a git link (tools/pentad_widgets.py) ----
+    // [{ id, url, ref, path, commit, installedAt }]
+    property var sources: []
+    property bool sourcesBusy: false
+    readonly property string widgetsHelper: services && services.config && services.config.helperPath
+        ? services.config.helperPath.replace(/pentad-files\.py$/, 'pentad_widgets.py') : ''
+    function sourceRequest(payload, done) {
+        const finish = typeof done === 'function' ? done : function() {};
+        if (safeMode || !widgetsHelper || (services && services.preview)) {
+            Qt.callLater(function() { finish({ ok: false, reason: 'unavailable' }); });
+            return;
+        }
+        const component = Qt.createComponent('SystemRequest.qml');
+        const worker = component.status === Component.Ready
+            ? component.createObject(registry, { helperPath: widgetsHelper, payload: payload, timeout: 90000 }) : null;
+        if (!worker) { Qt.callLater(function() { finish({ ok: false, reason: 'unavailable' }); }); return; }
+        worker.finished.connect(function(reply) {
+            let result = null;
+            try { result = JSON.parse(reply); } catch (error) {}
+            finish(result && typeof result === 'object' ? result : { ok: false, reason: 'io' });
+        });
+        worker.running = true;
+    }
+    function refreshSources() {
+        sourceRequest({ operation: 'list' }, function(reply) {
+            registry.sources = reply.ok && Array.isArray(reply.widgets) ? reply.widgets : [];
+        });
+    }
+    function inspectSource(url, ref, done) { sourceRequest({ operation: 'inspect', url: url, ref: ref || '' }, done); }
+    // A new widget's folder appears in the plugins folder and is discovered right away; a replaced
+    // one keeps its loaded QML until the shell restarts.
+    function installSource(token, path, replace, done) {
+        sourceRequest({ operation: 'install', token: token, path: path, replace: !!replace }, function(reply) {
+            refreshSources();
+            if (typeof done === 'function') done(reply);
+        });
+    }
+    function updateSource(id, done) {
+        sourceRequest({ operation: 'update', id: id }, function(reply) {
+            refreshSources();
+            if (typeof done === 'function') done(reply);
+        });
+    }
+    // The widget leaves the catalog now; its placements stay in the layout and show nothing.
+    function removeSource(id, done) {
+        sourceRequest({ operation: 'remove', id: id }, function(reply) {
+            if (reply.ok && catalog[id] && !catalog[id].builtin) {
+                const next = Object.assign({}, catalog);
+                delete next[id];
+                catalog = next;
+                revision++;
+                changeNotice.restart();
+            }
+            refreshSources();
+            if (typeof done === 'function') done(reply);
+        });
+    }
     property FileView bundled: FileView {
         path: Qt.resolvedUrl('../builtin-registry.json')
         printErrors: false

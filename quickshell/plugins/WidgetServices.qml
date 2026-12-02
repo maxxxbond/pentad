@@ -46,6 +46,9 @@ QtObject {
     property var quickSettings
     property var systemSettings
     property var networkSettings
+    property var displays
+    property var inputSettings
+    property var calendars
     property var shelf
     property var stash
     property var cheatsheet

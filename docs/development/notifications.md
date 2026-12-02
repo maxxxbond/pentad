@@ -16,6 +16,18 @@ The Quickshell service in `quickshell/services/Notifications.qml` owns one nativ
 
 The archive at `${XDG_STATE_HOME:-~/.local/state}/pentad/notifications.json` contains `schemaVersion: 1`, DND and bounded snapshots. Restore removes wire IDs, sender values and actions. Existing Config/file helpers perform atomic revision-checked writes. Invalid documents and revision conflicts disable automatic writes; existing bytes remain untouched. `recoverInvalidStorage()` is an explicit service operation, with no automatic recovery UI in the center yet.
 
+## Per-app rules and automatic Do not disturb
+
+Settings → Notifications lists every app that has sent a notification. Each app can show popups (the default), stay **Quiet** (kept in the notification center, no popup) or be **Off** (dropped and closed natively, never added to history). Rules are stored in `interface.notificationRules` as `{ "<app key>": "quiet" | "off" }`, where the key is the lowercased desktop entry, or the app name when the app sends none.
+
+Do not disturb also turns on by itself, without saving anything:
+
+- `focusFullscreen` (on): while the focused window is fullscreen.
+- `focusScreenShare` (on): while Hyprland reports a screen or window share.
+- `focusSchedule` (off): every day from `focusFrom` to `focusTo` (`HH:MM`, local time; a range that passes midnight runs overnight).
+
+Critical notifications still show their popup while automatic Do not disturb is active. The quick settings tile shows the reason. Turning the tile off snoozes only the current reason, so the next fullscreen window or the next evening starts it again. The rules live in `logic/notification-focus.mjs`.
+
 ## Native API limits
 
 The pinned Quickshell 0.3.2 revision is `4f508be500dea6e5732cc3d50382a0048b17e7b1`. Its notification source passes timeout values in milliseconds despite a seconds comment in the public header; the adapter uses the observed milliseconds and the native expiry probe covers this.

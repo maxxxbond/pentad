@@ -33,17 +33,25 @@ const shortcut = (key, label, keys) =>
 export const pages = [
   {
     id: 'appearance', group: 'personalization', icon: 'tabler/palette-symbolic.svg', label: 'Appearance',
-    keywords: ['theme', 'dark', 'light', 'accent', 'font', 'motion'],
+    keywords: ['theme', 'dark', 'light', 'automatic', 'night', 'schedule', 'gtk', 'qt', 'apps', 'accent', 'font', 'motion'],
     sections: [
       { id: 'theme', label: 'Theme', items: [
         { key: 'appearance', kind: 'select', control: 'segmented', document: 'theme', path: 'appearance', default: 'dark',
-          label: 'Mode', options: [opt('dark', 'Dark'), opt('light', 'Light')] },
+          label: 'Mode', options: [opt('dark', 'Dark'), opt('light', 'Light'), opt('auto', 'Automatic')] },
+        { key: 'lightFrom', kind: 'text', control: 'text', document: 'theme', path: 'lightFrom', default: '07:00',
+          label: 'Light from', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
+        { key: 'darkFrom', kind: 'text', control: 'text', document: 'theme', path: 'darkFrom', default: '19:00',
+          label: 'Dark from', help: 'Local time, 24-hour, for example 19:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         { key: 'accent', kind: 'color', control: 'color', document: 'theme', path: 'accent', default: '#869677',
           label: 'Accent color',
           help: 'Color in #RRGGBB format.' },
         { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
           label: 'Font family',
           help: 'Any installed font; the list previews each one in its own face.' },
+      ] },
+      { id: 'apps', label: 'Applications', items: [
+        toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
+          { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, and switches a GTK 3 theme to its light or dark variant when both are installed.' }),
       ] },
       { id: 'motion', label: 'Motion', items: [
         toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,
@@ -157,6 +165,38 @@ export const pages = [
         items: [
         { key: 'bluetoothNearby', kind: 'text', control: 'panel', panel: 'bluetooth-nearby',
           label: 'Found devices' },
+      ] },
+    ],
+  },
+  {
+    id: 'displays', group: 'devices', icon: 'fluent/fluent-desktop-symbolic.svg', label: 'Displays',
+    keywords: ['display', 'displays', 'monitor', 'screen', 'resolution', 'refresh rate', 'hz', 'scale', 'scaling', 'hidpi',
+      'rotate', 'rotation', 'portrait', 'arrange', 'arrangement', 'position', 'vrr', 'adaptive sync', 'freesync', 'g-sync'],
+    sections: [
+      { id: 'arrangement', label: 'Arrangement',
+        help: 'Drag a display to place it. Changes apply when you press Apply, and come back on their own unless you keep them.',
+        items: [
+        { key: 'displaysPanel', kind: 'text', control: 'panel', panel: 'displays', label: 'Displays' },
+      ] },
+      { id: 'profiles', label: 'Profiles', items: [
+        toggle('displayRestore', 'displays', 'restore', 'Restore saved layouts', true,
+          { help: 'A kept layout is saved for the displays that were connected. Connecting the same displays again brings it back. Your Hyprland configuration is not changed.' }),
+      ] },
+    ],
+  },
+  {
+    id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
+    keywords: ['keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
+      'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
+    sections: [
+      { id: 'keyboard', label: 'Keyboard', items: [
+        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
+      ] },
+      { id: 'mouse', label: 'Mouse', items: [
+        { key: 'inputMouse', kind: 'text', control: 'panel', panel: 'input-mouse', label: 'Mouse' },
+      ] },
+      { id: 'touchpad', label: 'Touchpad', items: [
+        { key: 'inputTouchpad', kind: 'text', control: 'panel', panel: 'input-touchpad', label: 'Touchpad' },
       ] },
     ],
   },
@@ -295,13 +335,17 @@ export const pages = [
   },
   {
     id: 'widgets', group: 'shell', icon: 'material/extension-symbolic.svg', label: 'Widgets',
-    keywords: ['widgets', 'modules', 'slots', 'placement'],
+    keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
     sections: [
       { id: 'catalog', label: 'Catalog',
         help: 'The switch turns a widget on, the gear opens its settings, dragging changes its order on the bar.',
         items: [
         { key: 'widgets', kind: 'select', control: 'catalog', document: 'layout', path: 'widgets',
           label: 'Widgets', keywords: ['add', 'enable', 'order'] },
+      ] },
+      { id: 'sources', label: 'From a link',
+        help: 'Widgets made by others, installed from a git repository into your plugins folder.', items: [
+        { key: 'widgetSourcesPanel', kind: 'text', control: 'panel', panel: 'widget-sources', label: 'Install from a link' },
       ] },
     ],
   },
@@ -341,7 +385,7 @@ export const pages = [
   },
   {
     id: 'notifications', group: 'behavior', icon: 'material/notifications-symbolic.svg', label: 'Notifications',
-    keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration'],
+    keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration', 'focus', 'quiet', 'mute', 'app', 'schedule', 'fullscreen', 'screen share'],
     sections: [
       { id: 'general', label: 'General', items: [
         toggle('dnd', 'notifications', 'dnd', 'Do not disturb', false),
@@ -359,6 +403,24 @@ export const pages = [
           min: 1, max: 5, step: 1, label: 'On screen at once',
           help: 'Older popups move to the notification center.' },
       ] },
+      { id: 'focus', label: 'Automatic Do not disturb', items: [
+        toggle('focusFullscreen', 'interface', 'focusFullscreen', 'While a window is fullscreen', true, {
+          keywords: ['game', 'video', 'film', 'presentation', 'focus'],
+          help: 'Games, films and slides are not interrupted. Critical notifications still appear.' }),
+        toggle('focusScreenShare', 'interface', 'focusScreenShare', 'While sharing the screen', true, {
+          keywords: ['screen share', 'call', 'meeting', 'presentation', 'privacy'],
+          help: 'Nobody watching your screen sees your messages. Critical notifications still appear.' }),
+        toggle('focusSchedule', 'interface', 'focusSchedule', 'On a schedule', false, {
+          keywords: ['night', 'evening', 'schedule', 'time'],
+          help: 'Every day between the two times. A range that passes midnight runs overnight.' }),
+        { key: 'focusFrom', kind: 'text', control: 'text', document: 'interface', path: 'focusFrom', default: '22:00',
+          label: 'From', help: 'Local time, 24-hour, for example 22:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
+        { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
+          label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
+      ] },
+      { id: 'apps', label: 'Applications', items: [
+        { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Applications' },
+      ] },
     ],
   },
   {
@@ -373,7 +435,7 @@ export const pages = [
   },
   {
     id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
-    keywords: ['session', 'lock', 'media', 'weather', 'player'],
+    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator'],
     sections: [
       { id: 'lock', label: 'Lock screen', items: [
         toggle('showMediaOnLock', 'session', 'showMediaOnLock', 'Media on lock screen', false),
@@ -381,6 +443,11 @@ export const pages = [
         { key: 'preferredPlayerId', kind: 'text', control: 'text', document: 'session', path: 'preferredPlayerId', default: '',
           label: 'Preferred player',
           help: 'MPRIS player id; empty means any.' },
+      ] },
+      { id: 'admin', label: 'Administrator rights', items: [
+        toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
+          keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
+          help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
       ] },
     ],
   },
@@ -422,7 +489,8 @@ export const pages = [
   },
   {
     id: 'datetime', group: 'system', icon: 'material/tools/schedule-symbolic.svg', label: 'Date & time',
-    keywords: ['date', 'time', 'timezone', 'time zone', 'ntp', 'clock', '24-hour', 'week'],
+    keywords: ['date', 'time', 'timezone', 'time zone', 'ntp', 'clock', '24-hour', 'week', 'calendar', 'caldav', 'ics',
+      'reminder', 'events'],
     sections: [
       { id: 'zone', label: 'Time', items: [
         { key: 'datetimePanel', kind: 'text', control: 'panel', panel: 'datetime', label: 'Zone and sync' },
@@ -435,6 +503,18 @@ export const pages = [
           label: 'First day of week',
           options: [opt('auto', 'System default'), opt('monday', 'Monday'),
             opt('sunday', 'Sunday'), opt('saturday', 'Saturday')] },
+      ] },
+      { id: 'calendars', label: 'Calendars',
+        help: 'Events from these calendars appear in the calendar in the control center. Pentad only reads them.', items: [
+        { key: 'calendarsPanel', kind: 'text', control: 'panel', panel: 'calendars', label: 'Calendars' },
+      ] },
+      { id: 'reminders', label: 'Reminders', items: [
+        toggle('calendarReminders', 'calendars', 'reminders', 'Remind me of events', true,
+          { help: 'A notification appears when an event is about to start.' }),
+        { key: 'calendarDefaultReminder', kind: 'integer', control: 'slider', document: 'calendars', path: 'defaultReminder',
+          default: 10, min: 0, max: 120, step: 5, label: 'Default reminder, min',
+          help: 'For timed events without a reminder of their own. 0 means only the calendar\'s own reminders.',
+          visibleWhen: { key: 'calendarReminders', equals: true } },
       ] },
     ],
   },
@@ -493,10 +573,14 @@ export const pages = [
   },
   {
     id: 'about', group: 'system', icon: 'pentad/info-symbolic.svg', label: 'About',
-    keywords: ['about', 'system', 'hostname', 'kernel', 'cpu', 'memory', 'version', 'uptime'],
+    keywords: ['about', 'system', 'hostname', 'kernel', 'cpu', 'memory', 'version', 'uptime', 'welcome', 'tour', 'first start'],
     sections: [
       { id: 'device', label: 'Device', items: [
         { key: 'aboutPanel', kind: 'text', control: 'panel', panel: 'about', label: 'Details' },
+      ] },
+      { id: 'tour', label: 'Welcome tour', items: [
+        { key: 'welcomeTour', kind: 'text', control: 'button', action: 'welcome.open', label: 'Show the welcome tour',
+          help: 'The cards from the first start: language, look, keyboard and the keys to know.' },
       ] },
     ],
   },

@@ -12,6 +12,11 @@ import { barMenuModes } from './menu-prebuild.mjs';
 import { modelsDefaults, parseModels } from './models.mjs';
 import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
+import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
+import { validProfiles } from './display-layout.mjs';
+import { validOverrides as validInputOverrides } from './input-settings.mjs';
+import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
+import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -31,18 +36,24 @@ export const defaultWidgets = [
   { instanceId: 'shelf-main', moduleId: 'pentad.shelf', slot: 'tools', enabled: false, settings: {} },
 ];
 export const defaults = {
-  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, notificationColors: {} },
+  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, notificationColors: {},
+    lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults,
     clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, workspaceCount: 5 },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
-    stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad' },
+    stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
+    notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
+    focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
   screenshots: screenshotDefaults,
   wallpaper: wallpaperDefaults,
   models: modelsDefaults,
+  displays: { schemaVersion: 1, restore: true, profiles: {} },
+  input: { schemaVersion: 1, overrides: {} },
+  calendars: calendarDefaults,
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -54,9 +65,22 @@ export function parseDocument(name, text) {
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };
+    if (name === 'calendars') return { ok: true, value: parseCalendars(value) };
+    if (name === 'input') {
+      if (value.schemaVersion !== 1 || !validInputOverrides(value.overrides)) throw new Error('Invalid input settings');
+      return { ok: true, value: { schemaVersion: 1, overrides: value.overrides } };
+    }
+    if (name === 'displays') {
+      if (value.schemaVersion !== 1 || typeof value.restore !== 'boolean' || !validProfiles(value.profiles))
+        throw new Error('Invalid display profiles');
+      return { ok: true, value: { schemaVersion: 1, restore: value.restore, profiles: value.profiles } };
+    }
     if (name === 'theme') {
       if (value.schemaVersion !== 1 || value.blur !== false) throw new Error('Unsupported theme version or blur');
-      resolveTheme(value);
+      if (!appearances.includes(value.appearance)) throw new Error('Invalid theme appearance');
+      if (!isClockTime(value.lightFrom) || !isClockTime(value.darkFrom)) throw new Error('Invalid automatic appearance times');
+      if (typeof value.appThemes !== 'boolean') throw new Error('Invalid app theme switch');
+      resolveTheme(Object.assign({}, value, { appearance: value.appearance === 'auto' ? 'dark' : value.appearance }));
     } else if (name === 'layout') {
       if (value.schemaVersion !== 1 || !Number.isInteger(value.barHeight) || value.barHeight < 28 || value.barHeight > 40)
         throw new Error('Invalid layout version or bar height');
@@ -131,6 +155,12 @@ export function parseDocument(name, text) {
       if (!barMenuModes.includes(value.barMenus)) throw new Error('Invalid bar menu mode');
       // How the cheatsheet and the submap hint draw the Super key: a logo, or the word "Super".
       if (!['pentad', 'tux', 'text'].includes(value.superKeyLogo)) throw new Error('Invalid Super key symbol');
+      if (typeof value.polkitAgent !== 'boolean') throw new Error('Invalid polkit agent toggle');
+      if (value.welcomed !== undefined && typeof value.welcomed !== 'boolean') throw new Error('Invalid welcome flag');
+      if (!validRules(value.notificationRules)) throw new Error('Invalid notification rules');
+      for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule'])
+        if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
+      if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

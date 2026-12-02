@@ -19,6 +19,9 @@ ShellRoot {
     CheatsheetHost { services: root.services }
     SubmapHintHost { services: root.services }
     ScreenshotHost { services: root.services }
+    PolkitAgentHost { services: root.services }
+    AppAppearance { services: root.services }
+    WelcomeHost { services: root.services }
     Loader {
         active: root.services.screenshot.settingsOpen
         sourceComponent: Component {
@@ -29,6 +32,12 @@ ShellRoot {
         active: root.services.desktop.magnifierSource !== ""
         sourceComponent: Component {
             MagnifierWindow { services: root.services }
+        }
+    }
+    Loader {
+        active: root.services.settings.welcomeOpen
+        sourceComponent: Component {
+            WelcomeWindow { services: root.services }
         }
     }
     Loader {

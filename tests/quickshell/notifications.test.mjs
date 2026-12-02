@@ -331,3 +331,41 @@ test('relative times stay short and fall back to clock and dates', () => {
   assert.equal(formatNotificationTime(new Date(2026, 9, 18, 9, 5).getTime(), now), 'Yesterday');
   assert.equal(formatNotificationTime(new Date(2026, 9, 1, 9, 5).getTime(), now, { date: () => '1 Oct' }), '1 Oct');
 });
+
+test('an app turned off never reaches the screen or the center', () => {
+  const { controller, notify, closed } = harness();
+  const id = notify({ app: 'Chatty', rule: 'off' });
+  assert.equal(controller.read().history.length, 0);
+  assert.equal(controller.read().popups.length, 0);
+  assert.deepEqual(closed, [[id, 4]]);
+});
+
+test('a quiet app goes to the center without a popup, and the flag is not archived', () => {
+  const { controller, notify } = harness();
+  notify({ app: 'Mail', rule: 'quiet' });
+  assert.equal(controller.read().history.length, 1);
+  assert.equal(controller.read().popups.length, 0);
+  assert.equal(controller.read().history[0].read, false, 'it still counts as unread');
+  assert.equal('quiet' in controller.archive().records[0], false);
+  notify({ app: 'Other', title: 'Shown' });
+  assert.equal(controller.read().popups.length, 1);
+});
+
+test('automatic Do not disturb holds popups back but lets critical ones through', () => {
+  const { controller, notify } = harness();
+  const shown = notify({ title: 'Before' });
+  controller.setPresented(controller.read().history[0].key, true);
+  controller.setFocus(true, 'fullscreen');
+  assert.equal(controller.read().focus, true);
+  assert.equal(controller.read().focusReason, 'fullscreen');
+  assert.equal(controller.read().dnd, false, 'the switch the user flips stays as it was');
+  assert.equal(controller.read().popups.some(record => record.wireId === shown), false, 'a shown popup steps aside');
+  notify({ title: 'During' });
+  assert.equal(controller.read().popups.length, 0);
+  notify({ title: 'Battery', hints: { urgency: 2 } });
+  assert.deepEqual(controller.read().popups.map(record => record.title), ['Battery']);
+  assert.equal(controller.archive().dnd, false, 'automatic mode is never saved');
+  controller.setFocus(false);
+  notify({ title: 'After' });
+  assert.ok(controller.read().popups.some(record => record.title === 'After'));
+});

@@ -16,7 +16,7 @@ test("resolves semantic colors and reduced motion for both appearances", () => {
   const dark = resolveTheme(base);
   const light = resolveTheme({ ...base, appearance: "light", reducedMotion: true });
   assert.deepEqual([dark.surface, dark.text, dark.success], ["#111311", "#F2F4F1", "#5BD99F"]);
-  assert.deepEqual([light.surface, light.text, light.success, light.reducedMotion], ["#FAFAFA", "#171717", "#216E3A", true]);
+  assert.deepEqual([light.surface, light.text, light.success, light.reducedMotion], ["#F9FAF7", "#161A15", "#216E3A", true]);
 });
 
 test("rejects values outside the validated theme config contract", () => {
@@ -35,5 +35,5 @@ test("keeps active icons and calendar dates legible for light and dark custom ac
     assert.equal(darkAccent.onAccent, appearance === "dark" ? darkAccent.text : darkAccent.surface);
     assert.equal(lightAccent.onAccent, appearance === "dark" ? lightAccent.surface : lightAccent.text);
   }
-  assert.equal(resolveTheme({ ...base, appearance: "light" }).onAccent, "#171717");
+  assert.equal(resolveTheme({ ...base, appearance: "light" }).onAccent, "#161A15");
 });

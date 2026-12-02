@@ -167,6 +167,6 @@ test("recolor stops reproduce Moldavite for the default theme", () => {
   assert.ok(near(stops[2][1], "#3E4B36"), stops[2][1]);
   assert.ok(near(stops[4][1], "#EBF0E6"), stops[4][1]);
   const light = recolorStops({ appearance: "light", accent: "#3E4A37" });
-  assert.equal(light[4][1], "#FAFAFA");
+  assert.equal(light[4][1], "#F9FAF7");
   assert.match(stopsArgument(stops), /^0:#111311,0\.2:#191D18,0\.5:#[0-9A-F]{6},0\.75:#869677,1:#[0-9A-F]{6}$/);
 });

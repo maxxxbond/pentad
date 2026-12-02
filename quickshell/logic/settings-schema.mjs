@@ -14,10 +14,11 @@ export const framelessControls = Object.freeze(['catalog', 'wallpapers', 'panel'
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
 export const panels = Object.freeze(['wifi', 'sound', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
-  'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn']);
+  'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn',
+  'notification-apps', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
-const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models'];
+const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models', 'displays', 'calendars'];
 const actionControls = ['button', 'link', 'value', 'panel'];
 const nonEmpty = value => typeof value === 'string' && value.trim() !== '';
 // Labels are English; services.text translates them when they are shown.

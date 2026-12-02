@@ -54,7 +54,7 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   for (const language of ['english', '', 'x y', 'de-', 7]) assert.equal(parseDocument('interface', JSON.stringify({ language })).ok, false, String(language));
   assert.deepEqual(parseDocument('interface', '{"language":"de"}').value,
     { language: 'de', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3, stashWindow: 'overlay',
-      barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad' });
+      barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' });
   assert.equal(parseDocument('interface', '{"firstDayOfWeek":"sunday","levelOverlay":false}').ok, true);
   assert.equal(parseDocument('interface', '{"firstDayOfWeek":"friday"}').ok, false);
   assert.equal(parseDocument('interface', '{"levelOverlay":1}').ok, false);
@@ -64,10 +64,10 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   // Bar menus: an interface document written before the setting existed keeps every value and gets
   // the default; the saved choice survives a round trip; anything else is rejected.
   const older = { language: 'en', firstDayOfWeek: 'monday', levelOverlay: false, notificationTimeout: 12, notificationPopups: 2 };
-  assert.deepEqual(parseDocument('interface', JSON.stringify(older)).value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad' }));
+  assert.deepEqual(parseDocument('interface', JSON.stringify(older)).value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' }));
   const memory = parseDocument('interface', JSON.stringify(Object.assign({}, older, { barMenus: 'memory' })));
   assert.equal(memory.ok, true);
-  assert.deepEqual(memory.value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'memory', notificationStyle: 'toast', superKeyLogo: 'pentad' }));
+  assert.deepEqual(memory.value, Object.assign({}, older, { stashWindow: 'overlay', barMenus: 'memory', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' }));
   assert.equal(parseDocument('interface', JSON.stringify(memory.value)).value.barMenus, 'memory');
   assert.equal(parseDocument('interface', '{"barMenus":"fast"}').ok, false);
   assert.equal(parseDocument('interface', '{"barMenus":true}').ok, false);
@@ -93,7 +93,7 @@ test('interface.stashWindow defaults to overlay, keeps window and rejects anythi
   const old = { language: 'en', firstDayOfWeek: 'sunday', levelOverlay: false, notificationTimeout: 12, notificationPopups: 5 };
   const parsed = parseDocument('interface', JSON.stringify(old));
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.value, { ...old, stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad' });
+  assert.deepEqual(parsed.value, { ...old, stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' });
 });
 test('interface.notificationStyle defaults to toast, keeps every style and rejects anything else', () => {
   assert.equal(defaults.interface.notificationStyle, 'toast');
@@ -127,10 +127,32 @@ test('interface.superKeyLogo defaults to the Pentad logo, keeps every symbol and
     stashWindow: 'window', barMenus: 'memory', notificationStyle: 'line' };
   const parsed = parseDocument('interface', JSON.stringify(old));
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.value, { ...old, superKeyLogo: 'pentad' });
+  assert.deepEqual(parsed.value, { ...old, superKeyLogo: 'pentad', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00' });
   // A choice survives next to keys this version does not know.
   const newer = parseDocument('interface', JSON.stringify({ ...old, superKeyLogo: 'tux', futureKey: 3 }));
-  assert.deepEqual(newer.value, { ...old, superKeyLogo: 'tux', futureKey: 3 });
+  assert.deepEqual(newer.value, { ...old, superKeyLogo: 'tux', polkitAgent: true, notificationRules: {}, focusFullscreen: true, focusScreenShare: true, focusSchedule: false, focusFrom: '22:00', focusTo: '07:00', futureKey: 3 });
+});
+test('interface.polkitAgent is on by default, keeps a choice and rejects anything else', () => {
+  assert.equal(defaults.interface.polkitAgent, true);
+  assert.equal(parseDocument('interface', '{}').value.polkitAgent, true);
+  assert.equal(parseDocument('interface', '{"polkitAgent":false}').value.polkitAgent, false);
+  for (const garbage of ['"no"', 'null', '0', '[]']) {
+    const parsed = parseDocument('interface', `{"polkitAgent":${garbage}}`);
+    assert.equal(parsed.ok, false, garbage);
+  }
+});
+test('notification rules and automatic Do not disturb default for old documents and reject bad values', () => {
+  const parsed = parseDocument('interface', '{}');
+  assert.deepEqual(parsed.value.notificationRules, {});
+  assert.equal(parsed.value.focusFullscreen, true);
+  assert.equal(parsed.value.focusSchedule, false);
+  const kept = parseDocument('interface', JSON.stringify({ notificationRules: { discord: 'off' }, focusSchedule: true, focusFrom: '21:30', focusTo: '06:45' }));
+  assert.equal(kept.ok, true);
+  assert.deepEqual(kept.value.notificationRules, { discord: 'off' });
+  assert.equal(kept.value.focusFrom, '21:30');
+  for (const garbage of [{ notificationRules: { discord: 'mute' } }, { notificationRules: [] }, { focusFrom: '25:00' },
+    { focusTo: '' }, { focusFullscreen: 'yes' }])
+    assert.equal(parseDocument('interface', JSON.stringify(garbage)).ok, false, JSON.stringify(garbage));
 });
 test('legacy weather location settings migrate to widget fields without changing placement identity', () => {
   const result = parseDocument('layout', JSON.stringify({ ...defaults.layout, widgets: [
@@ -300,4 +322,29 @@ test('an invalid models document is rejected loudly, not replaced with defaults'
   assert.equal(parseDocument('models', JSON.stringify({ providers: [{ id: 'x', kind: 'nope', baseUrl: 'https://example.com' }] })).reason, 'invalid');
   assert.equal(parseDocument('models', '[]').reason, 'invalid');
   assert.equal(parseDocument('models', '{broken').reason, 'invalid');
+});
+
+test('the displays document keeps valid profiles and rejects broken ones', () => {
+  const empty = parseDocument('displays', '{}');
+  assert.equal(empty.ok, true);
+  assert.deepEqual(empty.value, { schemaVersion: 1, restore: true, profiles: {} });
+  const output = { enabled: true, width: 1920, height: 1080, refresh: 60, x: 0, y: 0, scale: 1, transform: 0, vrr: 0 };
+  const kept = parseDocument('displays', JSON.stringify({ schemaVersion: 1, restore: false, profiles: { 'DP-1': { saved: 'x', outputs: { 'DP-1': output } } } }));
+  assert.equal(kept.ok, true);
+  assert.equal(kept.value.restore, false);
+  assert.equal(parseDocument('displays', JSON.stringify({ profiles: { 'DP-1': { outputs: { 'DP-1': Object.assign({}, output, { scale: 9 }) } } } })).ok, false);
+  assert.equal(parseDocument('displays', JSON.stringify({ restore: 'yes' })).ok, false);
+});
+
+test('the input document keeps valid overrides only', () => {
+  assert.deepEqual(parseDocument('input', '{}').value, { schemaVersion: 1, overrides: {} });
+  assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 40, kb_layout: 'us,ua' } })).ok, true);
+  assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 'fast' } })).ok, false);
+});
+
+test('the calendars document keeps valid sources only', () => {
+  assert.deepEqual(parseDocument('calendars', '{}').value, { schemaVersion: 1, sources: [], reminders: true, defaultReminder: 10 });
+  const source = { id: 'home', kind: 'ics', label: 'Home', url: 'https://example.org/a.ics', user: '', color: '#4FA3F7', enabled: true };
+  assert.equal(parseDocument('calendars', JSON.stringify({ sources: [source], reminders: false })).ok, true);
+  assert.equal(parseDocument('calendars', JSON.stringify({ sources: [Object.assign({}, source, { id: '../x' })] })).ok, false);
 });

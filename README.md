@@ -27,7 +27,7 @@ You pick the pieces; Pentad keeps them consistent and pleasant to use.
 
 <p align="center">A notification that pulls you out of work, an app you open for a five-second job, a setting that needs a forum thread: each takes a few minutes, many times a day. Pentad is built to hand those minutes back.</p>
 
-Pentad replaces the pieces a bare Hyprland session is missing with one consistent shell: the bar, launcher, control center, notifications, wallpaper, on-screen displays and a screenshot editor. It never changes your Hyprland configuration unless you run `pentad setup` and confirm the changes it shows, and every program it calls is optional, so a missing one only turns off the feature that uses it. Pentad is young (version 0.1); expect changes, especially in the widget API.
+Pentad replaces the pieces a bare Hyprland session is missing with one consistent shell: the bar, launcher, control center, notifications, wallpaper, on-screen displays, the administrator password dialog and a screenshot editor. It never changes your Hyprland configuration unless you run `pentad setup` and confirm the changes it shows, and every program it calls is optional, so a missing one only turns off the feature that uses it. Pentad is young (version 0.1); expect changes, especially in the widget API.
 
 ## Five principles
 
@@ -91,9 +91,14 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Spotlight.** Tap Super for apps, a calculator, offline emoji search in 28 languages, clipboard history and web search.
 - **Overview and window switcher.** Super+Tab shows every workspace, and you can drag windows between them. Alt+Tab switches between all windows, Alt+` between the windows of one app.
 - **Keybind cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
-- **Notifications.** Pentad's own notification server: popups with actions and inline reply, history grouped by app, do not disturb.
+- **Displays.** Drag displays into place and set resolution, refresh rate, scale, rotation and adaptive sync. A change asks to be kept and goes back by itself if the picture is wrong, and each set of displays (the laptop alone, the laptop at the desk) keeps its own layout without touching your Hyprland config.
+- **Keyboard, mouse and touchpad.** Layouts and the shortcut that switches them, key repeat, pointer speed and acceleration, natural scrolling and tap to click, set in Settings and applied live on top of your Hyprland config.
+- **Calendars.** Subscribe to ICS links and CalDAV accounts (Nextcloud, Fastmail, iCloud and others) in Settings; their events appear in the control center calendar, with a notification before each event starts. Passwords stay in the keyring.
+- **Administrator prompts.** Pentad's own polkit agent asks for your password when an app or a setting needs administrator rights, in the same card style as the rest of the shell.
+- **Notifications.** Pentad's own notification server: popups with actions and inline reply, history grouped by app, per-app rules (quiet or off) and do not disturb that turns on by itself in fullscreen, while sharing the screen or on a schedule.
 - **Screenshots and screen tools.** Capture a region, window or monitor, then annotate with arrows, shapes, text, highlight and redaction, crop, and copy or save. The bar adds text recognition, a color picker, search by image, translation and area recording.
 - **Stash.** A place to park files, links, images, notes and clipboard content: drag them onto the bar or paste them, find them by day or type, and drag them out where you need them. Open it with a shortcut as an overlay or as a normal window.
+- **Light and dark.** A dark and a light theme in the same palette, or automatic switching by time of day. GTK, libadwaita, Qt and browser apps switch with it.
 - **Wallpaper.** A gallery picker with fit modes, per-monitor choices and animated transitions, and it can rotate through your folder on a schedule. Pentad can take its accent color from the wallpaper.
 - **Widgets.** 25 built-in widgets use the same manifest format your own widgets use.
 
@@ -175,6 +180,8 @@ Every part of the bar and the side menus is a widget described by a `manifest.js
   "allowedSlots": ["sidebar-left"]
 }
 ```
+
+A widget someone shares in a git repository installs from Settings → Widgets → From a link, which also updates and removes it. Widgets run with your user's rights, so install only from people you trust.
 
 The [widget API guide](packages/widget-api/v1/README.md) covers the manifest, slots and the services a widget can use, and [widget design](docs/development/widgets.md) the visual rules. The API is experimental and may still change.
 

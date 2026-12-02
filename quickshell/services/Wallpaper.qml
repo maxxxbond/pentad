@@ -6,6 +6,7 @@ import Qt.labs.folderlistmodel
 import '../logic/wallpaper.mjs' as Rules
 import '../logic/wallpaper-palette.mjs' as Palette
 import '../logic/theme.mjs' as ThemeRules
+import qs.theme
 
 // Pentad's own wallpaper: which image each screen shows, the folder the picker browses,
 // accent candidates sampled from the shared image and, when the tint is "theme", copies of
@@ -22,6 +23,8 @@ QtObject {
     readonly property string cacheRoot: (Quickshell.env('XDG_CACHE_HOME') || home + '/.cache') + '/pentad/wallpapers'
     readonly property var document: config.documents.wallpaper || Rules.wallpaperDefaults
     readonly property var theme: config.documents.theme
+    // The theme as it looks now: an automatic appearance resolved to light or dark.
+    readonly property var look: Theme.config
     readonly property string directory: Rules.expandHome(document.directory, home)
     readonly property string sharedPath: Rules.expandHome(document.path, home)
     // Absolute paths of the images in the folder, in name order.
@@ -121,19 +124,16 @@ QtObject {
         const changedImage = sampledPath !== path;
         sampledPath = path;
         lastPixels = pixels;
-        candidates = Palette.accentCandidates(pixels, { appearance: theme.appearance });
+        candidates = Palette.accentCandidates(pixels, { appearance: look.appearance });
         // Deferred: the theme write must not run inside the binding update that got us here.
         if (changedImage && !first) Qt.callLater(applyAutoAccent);
     }
     onSamplePathChanged: if (samplePath === '') { sampledPath = ''; candidates = []; }
-    property Connections themeWatch: Connections {
-        target: root.config
-        function onDocumentChanged(name) {
-            if (name !== 'theme') return;
-            // Candidates depend on the appearance; recolored copies on the whole palette.
-            if (root.lastPixels) root.candidates = Palette.accentCandidates(root.lastPixels, { appearance: root.theme.appearance });
-            root.refreshTint();
-        }
+    // Candidates depend on the appearance; recolored copies on the whole palette. Both follow the
+    // resolved theme, so an automatic switch at dusk recolours the wallpaper too.
+    onLookChanged: {
+        if (root.lastPixels) root.candidates = Palette.accentCandidates(root.lastPixels, { appearance: root.look.appearance });
+        root.refreshTint();
     }
     readonly property bool accentFromWallpaper: document.accentFromWallpaper === true
     onAccentFromWallpaperChanged: if (accentFromWallpaper) Qt.callLater(applyAutoAccent)
@@ -160,7 +160,7 @@ QtObject {
     }
     onWantedTintsChanged: refreshTint()
     function tintTarget(original) {
-        const stops = Palette.stopsArgument(Palette.recolorStops(theme));
+        const stops = Palette.stopsArgument(Palette.recolorStops(look));
         const stem = original.split('/').pop().replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-').slice(0, 48);
         return cacheRoot + '/' + Qt.md5(original).slice(0, 12) + '-' + Qt.md5(stops).slice(0, 8) + '-' + stem + '.jpg';
     }
@@ -184,7 +184,7 @@ QtObject {
         tintProcess.job = job;
         // An existing copy from an earlier session is reused; the helper only runs when missing.
         tintProcess.command = ['sh', '-c', 'mkdir -p "$1" && { [ -s "$3" ] || { python3 -I "$0" "$2" "$3.part.jpg" --stops "$4" && mv -f "$3.part.jpg" "$3"; }; }',
-            root.helperPath, root.cacheRoot, job.original, job.target, Palette.stopsArgument(Palette.recolorStops(root.theme))];
+            root.helperPath, root.cacheRoot, job.original, job.target, Palette.stopsArgument(Palette.recolorStops(root.look))];
         tintProcess.running = true;
     }
     property Process tintProcess: Process {
