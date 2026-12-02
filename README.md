@@ -118,13 +118,13 @@ Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and
 From a TTY on a system with nothing but `base` installed:
 
 ```sh
-sudo pacman -S --needed hyprland kitty git base-devel
+sudo pacman -S --needed hyprland kitty noto-fonts git base-devel
 git clone https://github.com/maxxxbond/pentad.git
 cd pentad/packaging/arch && makepkg -si
 start-hyprland
 ```
 
-`makepkg -si` asks for your password up to three times: for the packages Pentad runs on, for Node.js (needed only to build), and to install the package. kitty is the terminal Hyprland's first config opens with Super+Q; any other terminal works if you change that binding.
+`makepkg -si` asks for your password up to three times: for the packages Pentad runs on, for Node.js (needed only to build), and to install the package. kitty is the terminal Hyprland's first config opens with Super+Q; any other terminal works if you change that binding. A bare system has no fonts for applications at all, hence `noto-fonts`; Pentad itself brings Geist.
 
 The first start writes Hyprland's own config to `~/.config/hypr/hyprland.lua` and shows a yellow warning about it. Open a terminal with Super+Q and run:
 
