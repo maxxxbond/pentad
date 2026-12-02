@@ -4,10 +4,10 @@ pkgname=pentad-git
 pkgver=0.1.0.r246.g79beff1
 pkgrel=1
 pkgdesc='Quickshell desktop shell for Hyprland'
-arch=('any')
+arch=('x86_64' 'aarch64')
 license=('GPL-3.0-only')
 depends=('hyprland' 'quickshell>=0.3.2' 'qt6-5compat' 'qt6-svg' 'python')
-makedepends=('git' 'nodejs')
+makedepends=('git' 'nodejs' 'cargo')
 optdepends=(
   'grim: screenshots'
   'wl-clipboard: copying screenshots, clipboard history, Stash paste and copy'

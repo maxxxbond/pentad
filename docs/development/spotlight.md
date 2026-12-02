@@ -12,7 +12,7 @@ bind = SUPER, PERIOD, global, pentad:emoji
 
 For Lua configuration, load `quickshell/defaults/hyprland-quickshell.lua`, which binds Spotlight to `SUPER + Space`, clipboard history to `SUPER + V`, emoji to `SUPER + Period`, preserves the default bare-Super action and includes workspace-hold bindings. Spotlight opening requests first close all widget menus and drawers.
 
-Search prefixes: `= 24 * 7`, `:fire`, `cb token`, `? arch hyprland`. Ordinary text searches applications and adds DuckDuckGo. The apps button or ↓ with an empty field opens pinned, recent and installed applications.
+Search prefixes: `= 24 * 7`, `:fire`, `cb token`, `? arch hyprland`, `> lock` (commands). Ordinary text searches applications, open windows, files and result sources, and adds DuckDuckGo. The apps button or ↓ with an empty field opens pinned, recent and installed applications.
 
 The launcher is an 800px dock centered at the top of the active monitor, with width constrained on narrower outputs. A 56px search capsule holds the search/back button; beside it, as in macOS Tahoe, a separate capsule groups circular buttons for applications, clipboard and emoji; a detached results card with 24px continuous corners sits 8px below it. Results are grouped under muted section titles (pinned, recent, applications, calculator, files, web search) and use full-colour icons. The selected row gets a tonal surface. While the preview pane is shown, rows carry only an icon and a name; on narrow outputs the selected row shows its primary action with ↵ and other rows their kind where the section title does not already say it. A 280px preview pane on the right follows the selection, as in macOS Spotlight: a large application icon with its description, a picture thumbnail, a file's kind, size and modification date, the calculator result, or clipboard text and images. The bottom of the pane lists the selected result's actions as capsule buttons: the primary one (what Enter does) first, then Pin, Show in folder, Copy path or Delete as they apply. Outputs narrower than about 620px drop the pane, and the emoji grid keeps its own preview. The list scrolls within 432px. Surfaces use Pentad theme tokens and Geist, without outlines or accent fills. The workspace overview remains a separate feature.
 
@@ -21,22 +21,38 @@ The launcher is an 800px dock centered at the top of the active monitor, with wi
 | ↑ / ↓, Ctrl+N / Ctrl+P | Select a result or action |
 | Enter, click result | Run the primary action |
 | Alt+1…9 | Run a visible result by position |
-| Ctrl+K, right-click result | Open contextual actions |
+| Tab, Ctrl+K, right-click result | Open contextual actions |
 | Ctrl+Space | Open selected result details |
 | Ctrl+Shift+P | Pin/unpin an application |
 | Ctrl+C | Copy a supported result when no input or preview text is selected |
 | Ctrl+Delete | Delete selected clipboard entry |
 | Esc | Return from actions/details, then close Spotlight |
 
-Pinned applications and launch frequency/recency are stored atomically in `$XDG_STATE_HOME/pentad/spotlight.json` (normally `~/.local/state/pentad/spotlight.json`). Only application identifiers and launch statistics are persisted. History modestly boosts close search matches; home browsing puts pins and recent launches first. Search terms and clipboard contents are not written to this file.
+Pinned applications and how often and how recently each result was chosen are stored atomically in `$XDG_STATE_HOME/pentad/spotlight.json` (normally `~/.local/state/pentad/spotlight.json`): applications, commands, source items and opened files, at most 200, so a file's path is kept there once it was opened from Spotlight. Ranking uses frecency: the count of uses, faded with a two-week half-life, modestly boosts close matches of every kind. Home browsing puts pins and recent launches first. Windows, calculations, typed shell commands, search terms and clipboard contents are not written to this file.
 
 Details open on demand in the same panel: application description/executable, calculator expression/result, emoji shortcode/Unicode, or clipboard text/image. Clipboard images are decoded lazily: the last eight stay in memory until Spotlight closes, so returning to one shows it at once, and once a picture loads the next image entry in the direction of travel is decoded ahead. Closing or changing the query invalidates stale previews and action completions. Result widgets remain stable during arrow navigation, with a 140ms moving selection marker. Panel expansion takes 180ms and page transitions 160ms; external entry/exit uses shared surface motion. GTK reduced motion disables transitions.
 
 Clipboard requires `cliphist` and `wl-copy`, with a clipboard watcher configured in the session. Native clipboard calls are binary-safe, use argv directly and have an 800ms watchdog. History refreshes on each clipboard query. Provider failures do not prevent other searches.
 
+## Commands
+
+`>` switches to commands: every Settings page, the bar tools (screenshot, recording, text recognition, colour picker, Do not disturb, night light and the other toggles), Lock screen, Log out, Restart and Shut down, and the command sources of widgets. Text that matches no command can be run: **Run** starts it with `sh -c` in the background, **Run in terminal** opens it in the terminal. The terminal is `xdg-terminal-exec` when installed, then `$TERMINAL` when it is a known terminal, then the first of kitty, foot, Alacritty, Ghostty, WezTerm, Konsole, GNOME Terminal, Ptyxis, Console, Xfce Terminal, Tilix and xterm that is installed.
+
+## Windows
+
+Open windows match by title or application and switch on Enter (Hyprland `focuswindow`). The list is read when Spotlight opens, without the window it opened over. Settings > Spotlight > Open windows turns them off.
+
+## Sources
+
+Result sources add items from other programs. Built in: SSH hosts from `~/.ssh/config` and the files it includes (`ssh`, Enter connects in the terminal), folders recently opened in VS Code, VSCodium or Cursor (`code`), running tmux sessions (`tmux`, Enter attaches) and Obsidian notes (`notes`). Typing a keyword and a space lists that source alone; otherwise up to eight items of each source join ordinary searches, ranked below applications. Tab lists an item's other actions, such as Copy command or Copy path. Each source is listed when Spotlight opens, at most once a minute or so, and shows nothing when its program or configuration is missing. Widgets add their own sources through the `spotlight` key of their manifest ([Spotlight sources](../../packages/widget-api/v1/README.md#spotlight-sources)). Every source can be turned off in Settings > Spotlight.
+
 ## Files
 
-Ordinary queries of two or more characters also search files by name; every word must appear in the name. `fd` walks the XDG user directories (Desktop, Documents, Downloads, Music, Pictures, Videos, as named in `user-dirs.dirs`) up to six levels deep, honouring `.gitignore` and skipping hidden entries; without `fd`, `find` does the same walk. When `plocate` is installed, its index adds matches from the rest of the home directory. Hidden paths and anything outside the home directory are always dropped, and at most 60 files are returned. Both tools are optional: without them files are simply absent. On btrfs systems `updatedb` usually skips a separately mounted `/home` (`PRUNE_BIND_MOUNTS`), so the `fd` walk is the part that always works.
+Ordinary queries of two or more characters also search files by name; every word must appear in the name. Names that start with the first word rank first, then names where it starts a word, then shallower paths.
+
+**Live index.** When `pentad-find` is installed (packages build it; `install.sh` builds it when Rust's `cargo` is present), it keeps the names of every file and folder under the home folder in memory, skipping hidden ones and `node_modules` and `__pycache__` folders, and follows changes with inotify, so a file saved a moment ago is found at once. A search over a few hundred thousand names takes about 15 ms. The index is saved to `$XDG_CACHE_HOME/pentad/file-index` (a list of names; delete it any time), so the next start answers at once while it refreshes in the background. When the inotify watch limit (`fs.inotify.max_user_watches`) is reached, it walks the home folder again every ten minutes instead. It starts with Spotlight and stops after ten idle minutes. Settings > Spotlight > Live file index turns it off.
+
+**Without it**, `fd` walks the XDG user directories (Desktop, Documents, Downloads, Music, Pictures, Videos, as named in `user-dirs.dirs`) up to six levels deep, honouring `.gitignore` and skipping hidden entries; without `fd`, `find` does the same walk. When `plocate` is installed, its index adds matches from the rest of the home directory. Hidden paths and anything outside the home directory are always dropped, and at most 60 files are returned. Both tools are optional: without them files are simply absent. On btrfs systems `updatedb` usually skips a separately mounted `/home` (`PRUNE_BIND_MOUNTS`), so the `fd` walk is the part that always works.
 
 Files arrive after applications, calculator and web results, so a slow disk never delays them. Enter opens a file with `xdg-open`; the actions menu adds **Show in folder** and **Copy path** (also Ctrl+C). File names and paths are passed as argument arrays, never through a shell string. Nothing about file searches is persisted.
 

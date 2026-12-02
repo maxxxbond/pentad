@@ -37,6 +37,7 @@ PanelWindow {
 
     function iconSource(name) {
         name = name || '';
+        if (name.startsWith('asset:')) return Qt.resolvedUrl('../assets/icons/' + name.slice(6));
         if (name.startsWith('/') || name.startsWith('file:')) return name;
         for (const candidate of Apps.iconCandidates(name, spotlight.steamIcons)) {
             const path = candidate.startsWith('/') ? candidate : Quickshell.iconPath(candidate, true);
@@ -49,7 +50,9 @@ PanelWindow {
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
         if (event.key === Qt.Key_Escape) { if (!spotlight.back()) spotlight.close(); }
-        else if (ctrl && event.key === Qt.Key_K) spotlight.showActions();
+        // Tab opens the selected result's actions, as in Raycast; Ctrl+K stays for muscle memory.
+        else if ((ctrl && event.key === Qt.Key_K) || ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !ctrl && !alt))
+            spotlight.showActions();
         else if (ctrl && event.key === Qt.Key_Space) spotlight.showDetails();
         else if (ctrl && shift && event.key === Qt.Key_P) spotlight.pin();
         else if (ctrl && event.key === Qt.Key_Delete && spotlight.selectedResult?.category === 'clipboard') spotlight.activate(undefined, true);
@@ -103,6 +106,7 @@ PanelWindow {
     function kind(result) {
         return ({ app: services.text('Application'), calc: services.text('Calculation'),
             clipboard: services.text('Clipboard'), emoji: 'Emoji', web: services.text('Web search'),
+            window: services.text('Window'), command: services.text('Command'), source: result?.group || '',
             file: result?.preview?.kind === 'folder' ? services.text('Folder') : services.text('File') })[result?.category] || '';
     }
     // What a clipboard entry holds, named for the preview facts.
@@ -201,7 +205,7 @@ PanelWindow {
                             width: Math.max(0, parent.width - x - 20); height: 44
                             leftPadding: 0; rightPadding: 0
                             font.pixelSize: dock.narrow ? Metrics.textSection : Metrics.textTitle
-                            placeholderText: window.services.text('Search apps, calculate, emoji…')
+                            placeholderText: window.services.text('Search, or type > for commands')
                             text: window.spotlight.query; maximumLength: 256
                             background: Item {}
                             onTextEdited: window.spotlight.query = text
@@ -292,7 +296,7 @@ PanelWindow {
                                     readonly property bool selected: index === window.spotlight.selectedIndex
                                     readonly property bool pinned: window.spotlight.history.pinned.includes(modelData.id)
                                     readonly property string themedIcon: modelData.category === 'file' ? window.fileIcon(modelData.icon) : ''
-                                    readonly property bool appIcon: modelData.category === 'app' || themedIcon.length > 0
+                                    readonly property bool appIcon: modelData.category === 'app' || modelData.category === 'window' || themedIcon.length > 0
                                     // A copied colour shows itself instead of a glyph.
                                     readonly property bool swatch: modelData.category === 'clipboard' && modelData.preview?.kind === 'color'
                                     width: list.width; height: 48 + (section ? header.height : 0)
@@ -366,7 +370,7 @@ PanelWindow {
                                                     width: Math.max(0, parent.width - title.width - parent.spacing)
                                                     // The description belongs to the selected row only: less text at rest.
                                                     visible: width > 24 && text.length > 0
-                                                    text: entry.selected && !body.previewing && ['app', 'calc', 'emoji'].includes(entry.modelData.category)
+                                                    text: entry.selected && !body.previewing && ['app', 'calc', 'emoji', 'window', 'command', 'source'].includes(entry.modelData.category)
                                                         ? entry.modelData.subtitle || '' : ''
                                                     color: Theme.tokens.textMuted
                                                     textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
@@ -546,13 +550,15 @@ PanelWindow {
                                         }
                                         ContinuousSurface {
                                             anchors.centerIn: parent; width: 72; height: 72
-                                            visible: pane.category === 'web' || (pane.fileIconShown && !pane.themedIcon)
+                                            visible: pane.category === 'web' || pane.category === 'command' || pane.category === 'source'
+                                                || (pane.fileIconShown && !pane.themedIcon)
                                                 || (pane.category === 'clipboard' && pane.preview.type === 'image' && picture.status !== Image.Ready)
                                             extent: height / 2
                                             fill: Qt.alpha(Theme.tokens.text, 0.06)
                                             PentadIcon {
                                                 anchors.centerIn: parent; pixelSize: 32
                                                 source: pane.category === 'web' ? Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
+                                                    : pane.category === 'command' || pane.category === 'source' ? window.iconSource(pane.result.icon)
                                                     : pane.category === 'file' ? window.kindGlyph(pane.preview.kind)
                                                     : Qt.resolvedUrl('../assets/icons/spotlight/clipboard.svg')
                                                 color: Theme.tokens.textMuted
@@ -560,9 +566,9 @@ PanelWindow {
                                         }
                                         PentadIcon {
                                             anchors.centerIn: parent; pixelSize: 72
-                                            visible: pane.category === 'app' || (pane.fileIconShown && pane.themedIcon.length > 0)
+                                            visible: pane.category === 'app' || pane.category === 'window' || (pane.fileIconShown && pane.themedIcon.length > 0)
                                             symbolic: false
-                                            source: pane.category === 'app' ? window.iconSource(pane.result.icon) : pane.themedIcon
+                                            source: pane.category === 'app' || pane.category === 'window' ? window.iconSource(pane.result.icon) : pane.themedIcon
                                         }
                                     }
                                     Item { width: 1; height: 16 }
@@ -590,6 +596,9 @@ PanelWindow {
                                         id: facts
                                         readonly property var rows: pane.category === 'clipboard'
                                             ? window.clipFacts(pane.result, window.spotlight.selectionText)
+                                            : pane.category === 'window' ? [[window.services.text('Workspace'), String(pane.result.workspace ?? '')]]
+                                                .filter(row => row[1].length > 0)
+                                            : pane.category === 'source' ? [[window.services.text('Source'), pane.result.group || '']]
                                             : pane.category !== 'file' ? [] : [
                                             [window.services.text('Kind'), window.kind(pane.result)],
                                             [window.services.text('Size'), Search.formatFileSize(pane.preview.size,
