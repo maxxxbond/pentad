@@ -268,6 +268,31 @@ PentadToggle {
 
 `pending` blocks repeated input and shows an indicator in the handle. `requestedEnabled: false` dims the toggle; `error` adds an error outline. Commands and confirmation stay with the caller. For asynchronous system commands, use `onClicked` and a `checked` binding that becomes active when the request completes, as in `QuickSettingsDetails.qml`: an error returns the confirmed state. The accent color comes from the theme. The visual reference is a Material-like switch; the implementation uses Pentad's own components and tokens.
 
+## Shape morphing
+
+A shape that changes its meaning flows into the next shape instead of being swapped for it. `PentadMorph` draws a glyph from `quickshell/logic/shapes.mjs` and morphs to whichever glyph it is given next:
+
+```qml
+PentadMorph {
+    width: 24
+    height: 24
+    glyph: playing ? Shapes.pause : Shapes.play
+    color: Theme.tokens.text
+}
+```
+
+A glyph is a list of outlines in a unit box; an outline is a polygon with rounded corners (`roundedPolygon`, `roundedRect`, `circle` in `quickshell/logic/shape-morph.mjs`). The morph follows Material's shape library: both outlines are measured by arc length, their corners are paired nearest first without crossing, each outline is cut at the other's curve joints so both have the same curves, and a frame is a linear mix of the control points. The match is computed once per pair of glyphs and found again by identity, so glyphs are constants; a frame is one pass over a few dozen numbers, and only a running morph does any work. Two glyphs need the same number of outlines. `enterFrom` gives the glyph to grow out of when the item appears.
+
+The mix rides a spring (`morphSprings`, Material 3's expressive spatial tokens as stiffness and damping), so the shape bends slightly past its target and settles, and a morph turned back halfway keeps its speed. With reduced motion the new glyph appears at once.
+
+Where it is used:
+
+- **Play and pause** in every `MediaButton`: the triangle is cut down the middle and each half becomes a bar. The player card's button also rounds from a square into a circle while music plays.
+- **The active workspace** in `WorkspaceSwitcher`: the circle flows to the next workspace. Its leading edge runs ahead on a quick spring (`lead`), the trailing edge lets go late (`trail`), and the capsule in between thins a little.
+- **Password characters** on the lock screen: each lands as a dot and settles into one of six clean shapes (`characterShape(index)`): circle, rounded square, pentagon, pill, hexagon, triangle. They are balanced by eye: every shape has the same area and its centre of area in the middle of its box, so the triangle stands taller than the square. Each also turns to a lean of its own (`characterTilt(index, seed)`, up to 28° either way, a new seed every time the lock screen appears). Shape and lean depend on the position and the seed only, never on the character.
+
+Add a glyph to `shapes.mjs` on the grid of the icon it stands in for, so it sits where the icon sat, and cover it in `tests/quickshell/shape-morph.test.mjs`.
+
 ## Dropdown
 
 `PentadComboBox` is the one dropdown: a borderless capsule with the chevron in a round well, built on `QtQuick.Controls.Basic.ComboBox`, so `model`, `textRole`, `valueRole`, `displayText`, `currentIndex` and `activated` work as in Qt. Its list moves on springs (`dropdownSprings` in `quickshell/logic/spring.mjs`, the stiffness and damping of the motion study it was drawn from): the list drops out on a height spring that overshoots once, the rows of the first screen fall in one after another, one highlight stretches between rows with a stiff leading edge and a soft trailing one, and a pick draws the check, rolls the new value into the box and folds the list away. Every close folds: a pick waits 240 ms for the check first; Escape, a press outside and a second click on the box fold at once. A host's change at rest lands without motion, and reduced motion lands every change at once.
