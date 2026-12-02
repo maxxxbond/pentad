@@ -34,6 +34,14 @@ tool until the editor closes. The handles work with the select, line and arrow t
 `quickshell/logic/screenshot.mjs` (`pathSegments`) and `tools/pentad_screenshot.py`
 (`path_segments`) compute the same curve, so the saved picture matches the editor.
 
+The Layers button in the toolbar opens a list of the annotations beside the chosen area, topmost
+first. A row selects its annotation, dragging a row changes the stacking order, and double-click
+renames it (up to 64 characters; without a name a layer shows its kind, a text its first line). The
+eye hides a layer: it is not drawn, not hit and not exported. The lock keeps a layer from being
+selected on the canvas, moved or deleted, and clicks pass through it to what lies under. Reordering,
+hiding, locking and renaming are undoable like any other edit. Names and the lock are editor state
+and never reach the exporter.
+
 Default editor keys are V/B/L/A/R/O/T/H/X/C for select/brush/line/arrow/rectangle/
 ellipse/text/highlight/redact/crop; Ctrl+Z and Ctrl+Shift+Z undo/redo; Delete
 removes the selection. Ctrl+C copies and keeps the editor open, Ctrl+S saves,
