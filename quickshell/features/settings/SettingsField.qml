@@ -222,6 +222,7 @@ SettingsRow {
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
+                : field.item.panel === "widget-sources" ? widgetSourcesComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
                 : String(field.item.panel).indexOf("network-") === 0 ? networkPanelComponent
                 : systemPanel ? systemPanelComponent : devicePanelComponent
@@ -244,6 +245,10 @@ SettingsRow {
             services: field.services
             panel: field.item.panel
         }
+    }
+    Component {
+        id: widgetSourcesComponent
+        SettingsWidgetSources { services: field.services }
     }
     Component {
         id: calendarsComponent

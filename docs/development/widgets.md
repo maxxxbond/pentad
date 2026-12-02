@@ -63,6 +63,15 @@ After your next shell start, add the widget through the layout editor. Discovery
 
 The host supplies all five properties and merges settings before loading the view. An external widget's `services` holds only the documented members (`apiVersion`, `preview`, `safeMode`, `text`, `audio`, `media`, `toolWorkspace`, `capabilities`); everything else is host-internal and `undefined` for it. This is an API boundary, not a sandbox: see [Isolation (TODO)](../../packages/widget-api/v1/README.md#isolation-todo). A controller is optional: `controller` is `null` when absent or not yet loaded. Use `qs.components` and `qs.theme` imports for shared UI; do not use relative paths into the Pentad source tree from an external widget. The [API reference](../../packages/widget-api/v1/README.md) covers tool inputs, services and validation, and the [external fixture](../../quickshell/tests/fixtures/external-widget/) demonstrates shared media access.
 
+## Install a widget from a link
+
+Settings → Widgets → From a link installs an external widget from a public git repository: paste the repository link (or a folder link on GitHub, GitLab or Codeberg, such as `https://github.com/someone/widgets/tree/main/clock`), choose Look up, check the widget it lists and choose Install. Then add it from the catalog like any other widget.
+
+- `tools/pentad_widgets.py` makes a shallow clone into `~/.cache/pentad/widget-clones/` (https only, no submodules, no hooks, no password prompt, links checked out as plain files) and lists every `manifest.json` at the root or one or two folders down. The page checks each with the registry's own manifest validation before anything is copied; a built-in id is refused.
+- Install copies the widget's folder to `$XDG_CONFIG_HOME/pentad/plugins/<id>/` through a temporary folder and a rename, with `.pentad-source.json` recording the link, the folder and the commit. Files over 5 MB, trees over 20 MB and symbolic links are refused.
+- Update fetches the newest commit of the same link and replaces the folder when it changed; the new QML loads after the shell restarts. Remove deletes only widgets installed this way. A widget folder you made by hand is never replaced or removed.
+- External widgets run with your user's rights and no sandbox, so the page says to install only from people you trust. Safe mode neither loads nor installs them.
+
 ## Declare configuration once
 
 Use `settingsFields` to declare editable values; the host generates their controls. Supported kinds are `text`, `integer`, `number`, `boolean`, `select`, and `color`. Numeric fields accept `min` and `max`; select fields require scalar `{ "value": ..., "label": "..." }` options. Write `label` and `help` in English; the host translates them through the catalogs when it shows them, and shows the English text when a translation is missing. `labelKey` is an older form that is shown as it is, so prefer `label`. In the view, write text with `services.text("Open {name}", { name })` and `services.plural(count, "{count} file", "{count} files")`; see [translations](translations.md).

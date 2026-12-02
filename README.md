@@ -181,6 +181,8 @@ Every part of the bar and the side menus is a widget described by a `manifest.js
 }
 ```
 
+A widget someone shares in a git repository installs from Settings → Widgets → From a link, which also updates and removes it. Widgets run with your user's rights, so install only from people you trust.
+
 The [widget API guide](packages/widget-api/v1/README.md) covers the manifest, slots and the services a widget can use, and [widget design](docs/development/widgets.md) the visual rules. The API is experimental and may still change.
 
 ## Troubleshooting
