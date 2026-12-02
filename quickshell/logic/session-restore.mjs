@@ -51,6 +51,13 @@ export function workspaceSelector(workspace) {
   return /^\d+$/.test(workspace) ? workspace : `name:${workspace}`;
 }
 
+// Hyprland's selector for a window. Quickshell reports addresses as bare hex, Hyprland wants 0x in
+// front; '' for anything that is not an address.
+export function windowSelector(address) {
+  const hex = String(address === undefined || address === null ? '' : address).trim().toLowerCase().replace(/^0x/, '');
+  return /^[\da-f]{1,16}$/.test(hex) ? `address:0x${hex}` : '';
+}
+
 // Matches windows that appeared since the restore started to the expected ones, first come first served.
 // windows: [{ address, appClass }] not seen before. Returns the moves and what is still expected.
 export function match(expected, windows, now) {

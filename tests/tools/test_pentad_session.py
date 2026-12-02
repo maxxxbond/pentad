@@ -69,6 +69,22 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(run({'operation': 'clear'}, home), {'ok': True})
             self.assertEqual(run({'operation': 'load'}, home), {'ok': True, 'savedAt': None, 'apps': []})
 
+    def test_load_once_answers_only_the_first_time_in_a_login(self):
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as runtime:
+            with patch.object(session, 'clients', lambda: ROWS), patch.object(session, 'process_command', COMMANDS.get):
+                run({'operation': 'save'}, home)
+            with patch.dict(os.environ, {'XDG_RUNTIME_DIR': runtime, 'HYPRLAND_INSTANCE_SIGNATURE': 'abc/1'}):
+                first = run({'operation': 'load', 'once': True}, home)
+                again = run({'operation': 'load', 'once': True}, home)
+                plain = run({'operation': 'load'}, home)
+            self.assertEqual(len(first['apps']), 2)
+            self.assertEqual(again, {'ok': True, 'savedAt': None, 'apps': [], 'offered': True})
+            self.assertEqual(len(plain['apps']), 2)
+            self.assertEqual(os.listdir(runtime), ['pentad-session-abc_1.offered'])
+            # Another Hyprland instance (the next login) is offered its session again.
+            with patch.dict(os.environ, {'XDG_RUNTIME_DIR': runtime, 'HYPRLAND_INSTANCE_SIGNATURE': 'def'}):
+                self.assertEqual(len(run({'operation': 'load', 'once': True}, home)['apps']), 2)
+
     def test_load_drops_malformed_entries(self):
         with tempfile.TemporaryDirectory() as home:
             path = Path(home) / 'pentad/session.json'
