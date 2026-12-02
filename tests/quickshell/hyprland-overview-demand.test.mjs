@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import * as Overview from '../../quickshell/logic/overview.mjs';
 import * as OverviewLayout from '../../quickshell/logic/overview-layout.mjs';
 import * as HyprlandPreview from '../../quickshell/logic/hyprland-preview.mjs';
+import * as NotificationFocus from '../../quickshell/logic/notification-focus.mjs';
 
 const source = readFileSync(new URL('../../quickshell/services/Hyprland.qml', import.meta.url), 'utf8');
 const methods = [...source.matchAll(/^    function \w+\([^\n]*\) \{.*?^    \}/gms)].map(match => match[0]).join('\n');
@@ -35,14 +36,14 @@ function fixture() {
   const timer = () => ({ running: false, restart() { this.running = true; }, start() { this.running = true; },
     stop() { this.running = false; } });
   const c = vm.createContext({
-    Overview, OverviewLayout, HyprlandPreview, Hyprland: native.hyprland,
+    Overview, OverviewLayout, HyprlandPreview, NotificationFocus, Hyprland: native.hyprland,
     Qt: { callLater(callback) { deferred.push(callback); } },
     preview: false, safeMode: false, serial: 0, overviewDemanded: false,
     identityTracker: Overview.createOverviewIdentityTracker(128),
     overviewCache: { dirty: true, state: null, revision: 0, publishQueued: false,
       identityQueued: false, identities: { byAddress: {}, mru: [] }, lastActiveInstanceId: '' },
     pendingCommands: [], settleRefreshesLeft: 0, settleSignature: null, placementRun: null,
-    nativeRefreshTimer: timer(), settleRefreshTimer: timer(),
+    nativeRefreshTimer: timer(), settleRefreshTimer: timer(), fullscreenRead: timer(),
   });
   c.root = c;
   vm.runInContext(methods, c, { timeout: 1000 });
@@ -205,4 +206,31 @@ test('only title-like events are identity neutral', () => {
   for (const name of ['openwindow', 'closewindow', 'activewindow', 'activewindowv2', 'movewindowv2',
     'monitorremoved', 'workspacev2', '', undefined])
     assert.equal(Overview.nativeIdentityEvent(name), true, String(name));
+});
+
+test('a maximised window does not count as fullscreen; a window covering the screen does', () => {
+  const { c, native } = fixture();
+  const [first] = native.hyprland.toplevels.values;
+  native.hyprland.focusedWorkspace = native.workspace;
+  c.activeFullscreen = false;
+
+  // Hyprland flags the workspace for a maximised window too; its own state says 1.
+  native.workspace.hasFullscreen = true;
+  first.lastIpcObject.fullscreen = 1;
+  c.readActiveFullscreen();
+  assert.equal(native.counts.toplevels, 1, 'the window state is read again from Hyprland first');
+  assert.equal(c.fullscreenRead.running, true);
+  c.resolveActiveFullscreen();
+  assert.equal(c.activeFullscreen, false);
+
+  first.lastIpcObject.fullscreen = 2;
+  c.resolveActiveFullscreen();
+  assert.equal(c.activeFullscreen, true);
+
+  // Leaving fullscreen is known at once, whatever the last read of the window still says.
+  native.workspace.hasFullscreen = false;
+  c.readActiveFullscreen();
+  assert.equal(c.activeFullscreen, false);
+  assert.equal(c.fullscreenRead.running, false);
+  assert.equal(native.counts.toplevels, 1);
 });

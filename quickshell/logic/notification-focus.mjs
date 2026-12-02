@@ -85,6 +85,16 @@ export function knownApps(history, rules) {
     || a.key.localeCompare(b.key));
 }
 
+// Whether a window from `hyprctl clients` covers the screen. Hyprland's fullscreen state is 0 for none,
+// 1 for maximised, 2 for fullscreen and 3 for both; a maximised window still shows the bar and is
+// ordinary work, so it never starts Do not disturb. Older Hyprland reports a boolean with a separate
+// fullscreenMode, where 1 is maximised.
+export function coversScreen(details) {
+  if (!isObject(details)) return false;
+  if (typeof details.fullscreen === 'boolean') return details.fullscreen && details.fullscreenMode !== 1;
+  return Number.isFinite(details.fullscreen) && details.fullscreen >= 2;
+}
+
 export function focusSettings(preferences) {
   const value = isObject(preferences) ? preferences : {};
   const flag = (key) => typeof value[key] === 'boolean' ? value[key] : focusDefaults[key];
