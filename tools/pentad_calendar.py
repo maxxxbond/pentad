@@ -185,8 +185,12 @@ def nth_weekdays(year: int, month: int, rules: list[tuple[int, int]]) -> list[in
     return sorted(set(days))
 
 
-def expand(start, rule: str, until_limit, local) -> list:
-    """Occurrence starts of an RRULE from `start` up to `until_limit` (inclusive bound for scanning)."""
+def expand(start, rule: str, until_limit, local, since=None) -> list:
+    """Occurrence starts of an RRULE from `start` up to `until_limit` (inclusive bound for scanning).
+
+    Occurrences before `since` are counted, for COUNT, but not returned, so a rule that began years
+    ago still reaches the range that was asked for.
+    """
     parts = dict(item.split("=", 1) for item in rule.split(";") if "=" in item)
     freq = parts.get("FREQ", "").upper()
     interval = max(1, int(parts.get("INTERVAL", "1") or 1))
@@ -205,6 +209,7 @@ def expand(start, rule: str, until_limit, local) -> list:
     bymonthday = [int(item) for item in parts.get("BYMONTHDAY", "").split(",") if re.fullmatch(r"-?\d{1,2}", item)]
     is_date = not isinstance(start, datetime)
     results = []
+    seen = 0
 
     def past_until(moment):
         if until is None:
@@ -215,10 +220,13 @@ def expand(start, rule: str, until_limit, local) -> list:
         return (moment if is_date else moment.date()) > limit
 
     def accept(moment):
+        nonlocal seen
         if past_until(moment):
             return False
-        results.append(moment)
-        return count is None or len(results) < count
+        seen += 1
+        if since is None or to_datetime(moment, local) >= since:
+            results.append(moment)
+        return count is None or seen < count
 
     def beyond(moment):
         return to_datetime(moment, local) > until_limit
@@ -299,13 +307,14 @@ def events_from_ics(text: str, start: datetime, end: datetime, local=None) -> li
                 _, duration = first(props, "DURATION")
                 delta = parse_duration(duration) if duration else None
                 finish = begin + (delta if delta is not None else (timedelta(days=1) if not isinstance(begin, datetime) else timedelta(0)))
-        except ValueError:
-            continue
+            length = finish - begin
+        except (ValueError, TypeError, OverflowError):
+            continue  # a start and an end of different kinds, or a date nothing can hold
         _, status = first(props, "STATUS")
         _, uid = first(props, "UID")
         recurrence_params, recurrence = first(props, "RECURRENCE-ID")
         item = {
-            "uid": uid or "", "begin": begin, "length": finish - begin,
+            "uid": uid or "", "begin": begin, "length": length,
             "title": unescape(first(props, "SUMMARY")[1] or "").strip()[:300],
             "location": unescape(first(props, "LOCATION")[1] or "").strip()[:300],
             "alarms": alarms_of(component), "rrule": first(props, "RRULE")[1],
@@ -329,7 +338,10 @@ def events_from_ics(text: str, start: datetime, end: datetime, local=None) -> li
 
     for item in parsed:
         begin = item["begin"]
-        starts = expand(begin, item["rrule"], end, local) if item["rrule"] else [begin]
+        try:
+            starts = expand(begin, item["rrule"], end, local, start - abs(item["length"])) if item["rrule"] else [begin]
+        except (ValueError, TypeError, OverflowError):
+            starts = [begin]  # a rule that cannot be read leaves the event itself
         replaced = overrides.get(item["uid"], set()) if item["rrule"] else set()
         for moment in starts:
             key = iso(moment, local)
@@ -359,6 +371,21 @@ def http_url(url: str) -> str:
     return urllib.parse.urlunsplit((scheme,) + tuple(parsed[1:]))
 
 
+def origin(url: str) -> tuple:
+    parsed = urllib.parse.urlsplit(url)
+    return parsed.scheme.lower(), (parsed.hostname or "").lower(), parsed.port
+
+
+class Redirects(urllib.request.HTTPRedirectHandler):
+    """Follows redirects, but keeps the password for the server it was meant for."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        request = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if request is not None and origin(newurl) != origin(req.full_url):
+            request.remove_header("Authorization")
+        return request
+
+
 class Client:
     """HTTP for one source; replaceable in tests."""
 
@@ -377,7 +404,7 @@ class Client:
         request = urllib.request.Request(url, data=body.encode("utf-8") if body is not None else None,
                                          headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            with urllib.request.build_opener(Redirects).open(request, timeout=TIMEOUT) as response:
                 data = response.read(MAX_BYTES + 1)
                 status = response.status
         except urllib.error.HTTPError as error:
@@ -476,6 +503,8 @@ def fetch_source(source: dict, start: datetime, end: datetime, local, client_fac
         return {"ok": True, "events": events}
     except CalendarError as error:
         return {"ok": False, "reason": error.reason}
+    except Exception:  # one calendar that cannot be read never takes the others with it
+        return {"ok": False, "reason": "invalid"}
 
 
 def parse_moment(value) -> datetime:

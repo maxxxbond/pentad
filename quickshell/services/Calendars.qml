@@ -261,8 +261,9 @@ QtObject {
             return;
         const fired = Object.assign({}, root.fired);
         for (const moment of due) {
+            // The title comes from the calendar: after "--" it is never read as an option.
             fired[moment.key] = moment.start;
-            Quickshell.execDetached(['notify-send', '--app-name=' + root.t('Calendar'), '--icon=x-office-calendar', moment.title, Rules.reminderBody(moment, now, root.t)]);
+            Quickshell.execDetached(['notify-send', '--app-name=' + root.t('Calendar'), '--icon=x-office-calendar', '--', moment.title, Rules.reminderBody(moment, now, root.t)]);
         }
         // Forget reminders for events that ended a day ago.
         for (const key in fired)

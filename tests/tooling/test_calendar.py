@@ -91,6 +91,24 @@ class RecurrenceTests(unittest.TestCase):
                                start="2027-03-01", days=30)
         self.assertEqual(birthday, ["2027-03-14"])
 
+    def test_a_recurrence_that_began_years_ago_still_reaches_today(self):
+        # More occurrences lie before the window than one calendar may return.
+        text = ics("UID:old\nDTSTART:20150105T080000Z\nDTEND:20150105T081500Z\nRRULE:FREQ=DAILY\nSUMMARY:Standup",
+                   "UID:done\nDTSTART:20150105T080000Z\nDTEND:20150105T081500Z\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Short")
+        events = calendar.events_from_ics(text, *window(days=7), LOCAL)
+        self.assertEqual([event["start"][:10] for event in events],
+                         ["2026-12-%02d" % day for day in range(1, 8)])
+        self.assertEqual({event["title"] for event in events}, {"Standup"})
+
+    def test_a_broken_event_does_not_take_the_calendar_down(self):
+        text = ics(
+            "UID:mixed\nDTSTART;VALUE=DATE:20261203\nDTEND:20261203T100000Z\nSUMMARY:Mixed",
+            "UID:rule\nDTSTART:20261204T090000Z\nDTEND:20261204T100000Z\nRRULE:FREQ=DAILY;INTERVAL=often\nSUMMARY:Rule",
+            "UID:fine\nDTSTART:20261205T090000Z\nDTEND:20261205T100000Z\nSUMMARY:Fine",
+        )
+        events = calendar.events_from_ics(text, *window(), LOCAL)
+        self.assertEqual([event["title"] for event in events], ["Rule", "Fine"])
+
     def test_monthly_31st_skips_short_months(self):
         starts = self.starts("UID:s\nDTSTART;VALUE=DATE:20270131\nRRULE:FREQ=MONTHLY;COUNT=3\nSUMMARY:Rent",
                              start="2027-01-01", days=120)
@@ -134,6 +152,26 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual([event["title"] for event in result["events"]], ["Sync"])
         self.assertEqual(client.calls[-1], ("REPORT", "https://dav.example/cal/me/work/", "1"))
+
+    def test_a_password_is_not_forwarded_to_another_server(self):
+        handler = calendar.Redirects()
+        def follow(target):
+            request = calendar.urllib.request.Request("https://cal.example/feed.ics", headers={"Authorization": "Basic x"})
+            return handler.redirect_request(request, None, 302, "Found", {}, target)
+        self.assertEqual(follow("https://cal.example/other.ics").get_header("Authorization"), "Basic x")
+        self.assertIsNone(follow("https://elsewhere.example/feed.ics").get_header("Authorization"))
+        self.assertIsNone(follow("http://cal.example/feed.ics").get_header("Authorization"))
+
+    def test_a_source_that_fails_unexpectedly_reports_instead_of_crashing(self):
+        class Broken:
+            def __init__(self, *_):
+                pass
+
+            def request(self, *_args, **_kwargs):
+                raise RuntimeError("unexpected")
+        result = calendar.fetch_source({"id": "a", "kind": "ics", "url": "https://x.example/a.ics", "user": ""},
+                                       *window(), LOCAL, client_factory=Broken)
+        self.assertEqual(result, {"ok": False, "reason": "invalid"})
 
     def test_webcal_maps_to_https_and_bad_urls_fail(self):
         self.assertEqual(calendar.http_url("webcal://example.org/a.ics"), "https://example.org/a.ics")
