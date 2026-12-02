@@ -1925,7 +1925,19 @@
     "The widget contains links to other files.": "Віджет містить посилання на інші файли.",
     "Look the link up again.": "Знайдіть посилання ще раз.",
     "This widget was not installed from a link.": "Цей віджет установлено не за посиланням.",
-    "Something went wrong.": "Щось пішло не так."
+    "Something went wrong.": "Щось пішло не так.",
+    "Recording": "Запис",
+    "Stop recording": "Зупинити запис",
+    "Sharing screen": "Показ екрана",
+    "Bluetooth device": "Пристрій Bluetooth",
+    "Processing {count} file task": {
+      "one": "Обробка {count} файлового завдання",
+      "few": "Обробка {count} файлових завдань",
+      "many": "Обробка {count} файлових завдань",
+      "other": "Обробка {count} файлового завдання"
+    },
+    "Finished": "Готово",
+    "paused": "пауза"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

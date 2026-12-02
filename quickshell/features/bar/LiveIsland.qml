@@ -11,6 +11,7 @@ import '../../logic/playback-clock.mjs' as PlaybackClock
 import '../../logic/lyrics.mjs' as LyricsLogic
 import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/artwork.mjs' as Artwork
+import '../../logic/island-activities.mjs' as IslandLogic
 
 Item {
     id: root
@@ -23,8 +24,57 @@ Item {
     readonly property var mediaState: services.media.state
     readonly property var timerState: services.activity.timerState
         || ClockLogic.idleTimerState()
-    readonly property bool timerVisible: ['running', 'paused', 'finished'].indexOf(timerState.status) >= 0
-    readonly property var player: !timerVisible && mediaState.kind === 'ready' ? mediaState.value.current : null
+    readonly property bool timerRunning: ['running', 'paused', 'finished'].indexOf(timerState.status) >= 0
+    // Activities besides music (a recording, screen sharing, the timer, file jobs and passing events such
+    // as a charger or a headset connecting) take the island in the order logic/island-activities.mjs sets.
+    readonly property var desktopState: services.desktop ? services.desktop.state : null
+    readonly property bool recording: !!desktopState && desktopState.kind === 'ready' && desktopState.value.recording === true
+    property double recordingSince: 0
+    onRecordingChanged: { recordingSince = recording ? Date.now() : 0; activityNow = Date.now() }
+    readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
+    readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
+    readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
+    property var lastBattery: null
+    onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
+    readonly property var quickSettingsState: services.quickSettings ? services.quickSettings.state : null
+    readonly property var bluetoothDevices: !!quickSettingsState && quickSettingsState.kind === 'ready'
+        ? quickSettingsState.value.bluetoothDevices || [] : null
+    property var lastBluetoothDevices: null
+    onBluetoothDevicesChanged: {
+        showTransient(IslandLogic.deviceEvent(lastBluetoothDevices, bluetoothDevices));
+        lastBluetoothDevices = bluetoothDevices;
+    }
+    property var transientActivity: null
+    property double activityNow: Date.now()
+    readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
+        recording: recording, recordingSince: recordingSince, screenShare: screenShare,
+        timerVisible: timerRunning, fileJobs: fileJobs })
+    readonly property bool timerVisible: !!activity && activity.kind === 'timer'
+    readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
+    readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
+    readonly property bool pill: !!player || !!activity
+    function text(source, args) { return typeof services.text === 'function' ? services.text(source, args) : source }
+    function plural(count, one, other, args) {
+        return typeof services.plural === 'function' ? services.plural(count, one, other, args)
+            : (count === 1 ? one : other).replace('{count}', count);
+    }
+    function showTransient(event) {
+        if (!event) return;
+        activityNow = Date.now();
+        transientActivity = IslandLogic.transientFrom(event, activityNow);
+        transientEnd.restart();
+    }
+    Timer {
+        id: transientEnd
+        interval: IslandLogic.TRANSIENT_MS
+        onTriggered: { root.transientActivity = null; root.activityNow = Date.now() }
+    }
+    Timer {
+        interval: 1000
+        running: root.visible && !!root.activity && root.activity.kind === 'recording'
+        repeat: true
+        onTriggered: root.activityNow = Date.now()
+    }
     readonly property bool playing: !!player && player.playback === 'playing'
     readonly property var players: mediaState.kind === 'ready' ? mediaState.value.players || [] : []
     readonly property bool canCycle: !!player && players.length > 1
@@ -99,8 +149,8 @@ Item {
         wheelPending = 0;
         cycleSource(delta < 0 ? 1 : -1);
     }
-    implicitWidth: !player ? (timerState.status === 'idle' ? Metrics.logo : 240) : 240 + (expandedWidth - 240) * expandProgress
-    implicitHeight: player ? 32 + (barHeight - 32) * expandProgress : Metrics.logo
+    implicitWidth: !player ? (activity ? 240 : Metrics.logo) : 240 + (expandedWidth - 240) * expandProgress
+    implicitHeight: player ? 32 + (barHeight - 32) * expandProgress : activity ? 32 : Metrics.logo
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
         if (acquiredServices.media) acquiredServices.media.release(acquiredConsumerId);
@@ -160,14 +210,16 @@ Item {
         color: root.islandHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
         border.width: 0
         opacity: 1 - root.expandProgress
-        visible: !!root.player && opacity > 0
+        visible: root.pill && opacity > 0
         Behavior on color { ColorAnimation { duration: Theme.tokens.reducedMotion ? 0 : 140 } }
     }
     MouseArea {
         anchors.fill: parent
         objectName: 'island-menu-trigger'
         acceptedButtons: Qt.LeftButton
-        onPressed: root.activated()
+        // While recording, the island is the stop button, as its hover state says.
+        onPressed: root.activity && root.activity.kind === 'recording' && root.services.desktop
+            ? root.services.desktop.command('record') : root.activated()
         onWheel: function(wheel) { root.handleWheel(wheel) }
     }
     HoverHandler { id: hover; blocking: false }
@@ -184,14 +236,20 @@ Item {
         height: Metrics.logo
         pixelSize: Metrics.logo
         accessibleName: 'Pentad activity'
-        visible: !root.player && root.timerState.status === 'idle'
+        visible: !root.pill
+    }
+    IslandActivity {
+        anchors.fill: parent
+        presentation: root.activityView
+        hovered: root.islandHovered
+        visible: !!root.activityView
     }
     Text {
         anchors.centerIn: parent
-        visible: !root.player && root.timerState.status !== 'idle'
-        text: root.timerState.status === 'finished' ? 'Finished'
+        visible: root.timerVisible
+        text: root.timerState.status === 'finished' ? root.text('Finished')
             : ClockLogic.formatTimer(root.timerState.remainingSeconds)
-                + (root.timerState.status === 'paused' ? ' · paused' : '')
+                + (root.timerState.status === 'paused' ? ' · ' + root.text('paused') : '')
         color: Qt.alpha(Theme.tokens.text, 0.8)
         font.family: Theme.tokens.fontFamily
         renderType: Text.NativeRendering
