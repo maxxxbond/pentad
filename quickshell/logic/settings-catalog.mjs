@@ -485,7 +485,8 @@ export const pages = [
   },
   {
     id: 'datetime', group: 'system', icon: 'material/tools/schedule-symbolic.svg', label: 'Date & time',
-    keywords: ['date', 'time', 'timezone', 'time zone', 'ntp', 'clock', '24-hour', 'week'],
+    keywords: ['date', 'time', 'timezone', 'time zone', 'ntp', 'clock', '24-hour', 'week', 'calendar', 'caldav', 'ics',
+      'reminder', 'events'],
     sections: [
       { id: 'zone', label: 'Time', items: [
         { key: 'datetimePanel', kind: 'text', control: 'panel', panel: 'datetime', label: 'Zone and sync' },
@@ -498,6 +499,18 @@ export const pages = [
           label: 'First day of week',
           options: [opt('auto', 'System default'), opt('monday', 'Monday'),
             opt('sunday', 'Sunday'), opt('saturday', 'Saturday')] },
+      ] },
+      { id: 'calendars', label: 'Calendars',
+        help: 'Events from these calendars appear in the calendar in the control center. Pentad only reads them.', items: [
+        { key: 'calendarsPanel', kind: 'text', control: 'panel', panel: 'calendars', label: 'Calendars' },
+      ] },
+      { id: 'reminders', label: 'Reminders', items: [
+        toggle('calendarReminders', 'calendars', 'reminders', 'Remind me of events', true,
+          { help: 'A notification appears when an event is about to start.' }),
+        { key: 'calendarDefaultReminder', kind: 'integer', control: 'slider', document: 'calendars', path: 'defaultReminder',
+          default: 10, min: 0, max: 120, step: 5, label: 'Default reminder, min',
+          help: 'For timed events without a reminder of their own. 0 means only the calendar\'s own reminders.',
+          visibleWhen: { key: 'calendarReminders', equals: true } },
       ] },
     ],
   },

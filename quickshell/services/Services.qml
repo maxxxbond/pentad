@@ -10,7 +10,8 @@ QtObject {
     property bool preview: false
     readonly property string apiVersion: "1"
     readonly property var state: ({ kind: "ready", phase: "Q05" })
-    property var calendarSources: []
+    // The organizer's calendars; tests and previews may assign their own sources.
+    property var calendarSources: calendars.sources
     // Every user-visible string is written in English and translated by catalog lookup:
     // text("Open {name}", { name: app }), plural(count, "{count} file", "{count} files").
     readonly property I18n i18n: I18n { choice: container.config.documents.interface.language }
@@ -115,6 +116,12 @@ QtObject {
     }
     readonly property InputSettings inputSettings: InputSettings {
         config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property Calendars calendars: Calendars {
+        config: container.config
+        i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode
     }

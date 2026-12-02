@@ -341,3 +341,10 @@ test('the input document keeps valid overrides only', () => {
   assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 40, kb_layout: 'us,ua' } })).ok, true);
   assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 'fast' } })).ok, false);
 });
+
+test('the calendars document keeps valid sources only', () => {
+  assert.deepEqual(parseDocument('calendars', '{}').value, { schemaVersion: 1, sources: [], reminders: true, defaultReminder: 10 });
+  const source = { id: 'home', kind: 'ics', label: 'Home', url: 'https://example.org/a.ics', user: '', color: '#4FA3F7', enabled: true };
+  assert.equal(parseDocument('calendars', JSON.stringify({ sources: [source], reminders: false })).ok, true);
+  assert.equal(parseDocument('calendars', JSON.stringify({ sources: [Object.assign({}, source, { id: '../x' })] })).ok, false);
+});
