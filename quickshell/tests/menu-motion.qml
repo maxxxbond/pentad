@@ -32,7 +32,7 @@ ShellRoot {
     property real sampledProgress: -1
 
     function frame() {
-        if (!collecting || !host || !host.visible) return;
+        if (!collecting || !host || !host.open) return;
         if (host.slideProgress === sampledProgress) return;
         sampledProgress = host.slideProgress;
         const now = Date.now();

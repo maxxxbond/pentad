@@ -1021,7 +1021,7 @@ ShellRoot {
                     center.setGroupExpanded("calendar", true);
                     center.setGroupExpanded("build monitor", true);
                 }
-                root.check("right-drawer-attached-to-bar", bar.popup.visible
+                root.check("right-drawer-attached-to-bar", bar.popup.open
                     && bar.popup.shownSurface === "right" && bar.popup.attachedSurface.cornerGeometry.shoulder > 0);
                 const reservedTop = root.reservedTopHeight + root.services.config.documents.layout.barHeight;
                 root.check("right-drawer-uses-compositor-allocated-remaining-height",

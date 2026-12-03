@@ -10,7 +10,7 @@ const methods = [...source.matchAll(/^    function (?:frame|finishSample|beginSa
 function fixture() {
   let now = 1000;
   const root = { collecting: false, step: 1, samples: [], measurements: [], positions: [],
-    host: { visible: true, slideProgress: 0 }, Date: { now: () => now } };
+    host: { open: true, slideProgress: 0 }, Date: { now: () => now } };
   root.root = root;
   const context = vm.createContext(root);
   vm.runInContext(methods, context, { timeout: 1000 });
@@ -45,12 +45,12 @@ test('profiling ignores hidden-host and idle frames and resets between sides', (
   const { root, advance } = fixture();
   root.frame();
   root.beginSample('right', 'close');
-  root.host.visible = false;
+  root.host.open = false;
   advance(100);
   root.frame();
   assert.equal(root.samples.length, 0);
   root.finishSample();
-  root.host.visible = true;
+  root.host.open = true;
   root.beginSample('left', 'open');
   advance(16);
   root.frame();

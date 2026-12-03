@@ -240,8 +240,8 @@ test('invalid requests preserve capture and menus; reopening cancels stale captu
 test('shared focus includes all bars, visible hosts and every tray branch window', () => {
   const { m } = fixture();
   const bar = {}, otherBar = {};
-  const left = { barWindow: bar, visible: true }, right = { barWindow: bar, visible: true };
-  const hidden = { barWindow: otherBar, visible: false };
+  const left = { barWindow: bar, open: true }, right = { barWindow: bar, open: true };
+  const hidden = { barWindow: otherBar, open: false };
   m.registerHost(left); m.registerHost(right); m.registerHost(hidden); m.registerHost(left);
   const a = child(bar); a.window = {};
   const b = child(a.window); b.focusWindows = [{}, {}];
@@ -278,7 +278,7 @@ test('opening a sibling does not stop an entrance; reopening reverses a running 
       restart() { this.running = true; this.starts++; } };
   }
   const slideIn = animation(true), slideOut = animation(false);
-  const popup = { surface: 'left', shownSurface: 'left', visible: true, slideProgress: 0.4,
+  const popup = { surface: 'left', shownSurface: 'left', open: true, slideProgress: 0.4,
     surfaceComponent: {}, prepareSide() {} };
   const context = vm.createContext({ popup, slideIn, slideOut, Qt: { callLater() {} } });
   vm.runInContext(`(function() { ${handler} })()`, context, { timeout: 1000 });
@@ -296,7 +296,7 @@ test('deferred surface focus belongs only to the current opening', () => {
   const handler = host.match(/function onChanged\(\) \{(.*?)\n        \}/s)[1];
   const deferred = [];
   let focuses = 0;
-  const popup = { surface: 'left', shownSurface: '', visible: false, focusGeneration: 0,
+  const popup = { surface: 'left', shownSurface: '', open: false, focusGeneration: 0,
     surfaceComponent: {}, prepareSide() {} };
   const animation = () => ({ running: false,
     stop() { this.running = false; }, restart() { this.running = true; } });
@@ -320,14 +320,14 @@ test('deferred surface focus belongs only to the current opening', () => {
   assert.equal(focuses, 2, 'unrelated manager changes must retain the pending opening focus');
 
   popup.surface = ''; change();
-  popup.surface = 'left'; change(); popup.visible = false; flush();
+  popup.surface = 'left'; change(); popup.open = false; flush();
   assert.equal(focuses, 2, 'a hidden surface must not request focus');
 });
 
 test('passive telemetry children do not enable the global focus grab or join its windows', () => {
   const { m } = fixture();
   const bar = {}, popup = {};
-  m.registerHost({ barWindow: bar, visible: false });
+  m.registerHost({ barWindow: bar, open: false });
   const passive = { ...child(bar), grabFocus: false, window: popup };
   m.registerChild(passive);
   assert.equal(m.needsFocusGrab(), false);
@@ -339,7 +339,7 @@ test('passive telemetry children do not enable the global focus grab or join its
 
 test('interactive children and visible menus still own focus alongside passive telemetry', () => {
   const { m } = fixture();
-  const host = { barWindow: {}, visible: true };
+  const host = { barWindow: {}, open: true };
   m.registerHost(host);
   m.hostVisibility('right', true);
   const passive = { ...child(host), grabFocus: false, window: {} };

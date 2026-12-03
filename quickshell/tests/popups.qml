@@ -72,15 +72,15 @@ ShellRoot {
             } else if (step === 1) {
                 root.check('startup-builds-only-the-hovered-menu', bar.leftPopup.leftContentStatus === Loader.Null
                     && bar.activityPopup.activityContentStatus === Loader.Null && !bar.leftPopup.leftPrepared
-                    && !bar.activityPopup.activityPrepared && !bar.popup.visible);
+                    && !bar.activityPopup.activityPrepared && !bar.popup.open);
                 root.check('hover-prepares-right-menu-without-opening', bar.rightPopup.rightPrepared
                     && !!bar.rightPopup.rightContent && bar.rightPopup.rightContentStatus === Loader.Ready
-                    && !bar.popup.visible && root.services.popups.surface === '');
+                    && !bar.popup.open && root.services.popups.surface === '');
                 root.preparedRightContent = bar.rightPopup.rightContent;
                 root.check('center-bar-hover-dispatched', root.pointer.mouseMove(bar.barFace,
                     bar.barFace.width / 2, bar.barFace.height / 2, 0, Qt.NoButton, Qt.NoModifier));
                 root.check('center-hover-starts-preparing-activity-menu', bar.activityPopup.activityPrepared
-                    && !bar.leftPopup.leftPrepared && !bar.activityPopup.visible);
+                    && !bar.leftPopup.leftPrepared && !bar.activityPopup.open);
                 root.managerProbe.open("right", "fixture");
                 root.managerProbe.registerChild(root.childProbe);
                 root.managerProbe.dismissTop();
@@ -104,10 +104,10 @@ ShellRoot {
             }
             else if (step === 2) {
                 root.check('center-hover-prepares-activity-menu-without-opening', !!bar.activityPopup.activityContent
-                    && bar.activityPopup.activityContentStatus === Loader.Ready && !bar.activityPopup.visible
+                    && bar.activityPopup.activityContentStatus === Loader.Ready && !bar.activityPopup.open
                     && !bar.activityPopup.activityContent.visible);
                 root.preparedActivityContent = bar.activityPopup.activityContent;
-                root.checks.push({ name: 'right-popup-visible', passed: bar.popup.visible && bar.popup.surface === 'right' });
+                root.checks.push({ name: 'right-popup-visible', passed: bar.popup.open && bar.popup.surface === 'right' });
                 root.check('press-reuses-prepared-right-menu-before-release', bar.rightPopup.rightContent === root.preparedRightContent
                     && bar.rightPopup.rightContent.visible);
                 root.check('right-menu-has-controls-after-startup', !!bar.rightPopup.rightContent
@@ -136,8 +136,8 @@ ShellRoot {
             } else if (step === 3) {
                 const menu = bar.popup.activitySurface;
                 if (activityStep === 0) {
-                    root.check('activity-opens-alongside-right-menu', bar.activityPopup.visible
-                        && bar.rightPopup.visible && bar.activityPopup !== bar.rightPopup
+                    root.check('activity-opens-alongside-right-menu', bar.activityPopup.open
+                        && bar.rightPopup.open && bar.activityPopup !== bar.rightPopup
                         && root.services.popups.isOpen('right', bar.outputId));
                     root.check('activity-slides-down-inside-clipped-window', bar.popup.slideProgress > 0
                         && bar.popup.slideProgress < 1 && menu.y < 0 && menu.parent.clip);
@@ -150,7 +150,7 @@ ShellRoot {
                     root.check('unprepared-left-menu-builds-on-open', bar.leftPopup.leftContentStatus === Loader.Ready
                         && !!bar.leftPopup.leftContent && bar.leftPopup.leftContent.visible);
                     root.check('all-three-menus-have-independent-visible-windows',
-                        bar.leftPopup.visible && bar.rightPopup.visible && bar.activityPopup.visible);
+                        bar.leftPopup.open && bar.rightPopup.open && bar.activityPopup.open);
                     const focusWindows = root.services.popups.focusWindows;
                     root.check('shared-focus-group-includes-all-menus-and-bar',
                         [bar, bar.leftPopup, bar.rightPopup, bar.activityPopup].every(
@@ -180,16 +180,16 @@ ShellRoot {
                     root.services.popups.close();
                     interval = 80;
                 } else if (activityStep === 3) {
-                    root.check('activity-keeps-content-without-reserving-space-during-exit', bar.popup.visible
+                    root.check('activity-keeps-content-without-reserving-space-during-exit', bar.popup.open
                         && !!bar.popup.shownComponent && menu.y < 0 && bar.popup.slideProgress > 0
                         && bar.popup.slideProgress < 1 && bar.popup.exclusiveZone === 0);
                     root.services.popups.open('activity', bar.outputId);
                     interval = 360;
                 } else if (activityStep === 4) {
-                    root.check('activity-reopen-cancels-exit', bar.popup.visible && menu.y === 0 && bar.popup.slideProgress === 1);
+                    root.check('activity-reopen-cancels-exit', bar.popup.open && menu.y === 0 && bar.popup.slideProgress === 1);
                     root.services.popups.close();
                 } else if (activityStep === 5) {
-                    root.check('activity-exit-hides-without-changing-desktop-space', !bar.popup.visible
+                    root.check('activity-exit-hides-without-changing-desktop-space', !bar.popup.open
                         && bar.popup.exclusiveZone === 0);
                     root.check('closed-activity-retains-hidden-prepared-content', bar.popup.activityContent === root.preparedActivityContent
                         && !bar.popup.activityContent.visible);
@@ -197,14 +197,14 @@ ShellRoot {
                 } else {
                     root.check('activity-reopen-preserves-selected-tab', bar.popup.activityContent === root.preparedActivityContent
                         && bar.popup.activityContent.currentIndex === 3);
-                    bar.popup.visible = false;
+                    bar.popup.open = false;
                 }
                 if (activityStep++ < 6) step--;
             } else if (step === 4) {
                 root.checks.push({ name: 'native-dismissal-clears-owner', passed: root.services.popups.surface === '' });
                 root.services.popups.open('left', bar.outputId);
             } else if (step === 5) {
-                root.checks.push({ name: 'reopen-after-dismissal', passed: bar.popup.visible && bar.popup.surface === 'left' });
+                root.checks.push({ name: 'reopen-after-dismissal', passed: bar.popup.open && bar.popup.surface === 'left' });
                 root.check('side-drawer-has-visible-focus-owner', bar.popup.focusItem.visible && bar.popup.focusItem.activeFocus);
                 root.captureDrawer('left', function() {
                     root.check('escape-event-dispatched', root.pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0));
@@ -212,11 +212,11 @@ ShellRoot {
                 interval = 80;
             } else if (step === 6) {
                 root.check('escape-closes-drawer-owner', root.services.popups.surface === '');
-                root.check('closing-keeps-content-until-animation-finishes', bar.popup.visible && !!bar.popup.shownComponent && bar.popup.slideProgress > 0 && bar.popup.slideProgress < 1);
+                root.check('closing-keeps-content-until-animation-finishes', bar.popup.open && !!bar.popup.shownComponent && bar.popup.slideProgress > 0 && bar.popup.slideProgress < 1);
                 root.services.popups.open('left', bar.outputId);
                 interval = 360;
             } else if (step === 7) {
-                root.check('rapid-reopen-cancels-pending-close', bar.popup.visible && bar.popup.shownSurface === 'left' && bar.popup.slideProgress === 1);
+                root.check('rapid-reopen-cancels-pending-close', bar.popup.open && bar.popup.shownSurface === 'left' && bar.popup.slideProgress === 1);
                 root.closingInputRows = bar.popup.inputRegion.rows.slice();
                 root.services.popups.close();
                 interval = 80;
@@ -227,7 +227,7 @@ ShellRoot {
                 root.check('moving-input-mask-reuses-regions-during-animation', bar.popup.slideProgress > 0 && bar.popup.slideProgress < 1 && root.closingInputRows.length > 0 && bar.popup.inputRegion.rows.length === root.closingInputRows.length && bar.popup.inputRegion.rows.every(function(row, index) { return row === root.closingInputRows[index]; }));
                 interval = 360;
             } else if (step === 9) {
-                root.check('animated-close-hides-surface', !bar.popup.visible && !bar.popup.shownComponent);
+                root.check('animated-close-hides-surface', !bar.popup.open && !bar.popup.shownComponent);
                 root.check('closed-menu-retains-prepared-content', bar.rightPopup.rightContent === root.preparedRightContent
                     && !bar.rightPopup.rightContent.visible);
                 root.services.popups.open('right', bar.outputId);
@@ -238,23 +238,23 @@ ShellRoot {
                 root.services.popups.disposeOutput(bar.outputId);
                 interval = 360;
             } else if (step === 11) {
-                root.checks.push({ name: 'output-disposal-closes-popup', passed: !bar.popup.visible && !root.services.popups.surface });
+                root.checks.push({ name: 'output-disposal-closes-popup', passed: !bar.popup.open && !root.services.popups.surface });
                 root.checks.push({ name: 'no-preview-media-consumers', passed: root.services.media.positionConsumers.length === 0 && root.services.lyrics.consumers.length === 0 && root.services.visualizer.consumers.length === 0 });
                 Theme.resolve(Object.assign({}, Theme.config, { reducedMotion: true }));
                 root.services.popups.open('left', bar.outputId);
             } else if (step === 12) {
-                root.check('reduced-motion-opens-without-travel', bar.popup.visible && bar.popup.slideProgress === 1 && bar.popup.attachedSurface.x === 0, JSON.stringify({ visible: bar.popup.visible, progress: bar.popup.slideProgress, x: bar.popup.attachedSurface.x, reduced: Theme.tokens.reducedMotion }));
+                root.check('reduced-motion-opens-without-travel', bar.popup.open && bar.popup.slideProgress === 1 && bar.popup.attachedSurface.x === 0, JSON.stringify({ visible: bar.popup.open, progress: bar.popup.slideProgress, x: bar.popup.attachedSurface.x, reduced: Theme.tokens.reducedMotion }));
                 root.services.popups.close();
             } else if (step === 13) {
-                root.check('reduced-motion-closes-without-travel', !bar.popup.visible);
+                root.check('reduced-motion-closes-without-travel', !bar.popup.open);
                 root.services.popups.open('activity', bar.outputId);
                 bar.popup.activityContent.selectTab(1);
             } else if (step === 14) {
-                root.check('reduced-motion-activity-opens-without-travel', bar.popup.visible
+                root.check('reduced-motion-activity-opens-without-travel', bar.popup.open
                     && bar.popup.slideProgress === 1 && bar.popup.activitySurface.y === 0);
                 root.services.popups.close();
             } else if (step === 15) {
-                root.check('reduced-motion-activity-closes-without-reserving-space', !bar.popup.visible && bar.popup.exclusiveZone === 0);
+                root.check('reduced-motion-activity-closes-without-reserving-space', !bar.popup.open && bar.popup.exclusiveZone === 0);
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

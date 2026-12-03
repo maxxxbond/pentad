@@ -50,17 +50,24 @@ PanelWindow {
     readonly property alias activitySurface: outline
     readonly property var activityContent: body.item
     readonly property alias activityContentStatus: body.status
-    readonly property bool pointerHovered: visible && surfaceHover.hovered
+    readonly property bool pointerHovered: open && surfaceHover.hovered
     readonly property bool dragOutActive: shownSurface === 'activity' && !!body.item?.dragOutActive
         || shownSurface === 'left' && !!leftBody.item?.dragOutActive
-    readonly property bool dragHovered: visible && (backgroundDrop.containsDrag
+    readonly property bool dragHovered: open && (backgroundDrop.containsDrag
         || (shownSurface === 'left' && !!leftBody.item?.dragHover?.mime)
         || (shownSurface === 'activity' && !!body.item?.dragHovered))
-    visible: false
+    // `open` is whether the surface is shown. The layer surface itself stays mapped once it has been
+    // opened, parked as a single transparent pixel without input: Quickshell destroys a hidden layer
+    // window, and building a new window and scene graph on every open cost the first frame 15-25 ms.
+    property bool open: false
+    property bool warm: false
+    readonly property bool parked: !open
+    visible: open || warm
     screen: barWindow.screen
     exclusiveZone: 0
     WlrLayershell.namespace: "pentad-surface"
-    WlrLayershell.layer: sideSurface ? WlrLayer.Overlay : WlrLayer.Top
+    // Fixed per host, so a parked surface never changes layer (which would rebuild it).
+    WlrLayershell.layer: surfaceName === 'left' || surfaceName === 'right' ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     color: 'transparent'
     readonly property bool sideSurface: shownSurface === 'left' || shownSurface === 'right'
@@ -71,22 +78,23 @@ PanelWindow {
     // screen edge the surface is flush with.
     readonly property int shadowRoom: Metrics.overlayShadowRoom
     readonly property int bottomRoom: !sideSurface || sideSurfaceHeightOverride > 0 ? shadowRoom : 0
-    implicitWidth: sideSurface ? panelWidth + shoulder + shadowRoom : 508 + 2 * shadowRoom
-    implicitHeight: sideSurface
+    implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + shadowRoom : 508 + 2 * shadowRoom
+    implicitHeight: parked ? 1 : sideSurface
         ? Math.max(0, sideSurfaceHeightOverride > 0
             ? Math.min(sideSurfaceHeightOverride, barWindow.screen ? barWindow.screen.height : 800) + bottomRoom
             : 0)
         : Math.min(Math.max(0, (barWindow.screen ? barWindow.screen.height : 800) - services.config.documents.layout.barHeight - 48),
             Math.max(128, body.implicitHeight + 2 * Metrics.activityPadding)) + bottomRoom
     anchors.top: true
-    anchors.bottom: sideSurface && sideSurfaceHeightOverride <= 0
+    anchors.bottom: !parked && sideSurface && sideSurfaceHeightOverride <= 0
     anchors.left: shownSurface === 'left'
     anchors.right: shownSurface === 'right'
     margins.top: 0
     exclusionMode: ExclusionMode.Normal
-    onVisibleChanged: {
-        if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, visible);
-        if (!visible) {
+    onOpenChanged: {
+        if (open) warm = true;
+        if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, open);
+        if (!open) {
             ++focusGeneration;
             slideIn.stop();
             slideOut.stop();
@@ -100,11 +108,11 @@ PanelWindow {
         function onCapturePreparing() {
             slideIn.stop();
             slideOut.stop();
-            popup.visible = false;
+            popup.open = false;
         }
         function onChanged() {
             if (popup.surface) {
-                const continuing = popup.visible && popup.shownSurface === popup.surface;
+                const continuing = popup.open && popup.shownSurface === popup.surface;
                 if (continuing && !slideOut.running) return;
                 slideIn.stop();
                 slideOut.stop();
@@ -115,22 +123,22 @@ PanelWindow {
                     popup.slideProgress = 0;
                     popup.slideVelocity = 0;
                 }
-                popup.visible = !!popup.shownComponent;
-                if (popup.visible) {
+                popup.open = !!popup.shownComponent;
+                if (popup.open) {
                     slideIn.restart();
                     const generation = ++popup.focusGeneration;
                     Qt.callLater(function() {
-                        if (generation === popup.focusGeneration && popup.visible
+                        if (generation === popup.focusGeneration && popup.open
                                 && popup.surface && popup.shownSurface === popup.surface)
                             keyOwner.forceActiveFocus();
                     });
                 }
-            } else if (popup.visible) {
+            } else if (popup.open) {
                 ++popup.focusGeneration;
                 slideIn.stop();
                 if (!slideOut.running) slideOut.restart();
             } else {
-                popup.visible = false;
+                popup.open = false;
                 popup.shownSurface = '';
             }
         }
@@ -149,7 +157,7 @@ PanelWindow {
     // of it stays inside the shadow room and leaves the bar seam and screen edges where they are.
     // Only the outline deforms, by transforms on pieces that keep their shape; content is not scaled.
     readonly property real travelLength: sideSurface ? attached.width : outline.height
-    PentadJelly { id: jelly; velocity: popup.slideVelocity * popup.travelLength; active: popup.visible }
+    PentadJelly { id: jelly; velocity: popup.slideVelocity * popup.travelLength; extent: popup.travelLength; active: popup.open }
     // Half the shadow's blur stays clear past a deformed edge, so the shadow fades out before the window edge.
     readonly property int jellyMargin: Math.round(Metrics.overlayShadowBlur / 2)
     // The smooth motion style fades the content in as the surface arrives; jelly keeps it whole.
@@ -160,7 +168,7 @@ PanelWindow {
         id: slideOut
         target: popup
         to: 0
-        onFinished: popup.visible = false
+        onFinished: popup.open = false
     }
     Item {
         id: keyOwner
@@ -170,6 +178,7 @@ PanelWindow {
                 : (popup.screen.width - popup.width) / 2),
             (popup.screen ? popup.screen.y : 0) + Math.max(0, popup.barWindow.exclusiveZone) + popup.margins.top)
         anchors.fill: parent
+        visible: popup.open
         clip: true
         focus: true
         Keys.onEscapePressed: popup.services.popups.dismissTop()
@@ -212,7 +221,7 @@ PanelWindow {
                         - popup.services.config.documents.layout.barHeight)
                 sourceComponent: popup.leftComponent
                 active: popup.leftPrepared && !!sourceComponent
-                asynchronous: !popup.buildAtOnce && !(popup.visible && popup.shownSurface === 'left')
+                asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'left')
                 visible: popup.shownSurface === 'left'
             }
             Loader {
@@ -268,9 +277,9 @@ PanelWindow {
                     id: body
                     width: scroller.availableWidth
                     sourceComponent: popup.activityComponent || popup.shownComponent
-                    active: popup.activityComponent ? popup.activityPrepared : popup.visible && !popup.sideSurface
-                    asynchronous: !popup.buildAtOnce && !(popup.visible && popup.shownSurface === 'activity')
-                    visible: popup.visible && popup.shownSurface === 'activity'
+                    active: popup.activityComponent ? popup.activityPrepared : popup.open && !popup.sideSurface
+                    asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'activity')
+                    visible: popup.open && popup.shownSurface === 'activity'
                     height: item ? item.implicitHeight : 0
                 }
             }
@@ -278,7 +287,8 @@ PanelWindow {
     }
     mask: SurfaceRegion {
         id: outlineRegion
-        surface: popup.sideSurface ? attached : outline
+        // A parked surface takes no input at all.
+        surface: popup.parked ? null : popup.sideSurface ? attached : outline
         // While the surface moves, its whole box takes input; the outline is traced once it rests.
         approximate: popup.surfaceMoving
     }

@@ -22,7 +22,7 @@ QtObject {
         let windows = [];
         for (const host of hosts) {
             windows.push(host.barWindow);
-            if (host.visible) windows.push(host);
+            if (host.open) windows.push(host);
         }
         for (const entry of children) {
             const child = entry.child;

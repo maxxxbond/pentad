@@ -302,7 +302,7 @@ ShellRoot {
                 else dropdown.close()
                 root.manager.open("right", bar.screen.name)
             } else if (root.step === 80) {
-                root.check("production-surface-host-opens-with-preloaded-right-component", sideHost.visible
+                root.check("production-surface-host-opens-with-preloaded-right-component", sideHost.open
                     && !!root.sideView && !!sideHost.rightContent)
                 if (root.sideView) root.move(root.sideView.trigger, 60, 20)
             } else if (root.step === 81) driver.write("click 272\n")
@@ -310,7 +310,7 @@ ShellRoot {
                 root.check("native-click-opens-dropdown-inside-panel", !!root.sideView && root.sideView.popover.opened)
                 if (root.sideView && root.sideView.popover.opened) root.move(root.sideView.choice, 60, 20)
             } else if (root.step === 88) {
-                root.check("panel-dropdown-hover-keeps-parent-and-child-open", sideHost.visible && root.sideView.popover.opened && root.sideView.choice.hovered)
+                root.check("panel-dropdown-hover-keeps-parent-and-child-open", sideHost.open && root.sideView.popover.opened && root.sideView.choice.hovered)
                 driver.write("click 272\n")
             } else if (root.step === 90) {
                 root.check("panel-dropdown-action-closes-only-child", root.panelChoiceCount === 1 && !root.sideView.popover.opened

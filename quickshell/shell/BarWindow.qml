@@ -174,7 +174,7 @@ PanelWindow {
     Component { id: rightPanel; RightPanel {
         services: window.services
         outputId: window.outputId
-        presented: rightSurface.visible
+        presented: rightSurface.open
     } }
     Component { id: sidebarPanel; SidebarView { services: window.services; outputId: window.outputId } }
     Component.onDestruction: { services.popups.disposeOutput(outputId); services.releaseBrightness(outputId); }
