@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { applyPreset, currentPreset, presets } from '../../quickshell/logic/layout-presets.mjs';
-import { move, sectionEntries } from '../../quickshell/logic/layout-edit.mjs';
+import { allPresets, applyPreset, canSave, currentPreset, presets, removePreset, savePreset } from '../../quickshell/logic/layout-presets.mjs';
+import { move, resize, sectionEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
 import { zoneIds } from '../../quickshell/logic/pentads.mjs';
 
@@ -51,4 +51,40 @@ test('an arrangement of your own matches no preset, and an unknown preset change
   assert.equal(currentPreset(own, catalog), '');
   const list = fresh();
   assert.equal(applyPreset(list, catalog, 'nope'), list);
+});
+
+test('an arrangement of your own is saved in the layout document and comes back with its sizes', () => {
+  let widgets = move(fresh(), catalog, 'weather-main', 'left-menu', 'right', 0);
+  widgets = resize(widgets, catalog, 'weather-main', 'right', 'icon');
+  const layout = Object.assign({}, defaults.layout, { widgets });
+  assert.equal(currentPreset(widgets, catalog, []), '');
+  const saved = savePreset(layout, catalog, '  Mine ');
+  assert.deepEqual(saved.presets.map(preset => [preset.id, preset.name]), [['saved-1', 'Mine']]);
+  const parsed = parseDocument('layout', JSON.stringify(saved));
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.value.presets, saved.presets);
+  assert.equal(currentPreset(widgets, catalog, saved.presets), 'saved-1');
+  assert.deepEqual(allPresets(saved.presets).map(preset => preset.label), ['Classic', 'Quiet', 'Monitor', 'Studio', 'Mine']);
+
+  const quiet = applyPreset(widgets, catalog, 'quiet', saved.presets);
+  const back = applyPreset(quiet, catalog, 'saved-1', saved.presets);
+  assert.deepEqual(shape(back), shape(widgets));
+  assert.equal(sectionEntries(back, catalog, 'right').find(entry => entry.moduleId === 'pentad.weather').size, 'icon');
+
+  assert.deepEqual(removePreset(saved, 'saved-1').presets, []);
+  assert.equal(removePreset(saved, 'classic'), saved);
+});
+
+test('saving needs a name and stops at the limit; a broken preset list is refused', () => {
+  let layout = Object.assign({}, defaults.layout, { widgets: fresh() });
+  assert.equal(canSave(layout, '   '), false);
+  assert.equal(savePreset(layout, catalog, ''), layout);
+  for (const name of ['A', 'B', 'C', 'D']) layout = savePreset(layout, catalog, name);
+  assert.equal(layout.presets.length, 3, 'the fourth is not kept');
+  assert.equal(canSave(layout, 'E'), false);
+  assert.equal(parseDocument('layout', JSON.stringify(Object.assign({}, defaults.layout))).value.presets.length, 0);
+  const { presets: dropped, ...old } = defaults.layout;
+  assert.deepEqual(parseDocument('layout', JSON.stringify(old)).value.presets, [], 'a document from before presets has none');
+  for (const broken of [{}, [{ id: 'classic', name: 'x', zones: {} }], [{ id: 'saved-1', name: '', zones: {} }], [{ id: 'saved-1', name: 'x', zones: { left: ['a'] } }]])
+    assert.equal(parseDocument('layout', JSON.stringify(Object.assign({}, defaults.layout, { presets: broken }))).ok, false);
 });

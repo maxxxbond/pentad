@@ -14,6 +14,7 @@ import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validProfiles } from './display-layout.mjs';
+import { parseSaved } from './layout-saved.mjs';
 import { validOverrides as validInputOverrides } from './input-settings.mjs';
 import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
@@ -44,7 +45,7 @@ export const defaults = {
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults,
-    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, workspaceCount: 5 },
+    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, workspaceCount: 5, presets: [] },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
@@ -114,6 +115,7 @@ export function parseDocument(name, text) {
       value.barTools = parseBarTools(input.barTools);
       if (!supportsTemplate(builtinDefinitions['audio-output'], value.audioPresentation))
         throw new Error('Invalid audio presentation');
+      value.presets = parseSaved(input.presets);
       if (!Array.isArray(value.widgets)) throw new Error('Invalid placements');
       const ids = new Set();
       value.widgets = value.widgets.map((placement) => {

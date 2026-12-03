@@ -80,6 +80,8 @@ FocusScope {
     readonly property var model: Edit.sections(layout.widgets, catalog)
     readonly property var tray: Edit.trayEntries(layout.widgets, catalog)
 
+    // The name of a new preset is being typed.
+    property bool naming: false
     // The pressed widget: { instanceId, zone }.
     property var selected: null
     readonly property var selectedEntry: {
@@ -197,6 +199,11 @@ FocusScope {
             widgets: widgets
         }));
         return true;
+    }
+    // Saves a change to the document that moves no widget (a preset kept or deleted).
+    function store(document) {
+        if (!readOnly && document !== layout)
+            commit(document);
     }
     function undo() {
         if (!history.length || readOnly)
@@ -910,7 +917,7 @@ FocusScope {
     ContinuousSurface {
         id: trayCard
         readonly property int padding: Metrics.space4
-        width: Math.max(640, Math.min(tiles.contentWidth + 2 * trayCard.padding, root.width - 2 * (root.inset + root.menuWidth + Metrics.space5)))
+        width: Math.max(760, Math.min(tiles.contentWidth + 2 * trayCard.padding, root.width - 2 * (root.inset + root.menuWidth + Metrics.space5)))
         height: trayColumn.implicitHeight + 2 * padding
         x: Math.round((root.width - width) / 2)
         y: root.height - height - Metrics.space5
@@ -983,24 +990,6 @@ FocusScope {
                             root.apply(Edit.resize(root.layout.widgets, root.catalog, root.selectedEntry.instanceId, root.selected.zone, value));
                         }
                     }
-                    // Ready arrangements; none is marked once the layout is your own.
-                    PentadSegmented {
-                        objectName: "layout-edit-preset"
-                        visible: !root.selectedEntry && !root.held
-                        accessibleName: root.tr("Preset")
-                        fill: Theme.tokens.surfaceRaised
-                        options: Presets.presets.map(function (preset) {
-                            return {
-                                value: preset.id,
-                                label: root.tr(preset.label)
-                            };
-                        })
-                        value: Presets.currentPreset(root.layout.widgets, root.catalog) || undefined
-                        onActivated: function (value) {
-                            if (!root.readOnly)
-                                root.apply(Presets.applyPreset(root.layout.widgets, root.catalog, value));
-                        }
-                    }
                     PentadButton {
                         objectName: "layout-edit-remove"
                         visible: !!root.selectedEntry
@@ -1024,6 +1013,97 @@ FocusScope {
                         restFill: Theme.tokens.accent
                         ink: Theme.tokens.onAccent
                         onClicked: root.done()
+                    }
+                }
+            }
+            // Presets: ready arrangements and the ones you saved. None is marked once the layout is
+            // your own, and then it can be saved under a name.
+            Item {
+                id: presetRow
+                readonly property var saved: root.layout.presets || []
+                readonly property string current: Presets.currentPreset(root.layout.widgets, root.catalog, saved)
+                width: parent.width
+                height: Metrics.controlMedium
+                function keep() {
+                    if (!Presets.canSave(root.layout, presetName.text))
+                        return;
+                    root.store(Presets.savePreset(root.layout, root.catalog, presetName.text));
+                    root.naming = false;
+                    root.forceActiveFocus();
+                }
+                PentadSegmented {
+                    objectName: "layout-edit-preset"
+                    visible: !root.naming
+                    anchors.verticalCenter: parent.verticalCenter
+                    accessibleName: root.tr("Preset")
+                    fill: Theme.tokens.surfaceRaised
+                    options: Presets.allPresets(presetRow.saved).map(function (preset) {
+                        return {
+                            value: preset.id,
+                            label: preset.saved ? preset.label : root.tr(preset.label)
+                        };
+                    })
+                    value: presetRow.current || undefined
+                    onActivated: function (value) {
+                        root.apply(Presets.applyPreset(root.layout.widgets, root.catalog, value, presetRow.saved));
+                    }
+                }
+                PentadTextField {
+                    id: presetName
+                    objectName: "layout-edit-preset-name"
+                    visible: root.naming
+                    anchors.left: parent.left
+                    anchors.right: presetActions.left
+                    anchors.rightMargin: Metrics.space2
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Metrics.controlMedium
+                    capsule: true
+                    placeholderText: root.tr("Preset name")
+                    maximumLength: 24
+                    onAccepted: presetRow.keep()
+                    Keys.onEscapePressed: {
+                        root.naming = false;
+                        root.forceActiveFocus();
+                    }
+                }
+                Row {
+                    id: presetActions
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space2
+                    PentadButton {
+                        objectName: "layout-edit-preset-save"
+                        visible: !root.naming && presetRow.current === "" && presetRow.saved.length < Presets.savedLimit
+                        text: root.tr("Save as preset")
+                        requestedEnabled: !root.readOnly
+                        onClicked: {
+                            presetName.text = "";
+                            root.naming = true;
+                            presetName.forceActiveFocus();
+                        }
+                    }
+                    PentadButton {
+                        objectName: "layout-edit-preset-delete"
+                        visible: !root.naming && presetRow.current.indexOf("saved-") === 0
+                        text: root.tr("Delete preset")
+                        requestedEnabled: !root.readOnly
+                        onClicked: root.store(Presets.removePreset(root.layout, presetRow.current))
+                    }
+                    PentadButton {
+                        visible: root.naming
+                        text: root.tr("Cancel")
+                        onClicked: {
+                            root.naming = false;
+                            root.forceActiveFocus();
+                        }
+                    }
+                    PentadButton {
+                        visible: root.naming
+                        text: root.tr("Save")
+                        requestedEnabled: Presets.canSave(root.layout, presetName.text)
+                        restFill: Theme.tokens.accent
+                        ink: Theme.tokens.onAccent
+                        onClicked: presetRow.keep()
                     }
                 }
             }
