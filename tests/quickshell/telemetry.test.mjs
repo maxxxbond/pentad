@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCpu, cpuUsage, memoryUsage, networkBytes, rates, compactByteRate, compactDetailByteRate, gpuSample, gpuPercent,
-    drmCards, gpuSamplesFromReadings, gpuRetryDelay } from '../../quickshell/logic/telemetry.mjs';
+    drmCards, gpuSamplesFromReadings, gpuRetryDelay, discRatio } from '../../quickshell/logic/telemetry.mjs';
 
 test('lists DRM card directories once, without connectors', () => {
     assert.deepEqual(drmCards('card1\ncard0-DP-1\nrenderD128\ncard0\nversion\n'), ['card0', 'card1']);
@@ -76,4 +76,15 @@ test('keeps network circle rates short with explicit per-second units', () => {
     assert.equal(compactDetailByteRate(12.3 * 1024 ** 2), '12.3M/s');
     assert.equal(compactDetailByteRate(987.6 * 1024 ** 2), '988M/s');
     for (const value of [null, undefined, NaN, -1]) assert.equal(compactDetailByteRate(value), '—');
+});
+
+test('bar discs move only on a visible change and keep whole percent', () => {
+  assert.equal(discRatio(NaN, 0.4237), 0.42);
+  assert.equal(discRatio(0.42, 0.44), 0.42);
+  assert.equal(discRatio(0.42, 0.391), 0.39);
+  assert.equal(discRatio(0.42, 0.452), 0.45);
+  assert.equal(discRatio(0.02, 0.001), 0);
+  assert.equal(discRatio(0.98, 0.999), 1);
+  assert.equal(discRatio(0.5, null), 0);
+  assert.equal(discRatio(0.5, 1.7), 1);
 });

@@ -95,3 +95,17 @@ export function byteRate(bytes) {
     const value = bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB/s` : `${Math.round(bytes / 1024)} kB/s`;
     return value;
 }
+
+// How far a bar disc must be from the reading before it moves. A 20 px disc shows a few percent as
+// a sliver; letting every one-percent wobble start an animation repaints the bar on almost every
+// sample while nothing visible changes. The number beside the disc stays exact.
+export const discStep = 0.03;
+
+// The ratio a bar disc shows for `ratio`, given what it shows now (`shown`): whole percent, and
+// unchanged until the reading moves `discStep` away, reaches empty or full, or first arrives.
+export function discRatio(shown, ratio) {
+    if (!Number.isFinite(ratio)) return 0;
+    const next = Math.round(Math.max(0, Math.min(1, ratio)) * 100) / 100;
+    if (!Number.isFinite(shown) || next === 0 || next === 1) return next;
+    return Math.abs(next - shown) >= discStep - 1e-9 ? next : shown;
+}

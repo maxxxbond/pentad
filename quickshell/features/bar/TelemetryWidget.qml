@@ -76,16 +76,18 @@ Item {
                 delegate: Row {
                     required property var modelData
                     readonly property var metricRatio: root.metricRatio(modelData.name)
-                    // Whole percent: a sample that moves less than that changes nothing on screen,
-                    // so it must not start the disc's animation and repaint the bar.
-                    readonly property real discRatio: Number.isFinite(metricRatio) ? Math.round(metricRatio * 100) / 100 : 0
+                    // What the disc shows: it moves only when the reading changes visibly
+                    // (Telemetry.discRatio), so a small wobble does not animate and repaint the bar.
+                    property real discRatio: NaN
+                    onMetricRatioChanged: discRatio = Telemetry.discRatio(discRatio, metricRatio)
+                    Component.onCompleted: discRatio = Telemetry.discRatio(NaN, metricRatio)
                     readonly property string labelText: root.metricText(modelData.name)
                     spacing: Metrics.space1
                     height: 20
                     TelemetryDisc {
                         glyph: modelData.glyph
                         fallbackSource: modelData.fallback
-                        ratio: parent.discRatio
+                        ratio: Number.isFinite(parent.discRatio) ? parent.discRatio : 0
                         ink: Theme.tokens.textStrong
                     }
                     Text {
