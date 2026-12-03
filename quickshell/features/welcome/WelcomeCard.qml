@@ -108,8 +108,7 @@ ContinuousSurface {
 
             PentadLogo {
                 visible: card.step.id === "welcome" || card.step.id === "done"
-                width: Metrics.logo * 2
-                height: width
+                pixelSize: Metrics.logo * 2
                 color: Theme.tokens.accent
             }
             Column {
