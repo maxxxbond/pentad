@@ -39,7 +39,7 @@ export const defaultWidgets = [
   { instanceId: 'shelf-main', moduleId: 'pentad.shelf', slot: 'tools', enabled: false, settings: {} },
 ];
 export const defaults = {
-  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, notificationColors: {},
+  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, motionStyle: 'jelly', notificationColors: {},
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults,

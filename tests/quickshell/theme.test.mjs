@@ -102,3 +102,10 @@ test("picks the ink that reads better on a colour", () => {
   // The mid-tone case a luminance ratio gets wrong.
   assert.equal(inkOn("#869677", "#111311", "#F2F4F1"), "#F2F4F1");
 });
+
+test("a theme without a motion style moves like jelly; an unknown style is rejected", () => {
+  assert.equal(resolveTheme(base).motionStyle, "jelly");
+  assert.equal(resolveTheme({ ...base, motionStyle: "smooth" }).motionStyle, "smooth");
+  assert.throws(() => resolveTheme({ ...base, motionStyle: "bouncy" }), TypeError);
+  assert.throws(() => resolveTheme({ ...base, motionStyle: null }), TypeError);
+});

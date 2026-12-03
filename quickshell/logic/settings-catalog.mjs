@@ -56,6 +56,10 @@ export const pages = [
       { id: 'motion', label: 'Motion', items: [
         toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,
           { help: 'Turns off most shell transitions.' }),
+        { key: 'motionStyle', kind: 'select', control: 'segmented', document: 'theme', path: 'motionStyle', default: 'jelly',
+          label: 'Panel motion', options: [opt('jelly', 'Jelly'), opt('smooth', 'Smooth')],
+          help: 'How panels come out of the bar. Jelly is soft and springs back when it lands; Smooth glides into place without a bounce.',
+          visibleWhen: { key: 'reducedMotion', equals: false } },
       ] },
     ],
   },

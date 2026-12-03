@@ -22,6 +22,8 @@ Item {
     property real acrossScale: 1
     // px kept free around the free edges for `stretch`, `neck` and `acrossScale`.
     property real slack: 0
+    // Opacity of the content alone, for a host that fades it in while the outline is already there.
+    property real contentOpacity: 1
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), 0, shoulderSize)
     readonly property real shoulder: cornerGeometry.shoulder
     readonly property real panelWidth: Math.max(0, width - shoulder)
@@ -118,6 +120,7 @@ Item {
         width: root.panelWidth
         height: root.height
         clip: true
+        opacity: root.contentOpacity
         Loader {
             anchors.fill: parent
             sourceComponent: root.contentComponent

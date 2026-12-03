@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deformTarget, jellyLimits, jellyScale, jellySpring, shoulderSpread, stepDeform, stepTravel, travelSprings } from "../../quickshell/logic/jelly.mjs";
+import { contentReveal, deformTarget, jellyLimits, jellyScale, jellySpring, motionStyle, motionStyles, shoulderSpread, stepDeform, stepTravel, travelSprings } from "../../quickshell/logic/jelly.mjs";
+import { motionStyles as styleNames } from "../../quickshell/logic/theme.mjs";
 
 // Runs a surface `length` px long the way the surface host does, at `hz` frames per second:
 // `events` is a list of [seconds, to]. Returns one {t, progress, velocity, deform} per frame.
-function simulate(events, { hz = 60, length = 400, seconds = 1.5 } = {}) {
+function simulate(events, { hz = 60, length = 400, seconds = 1.5, style = motionStyles.jelly } = {}) {
     const dt = 1 / hz;
     const queue = events.slice();
     let to = 0, moving = false, progress = 0, velocity = 0, deform = 0, rate = 0;
@@ -12,11 +13,11 @@ function simulate(events, { hz = 60, length = 400, seconds = 1.5 } = {}) {
     for (let frame = 0; frame < Math.round(seconds * hz); frame++) {
         while (queue.length && queue[0][0] <= frame * dt + 1e-9) { to = queue.shift()[1]; moving = true; }
         if (moving) {
-            const next = stepTravel(progress, velocity, to, dt);
+            const next = stepTravel(progress, velocity, to, dt, style);
             ({ progress, velocity } = next);
             moving = !next.done;
         }
-        ({ value: deform, velocity: rate } = stepDeform(deform, rate, velocity * length, dt));
+        ({ value: deform, velocity: rate } = stepDeform(deform, rate, velocity * length, dt, style));
         out.push({ t: (frame + 1) * dt, progress, velocity, deform, moving });
     }
     return out;
@@ -131,4 +132,45 @@ test("the scale keeps the deformation inside the shadow room", () => {
         const flush = jellyScale(deform, 400, 900, 32, 0);
         assert.equal(flush.across, 1, "a surface flush across keeps its size across");
     }
+});
+
+test("every style the theme accepts has its motion, and an unknown name moves like jelly", () => {
+    assert.deepEqual(Object.keys(motionStyles).sort(), [...styleNames].sort());
+    assert.equal(motionStyle("smooth"), motionStyles.smooth);
+    assert.equal(motionStyle("nothing"), motionStyles.jelly);
+    assert.equal(motionStyle(undefined), motionStyles.jelly);
+    assert.equal(motionStyle("toString"), motionStyles.jelly);
+});
+
+test("the smooth style glides in without passing its place, squashing or swinging", () => {
+    const style = motionStyles.smooth;
+    const run = simulate([[0, 1], [0.8, 0]], { style, hz: 144 });
+    const opening = run.filter(frame => frame.t <= 0.8);
+    assert.ok(opening.every(frame => frame.progress <= 1), "never past its place");
+    assert.ok(opening.every((frame, i) => i === 0 || frame.progress >= opening[i - 1].progress), "never back");
+    assert.ok(at(run, 0.2).progress > 0.9, "still prompt");
+    const landed = opening.find(frame => !frame.moving);
+    assert.ok(landed && landed.t < 0.45 && landed.progress === 1, `landed at ${landed && landed.t}`);
+    assert.ok(run.every(frame => frame.deform > -1e-6), "nothing squashes");
+    const peak = Math.max(...run.map(frame => frame.deform));
+    assert.ok(peak > 0.003 && peak <= style.limits.max, `a small lead, ${peak}`);
+    const closed = run.find(frame => frame.t > 0.8 && frame.progress === 0);
+    assert.ok(closed && closed.t - 0.8 < 0.25 && !closed.moving, `closed after ${closed && closed.t - 0.8}`);
+    assert.ok(run.every(frame => frame.progress >= 0));
+    const scale = jellyScale(style.limits.max, 400, 440, 32, 32, style.limits);
+    assert.equal(scale.across, 1, "it keeps its width");
+    assert.equal(shoulderSpread(-1, 32, style.limits), 0, "the shoulders never tighten");
+    assert.equal(shoulderSpread(1, 32, style.limits), style.limits.shoulder);
+});
+
+test("content fades in with the smooth style and is always whole with jelly", () => {
+    for (const travel of [0, 0.2, 0.6, 1]) assert.equal(contentReveal(travel), 1);
+    const style = motionStyles.smooth;
+    assert.equal(contentReveal(0, style), 0);
+    assert.equal(contentReveal(style.reveal[0], style), 0);
+    assert.equal(contentReveal(style.reveal[1], style), 1);
+    assert.equal(contentReveal(1, style), 1);
+    const middle = contentReveal((style.reveal[0] + style.reveal[1]) / 2, style);
+    assert.ok(Math.abs(middle - 0.5) < 1e-9);
+    assert.equal(contentReveal(NaN, style), 0);
 });
