@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { overviewCaptureIds, overviewWindowIds, overviewWorkspaceIds, retainCaptureIds, workspaceGame } from '../../quickshell/logic/overview-presentation.mjs';
+import { boardSpaces, isPlaySpace, overviewCaptureIds, overviewWindowIds, overviewWorkspaceIds, retainCaptureIds, workspaceGame } from '../../quickshell/logic/overview-presentation.mjs';
 
 test('delegate keys depend only on valid unique window lifetimes, not mutable geometry or address alone', () => {
     assert.deepEqual(overviewWindowIds([{instanceId:'old',address:'0x1',x:0},{instanceId:'two',x:1}]),['old','two']);
@@ -38,4 +38,26 @@ test('session cache retains previous page stills and never reuses an old window 
     assert.deepEqual(retainCaptureIds(['next'],['old','next'],['next']),['next']);
     assert.deepEqual(retainCaptureIds(['address-reused-new'],['address-reused-old'],['address-reused-new']),['address-reused-new']);
     assert.deepEqual(retainCaptureIds(['a','b'],['c'],['a','b','c'],2),['a','b']);
+});
+
+test('the board shows occupied and on-screen workspaces in order and sets Play spaces apart', () => {
+    const game={instanceId:'game',workspaceId:'9000',appClass:'steam_app_361420',fullscreen:true};
+    const clients=[{instanceId:'a',workspaceId:'3'},{instanceId:'b',workspaceId:'1'},game,
+        {instanceId:'pin',workspaceId:'7',pinned:true},{instanceId:'m',workspaceId:'special:music'},
+        {instanceId:'lost',workspaceId:'named:gone'}];
+    const workspaces=[{id:'1'},{id:'2'},{id:'3'},{id:'5',active:true},{id:'9000'},{id:'special:music'}];
+    assert.deepEqual(boardSpaces(workspaces,clients,['2']),
+        {spaces:['1','2','3','5','special:music'],games:['9000'],newId:'4'});
+    assert.deepEqual(boardSpaces([],[],[]),{spaces:[],games:[],newId:'1'});
+    assert.deepEqual(boardSpaces([{id:'1'}],[],['1']),{spaces:['1'],games:[],newId:'2'});
+});
+
+test('a workspace is a Play space only when a game owns it', () => {
+    const game={appClass:'steam_app_1',fullscreen:false};
+    assert.equal(isPlaySpace({id:'4'},[game]),true,'a workspace of games only');
+    assert.equal(isPlaySpace({id:'4'},[game,{appClass:'firefox'}]),false,'a windowed game beside other windows');
+    assert.equal(isPlaySpace({id:'4'},[{...game,fullscreen:true},{appClass:'firefox'}]),true,'a fullscreen game');
+    assert.equal(isPlaySpace({id:'4'},[{appClass:'vlc',fullscreen:true}]),false,'fullscreen alone is not a game');
+    assert.equal(isPlaySpace({id:'4'},[{...game,pinned:true}]),false);
+    assert.equal(isPlaySpace({game:true},[]),true);
 });

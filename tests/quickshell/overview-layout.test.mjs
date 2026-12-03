@@ -142,3 +142,49 @@ test('overview cards keep their own shapes: portrait monitor and 4:3 game beside
   const uniform = overviewGridLayout(2000, 1187, { aspect: landscape, count: 10 });
   assert.ok(uniform.cells.every(cell => cell.width === uniform.cells[0].width));
 });
+
+test('board cards are equal, as large as fits, and stay inside the viewport with the Play column', async () => {
+  const { overviewBoardLayout } = await import('../../quickshell/logic/overview-layout.mjs');
+  const aspect = 1040 / 1920;
+  const inside = (cell, w, h) => cell.x >= 0 && cell.y >= 0 && cell.x + cell.width <= w && cell.y + cell.height <= h;
+  for (const [w, h] of [[2512, 1352], [1872, 1004], [1232, 700], [600, 900]]) {
+    for (const count of [1, 2, 4, 6, 9]) {
+      for (const games of [0, 1, 3]) {
+        const board = overviewBoardLayout(w, h, { aspect, count, games, pinned: true });
+        const label = [w, h, count, games].join(' ');
+        assert.equal(board.cells.length, count, label);
+        assert.equal(board.gameCells.length, games, label);
+        for (const cell of board.cells.concat(board.gameCells, [board.search, board.add, board.footer]))
+          assert.ok(inside(cell, w, h), label + ' ' + JSON.stringify(cell));
+        assert.ok(board.cells.every(cell => cell.width === board.cells[0].width && cell.height === board.cells[0].height), label);
+        const lowest = Math.max(...board.cells.concat(board.gameCells).map(cell => cell.y + cell.height));
+        assert.ok(lowest <= board.footer.y, label + ' cards end above the footer');
+        const body = board.cells[0];
+        assert.ok(Math.abs((body.height - board.headerHeight - 2 * board.padding) / (body.width - 2 * board.padding) - aspect) < 0.01, label);
+        if (games) assert.ok(board.gameCells[0].x >= body.x + body.width, label + ' Play stands right of the cards');
+      }
+    }
+  }
+});
+
+test('board picks the column count that keeps cards largest and gives games their own shape', async () => {
+  const { overviewBoardLayout } = await import('../../quickshell/logic/overview-layout.mjs');
+  const aspect = 9 / 16;
+  const four = overviewBoardLayout(1552, 838, { aspect, count: 4, games: 2 });
+  assert.equal(four.columns, 2);
+  assert.equal(four.rows, 2);
+  assert.ok(four.play && four.play.x === four.gameCells[0].x && four.play.y === four.search.y);
+  assert.equal(four.search.x, four.cells[0].x);
+  assert.equal(four.add.x + four.add.width, four.cells[1].x + four.cells[1].width);
+  const six = overviewBoardLayout(1552, 838, { aspect, count: 6, games: 0 });
+  assert.equal(six.columns, 3);
+  assert.equal(six.play, null);
+  const shaped = overviewBoardLayout(1552, 838, { aspect, count: 2, games: 2, gameAspects: [3 / 4, 9 / 16] });
+  const [classic, wide] = shaped.gameCells;
+  assert.ok(Math.abs(classic.height / classic.width - 3 / 4) < 0.01 && Math.abs(wide.height / wide.width - 9 / 16) < 0.01);
+  assert.equal(wide.y, classic.y + classic.height + shaped.gap);
+  const onlyGame = overviewBoardLayout(1552, 838, { aspect, count: 0, games: 1 });
+  assert.equal(onlyGame.cells.length, 0);
+  assert.equal(onlyGame.play, null);
+  assert.ok(onlyGame.search.width > 0);
+});

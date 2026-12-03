@@ -9,6 +9,7 @@ Pentad uses [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`. Work 
 3. When you want to ship, merge the release pull request. release-please then tags `vX.Y.Z` and publishes the GitHub release with the changelog section as its notes.
 4. The same workflow run continues:
    - **tarball** builds `pentad-X.Y.Z.tar.gz` (prebuilt runtime, no build tools needed) with `scripts/package-release.mjs` and attaches it and its `.sha256` to the release.
+   - **pacman** builds the `pentad` package from the tag in an Arch container, signs it and the repository database, and **pages** publishes the pacman repository `[pentad]` to GitHub Pages and attaches the package to the release. Users get the update with their next `pacman -Syu`. Without the `PACMAN_GPG_PRIVATE_KEY` secret these jobs only warn. See [pacman repository](#pacman-repository).
    - **aur** (paused, see below) runs `packaging/aur/publish.sh` for `pentad` and `pentad-git` in an Arch container: it builds each package and pushes the new `PKGBUILD` and `.SRCINFO` to the AUR. Without the `AUR_SSH_PRIVATE_KEY` secret this job only warns.
 
 ### Release notes
@@ -29,11 +30,19 @@ release-please reads the commit types since the last release:
 
 ### How often
 
-Merge the release pull request when it holds something worth an update for users, not after every merge. Fixes for a serious bug can go out on their own as a patch release; features usually wait until a few have collected. The `pentad-git` AUR package serves people who want every commit.
+Merge the release pull request when it holds something worth an update for users, not after every merge. Fixes for a serious bug can go out on their own as a patch release; features usually wait until a few have collected. People who want every commit build `pentad-git` from `packaging/arch/`.
+
+## pacman repository
+
+`[pentad]` lives at `https://maxxxbond.github.io/pentad/$arch` and holds the newest release of `pentad` for `x86_64`, signed with the key in `packaging/pacman/pentad.asc`. `packaging/pacman/build-repo.sh` builds it (see [packaging](../../packaging/README.md#pacman-repository)); each release replaces the whole site, and older packages stay attached to their GitHub releases. pacman checks both the package and the database signature, so a site that someone else changed is refused.
+
+The build uses the release package's `PKGBUILD` from the tag itself (`packaging/aur/pentad/PKGBUILD`), so publishing an older tag again builds it the way it shipped. The script refuses to sign with any key other than the one in `packaging/pacman/pentad.asc`.
+
+To replace the key (lost or leaked): make a new one as in the setup below, commit its public half as `packaging/pacman/pentad.asc`, change the fingerprint in the README, replace the secret, and publish the latest tag again. Everyone has to trust the new key once, as in the README.
 
 ## AUR packages
 
-**Paused.** AUR registration is closed, so Pentad has no AUR account yet. The `aur` job in `release.yml` is switched off with `if: false && …`, and the Packaging workflow runs only by hand. The packages and the publish script stay in `packaging/aur/`. To turn publishing on: create the account and key (steps 3 and 4 of the setup below), remove `false &&` from the `aur` job, put the `pull_request` trigger back in `packaging.yml`, and run the Release workflow by hand with the latest tag.
+**Paused.** AUR registration is closed, so Pentad has no AUR account yet. The `aur` job in `release.yml` is switched off with `if: false && …`, and the Packaging workflow runs only by hand. The packages and the publish script stay in `packaging/aur/`. To turn publishing on: create the account and key (steps 5 and 6 of the setup below), remove `false &&` from the `aur` job, put the `pull_request` trigger back in `packaging.yml`, and run the Release workflow by hand with the latest tag.
 
 - `pentad` follows releases and changes on the AUR only when a release is published.
 - `pentad-git` follows `main`. Its `pkgver()` computes the version at build time, so AUR helpers rebuild it from the newest commit without any push. The release workflow still pushes it at each release so that dependency changes reach the AUR.
@@ -42,7 +51,7 @@ To change dependencies or the build, edit `packaging/arch/PKGBUILD` and both fil
 
 ## Publishing an existing release again
 
-Run the Release workflow by hand (Actions → Release → Run workflow) with the tag, for example `v0.1.0`. It attaches the tarball again and republishes both AUR packages; an AUR package that is already current is left alone. Use it after adding the AUR key, or when a run failed halfway.
+Run the Release workflow by hand (Actions → Release → Run workflow) with the tag, for example `v0.1.0`. It attaches the tarball again, rebuilds and republishes the pacman repository, and (once turned back on) republishes both AUR packages; an AUR package that is already current is left alone. Use it after adding the signing key or the AUR key, or when a run failed halfway.
 
 ## One-time setup
 
@@ -50,8 +59,20 @@ The maintainer does these once:
 
 1. Repository settings → Actions → General → Workflow permissions: turn on **Allow GitHub Actions to create and approve pull requests**, so release-please can open its pull request.
 2. Repository settings → General → Pull Requests: allow **squash merging** and set its default message to the pull request title.
-3. Create an account on [aur.archlinux.org](https://aur.archlinux.org/register) and add an SSH public key under My Account. Use a key made only for this (`ssh-keygen -t ed25519 -f aur -C pentad-release`).
-4. Repository settings → Secrets and variables → Actions → New repository secret: `AUR_SSH_PRIVATE_KEY`, the private key's whole contents.
+3. The pacman signing key. On your own machine, in a throwaway keyring:
+
+   ```sh
+   export GNUPGHOME=$(mktemp -d)
+   gpg --batch --passphrase '' --quick-gen-key 'Pentad packages <190284497+maxxxbond@users.noreply.github.com>' ed25519 sign never
+   gpg --armor --export-secret-keys > ~/pentad-signing-key.asc
+   gpg --armor --export > ~/pentad.asc
+   gpg --fingerprint
+   ```
+
+   `~/pentad-signing-key.asc` is the private key: keep a copy somewhere safe and offline, and never commit it. Repository settings → Secrets and variables → Actions → New repository secret: `PACMAN_GPG_PRIVATE_KEY`, the whole contents of that file. `~/pentad.asc` is the public key: commit it as `packaging/pacman/pentad.asc`, and put the fingerprint (without spaces) into the README's `pacman-key --lsign-key` line.
+4. Repository settings → Pages → Build and deployment → Source: **GitHub Actions**.
+5. Create an account on [aur.archlinux.org](https://aur.archlinux.org/register) and add an SSH public key under My Account. Use a key made only for this (`ssh-keygen -t ed25519 -f aur -C pentad-release`).
+6. Repository settings → Secrets and variables → Actions → New repository secret: `AUR_SSH_PRIVATE_KEY`, the private key's whole contents.
 
 The AUR creates `pentad` and `pentad-git` on the first push. The first release publishes them.
 

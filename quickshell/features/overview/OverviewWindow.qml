@@ -20,19 +20,34 @@ Item {
     readonly property int pageStart: Number(navigation?.pageStart) > 0 ? Number(navigation.pageStart)
         : Layout.overviewPage(Number(anchorOutput?.activeWorkspaceId)).start
     readonly property var pageIds: Layout.overviewPage(pageStart).ids
-    readonly property var workspaceIds: Presentation.overviewWorkspaceIds(pageIds, workspaces, clients)
+    readonly property var activeIds: outputs.map(o => String(o.activeWorkspaceId ?? '')).filter(id => id.length > 0)
+    // The board: the workspaces in use as cards, the Play spaces in a column of their own.
+    readonly property var board: Presentation.boardSpaces(workspaces, clients, activeIds)
+    readonly property var workspaceIds: board.spaces.concat(board.games)
     readonly property var pinnedClients: clients.filter(c => c.pinned)
     readonly property string sceneWorkspaceId: String(navigation.selectedWindow?.workspaceId
         || navigation.selectedWorkspaceId || anchorOutput?.activeWorkspaceId || pageIds[0])
     readonly property var sceneWorkspace: workspaceFor(sceneWorkspaceId)
     readonly property var sceneClients: clientsFor(sceneWorkspaceId)
-    readonly property var sceneGame: Presentation.workspaceGame(sceneWorkspace, sceneClients)
-    // Each card takes the shape of what it shows: its monitor's work area, or the game window.
-    readonly property var cardAreas: workspaceIds.map(id => contentAreaFor(workspaceFor(id)))
-    readonly property var layout: Layout.overviewGridLayout(width, height, {
-        count: workspaceIds.length, pinned: pinnedClients.length > 0,
-        aspect: anchorAspect(), aspects: cardAreas.map(area => area.height / area.width)
+    // A workspace card shows its monitor's work area; a Play card takes the game window's shape.
+    readonly property var layout: Layout.overviewBoardLayout(width, height, {
+        count: board.spaces.length, games: board.games.length, pinned: pinnedClients.length > 0,
+        aspect: anchorAspect(), gameAspects: board.games.map(id => {
+            const area = contentAreaFor(workspaceFor(id));
+            return area.height / area.width;
+        })
     })
+    readonly property string status: navigation.error ? String(navigation.error)
+        : navigation.moveState?.kind === 'moving' ? tr('Moving…')
+        : navigation.pickerOpen ? tr('Choose a workspace to move to')
+        : movedHere ? tr('Moved to ') + workspaceLabel(navigation.moveState.destinationId) : ''
+    readonly property var hints: [
+        { keys: ['←', '→'], label: tr('Window') },
+        { keys: ['Ctrl', '←', '→'], label: tr('Workspace') },
+        { keys: ['↵'], label: tr('Open') },
+        { keys: ['Ctrl', 'M'], label: tr('Move') },
+        { keys: ['Esc'], label: tr('Close') }
+    ]
     readonly property var captureIds: captureCandidates()
     readonly property bool movedHere: navigation.moveState?.kind === 'moved'
         && navigation.selectedWindow?.instanceId === navigation.moveState.ref?.instanceId
@@ -67,10 +82,11 @@ Item {
         const area = workareaFor(null);
         return area.width > 0 && area.height > 0 ? area.height / area.width : 9 / 16;
     }
-    // A game workspace is shown at the game window's own shape, so a 4:3 or windowed game fills its card.
+    // A Play space is shown at the game window's own shape, so a 4:3 or windowed game fills its card.
     function contentAreaFor(workspace) {
         const area = workareaFor(workspace);
-        const game = Presentation.workspaceGame(workspace, clientsFor(workspace?.id));
+        const game = Presentation.isPlaySpace(workspace, clientsFor(workspace?.id))
+            ? Presentation.workspaceGame(workspace, clientsFor(workspace?.id)) : null;
         const client = game && game.instanceId ? clients.find(c => c.instanceId === game.instanceId) : null;
         if (client && client.width > 0 && client.height > 0 && [client.x, client.y].every(Number.isFinite))
             return { x: client.x, y: client.y, width: client.width, height: client.height };
@@ -111,6 +127,25 @@ Item {
             navigation.activateSelected();
         } else navigation.activateWorkspace(sceneWorkspaceId);
     }
+    // The new-workspace button: opens the lowest free workspace, or sends the picked window there.
+    function openNewWorkspace() {
+        if (navigation.dragToken) return;
+        if (navigation.pickerOpen && navigation.selectedWindow) navigation.moveSelected(board.newId);
+        else navigation.activateWorkspace(board.newId);
+    }
+    // Typing searches: a printable key extends the query, Backspace shortens it.
+    function typeQuery(event) {
+        if (event.key === Qt.Key_Backspace) {
+            if (!navigation.query) return false;
+            navigation.setQuery(navigation.query.slice(0, -1));
+            return true;
+        }
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return false;
+        const typed = String(event.text || '');
+        if (typed.length !== 1 || typed < ' ' || typed === '\x7f' || (typed === ' ' && !navigation.query)) return false;
+        navigation.setQuery(navigation.query + typed);
+        return true;
+    }
     function matchesQuery(client) {
         const query = String(navigation.query || '').toLocaleLowerCase();
         return !!query && (String(client.title || '') + ' ' + String(client.appId || client.appClass || ''))
@@ -142,9 +177,7 @@ Item {
         }
     }
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
-            navigation.changePage(event.key === Qt.Key_PageUp ? -1 : 1); event.accepted = true;
-        } else if (event.key === Qt.Key_Escape) {
+        if (event.key === Qt.Key_Escape) {
             navigation.dismissTop(); event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
             browseRelative(event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
@@ -152,88 +185,107 @@ Item {
             selectRelative(event.key === Qt.Key_Up || event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             activateSelection(); event.accepted = true;
-        } else if (event.key === Qt.Key_M && navigation.selectedWindow) {
-            navigation.openMovePicker(); event.accepted = true;
-
-        }
+        } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ControlModifier)) {
+            if (navigation.selectedWindow) navigation.openMovePicker();
+            event.accepted = true;
+        } else if (typeQuery(event)) event.accepted = true;
     }
 
     OverviewCaptures {
         id: captures
         services: root.services; clients: root.clients; captureIds: root.captureIds
     }
-    Item {
-        id: sceneHeader
-        x: root.layout.x; y: root.layout.y - root.layout.pinnedHeight - height
-        width: root.layout.width; height: root.layout.headerHeight
+    ContinuousSurface {
+        id: search
+        objectName: 'overview-search'
+        x: root.layout.search.x; y: root.layout.search.y
+        width: root.layout.search.width; height: root.layout.search.height
+        capsule: true
+        fill: Theme.tokens.surfaceRaised
         PentadIcon {
-            visible: !!root.sceneGame
-            x: 0; anchors.verticalCenter: parent.verticalCenter; pixelSize: 20
+            id: searchIcon
+            x: Metrics.space4; anchors.verticalCenter: parent.verticalCenter
+            pixelSize: Metrics.statusIcon
+            source: Qt.resolvedUrl('../../assets/icons/material/media/search-symbolic.svg')
+            color: Theme.tokens.textMuted
+        }
+        PentadText {
+            x: searchIcon.x + searchIcon.width + Metrics.space2
+            width: Math.max(0, parent.width - x - Metrics.space4)
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.navigation.query ? String(root.navigation.query) : root.tr('Type to find a window')
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+            color: root.navigation.query ? Theme.tokens.text : Theme.tokens.textMuted
+        }
+    }
+    ToolButton {
+        id: addButton
+        objectName: 'overview-new-workspace'
+        x: root.layout.add.x; y: root.layout.add.y
+        width: root.layout.add.width; height: root.layout.add.height
+        focusPolicy: Qt.NoFocus
+        property bool dropHover: false
+        Accessible.name: root.tr('New workspace')
+        onClicked: root.openNewWorkspace()
+        contentItem: Item {
+            PentadIcon {
+                anchors.centerIn: parent
+                pixelSize: Metrics.statusIcon
+                source: Qt.resolvedUrl('../../assets/icons/material/controls/add-symbolic.svg')
+                color: Theme.tokens.text
+            }
+        }
+        background: Rectangle {
+            radius: height / 2
+            color: addButton.dropHover ? Theme.tokens.layerTrack : addButton.down ? Theme.tokens.layerPressed
+                : addButton.hovered ? Theme.tokens.layerSelected : Theme.tokens.layerHover
+            Behavior on color { ColorAnimation { duration: Motion.short } }
+        }
+        // A window dropped on the button moves to a new workspace.
+        DropArea {
+            anchors.fill: parent
+            keys: ['pentad-window']
+            onEntered: drag => {
+                drag.accepted = !!drag.source && root.navigation.canDrop(drag.source.windowToken, root.board.newId);
+                addButton.dropHover = drag.accepted;
+                if (drag.accepted) drag.accept(Qt.MoveAction);
+            }
+            onExited: addButton.dropHover = false
+            onDropped: drag => {
+                addButton.dropHover = false;
+                if (drag.source && root.navigation.drop(drag.source.windowToken, root.board.newId, null))
+                    drag.accept(Qt.MoveAction);
+                else drag.accepted = false;
+            }
+        }
+    }
+    Item {
+        id: playHeading
+        objectName: 'overview-play-heading'
+        visible: !!root.layout.play
+        x: root.layout.play?.x ?? 0; y: root.layout.play?.y ?? 0
+        width: root.layout.play?.width ?? 0; height: root.layout.play?.height ?? 0
+        PentadIcon {
+            id: playIcon
+            x: Metrics.space1; anchors.verticalCenter: parent.verticalCenter
+            pixelSize: Metrics.statusIcon
             source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
             color: Theme.tokens.text
         }
         PentadText {
-            x: root.sceneGame ? 30 : 0
+            x: playIcon.x + playIcon.width + Metrics.space2
+            width: Math.max(0, parent.width - x)
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, pager.x - x - 12)
-            text: root.sceneGame ? root.sceneGame.title : root.sceneWorkspace.name && String(root.sceneWorkspace.name) !== root.sceneWorkspaceId
-                ? String(root.sceneWorkspace.name) : root.tr('Workspace ') + root.sceneWorkspaceId
-            textFormat: Text.PlainText; font.pixelSize: Metrics.textTitle; font.weight: Font.Medium
-            wrapMode: Text.NoWrap; elide: Text.ElideRight
-        }
-        Row {
-            id: pager
-            x: parent.width - width
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Metrics.space2
-            Repeater {
-                model: [-1, 0, 1]
-                delegate: Item {
-                    id: pageSlot
-                    required property var modelData
-                    width: modelData === 0 ? pageLabel.implicitWidth : Metrics.controlMedium
-                    height: Metrics.controlMedium
-                    PentadText {
-                        id: pageLabel
-                        visible: pageSlot.modelData === 0
-                        anchors.centerIn: parent
-                        text: root.pageStart + '–' + (root.pageStart + 9)
-                        textFormat: Text.PlainText; font.pixelSize: Metrics.textCaption
-                        color: Theme.tokens.textMuted
-                    }
-                    ToolButton {
-                        id: pageButton
-                        visible: pageSlot.modelData !== 0
-                        anchors.fill: parent; focusPolicy: Qt.NoFocus
-                        enabled: pageSlot.modelData > 0 || root.pageStart > 1
-                        Accessible.name: pageSlot.modelData < 0 ? root.tr('Previous workspaces')
-                            : root.tr('Next workspaces')
-                        onClicked: root.navigation.changePage(pageSlot.modelData)
-                        contentItem: Item {
-                            PentadChevron {
-                                anchors.centerIn: parent
-                                direction: pageSlot.modelData < 0 ? 'left' : 'right'
-                                opticallyCentred: true
-                                engaged: pageButton.hovered || pageButton.down
-                                color: Theme.tokens.text
-                            }
-                        }
-                        background: Rectangle {
-                            radius: height / 2
-                            color: Qt.alpha(Theme.tokens.text, Metrics.stateHover + (pageButton.down ? Metrics.statePressed : pageButton.hovered ? Metrics.stateHover : 0))
-                            opacity: pageButton.enabled ? 1 : 0.4
-                            Behavior on color { ColorAnimation { duration: Motion.short } }
-                        }
-                    }
-                }
-            }
+            role: 'title'; font.weight: Font.DemiBold
+            text: root.tr('Play')
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
         }
     }
     ListView {
         id: pinned
         visible: root.pinnedClients.length > 0
-        x: root.layout.x; y: sceneHeader.y + sceneHeader.height
-        width: root.layout.width; height: root.layout.pinnedHeight
+        x: root.layout.pinned.x; y: root.layout.pinned.y
+        width: root.layout.pinned.width; height: root.layout.pinned.height
         orientation: ListView.Horizontal; spacing: Metrics.space2; clip: true
         model: root.pinnedClients
         delegate: ToolButton {
@@ -258,36 +310,84 @@ Item {
         x: root.layout.x; y: root.layout.y
         width: root.layout.width; height: root.layout.height
         Repeater {
-            model: ScriptModel { values: root.workspaceIds }
+            model: ScriptModel { values: root.board.spaces }
             delegate: WorkspaceCard {
                 required property var modelData
                 required property int index
                 cell: true
+                cellPadding: root.layout.padding; headerHeight: root.layout.headerHeight
                 query: root.navigation.query
-                readonly property var slot: root.layout.cells[index] || ({ x: 0, y: 0, width: 0, height: 0 })
-                x: slot.x; y: slot.y
+                readonly property var slot: root.layout.cells[index] || ({ x: root.layout.x, y: root.layout.y, width: 0, height: 0 })
+                x: slot.x - root.layout.x; y: slot.y - root.layout.y
                 width: slot.width; height: slot.height
                 highlighted: workspaceId === root.sceneWorkspaceId
                 workspace: root.workspaceFor(modelData); clients: root.clientsFor(modelData)
-                workarea: root.cardAreas[index] || root.contentAreaFor(workspace)
+                workarea: root.contentAreaFor(workspace)
                 otherOutput: String(workspace.monitor || '') !== String(root.anchorOutput?.name || '')
+                services: root.services; navigation: root.navigation
+                dragLayer: dragOverlay; captureIds: root.captureIds; capturePool: captures
+            }
+        }
+        Repeater {
+            model: ScriptModel { values: root.board.games }
+            delegate: WorkspaceCard {
+                required property var modelData
+                required property int index
+                cell: true; play: true
+                cellPadding: 0; headerHeight: 0
+                query: root.navigation.query
+                readonly property var slot: root.layout.gameCells[index] || ({ x: root.layout.x, y: root.layout.y, width: 0, height: 0 })
+                x: slot.x - root.layout.x; y: slot.y - root.layout.y
+                width: slot.width; height: slot.height
+                highlighted: workspaceId === root.sceneWorkspaceId
+                workspace: root.workspaceFor(modelData); clients: root.clientsFor(modelData)
+                workarea: root.contentAreaFor(workspace)
                 services: root.services; navigation: root.navigation
                 dragLayer: dragOverlay; captureIds: root.captureIds; capturePool: captures
             }
         }
     }
     PentadText {
-        x: root.layout.x; y: root.layout.y + root.layout.height
-        width: root.layout.width; height: root.layout.footerHeight
+        visible: root.status.length > 0
+        x: root.layout.footer.x; y: root.layout.footer.y
+        width: root.layout.footer.width; height: root.layout.footer.height
         verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
-        text: root.navigation.error ? String(root.navigation.error)
-            : root.navigation.moveState?.kind === 'moving' ? root.tr('Moving…')
-            : root.navigation.pickerOpen ? root.tr('Choose a workspace to move to')
-            : root.movedHere ? root.tr('Moved to ') + root.workspaceLabel(root.navigation.moveState.destinationId)
-            : root.navigation.selectedWindow ? String(root.navigation.selectedWindow.title || root.navigation.selectedWindow.appClass || '')
-            : String(root.sceneWorkspace.monitor || '')
+        text: root.status
         textFormat: Text.PlainText; elide: Text.ElideRight; wrapMode: Text.NoWrap
-        font.pixelSize: Metrics.textBody; color: root.navigation.error ? Theme.tokens.error : Theme.tokens.textMuted
+        color: root.navigation.error ? Theme.tokens.error : Theme.tokens.textMuted
+    }
+    // The keys of the board, shown while there is nothing else to say and room to say it.
+    Row {
+        id: hintRow
+        objectName: 'overview-hints'
+        visible: root.status.length === 0 && width <= root.layout.footer.width
+        x: root.layout.footer.x + (root.layout.footer.width - width) / 2
+        y: root.layout.footer.y + (root.layout.footer.height - height) / 2
+        spacing: Metrics.space5
+        Repeater {
+            model: root.hints
+            delegate: Row {
+                id: hint
+                required property var modelData
+                spacing: Metrics.space1
+                Repeater {
+                    model: hint.modelData.keys
+                    delegate: PentadKeycap {
+                        required property string modelData
+                        text: modelData
+                        base: Theme.tokens.surface
+                        width: Math.max(size, legend.implicitWidth + Metrics.space3); height: size
+                    }
+                }
+                PentadText {
+                    leftPadding: Metrics.space1
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: hint.modelData.label
+                    textFormat: Text.PlainText; wrapMode: Text.NoWrap
+                    color: Theme.tokens.textMuted
+                }
+            }
+        }
     }
     Item { id: dragOverlay; anchors.fill: parent; z: 100 }
 }

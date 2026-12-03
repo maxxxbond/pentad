@@ -37,7 +37,7 @@ jobs:
         run: |
           timeout 120 python3 -m unittest discover -s tests/files -q
           cd tests/tooling
-          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_spotlight_sources test_packaging_aur -q
+          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_spotlight_sources test_packaging_aur test_packaging_pacman -q
 
   native:
     runs-on: ubuntu-latest

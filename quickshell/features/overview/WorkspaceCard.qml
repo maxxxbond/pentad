@@ -22,7 +22,10 @@ Rectangle {
     property bool scene: false
     property bool miniature: false
     property bool cell: false
-    readonly property int cellPadding: Metrics.space2
+    // A Play card: the game window fills the card under its name, with no header.
+    property bool play: false
+    property int cellPadding: 6
+    property int headerHeight: 0
     property bool highlighted: selected
     signal workspaceSelected(string id)
     property string query: ""
@@ -34,12 +37,28 @@ Rectangle {
         String(navigation?.snapshot?.desktop?.outputs?.find(o => o.id === navigation.outputId)?.activeWorkspaceId ?? '') === workspaceId
     readonly property var screenFit: cell
         ? Layout.fitPreview(workarea.width, workarea.height,
-            Math.max(1, width - 2 * cellPadding), Math.max(1, height - 2 * cellPadding))
+            Math.max(1, width - 2 * cellPadding), Math.max(1, height - headerHeight - 2 * cellPadding))
         : ({ width: 0, height: 0 })
-    radius: cell ? Metrics.radiusCard : 16
+    radius: cell ? Metrics.radiusRow : 16
     readonly property bool windowSelectedHere: !!navigation?.selectedWindow
         && String(navigation.selectedWindow.workspaceId) === workspaceId
+    // The apps on the workspace, one entry per app, named as their launchers name them.
+    readonly property var apps: {
+        const seen = [], result = [];
+        for (const client of clients) {
+            const key = String(client.appId || client.appClass || '');
+            if (!key || seen.includes(key)) continue;
+            seen.push(key);
+            const entry = DesktopEntries.heuristicLookup(key);
+            const icon = [entry?.icon, client.appId, client.appClass].find(name => name && Quickshell.hasThemeIcon(String(name)));
+            result.push({ key, name: String(entry?.name || key), icon: icon ? Quickshell.iconPath(String(icon), true) : '' });
+        }
+        return result;
+    }
     color: scene ? 'transparent'
+        : cell ? (dropHover ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover)
+            : highlighted ? Theme.tokens.surfaceOverlay
+            : workspaceHover.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover) : Theme.tokens.surfaceRaised)
         : dropHover ? Theme.tokens.layerTrack : highlighted ? Theme.tokens.layerSelected : workspaceHover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
     implicitHeight: 44 + Math.max(0, width - 16) * workarea.height / Math.max(1, workarea.width)
         + (otherOutput ? 22 : 0)
@@ -79,21 +98,112 @@ Rectangle {
         elide: Text.ElideRight
         width: Math.max(0, parent.width - x - 24)
     }
-    PentadIcon {
-        visible: root.cell && !!root.game
+    // The card's header: its number, a mark on the workspace that is on screen, its apps by name,
+    // and their icons at the right.
+    Item {
+        id: header
+        objectName: 'overview-workspace-header-' + root.workspaceId
+        visible: root.cell && !root.play
         z: 3
-        x: 10; y: 10; pixelSize: 16
-        source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
-        color: Theme.tokens.text
+        x: root.cellPadding + Metrics.space2; y: root.cellPadding
+        width: Math.max(0, root.width - 2 * x); height: Math.max(0, root.headerHeight - Metrics.space1)
+        PentadText {
+            id: number
+            anchors.verticalCenter: parent.verticalCenter
+            role: 'title'; font.weight: Font.DemiBold
+            text: /^[0-9]+$/.test(root.workspaceId) ? root.workspaceId
+                : String(root.workspace.name || root.workspaceId)
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+            width: Math.min(implicitWidth, parent.width / 3)
+        }
+        ContinuousSurface {
+            id: here
+            visible: root.selected
+            x: number.x + number.width + Metrics.space2
+            anchors.verticalCenter: parent.verticalCenter
+            width: visible ? hereLabel.implicitWidth + 2 * Metrics.space2 : 0
+            height: hereLabel.implicitHeight + Metrics.space1
+            capsule: true
+            fill: Theme.tokens.accent
+            PentadText {
+                id: hereLabel
+                anchors.centerIn: parent
+                role: 'caption'; font.weight: Font.Medium
+                text: root.services.text('Here')
+                textFormat: Text.PlainText; wrapMode: Text.NoWrap
+                color: Theme.tokens.onAccent
+            }
+        }
+        PentadText {
+            x: (here.visible ? here.x + here.width : number.x + number.width) + Metrics.space2
+            width: Math.max(0, appIcons.x - x - Metrics.space2)
+            anchors.verticalCenter: parent.verticalCenter
+            text: (root.otherOutput && root.workspace.monitor ? [String(root.workspace.monitor)] : [])
+                .concat(root.apps.map(app => app.name)).join(' · ')
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+            color: Theme.tokens.textMuted
+        }
+        Row {
+            id: appIcons
+            x: parent.width - width
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Metrics.space1
+            Repeater {
+                model: root.apps.filter(app => app.icon).slice(0, 4)
+                delegate: PentadIcon {
+                    required property var modelData
+                    pixelSize: Metrics.statusIcon
+                    source: modelData.icon
+                    symbolic: false
+                    accessibleName: modelData.name
+                }
+            }
+        }
     }
-    Text {
-        visible: root.cell && root.otherOutput
-        z: 3
-        x: 10; y: parent.height - 20
-        text: String(root.workspace.monitor || '')
-        color: Theme.tokens.textMuted
-        font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
-        elide: Text.ElideRight; width: parent.width - 20
+    // A Play card names its game over the picture and says what a press does.
+    ContinuousSurface {
+        id: gameTag
+        objectName: 'overview-game-tag-' + root.workspaceId
+        visible: root.play
+        z: 5
+        x: Metrics.space3; y: Metrics.space3
+        width: Math.min(root.width - 2 * x, gameIcon.width + gameTitle.implicitWidth + Metrics.space2 + 2 * Metrics.space3)
+        height: Metrics.controlSmall
+        capsule: true
+        fill: Theme.tokens.glass
+        PentadIcon {
+            id: gameIcon
+            x: Metrics.space3; anchors.verticalCenter: parent.verticalCenter
+            pixelSize: Metrics.panelIcon
+            source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
+            color: Theme.tokens.onGlass
+        }
+        PentadText {
+            id: gameTitle
+            x: gameIcon.x + gameIcon.width + Metrics.space2
+            width: Math.max(0, parent.width - x - Metrics.space3)
+            anchors.verticalCenter: parent.verticalCenter
+            font.weight: Font.Medium
+            text: root.game?.title || ''
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+            color: Theme.tokens.onGlass
+        }
+    }
+    ContinuousSurface {
+        visible: root.play && root.width >= 200
+        z: 5
+        x: root.width - width - Metrics.space3; y: root.height - height - Metrics.space3
+        width: resumeLabel.implicitWidth + 2 * Metrics.space4; height: Metrics.controlSmall
+        capsule: true
+        fill: Theme.tokens.text
+        PentadText {
+            id: resumeLabel
+            anchors.centerIn: parent
+            font.weight: Font.Medium
+            text: root.services.text('Resume')
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap
+            color: Theme.tokens.surface
+        }
     }
     Text {
         visible: !root.scene && !root.cell && !root.miniature && root.otherOutput
@@ -151,22 +261,13 @@ Rectangle {
         id: canvas
         objectName: 'overview-workspace-screen-' + root.workspaceId
         x: root.cell ? (root.width - width) / 2 : root.scene ? 0 : 8
-        y: root.cell ? (root.height - height) / 2 : root.scene ? 0 : root.miniature ? 26 : 36
+        y: root.cell ? root.headerHeight + root.cellPadding
+            + (root.height - root.headerHeight - 2 * root.cellPadding - height) / 2 : root.scene ? 0 : root.miniature ? 26 : 36
         width: root.cell ? root.screenFit.width : Math.max(0, root.width - (root.scene ? 0 : 16))
         height: root.cell ? root.screenFit.height : Math.max(0, root.height - y - (root.scene ? 0 : 8)
             - (!root.scene && !root.miniature && root.otherOutput ? 22 : 0))
-        extent: root.scene ? 20 : root.cell ? Metrics.radiusMedium : 10
+        extent: root.scene ? 20 : root.play ? Metrics.radiusRow : root.cell ? Metrics.radiusRow - root.cellPadding : 10
         fill: Qt.alpha(Theme.tokens.surface, root.scene ? 0.12 : root.cell ? 0.62 : 0.48)
-        Text {
-            visible: root.cell
-            anchors.centerIn: parent
-            text: /^[0-9]+$/.test(root.workspaceId) ? root.workspaceId
-                : String(root.workspace.name || root.workspaceId).slice(0, 3)
-            color: root.occupied ? Theme.tokens.layerWell : Theme.tokens.layerHandle
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Math.max(18, Math.min(96, parent.height * 0.5))
-            font.weight: Font.Medium
-        }
         Rectangle {
             visible: !root.occupied && !root.cell
             anchors.centerIn: parent

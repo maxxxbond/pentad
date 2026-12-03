@@ -131,6 +131,87 @@ export function overviewGridLayout(width, height, options = {}) {
     };
 }
 
+// The board: every occupied workspace is one equal card (a header over a miniature of its monitor),
+// in as few columns as keep the cards largest; games stand apart in a column of their own at the
+// right, each at its window's shape. The search row spans the cards, with the new-workspace button
+// at its end. `aspect` is height / width of the anchor monitor's work area, `gameAspects[i]` that
+// of game i.
+export function overviewBoardLayout(width, height, options = {}) {
+    const w = Number.isFinite(width) ? Math.max(0, width) : 0;
+    const h = Number.isFinite(height) ? Math.max(0, height) : 0;
+    const count = Math.max(0, Math.floor(options.count) || 0);
+    const games = Math.max(0, Math.floor(options.games) || 0);
+    const valid = value => Number.isFinite(value) && value > 0;
+    const aspect = valid(options.aspect) ? options.aspect : 9 / 16;
+    const inset = Math.min(36, Math.max(12, Math.min(w, h) * 0.025), w / 8, h / 8);
+    const gap = 16;
+    const padding = 8;
+    const headerHeight = 40;
+    const barHeight = Math.min(44, h * 0.1);
+    const pinnedHeight = options.pinned ? Math.min(36, h * 0.08) : 0;
+    const footerHeight = Math.min(32, h * 0.07);
+    const innerWidth = Math.max(0, w - 2 * inset);
+    const availableHeight = Math.max(0, h - 2 * inset - barHeight - pinnedHeight - gap - footerHeight);
+    const playWidth = games ? Math.round(Math.min(456, Math.max(Math.min(240, innerWidth / 2), innerWidth * 0.28))) : 0;
+    const columnGap = games && count ? Math.min(32, innerWidth / 20) : 0;
+    const areaWidth = Math.max(0, innerWidth - playWidth - columnGap);
+
+    let best = { columns: 1, rows: Math.max(1, count), cardWidth: 0 };
+    for (let columns = 1; columns <= Math.min(Math.max(1, count), 4); columns++) {
+        const rows = Math.ceil(Math.max(1, count) / columns);
+        const fromWidth = (areaWidth - gap * (columns - 1)) / columns;
+        const cardHeight = (availableHeight - gap * (rows - 1)) / rows;
+        const fromHeight = (cardHeight - headerHeight - 2 * padding) / aspect + 2 * padding;
+        const cardWidth = Math.max(0, Math.min(fromWidth, fromHeight));
+        if (cardWidth > best.cardWidth + 0.5) best = { columns, rows, cardWidth };
+    }
+    const cardWidth = count ? Math.floor(best.cardWidth) : 0;
+    const cardHeight = count ? Math.floor(Math.max(0, cardWidth - 2 * padding) * aspect) + headerHeight + 2 * padding : 0;
+    const columns = count ? Math.min(best.columns, count) : 0;
+    const rows = count ? best.rows : 0;
+    const gridWidth = columns ? columns * cardWidth + gap * (columns - 1) : 0;
+    const gridHeight = rows ? rows * cardHeight + gap * (rows - 1) : 0;
+
+    // Game cards share the column's width; when they would not fit its height they all shrink.
+    const gameAspects = Array.from({ length: games }, (_, index) =>
+        Array.isArray(options.gameAspects) && valid(options.gameAspects[index]) ? options.gameAspects[index] : 9 / 16);
+    const stacked = gameAspects.reduce((sum, value) => sum + playWidth * value, 0);
+    const roomForGames = Math.max(0, availableHeight - gap * Math.max(0, games - 1));
+    const gameScale = stacked > roomForGames && stacked > 0 ? roomForGames / stacked : 1;
+    const gameWidth = Math.floor(playWidth * gameScale);
+    const playHeight = games ? Math.floor(stacked * gameScale) + gap * (games - 1) : 0;
+
+    const blockWidth = gridWidth + (gridWidth && gameWidth ? columnGap : 0) + gameWidth;
+    const blockHeight = barHeight + pinnedHeight + gap + Math.max(gridHeight, playHeight);
+    const x = inset + Math.max(0, Math.floor((innerWidth - blockWidth) / 2));
+    const y = inset + Math.max(0, Math.floor((h - 2 * inset - footerHeight - blockHeight) / 2));
+    const contentY = y + barHeight + pinnedHeight + gap;
+    const barWidth = gridWidth || gameWidth;
+    const cells = Array.from({ length: count }, (_, index) => ({
+        x: x + (index % columns) * (cardWidth + gap),
+        y: contentY + Math.floor(index / columns) * (cardHeight + gap),
+        width: cardWidth, height: cardHeight,
+    }));
+    const playX = x + (gridWidth ? gridWidth + columnGap : 0);
+    let gameY = contentY;
+    const gameCells = gameAspects.map(value => {
+        const cell = { x: playX, y: gameY, width: gameWidth, height: Math.floor(gameWidth * value) };
+        gameY += cell.height + gap;
+        return cell;
+    });
+    return {
+        inset, gap, padding, headerHeight, barHeight, pinnedHeight, footerHeight, columns, rows, cells, gameCells,
+        search: { x, y, width: Math.max(0, barWidth - barHeight - padding), height: barHeight },
+        add: { x: x + Math.max(0, barWidth - barHeight), y, width: barHeight, height: barHeight },
+        pinned: { x, y: y + barHeight, width: barWidth, height: pinnedHeight },
+        // The Play heading stands in the search row, over its column; with no workspace cards the
+        // search row has that place and the heading is not drawn.
+        play: games && gridWidth ? { x: playX, y, width: gameWidth, height: barHeight } : null,
+        footer: { x, y: h - inset - footerHeight, width: blockWidth, height: footerHeight },
+        x, y: contentY, width: blockWidth, height: Math.max(gridHeight, playHeight),
+    };
+}
+
 // Inverse of projectWindow: a point in a card's canvas back to global layout coordinates.
 export function unprojectPoint(point, workarea, tile) {
     const numbers = [point?.x, point?.y, workarea?.x, workarea?.y, workarea?.width, workarea?.height,
