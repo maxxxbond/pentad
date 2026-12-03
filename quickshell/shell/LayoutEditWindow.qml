@@ -45,6 +45,12 @@ PanelWindow {
             const bar = window.screen ? window.services.settings.layoutBars[window.screen.name] : null;
             return bar ? bar.layoutProbe() : null;
         }
+        barGaps: function (slots) {
+            window.services.settings.layoutGaps = slots && window.screen ? {
+                output: window.screen.name,
+                slots: slots
+            } : null;
+        }
         onDone: window.services.settings.closeLayoutEdit()
     }
 }

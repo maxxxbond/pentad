@@ -6,9 +6,9 @@ import qs.theme
 import "../../logic/layout-edit.mjs" as Edit
 import "../../logic/pentads.mjs" as Pentads
 
-// Edit layout, live: the bar under the editor is the drop target. Carry a widget from the tray
-// straight onto the bar and a mark shows where it lands; the bar's own widgets can be pressed and
-// carried too. The two menus stand at the sides as lists, the tray lies at the bottom as one row.
+// Edit layout, live: the bar under the editor is the drop target. Carry a widget from the tray and
+// every section that takes it opens its free places; over a place the bar parts and shows the
+// widget there. The bar's own widgets can be pressed and carried too. The two menus stand at the sides as lists, the tray lies at the bottom as one row.
 // Every change is saved to the layout document at once, and Undo walks back through them.
 FocusScope {
     id: root
@@ -18,9 +18,12 @@ FocusScope {
     // Returns the live bar's sections in this view's coordinates (see BarFace.layoutProbe), or null
     // when there is no bar to read; the sections then split the strip evenly.
     property var barProbe: null
+    // Asks the live bar to open room for the carried widget: called with { slot: { instanceId: width } }
+    // ('' for the end of a slot), and with null once nothing is carried.
+    property var barGaps: null
     signal done
 
-    // { left, center, right }, each { x, width, entries: [{ instanceId, x, width }] }.
+    // { left, center, right }, each { x, width, entries: [{ instanceId, x, width }], gaps: [{ slot, before, x, width }] }.
     property var bar: root.evenBar()
     property string barKey: ""
     function evenBar() {
@@ -51,11 +54,12 @@ FocusScope {
         barKey = key;
         bar = found;
     }
-    // The bar settles a moment after each change, and its widgets change width with their data.
+    // The bar settles a moment after each change, and its widgets change width with their data;
+    // while a widget is carried the bar parts under it, so it is read every frame or two.
     Timer {
-        interval: Motion.stateDuration
+        interval: root.held ? 32 : Motion.stateDuration
         repeat: true
-        running: root.visible && !root.held
+        running: root.visible
         triggeredOnStart: true
         onTriggered: root.readBar()
     }
@@ -97,6 +101,48 @@ FocusScope {
             reason: ""
         })
 
+    // Where the carried widget may land in each section (see Edit.dropPlaces); null at rest.
+    readonly property var places: {
+        if (!held)
+            return null;
+        const result = {};
+        for (let i = 0; i < Pentads.zoneIds.length; i++)
+            result[Pentads.zoneIds[i]] = Edit.dropPlaces(layout.widgets, catalog, held.moduleId, Pentads.zoneIds[i]);
+        return result;
+    }
+    // A free place on the bar is a small disc; the pointed one grows to the widget's own capsule.
+    readonly property int placeSize: Metrics.space5
+    readonly property real ghostWidth: Metrics.space2 + Metrics.panelIcon + Metrics.space2 + Math.ceil(ghostMeter.implicitWidth) + Metrics.space3
+    PentadText {
+        id: ghostMeter
+        visible: false
+        text: root.held ? root.tr(root.held.name) : ""
+        font.weight: Font.Medium
+        wrapMode: Text.NoWrap
+    }
+    readonly property var gapRequest: {
+        if (!places)
+            return null;
+        const slots = {};
+        const zones = ["left", "center", "right"];
+        for (let i = 0; i < zones.length; i++) {
+            const found = places[zones[i]];
+            if (!found.ok)
+                continue;
+            for (let j = 0; j < found.places.length; j++) {
+                const place = found.places[j];
+                if (place.own)
+                    continue;
+                if (!slots[found.slot])
+                    slots[found.slot] = {};
+                slots[found.slot][place.before] = hoverZone === zones[i] && hoverIndex === place.index ? ghostWidth : placeSize;
+            }
+        }
+        return slots;
+    }
+    onGapRequestChanged: if (typeof barGaps === "function")
+        barGaps(gapRequest)
+
     readonly property int inset: Metrics.space4
     readonly property int menuWidth: 320
 
@@ -118,17 +164,17 @@ FocusScope {
     function zoneNote(zone) {
         if (!held)
             return zoneLabel(zone);
-        const verdict = Edit.dropVerdict(layout.widgets, catalog, held.moduleId, zone);
-        if (verdict.ok)
+        const found = places[zone];
+        if (found.ok)
             return zoneLabel(zone);
-        return verdict.reason === "full" ? tr("{section} is full", {
+        return found.reason === "full" ? tr("{section} is full", {
             section: zoneLabel(zone)
         }) : tr("Does not fit in {section}", {
             section: zoneLabel(zone)
         });
     }
     function accepts(zone) {
-        return !!held && Edit.dropVerdict(layout.widgets, catalog, held.moduleId, zone).ok;
+        return !!places && places[zone].ok;
     }
 
     function commit(document) {
@@ -422,7 +468,69 @@ FocusScope {
         }
     }
 
-    // A bar section, drawn over the live bar: the mark where a carried widget will land, a shade
+    // A free place: a plus on a soft disc.
+    component PlaceMark: Rectangle {
+        property bool pointed: false
+        width: root.placeSize
+        height: root.placeSize
+        radius: height / 2
+        color: pointed ? Theme.tokens.accent : Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, Metrics.stateSelected))
+        Behavior on opacity {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation {
+                duration: Motion.short
+            }
+        }
+        PentadIcon {
+            anchors.centerIn: parent
+            source: root.iconUrl("material/controls/add-symbolic.svg")
+            pixelSize: Metrics.panelIcon
+            color: parent.pointed ? Theme.tokens.onAccent : Theme.tokens.accent
+        }
+    }
+    // The carried widget where it would land: its icon and name on a faint accent capsule (a row in a menu).
+    component Ghost: Rectangle {
+        id: ghost
+        property bool menu: false
+        radius: menu ? Metrics.radiusCard - Metrics.space1 : height / 2
+        color: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, Metrics.stateSelected))
+        clip: true
+        Behavior on opacity {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation {
+                duration: Motion.short
+            }
+        }
+        Rectangle {
+            id: ghostWell
+            visible: ghost.menu
+            x: Metrics.space2
+            anchors.verticalCenter: parent.verticalCenter
+            width: 32
+            height: 32
+            radius: Metrics.radiusMedium
+            color: Theme.tokens.layerWell
+        }
+        PentadIcon {
+            x: ghost.menu ? ghostWell.x + (ghostWell.width - width) / 2 : Metrics.space2
+            anchors.verticalCenter: parent.verticalCenter
+            source: root.held ? root.iconUrl(root.held.icon) : ""
+            pixelSize: ghost.menu ? Metrics.statusIcon : Metrics.panelIcon
+            color: Theme.tokens.accent
+        }
+        PentadText {
+            x: ghost.menu ? ghostWell.x + ghostWell.width + Metrics.space3 : Metrics.space2 + Metrics.panelIcon + Metrics.space2
+            width: Math.max(0, parent.width - x - Metrics.space3)
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.held ? root.tr(root.held.name) : ""
+            color: Theme.tokens.accent
+            font.weight: Font.Medium
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+        }
+    }
+
+    // A bar section, drawn over the live bar: the free places while a widget is carried, a shade
     // while it will not take that widget, and a pressable cover on each of its own widgets. It reaches a
     // little below the bar, so the thin strip is an easy target.
     component LiveZone: Item {
@@ -430,51 +538,64 @@ FocusScope {
         required property string zone
         readonly property var frame: root.bar[zone]
         readonly property var entries: root.model[zone] || []
-        // The section's widgets the bar shows now, in order: { entry, x, width } in this item.
-        readonly property var covers: {
-            const result = [];
-            for (let i = 0; i < entries.length; i++) {
-                const rect = frame.entries.find(function (found) {
-                    return found.instanceId === entries[i].instanceId;
-                });
-                if (rect)
-                    result.push({
-                        entry: entries[i],
-                        index: i,
-                        x: rect.x - frame.x,
-                        width: rect.width
-                    });
-            }
-            return result;
+        readonly property var found: root.places ? root.places[zone] : null
+        readonly property bool accepting: !!found && found.ok
+        readonly property bool target: root.hoverZone === zone && accepting
+        readonly property bool refuses: !!root.held && !accepting
+        // No place of this section shows on the bar (its wing is folded away): one stands in at its inner end.
+        readonly property bool blind: {
+            if (!accepting)
+                return false;
+            for (let i = 0; i < found.places.length; i++)
+                if (placeRect(found.places[i]))
+                    return false;
+            return true;
         }
-        readonly property bool target: root.hoverZone === zone && root.verdict.ok
-        readonly property bool refuses: !!root.held && !root.accepts(zone)
         x: frame.x
         width: frame.width
         height: root.barHeight + Metrics.space6
-        function indexAt(point) {
-            for (let i = 0; i < covers.length; i++)
-                if (point.x < covers[i].x + covers[i].width / 2)
-                    return covers[i].index;
-            return entries.length;
+        function rectOf(instanceId) {
+            const rect = frame.entries.find(function (item) {
+                return item.instanceId === instanceId;
+            });
+            return rect ? {
+                x: rect.x - frame.x,
+                width: rect.width
+            } : null;
         }
-        // The landing mark stands between two widgets: by the one nearer to the pointer, since a
-        // section's widgets may stand in two groups on the bar.
-        function markX(index) {
-            let before = null;
-            let after = null;
-            for (let i = 0; i < covers.length; i++) {
-                if (covers[i].index < index)
-                    before = covers[i];
-                else if (!after)
-                    after = covers[i];
+        // Where a place stands on the bar: the room the bar opened for it, or the widget's own spot.
+        function placeRect(place) {
+            if (place.own)
+                return rectOf(found.own);
+            const gap = (frame.gaps || []).find(function (item) {
+                return item.slot === live.found.slot && item.before === place.before;
+            });
+            return gap ? {
+                x: gap.x - frame.x,
+                width: gap.width
+            } : null;
+        }
+        // The place nearest to the pointer. The pointed place keeps the pointer while it stays over
+        // it, so the widgets that part around it do not pass it on.
+        function indexAt(point) {
+            if (!accepting)
+                return entries.length;
+            let best = found.places[found.places.length - 1].index;
+            let distance = Infinity;
+            for (let i = 0; i < found.places.length; i++) {
+                const place = found.places[i];
+                const rect = placeRect(place);
+                if (!rect)
+                    continue;
+                if (target && place.index === root.hoverIndex && point.x >= rect.x - Metrics.space2 && point.x <= rect.x + rect.width + Metrics.space2)
+                    return place.index;
+                const away = Math.abs(point.x - rect.x - rect.width / 2);
+                if (away < distance) {
+                    distance = away;
+                    best = place.index;
+                }
             }
-            if (!before && !after)
-                return Math.round(width / 2);
-            const left = before ? before.x + before.width + 1 : -Infinity;
-            const right = after ? after.x - 3 : Infinity;
-            const pointer = root.heldPoint.x - live.x;
-            return Math.abs(pointer - left) <= Math.abs(right - pointer) ? left : right;
+            return best;
         }
         // A section that will not take the carried widget goes dark.
         Rectangle {
@@ -490,15 +611,18 @@ FocusScope {
             }
         }
         Repeater {
-            model: live.covers
+            model: live.entries
             delegate: Item {
                 id: cover
                 required property var modelData
-                readonly property var entry: modelData.entry
+                readonly property var entry: modelData
+                readonly property var rect: live.rectOf(entry.instanceId)
                 readonly property bool current: !!root.selected && root.selected.instanceId === entry.instanceId && root.selected.zone === live.zone
                 readonly property bool lifted: !!root.held && root.held.instanceId === entry.instanceId && root.held.zone === live.zone
-                x: modelData.x
-                width: modelData.width
+                // A carried widget keeps its cover even if the bar folds its wing away: the cover holds the drag.
+                visible: !!rect || lifted
+                x: rect ? rect.x : 0
+                width: rect ? rect.width : 0
                 height: root.barHeight
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
@@ -558,14 +682,38 @@ FocusScope {
                 }
             }
         }
-        Rectangle {
-            visible: live.target
-            x: live.markX(root.hoverIndex)
-            y: (root.barHeight - height) / 2
-            width: Metrics.focusRing
-            height: Metrics.controlSmall
-            radius: width / 2
-            color: Theme.tokens.accent
+        // The free places: a plus where the widget may land, and the widget itself, faint, in the
+        // pointed one.
+        Repeater {
+            model: live.accepting ? live.found.places : []
+            delegate: Item {
+                id: spot
+                required property var modelData
+                readonly property var rect: live.placeRect(modelData)
+                readonly property bool pointed: live.target && root.hoverIndex === modelData.index
+                visible: !!rect
+                x: rect ? rect.x : 0
+                width: rect ? rect.width : 0
+                height: root.barHeight
+                PlaceMark {
+                    anchors.centerIn: parent
+                    // The place the widget already holds is the faded widget itself.
+                    opacity: spot.pointed || spot.modelData.own ? 0 : 1
+                    scale: Math.min(1, spot.width / root.placeSize)
+                }
+                Ghost {
+                    anchors.centerIn: parent
+                    width: spot.modelData.own ? spot.width : Math.min(root.ghostWidth, Math.max(spot.width, root.placeSize))
+                    height: Metrics.controlMedium
+                    opacity: spot.pointed ? 1 : 0
+                }
+            }
+        }
+        PlaceMark {
+            visible: live.blind
+            pointed: live.target
+            x: live.zone === "left" ? parent.width - width - Metrics.space2 : live.zone === "right" ? Metrics.space2 : Math.round((parent.width - width) / 2)
+            y: Math.round((root.barHeight - height) / 2)
         }
         // The section's name under the bar while a widget is carried; the side sections name
         // themselves next to the centre, clear of the menus in the corners.
@@ -591,31 +739,49 @@ FocusScope {
         }
     }
 
-    // A menu: its name, then its widgets as rows, on one card.
+    // A menu: its name, then its widgets as rows, on one card. While a widget is carried the card
+    // holds one free row for it: at the end, or where the pointer is, with the rows parting.
     component MenuZone: Item {
         id: card
         required property string zone
         readonly property var entries: root.model[zone] || []
-        readonly property bool target: root.hoverZone === zone && root.verdict.ok
-        readonly property bool refuses: !!root.held && !root.accepts(zone)
+        readonly property var found: root.places ? root.places[zone] : null
+        readonly property bool accepting: !!found && found.ok
+        readonly property bool target: root.hoverZone === zone && accepting
+        readonly property bool refuses: !!root.held && !accepting
+        readonly property int rowHeight: 48
+        readonly property int step: rowHeight + column.spacing
+        // The row the carried widget would take: the pointed one, else the one it holds, else the end.
+        readonly property int at: {
+            if (!accepting)
+                return -1;
+            let rest = found.places.length - 1;
+            for (let i = 0; i < found.places.length; i++) {
+                if (target && found.places[i].index === root.hoverIndex)
+                    return found.places[i].at;
+                if (found.places[i].own)
+                    rest = found.places[i].at;
+            }
+            return rest;
+        }
         width: root.menuWidth
         implicitHeight: column.y + column.implicitHeight + Metrics.space3
         height: implicitHeight
         function indexAt(point) {
-            let count = 0;
-            for (let i = 0; i < repeater.count; i++) {
-                const item = repeater.itemAt(i);
-                if (item && column.y + item.y + item.height / 2 < point.y)
-                    count++;
-            }
-            return count;
+            if (!accepting)
+                return entries.length;
+            const row = Math.max(0, Math.min(found.places.length - 1, Math.floor((point.y - column.y) / step)));
+            return found.places[row].index;
         }
-        function markY(index) {
-            const item = index < repeater.count ? repeater.itemAt(index) : null;
-            if (item)
-                return column.y + item.y - column.spacing / 2 - 1;
-            const last = repeater.count ? repeater.itemAt(repeater.count - 1) : null;
-            return column.y + (last ? last.y + last.height + column.spacing / 2 - 1 : 0);
+        // The row a widget takes while another is carried over the card.
+        function rowOf(index) {
+            if (!accepting)
+                return index;
+            let rank = 0;
+            for (let i = 0; i < index; i++)
+                if (entries[i].instanceId !== found.own)
+                    rank++;
+            return rank + (rank >= at ? 1 : 0);
         }
         ContinuousSurface {
             anchors.fill: parent
@@ -652,15 +818,34 @@ FocusScope {
                 id: repeater
                 model: card.entries
                 delegate: Entry {
+                    id: row
                     zone: card.zone
                     menu: true
                     width: column.width
+                    // The carried widget's own row gives way to the free row.
+                    opacity: card.accepting && modelData.instanceId === card.found.own ? 0 : 1
+                    transform: Translate {
+                        y: (card.rowOf(row.index) - row.index) * card.step
+                        Behavior on y {
+                            enabled: !Theme.tokens.reducedMotion
+                            NumberAnimation {
+                                duration: Motion.short
+                                easing.type: Motion.easeStandard
+                            }
+                        }
+                    }
                 }
             }
+            // Room for the free row when the widget comes from elsewhere.
+            Item {
+                visible: card.accepting && card.found.own === ""
+                width: 1
+                height: card.rowHeight
+            }
             PentadText {
-                visible: card.entries.length === 0
+                visible: card.entries.length === 0 && !card.accepting
                 width: parent.width
-                height: 48
+                height: card.rowHeight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 text: root.tr("Drop a widget here")
@@ -668,14 +853,40 @@ FocusScope {
                 wrapMode: Text.NoWrap
             }
         }
-        Rectangle {
-            visible: card.target
+        // The free row: a plus, or the widget itself, faint, once it is pointed at.
+        Item {
+            visible: card.accepting
             x: column.x
-            y: card.markY(root.hoverIndex)
+            y: column.y + Math.max(0, card.at) * card.step
             width: column.width
-            height: Metrics.focusRing
-            radius: height / 2
-            color: Theme.tokens.accent
+            height: card.rowHeight
+            Behavior on y {
+                enabled: !Theme.tokens.reducedMotion && card.accepting
+                NumberAnimation {
+                    duration: Motion.short
+                    easing.type: Motion.easeStandard
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: Metrics.radiusCard - Metrics.space1
+                color: Theme.tokens.layerWell
+                opacity: card.target ? 0 : 1
+                Behavior on opacity {
+                    enabled: !Theme.tokens.reducedMotion
+                    NumberAnimation {
+                        duration: Motion.short
+                    }
+                }
+                PlaceMark {
+                    anchors.centerIn: parent
+                }
+            }
+            Ghost {
+                anchors.fill: parent
+                menu: true
+                opacity: card.target ? 1 : 0
+            }
         }
     }
 

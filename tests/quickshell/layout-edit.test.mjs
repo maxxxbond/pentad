@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dropVerdict, move, place, remove, resize, sectionEntries, sectionLimit, sections, settle, trayEntries } from '../../quickshell/logic/layout-edit.mjs';
+import { dropPlaces, dropVerdict, move, place, remove, resize, sectionEntries, sectionLimit, sections, settle, trayEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
 import { zoneIds } from '../../quickshell/logic/pentads.mjs';
 
@@ -125,4 +125,30 @@ test('a full section refuses one more', () => {
   for (let i = 0; i < sectionLimit; i++) widgets = widgets.concat([{ instanceId: `w-${i}`, moduleId: 'pentad.weather', slot: 'sidebar-right', enabled: true, settings: {} }]);
   assert.equal(sectionEntries(widgets, catalog, 'right-menu').length, sectionLimit);
   assert.deepEqual(dropVerdict(widgets, catalog, 'pentad.clock', 'right-menu'), { ok: false, reason: 'full' });
+});
+
+test('a carried widget gets one place between each pair of its slot and one at the end', () => {
+  const clock = dropPlaces(fresh(), catalog, 'pentad.clock', 'right');
+  assert.equal(clock.ok, true);
+  assert.equal(clock.slot, 'system');
+  assert.equal(clock.own, 'clock-main');
+  assert.deepEqual(clock.places.map(place => place.own), [true], 'alone in its slot: the place it holds');
+
+  const weather = dropPlaces(fresh(), catalog, 'pentad.weather', 'right');
+  assert.equal(weather.own, '');
+  assert.equal(weather.slot, clock.slot);
+  assert.deepEqual(weather.places.map(place => place.before), ['clock-main', '']);
+  for (const spot of weather.places) {
+    const next = place(fresh(), catalog, 'pentad.weather', 'right', spot.index);
+    const system = sectionEntries(next, catalog, 'right').filter(entry => entry.slot === weather.slot).map(entry => entry.moduleId);
+    assert.equal(system.indexOf('pentad.weather'), spot.at, 'dropping on a place lands there');
+  }
+
+  const menu = dropPlaces(fresh(), catalog, 'pentad.weather', 'left-menu');
+  assert.deepEqual(menu.places.map(spot => [spot.before, spot.own]), [['workspaces-main', false], ['chat-main', true], ['', false]]);
+});
+
+test('a section that refuses a widget has no places', () => {
+  const refused = dropPlaces(fresh(), catalog, 'pentad.activity', 'left-menu');
+  assert.deepEqual([refused.ok, refused.reason, refused.places.length], [false, 'unsupported', 0]);
 });

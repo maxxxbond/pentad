@@ -33,6 +33,9 @@ QtObject {
             delete next[outputId];
         layoutBars = next;
     }
+    // Room the layout editor asks one output's bar to open while a widget is carried:
+    // { output, slots: { slot: { instanceId: width } } } ('' stands for the end of the slot), or null.
+    property var layoutGaps: null
     property int welcomeStep: 0
     property var checkpoints: ({})
     property var checkpointRequests: ({})
@@ -160,6 +163,7 @@ QtObject {
         return true;
     }
     function closeLayoutEdit() {
+        layoutGaps = null;
         layoutEditOpen = false;
     }
 

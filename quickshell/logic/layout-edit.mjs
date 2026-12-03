@@ -71,6 +71,29 @@ export function dropVerdict(widgets, catalog, moduleId, zone) {
   return { ok: true, reason: '' };
 }
 
+// The places a carried widget may land in a section, in the order the section draws them. A widget
+// always lands in one slot of the section, so its places stand among that slot's widgets:
+// { ok, reason, slot, own, places: [{ at, index, before, own }] }. `index` is what place() and
+// move() take, `before` is the widget the place stands in front of ('' for the end), and `own`
+// marks the place the widget already holds in this section (and names that widget one level up).
+export function dropPlaces(widgets, catalog, moduleId, zone) {
+  const verdict = dropVerdict(widgets, catalog, moduleId, zone);
+  const none = { ok: false, reason: verdict.reason, slot: '', own: '', places: [] };
+  if (!verdict.ok) return none;
+  const manifest = manifestOf(catalog, moduleId);
+  const slot = (zoneSlots[zone] || []).find(candidate => listOf(manifest.allowedSlots).includes(candidate));
+  if (slot === undefined) return Object.assign(none, { reason: 'unsupported' });
+  const entries = sectionEntries(widgets, catalog, zone);
+  const self = entries.find(entry => entry.moduleId === moduleId);
+  const peers = entries.filter(entry => entry.slot === slot && entry !== self);
+  const first = peers.length ? entries.indexOf(peers[0]) : entries.length;
+  const ahead = entries.filter((entry, i) => entry.slot !== slot && i < first).length;
+  const held = self && self.slot === slot ? entries.filter(entry => entry.slot === slot).indexOf(self) : -1;
+  const places = [];
+  for (let at = 0; at <= peers.length; at++) places.push({ at, index: ahead + at, before: at < peers.length ? peers[at].instanceId : '', own: at === held });
+  return { ok: true, reason: '', slot, own: self ? self.instanceId : '', places };
+}
+
 const withSettings = (placement, patch) => Object.assign({}, placement, { settings: Object.assign({}, isObject(placement.settings) ? placement.settings : {}, patch) });
 
 // Writes Position 1..n to the section's widgets so that `instanceId` lands at `index` among the

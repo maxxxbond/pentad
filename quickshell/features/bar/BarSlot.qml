@@ -29,8 +29,8 @@ Row {
         }
         return result;
     }
-    // Where each widget of this slot stands in the window, for the layout editor: it draws its drop
-    // marks and selection over the live bar.
+    // Where each widget of this slot stands in the window, for the layout editor: it draws its
+    // selection and drop places over the live bar.
     function placementRects() {
         const result = [];
         for (let i = 0; i < views.count; i++) {
@@ -38,8 +38,29 @@ Row {
             if (!host)
                 continue;
             const origin = host.mapToItem(null, 0, 0);
-            result.push({ instanceId: host.modelData.instanceId, x: origin.x, width: host.width });
+            result.push({ instanceId: host.modelData.instanceId, x: origin.x + host.lead, width: host.width - host.lead });
         }
+        return result;
+    }
+    // While the layout editor carries a widget, it asks the slot to part and leave room where the
+    // widget may land: { instanceId: width } opens room in front of that widget, '' at the end.
+    readonly property var gaps: {
+        const asked = services.settings ? services.settings.layoutGaps : null;
+        return asked && asked.output === root.outputId && asked.slots && asked.slots[root.slot] ? asked.slots[root.slot] : null;
+    }
+    function gapBefore(instanceId) {
+        return gaps && gaps[instanceId] > 0 ? gaps[instanceId] : 0;
+    }
+    // The room that is open now: [{ slot, before, x, width }], x in the window.
+    function placementGaps() {
+        const result = [];
+        for (let i = 0; i < views.count; i++) {
+            const host = views.itemAt(i);
+            if (host && host.lead > root.spacing)
+                result.push({ slot: root.slot, before: host.modelData.instanceId, x: host.mapToItem(null, 0, 0).x, width: host.lead - root.spacing });
+        }
+        if (tail.width > 0)
+            result.push({ slot: root.slot, before: '', x: tail.mapToItem(null, 0, 0).x, width: tail.width });
         return result;
     }
     readonly property var placements: {
@@ -53,13 +74,17 @@ Row {
             id: placement
             required property var modelData
             readonly property real frameInset: modelData.frame.margin + modelData.frame.padding
-            width: host.implicitWidth + 8 + 2 * frameInset
+            // Room the layout editor asked for in front of this widget.
+            readonly property real asked: root.gapBefore(modelData.instanceId)
+            property real lead: asked > 0 ? asked + root.spacing : 0
+            Behavior on lead { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
+            width: lead + host.implicitWidth + 8 + 2 * frameInset
             height: root.height || host.implicitHeight
             WidgetSurface {
                 kind: placement.modelData.frame.background
-                x: placement.modelData.frame.margin
+                x: placement.lead + placement.modelData.frame.margin
                 y: placement.modelData.frame.margin
-                width: parent.width - 2 * placement.modelData.frame.margin
+                width: parent.width - placement.lead - 2 * placement.modelData.frame.margin
                 height: parent.height - 2 * placement.modelData.frame.margin
                 radius: Metrics.radiusMedium
             }
@@ -67,7 +92,7 @@ Row {
             readonly property var inputRegion: host.inputRegion
             PluginHost {
                 id: host
-                x: 4 + placement.frameInset
+                x: placement.lead + 4 + placement.frameInset
                 width: implicitWidth
                 height: implicitHeight
                 anchors.verticalCenter: parent.verticalCenter
@@ -81,5 +106,12 @@ Row {
                 onActionRequested: function(action) { root.activated(action, instanceId) }
             }
         }
+    }
+    // Room at the end of the slot. A Row leaves out an item of no width, so at rest it takes none.
+    Item {
+        id: tail
+        width: root.gapBefore('')
+        height: 1
+        Behavior on width { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
     }
 }

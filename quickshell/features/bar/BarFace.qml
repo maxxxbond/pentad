@@ -34,11 +34,14 @@ Item {
         const island = activity.mapToItem(null, 0, 0);
         const seam = Metrics.centerGap / 2;
         const wing = function(slot) { return slot.enabled ? slot.placementRects() : []; };
+        const room = function(slot) { return slot.enabled ? slot.placementGaps() : []; };
         return {
             height: root.height,
-            left: { x: origin.x, width: island.x - seam - origin.x, entries: navigation.placementRects().concat(wing(telemetry)) },
-            center: { x: island.x - seam, width: activity.width + 2 * seam, entries: activity.placementRects() },
-            right: { x: island.x + activity.width + seam, width: origin.x + root.width - island.x - activity.width - seam, entries: wing(tools).concat(system.placementRects()) }
+            left: { x: origin.x, width: island.x - seam - origin.x, entries: navigation.placementRects().concat(wing(telemetry)),
+                gaps: navigation.placementGaps().concat(room(telemetry)) },
+            center: { x: island.x - seam, width: activity.width + 2 * seam, entries: activity.placementRects(), gaps: activity.placementGaps() },
+            right: { x: island.x + activity.width + seam, width: origin.x + root.width - island.x - activity.width - seam,
+                entries: wing(tools).concat(system.placementRects()), gaps: room(tools).concat(system.placementGaps()) }
         };
     }
     readonly property real titleMinimum: 120
