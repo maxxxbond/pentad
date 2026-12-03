@@ -129,6 +129,9 @@ Column {
             PentadText {
                 width: parent.width
                 text: row.view.title || ''
+                // One line: a long file name keeps its start and its extension.
+                wrapMode: Text.NoWrap
+                maximumLineCount: 1
                 elide: Text.ElideMiddle
             }
             Row {
@@ -145,6 +148,8 @@ Column {
                     text: row.view.detail ? ' · ' + row.view.detail : ''
                     role: 'caption'
                     color: Theme.tokens.textMuted
+                    wrapMode: Text.NoWrap
+                    maximumLineCount: 1
                     elide: Text.ElideRight
                 }
             }
@@ -215,7 +220,7 @@ Column {
             id: action
             readonly property bool worded: row.view.action === 'retry'
             visible: !!row.view.action
-            anchors { right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+            anchors { right: dismiss.left; rightMargin: dismiss.visible ? Metrics.space1 : 0; verticalCenter: parent.verticalCenter }
             controlHeight: Metrics.controlSmall
             width: worded ? implicitWidth : visible ? Metrics.controlSmall : 0
             text: worded ? root.t('Try again') : ''
@@ -226,6 +231,22 @@ Column {
                 : row.view.action === 'copy' ? root.t('Copy')
                 : row.view.action === 'show' ? root.t('Show in folder') : root.t('Try again')
             onClicked: row.act()
+        }
+        // A finished job leaves the list on its own; the files it made stay where they are.
+        PentadButton {
+            id: dismiss
+            objectName: 'activity-remove'
+            visible: !Jobs.isActive(row.job)
+            anchors { right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+            controlHeight: Metrics.controlSmall
+            width: visible ? Metrics.controlSmall : 0
+            restFill: 'transparent'
+            ink: Theme.tokens.textMuted
+            iconSource: root.icon('close')
+            iconSize: Metrics.panelIcon
+            accessibleName: root.t('Remove from the list')
+            onClicked: root.jobs.remove(row.job.id)
+            PentadToolTip { visible: parent.hovered; text: parent.accessibleName }
         }
     }
 

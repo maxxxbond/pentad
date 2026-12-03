@@ -20,11 +20,16 @@ Item {
     readonly property var selectedClient: selectedIndex >= 0 ? candidates[selectedIndex] : null
     readonly property bool applicationMode: navigation?.mode === 'application'
     readonly property bool multipleOutputs: (navigation?.snapshot?.desktop?.outputs || []).length > 1
-    readonly property var strip: Logic.switcherStrip(candidates, { height: 120, minWidth: 96, maxWidth: 240,
-        gap: Metrics.space2, padding: Metrics.space2 })
-    readonly property int cardHeight: strip.height + 3 * strip.padding + Metrics.panelIcon
+    // The screen this switcher is drawn on; the pictures scale with it.
+    property real screenHeight: 1080
     readonly property int headerHeight: applicationMode ? Metrics.controlSmall + Metrics.space2 : 0
     readonly property int footerHeight: Metrics.space5
+    readonly property int chromeHeight: 2 * Metrics.space2 + headerHeight + 3 * Metrics.space2 + Metrics.panelIcon
+        + Metrics.space2 + footerHeight
+    readonly property var strip: Logic.fitSwitcherStrip(candidates, { screenHeight: screenHeight,
+        availableWidth: width - 4 * Metrics.space2, chrome: chromeHeight + 48,
+        gap: Metrics.space2, padding: Metrics.space2 })
+    readonly property int cardHeight: strip.height + 3 * strip.padding + Metrics.panelIcon
     implicitWidth: 608
     implicitHeight: 2 * Metrics.space2 + headerHeight + cardHeight + Metrics.space2 + footerHeight
     width: parent ? parent.width : implicitWidth

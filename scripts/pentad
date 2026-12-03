@@ -270,6 +270,11 @@ if [ "$command_name" = start ]; then
     printf 'Quickshell %s is below required 0.3.2\n' "$qs_version" >&2
     exit 1
   fi
+  # Google's 3D emoji draw blank in Qt Quick; the helper keeps a copy in Qt's format before Qt reads the fonts.
+  # It reads a few bytes when nothing changed and converts only after the emoji package is installed or updated.
+  if command -v python3 >/dev/null 2>&1 && emoji_helper=$(helper_path pentad_emoji.py "$install_root" 2>/dev/null); then
+    python3 "$emoji_helper" --quiet || true
+  fi
   if [ "$safe_mode" -eq 1 ]; then
     PENTAD_SAFE_MODE=1 exec "$qs_binary" --no-duplicate --path "$install_root"
   else

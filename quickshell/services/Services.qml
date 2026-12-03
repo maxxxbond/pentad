@@ -139,6 +139,11 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property DragMotion dragMotion: DragMotion {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property GameMode gameMode: GameMode {
         config: container.config
         hyprland: container.hyprland

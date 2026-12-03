@@ -114,3 +114,28 @@ test('the preview strip keeps each window in its own proportions at one height',
     assert.equal(strip.contentWidth, 829);
     assert.equal(switcherStrip([]).contentWidth, 0);
 });
+
+test('the preview strip scales with the screen and shrinks only to fit its width', async () => {
+    const { fitSwitcherStrip } = await import('../../quickshell/logic/windowswitcher.mjs');
+    const wide = { width: 2560, height: 1440 };
+    const options = { screenHeight: 1440, availableWidth: 2464, gap: 8, padding: 8 };
+    // A few windows on a 1440p screen get pictures a quarter of its height, three times the old 120.
+    const few = fitSwitcherStrip([wide, wide, { width: 900, height: 1300 }], options);
+    assert.equal(few.height, 374);
+    assert.equal(few.items[0].previewWidth, 665);
+    // A small screen gets proportionally smaller pictures, a huge one stops at the cap.
+    assert.equal(fitSwitcherStrip([wide], { ...options, screenHeight: 1080 }).height, 281);
+    assert.equal(fitSwitcherStrip([wide], { ...options, screenHeight: 2160 }).height, 380);
+    // Many windows shrink together until the row fits the screen width.
+    const many = fitSwitcherStrip(Array(8).fill(wide), options);
+    assert.ok(many.height < 374 && many.height > 158);
+    assert.ok(many.contentWidth <= 2464);
+    // Past the smallest height the row stays readable and scrolls instead.
+    const crowd = fitSwitcherStrip(Array(30).fill(wide), options);
+    assert.equal(crowd.height, 158);
+    assert.equal(fitSwitcherStrip(Array(30).fill(wide), { ...options, screenHeight: 720 }).height, 120);
+    assert.ok(crowd.contentWidth > 2464);
+    // The panel never grows taller than the screen leaves room for.
+    assert.equal(fitSwitcherStrip([wide], { ...options, screenHeight: 500, chrome: 200 }).height, 130);
+    assert.equal(fitSwitcherStrip([], options).contentWidth, 0);
+});

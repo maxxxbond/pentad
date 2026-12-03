@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     focusedOutput,
+    isPlayChoice,
     workspaceChoiceAtSlot,
     workspaceChoicesForOutput,
     workspaceDescription,
@@ -52,6 +53,27 @@ test('labels hide special ordinals and expose their name', () => {
     assert.equal(workspaceDescription(special), 'scratch');
     assert.equal(workspaceDescription(state.workspaces[0]), '1');
     assert.equal(workspaceDescription({ id: 4, name: 'Code' }), '4 · Code');
+});
+
+test('a Play space joins the bar row only while it is on screen, and never by its number', () => {
+    const away = {
+        outputs: [{ id: '0', name: 'DP-1', activeWorkspaceId: '1' }],
+        workspaces: [
+            { id: '1', name: '1', monitor: 'DP-1', special: false, active: true },
+            { id: '9000', name: '9000', monitor: 'DP-1', special: false, active: false },
+        ],
+    };
+    assert.deepEqual(workspaceChoicesForOutput(away, '0', 1).map((item) => item.id), ['1']);
+    const playing = { ...away, outputs: [{ id: '0', name: 'DP-1', activeWorkspaceId: '9000' }],
+        workspaces: [{ ...away.workspaces[0], active: false }, { ...away.workspaces[1], active: true }] };
+    const choices = workspaceChoicesForOutput(playing, '0', 1);
+    assert.deepEqual(choices.map((item) => item.id), ['1', '9000']);
+    assert.equal(choices[1].play, true);
+    assert.equal(choices[0].play, false);
+    assert.equal(workspaceNumberLabel(choices[1]), '');
+    assert.equal(workspaceLabel(choices[1]), 'Game');
+    assert.equal(isPlayChoice({ id: '8999', name: '8999' }), false);
+    assert.equal(isPlayChoice({ id: 'special:9000', name: 'special:9000', special: true }), false);
 });
 
 test('workspace choices preserve real empty-workspace state', () => {
@@ -113,4 +135,29 @@ test('the focused output is read from a ready desktop only', () => {
     assert.equal(focusedOutput({ kind: 'ready', value: { outputs: [], focusedOutputId: '' } }), null);
     assert.equal(focusedOutput({ kind: 'loading' }), null);
     assert.equal(focusedOutput(null), null);
+});
+
+test('the bar names the focused window, or the desktop when the visible workspace is empty', async () => {
+    const { activeTitleState } = await import('../../quickshell/logic/workspaces.mjs');
+    const base = {
+        focusedOutputId: '0', activeTitle: 'notes.md', activeClass: 'kitty',
+        outputs: [
+            { id: '0', name: 'DP-1', activeWorkspaceId: '1' },
+            { id: '1', name: 'HDMI-A-1', activeWorkspaceId: '2' },
+        ],
+        workspaces: [
+            { id: '1', name: '1', monitor: 'DP-1', occupied: true },
+            { id: '2', name: '2', monitor: 'HDMI-A-1', occupied: false },
+        ],
+    };
+    assert.deepEqual(activeTitleState(base, 'DP-1'), { kind: 'window', title: 'notes.md', appClass: 'kitty' });
+    assert.equal(activeTitleState(base, 'HDMI-A-1'), null, 'an unfocused output shows nothing');
+    const empty = { ...base, workspaces: [{ id: '1', name: '1', monitor: 'DP-1', occupied: false }] };
+    assert.deepEqual(activeTitleState(empty, '0'), { kind: 'desktop' }, 'a stale title loses to an empty workspace');
+    const notCreated = { ...base, outputs: [{ id: '0', name: 'DP-1', activeWorkspaceId: '6' }] };
+    assert.deepEqual(activeTitleState(notCreated, '0'), { kind: 'desktop' });
+    const unknownOccupancy = { ...base, workspaces: [{ id: '1', name: '1', monitor: 'DP-1' }] };
+    assert.equal(activeTitleState(unknownOccupancy, '0').kind, 'window');
+    assert.equal(activeTitleState({ ...base, activeTitle: '' }, '0'), null);
+    assert.equal(activeTitleState(null, '0'), null);
 });

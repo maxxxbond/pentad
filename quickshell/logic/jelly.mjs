@@ -59,10 +59,19 @@ const smoothStyle = Object.freeze({
     limits: Object.freeze({ speed: 3000, max: 0.012, across: 0, shoulder: 8, tighten: 0 }),
     // The content is clear below the first number of travel and whole from the second on.
     reveal: Object.freeze([0.35, 0.9]),
+    glide: Object.freeze({ lead: Object.freeze([560, 48]), trail: Object.freeze([420, 42]) }),
 });
 
+// Glide: a surface that hangs from the bar and follows the pointer from one place to the next (the
+// bar's tooltip moving between icons). Its two side edges have springs of their own: the edge on the
+// side it travels to leads, the other trails, so the surface stretches a little on the way and
+// gathers up when it lands. Jelly's lead swings a few px past the target and back and its trail
+// catches up late, so it pours across like a drop; smooth's edges are critically damped and almost
+// equal, so it glides over and stops.
+export const jellyGlide = Object.freeze({ lead: Object.freeze([640, 32]), trail: Object.freeze([340, 26]) });
+
 export const motionStyles = Object.freeze({
-    jelly: Object.freeze({ travel: travelSprings, spring: jellySpring, limits: jellyLimits, reveal: null }),
+    jelly: Object.freeze({ travel: travelSprings, spring: jellySpring, limits: jellyLimits, reveal: null, glide: jellyGlide }),
     smooth: smoothStyle,
 });
 
@@ -127,4 +136,35 @@ export function jellyScale(deform, length, width, alongRoom, acrossRoom, limits 
     const most = 2 * Number(acrossRoom) / w;
     const across = 1 + clamp(-limits.across * (along - 1), -most, most);
     return { along, across };
+}
+
+// The glide counts as landed within a tenth of a px and a px per second on every edge.
+export const glideRest = Object.freeze({ distance: 0.1, speed: 1 });
+
+// One frame of a glide. `state` is {left, right, height} and their velocities {leftVelocity,
+// rightVelocity, heightVelocity} in px and px per second, plus `lead`: 1 while the surface travels
+// right, -1 while it travels left, 0 when it only changes size. `target` is {left, right, height}.
+// The leading edge and the height use the lead spring, the trailing edge the trail spring. Returns
+// the next state with `done` once every edge has landed, which puts them exactly on the target.
+export function stepGlide(state, target, dt, style = motionStyles.jelly) {
+    const glide = style.glide || jellyGlide;
+    const lead = Math.sign(finite(state.lead));
+    const leftSpring = lead > 0 ? glide.trail : glide.lead;
+    const rightSpring = lead < 0 ? glide.trail : glide.lead;
+    const l = stepSpringExact(finite(state.left), finite(state.leftVelocity), finite(target.left), leftSpring[0], leftSpring[1], dt);
+    const r = stepSpringExact(finite(state.right), finite(state.rightVelocity), finite(target.right), rightSpring[0], rightSpring[1], dt);
+    const h = stepSpringExact(finite(state.height), finite(state.heightVelocity), finite(target.height), glide.lead[0], glide.lead[1], dt);
+    const landed = [[l, target.left], [r, target.right], [h, target.height]].every(([edge, end]) =>
+        Math.abs(edge.value - finite(end)) < glideRest.distance && Math.abs(edge.velocity) < glideRest.speed);
+    if (landed) return { left: finite(target.left), right: finite(target.right), height: finite(target.height),
+        leftVelocity: 0, rightVelocity: 0, heightVelocity: 0, lead: 0, done: true };
+    return { left: l.value, right: Math.max(r.value, l.value), height: Math.max(0, h.value),
+        leftVelocity: l.velocity, rightVelocity: r.velocity, heightVelocity: h.velocity, lead, done: false };
+}
+
+// Which edge leads a glide from the current target to the next: towards the side the centre moves to,
+// none when the centre stays (only the size changes).
+export function glideLead(from, to) {
+    const delta = (finite(to.left) + finite(to.right)) / 2 - (finite(from.left) + finite(from.right)) / 2;
+    return Math.abs(delta) < 0.5 ? 0 : Math.sign(delta);
 }

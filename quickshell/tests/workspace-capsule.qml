@@ -94,6 +94,10 @@ ShellRoot {
                 check("confirmed-active-slot-settles-and-remains-visible", indicator && indicator.x === 23 * switcher.slotStride + switcher.circleInset && strip
                     && indicator.x - switcher.circleInset - strip.contentX >= 0 && indicator.x - switcher.circleInset - strip.contentX + switcher.slotSize <= strip.width,
                     indicator && strip ? JSON.stringify({ x: indicator.x, contentX: strip.contentX, width: strip.width }) : "indicator or strip missing");
+                const activeSlot = root.findNamedItem(switcher, "workspace-focus-target-24");
+                const slotCentre = activeSlot && indicator ? activeSlot.mapToItem(indicator.parent, activeSlot.width / 2, 0).x : NaN;
+                check("active-circle-centres-on-its-digit", !!indicator && Math.abs(indicator.x + indicator.width / 2 - slotCentre) < 0.5,
+                    indicator ? JSON.stringify({ circle: indicator.x + indicator.width / 2, slot: slotCentre }) : "indicator missing");
                 switcher.barRegionHovered = false;
             } else if (phase === 66) {
                 check("reversal-samples-intermediate-width", switcher.width > 36 && switcher.width < 300, String(switcher.width));

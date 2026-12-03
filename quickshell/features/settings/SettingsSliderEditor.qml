@@ -22,8 +22,10 @@ RowLayout {
             .reduce(function(longest, text) { return text.length > longest.length ? text : longest; }, "");
     }
     readonly property real unitWidth: unitLabel.visible ? Math.ceil(unitLabel.implicitWidth) + Metrics.space1 : 0
-    readonly property real numberWidth: Math.max(Metrics.space6 + Metrics.space4,
-        Math.ceil(numberMetrics.advanceWidth(widestNumber)) + 2 * Metrics.space2 + Metrics.space1) + unitWidth
+    // A group of sliders sets one floor for its number boxes, so their tracks start on one line.
+    property real minimumNumberWidth: 0
+    readonly property real numberWidth: Math.max(minimumNumberWidth, Math.max(Metrics.space6 + Metrics.space4,
+        Math.ceil(numberMetrics.advanceWidth(widestNumber)) + 2 * Metrics.space2 + Metrics.space1) + unitWidth)
     FontMetrics {
         id: numberMetrics
         font: numberInput.font

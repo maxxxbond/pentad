@@ -248,22 +248,22 @@ ShellRoot {
                 root.check('toolbar-docks-outside-left-edge', !toolbar.horizontal && toolbar.x + toolbar.width <= crop.x,
                     JSON.stringify({ x: toolbar.x, y: toolbar.y, crop: crop }));
                 root.capture('.left.png', function () {
-                    const colorButton = root.toolbarColorChip(toolbar);
-                    if (colorButton)
-                        colorButton.clicked();
+                    editor.tool = 'arrow';
                     root.phase = 10;
                     settle.start();
                 });
             } else if (root.phase === 10) {
-                root.check('color-chip-opens-palette', toolbar.paletteMenu.visible);
-                root.capture('.palette.png', function () {
+                const inspector = root.find(editor, 'screenshot-inspector');
+                const swatch = inspector ? root.inspectorSwatch(inspector) : null;
+                root.check('inspector-shows-arrow-properties', !!inspector && inspector.visible && !!swatch && inspector.hasLineStyle);
+                root.capture('.inspector.png', function () {
                     root.finish();
-                }, toolbar.paletteMenu.contentItem.parent);
+                }, inspector);
             }
         }
     }
-    function toolbarColorChip(toolbar) {
-        const queue = [toolbar];
+    function inspectorSwatch(inspector) {
+        const queue = [inspector];
         while (queue.length) {
             const item = queue.shift();
             if (item.accessibleName && String(item.accessibleName).indexOf('Color ') === 0 && item.clicked)

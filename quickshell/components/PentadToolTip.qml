@@ -6,6 +6,7 @@ import QtQuick.Window
 import qs.theme
 import "../logic/attached-popover.mjs" as PopoverGeometry
 import "../logic/bar-tooltip.mjs" as BarTooltipGeometry
+import "../logic/jelly.mjs" as JellyLogic
 
 Item {
     id: root
@@ -192,19 +193,24 @@ Item {
             const globalPoint = root.anchorItem.mapToGlobal(root.anchorItem.width / 2, 0);
             return bubble.contentItem.mapFromGlobal(globalPoint).x;
         }
+        // The bar tooltip's surface, which glides inside the window (see below).
         readonly property var geometry: root.bar
-            ? BarTooltipGeometry.barTooltipGeometry(width, height, barShoulder)
+            ? BarTooltipGeometry.barTooltipGeometry(bubbleContent.width, bubbleContent.height, barShoulder)
             : PopoverGeometry.attachedPopoverGeometry(
                 width, height, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40)
-        property real animatedWidth: root.bar
+        readonly property real targetWidth: root.bar
             ? Math.min(availableBarWidth, barPresetWidth)
             : Math.max(100, labelWidth + 36)
-        property real animatedHeight: root.bar ? barPresetHeight : Math.max(44, Math.max(
+        readonly property real targetHeight: root.bar ? barPresetHeight : Math.max(44, Math.max(
             currentTextMeasure.implicitHeight + (root.currentDetail ? currentDetailMeasure.implicitHeight : 0),
             previousTextMeasure.implicitHeight + (root.previousDetail ? previousDetailMeasure.implicitHeight : 0))
             + 42)
-        implicitWidth: animatedWidth
-        implicitHeight: animatedHeight
+        // A bar tooltip's window is a still strip as wide as the screen and as tall as the tallest
+        // preset, hung under the bar; the surface moves inside it. Moving or resizing a Wayland popup
+        // every frame makes the compositor place it late or only at the end, so the tooltip jumped
+        // from icon to icon instead of travelling.
+        implicitWidth: root.bar ? availableBarWidth : targetWidth
+        implicitHeight: root.bar ? Math.max(Metrics.barTooltipStatusHeight, targetHeight) : targetHeight
         anchor.item: root.bar || root.anchorItem
         property real animatedCenterX: {
             if (!root.anchorItem) return 0;
@@ -212,27 +218,50 @@ Item {
             while (item && item !== root.bar) { item.x; item.width; item = item.parent; }
             return root.anchorItem.mapToItem(root.bar || root.anchorItem, root.anchorItem.width / 2, 0).x;
         }
-        readonly property bool animateGeometry: root.sharedRenderer && root.exposure > 0 && !Theme.tokens.reducedMotion
-        Behavior on animatedCenterX {
-            enabled: bubble.animateGeometry
-            NumberAnimation { duration: Motion.long; easing.type: Motion.easeStandard }
-        }
-        Behavior on animatedWidth {
-            enabled: bubble.animateGeometry
-            NumberAnimation { duration: Motion.long; easing.type: Motion.easeStandard }
-        }
-        Behavior on animatedHeight {
-            enabled: bubble.animateGeometry
-            NumberAnimation { duration: Motion.long; easing.type: Motion.easeStandard }
-        }
-        anchor.rect.x: {
-            const centeredX = animatedCenterX - animatedWidth / 2;
-            if (!root.bar || !root.bar.QsWindow.window || !sourceScreen) return centeredX;
+        // The screen's left edge in the bar's coordinates: where a bar tooltip's window starts.
+        readonly property real screenLeftInBar: {
+            if (!root.bar || !root.bar.QsWindow.window || !sourceScreen) return 0;
             const sourceWindowTransform = root.bar.QsWindow.window.windowTransform;
-            const barGlobalX = root.bar.mapToGlobal(0, 0).x;
-            const minX = sourceScreen.x - barGlobalX;
-            const maxX = sourceScreen.x + sourceScreen.width - width - barGlobalX;
-            return Math.max(minX, Math.min(maxX, centeredX));
+            return sourceScreen.x - root.bar.mapToGlobal(0, 0).x;
+        }
+        anchor.rect.x: root.bar ? screenLeftInBar : animatedCenterX - targetWidth / 2
+
+        // Where the bar tooltip's surface belongs in its window: centred under the hovered item and
+        // kept on screen. Its two side edges and its height glide there on springs of the selected
+        // motion style (JellyLogic.stepGlide): jelly pours over with a small swing, smooth glides and
+        // stops. A tooltip that appears, and every move with reduced motion, lands at once.
+        readonly property real targetLeft: Math.max(0, Math.min(width - targetWidth,
+            animatedCenterX - screenLeftInBar - targetWidth / 2))
+        readonly property var glideTarget: ({ left: targetLeft, right: targetLeft + targetWidth, height: targetHeight })
+        readonly property bool animateGeometry: root.sharedRenderer && !!root.bar && root.exposure > 0
+            && !Theme.tokens.reducedMotion
+        property var glide: ({ left: 0, right: 0, height: 0, leftVelocity: 0, rightVelocity: 0, heightVelocity: 0, lead: 0 })
+        property var landedTarget: null
+        property bool gliding: false
+        function landGlide() {
+            gliding = false;
+            glide = { left: glideTarget.left, right: glideTarget.right, height: glideTarget.height,
+                leftVelocity: 0, rightVelocity: 0, heightVelocity: 0, lead: 0 };
+            landedTarget = glideTarget;
+        }
+        onGlideTargetChanged: {
+            if (!animateGeometry || !landedTarget) { landGlide(); return; }
+            const lead = JellyLogic.glideLead(landedTarget, glideTarget);
+            glide = Object.assign({}, glide, { lead: lead !== 0 ? lead : glide.lead });
+            landedTarget = glideTarget;
+            gliding = true;
+        }
+        onAnimateGeometryChanged: if (!animateGeometry && root.exposure <= 0 || Theme.tokens.reducedMotion) landGlide()
+        Component.onCompleted: landGlide()
+        FrameAnimation {
+            running: bubble.gliding
+            onTriggered: {
+                if (!bubble.animateGeometry) { bubble.landGlide(); return; }
+                const next = JellyLogic.stepGlide(bubble.glide, bubble.glideTarget, frameTime,
+                    JellyLogic.motionStyle(Theme.tokens.motionStyle));
+                bubble.glide = next;
+                if (next.done) bubble.gliding = false;
+            }
         }
         anchor.rect.y: root.bar ? root.bar.height
             : root.anchorItem ? root.anchorItem.height : 0
@@ -297,7 +326,9 @@ Item {
         Item {
             id: bubbleContent
             objectName: "pentad-tooltip-content"
-            anchors.fill: parent
+            x: root.bar ? bubble.glide.left : 0
+            width: root.bar ? Math.max(0, bubble.glide.right - bubble.glide.left) : parent.width
+            height: root.bar ? bubble.glide.height : parent.height
             transform: Translate { y: root.bar ? -bubbleContent.height * (1 - root.exposure) : 0 }
             Shape {
                 id: tooltipShape

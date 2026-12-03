@@ -10,3 +10,5 @@ ScreenshotLayers 1.0 ScreenshotLayers.qml
 ScreenshotActionBar 1.0 ScreenshotActionBar.qml
 ScreenshotHistory 1.0 ScreenshotHistory.qml
 CaptureModeStrip 1.0 CaptureModeStrip.qml
+ScreenshotInspector 1.0 ScreenshotInspector.qml
+ScreenshotLineGlyph 1.0 ScreenshotLineGlyph.qml

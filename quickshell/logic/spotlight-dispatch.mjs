@@ -131,7 +131,10 @@ function groupedByKind(ranked) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(result);
   }
-  return [...groups.values()].flat();
+  // Not Array.prototype.flat: the QML engine does not have it.
+  const grouped = [];
+  for (const group of groups.values()) for (const result of group) grouped.push(result);
+  return grouped;
 }
 
 export class LauncherSession {

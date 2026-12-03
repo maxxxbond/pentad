@@ -16,7 +16,7 @@ test("maps saved classic accents while preserving custom accents", () => {
 test("resolves semantic colors and reduced motion for both appearances", () => {
   const dark = resolveTheme(base);
   const light = resolveTheme({ ...base, appearance: "light", reducedMotion: true });
-  assert.deepEqual([dark.surface, dark.text, dark.success], ["#111311", "#F2F4F1", "#5BD99F"]);
+  assert.deepEqual([dark.surface, dark.text, dark.success], ["#0D0F0D", "#F2F4F1", "#5BD99F"]);
   assert.deepEqual([light.surface, light.text, light.success, light.reducedMotion], ["#F9FAF7", "#161A15", "#216E3A", true]);
 });
 

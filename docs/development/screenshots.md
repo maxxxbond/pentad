@@ -28,9 +28,9 @@ dot in the middle of each piece that becomes a bend point when dragged. The path
 its bend points as a smooth curve (a Catmull-Rom spline drawn as cubic Béziers), up to 16 of them.
 Double-click on the path adds a bend point and double-click on a bend point removes it; Delete
 removes the bend point that was grabbed last, or the whole annotation when none was. Shift while
-drawing or dragging an end keeps the angle to a multiple of 15°. The stroke popover adds a row for
-the cap at each end (none, arrowhead, dot, bar) and a dashed line; the choice is remembered per
-tool until the editor closes. The handles work with the select, line and arrow tools.
+drawing or dragging an end keeps the angle to a multiple of 15°. For lines and arrows the
+properties card (see Toolbar) adds the cap at the start and at the end (none, arrowhead, dot,
+crossbar) and a solid or dashed line. The choice is remembered per tool until the editor closes. The handles work with the select, line and arrow tools.
 `quickshell/logic/screenshot.mjs` (`pathSegments`) and `tools/pentad_screenshot.py`
 (`path_segments`) compute the same curve, so the saved picture matches the editor.
 
@@ -104,8 +104,8 @@ development packages the test reports an explicit skip.
 ## Behavior notes
 
 **Look.** The editor uses bundled Material SVGs, borderless continuous surfaces,
-a wrapping toolbar, a keyboard-accessible palette and contextual stroke/text
-controls. Copy success shows a temporary check icon; saved paths and recoverable
+a wrapping toolbar and a properties card beside it that holds only what the
+current tool or the selected annotation has. Copy success shows a temporary check icon; saved paths and recoverable
 errors stay visible. Settings keep Hyprland setup help behind an information
 button and show the binding-replacement consequence before export.
 
@@ -167,8 +167,17 @@ are clear holes with a light frame; after selection, eight handles resize the
 region from any tool, and the crop tool still moves it.
 
 **Toolbar.** The toolbar appears only after a region is chosen. Dividers group
-frame tools (select, crop), drawing tools, a colour chip and a stroke/text-size
-chip (each opening its own popover), history, and save/copy/close. A grip at its
+frame tools (select, crop), drawing tools, layers, history, and save/copy/close.
+A properties card sits next to the button of the active tool (under or over a
+horizontal toolbar, beside a vertical one) whenever that tool or the selected
+annotation has properties. Folded it is one capsule as thick as the toolbar with
+a chip per property: colour, width or text size, and for lines and arrows the
+caps and a dashed-line switch, plus Delete for a selected annotation. A chip
+unfolds the card around its choices (ten swatches, five size presets, or start
+caps over end caps); picking a colour or a size folds it back. The wheel over
+the size chip steps the size one unit at a time. With a drawing tool it sets
+what the next annotation gets; with an annotation selected it changes that
+annotation. A locked annotation shows its properties disabled. A grip at its
 leading end drags it along the selection contour only:
 `quickshell/logic/screenshot-toolbar.mjs` projects the pointer onto the nearest
 edge, inside or outside the selection, and the toolbar turns vertical on the
@@ -179,7 +188,7 @@ The `screenshot-editor` headless scenario
 (`node scripts/test-quickshell-headless.mjs --scenario screenshot-editor`)
 renders a synthetic desktop to PNG in a private virtual KWin output and captures
 window hover, crosshair, region drag, selection with the default dock, the
-toolbar docked vertically on both sides and the colour popover. It drives canvas
+toolbar docked vertically on both sides and the properties card of the arrow tool. It drives canvas
 state and toolbar drag signals directly instead of generating pointer input, so
 real pointer delivery, the hidden cursor on Hyprland, live capture and the
 clipboard need a manual check.
@@ -208,8 +217,11 @@ capture, until the shell restarts. The hint at the top of the overlay names the 
 
 The bar has one Capture button for all of this (bar tool `screenshot`); the other screen tools are off
 on a fresh config and can still be shown in Settings, and a saved choice to show one stays. Its menu
-(`captureMenu`) starts record, copy text, translate, search by image, pick color and quick copy
-directly, each with its own selection. While a capture tool works the button turns a progress ring,
+(`captureMenu`) starts area recording, full-screen recording, copy text, translate, search by image,
+pick color and quick copy directly. Area recording uses the chosen rectangle; full-screen recording
+uses the focused monitor (or the first available monitor if focus is unavailable). Both include audio
+from the default audio source and save MP4 files in the user's Pictures directory under `Pentad`.
+While a capture tool works the button turns a progress ring,
 while recording it is a red stop button, and when a tool ends it flashes its result
 ([island](island.md) has the feedback rules). Every bar tool button gives under the pointer on press
 and springs back.

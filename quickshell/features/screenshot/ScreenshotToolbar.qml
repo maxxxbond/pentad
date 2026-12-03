@@ -3,48 +3,23 @@ import QtQuick
 import QtQuick.Layouts
 import qs.theme
 import qs.components
-import "../../logic/screenshot.mjs" as Model
 
 ContinuousSurface {
     id: root
     required property var services
     property bool horizontal: true
     property string tool: 'select'
-    property string selectedType: ''
-    property string annotationColor: '#ff5252'
-    property real strokeWidth: 4
-    property real fontSize: 24
-    property string startCap: 'none'
-    property string endCap: 'none'
-    property string dash: 'solid'
     property bool layersOpen: false
     property bool busy: false
     property string pendingAction: ''
     property bool copied: false
     property bool canUndo: false
     property bool canRedo: false
-    readonly property string parameterTool: tool === 'select' ? selectedType : tool
-    readonly property bool hasColor: !!parameterTool && ['crop', 'select', 'blur', 'spotlight'].indexOf(parameterTool) < 0
-    // For a blur the width sets how coarse its squares are.
-    readonly property bool hasWidth: parameterTool === 'blur' || (hasColor && ['text', 'step', 'redact'].indexOf(parameterTool) < 0)
-    readonly property bool hasFontSize: parameterTool === 'text' || parameterTool === 'step'
-    readonly property bool hasLineStyle: parameterTool === 'line' || parameterTool === 'arrow'
-    readonly property var capLabels: ({
-            none: 'No cap',
-            arrow: 'Arrowhead',
-            dot: 'Dot',
-            bar: 'Bar'
-        })
     readonly property int padding: Metrics.space2
     readonly property real thickness: Metrics.controlSmall + 2 * padding
     readonly property real length: Math.max(body.implicitWidth, body.implicitHeight) + 2 * padding
     readonly property bool dragging: gripArea.pressed
-    readonly property alias paletteMenu: colorPopup
     signal toolChosen(string tool)
-    signal colorChosen(string color)
-    signal widthChosen(real width)
-    signal fontSizeChosen(real size)
-    signal lineStyleChosen(var patch)
     signal layersToggled
     signal undoRequested
     signal redoRequested
@@ -121,9 +96,23 @@ ContinuousSurface {
             label: 'Focus area'
         }
     ]
-    readonly property var inkColors: ['#ff5252', '#ffb74d', '#fff176', '#81c784', '#64b5f6', '#7986cb', '#ba68c8', '#ffffff', '#9e9e9e', '#111111']
-    readonly property var strokePresets: [2, 4, 8, 12, 20]
-    readonly property var fontPresets: [14, 18, 24, 36, 48]
+    // The visible name of a tool, for the panel that edits it.
+    function toolLabel(id) {
+        const all = frameTools.concat(drawTools);
+        for (let i = 0; i < all.length; i++)
+            if (all[i].id === id)
+                return services.text(all[i].label);
+        return '';
+    }
+    // Where the button of a tool sits along the toolbar, from its leading edge to the button's centre.
+    function toolOffset(id) {
+        for (let i = 0; i < body.children.length; i++) {
+            const item = body.children[i];
+            if (item.toolId === id)
+                return horizontal ? body.x + item.x + item.width / 2 : body.y + item.y + item.height / 2;
+        }
+        return length / 2;
+    }
     function icon(name) {
         return Qt.resolvedUrl('../../assets/icons/material/screenshot/' + name + '-symbolic.svg');
     }
@@ -131,123 +120,12 @@ ContinuousSurface {
         const key = services.config.documents.screenshots?.localKeys?.[action] || '';
         return label + (key ? ' · ' + key : '');
     }
-    function nextCap(cap) {
-        return Model.lineCaps[(Model.lineCaps.indexOf(cap) + 1) % Model.lineCaps.length];
-    }
-    function inkOn(color) {
-        const hex = String(color).replace('#', '');
-        if (hex.length !== 6)
-            return '#ffffff';
-        const r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16);
-        return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111111' : '#ffffff';
-    }
-    function placePopup(popup, trigger) {
-        const host = root.parent;
-        const at = trigger.mapToItem(root, 0, 0);
-        const w = popup.implicitWidth, h = popup.implicitHeight;
-        const hostWidth = host ? host.width : w, hostHeight = host ? host.height : h;
-        const clamp = function (value, low, high) {
-            return Math.max(low, Math.min(high, value));
-        };
-        if (horizontal) {
-            popup.x = clamp(at.x + trigger.width / 2 - w / 2, 8 - root.x, hostWidth - root.x - w - 8);
-            popup.y = root.y + root.height + 6 + h + 8 <= hostHeight ? root.height + 6 : -h - 6;
-        } else {
-            popup.x = root.x + root.width + 6 + w + 8 <= hostWidth ? root.width + 6 : -w - 6;
-            popup.y = clamp(at.y + trigger.height / 2 - h / 2, 8 - root.y, hostHeight - root.y - h - 8);
-        }
-    }
     width: horizontal ? length : thickness
     height: horizontal ? thickness : length
     extent: thickness / 2
     fill: Theme.tokens.surface
     edge: Theme.tokens.layerWell
     clipContent: false
-    onVisibleChanged: {
-        if (!visible) {
-            colorPopup.close();
-            sizePopup.close();
-        }
-    }
-    onHasColorChanged: {
-        if (!hasColor)
-            colorPopup.close();
-    }
-    onHasWidthChanged: {
-        if (!hasWidth && !hasFontSize)
-            sizePopup.close();
-    }
-    onBusyChanged: {
-        if (busy) {
-            colorPopup.close();
-            sizePopup.close();
-        }
-    }
-    onHorizontalChanged: {
-        colorPopup.close();
-        sizePopup.close();
-    }
-
-    // A short stroke with the given cap at its right end; mirrored for the start of a line.
-    component LineGlyph: Item {
-        id: glyph
-        property string cap: 'none'
-        property bool dashed: false
-        property bool mirrored: false
-        property color ink: Theme.tokens.text
-        implicitWidth: Metrics.exposedIcon
-        implicitHeight: Metrics.exposedIcon
-        onCapChanged: glyphCanvas.requestPaint()
-        onDashedChanged: glyphCanvas.requestPaint()
-        onInkChanged: glyphCanvas.requestPaint()
-        Canvas {
-            id: glyphCanvas
-            anchors.centerIn: parent
-            width: 20
-            height: 20
-            onPaint: glyph.paint(getContext('2d'), width, height)
-        }
-        function paint(ctx, width, height) {
-            ctx.reset();
-            ctx.strokeStyle = ink;
-            ctx.fillStyle = ink;
-            ctx.lineWidth = 2;
-            ctx.lineCap = 'round';
-            if (mirrored) {
-                ctx.translate(width, 0);
-                ctx.scale(-1, 1);
-            }
-            const y = height / 2, tip = width - 3;
-            if (dashed) {
-                for (let x = 2; x < tip; x += 6) {
-                    ctx.beginPath();
-                    ctx.moveTo(x, y);
-                    ctx.lineTo(Math.min(tip, x + 3), y);
-                    ctx.stroke();
-                }
-                return;
-            }
-            ctx.beginPath();
-            ctx.moveTo(2, y);
-            ctx.lineTo(tip, y);
-            ctx.stroke();
-            ctx.beginPath();
-            if (cap === 'arrow') {
-                ctx.moveTo(tip - 5, y - 5);
-                ctx.lineTo(tip, y);
-                ctx.lineTo(tip - 5, y + 5);
-                ctx.stroke();
-            } else if (cap === 'dot') {
-                ctx.arc(tip - 1, y, 3.5, 0, Math.PI * 2);
-                ctx.fill();
-            } else if (cap === 'bar') {
-                ctx.moveTo(tip, y - 5);
-                ctx.lineTo(tip, y + 5);
-                ctx.stroke();
-            }
-        }
-    }
-
     component Divider: Rectangle {
         property bool horizontal: true
         Layout.alignment: Qt.AlignCenter
@@ -300,8 +178,6 @@ ContinuousSurface {
                 onPressed: function (mouse) {
                     const p = mapToItem(root, mouse.x, mouse.y);
                     grabAlong = root.horizontal ? p.x : p.y;
-                    colorPopup.close();
-                    sizePopup.close();
                 }
                 onPositionChanged: function (mouse) {
                     if (!pressed || !root.parent)
@@ -317,6 +193,7 @@ ContinuousSurface {
             ScreenshotIconButton {
                 tipBeside: !root.horizontal
                 required property var modelData
+                readonly property string toolId: modelData.id
                 iconSource: root.icon(modelData.icon)
                 accessibleName: root.services.text(modelData.label)
                 helpText: root.help(accessibleName, modelData.id)
@@ -334,6 +211,7 @@ ContinuousSurface {
             ScreenshotIconButton {
                 tipBeside: !root.horizontal
                 required property var modelData
+                readonly property string toolId: modelData.id
                 iconSource: root.icon(modelData.icon)
                 accessibleName: root.services.text(modelData.label)
                 helpText: root.help(accessibleName, modelData.id)
@@ -347,69 +225,6 @@ ContinuousSurface {
             horizontal: root.horizontal
         }
 
-        ScreenshotIconButton {
-            id: colorChip
-            tipBeside: !root.horizontal
-            accessibleName: root.services.text('Color') + ' ' + root.annotationColor
-            checked: colorPopup.visible
-            requestedEnabled: root.hasColor && !root.busy
-            onClicked: colorPopup.visible ? colorPopup.close() : colorPopup.open()
-            contentItem: Item {
-                implicitWidth: Metrics.exposedIcon
-                implicitHeight: Metrics.exposedIcon
-                opacity: colorChip.enabled ? 1 : Metrics.stateDisabled
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 18
-                    height: 18
-                    radius: Metrics.radiusSmall
-                    color: root.annotationColor
-                    border.width: 1
-                    border.color: Theme.tokens.textFaint
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        radius: Metrics.radiusTag
-                        color: 'transparent'
-                        border.width: 1
-                        border.color: Qt.alpha(Theme.tokens.onGlass, 0.25)
-                    }
-                }
-            }
-        }
-        ScreenshotIconButton {
-            id: sizeChip
-            tipBeside: !root.horizontal
-            accessibleName: root.hasFontSize ? root.services.text('Text size') + ' ' + root.fontSize : root.services.text('Stroke width') + ' ' + root.strokeWidth
-            checked: sizePopup.visible
-            requestedEnabled: (root.hasWidth || root.hasFontSize) && !root.busy
-            onClicked: sizePopup.visible ? sizePopup.close() : sizePopup.open()
-            contentItem: Item {
-                implicitWidth: Metrics.exposedIcon
-                implicitHeight: Metrics.exposedIcon
-                opacity: sizeChip.enabled ? 1 : Metrics.stateDisabled
-                Rectangle {
-                    visible: !root.hasFontSize
-                    anchors.centerIn: parent
-                    readonly property real diameter: Math.max(5, Math.min(16, 3 + root.strokeWidth * 0.75))
-                    width: diameter
-                    height: diameter
-                    radius: diameter / 2
-                    color: sizeChip.checked ? Theme.tokens.accent : Theme.tokens.text
-                }
-                PentadText {
-                    visible: root.hasFontSize
-                    anchors.centerIn: parent
-                    role: 'caption'
-                    wrapMode: Text.NoWrap
-                    font.features: ({
-                            'tnum': 1
-                        })
-                    color: sizeChip.checked ? Theme.tokens.accent : Theme.tokens.text
-                    text: Math.round(root.fontSize)
-                }
-            }
-        }
         ScreenshotIconButton {
             tipBeside: !root.horizontal
             iconSource: root.icon('layers')
@@ -470,186 +285,6 @@ ContinuousSurface {
             helpText: root.help(accessibleName, 'cancel')
             requestedEnabled: !root.busy
             onClicked: root.closeRequested()
-        }
-    }
-
-    PentadPopup {
-        id: colorPopup
-        padding: Metrics.space2
-        implicitWidth: 5 * Metrics.controlSmall + 4 * 4 + 16
-        implicitHeight: 2 * Metrics.controlSmall + 4 + 16
-        background: ContinuousSurface {
-            extent: 14
-            fill: Theme.tokens.surfaceRaised
-            edge: Theme.tokens.layerWell
-        }
-        contentItem: Grid {
-            columns: 5
-            spacing: Metrics.space1
-            Repeater {
-                id: swatches
-                model: root.inkColors
-                ScreenshotIconButton {
-                    id: swatchButton
-                    required property string modelData
-                    readonly property bool current: root.annotationColor.toLowerCase() === modelData.toLowerCase()
-                    iconSource: current ? root.icon('check') : ''
-                    foreground: root.inkOn(modelData)
-                    accessibleName: root.services.text('Color ') + modelData
-                    helpText: ''
-                    checked: current
-                    background: Rectangle {
-                        radius: height / 2
-                        color: swatchButton.modelData
-                        border.width: swatchButton.visualFocus || swatchButton.hovered ? 2 : 1
-                        border.color: swatchButton.visualFocus || swatchButton.hovered ? Theme.tokens.text : Theme.tokens.layerHandle
-                    }
-                    onClicked: {
-                        root.colorChosen(modelData);
-                        colorPopup.close();
-                    }
-                }
-            }
-        }
-        onAboutToShow: root.placePopup(colorPopup, colorChip)
-        onOpened: {
-            const index = root.inkColors.indexOf(root.annotationColor.toLowerCase());
-            const swatch = swatches.itemAt(Math.max(0, index));
-            if (swatch)
-                swatch.forceActiveFocus();
-        }
-        onClosed: {
-            if (root.visible && colorChip.enabled)
-                colorChip.forceActiveFocus();
-        }
-    }
-
-    PentadPopup {
-        id: sizePopup
-        readonly property var presets: root.hasFontSize ? root.fontPresets : root.strokePresets
-        padding: Metrics.space2
-        implicitWidth: 5 * Metrics.controlSmall + 4 * 4 + 16
-        implicitHeight: (root.hasLineStyle ? 3 : 2) * Metrics.controlSmall + (root.hasLineStyle ? 16 : 8) + 16
-        background: ContinuousSurface {
-            extent: 14
-            fill: Theme.tokens.surfaceRaised
-            edge: Theme.tokens.layerWell
-        }
-        contentItem: Column {
-            spacing: Metrics.space2
-            Row {
-                visible: root.hasLineStyle
-                spacing: Metrics.space1
-                ScreenshotIconButton {
-                    id: startCapButton
-                    accessibleName: root.services.text('Start') + ': ' + root.services.text(root.capLabels[root.startCap] || '')
-                    onClicked: root.lineStyleChosen({
-                        startCap: root.nextCap(root.startCap)
-                    })
-                    contentItem: LineGlyph {
-                        cap: root.startCap
-                        mirrored: true
-                    }
-                }
-                ScreenshotIconButton {
-                    id: dashButton
-                    accessibleName: root.services.text('Dashed line')
-                    checkable: true
-                    checked: root.dash === 'dashed'
-                    onClicked: root.lineStyleChosen({
-                        dash: root.dash === 'dashed' ? 'solid' : 'dashed'
-                    })
-                    contentItem: LineGlyph {
-                        dashed: true
-                        ink: dashButton.checked ? Theme.tokens.accent : Theme.tokens.text
-                    }
-                }
-                ScreenshotIconButton {
-                    id: endCapButton
-                    accessibleName: root.services.text('End') + ': ' + root.services.text(root.capLabels[root.endCap] || '')
-                    onClicked: root.lineStyleChosen({
-                        endCap: root.nextCap(root.endCap)
-                    })
-                    contentItem: LineGlyph {
-                        cap: root.endCap
-                    }
-                }
-            }
-            Row {
-                spacing: Metrics.space1
-                Repeater {
-                    model: sizePopup.presets
-                    ScreenshotIconButton {
-                        id: presetButton
-                        required property real modelData
-                        readonly property real current: root.hasFontSize ? root.fontSize : root.strokeWidth
-                        accessibleName: String(modelData)
-                        helpText: ''
-                        checked: current === modelData
-                        onClicked: root.hasFontSize ? root.fontSizeChosen(modelData) : root.widthChosen(modelData)
-                        contentItem: Item {
-                            implicitWidth: Metrics.exposedIcon
-                            implicitHeight: Metrics.exposedIcon
-                            Rectangle {
-                                visible: !root.hasFontSize
-                                anchors.centerIn: parent
-                                readonly property real diameter: Math.max(4, Math.min(18, 3 + presetButton.modelData * 0.75))
-                                width: diameter
-                                height: diameter
-                                radius: diameter / 2
-                                color: presetButton.checked ? Theme.tokens.accent : Theme.tokens.text
-                            }
-                            PentadText {
-                                visible: root.hasFontSize
-                                anchors.centerIn: parent
-                                role: 'caption'
-                                wrapMode: Text.NoWrap
-                                color: presetButton.checked ? Theme.tokens.accent : Theme.tokens.text
-                                text: presetButton.modelData
-                            }
-                        }
-                    }
-                }
-            }
-            PentadSpinBox {
-                id: sizeControl
-                width: parent.width
-                implicitHeight: Metrics.controlSmall
-                from: root.hasFontSize ? 8 : 1
-                to: root.hasFontSize ? 144 : 48
-                stepSize: root.hasFontSize ? 2 : 1
-                value: root.hasFontSize ? root.fontSize : root.strokeWidth
-                enabled: !root.busy
-                accessibleName: root.hasFontSize ? root.services.text('Text size') : root.services.text('Stroke width')
-                font.features: ({
-                        'tnum': 1
-                    })
-                onValueModified: root.hasFontSize ? root.fontSizeChosen(value) : root.widthChosen(value)
-                background: ContinuousSurface {
-                    extent: 8
-                    fill: sizeControl.activeFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.20)) : sizeControl.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surface
-                }
-                up.indicator: PentadIcon {
-                    color: sizeControl.up.pressed || sizeControl.up.hovered || sizeControl.activeFocus ? Theme.tokens.accent : Theme.tokens.textMuted
-                    x: sizeControl.width - 36
-                    width: 16
-                    height: sizeControl.height
-                    source: Qt.resolvedUrl('../../assets/icons/material/media/add-symbolic.svg')
-                }
-                down.indicator: PentadIcon {
-                    color: sizeControl.down.pressed || sizeControl.down.hovered || sizeControl.activeFocus ? Theme.tokens.accent : Theme.tokens.textMuted
-                    x: sizeControl.width - 20
-                    width: 16
-                    height: sizeControl.height
-                    source: Qt.resolvedUrl('../../assets/icons/material/media/remove-symbolic.svg')
-                }
-            }
-        }
-        onAboutToShow: root.placePopup(sizePopup, sizeChip)
-        onOpened: sizeControl.forceActiveFocus()
-        onClosed: {
-            if (root.visible && sizeChip.enabled)
-                sizeChip.forceActiveFocus();
         }
     }
 }

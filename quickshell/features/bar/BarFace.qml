@@ -3,6 +3,7 @@ import Quickshell
 import qs.theme
 import qs.components
 import '../../logic/bar-density.mjs' as Density
+import '../../logic/workspaces.mjs' as Workspaces
 
 Item {
     id: root
@@ -164,18 +165,51 @@ Item {
             visible: root.layout.showWorkspaces && choices.length > 0
             height: root.height
         }
-        Column {
+        // The focused window's class and title, or the Pentad desktop when the visible workspace is
+        // empty (the workspace capsule then shows the colour mark, so the name stands alone here).
+        // Both lines elide inside the room before the centre; nothing is cut mid-glyph.
+        Item {
             id: activeTitle
             objectName: "active-window-title"
-            readonly property var value: root.workspaceState.kind === 'ready' ? root.workspaceState.value : null
-            readonly property var output: value ? value.outputs.find(function(item) { return item.name === root.outputId || item.id === root.outputId }) : null
-            visible: root.layout.showActiveTitle && root.titleRoom >= root.titleMinimum && !!value && !!output
-                && value.focusedOutputId === output.id && !!value.activeTitle
-            width: visible ? Math.max(0, Math.min(320, center.x - left.x - x - 8)) : 0
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: -2
-            Text { textFormat: Text.PlainText; width: parent.width; height: 12; text: parent.value ? parent.value.activeClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-            Text { textFormat: Text.PlainText; width: parent.width; height: 15; text: parent.value ? parent.value.activeTitle : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: Metrics.textBody; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            readonly property var titleState: root.workspaceState.kind === 'ready'
+                ? Workspaces.activeTitleState(root.workspaceState.value, root.outputId) : null
+            readonly property bool desktop: !!titleState && titleState.kind === 'desktop'
+            readonly property real room: Math.max(0, center.x - left.x - x - 8)
+            visible: root.layout.showActiveTitle && root.titleRoom >= root.titleMinimum && !!titleState
+            width: visible ? Math.min(desktop ? desktopIdentity.implicitWidth : 320, room) : 0
+            height: parent.height
+            clip: true
+            Column {
+                id: windowTitle
+                objectName: "active-window-title-text"
+                visible: !activeTitle.desktop
+                width: parent.width
+                anchors.verticalCenter: parent.verticalCenter
+                // The app line and the title touch, never overlap: at -2 the caption's descenders met the title's caps.
+                spacing: 0
+                Text { textFormat: Text.PlainText; width: parent.width; height: 12; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.appClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                Text { textFormat: Text.PlainText; width: parent.width; height: 15; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.title : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: Metrics.textBody; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            }
+            Row {
+                id: desktopIdentity
+                objectName: "empty-desktop-identity"
+                visible: activeTitle.desktop
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                PentadText {
+                    id: desktopLabel
+                    objectName: "empty-desktop-label"
+                    wrapMode: Text.NoWrap
+                    maximumLineCount: 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, activeTitle.room)
+                    text: typeof root.services.text === 'function' ? root.services.text('Pentad desktop') : 'Pentad desktop'
+                    font.family: root.identityFont
+                    font.weight: 500
+                    renderType: Text.NativeRendering
+                    elide: Text.ElideRight
+                }
+            }
         }
     }
     // The island sits on the bar's physical centre and each wing takes room only from its own half (see

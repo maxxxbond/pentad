@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))  # the lexer ships next to this file; appended so stdlib wins
+import pentad_emoji as emoji  # noqa: E402
 import pentad_lua as lua  # noqa: E402
 from pentad_i18n import Text  # noqa: E402
 
@@ -1093,6 +1094,9 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         warnings.append(text("This is not a Hyprland session right now; Pentad runs inside Hyprland."))
     warnings.extend(shell_conflicts(survey(root, env, system_root), env, text))
     warnings.extend(lock_notes(env, system_root, text))
+    if emoji.needs_fonttools(env):
+        warnings.append(text("Google's 3D emoji are installed, but Qt shows them blank until python-fonttools is installed; Pentad then converts them when it starts."))
+        optional_packages.append("python-fonttools")
     if warnings:
         report.heading(text("Heads-up"))
         for warning in warnings:

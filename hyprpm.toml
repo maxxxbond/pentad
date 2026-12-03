@@ -1,0 +1,14 @@
+# Lets hyprpm build Pentad's optional Hyprland plugin by hand (docs/development/drag-and-drop.md).
+# The Settings switch builds the same source without hyprpm; use one route, not both.
+[repository]
+name = "pentad"
+authors = ["Pentad contributors"]
+
+[drag-motion]
+description = "Lean and trail the drag icon of any app with the pointer's speed"
+authors = ["Pentad contributors"]
+output = "build/drag-motion/libpentad-drag-motion.so"
+build = [
+    "cmake -S native/drag-motion -B build/drag-motion -DCMAKE_BUILD_TYPE=Release",
+    "cmake --build build/drag-motion --parallel",
+]

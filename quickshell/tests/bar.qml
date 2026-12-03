@@ -464,8 +464,14 @@ ShellRoot {
                 root.interactionChecks.push({ name: 'left-bar-hover-expands-workspaces', passed: wide.workspaceSwitcher.expanded && wide.workspaceSwitcher.width > 36 });
                 var expandedIcon = root.findNamedItem(wide.workspaceSwitcher, 'expanded-workspace-icon');
                 var expandedFallback = root.findNamedItem(wide.workspaceSwitcher, 'expanded-workspace-fallback');
-                root.interactionChecks.push({ name: 'empty-workspace-image-keeps-expanded-dot', passed: !!expandedIcon && String(expandedIcon.source) === ''
-                    && !expandedIcon.visible && !!expandedFallback && expandedFallback.visible && expandedFallback.text === '•' });
+                var expandedLogo = root.findNamedItem(wide.workspaceSwitcher, 'expanded-workspace-logo');
+                var otherFallback = root.findNamedItem(wide.workspaceSwitcher, 'expanded-workspace-fallback-2');
+                var otherLogo = root.findNamedItem(wide.workspaceSwitcher, 'expanded-workspace-logo-2');
+                root.interactionChecks.push({ name: 'empty-active-workspace-shows-colour-logo-expanded', passed: !!expandedIcon && String(expandedIcon.source) === ''
+                    && !expandedIcon.visible && !!expandedLogo && expandedLogo.visible && expandedLogo.colourful
+                    && !!expandedFallback && expandedFallback.opacity === 0 });
+                root.interactionChecks.push({ name: 'empty-inactive-workspace-keeps-expanded-dot', passed: !!otherLogo && !otherLogo.visible
+                    && !!otherFallback && otherFallback.visible && otherFallback.text === '•' });
                 wide.workspaceHeld = true;
                 // Click the slot itself: a fixed x lands in the 2 px gap between 32 px slots.
                 var secondWorkspace = root.findNamedItem(wide.workspaceSwitcher, 'workspace-focus-target-2');
@@ -480,8 +486,10 @@ ShellRoot {
             stop();
             var collapsedIcon = root.findNamedItem(wide.workspaceSwitcher, 'collapsed-workspace-icon');
             var collapsedFallback = root.findNamedItem(wide.workspaceSwitcher, 'collapsed-workspace-fallback');
-            root.interactionChecks.push({ name: 'empty-workspace-image-keeps-collapsed-dot', passed: !!collapsedIcon && String(collapsedIcon.source) === ''
-                && !collapsedIcon.visible && !!collapsedFallback && collapsedFallback.visible && collapsedFallback.text === '•' });
+            var collapsedLogo = root.findNamedItem(wide.workspaceSwitcher, 'collapsed-workspace-logo');
+            root.interactionChecks.push({ name: 'empty-workspace-shows-collapsed-colour-logo', passed: !!collapsedIcon && String(collapsedIcon.source) === ''
+                && !collapsedIcon.visible && !!collapsedLogo && collapsedLogo.visible && collapsedLogo.colourful
+                && String(collapsedLogo.source).indexOf('logo-colour') >= 0 && !!collapsedFallback && !collapsedFallback.visible });
             const toolsWidget = root.findNamedItem(wide, 'quick-tools-widget');
             const toolButtons = toolsWidget ? toolsWidget.buttonRepeater : null;
             const activeTitle = root.findNamedItem(wide, 'active-window-title');

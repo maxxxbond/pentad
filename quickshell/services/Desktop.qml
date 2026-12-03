@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/telemetry.mjs" as Telemetry
 import "../logic/bar-tools.mjs" as Tools
+import "../logic/capture.mjs" as Capture
 import "../logic/tool-feedback.mjs" as Feedback
 import "../logic/keyboard-layout.mjs" as KeyboardLayout
 
@@ -509,7 +510,8 @@ QtObject {
             const filename = "pentad-" + new Date().toISOString().replace(/[:.]/g, "-") + (capture.record ? ".mp4" : ".png");
             const path = directory + "/" + filename;
             if (capture.record) recordingPath = path;
-            run(["mkdir", "-p", directory], (capture.record ? "record-dir:" : "screenshot-dir:") + JSON.stringify({ geometry: capture.geometry, path: path }), requestId);
+            run(["mkdir", "-p", directory], (capture.record ? "record-dir:" : "screenshot-dir:")
+                + JSON.stringify({ geometry: capture.geometry, output: capture.output, path: path }), requestId);
             return;
         }
         if (purpose.startsWith("script:")) {
@@ -562,8 +564,14 @@ QtObject {
             const record = purpose.startsWith("record-dir:");
             const payload = JSON.parse(purpose.slice(record ? "record-dir:".length : "screenshot-dir:".length));
             if (record) {
+                const command = Capture.recordingCommand(payload.path, payload);
+                if (!command) {
+                    recordRequest = "";
+                    commandFinished(requestId, { ok: false, reason: "unavailable", message: "The recording target is unavailable" });
+                    return;
+                }
                 recordStarting = true;
-                recorderProcess.command = ["wf-recorder", "-g", payload.geometry, "-f", payload.path]; recorderProcess.running = true;
+                recorderProcess.command = command; recorderProcess.running = true;
             } else run(["grim", "-g", payload.geometry, payload.path], "screenshot:" + payload.path, requestId);
         } else if (purpose.startsWith("screenshot:")) {
             commandFinished(requestId, { ok: true, reason: "ok", message: "Screenshot saved", path: purpose.slice("screenshot:".length) });
@@ -584,7 +592,8 @@ QtObject {
             const filename = "pentad-" + new Date().toISOString().replace(/[:.]/g, "-") + (capture.record ? ".mp4" : ".png");
             const path = directory + "/" + filename;
             if (capture.record) recordingPath = path;
-            run(["mkdir", "-p", directory], (capture.record ? "record-dir:" : "screenshot-dir:") + JSON.stringify({ geometry: capture.geometry, path: path }), requestId);
+            run(["mkdir", "-p", directory], (capture.record ? "record-dir:" : "screenshot-dir:")
+                + JSON.stringify({ geometry: capture.geometry, output: capture.output, path: path }), requestId);
             return;
         }
         if (purpose.startsWith("record-dir:") || purpose.startsWith("pictures:")) {
@@ -625,6 +634,22 @@ QtObject {
         delete next[requestId];
         pickFiles = next;
         if (/^\/.*\/pentad-pick-[0-9a-f]{32}\.png$/.test(path)) run(["rm", "-f", path], "notice", "");
+    }
+
+    function beginRecording(requestId, target) {
+        run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify(Object.assign({ record: true }, target)), requestId);
+    }
+
+    function recordFullScreen(requestId) {
+        const screenNames = Quickshell.screens.map(screen => String(screen.name));
+        const focused = Hyprland.focusedMonitor;
+        const output = Capture.recordingOutput(screenNames, focused ? String(focused.name) : "");
+        if (!output) {
+            recordRequest = "";
+            commandFinished(requestId, { ok: false, reason: "unavailable", message: "No active monitor is available for recording" });
+            return;
+        }
+        beginRecording(requestId, { output: output });
     }
 
     // Ask the Pentad overlay for an area; the tool continues in onPicked below.
@@ -686,7 +711,7 @@ QtObject {
                 return;
             }
             const area = result.logical.x + "," + result.logical.y + " " + result.logical.width + "x" + result.logical.height;
-            run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify({ geometry: area, record: true }), requestId);
+            beginRecording(requestId, { geometry: area });
         } else if (kind === "ocr") {
             if (root.worker && root.worker.accepts("image.ocr")) recognizeInWorker(requestId, result.path, languages);
             else withFile(Tools.ocrScript(languages), [], "script:ocr");
@@ -816,10 +841,11 @@ QtObject {
             Qt.callLater(function() { root.commandFinished(requestId, { ok: false, reason: "denied", message: "Desktop actions are disabled in preview or safe mode" }); });
             return requestId;
         }
-        if ((name === "record" && recordPending) || (name === "inhibit" && inhibitPending)) {
+        if (((name === "record" || name === "record-screen") && recordPending)
+            || (name === "record-screen" && recording) || (name === "inhibit" && inhibitPending)) {
             const action = name;
             Qt.callLater(function() {
-                root.commandFinished(requestId, { ok: false, reason: "busy", message: action === "record"
+                root.commandFinished(requestId, { ok: false, reason: "busy", message: action === "record" || action === "record-screen"
                     ? "A recording operation is already in progress" : "A sleep inhibition operation is already in progress" });
             });
             return requestId;
@@ -834,6 +860,11 @@ QtObject {
         else if (name === "record" && recording) {
             trackTool(requestId, "record");
             recordRequest = requestId; recordStopping = true; recorderProcess.signal(2);
+        }
+        else if (name === "record-screen") {
+            trackTool(requestId, "record");
+            recordRequest = requestId;
+            recordFullScreen(requestId);
         }
         else if (name === "record") {
             trackTool(requestId, "record");

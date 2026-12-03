@@ -70,7 +70,7 @@ export function raisedOn(hex, against, level) {
 // The light palette carries the same sage tint as the dark one, so the two read as one family.
 export const palettes = {
   dark: {
-    surface: "#111311",
+    surface: "#0D0F0D",
     surfaceRaised: "#191D18",
     surfaceOverlay: "#242A22",
     text: "#F2F4F1",

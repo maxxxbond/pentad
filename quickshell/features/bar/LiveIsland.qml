@@ -53,10 +53,12 @@ Item {
     readonly property var focusSessions: services.focusSessions || null
     readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
         ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining } : null
-    // A game left in the background (services.gameMode): the island names it and leads back to it.
+    // Games left in the background (services.gameMode): the island names one and leads back to it; with
+    // several, the mouse wheel goes through them.
     readonly property var gameMode: services.gameMode || null
-    readonly property var gameActivity: gameMode && gameMode.phase === 'away'
-        ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed } : null
+    readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
+        ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
+            position: gameMode.pickedIndex + 1, count: gameMode.games.length } : null
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
@@ -177,7 +179,8 @@ Item {
         services.media.selectPlayer(id);
     }
     function handleWheel(wheel) {
-        if (!canCycle) { wheel.accepted = false; return; }
+        const games = !!activity && activity.kind === 'game' && activity.count > 1;
+        if (!canCycle && !games) { wheel.accepted = false; return; }
         var pixels = wheel.pixelDelta.y || wheel.pixelDelta.x;
         var delta = pixels || wheel.angleDelta.y || wheel.angleDelta.x;
         wheel.accepted = true;
@@ -186,7 +189,8 @@ Item {
         wheelPending += delta;
         if (Math.abs(wheelPending) < (pixels ? 40 : 120)) return;
         wheelPending = 0;
-        cycleSource(delta < 0 ? 1 : -1);
+        if (games) gameMode.cycle(delta < 0 ? 1 : -1);
+        else cycleSource(delta < 0 ? 1 : -1);
     }
     implicitWidth: !player ? (activity ? 240 : Metrics.logo) : 240 + (expandedWidth - 240) * expandProgress
     implicitHeight: player ? 32 + (barHeight - 32) * expandProgress : activity ? 32 : Metrics.logo
