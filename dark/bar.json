@@ -1,0 +1,300 @@
+{
+  "status": "pass",
+  "scenario": "bar",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "wide-island-physical-center",
+      "status": "pass"
+    },
+    {
+      "name": "compact-island-physical-center",
+      "status": "pass"
+    },
+    {
+      "name": "constrained-title-width-stays-before-center",
+      "status": "pass"
+    },
+    {
+      "name": "wide-bar-shows-both-wings",
+      "status": "pass",
+      "detail": "{\"width\":2048,\"telemetry\":true,\"tools\":true,\"centerLeft\":755,\"centerRight\":1144,\"leftResting\":36,\"rightContentLeft\":1751}"
+    },
+    {
+      "name": "narrow-bar-keeps-telemetry-in-its-half",
+      "status": "pass",
+      "detail": "{\"width\":1024,\"telemetry\":true,\"tools\":true,\"centerLeft\":243,\"centerRight\":632,\"leftResting\":36,\"rightContentLeft\":727}"
+    },
+    {
+      "name": "shown-wings-keep-clear-of-side-content",
+      "status": "pass",
+      "detail": "{\"width\":2048,\"telemetry\":true,\"tools\":true,\"centerLeft\":755,\"centerRight\":1144,\"leftResting\":36,\"rightContentLeft\":1751} {\"width\":1024,\"telemetry\":true,\"tools\":true,\"centerLeft\":243,\"centerRight\":632,\"leftResting\":36,\"rightContentLeft\":727} {\"width\":1240,\"telemetry\":true,\"tools\":true,\"centerLeft\":351,\"centerRight\":740,\"leftResting\":36,\"rightContentLeft\":943}"
+    },
+    {
+      "name": "bar-height-from-layout",
+      "status": "pass"
+    },
+    {
+      "name": "preview-actions-denied",
+      "status": "pass"
+    },
+    {
+      "name": "geist-font",
+      "status": "pass"
+    },
+    {
+      "name": "telemetry-glyph-font",
+      "status": "pass"
+    },
+    {
+      "name": "tools-default-set-is-two-toggles-and-capture",
+      "status": "pass"
+    },
+    {
+      "name": "active-title-width-stays-before-center",
+      "status": "pass"
+    },
+    {
+      "name": "tray-divider-separates-tray-from-status",
+      "status": "pass"
+    },
+    {
+      "name": "keyboard-indicator-shows-and-switches-layout",
+      "status": "pass"
+    },
+    {
+      "name": "keyboard-indicator-scroll-steps-through-layouts",
+      "status": "pass"
+    },
+    {
+      "name": "keyboard-indicator-right-click-lists-every-layout",
+      "status": "pass"
+    },
+    {
+      "name": "audio-indicator-right-click-lists-devices",
+      "status": "pass"
+    },
+    {
+      "name": "microphone-indicator-names-capturing-apps",
+      "status": "pass",
+      "detail": "{\"visible\":true,\"width\":20,\"text\":\"Microphone: Handy\"}"
+    },
+    {
+      "name": "microphone-indicator-muted-lists-every-app",
+      "status": "pass"
+    },
+    {
+      "name": "microphone-indicator-uses-bundled-icons",
+      "status": "pass",
+      "detail": "{\"source\":\"file:///tmp/pentad-qs-test-UCrScs/config/quickshell-fixture/assets/icons/material/media/mic-symbolic.svg\",\"icon\":true,\"status\":1}"
+    },
+    {
+      "name": "microphone-indicator-hidden-when-idle",
+      "status": "pass"
+    },
+    {
+      "name": "bar-microphone-indicator-hidden-without-audio",
+      "status": "pass"
+    },
+    {
+      "name": "privacy-icons-keep-portrait-wings-steady",
+      "status": "pass",
+      "detail": "{\"inputs\":{\"width\":1080,\"inset\":186,\"gap\":4,\"spacing\":8,\"island\":36,\"left\":36,\"right\":224,\"telemetry\":247,\"tools\":98},\"rest\":{\"telemetry\":true,\"tools\":true},\"restRight\":224,\"slack\":2,\"states\":[{\"telemetry\":true,\"tools\":true,\"microphone\":true,\"width\":224,\"right\":224},{\"telemetry\":true,\"tools\":true,\"microphone\":false,\"width\":196,\"right\":224},{\"telemetry\":true,\"tools\":true,\"microphone\":true,\"width\":224,\"right\":224},{\"telemetry\":true,\"tools\":true,\"microphone\":false,\"width\":196,\"right\":224}],\"recordingRight\":252,\"recordingWidth\":224,\"afterRight\":224}"
+    },
+    {
+      "name": "clock-divider-separates-status-from-system-slot",
+      "status": "pass"
+    },
+    {
+      "name": "clock-divider-hidden-for-saved-system-without-clock",
+      "status": "pass"
+    },
+    {
+      "name": "battery-percent-follows-layout",
+      "status": "pass",
+      "detail": "64%/true"
+    },
+    {
+      "name": "telemetry-popup-starts-closed",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-hover-does-not-open-details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-pointer-click-dispatched",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-click-opens-details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-popup-is-native-and-exceeds-panel-height",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-popup-uses-shared-popover",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-gauges-show-cpu-gpu-and-memory-values",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-network-rates-are-two-rows-inside-circle",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-popup-input-follows-continuous-contour",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-popup-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-pointer-over-details-keeps-popup-open",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-second-click-closes-details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-opens-before-escape",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-shared-escape-dismissal-closes-details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-reopens-after-escape",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-native-dismissal-clears-open-state",
+      "status": "pass",
+      "detail": "Exercises the native dismissal state hook, not a compositor click-away event."
+    },
+    {
+      "name": "telemetry-hidden-view-closes-details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-disabled-wing-closes-details",
+      "status": "pass",
+      "detail": "{\"openBeforeDisabling\":true,\"open\":false}"
+    },
+    {
+      "name": "telemetry-disabled-wing-does-not-open-details",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-output-owned-popup-opens",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-output-destruction-disposes-popup",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-translated-multiple-gpus-and-large-rates-fit",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-five-metrics-use-three-columns-and-centered-last-pair",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-multiple-gpu-gauges-preserve-values",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-missing-data-has-empty-meters-and-no-fabricated-rates",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "telemetry-seven-metrics-center-the-last-circle",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "left-bar-hover-expands-workspaces",
+      "status": "pass"
+    },
+    {
+      "name": "empty-active-workspace-shows-colour-logo-expanded",
+      "status": "pass"
+    },
+    {
+      "name": "empty-inactive-workspace-keeps-expanded-dot",
+      "status": "pass"
+    },
+    {
+      "name": "workspace-pointer-dispatches-selected-id",
+      "status": "pass"
+    },
+    {
+      "name": "empty-workspace-shows-collapsed-colour-logo",
+      "status": "pass"
+    },
+    {
+      "name": "active-title-capture",
+      "status": "pass"
+    },
+    {
+      "name": "tray-divider-hidden-when-tray-empty",
+      "status": "pass"
+    },
+    {
+      "name": "bar-capture",
+      "status": "pass"
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/bar.json.png",
+    "/tmp/pl/dark/bar.json.png.telemetry-popup.png",
+    "/tmp/pl/dark/bar.json.png.active-title.png",
+    "/tmp/pl/dark/bar.json.log"
+  ]
+}

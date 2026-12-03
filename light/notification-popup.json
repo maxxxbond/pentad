@@ -1,0 +1,144 @@
+{
+  "status": "pass",
+  "scenario": "notification-popup",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "preview-restored-without-native-server",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "initial-focused-output-routes-three",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "initial-popup-window-visible",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "focus-change-retains-existing-routes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "removed-output-reroutes-once",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "popup-sizes-match-card-stack",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "long-card-actions-fit",
+      "status": "pass",
+      "detail": "cards=3, first=71.6/71.6"
+    },
+    {
+      "name": "repeat-folds-into-one-card",
+      "status": "pass",
+      "detail": "repeats=[1,2,1]"
+    },
+    {
+      "name": "sticky-popups-remain-after-multiple-frames",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "no-repeated-presentation-acknowledgements",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "detail-shows-when-created-hidden",
+      "status": "pass",
+      "detail": "visible=true height=38.4"
+    },
+    {
+      "name": "source-style-header-and-action-row",
+      "status": "pass",
+      "detail": "[\"L--\",\"LS-\",\"LS-\"]"
+    },
+    {
+      "name": "line-style-rests-on-one-line",
+      "status": "pass",
+      "detail": "[56,56,56]"
+    },
+    {
+      "name": "line-style-keeps-detail-inline",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "line-style-opens-under-pointer",
+      "status": "pass",
+      "detail": "height=177.4"
+    },
+    {
+      "name": "open-cards-follow-a-style-change",
+      "status": "pass",
+      "detail": "[\"line:56\",\"line:56\",\"line:56\"]"
+    },
+    {
+      "name": "hover-marks-card-clickable",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "hover-keeps-title-wrap",
+      "status": "pass",
+      "detail": "rest=232 hover=232"
+    },
+    {
+      "name": "swipe-reduced-motion-follows-pointer",
+      "status": "pass",
+      "detail": "peak=259 dismissed=[\"1212190.4\"]"
+    },
+    {
+      "name": "swipe-reduced-motion-dismisses",
+      "status": "pass",
+      "detail": "peak=259 dismissed=[\"1212190.4\"]"
+    },
+    {
+      "name": "swipe-animated-follows-pointer",
+      "status": "pass",
+      "detail": "peak=259 dismissed=[\"1212190.4\",\"1212190.3\"]"
+    },
+    {
+      "name": "swipe-animated-dismisses",
+      "status": "pass",
+      "detail": "peak=259 dismissed=[\"1212190.4\",\"1212190.3\"]"
+    },
+    {
+      "name": "swipe-short-follows-pointer",
+      "status": "pass",
+      "detail": "peak=72 dismissed=[\"1212190.4\",\"1212190.3\"]"
+    },
+    {
+      "name": "swipe-short-springs-back",
+      "status": "pass",
+      "detail": "peak=72 dismissed=[\"1212190.4\",\"1212190.3\"]"
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/light/notification-popup.json.log"
+  ]
+}

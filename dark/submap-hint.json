@@ -1,0 +1,184 @@
+{
+  "status": "pass",
+  "scenario": "submap-hint",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "no-window-without-submap",
+      "status": "pass",
+      "detail": "{\"binds\":\"loading\",\"native\":\"loading\"}"
+    },
+    {
+      "name": "services-wire-the-submap",
+      "status": "pass",
+      "detail": "{\"active\":true,\"state\":\"ready\",\"rows\":[\"→ | resizeactive 20 0\",\"← | resizeactive -20 0\",\"Esc | submap reset\"]}"
+    },
+    {
+      "name": "services-reset-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "calm-overlay-window",
+      "status": "pass",
+      "detail": "{\"layer\":3,\"focus\":0,\"namespace\":\"pentad-submap-hint\",\"exclusion\":0,\"zone\":0}"
+    },
+    {
+      "name": "clicks-pass-through",
+      "status": "pass",
+      "detail": "[0,0,0]"
+    },
+    {
+      "name": "caption-names-submap",
+      "status": "pass",
+      "detail": "Submap: resize"
+    },
+    {
+      "name": "rows-render",
+      "status": "pass",
+      "detail": "[\"→ | resizeactive 20 0\",\"← | resizeactive -20 0\",\"Esc | submap reset\"]"
+    },
+    {
+      "name": "keycaps-look-like-the-cheatsheet",
+      "status": "pass",
+      "detail": "[[\"→\",\"PentadKeycap_QMLTYPE_26_QML_30\",24],[\"←\",\"PentadKeycap_QMLTYPE_26_QML_30\",24],[\"Esc\",\"PentadKeycap_QMLTYPE_26_QML_30\",24]]"
+    },
+    {
+      "name": "no-overflow-for-few-rows",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "binds-read-for-the-submap",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture.en",
+      "status": "pass",
+      "detail": "/tmp/pl/dark/submap-hint.json.png"
+    },
+    {
+      "name": "translated-caption",
+      "status": "pass",
+      "detail": "[Submap: resize]"
+    },
+    {
+      "name": "capture.translated.png",
+      "status": "pass",
+      "detail": "/tmp/pl/dark/submap-hint.json.png.translated.png"
+    },
+    {
+      "name": "unknown-submap-shows-caption-only",
+      "status": "pass",
+      "detail": "{\"rows\":[],\"height\":40}"
+    },
+    {
+      "name": "capture.empty.png",
+      "status": "pass",
+      "detail": "/tmp/pl/dark/submap-hint.json.png.empty.png"
+    },
+    {
+      "name": "hides-on-reset",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "hidden-while-cheatsheet-open",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "returns-after-cheatsheet",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "steps-aside-for-screenshot",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "stays-hidden-during-screenshot",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "returns-after-screenshot",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "never-registers-with-popups",
+      "status": "pass",
+      "detail": "[]"
+    },
+    {
+      "name": "overflow-caps-rows",
+      "status": "pass",
+      "detail": "{\"rows\":[\"1 | Open application 0\",\"2 | Open application 1\",\"3 | Open application 2\",\"4 | Open application 3\",\"5 | Open application 4\",\"6 | Open application 5\",\"7 | Open application 6\",\"8 | Open application 7\",\"9 | Open application 8\",\"0 | Open application 9\",\"- | Open application 10\",\"= | Open application 11\"],\"columns\":3,\"overflow\":\"+2\",\"width\":572}"
+    },
+    {
+      "name": "capture.overflow.png",
+      "status": "pass",
+      "detail": "/tmp/pl/dark/submap-hint.json.png.overflow.png"
+    },
+    {
+      "name": "overflow-reset-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "name-is-plain-text",
+      "status": "pass",
+      "detail": "Submap: <b>x</b>"
+    },
+    {
+      "name": "final-reset-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "super-keycap-shows-logo",
+      "status": "pass",
+      "detail": "{\"rows\":[\"Super+Q | Close the window\",\"Super+Shift+← | Move it left\",\"Esc | Leave\"],\"caps\":2}"
+    },
+    {
+      "name": "capture.logo.png",
+      "status": "pass",
+      "detail": "/tmp/pl/dark/submap-hint.json.png.logo.png"
+    },
+    {
+      "name": "super-keycap-word-with-text",
+      "status": "pass",
+      "detail": "[[\"\",\"Super\",50],[\"\",\"Super\",50]]"
+    },
+    {
+      "name": "logo-reset-closes",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/submap-hint.json.png",
+    "/tmp/pl/dark/submap-hint.json.png.translated.png",
+    "/tmp/pl/dark/submap-hint.json.png.empty.png",
+    "/tmp/pl/dark/submap-hint.json.png.overflow.png",
+    "/tmp/pl/dark/submap-hint.json.png.logo.png",
+    "/tmp/pl/dark/submap-hint.json.log"
+  ]
+}

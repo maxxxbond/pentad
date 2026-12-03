@@ -1,0 +1,170 @@
+{
+  "status": "pass",
+  "scenario": "showcase",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "island-shows-crawling",
+      "status": "pass",
+      "detail": "island"
+    },
+    {
+      "name": "workspace-shows-app-icon",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture-.rest.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "control-center-loaded",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "control-center-logo",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture-main",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "tool-catalog-shown",
+      "status": "pass",
+      "detail": "17"
+    },
+    {
+      "name": "tool-activity-shown",
+      "status": "pass",
+      "detail": "4"
+    },
+    {
+      "name": "capture-.tools.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture-.media.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture-.karaoke.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "spotlight-exists",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture-.spotlight.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "screen-source",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "editor-annotated",
+      "status": "pass",
+      "detail": "3"
+    },
+    {
+      "name": "capture-.screen-tools.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "board-opens",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "board-frames-fed",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "board-shows-four-workspaces-and-play",
+      "status": "pass",
+      "detail": "{\"spaces\":[\"1\",\"2\",\"3\",\"4\"],\"games\":[\"5\"],\"newId\":\"6\"}"
+    },
+    {
+      "name": "capture-.board.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "switcher-frames-fed",
+      "status": "pass",
+      "detail": "6"
+    },
+    {
+      "name": "switcher-selects-second",
+      "status": "pass",
+      "detail": "{\"address\":\"0xg\",\"instanceId\":\"g:1\",\"appClass\":\"steam_app_2718280\",\"appId\":\"steam_app_2718280\",\"title\":\"Ember Run\",\"workspaceId\":\"5\",\"monitorId\":\"showcase\",\"x\":0,\"y\":0,\"width\":1920,\"height\":1200,\"mapped\":true,\"hidden\":false,\"pinned\":false,\"grouped\":[],\"fullscreen\":true}"
+    },
+    {
+      "name": "capture-.switcher.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "settings-shows-sound",
+      "status": "pass",
+      "detail": "sound"
+    },
+    {
+      "name": "capture-.settings.png",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "welcome-widgets-step",
+      "status": "pass",
+      "detail": "widgets card missing"
+    },
+    {
+      "name": "capture-.welcome.png",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/showcase.json.png",
+    "/tmp/pl/dark/showcase.json.png.rest.png",
+    "/tmp/pl/dark/showcase.json.png.tools.png",
+    "/tmp/pl/dark/showcase.json.png.screen-tools.png",
+    "/tmp/pl/dark/showcase.json.png.spotlight.png",
+    "/tmp/pl/dark/showcase.json.png.media.png",
+    "/tmp/pl/dark/showcase.json.png.karaoke.png",
+    "/tmp/pl/dark/showcase.json.png.board.png",
+    "/tmp/pl/dark/showcase.json.png.switcher.png",
+    "/tmp/pl/dark/showcase.json.png.settings.png",
+    "/tmp/pl/dark/showcase.json.png.welcome.png",
+    "/tmp/pl/dark/showcase.json.log"
+  ]
+}

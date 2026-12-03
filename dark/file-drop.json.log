@@ -1,0 +1,8 @@
+[33m  WARN[0m: [31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
+
+[32m  INFO[0m: Launching config: "/tmp/pentad-qs-test-FDCQw7/config/quickshell-fixture/shell.qml"
+[32m  INFO[0m: Shell ID: "4c9cefd3176404830fdfaa2c1b984189" Path ID "4c9cefd3176404830fdfaa2c1b984189"
+[32m  INFO[0m: Saving logs to "/tmp/pentad-qs-test-FDCQw7/runtime/quickshell/by-id/jo3pnmrhpt/log.qslog"
+[33m  WARN[97m scene[0m: QML Image at @components/PentadIcon.qml[21:5]: Cannot open: qrc:/qs-blackhole
+[32m  INFO[0m: Configuration Loaded
+[34m DEBUG[97m qml[0m: PENTAD_TEST {"status":"pass","checks":[{"name":"file-drop-held-file-wakes-zone-halfway","passed":true},{"name":"file-drop-file-over-zone-lifts-and-heats","passed":true},{"name":"file-drop-awake-and-hot-are-distinct-states","passed":true},{"name":"file-drop-awake-zone-is-not-highlighted","passed":true},{"name":"file-drop-circle-and-glyph-are-visible","passed":true},{"name":"file-drop-ring-shows-while-working","passed":true},{"name":"file-drop-drop-runs-to-done-and-settles","passed":true},{"name":"file-drop-static-states-do-no-work","passed":true},{"name":"file-drop-short-zone-keeps-only-text","passed":true},{"name":"file-drop-keyboard-activates-with-ring","passed":true},{"name":"file-drop-passive-zone-takes-no-focus","passed":true},{"name":"file-drop-reduced-motion-lands-at-once","passed":true}]}

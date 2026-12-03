@@ -1,0 +1,165 @@
+{
+  "status": "pass",
+  "scenario": "design-system",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "help-focus-shows-passive-bubble",
+      "status": "pass"
+    },
+    {
+      "name": "help-hover-shows-bubble-not-qt-tooltip",
+      "status": "pass"
+    },
+    {
+      "name": "help-pointer-shows-explanation",
+      "status": "pass"
+    },
+    {
+      "name": "help-tail-points-at-trigger",
+      "status": "pass"
+    },
+    {
+      "name": "help-escape-dismisses",
+      "status": "pass"
+    },
+    {
+      "name": "help-action-runs-and-closes",
+      "status": "pass"
+    },
+    {
+      "name": "help-space-shows-explanation",
+      "status": "pass"
+    },
+    {
+      "name": "help-outside-press-dismisses",
+      "status": "pass"
+    },
+    {
+      "name": "switch-pointer-toggles-once",
+      "status": "pass"
+    },
+    {
+      "name": "switch-space-key-toggles-once",
+      "status": "pass"
+    },
+    {
+      "name": "switch-knob-eases-instead-of-jumping",
+      "status": "pass"
+    },
+    {
+      "name": "switch-pending-and-disabled-reject-input",
+      "status": "pass"
+    },
+    {
+      "name": "switch-supports-right-to-left-position",
+      "status": "pass"
+    },
+    {
+      "name": "theme-resolution-and-continuous-path",
+      "status": "pass"
+    },
+    {
+      "name": "reduced-motion-setting",
+      "status": "pass"
+    },
+    {
+      "name": "marquee-and-menu-components",
+      "status": "pass"
+    },
+    {
+      "name": "continuous-surface-input-contour",
+      "status": "pass"
+    },
+    {
+      "name": "side-attachments-share-bounded-shoulder-geometry",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-circle-fits-tall-and-steps-aside-short",
+      "status": "pass"
+    },
+    {
+      "name": "scroll-and-spin-components",
+      "status": "pass"
+    },
+    {
+      "name": "requested-typeface-available",
+      "status": "pass"
+    },
+    {
+      "name": "section-header-sizes-badge-and-trailing",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-click-activates",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-space-activates",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-enter-activates",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-ring-only-from-keyboard",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-trailing-control-keeps-its-click",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-long-text-stays-inside",
+      "status": "pass"
+    },
+    {
+      "name": "list-row-mirrors-trailing-slot",
+      "status": "pass"
+    },
+    {
+      "name": "chip-sizes-and-elides",
+      "status": "pass"
+    },
+    {
+      "name": "chip-click-emits-toggled",
+      "status": "pass"
+    },
+    {
+      "name": "chip-space-and-enter-emit-toggled",
+      "status": "pass"
+    },
+    {
+      "name": "chip-host-owns-checked",
+      "status": "pass"
+    },
+    {
+      "name": "empty-state-sizes-and-wraps-inside",
+      "status": "pass"
+    },
+    {
+      "name": "empty-state-action-emits",
+      "status": "pass"
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/design-system.json.png",
+    "/tmp/pl/dark/design-system.json.log"
+  ]
+}

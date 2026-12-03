@@ -1,0 +1,239 @@
+{
+  "status": "fail",
+  "scenario": "media",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "mediaFixture": "playing",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "media-icons-load-from-local-svg-without-font-glyphs",
+      "status": "pass"
+    },
+    {
+      "name": "media-controls-fit-inside-surface-insets",
+      "status": "pass"
+    },
+    {
+      "name": "primary-transport-and-seek-have-separate-rows",
+      "status": "fail"
+    },
+    {
+      "name": "missing-cover-uses-local-svg",
+      "status": "pass"
+    },
+    {
+      "name": "karaoke-overhang",
+      "status": "pass"
+    },
+    {
+      "name": "expanded-island-starts-in-bar-without-empty-header",
+      "status": "pass"
+    },
+    {
+      "name": "karaoke-line-shrinks-then-fades-instead-of-clipping",
+      "status": "pass",
+      "detail": "{\"size\":19,\"overflows\":false,\"left\":false,\"right\":false,\"progress\":0.4375,\"offset\":0,\"textWidth\":191.75,\"width\":288}"
+    },
+    {
+      "name": "player-title-marquee-scrolls-only-when-overflowing",
+      "status": "pass"
+    },
+    {
+      "name": "empty-artwork-url-hides-wave-image",
+      "status": "pass"
+    },
+    {
+      "name": "karaoke-input-mask-follows-scene-contour",
+      "status": "pass"
+    },
+    {
+      "name": "shared-media-views",
+      "status": "pass"
+    },
+    {
+      "name": "drag-seeks-once-on-release-and-holds-target",
+      "status": "pass",
+      "detail": "{\"seeks\":[{\"id\":\"fixture.a\",\"track\":\"/track/a\",\"value\":129600000}],\"shown\":129601000}"
+    },
+    {
+      "name": "placement-preferences-independent",
+      "status": "pass"
+    },
+    {
+      "name": "source-selector-shown-with-two-players",
+      "status": "pass"
+    },
+    {
+      "name": "source-selector-hidden-with-one-player",
+      "status": "pass"
+    },
+    {
+      "name": "source-selection-synchronizes",
+      "status": "pass"
+    },
+    {
+      "name": "placement-selection-independent",
+      "status": "pass"
+    },
+    {
+      "name": "changed-preference-applied-live",
+      "status": "pass"
+    },
+    {
+      "name": "context-change-releases-old-consumer",
+      "status": "pass"
+    },
+    {
+      "name": "island-scroll-cycles-source",
+      "status": "pass"
+    },
+    {
+      "name": "popup-suppresses-karaoke-overhang",
+      "status": "pass"
+    },
+    {
+      "name": "distinct-media-consumers",
+      "status": "pass"
+    },
+    {
+      "name": "distinct-lyrics-consumers",
+      "status": "pass",
+      "detail": "[\"media-card-fixture-lyrics\",\"fixture-island-rebound\"]"
+    },
+    {
+      "name": "media-capture",
+      "status": "pass"
+    },
+    {
+      "name": "native-pointer-move-accepted",
+      "status": "pass"
+    },
+    {
+      "name": "karaoke-hover-restores-focus-card",
+      "status": "pass",
+      "detail": "{\"visible\":true,\"hit\":true}"
+    },
+    {
+      "name": "focus-play-receives-hover",
+      "status": "pass"
+    },
+    {
+      "name": "focus-exit-receives-hover",
+      "status": "pass"
+    },
+    {
+      "name": "leaving-island-restores-lyrics",
+      "status": "pass"
+    },
+    {
+      "name": "hover-survives-below-compact-footprint",
+      "status": "pass"
+    },
+    {
+      "name": "focus-transport-order-and-text-clearance",
+      "status": "fail"
+    },
+    {
+      "name": "hover-play-dispatches-current-player",
+      "status": "pass"
+    },
+    {
+      "name": "karaoke-focus-capture",
+      "status": "pass"
+    },
+    {
+      "name": "hidden-views-release-producers",
+      "status": "pass",
+      "detail": "{\"media\":[],\"lyrics\":[],\"visualizer\":[]}"
+    },
+    {
+      "name": "hidden-card-releases-artwork-and-does-not-restart",
+      "status": "pass"
+    },
+    {
+      "name": "central-menu-has-four-tabs-and-contained-body",
+      "status": "pass"
+    },
+    {
+      "name": "activity-tabs-follow-the-shell-language",
+      "status": "pass"
+    },
+    {
+      "name": "read-only-menu-does-not-launch-apps-or-save-files",
+      "status": "pass"
+    },
+    {
+      "name": "read-only-localsend-drop-is-rejected",
+      "status": "pass"
+    },
+    {
+      "name": "shelf-loads-native-file-thumbnail",
+      "status": "pass"
+    },
+    {
+      "name": "stash-tab-under-a-file-makes-its-zone-the-target",
+      "status": "pass"
+    },
+    {
+      "name": "shelf-tab-click-slides-selection-and-releases-player",
+      "status": "fail"
+    },
+    {
+      "name": "localsend-handoff-decodes-files-with-separate-argv",
+      "status": "pass"
+    },
+    {
+      "name": "embedded-stash-drop-adds-via-existing-service",
+      "status": "pass"
+    },
+    {
+      "name": "stash-open-all-shows-window-and-closes-menu",
+      "status": "pass"
+    },
+    {
+      "name": "cloud-page-stays-independent-from-shelf",
+      "status": "pass"
+    },
+    {
+      "name": "localsend-button-requests-menu-close",
+      "status": "pass"
+    },
+    {
+      "name": "central-tabs-respect-reduced-motion-and-retain-player-selection",
+      "status": "pass"
+    },
+    {
+      "name": "wrapped-focus-card-remains-hoverable",
+      "status": "pass"
+    },
+    {
+      "name": "artwork-colors-loaded-before-metadata-refresh",
+      "status": "pass"
+    },
+    {
+      "name": "media-hover-and-position-refresh-retain-artwork-colors",
+      "status": "pass",
+      "detail": "[\"#bd8990\",\"#bd8990\",\"#bd8990\",\"#bd8990\",\"fixture-island-rebound:focus-artwork\",{\"kind\":\"ready\",\"source\":\"file:///tmp/pentad-qs-test-2d3QF9/config/quickshell-fixture/tests/fixtures/media-cover.svg\"}]"
+    },
+    {
+      "name": "removed-artwork-restores-neutral-colors",
+      "status": "pass"
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/media.json.log"
+  ]
+}

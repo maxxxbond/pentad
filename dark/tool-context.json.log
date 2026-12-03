@@ -1,0 +1,65 @@
+[33m  WARN[0m: [31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
+
+[32m  INFO[0m: Launching config: "/tmp/pentad-qs-test-RtWJdZ/config/quickshell-fixture/shell.qml"
+[32m  INFO[0m: Shell ID: "0b88088fed5d431d951830d8b35313db" Path ID "0b88088fed5d431d951830d8b35313db"
+[32m  INFO[0m: Saving logs to "/tmp/pentad-qs-test-RtWJdZ/runtime/quickshell/by-id/ot5pxmrhpt/log.qslog"
+[33m  WARN[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+[33m  WARN[97m scene[0m: @features/bar/ToolsWidget.qml[153:9]: Unable to assign [undefined] to QObject*
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[34m DEBUG[97m qml[0m: PENTAD_TEST {"status":"pass","checks":[{"name":"pending-actions-block-primary-record","passed":true,"detail":""},{"name":"pending-actions-block-primary-inhibit","passed":true,"detail":""},{"name":"record-context-right-press-dispatched","passed":true,"detail":""},{"name":"record-context-opens-before-release","passed":true,"detail":""},{"name":"record-context-right-release-dispatched","passed":true,"detail":""},{"name":"record-context-release-keeps-menu-open","passed":true,"detail":""},{"name":"record-context-open-and-compact","passed":true,"detail":"{\"opened\":true,\"width\":352,\"height\":96}"},{"name":"pending-record-context-is-readable-without-primary-action","passed":true,"detail":"{\"status\":true,\"action\":false}"},{"name":"inhibit-context-right-click-dispatched","passed":true,"detail":""},{"name":"open-context-retargets-in-place","passed":true,"detail":"{\"opened\":true,\"anchor\":true}"},{"name":"pending-inhibit-context-remains-readable","passed":true,"detail":""},{"name":"inactive-inhibit-context-omits-redundant-status","passed":true,"detail":""},{"name":"inhibit-primary-click-still-dispatches","passed":true,"detail":""},{"name":"active-record-context-shows-audio-source","passed":true,"detail":""},{"name":"active-inhibit-context-omits-redundant-status","passed":true,"detail":""},{"name":"dnd-context-label-is-single-line-without-toggle","passed":true,"detail":""},{"name":"screenshot-context-right-click-dispatched","passed":true,"detail":""},{"name":"screenshot-context-uses-real-bar-and-offers-color-picker","passed":true,"detail":""},{"name":"screenshot-context-offers-full-screen-recording","passed":true,"detail":""},{"name":"secondary-color-picker-action-forwarded","passed":true,"detail":"[\"color-picker\"]"},{"name":"record-context-input-focused-for-keyboard","passed":true,"detail":"{\"objectName\":\"tools-input-record\",\"activeFocusItem\":\"tools-input-record\"}"},{"name":"menu-key-opens-record-context","passed":true,"detail":"{\"opened\":true,\"anchor\":true,\"context\":true}"},{"name":"context-popover-does-not-grab-focus","passed":true,"detail":""},{"name":"screenshot-context-reopens-for-native-capture","passed":true,"detail":""},{"name":"bar-screenshot-menu-has-contract-continuous-corners","passed":true,"detail":"{\"opened\":true,\"width\":352,\"height\":300,\"bodyTop\":0,\"contentLeft\":32,\"contentRight\":256,\"captureButton\":false,\"header\":true}"},{"name":"bar-screenshot-menu-only-offers-secondary-action","passed":true,"detail":""},{"name":"optional-popover-surface-capture","passed":true,"detail":"captured"},{"name":"tool-context-capture-saved","passed":true,"detail":""}]}

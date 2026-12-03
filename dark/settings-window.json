@@ -1,0 +1,28 @@
+{
+  "status": "blocked",
+  "scenario": "settings-window",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "status": "blocked",
+      "detail": "Fixture exceeded the 30 second timeout."
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/settings-window.json.log"
+  ]
+}

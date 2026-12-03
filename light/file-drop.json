@@ -1,0 +1,73 @@
+{
+  "status": "pass",
+  "scenario": "file-drop",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "file-drop-held-file-wakes-zone-halfway",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-file-over-zone-lifts-and-heats",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-awake-and-hot-are-distinct-states",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-awake-zone-is-not-highlighted",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-circle-and-glyph-are-visible",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-ring-shows-while-working",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-drop-runs-to-done-and-settles",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-static-states-do-no-work",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-short-zone-keeps-only-text",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-keyboard-activates-with-ring",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-passive-zone-takes-no-focus",
+      "status": "pass"
+    },
+    {
+      "name": "file-drop-reduced-motion-lands-at-once",
+      "status": "pass"
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/light/file-drop.json.png",
+    "/tmp/pl/light/file-drop.json.log"
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "status": "pass",
+  "scenario": "tool-context",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "pending-actions-block-primary-record",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "pending-actions-block-primary-inhibit",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "record-context-right-press-dispatched",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "record-context-opens-before-release",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "record-context-right-release-dispatched",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "record-context-release-keeps-menu-open",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "record-context-open-and-compact",
+      "status": "pass",
+      "detail": "{\"opened\":true,\"width\":352,\"height\":96}"
+    },
+    {
+      "name": "pending-record-context-is-readable-without-primary-action",
+      "status": "pass",
+      "detail": "{\"status\":true,\"action\":false}"
+    },
+    {
+      "name": "inhibit-context-right-click-dispatched",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "open-context-retargets-in-place",
+      "status": "pass",
+      "detail": "{\"opened\":true,\"anchor\":true}"
+    },
+    {
+      "name": "pending-inhibit-context-remains-readable",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "inactive-inhibit-context-omits-redundant-status",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "inhibit-primary-click-still-dispatches",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "active-record-context-shows-audio-source",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "active-inhibit-context-omits-redundant-status",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "dnd-context-label-is-single-line-without-toggle",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "screenshot-context-right-click-dispatched",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "screenshot-context-uses-real-bar-and-offers-color-picker",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "screenshot-context-offers-full-screen-recording",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "secondary-color-picker-action-forwarded",
+      "status": "pass",
+      "detail": "[\"color-picker\"]"
+    },
+    {
+      "name": "record-context-input-focused-for-keyboard",
+      "status": "pass",
+      "detail": "{\"objectName\":\"tools-input-record\",\"activeFocusItem\":\"tools-input-record\"}"
+    },
+    {
+      "name": "menu-key-opens-record-context",
+      "status": "pass",
+      "detail": "{\"opened\":true,\"anchor\":true,\"context\":true}"
+    },
+    {
+      "name": "context-popover-does-not-grab-focus",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "screenshot-context-reopens-for-native-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "bar-screenshot-menu-has-contract-continuous-corners",
+      "status": "pass",
+      "detail": "{\"opened\":true,\"width\":352,\"height\":300,\"bodyTop\":0,\"contentLeft\":32,\"contentRight\":256,\"captureButton\":false,\"header\":true}"
+    },
+    {
+      "name": "bar-screenshot-menu-only-offers-secondary-action",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "optional-popover-surface-capture",
+      "status": "pass",
+      "detail": "captured"
+    },
+    {
+      "name": "tool-context-capture-saved",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/light/tool-context.json.png",
+    "/tmp/pl/light/tool-context.json.png.popover.png",
+    "/tmp/pl/light/tool-context.json.log"
+  ]
+}

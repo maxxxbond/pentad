@@ -1,0 +1,75 @@
+{
+  "status": "pass",
+  "scenario": "spotlight-host",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "capsule-and-card-exist",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "home-list-shows-all-rows",
+      "status": "pass",
+      "detail": "440"
+    },
+    {
+      "name": "preview-pane-lists-the-selection-actions",
+      "status": "pass",
+      "detail": "3"
+    },
+    {
+      "name": "preview-pane-follows-selection",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "capture.home",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "file-preview-pane-visible",
+      "status": "pass",
+      "detail": "file:///tmp/pentad-qs-test-E15h64/Pictures/Sea%20Sunset.png"
+    },
+    {
+      "name": "clipboard-pane-lists-paste-copy-delete",
+      "status": "pass",
+      "detail": "4"
+    },
+    {
+      "name": "clipboard-pane-shows-the-decoded-text",
+      "status": "pass",
+      "detail": "true"
+    },
+    {
+      "name": "clipboard-colour-gets-a-swatch",
+      "status": "pass",
+      "detail": "true"
+    },
+    {
+      "name": "emoji-grid-keeps-its-own-preview",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/light/spotlight-host.json.png",
+    "/tmp/pl/light/spotlight-host.json.log"
+  ]
+}

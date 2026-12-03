@@ -1,0 +1,450 @@
+{
+  "status": "pass",
+  "scenario": "cheatsheet",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "closed-has-no-window",
+      "status": "pass",
+      "detail": "{\"kind\":\"loading\",\"value\":null,\"reason\":\"\"}"
+    },
+    {
+      "name": "overlay-opens",
+      "status": "pass",
+      "detail": "{\"frame\":[160,100,960,879],\"window\":[1280,1080],\"focus\":true,\"closes\":1,\"calls\":[\"cheatsheet:true\"]}"
+    },
+    {
+      "name": "groups-render",
+      "status": "pass",
+      "detail": "{\"blocks\":[\"group:pentad\",\"launch\",\"other\",\"group:screenshot\",\"group:shell\",\"workspaces\",\"submap:resize\",\"group:media\",\"windows\"],\"columns\":3}"
+    },
+    {
+      "name": "keycaps-render",
+      "status": "pass",
+      "detail": "[\"Super+Q | killactive\",\"Super+F | fullscreen 0\",\"Super+Alt+Space | togglefloating\",\"Super+P | pin\"]"
+    },
+    {
+      "name": "group-hues",
+      "status": "pass",
+      "detail": "{\"group:pentad\":\"#1E7148\",\"group:screenshot\":\"#A02E63\",\"group:media\":\"#0B6870\",\"group:shell\":\"#1E7148\",\"workspaces\":\"#6544A8\",\"windows\":\"#2459AE\",\"launch\":\"#835500\",\"other\":\"#4B5868\",\"submap:resize\":\"#A9431D\"}"
+    },
+    {
+      "name": "shortcuts-strip",
+      "status": "pass",
+      "detail": "[\"Super | Search apps\",\"Super+Tab | Workspace overview\",\"Super+V | Clipboard history\",\"Super+. | Emoji\"]"
+    },
+    {
+      "name": "described-binds-read-as-text",
+      "status": "pass",
+      "detail": "[\"Super | Search apps\",\"Super+Space | Search apps\",\"Super+Tab | Workspace overview\",\"Super+V | Clipboard history\",\"Super+. | Emoji\",\"Super+/ | Shortcut cheatsheet\",\"Alt+Tab | Next window\",\"Alt+` | Next window of the app\"]"
+    },
+    {
+      "name": "super-logo-by-default",
+      "status": "pass",
+      "detail": "{\"caps\":33,\"logos\":33,\"tiles\":4,\"first\":\"file:///tmp/pentad-qs-test-QYL5M6/config/quickshell-fixture/assets/icons/keys/super-pentad-symbolic.svg\"}"
+    },
+    {
+      "name": "lua-binds-hidden-by-default",
+      "status": "pass",
+      "detail": "44"
+    },
+    {
+      "name": "capture.en",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png"
+    },
+    {
+      "name": "translated-labels",
+      "status": "pass",
+      "detail": "[\"[Windows]\",\"[Workspaces]\",\"[Submap: resize]\",\"[Search by key or action]\"]"
+    },
+    {
+      "name": "capture.translated.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.translated.png"
+    },
+    {
+      "name": "show-all-reveals-lua",
+      "status": "pass",
+      "detail": "{\"shown\":47,\"other\":[\"Super+Ctrl+R | submap resize\",\"Super | Lua function without a description\",\"Super+- | Lua function without a description\",\"Super+= | Lua function without a description\"]}"
+    },
+    {
+      "name": "search-filters",
+      "status": "pass",
+      "detail": "{\"query\":\"kill\",\"rows\":[\"Super+Q | killactive\"]}"
+    },
+    {
+      "name": "card-keeps-its-height",
+      "status": "pass",
+      "detail": "886 vs 886"
+    },
+    {
+      "name": "shortcuts-hide-while-searching",
+      "status": "pass",
+      "detail": "{\"shown\":false,\"top\":0}"
+    },
+    {
+      "name": "nothing-found",
+      "status": "pass",
+      "detail": "Nothing found"
+    },
+    {
+      "name": "escape-clears-search-first",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "modifier-chips-render",
+      "status": "pass",
+      "detail": "[\"cheatsheet-mod-super\",\"cheatsheet-mod-ctrl\",\"cheatsheet-mod-alt\",\"cheatsheet-mod-shift\",\"cheatsheet-duplicates\"]"
+    },
+    {
+      "name": "chips-take-tab-and-space",
+      "status": "pass",
+      "detail": "[\"Super\"]"
+    },
+    {
+      "name": "modifier-chip-filters",
+      "status": "pass",
+      "detail": "{\"shown\":33,\"expected\":33,\"focus\":true}"
+    },
+    {
+      "name": "shortcuts-hide-for-chips",
+      "status": "pass",
+      "detail": "false"
+    },
+    {
+      "name": "capture.chips.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.chips.png"
+    },
+    {
+      "name": "modifier-chips-combine",
+      "status": "pass",
+      "detail": "[\"Super+Shift+L | Lock the session\",\"Super+Shift+1 | movetoworkspace 1\",\"Super+Shift+2 | movetoworkspace 2\",\"Super+Shift+← | movewindow l\",\"Super+Shift+→ | movewindow r\"]"
+    },
+    {
+      "name": "duplicates-chip-filters",
+      "status": "pass",
+      "detail": "{\"rows\":[\"Super+P | pin\",\"Super+P | exec hyprpicker -a\"],\"marks\":2}"
+    },
+    {
+      "name": "filters-and-search-combine",
+      "status": "pass",
+      "detail": "[\"Super+P | pin\"]"
+    },
+    {
+      "name": "escape-clears-query-and-duplicates-together",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "keyboard-view-default-layer",
+      "status": "pass",
+      "detail": "{\"view\":\"keys\",\"mods\":[\"Super\"],\"layer\":[\"Super\"]}"
+    },
+    {
+      "name": "keyboard-bound-keys",
+      "status": "pass",
+      "detail": "{\"bound\":[\"q\",\"p\",\"v\",\"slash\",\"period\",\"tab\",\"space\",\"1\",\"left\",\"print\"],\"p\":2}"
+    },
+    {
+      "name": "keyboard-key-hues",
+      "status": "pass",
+      "detail": "{\"q\":\"#2459ae\",\"ink\":\"#204680\",\"p\":\"#00000000\"}"
+    },
+    {
+      "name": "keyboard-super-logo",
+      "status": "pass",
+      "detail": "true"
+    },
+    {
+      "name": "keyboard-legend",
+      "status": "pass",
+      "detail": "[\"Pentad\",\"Screenshot\",\"Shell\",\"Workspaces\",\"Windows\",\"Launch\"]"
+    },
+    {
+      "name": "capture.keys.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.keys.png"
+    },
+    {
+      "name": "super-word-with-text-setting",
+      "status": "pass",
+      "detail": "{\"icon\":\"\",\"legend\":\"Super\",\"caps\":33,\"words\":33}"
+    },
+    {
+      "name": "super-logo-for-unknown-setting",
+      "status": "pass",
+      "detail": "file:///tmp/pentad-qs-test-QYL5M6/config/quickshell-fixture/assets/icons/keys/super-pentad-symbolic.svg"
+    },
+    {
+      "name": "keyboard-modifier-key-toggles-chip",
+      "status": "pass",
+      "detail": "[\"Super\",\"Shift\"]"
+    },
+    {
+      "name": "keyboard-key-filters-list",
+      "status": "pass",
+      "detail": "{\"rows\":[\"Super+Q | killactive\"],\"key\":\"Q\"}"
+    },
+    {
+      "name": "keyboard-card-keeps-its-height",
+      "status": "pass",
+      "detail": "929 vs 929"
+    },
+    {
+      "name": "same-key-clears-filter",
+      "status": "pass",
+      "detail": "33"
+    },
+    {
+      "name": "key-duplicates-and-search-combine",
+      "status": "pass",
+      "detail": "[\"Super+P | exec hyprpicker -a\"]"
+    },
+    {
+      "name": "escape-clears-query-key-and-duplicates-together",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "keyboard-translated",
+      "status": "pass",
+      "detail": "[21 bound] · [4 not on the keyboard]"
+    },
+    {
+      "name": "capture.keys.translated.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.keys.translated.png"
+    },
+    {
+      "name": "ctrl-tab-next-sheet",
+      "status": "pass",
+      "detail": "pentad"
+    },
+    {
+      "name": "ctrl-shift-tab-previous-sheet",
+      "status": "pass",
+      "detail": "[\"Super\"]"
+    },
+    {
+      "name": "git-hides-chips-and-switch",
+      "status": "pass",
+      "detail": "{\"chips\":false,\"listTop\":170}"
+    },
+    {
+      "name": "context-sheet-second-and-marked",
+      "status": "pass",
+      "detail": "[\"live\",\"browser\",\"pentad\",\"neovim\",\"git\",\"terminal\",\"kitty\"]"
+    },
+    {
+      "name": "ctrl-tab-follows-displayed-order",
+      "status": "pass",
+      "detail": "{\"sheet\":\"browser\",\"mods\":[\"Ctrl\"]}"
+    },
+    {
+      "name": "escape-closes",
+      "status": "pass",
+      "detail": "[\"cheatsheet:true\",\"cheatsheet:false\"]"
+    },
+    {
+      "name": "reopen-starts-with-empty-search",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reopen-resets-filters",
+      "status": "pass",
+      "detail": "{\"sheet\":\"browser\",\"view\":\"keys\",\"mods\":[\"Ctrl\"]}"
+    },
+    {
+      "name": "hues-stay-across-reopen",
+      "status": "pass",
+      "detail": "{\"browser-tabs\":\"#835500\",\"browser-navigation\":\"#1E7148\",\"browser-page\":\"#6544A8\"} vs {\"browser-tabs\":\"#835500\",\"browser-navigation\":\"#1E7148\",\"browser-page\":\"#6544A8\"}"
+    },
+    {
+      "name": "press-outside-closes",
+      "status": "pass",
+      "detail": "{\"keptOpen\":true}"
+    },
+    {
+      "name": "hides-for-screenshot",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "bar-menu-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reader-parses-output",
+      "status": "pass",
+      "detail": "{\"kind\":\"ready\",\"value\":{\"groups\":[{\"id\":\"group:window\",\"kind\":\"described\",\"label\":\"Window\",\"name\":\"Window\",\"search\":\"window\",\"binds\":[{\"keys\":[\"Super\",\"Q\"],\"description\":\"Close\",\"described\":true,\"lua\":false,\"dispatcher\":\"killactive\",\"arg\":\"\",\"submap\":\"\",\"mods\":[\"Super\"],\"key\":\"Q\",\"duplicate\":false,\"search\":\"close super q super+q q killactive \"}]},{\"id\":\"other\",\"kind\":\"builtin\",\"label\":\"Other\",\"name\":\"\",\"search\":\"other\",\"binds\":[{\"keys\":[\"Super\"],\"description\":\"\",\"described\":false,\"lua\":true,\"dispatcher\":\"__lua\",\"arg\":\"4\",\"submap\":\"\",\"mods\":[\"Super\"],\"key\":\"\",\"duplicate\":false,\"search\":\" super super super_l __lua \"}]}],\"total\":2,\"truncated\":false},\"reason\":\"\"}"
+    },
+    {
+      "name": "failed-run-is-unavailable",
+      "status": "pass",
+      "detail": "{\"kind\":\"unavailable\",\"value\":null,\"reason\":\"failed\"}"
+    },
+    {
+      "name": "oversized-output-is-ignored",
+      "status": "pass",
+      "detail": "{\"kind\":\"unavailable\",\"value\":null,\"reason\":\"too-large\"}"
+    },
+    {
+      "name": "missing-hyprctl-is-unavailable",
+      "status": "pass",
+      "detail": "{\"state\":{\"kind\":\"unavailable\",\"value\":null,\"reason\":\"missing\"},\"message\":\"Hyprland is not answering\",\"reason\":\"hyprctl was not found.\"}"
+    },
+    {
+      "name": "capture.unavailable.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.unavailable.png"
+    },
+    {
+      "name": "unavailable-escape-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "long-list-stops-at-86-percent",
+      "status": "pass",
+      "detail": "{\"frame\":929,\"window\":1080,\"content\":2659,\"list\":735}"
+    },
+    {
+      "name": "shortcuts-absent-when-none-qualify",
+      "status": "pass",
+      "detail": "[]"
+    },
+    {
+      "name": "page-down-scrolls",
+      "status": "pass",
+      "detail": "687"
+    },
+    {
+      "name": "long-list-escape-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reference-works-without-hyprland",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reference-search-empty",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reference-switch-clears-search",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reference-language-updates",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "pentad-reference-populated",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "git-english-search",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "git-translated-search",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "reference-escape-closes",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "narrow-keeps-the-list",
+      "status": "pass",
+      "detail": "{\"columns\":1,\"title\":157.421875,\"truncated\":false,\"close\":320,\"chips\":325}"
+    },
+    {
+      "name": "capture.narrow.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.narrow.png"
+    },
+    {
+      "name": "medium-width-keyboard",
+      "status": "pass",
+      "detail": "{\"columns\":2,\"keyboard\":576,\"unit\":31}"
+    },
+    {
+      "name": "capture.medium.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.medium.png"
+    },
+    {
+      "name": "wide-card-list",
+      "status": "pass",
+      "detail": "{\"columns\":5,\"width\":284,\"tiles\":[\"Super | Search apps\",\"Super+Tab | Workspace overview\",\"Super+V | Clipboard history\",\"Super+. | Emoji\",\"Super+/ | Shortcut cheatsheet\",\"Alt+Tab | Next window\"]}"
+    },
+    {
+      "name": "capture.wide.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.wide.png"
+    },
+    {
+      "name": "wide-card-keyboard",
+      "status": "pass",
+      "detail": "{\"unit\":72,\"caseBottom\":686,\"height\":1169}"
+    },
+    {
+      "name": "capture.wide.keys.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.wide.keys.png"
+    },
+    {
+      "name": "portrait-card",
+      "status": "pass",
+      "detail": "{\"columns\":3,\"unit\":50,\"content\":932,\"list\":932}"
+    },
+    {
+      "name": "capture.portrait.png",
+      "status": "pass",
+      "detail": "/tmp/pl/light/cheatsheet.json.png.portrait.png"
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/light/cheatsheet.json.png",
+    "/tmp/pl/light/cheatsheet.json.png.translated.png",
+    "/tmp/pl/light/cheatsheet.json.png.unavailable.png",
+    "/tmp/pl/light/cheatsheet.json.png.chips.png",
+    "/tmp/pl/light/cheatsheet.json.png.keys.png",
+    "/tmp/pl/light/cheatsheet.json.png.keys.translated.png",
+    "/tmp/pl/light/cheatsheet.json.png.narrow.png",
+    "/tmp/pl/light/cheatsheet.json.png.medium.png",
+    "/tmp/pl/light/cheatsheet.json.png.wide.png",
+    "/tmp/pl/light/cheatsheet.json.png.wide.keys.png",
+    "/tmp/pl/light/cheatsheet.json.png.portrait.png",
+    "/tmp/pl/light/cheatsheet.json.log"
+  ]
+}

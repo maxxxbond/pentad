@@ -1,0 +1,51 @@
+Pentad headless fixtures, light vs dark appearance
+Source: maxxxbond/pentad main @ c1fc459, scale 1, QS_ICON_THEME=Papirus-Dark, rendered 2026-12-03
+
+Command per run:
+  QS_ICON_THEME=Papirus-Dark node scripts/test-quickshell-headless.mjs --scenario <name> --appearance <mode> --scale 1 --report <mode>/<name>.json
+NOTE: the appearance must be passed as --appearance. scripts/test-quickshell.mjs overwrites
+PENTAD_GALLERY_APPEARANCE with its own --appearance value (default dark), so setting only the
+env var renders dark. A first pass made that way produced light/ == dark/ and was discarded.
+
+Layout: <mode>/<name>.json (report), <mode>/<name>.log (console + QML warnings),
+        <mode>/<name>.json.png[.<suffix>.png] (captures)
+
+Totals: 13 of 14 scenarios ran in each mode; media has 3 failing checks in both modes;
+settings-window hits the 30 s fixture timeout in both modes (one capture still written).
+
+audio-popup          light pass=12  fail=0 blocked=0 pictures=1
+bar                  light pass=60  fail=0 blocked=0 pictures=3
+cheatsheet           light pass=83  fail=0 blocked=0 pictures=11
+control-center       light pass=90  fail=0 blocked=0 pictures=6
+design-system        light pass=35  fail=0 blocked=0 pictures=1
+file-drop            light pass=12  fail=0 blocked=0 pictures=1
+lock-screen          light pass=16  fail=0 blocked=0 pictures=1
+media                light pass=49  fail=3 blocked=0 pictures=2
+    primary-transport-and-seek-have-separate-rows = fail
+    focus-transport-order-and-text-clearance = fail
+    shelf-tab-click-slides-selection-and-releases-player = fail
+notification-popup   light pass=24  fail=0 blocked=0 pictures=1
+settings-window      light pass=0   fail=0 blocked=1 pictures=1
+    fixture = blocked (Fixture exceeded the 30 second timeout.)
+showcase             light pass=27  fail=0 blocked=0 pictures=12
+spotlight-host       light pass=10  fail=0 blocked=0 pictures=1
+submap-hint          light pass=31  fail=0 blocked=0 pictures=5
+tool-context         light pass=28  fail=0 blocked=0 pictures=2
+audio-popup          dark  pass=12  fail=0 blocked=0 pictures=1
+bar                  dark  pass=60  fail=0 blocked=0 pictures=3
+cheatsheet           dark  pass=83  fail=0 blocked=0 pictures=11
+control-center       dark  pass=90  fail=0 blocked=0 pictures=6
+design-system        dark  pass=35  fail=0 blocked=0 pictures=1
+file-drop            dark  pass=12  fail=0 blocked=0 pictures=1
+lock-screen          dark  pass=16  fail=0 blocked=0 pictures=1
+media                dark  pass=49  fail=3 blocked=0 pictures=2
+    primary-transport-and-seek-have-separate-rows = fail
+    focus-transport-order-and-text-clearance = fail
+    shelf-tab-click-slides-selection-and-releases-player = fail
+notification-popup   dark  pass=24  fail=0 blocked=0 pictures=1
+settings-window      dark  pass=0   fail=0 blocked=1 pictures=1
+    fixture = blocked (Fixture exceeded the 30 second timeout.)
+showcase             dark  pass=27  fail=0 blocked=0 pictures=12
+spotlight-host       dark  pass=10  fail=0 blocked=0 pictures=1
+submap-hint          dark  pass=31  fail=0 blocked=0 pictures=5
+tool-context         dark  pass=28  fail=0 blocked=0 pictures=2

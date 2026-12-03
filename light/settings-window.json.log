@@ -1,0 +1,21 @@
+[33m  WARN[0m: [31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
+
+[32m  INFO[0m: Launching config: "/tmp/pentad-qs-test-hkeyeX/config/quickshell-fixture/shell.qml"
+[32m  INFO[0m: Shell ID: "dbb9618ac5c8a7b5bc2d55e7d4b8858a" Path ID "dbb9618ac5c8a7b5bc2d55e7d4b8858a"
+[32m  INFO[0m: Saving logs to "/tmp/pentad-qs-test-hkeyeX/runtime/quickshell/by-id/nz1q6srhpt/log.qslog"
+[33m  WARN[97m scene[0m: QML FloatingWindow (parent or ancestor of ProxyFloatingWindow) at @shell.qml[263:5]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML FloatingWindow (parent or ancestor of ProxyFloatingWindow) at @shell.qml[263:5]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[90:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[90:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[88:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[90:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[88:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[88:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[90:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[88:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[88:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[90:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @features/settings/SettingsWidgetSources.qml[88:-1]: TypeError: Property 'refreshSources' of object QObject_QML_631(0x7fbae4b1afa0) is not a function
+[33m  WARN[97m scene[0m: @shell.qml[601:-1]: TypeError: Cannot read property 'languages' of undefined

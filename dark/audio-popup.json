@@ -1,0 +1,85 @@
+{
+  "status": "pass",
+  "scenario": "audio-popup",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "popup-shows-level-mute-and-applications",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "popup-lists-both-applications",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "popup-holds-the-mixer-while-open",
+      "status": "pass",
+      "detail": "bar-sound-popup"
+    },
+    {
+      "name": "level-press-does-not-jump",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "level-drag-sets-output-volume",
+      "status": "pass",
+      "detail": "[\"volume:output:0.74\"]"
+    },
+    {
+      "name": "icon-mutes-output",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "application-drag-sets-only-its-volume",
+      "status": "pass",
+      "detail": "[\"volume:output:0.74\",\"mute:output\",\"stream-volume:s1:0.80\"]"
+    },
+    {
+      "name": "application-icon-mutes-its-stream",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "popup-still-lists-devices",
+      "status": "pass",
+      "detail": "Headphones | Speakers"
+    },
+    {
+      "name": "popup-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "closing-releases-the-mixer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "microphone-popup-has-level-and-no-applications",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl/dark/audio-popup.json.png",
+    "/tmp/pl/dark/audio-popup.json.log"
+  ]
+}
