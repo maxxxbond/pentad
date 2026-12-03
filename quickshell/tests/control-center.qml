@@ -642,7 +642,7 @@ ShellRoot {
                 return;
             }
             // The fill runs the whole capsule while dragged: near the top it passes under the device chevron
-            // without a step, the grip fades before the separator, and at 100 % the chevron ink is `onAccent`.
+            // without a step, the grip fades before the separator, and at 100 % the chevron keeps the `text` ink.
             const inputPicker = root.findNamed(panel.microphoneControls, "control-center-details-audio-input");
             const dragY = microphone.height / 2;
             const dragFrom = microphone.width * 0.3;
@@ -659,8 +659,8 @@ ShellRoot {
             root.check("full-level-fills-capsule-under-chevron", microphone.position === 1
                 && Math.abs(microphone.fillExtent - microphone.availableWidth) < 0.5 && microphone.separatorOnFill,
                 JSON.stringify({ fill: microphone.fillExtent, width: microphone.availableWidth }));
-            root.check("full-level-chevron-uses-on-accent-ink", microphone.endOnFill
-                && !!inputPicker && Qt.colorEqual(inputPicker.ink, Theme.tokens.onAccent));
+            root.check("full-level-chevron-keeps-text-ink", microphone.endOnFill
+                && !!inputPicker && Qt.colorEqual(inputPicker.ink, Theme.tokens.text));
             root.pointer.mouseRelease(microphone, microphone.width - 2, dragY, Qt.LeftButton, Qt.NoModifier, 0);
             root.check("full-level-drag-keeps-device-picker-closed", panel.detailsSection === "");
             root.fakeUiServices.audio.commandFinished(panel.microphoneControls.inputVolumeRequest, { ok: true });

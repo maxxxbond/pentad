@@ -69,12 +69,12 @@ Control {
     readonly property bool active: held || hover.hovered
     readonly property string shownValue: valueText !== "" ? valueText : value.toFixed(decimals)
     readonly property bool inkMuted: muted || !valueKnown
-    // The fill is the accent; a muted level is a quiet tint, and a bar joined to an open menu merges with it.
-    // Ink on the accent fill is `onAccent`, on the bare track `text`: each glyph is drawn twice and clipped
-    // at the fill edge, so it changes colour exactly where the fill ends.
+    // A level is not a state, so the fill is neutral: the foreground laid over the track at the handle
+    // strength. A muted level is a quieter tint, and a bar joined to an open menu merges with it. Each
+    // glyph is still drawn twice and clipped at the fill edge, so a muted ink changes exactly there.
     readonly property color fillColor: joined ? Theme.tokens.surface
-        : muted ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerWell) : Theme.tokens.accent
-    readonly property color fillInk: joined ? Theme.tokens.text : Theme.tokens.onAccent
+        : Qt.tint(Theme.tokens.surfaceOverlay, muted ? Theme.tokens.layerWell : Theme.tokens.layerHandle)
+    readonly property color fillInk: Theme.tokens.text
     readonly property bool settling: valueKnown && !steering && Number.isFinite(confirmedPosition)
         && Math.abs(confirmedPosition - position) > 0.008
     property bool lagging: false

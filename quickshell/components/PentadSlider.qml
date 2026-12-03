@@ -42,8 +42,8 @@ Slider {
     readonly property real trackLength: upright ? availableHeight : availableWidth
     // Room at the far end for an action the parent places there, such as the device chevron, marked by a
     // separator. The fill runs the whole capsule and passes under the slot, so 100 % is a full capsule;
-    // pointer input stops at the separator, the handle fades before it, and the parent switches its action
-    // to `onAccent` ink on `endOnFill`, once the fill passes the action's centre.
+    // pointer input stops at the separator, the handle fades before it, and `endOnFill` tells the
+    // parent when the fill has passed its action's centre.
     property real trailingSlot: 0
     readonly property real separatorAt: trackLength - trailingSlot
     readonly property real span: trackLength - (trailingSlot > 0 ? trailingSlot + 4 : 0)
@@ -102,12 +102,13 @@ Slider {
     readonly property bool valueOnFill: valueKnown && fillExtent > (upright ? trackLength - verticalValueY : valueLeft)
     readonly property real verticalValueY: availableHeight - span + Metrics.space4
     readonly property real valueY: verticalValueY
-    // Ink on the accent fill is `onAccent` (`surface` on an error fill), on the bare track `text`;
-    // a muted or unknown level is muted throughout.
+    // A level is not a state, so the large fill is neutral: the foreground laid over the track at the
+    // handle strength. The accent stays with what is on. Ink is `text` on the fill and on the bare
+    // track (`surface` on an error fill); a muted or unknown level is muted throughout.
     readonly property bool inkMuted: muted || !valueKnown
     readonly property color fillColor: joined ? Theme.tokens.surface : error ? Theme.tokens.error
-        : muted ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerWell) : Theme.tokens.accent
-    readonly property color fillInk: joined ? Theme.tokens.text : error ? Theme.tokens.surface : Theme.tokens.onAccent
+        : Qt.tint(Theme.tokens.surfaceOverlay, muted ? Theme.tokens.layerWell : Theme.tokens.layerHandle)
+    readonly property color fillInk: error && !joined ? Theme.tokens.surface : Theme.tokens.text
     // The large handle is a quiet stick 12 px inside the asked level's fill end, solid while held. It fades
     // out before the separator, so it never meets the parent's action.
     readonly property real stickWidth: large ? 3 : 4

@@ -153,7 +153,7 @@ Row {
             text: ""
             chevron: "right"
             iconSize: Metrics.chevronIcon
-            ink: row.endOnFill ? Theme.tokens.onAccent : Theme.tokens.text
+            ink: Theme.tokens.text
             accessibleName: row.isOutput ? row.owner.services.text("Choose audio output")
                 : row.owner.services.text("Choose microphone")
             requestedEnabled: row.owner.services.audio.active

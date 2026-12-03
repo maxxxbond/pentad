@@ -65,12 +65,12 @@ Item {
         width: root.controlSize
         height: width
         radius: height / 2
-        color: Theme.tokens.accent
+        color: Theme.tokens.surfaceRaised
         Accessible.ignored: true
         PentadLogo {
             anchors.centerIn: parent
             pixelSize: Metrics.logo - 4
-            color: Theme.tokens.onAccent
+            color: Theme.tokens.textStrong
             Accessible.ignored: true
         }
     }
