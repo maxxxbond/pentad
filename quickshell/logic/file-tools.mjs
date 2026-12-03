@@ -173,6 +173,18 @@ export function sizeChange(inputBytes, outputBytes) {
   return saved > 0 ? sizes + ' · ' + saved + '% smaller' : sizes;
 }
 
+// The numbers a finished job's card shows: how many files came out, their size, the size before
+// and how much smaller they are (0 when not smaller, or unknown).
+export function resultFacts(result) {
+  const outputs = result && Array.isArray(result.outputs) ? result.outputs : [];
+  const outputBytes = result && result.outputBytes > 0 ? result.outputBytes
+    : outputs.reduce((sum, item) => sum + (item && item.sizeBytes > 0 ? item.sizeBytes : 0), 0);
+  const inputBytes = result && result.inputBytes > 0 ? result.inputBytes : 0;
+  const saved = inputBytes > 0 && outputBytes > 0 && outputBytes < inputBytes ? Math.round((1 - outputBytes / inputBytes) * 100) : 0;
+  return { count: outputs.length, outputBytes, inputBytes, saved,
+    size: outputBytes > 0 ? formatBytes(outputBytes) : '', before: inputBytes > 0 ? formatBytes(inputBytes) : '' };
+}
+
 export function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { LOCAL_FILE, shownOptions, requestedOption, actionsFor, availableActions, defaultOptions, dragSummary, findAction, formatBytes, sizeChange, guessItems, guessMime,
+import { LOCAL_FILE, shownOptions, requestedOption, actionsFor, availableActions, defaultOptions, dragSummary, findAction, formatBytes, sizeChange, resultFacts, guessItems, guessMime,
   languageChoices, mergeFiles, outputItems, parentUri, pickAction, quickActions, requestFor, runLabel, validate } from '../../quickshell/logic/file-tools.mjs';
 
 const ALL_TOOLS = ['pentad.pdf', 'pentad.images', 'pentad.image-text', 'pentad.media', 'pentad.archive', 'pentad.checksum'];
@@ -102,6 +102,11 @@ test('formats sizes, parents, languages and hand-off items', () => {
   assert.equal(sizeChange(3040870, 101376), '2.9 MB → 99 KB · 97% smaller');
   assert.equal(sizeChange(1000, 2000), '1000 B → 2.0 KB');
   assert.equal(sizeChange(0, 10), '');
+  assert.deepEqual(resultFacts({ outputs: [{ sizeBytes: 101376 }], inputBytes: 3040870, outputBytes: 101376 }),
+    { count: 1, outputBytes: 101376, inputBytes: 3040870, saved: 97, size: '99 KB', before: '2.9 MB' });
+  assert.equal(resultFacts({ outputs: [{ sizeBytes: 2048 }, { sizeBytes: 2048 }], inputBytes: 1024 }).saved, 0);
+  assert.equal(resultFacts({ outputs: [{ sizeBytes: 2048 }, { sizeBytes: 2048 }] }).size, '4.0 KB');
+  assert.equal(resultFacts(null).count, 0);
   assert.equal(formatBytes(1536), '1.5 KB');
   assert.equal(formatBytes(50 * 1024 * 1024), '50 MB');
   assert.equal(formatBytes(-1), '');

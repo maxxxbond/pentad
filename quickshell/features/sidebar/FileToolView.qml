@@ -439,91 +439,66 @@ Item {
             }
         }
 
-        // Result
-        Item {
+        // Result: the output is the card (ResultCard), and several outputs are listed under it.
+        ResultCard {
             id: resultCard
             objectName: root.toolId + '-result'
-            visible: root.outputs.length > 0 || !!(root.result && root.result.summary && !root.result.text)
             width: parent.width
-            implicitHeight: resultColumn.implicitHeight + 16
-            readonly property string sizeLine: root.result ? Files.sizeChange(root.result.inputBytes, root.result.outputBytes) : ''
+            services: root.services
+            result: root.result
+            handoffTargets: root.handoffTargets
+            onUseElsewhere: root.services.toolWorkspace.receive(root.handoffItems, root.handoffTargets, '')
+            onDismissed: { root.result = null; root.save(); }
+        }
+        Caption {
+            objectName: root.toolId + '-summary'
+            visible: root.outputs.length > 0 && !!(root.result && root.result.summary)
+            width: parent.width
+            text: root.result && root.result.summary || ''
+            wrapMode: Text.NoWrap; elide: Text.ElideRight
+            font.features: ({ tnum: 1 })
+        }
+        Column {
+            objectName: root.toolId + '-outputs'
+            visible: root.outputs.length > 1
+            width: parent.width
+            spacing: 0
+            Repeater {
+                model: root.outputs.length > 1 ? root.outputs.slice(0, 8) : []
+                delegate: FileRow {
+                    id: outputRow
+                    required property var modelData
+                    entry: modelData
+                    draggable: true
+                    IconButton {
+                        symbol: 'tools/folder-open'; accessibleName: 'Show in folder'
+                        onClicked: Qt.openUrlExternally(Files.parentUri(outputRow.entry.uri))
+                    }
+                }
+            }
+        }
+        // A job that made no file but has something to say (a summary): Done and that line.
+        Item {
+            objectName: root.toolId + '-done'
+            visible: root.outputs.length === 0 && !!(root.result && root.result.summary && !root.result.text)
+            width: parent.width
+            implicitHeight: Metrics.controlLarge
             ContinuousSurface { anchors.fill: parent; fill: Theme.tokens.surfaceRaised; extent: Metrics.radiusCard }
-            Column {
-                id: resultColumn
-                x: 8; y: 8
-                width: parent.width - 16
-                spacing: Metrics.space1
-                Item {
-                    visible: !!(root.result && root.result.summary)
-                    width: parent.width; height: 28
-                    PentadText {
-                        objectName: root.toolId + '-summary'
-                        anchors { left: parent.left; leftMargin: Metrics.space2; right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
-                        text: root.result && root.result.summary || ''
-                        role: 'caption'; color: Theme.tokens.textMuted
-                        wrapMode: Text.NoWrap; elide: Text.ElideRight
-                        font.features: ({ tnum: 1 })
-                    }
+            Row {
+                anchors { left: parent.left; leftMargin: Metrics.space3; right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
+                spacing: Metrics.space2
+                Rectangle {
+                    width: Metrics.exposedIcon; height: width; radius: height / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.tokens.success
+                    PentadIcon { anchors.centerIn: parent; source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg'); pixelSize: Metrics.panelIcon; color: Theme.tokens.surface }
                 }
-                // Done, and what it did to the size, in words: a bar here read as a stuck progress bar.
-                Row {
-                    objectName: root.toolId + '-done'
-                    x: Metrics.space2
-                    width: parent.width - 2 * Metrics.space2
-                    height: 28
-                    spacing: Metrics.space2
-                    PentadIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
-                        pixelSize: Metrics.panelIcon
-                        color: Theme.tokens.success
-                    }
-                    PentadText {
-                        id: doneWord
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: 'Done'
-                        role: 'caption'; color: Theme.tokens.success
-                        font.weight: Font.Medium
-                    }
-                    PentadText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: resultCard.sizeLine !== ''
-                        width: Math.max(0, parent.width - x)
-                        text: '· ' + resultCard.sizeLine
-                        role: 'caption'; color: Theme.tokens.textMuted
-                        wrapMode: Text.NoWrap; elide: Text.ElideRight
-                        font.features: ({ tnum: 1 })
-                    }
-                }
-                Column {
-                    objectName: root.toolId + '-outputs'
-                    visible: root.outputs.length > 0
-                    width: parent.width
-                    spacing: 0
-                    Repeater {
-                        model: root.outputs.slice(0, 8)
-                        delegate: FileRow {
-                            id: outputRow
-                            required property var modelData
-                            entry: modelData
-                            draggable: true
-                            PentadButton { text: 'Open'; controlHeight: Metrics.controlSmall; onClicked: Qt.openUrlExternally(outputRow.entry.uri) }
-                            IconButton {
-                                symbol: 'tools/folder-open'; accessibleName: 'Show in folder'
-                                onClicked: Qt.openUrlExternally(Files.parentUri(outputRow.entry.uri))
-                            }
-                        }
-                    }
-                    Item {
-                        visible: root.handoffTargets.length > 0
-                        width: parent.width; height: Metrics.controlMedium
-                        PentadButton {
-                            anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
-                            text: 'Use in another tool'
-                            controlHeight: Metrics.controlSmall
-                            onClicked: root.services.toolWorkspace.receive(root.handoffItems, root.handoffTargets, '')
-                        }
-                    }
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - x)
+                    text: root.result && root.result.summary || ''
+                    wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    font.features: ({ tnum: 1 })
                 }
             }
         }
