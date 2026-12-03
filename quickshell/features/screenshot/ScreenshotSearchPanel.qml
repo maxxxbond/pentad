@@ -93,15 +93,26 @@ ContinuousSurface {
                     readonly property bool checked: root.selected[modelData.id] === true
                     width: list.width
                     height: root.rowHeight
+                    // A press does not focus the row, so focus here always came from the keyboard.
+                    activeFocusOnTab: true
                     Accessible.role: Accessible.CheckBox
                     Accessible.name: row.modelData.name
+                    Accessible.checkable: true
                     Accessible.checked: row.checked
+                    Accessible.focusable: true
+                    Accessible.onPressAction: root.toggle(row.modelData.id)
+                    Accessible.onToggleAction: root.toggle(row.modelData.id)
+                    Keys.onSpacePressed: root.toggle(row.modelData.id)
+                    Keys.onReturnPressed: root.toggle(row.modelData.id)
+                    Keys.onEnterPressed: root.toggle(row.modelData.id)
                     Rectangle {
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
                         radius: height / 2
                         color: rowArea.pressed ? Theme.tokens.surfaceRaised : rowArea.containsMouse ? Theme.tokens.surfaceOverlay : 'transparent'
+                        border.width: row.activeFocus ? Metrics.focusRing : 0
+                        border.color: Theme.tokens.accent
                     }
                     Rectangle {
                         id: box

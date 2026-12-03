@@ -290,7 +290,7 @@ Row {
             height: Metrics.statusIcon
             pixelSize: Metrics.statusIcon
             accessibleName: !parent.battery || parent.battery.percent === null
-                ? "Battery charge unknown" : `Battery ${Math.round(parent.battery.percent)}%`
+                ? root.text("Battery charge unknown") : root.text("Battery {percent}%", { percent: Math.round(parent.battery.percent) })
             source: {
                 const b = parent.battery;
                 if (!b) return Qt.resolvedUrl("../../assets/icons/material/battery-unknown-symbolic.svg");
@@ -307,7 +307,7 @@ Row {
             objectName: "battery-tooltip"
             visible: batteryMouse.containsMouse
             text: batteryIndicator.battery && batteryIndicator.battery.percent !== null
-                ? Math.round(batteryIndicator.battery.percent) + "%" : "Battery unavailable"
+                ? Math.round(batteryIndicator.battery.percent) + "%" : root.text("Battery unavailable")
         }
     }
 }

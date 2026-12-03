@@ -16,6 +16,8 @@ Item {
     implicitHeight: pixelSize
     Accessible.name: accessibleName
     Accessible.role: Accessible.Graphic
+    // An icon without a name is decoration: its button or row is what a screen reader announces.
+    Accessible.ignored: accessibleName === ""
     Image {
         id: glyphImage
         anchors.fill: parent

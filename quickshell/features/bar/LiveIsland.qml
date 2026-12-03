@@ -280,7 +280,7 @@ Item {
         width: Metrics.logo
         height: Metrics.logo
         pixelSize: Metrics.logo
-        accessibleName: 'Pentad activity'
+        accessibleName: root.text('Pentad activity')
         visible: !root.pill
     }
     IslandActivity {

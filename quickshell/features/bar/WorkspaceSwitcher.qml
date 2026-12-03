@@ -399,7 +399,7 @@ Item {
                 event.accepted = true;
             }
         }
-        Accessible.name: root.active ? Workspaces.workspaceLabel(root.active) : 'Workspace switcher'
+        Accessible.name: root.active ? Workspaces.workspaceLabel(root.active) : typeof root.services.text === 'function' ? root.services.text('Workspace switcher') : 'Workspace switcher'
         Accessible.role: Accessible.Grouping
     }
     HoverHandler { id: hover; parent: capsule }

@@ -306,7 +306,9 @@ ContinuousSurface {
                             anchors.verticalCenter: parent.verticalCenter
                             ScreenshotIconButton {
                                 id: lockButton
-                                visible: row.annotation.locked === true || row.hovered
+                                // Drawn only when it says something or can be reached, but always in the
+                                // Tab order, so the keyboard gets to it without a pointer over the row.
+                                opacity: row.annotation.locked === true || row.hovered || activeFocus ? 1 : 0
                                 iconSource: root.icon('lock')
                                 accessibleName: root.services.text(row.annotation.locked ? 'Unlock' : 'Lock')
                                 checked: row.annotation.locked === true

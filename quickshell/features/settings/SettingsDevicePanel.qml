@@ -199,11 +199,34 @@ Item {
                         implicitHeight: Metrics.controlSmall
                         width: implicitWidth
                         height: implicitHeight
+                        id: outputChoice
+                        function choose() {
+                            if (!outputRow.current)
+                                outputsCard.audio.setDefault("output", outputRow.modelData.id);
+                        }
+                        objectName: "settings-sound-output-" + outputRow.modelData.id
                         cursorShape: Qt.PointingHandCursor
+                        // A press does not focus a MouseArea, so focus here always came from the keyboard.
+                        activeFocusOnTab: true
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: outputRow.label
+                        Accessible.checkable: true
                         Accessible.checked: outputRow.current
-                        onClicked: if (!outputRow.current) outputsCard.audio.setDefault("output", outputRow.modelData.id)
+                        Accessible.focusable: true
+                        Accessible.onPressAction: choose()
+                        Keys.onSpacePressed: choose()
+                        Keys.onReturnPressed: choose()
+                        Keys.onEnterPressed: choose()
+                        onClicked: choose()
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Metrics.space5 + 2 * (Metrics.focusRing + 2)
+                            height: width
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: outputChoice.activeFocus ? Metrics.focusRing : 0
+                            border.color: Theme.tokens.accent
+                        }
                         Rectangle {
                             anchors.centerIn: parent
                             width: Metrics.space5

@@ -144,6 +144,7 @@ Item {
                             PentadTextField {
                                 anchors.fill: parent
                                 visible: root.editingId === modelData.id
+                                accessibleName: root.services.text("Edit task")
                                 text: root.editingText
                                 onTextEdited: root.editingText = text
                                 Keys.onReturnPressed: root.commitEdit(modelData.id)

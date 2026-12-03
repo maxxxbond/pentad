@@ -167,18 +167,36 @@ ContinuousSurface {
                     id: cell
                     required property var modelData
                     readonly property bool hovered: cellArea.containsMouse || openButton.hovered
+                    // Nothing here takes focus from a press, so focus on a cell came from the keyboard.
+                    readonly property bool reached: activeFocus || openButton.activeFocus
                     width: root.cellWidth
                     height: root.cellHeight
+                    activeFocusOnTab: true
                     Accessible.role: Accessible.Button
                     Accessible.name: root.caption(modelData)
+                    Accessible.description: root.services.text('Copy')
+                    Accessible.focusable: true
+                    Accessible.onPressAction: root.copyRequested(modelData.path)
+                    Keys.onReturnPressed: root.copyRequested(modelData.path)
+                    Keys.onEnterPressed: root.copyRequested(modelData.path)
+                    Keys.onSpacePressed: root.copyRequested(modelData.path)
+                    Keys.onEscapePressed: root.closeRequested()
+                    onReachedChanged: {
+                        if (!reached)
+                            return;
+                        if (y < list.contentY)
+                            list.contentY = y;
+                        else if (y + height > list.contentY + list.height)
+                            list.contentY = y + height - list.height;
+                    }
                     Rectangle {
                         id: frame
                         width: parent.width
                         height: root.thumbHeight
                         radius: Metrics.radiusMedium
                         color: Theme.tokens.surfaceRaised
-                        border.width: 1
-                        border.color: cell.hovered ? Theme.tokens.accent : Theme.tokens.layerWell
+                        border.width: cell.activeFocus ? Metrics.focusRing : 1
+                        border.color: cell.hovered || cell.activeFocus ? Theme.tokens.accent : Theme.tokens.layerWell
                         clip: true
                         Image {
                             anchors.fill: parent
@@ -210,7 +228,7 @@ ContinuousSurface {
                     }
                     ScreenshotIconButton {
                         id: openButton
-                        visible: cell.hovered
+                        visible: cell.hovered || cell.reached
                         x: frame.width - width - Metrics.space1
                         y: Metrics.space1
                         iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/open-in-new-symbolic.svg')

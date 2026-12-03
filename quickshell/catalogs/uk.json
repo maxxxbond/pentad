@@ -2237,7 +2237,16 @@
       "few": "{count} слова",
       "many": "{count} слів",
       "other": "{count} слова"
-    }
+    },
+    "Arrow keys move this display to that side of the others.": "Стрілки переносять цей дисплей на той бік від інших.",
+    "Back to tools": "Назад до інструментів",
+    "Battery charge unknown": "Заряд батареї невідомий",
+    "Battery unavailable": "Батарея недоступна",
+    "Battery {percent}%": "Батарея {percent}%",
+    "Pentad activity": "Активність Pentad",
+    "Pin tool": "Закріпити інструмент",
+    "Unpin tool": "Відкріпити інструмент",
+    "Workspace switcher": "Перемикач робочих просторів"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

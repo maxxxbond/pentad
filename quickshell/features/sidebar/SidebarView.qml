@@ -423,7 +423,7 @@ Item {
         SidebarButton {
             id: backButton
             objectName: 'sidebar-back-to-tools'
-            text: ''; width: 34; accessibleName: 'Back to tools'
+            text: ''; width: 34; accessibleName: root.tr('Back to tools')
             background: ContinuousSurface { fill: backButton.down ? Theme.tokens.layerPressed : backButton.hovered || backButton.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
             PentadIcon { anchors.centerIn: parent; source: Qt.resolvedUrl('../../assets/icons/material/media/arrow-back-symbolic.svg'); pixelSize: Metrics.statusIcon; color: Theme.tokens.textStrong }
             onClicked: root.showCatalog()
@@ -447,7 +447,7 @@ Item {
             readonly property bool favorite: root.toolState.favorites.indexOf(root.toolState.selectedTool) >= 0
             anchors.right: parent.right; width: 34
             text: ''
-            accessibleName: favorite ? 'Unpin tool' : 'Pin tool'
+            accessibleName: favorite ? root.tr('Unpin tool') : root.tr('Pin tool')
             background: ContinuousSurface { fill: workspaceFavorite.down ? Theme.tokens.layerPressed : workspaceFavorite.hovered || workspaceFavorite.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
             PentadIcon {
                 anchors.centerIn: parent

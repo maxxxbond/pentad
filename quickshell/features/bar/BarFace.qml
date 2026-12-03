@@ -208,7 +208,7 @@ Item {
             color: Theme.tokens.error
             pixelSize: Metrics.statusIcon
             anchors.verticalCenter: parent.verticalCenter
-            accessibleName: 'Recording'
+            accessibleName: typeof root.services.text === 'function' ? root.services.text('Recording') : 'Recording'
         }
         // Everything after the privacy icons; its width is what planning measures.
         Row {

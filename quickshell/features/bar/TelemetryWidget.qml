@@ -125,5 +125,5 @@ Item {
             animated: details.opened
         }
     }
-    Accessible.name: "System telemetry"
+    Accessible.name: typeof services.text === "function" ? services.text("System telemetry") : "System telemetry"
 }
