@@ -119,7 +119,7 @@ Pentad has its own signed pacman repository, so `pacman -Syu` keeps it up to dat
 
 ```sh
 curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc | sudo pacman-key --add -
-sudo pacman-key --lsign-key PENTAD_KEY_FINGERPRINT
+sudo pacman-key --lsign-key 17F12EB62F7BC091FE25022500326A8AA7050737
 ```
 
 Add these two lines at the end of `/etc/pacman.conf`:
