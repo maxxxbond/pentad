@@ -162,6 +162,13 @@ QtObject {
         layoutEditOpen = true;
         return true;
     }
+    // For a shortcut: opens the editor, or closes it when it is open.
+    function toggleLayoutEdit() {
+        if (!layoutEditOpen)
+            return openLayoutEdit();
+        closeLayoutEdit();
+        return true;
+    }
     function closeLayoutEdit() {
         layoutGaps = null;
         layoutEditOpen = false;
@@ -217,6 +224,7 @@ QtObject {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
         if (name === 'welcome.open') return openWelcome();
         if (name === 'layout.edit') return openLayoutEdit();
+        if (name === 'layout.edit.toggle') return toggleLayoutEdit();
         if (name === 'widgets.add') {
             flow = 'add-widget';
             return true;

@@ -4,6 +4,7 @@ import QtQuick.Effects
 import qs.components
 import qs.theme
 import "../../logic/layout-edit.mjs" as Edit
+import "../../logic/layout-presets.mjs" as Presets
 import "../../logic/pentads.mjs" as Pentads
 
 // Edit layout, live: the bar under the editor is the drop target. Carry a widget from the tray and
@@ -954,7 +955,7 @@ FocusScope {
                     }
                     PentadText {
                         width: parent.width
-                        text: root.readOnly ? root.tr("Read only right now") : root.held && root.held.instanceId ? root.tr("Or release it over another section") : root.selectedEntry ? root.tr("Arrows reorder, Ctrl+arrow changes section") : root.tr("Drag one up to the bar or into a menu")
+                        text: root.readOnly ? root.tr("Read only right now") : root.held && root.held.instanceId ? root.tr("Or release it over another section") : root.selectedEntry ? root.tr("Arrows reorder, Ctrl+arrow changes section") : root.tr("Drag one up, or pick a preset")
                         role: "caption"
                         color: Theme.tokens.textMuted
                         wrapMode: Text.NoWrap
@@ -980,6 +981,24 @@ FocusScope {
                         value: root.selectedEntry ? root.selectedEntry.size : undefined
                         onActivated: function (value) {
                             root.apply(Edit.resize(root.layout.widgets, root.catalog, root.selectedEntry.instanceId, root.selected.zone, value));
+                        }
+                    }
+                    // Ready arrangements; none is marked once the layout is your own.
+                    PentadSegmented {
+                        objectName: "layout-edit-preset"
+                        visible: !root.selectedEntry && !root.held
+                        accessibleName: root.tr("Preset")
+                        fill: Theme.tokens.surfaceRaised
+                        options: Presets.presets.map(function (preset) {
+                            return {
+                                value: preset.id,
+                                label: root.tr(preset.label)
+                            };
+                        })
+                        value: Presets.currentPreset(root.layout.widgets, root.catalog) || undefined
+                        onActivated: function (value) {
+                            if (!root.readOnly)
+                                root.apply(Presets.applyPreset(root.layout.widgets, root.catalog, value));
                         }
                     }
                     PentadButton {
