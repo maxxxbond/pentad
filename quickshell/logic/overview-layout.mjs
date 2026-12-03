@@ -1,8 +1,3 @@
-export function workspaceColumns(width) {
-    if (!Number.isFinite(width) || width <= 0) return 1;
-    return Math.max(1, Math.min(3, Math.floor((width + 16) / 316)));
-}
-
 export function fitPreview(width, height, boxWidth, boxHeight) {
     if (![width, height, boxWidth, boxHeight].every(Number.isFinite)
             || width <= 0 || height <= 0 || boxWidth <= 0 || boxHeight <= 0)
@@ -16,38 +11,6 @@ export function overviewPage(activeNumericId) {
     const start = Number.isSafeInteger(id) && id > 0 && id <= 2147483647
         ? Math.floor((id - 1) / 10) * 10 + 1 : 1;
     return { start, ids: Array.from({ length: 10 }, (_, offset) => String(start + offset)) };
-}
-
-export function overviewColumns(availableWidth) {
-    if (!Number.isFinite(availableWidth) || availableWidth <= 0) return 1;
-    return Math.max(1, Math.min(5, Math.floor((availableWidth + 12) / 232)));
-}
-
-export function overviewSceneLayout(width, height, options = {}) {
-    const w = Number.isFinite(width) ? Math.max(0, width) : 0;
-    const h = Number.isFinite(height) ? Math.max(0, height) : 0;
-    const gap = Math.min(20, w / 12, h / 12);
-    const inset = Math.min(36, Math.max(12, Math.min(w, h) * 0.025), w / 8, h / 8);
-    const innerWidth = Math.max(0, w - 2 * inset);
-    const headerHeight = Math.min(56, h * 0.18);
-    const pinnedHeight = options.pinned ? Math.min(36, h * 0.08) : 0;
-    const footerHeight = Math.min(36, h * 0.08);
-    const top = inset + headerHeight + pinnedHeight;
-    const availableHeight = Math.max(0, h - top - inset - footerHeight - gap);
-    const side = w >= 1000 && h >= 420 && w / h >= 2.15;
-    const expanded = !!options.expanded;
-    let scene, rail;
-    if (side) {
-        const railWidth = Math.min(innerWidth * 0.25, expanded ? 248 : 184);
-        scene = { x: inset, y: top, width: Math.max(0, innerWidth - railWidth - gap), height: availableHeight };
-        rail = { x: scene.x + scene.width + gap, y: top, width: railWidth, height: availableHeight };
-    } else {
-        const railHeight = Math.min(availableHeight * 0.36,
-            Math.max(80, Math.min(expanded ? 192 : 132, h * (expanded ? 0.22 : 0.16))));
-        scene = { x: inset, y: top, width: innerWidth, height: Math.max(0, availableHeight - railHeight - gap) };
-        rail = { x: inset, y: scene.y + scene.height + gap, width: innerWidth, height: railHeight };
-    }
-    return { side, gap, inset, headerHeight, pinnedHeight, footerHeight, scene, rail };
 }
 
 export function projectWindow(client, workarea, tile) {
@@ -71,64 +34,6 @@ export function projectWindow(client, workarea, tile) {
     const top = Math.max(0, Math.round(y0));
     return { x: left, y: top, width: Math.max(1, Math.round(x1) - left),
         height: Math.max(1, Math.round(y1) - top) };
-}
-
-// Cards keep their own shape (a portrait monitor, a 4:3 game next to 16:9 desktops), like
-// Mission Control: every card in the grid shares one height, its width follows its aspect,
-// rows stay in reading order and are centred. `aspects[i]` is height / width of card i.
-export function overviewGridLayout(width, height, options = {}) {
-    const w = Number.isFinite(width) ? Math.max(0, width) : 0;
-    const h = Number.isFinite(height) ? Math.max(0, height) : 0;
-    const count = Math.max(1, Math.floor(options.count) || 10);
-    const valid = value => Number.isFinite(value) && value > 0;
-    const aspect = valid(options.aspect) ? options.aspect : 9 / 16;
-    const aspects = Array.from({ length: count }, (_, index) =>
-        Array.isArray(options.aspects) && valid(options.aspects[index]) ? options.aspects[index] : aspect);
-    const inset = Math.min(36, Math.max(12, Math.min(w, h) * 0.025), w / 8, h / 8);
-    const gap = Math.max(8, Math.min(20, w / 90));
-    const headerHeight = Math.min(44, h * 0.1);
-    const pinnedHeight = options.pinned ? Math.min(36, h * 0.08) : 0;
-    const footerHeight = Math.min(32, h * 0.07);
-    const top = inset + headerHeight + pinnedHeight;
-    const availableWidth = Math.max(0, w - 2 * inset);
-    const availableHeight = Math.max(0, h - top - inset - footerHeight);
-    const minimumCell = 190;
-    const rowsOf = columns => Array.from({ length: Math.ceil(count / columns) },
-        (_, row) => aspects.slice(row * columns, row * columns + columns));
-    let best = { columns: 1, rowHeight: 0, score: -1 };
-    for (let columns = Math.min(count, 5); columns >= 1; columns--) {
-        const rows = rowsOf(columns);
-        const fromHeight = (availableHeight - gap * (rows.length - 1)) / rows.length;
-        const fromWidth = Math.min(...rows.map(row =>
-            (availableWidth - gap * (row.length - 1)) / row.reduce((sum, value) => sum + 1 / value, 0)));
-        const rowHeight = Math.max(0, Math.min(fromHeight, fromWidth));
-        // Size is judged on the anchor monitor's shape; a portrait or game card is simply narrower.
-        const score = rowHeight / aspect;
-        if (score >= minimumCell) { best = { columns, rowHeight, score }; break; }
-        if (score > best.score + 0.5) best = { columns, rowHeight, score };
-    }
-    const rowHeight = Math.floor(best.rowHeight);
-    const rows = rowsOf(best.columns);
-    const widths = rows.map(row => row.map(value => Math.floor(rowHeight / value)));
-    const rowWidths = widths.map(row => row.reduce((sum, value) => sum + value, 0) + gap * (row.length - 1));
-    const gridWidth = Math.max(0, ...rowWidths);
-    const gridHeight = rows.length * rowHeight + (rows.length - 1) * gap;
-    const cells = [];
-    widths.forEach((row, rowIndex) => {
-        let x = Math.floor((gridWidth - rowWidths[rowIndex]) / 2);
-        for (const cellWidth of row) {
-            cells.push({ x, y: rowIndex * (rowHeight + gap), width: cellWidth, height: rowHeight });
-            x += cellWidth + gap;
-        }
-    });
-    return {
-        gap, inset, headerHeight, pinnedHeight, footerHeight,
-        columns: best.columns, rows: rows.length,
-        cellWidth: Math.floor(rowHeight / aspect), cellHeight: rowHeight, cells,
-        x: inset + Math.max(0, (availableWidth - gridWidth) / 2),
-        y: top + Math.max(0, (availableHeight - gridHeight) / 2),
-        width: gridWidth, height: gridHeight,
-    };
 }
 
 // The board: every occupied workspace is one equal card (a header over a miniature of its monitor),
