@@ -28,9 +28,10 @@ dot in the middle of each piece that becomes a bend point when dragged. The path
 its bend points as a smooth curve (a Catmull-Rom spline drawn as cubic Béziers), up to 16 of them.
 Double-click on the path adds a bend point and double-click on a bend point removes it; Delete
 removes the bend point that was grabbed last, or the whole annotation when none was. Shift while
-drawing or dragging an end keeps the angle to a multiple of 15°. The stroke popover adds a row for
-the cap at each end (none, arrowhead, dot, bar) and a dashed line; the choice is remembered per
-tool until the editor closes. The handles work with the select, line and arrow tools.
+drawing or dragging an end keeps the angle to a multiple of 15°. The Line style button beside
+the stroke width (active for lines and arrows) shows every choice at once: the cap at the start
+and at the end (none, arrowhead, dot, crossbar) and a solid or dashed line. Its icon draws the
+current style. The choice is remembered per tool until the editor closes. The handles work with the select, line and arrow tools.
 `quickshell/logic/screenshot.mjs` (`pathSegments`) and `tools/pentad_screenshot.py`
 (`path_segments`) compute the same curve, so the saved picture matches the editor.
 

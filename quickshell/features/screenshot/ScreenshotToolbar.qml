@@ -33,7 +33,7 @@ ContinuousSurface {
             none: 'No cap',
             arrow: 'Arrowhead',
             dot: 'Dot',
-            bar: 'Bar'
+            bar: 'Crossbar'
         })
     readonly property int padding: Metrics.space2
     readonly property real thickness: Metrics.controlSmall + 2 * padding
@@ -131,9 +131,6 @@ ContinuousSurface {
         const key = services.config.documents.screenshots?.localKeys?.[action] || '';
         return label + (key ? ' · ' + key : '');
     }
-    function nextCap(cap) {
-        return Model.lineCaps[(Model.lineCaps.indexOf(cap) + 1) % Model.lineCaps.length];
-    }
     function inkOn(color) {
         const hex = String(color).replace('#', '');
         if (hex.length !== 6)
@@ -167,6 +164,7 @@ ContinuousSurface {
         if (!visible) {
             colorPopup.close();
             sizePopup.close();
+            stylePopup.close();
         }
     }
     onHasColorChanged: {
@@ -177,26 +175,33 @@ ContinuousSurface {
         if (!hasWidth && !hasFontSize)
             sizePopup.close();
     }
+    onHasLineStyleChanged: {
+        if (!hasLineStyle)
+            stylePopup.close();
+    }
     onBusyChanged: {
         if (busy) {
             colorPopup.close();
             sizePopup.close();
+            stylePopup.close();
         }
     }
     onHorizontalChanged: {
         colorPopup.close();
         sizePopup.close();
+        stylePopup.close();
     }
 
-    // A short stroke with the given cap at its right end; mirrored for the start of a line.
+    // A short stroke with a cap at each end, solid or dashed.
     component LineGlyph: Item {
         id: glyph
+        property string startCap: 'none'
         property string cap: 'none'
         property bool dashed: false
-        property bool mirrored: false
         property color ink: Theme.tokens.text
         implicitWidth: Metrics.exposedIcon
         implicitHeight: Metrics.exposedIcon
+        onStartCapChanged: glyphCanvas.requestPaint()
         onCapChanged: glyphCanvas.requestPaint()
         onDashedChanged: glyphCanvas.requestPaint()
         onInkChanged: glyphCanvas.requestPaint()
@@ -207,44 +212,59 @@ ContinuousSurface {
             height: 20
             onPaint: glyph.paint(getContext('2d'), width, height)
         }
+        function paintCap(ctx, kind, tip, y, direction) {
+            ctx.beginPath();
+            if (kind === 'arrow') {
+                ctx.moveTo(tip - 5 * direction, y - 5);
+                ctx.lineTo(tip, y);
+                ctx.lineTo(tip - 5 * direction, y + 5);
+                ctx.stroke();
+            } else if (kind === 'dot') {
+                ctx.arc(tip - direction, y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (kind === 'bar') {
+                ctx.moveTo(tip, y - 5);
+                ctx.lineTo(tip, y + 5);
+                ctx.stroke();
+            }
+        }
         function paint(ctx, width, height) {
             ctx.reset();
             ctx.strokeStyle = ink;
             ctx.fillStyle = ink;
             ctx.lineWidth = 2;
             ctx.lineCap = 'round';
-            if (mirrored) {
-                ctx.translate(width, 0);
-                ctx.scale(-1, 1);
-            }
-            const y = height / 2, tip = width - 3;
+            const y = height / 2, head = 3, tip = width - 3;
             if (dashed) {
-                for (let x = 2; x < tip; x += 6) {
+                for (let x = head + 1; x < tip; x += 5) {
                     ctx.beginPath();
                     ctx.moveTo(x, y);
-                    ctx.lineTo(Math.min(tip, x + 3), y);
+                    ctx.lineTo(Math.min(tip, x + 1), y);
                     ctx.stroke();
                 }
-                return;
-            }
-            ctx.beginPath();
-            ctx.moveTo(2, y);
-            ctx.lineTo(tip, y);
-            ctx.stroke();
-            ctx.beginPath();
-            if (cap === 'arrow') {
-                ctx.moveTo(tip - 5, y - 5);
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(head, y);
                 ctx.lineTo(tip, y);
-                ctx.lineTo(tip - 5, y + 5);
-                ctx.stroke();
-            } else if (cap === 'dot') {
-                ctx.arc(tip - 1, y, 3.5, 0, Math.PI * 2);
-                ctx.fill();
-            } else if (cap === 'bar') {
-                ctx.moveTo(tip, y - 5);
-                ctx.lineTo(tip, y + 5);
                 ctx.stroke();
             }
+            paintCap(ctx, startCap, head, y, -1);
+            paintCap(ctx, cap, tip, y, 1);
+        }
+    }
+
+    // One choice in the line style popup.
+    component StyleOption: ScreenshotIconButton {
+        id: option
+        property string startCap: 'none'
+        property string cap: 'none'
+        property bool dashed: false
+        helpText: ''
+        contentItem: LineGlyph {
+            startCap: option.startCap
+            cap: option.cap
+            dashed: option.dashed
+            ink: option.checked ? Theme.tokens.accent : Theme.tokens.text
         }
     }
 
@@ -302,6 +322,7 @@ ContinuousSurface {
                     grabAlong = root.horizontal ? p.x : p.y;
                     colorPopup.close();
                     sizePopup.close();
+                    stylePopup.close();
                 }
                 onPositionChanged: function (mouse) {
                     if (!pressed || !root.parent)
@@ -407,6 +428,26 @@ ContinuousSurface {
                         })
                     color: sizeChip.checked ? Theme.tokens.accent : Theme.tokens.text
                     text: Math.round(root.fontSize)
+                }
+            }
+        }
+        ScreenshotIconButton {
+            id: styleChip
+            tipBeside: !root.horizontal
+            accessibleName: root.services.text('Line style')
+            checked: stylePopup.visible
+            requestedEnabled: root.hasLineStyle && !root.busy
+            onClicked: stylePopup.visible ? stylePopup.close() : stylePopup.open()
+            contentItem: Item {
+                implicitWidth: Metrics.exposedIcon
+                implicitHeight: Metrics.exposedIcon
+                opacity: styleChip.enabled ? 1 : Metrics.stateDisabled
+                LineGlyph {
+                    anchors.centerIn: parent
+                    startCap: root.hasLineStyle ? root.startCap : 'none'
+                    cap: root.hasLineStyle ? root.endCap : 'arrow'
+                    dashed: root.hasLineStyle && root.dash === 'dashed'
+                    ink: styleChip.checked ? Theme.tokens.accent : Theme.tokens.text
                 }
             }
         }
@@ -529,7 +570,7 @@ ContinuousSurface {
         readonly property var presets: root.hasFontSize ? root.fontPresets : root.strokePresets
         padding: Metrics.space2
         implicitWidth: 5 * Metrics.controlSmall + 4 * 4 + 16
-        implicitHeight: (root.hasLineStyle ? 3 : 2) * Metrics.controlSmall + (root.hasLineStyle ? 16 : 8) + 16
+        implicitHeight: 2 * Metrics.controlSmall + 8 + 16
         background: ContinuousSurface {
             extent: 14
             fill: Theme.tokens.surfaceRaised
@@ -537,44 +578,6 @@ ContinuousSurface {
         }
         contentItem: Column {
             spacing: Metrics.space2
-            Row {
-                visible: root.hasLineStyle
-                spacing: Metrics.space1
-                ScreenshotIconButton {
-                    id: startCapButton
-                    accessibleName: root.services.text('Start') + ': ' + root.services.text(root.capLabels[root.startCap] || '')
-                    onClicked: root.lineStyleChosen({
-                        startCap: root.nextCap(root.startCap)
-                    })
-                    contentItem: LineGlyph {
-                        cap: root.startCap
-                        mirrored: true
-                    }
-                }
-                ScreenshotIconButton {
-                    id: dashButton
-                    accessibleName: root.services.text('Dashed line')
-                    checkable: true
-                    checked: root.dash === 'dashed'
-                    onClicked: root.lineStyleChosen({
-                        dash: root.dash === 'dashed' ? 'solid' : 'dashed'
-                    })
-                    contentItem: LineGlyph {
-                        dashed: true
-                        ink: dashButton.checked ? Theme.tokens.accent : Theme.tokens.text
-                    }
-                }
-                ScreenshotIconButton {
-                    id: endCapButton
-                    accessibleName: root.services.text('End') + ': ' + root.services.text(root.capLabels[root.endCap] || '')
-                    onClicked: root.lineStyleChosen({
-                        endCap: root.nextCap(root.endCap)
-                    })
-                    contentItem: LineGlyph {
-                        cap: root.endCap
-                    }
-                }
-            }
             Row {
                 spacing: Metrics.space1
                 Repeater {
@@ -650,6 +653,101 @@ ContinuousSurface {
         onClosed: {
             if (root.visible && sizeChip.enabled)
                 sizeChip.forceActiveFocus();
+        }
+    }
+
+    // Caps for each end and the dash of a line or arrow, every choice in view.
+    PentadPopup {
+        id: stylePopup
+        padding: Metrics.space2
+        implicitWidth: styleGrid.implicitWidth + 16
+        implicitHeight: styleGrid.implicitHeight + 16
+        background: ContinuousSurface {
+            extent: Metrics.radiusCard
+            fill: Theme.tokens.surfaceRaised
+            edge: Theme.tokens.layerWell
+        }
+        contentItem: Grid {
+            id: styleGrid
+            columns: 1 + Model.lineCaps.length
+            columnSpacing: Metrics.space1
+            rowSpacing: Metrics.space1
+            verticalItemAlignment: Grid.AlignVCenter
+
+            PentadText {
+                role: 'caption'
+                rightPadding: Metrics.space2
+                wrapMode: Text.NoWrap
+                color: Theme.tokens.textMuted
+                text: root.services.text('Line start')
+            }
+            Repeater {
+                id: startOptions
+                model: Model.lineCaps
+                StyleOption {
+                    required property string modelData
+                    startCap: modelData
+                    accessibleName: root.services.text('Line start') + ': ' + root.services.text(root.capLabels[modelData])
+                    checked: root.startCap === modelData
+                    onClicked: root.lineStyleChosen({
+                        startCap: modelData
+                    })
+                }
+            }
+
+            PentadText {
+                role: 'caption'
+                rightPadding: Metrics.space2
+                wrapMode: Text.NoWrap
+                color: Theme.tokens.textMuted
+                text: root.services.text('Line end')
+            }
+            Repeater {
+                model: Model.lineCaps
+                StyleOption {
+                    required property string modelData
+                    cap: modelData
+                    accessibleName: root.services.text('Line end') + ': ' + root.services.text(root.capLabels[modelData])
+                    checked: root.endCap === modelData
+                    onClicked: root.lineStyleChosen({
+                        endCap: modelData
+                    })
+                }
+            }
+
+            PentadText {
+                role: 'caption'
+                rightPadding: Metrics.space2
+                wrapMode: Text.NoWrap
+                color: Theme.tokens.textMuted
+                text: root.services.text('Line')
+            }
+            StyleOption {
+                accessibleName: root.services.text('Solid line')
+                checked: root.dash !== 'dashed'
+                onClicked: root.lineStyleChosen({
+                    dash: 'solid'
+                })
+            }
+            StyleOption {
+                dashed: true
+                accessibleName: root.services.text('Dashed line')
+                checked: root.dash === 'dashed'
+                onClicked: root.lineStyleChosen({
+                    dash: 'dashed'
+                })
+            }
+        }
+        onAboutToShow: root.placePopup(stylePopup, styleChip)
+        onOpened: {
+            const index = Model.lineCaps.indexOf(root.startCap);
+            const option = startOptions.itemAt(Math.max(0, index));
+            if (option)
+                option.forceActiveFocus();
+        }
+        onClosed: {
+            if (root.visible && styleChip.enabled)
+                styleChip.forceActiveFocus();
         }
     }
 }
