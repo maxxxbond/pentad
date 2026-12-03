@@ -228,6 +228,13 @@ Flow {
 - `stateLayer` lays the foreground over the face at the usual state strengths (`Metrics.stateHover`, `Metrics.statePressed`) for a host that makes the key interactive. `face`, `legend` and `topInset` are exposed; `ink` is the legend's colour for a host that draws its own legends. Children declared inside a keycap sit on its face and move with it when it is pressed.
 - Colours come from the theme tokens only (tints and shades of `surface`, `surfaceOverlay`, `text`). The face and the skirt are two rectangles under one text (or one icon), with no layer effect, so long lists of keycaps stay cheap; only a keycap with an `icon` adds the icon's tint.
 
+## Progress ring
+
+`PentadProgressRing` is the indeterminate progress mark: a faint track with a short arc turning on it, in
+the accent by default, for work of unknown length. It replaces nothing on its own; a button keeps its icon
+and draws the ring around it, the island draws it in place of an activity's icon. It takes no input. With
+reduced motion the arc stands still and breathes. Set `running: visible` so a hidden ring does no work.
+
 ## Empty state
 
 `PentadEmptyState` replaces a bare line of grey text where a list or panel has nothing to show: a centred muted icon, one muted line and, when `actionText` is set, one capsule action.

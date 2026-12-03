@@ -11,10 +11,16 @@ import {
 
 const syntaxOk = script => spawnSync('sh', ['-n', '-c', script]).status === 0;
 
-test('a fresh config keeps the original four tools and adds the new actions', () => {
+test('a fresh config shows one Capture button for the screen tools', () => {
   const { toggles, actions } = visibleTools(undefined);
   assert.deepEqual(toggles.map(tool => tool.id), ['dnd', 'inhibit']);
-  assert.deepEqual(actions.map(tool => tool.id), ['screenshot', 'record', 'ocr', 'picker', 'translate', 'imageSearch']);
+  assert.deepEqual(actions.map(tool => tool.id), ['screenshot']);
+  assert.equal(barTools.find(tool => tool.id === 'screenshot').label, 'Capture');
+});
+
+test('a saved choice to show a screen tool of its own still holds', () => {
+  const { actions } = visibleTools(parseBarTools({ show: { ocr: true, record: true } }));
+  assert.deepEqual(actions.map(tool => tool.id), ['screenshot', 'record', 'ocr']);
 });
 
 test('tool ids are unique and every tool is a toggle or an action', () => {

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/telemetry.mjs" as Telemetry
 import "../logic/bar-tools.mjs" as Tools
+import "../logic/tool-feedback.mjs" as Feedback
 import "../logic/keyboard-layout.mjs" as KeyboardLayout
 
 QtObject {
@@ -85,10 +86,33 @@ QtObject {
             inhibitSeconds: inhibitSeconds,
             focus: focusActive,
             toolBusy: scriptRequest !== "",
+            toolWorking: toolWorking,
             dndAvailable: false
         }
     })
     signal commandFinished(string requestId, var result)
+    // A capture tool ended: `kind` is its action name ('ocr', 'record', ...), `result` the same answer
+    // commandFinished carried, plus `words` for recognised text. The bar and the island turn it into
+    // feedback (logic/tool-feedback.mjs).
+    signal toolFinished(string kind, var result)
+    // The tool working on an area the user already chose, while it works; the island shows it.
+    property string toolWorking: ""
+    // Requests that belong to such a tool, by request id: { kind, words? }.
+    property var toolRequests: ({})
+    onCommandFinished: function(requestId, result) {
+        const entry = toolRequests[requestId];
+        if (!entry) return;
+        const next = Object.assign({}, toolRequests);
+        delete next[requestId];
+        toolRequests = next;
+        if (toolWorking === entry.kind) toolWorking = "";
+        root.toolFinished(entry.kind, entry.words !== undefined ? Object.assign({}, result, { words: entry.words }) : result);
+    }
+    function trackTool(requestId, kind) {
+        const next = Object.assign({}, toolRequests);
+        next[requestId] = { kind: kind };
+        toolRequests = next;
+    }
 
     property FileView cpuFile: FileView {
         path: root.telemetryActive ? "/proc/stat" : ""; watchChanges: false; printErrors: false
@@ -638,6 +662,7 @@ QtObject {
             run(wrap(script, [result.path].concat(args)), purpose, requestId);
         };
         const languages = config.ocr && config.ocr.languages ? config.ocr.languages : "eng";
+        if (["ocr", "translate", "qr-scan", "image-search", "record"].indexOf(kind) >= 0) toolWorking = kind;
         if (kind === "magnifier") {
             scriptRequest = "";
             closeMagnifier();
@@ -697,7 +722,15 @@ QtObject {
         const wrap = function(script, args) { return ["timeout", "100", "sh", "-c", script, "pentad"].concat(args); };
         if (answer && answer.ok === true) {
             const text = Tools.clipUtf8(String(answer.value && answer.value.text || "").trim(), Tools.ocrTextBytes);
-            if (text) { run(wrap(Tools.ocrCopyScript, [text]), "script:ocr", requestId); return; }
+            if (text) {
+                if (toolRequests[requestId]) {
+                    const next = Object.assign({}, toolRequests);
+                    next[requestId] = Object.assign({}, next[requestId], { words: Feedback.wordCount(text) });
+                    toolRequests = next;
+                }
+                run(wrap(Tools.ocrCopyScript, [text]), "script:ocr", requestId);
+                return;
+            }
             discardPick(requestId);
             scriptRequest = "";
             run(["notify-send", "-a", "Pentad", "Pentad", "No text found"], "notice", requestId);
@@ -794,9 +827,11 @@ QtObject {
             });
         }
         else if (name === "record" && recording) {
+            trackTool(requestId, "record");
             recordRequest = requestId; recordStopping = true; recorderProcess.signal(2);
         }
         else if (name === "record") {
+            trackTool(requestId, "record");
             recordRequest = requestId;
             startPick("record", requestId, "");
         }
@@ -808,8 +843,14 @@ QtObject {
         else if (name === "tailscale") openTailscale(requestId);
         else if (name === "color-picker" || name === "picker")
             run(Tools.pickerCommand(barTools && barTools.picker ? barTools.picker.format : "hex"), "picker", requestId);
-        else if (Tools.scriptActions.indexOf(name) >= 0) startScript(name, requestId, "");
-        else if (name.startsWith("image-search:")) startScript("image-search", requestId, name.slice("image-search:".length));
+        else if (Tools.scriptActions.indexOf(name) >= 0) {
+            if (Feedback.captureKinds.indexOf(name) >= 0 || name === "ruler") trackTool(requestId, name);
+            startScript(name, requestId, "");
+        }
+        else if (name.startsWith("image-search:")) {
+            trackTool(requestId, "image-search");
+            startScript("image-search", requestId, name.slice("image-search:".length));
+        }
         else if (name.startsWith("image-open:")) {
             const engine = Tools.searchEngine(name.slice("image-open:".length));
             if (!engine || scriptRequest) Qt.callLater(function() {

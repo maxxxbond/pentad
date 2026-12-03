@@ -6,6 +6,7 @@ import qs.components
 import "../../logic/screenshot.mjs" as Model
 import "../../logic/screenshot-settings.mjs" as Settings
 import "../../logic/screenshot-toolbar.mjs" as Dock
+import "../../logic/capture.mjs" as Capture
 
 Item {
     id: root
@@ -65,6 +66,8 @@ Item {
         }, toolbar.length, toolbar.thickness))
     // Capture mode: the area is chosen, the action is not; the action bar takes the toolbar's place.
     readonly property bool choosingAction: mode === 'capture'
+    // Before the area: what letting go of it does (the mode strip at the bottom).
+    readonly property var captureMode: Capture.captureMode(screenshot.captureMode)
     readonly property var actionBarPlacement: Dock.dockGeometry(canvas.cropView, {
             width: width,
             height: height
@@ -403,6 +406,12 @@ Item {
             root.screenshot.phase = 'editing';
             if (root.mode === 'copy')
                 root.exportAction('copy', true);
+            else if (root.mode === 'capture' && root.captureMode.action) {
+                // Record and Text act on the area at once instead of offering the action bar.
+                const action = root.captureMode.action;
+                if (!root.screenshot.runAction(action, rect) && action !== 'record')
+                    root.localError = root.services.text('Could not start this tool. Try again.');
+            }
         }
         onTextRequested: function (point, id) {
             root.beginText(point, id);
@@ -442,8 +451,23 @@ Item {
             elide: Text.ElideRight
             readonly property string cancelKey: root.services.config.documents.screenshots?.localKeys?.cancel || ''
             text: (root.mode === 'pick' && root.screenshot.pickLabel ? root.screenshot.pickLabel + ' · ' : '')
-                + root.services.text('Drag an area or click what is highlighted · wheel for bigger/smaller')
+                + (root.mode === 'capture' && root.captureMode.id !== 'screenshot' ? root.services.text(root.captureMode.hint) + ' · '
+                    + root.services.text('wheel for bigger/smaller')
+                    : root.services.text('Drag an area or click what is highlighted · wheel for bigger/smaller'))
                 + (cancelKey ? ' · ' + cancelKey + root.services.text(' to cancel') : '')
+        }
+    }
+    CaptureModeStrip {
+        id: modeStrip
+        objectName: 'capture-mode-strip'
+        visible: root.mode === 'capture' && canvas.selecting && !root.busy && !canvas.gesture && canvas.imageReady
+        services: root.services
+        current: root.captureMode.id
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height - 32
+        onModeChosen: function (id) {
+            root.screenshot.setCaptureMode(id);
+            root.forceActiveFocus();
         }
     }
     ScreenshotToolbar {

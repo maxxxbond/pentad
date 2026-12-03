@@ -23,3 +23,32 @@ export function captureBar() {
   return captureActions.map((action, index) => Object.assign({}, action,
     { divided: index > 0 && captureActions[index - 1].group !== action.group }));
 }
+
+// What happens when the area is let go, chosen on the strip at the bottom of the overlay before
+// anything is selected. `action` runs that capture action on the area at once; `command` leaves
+// the overlay and runs a desktop action instead (the color picker works on the live screen).
+// The overlay remembers the last mode, so the bar's Capture button reopens it the same way.
+export const captureModes = Object.freeze([
+  Object.freeze({ id: 'screenshot', icon: 'screenshot-region-symbolic.svg', label: 'Screenshot',
+    hint: 'Drag an area or click what is highlighted' }),
+  Object.freeze({ id: 'record', action: 'record', icon: 'videocam-symbolic.svg', label: 'Record',
+    hint: 'Drag the area to record' }),
+  Object.freeze({ id: 'text', action: 'ocr', icon: 'ocr-symbolic.svg', label: 'Text',
+    hint: 'Drag over the text to copy it' }),
+  Object.freeze({ id: 'color', command: 'picker', icon: 'colorize-symbolic.svg', label: 'Color', hint: '' }),
+]);
+
+export function captureMode(id) {
+  return captureModes.find(mode => mode.id === id) || captureModes[0];
+}
+
+// The Capture button's menu: each entry starts a tool straight away, with its own area selection.
+// `command` is the desktop action the bar sends.
+export const captureMenu = Object.freeze([
+  Object.freeze({ id: 'record', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
+  Object.freeze({ id: 'text', command: 'ocr', icon: 'ocr-symbolic.svg', label: 'Copy text' }),
+  Object.freeze({ id: 'translate', command: 'translate', icon: 'translate-symbolic.svg', label: 'Translate text' }),
+  Object.freeze({ id: 'search', command: 'image-search', icon: 'image-search-symbolic.svg', label: 'Search by image' }),
+  Object.freeze({ id: 'color', command: 'color-picker', icon: 'colorize-symbolic.svg', label: 'Pick color' }),
+  Object.freeze({ id: 'copy', command: 'screenshot-copy', icon: 'screenshot/content-copy-symbolic.svg', label: 'Quick copy region' }),
+]);

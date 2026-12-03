@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation }
+import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation, toolResultEvent }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -80,4 +80,18 @@ test('every icon the island can name is bundled', async () => {
     for (const icon of [view.icon, view.hoverIcon].filter(Boolean))
       await access(new URL(`../../quickshell/assets/icons/material/${icon}-symbolic.svg`, import.meta.url));
   }
+});
+
+test('a tool at work shows a ring after a recording, and its result passes like any event', () => {
+  assert.deepEqual(islandActivity({ tool: 'ocr' }), { kind: 'tool', tool: 'ocr' });
+  assert.equal(islandActivity({ tool: 'ocr', recording: true }).kind, 'recording');
+  const working = activityPresentation({ kind: 'tool', tool: 'ocr' });
+  assert.equal(working.busy, true);
+  assert.equal(working.title, 'Reading text…');
+  const event = toolResultEvent({ tone: 'error', title: 'No text found', detail: 'Try a larger area' });
+  assert.deepEqual(event, { kind: 'tool-result', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
+  assert.equal(islandActivity({ now: 10, transient: transientFrom(event, 0), tool: 'ocr' }).kind, 'tool-result');
+  assert.deepEqual(activityPresentation(event), { icon: 'screenshot/error', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
+  assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'screenshot/check');
+  assert.equal(toolResultEvent(null), null);
 });

@@ -57,6 +57,31 @@ QtObject {
     // gets the area that is already chosen (`captureRect`) instead of a second selection.
     property var captureRect: null
     signal actionRequested(string command)
+    // What letting go of the area does in capture mode (logic/capture.mjs captureModes); kept for the
+    // next capture so the bar's Capture button reopens the overlay the same way.
+    property string captureMode: 'screenshot'
+    function setCaptureMode(id) {
+        const chosen = Capture.captureMode(id);
+        if (chosen.command) {
+            // The color picker samples the live screen, so the overlay leaves first.
+            if (!active || mode !== 'capture') return false;
+            close();
+            pendingModeCommand = chosen.command;
+            modeCommandDelay.restart();
+            return true;
+        }
+        captureMode = chosen.id;
+        return true;
+    }
+    property string pendingModeCommand: ''
+    property Timer modeCommandDelay: Timer {
+        interval: 180
+        onTriggered: {
+            const command = root.pendingModeCommand;
+            root.pendingModeCommand = '';
+            if (command && !root.active) root.actionRequested(command);
+        }
+    }
 
     function runAction(id, rect) {
         if (!active || mode !== 'capture' || phase !== 'editing' || worker) return false;

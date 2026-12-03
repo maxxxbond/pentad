@@ -2,7 +2,8 @@ import QtQuick
 import qs.components
 import qs.theme
 
-// One activity row inside the island: a toned icon, a title and a quieter detail, centred. On hover an
+// One activity row inside the island: a toned icon (a progress ring while work runs), a title and a
+// quieter detail, centred. On hover an
 // activity with a hover action (stopping a recording) swaps its icon and title for that action.
 Item {
     id: root
@@ -21,8 +22,17 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: Metrics.space2
+        PentadProgressRing {
+            objectName: 'island-activity-progress'
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!root.presentation && root.presentation.busy === true && !root.actionShown
+            running: visible
+            width: Metrics.panelIcon
+            height: Metrics.panelIcon
+        }
         PentadIcon {
             objectName: 'island-activity-icon'
+            visible: !(root.presentation && root.presentation.busy === true && !root.actionShown)
             anchors.verticalCenter: parent.verticalCenter
             width: Metrics.panelIcon
             height: Metrics.panelIcon

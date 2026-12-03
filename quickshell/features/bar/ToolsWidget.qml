@@ -2,6 +2,8 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/bar-tools.mjs" as Tools
+import "../../logic/capture.mjs" as Capture
+import "../../logic/tool-feedback.mjs" as Feedback
 
 Item {
     id: root
@@ -19,6 +21,23 @@ Item {
     // Set while this bar waits for the area capture of an image search that asks for an engine.
     property bool awaitingSearch: false
     property string busyAction: ""
+    // The button that shows a finished tool's result for a moment, and the result's tone ('success' or 'error').
+    property string flashAction: ""
+    property string flashTone: ""
+    function flash(action, tone) {
+        if (!actions.some(function(item) { return item.action === action; })) return;
+        flashAction = action;
+        flashTone = tone;
+        flashEnd.restart();
+    }
+    Timer { id: flashEnd; interval: Feedback.FLASH_MS; onTriggered: { root.flashAction = ""; root.flashTone = ""; } }
+    // A tool's own button shows its result; the Capture button shows the result of every tool it stands for.
+    function showResult(kind, feedback) {
+        if (!feedback) return;
+        flash(kind, feedback.tone);
+        if (Feedback.captureKinds.indexOf(kind) >= 0 && !actions.some(function(item) { return item.action === kind; }))
+            flash("screenshot", feedback.tone);
+    }
     readonly property Item barItem: {
         let item = parent;
         while (item) {
@@ -73,6 +92,10 @@ Item {
             active: !!notificationState && (notificationState.dnd === true || notificationState.focus === true), pending: false };
         if (action === "inhibit") return { available: ready, active: ready && desktop.inhibited === true, pending: ready && desktop.inhibitPending === true };
         if (action === "record") return { available: ready, active: ready && desktop.recording === true, pending: ready && desktop.recordPending === true };
+        // Capture stands for the area tools: it turns into the stop button while recording and shows
+        // their work while one of them runs.
+        if (action === "screenshot") return { available: ready, active: ready && desktop.recording === true,
+            pending: ready && (desktop.recordPending === true || Feedback.captureKinds.indexOf(desktop.toolWorking || "") >= 0) };
         if (action === "focus") return { available: ready, active: ready && desktop.focus === true, pending: false };
         if (action === "night") return { available: !!quickValue && quickValue.nightAvailable === true, active: !!quickValue && quickValue.night === true, pending: quickPending("night") };
         if (action === "bluetooth") return { available: !!quickValue && quickValue.bluetoothAvailable === true, active: !!quickValue && quickValue.bluetooth === true,
@@ -97,6 +120,8 @@ Item {
             : text("On until turned off");
     }
     function activate(action) {
+        // While recording, Capture is the stop button.
+        if (action === "screenshot" && stateOf("screenshot").active) action = "record";
         if (Tools.scriptActions.indexOf(action) >= 0) busyAction = action;
         awaitingSearch = action === "image-search" && Tools.searchPlan(toolConfig).kind === "ask";
         activated(action);
@@ -110,6 +135,9 @@ Item {
     Connections {
         target: root.services ? root.services.desktop : null
         ignoreUnknownSignals: true
+        function onToolFinished(kind, result) {
+            root.showResult(kind, Feedback.feedbackFor(kind, result, root.text));
+        }
         function onCommandFinished(requestId, result) {
             if (!root.awaitingSearch) return;
             root.awaitingSearch = false;
@@ -118,6 +146,14 @@ Item {
             if (!control) return;
             root.contextControl = control;
             searchMenu.open();
+        }
+    }
+
+    Connections {
+        target: root.services ? root.services.screenshot : null
+        ignoreUnknownSignals: true
+        function onExported(closeAfter) {
+            if (closeAfter) root.showResult("screenshot", Feedback.exportFeedback(root.services.screenshot.lastExport, root.text));
         }
     }
 
@@ -179,35 +215,72 @@ Item {
                 y: 2
                 readonly property bool actionAvailable: toolState.available || toolState.pending
                 readonly property bool pending: toolState.pending
+                // Capture while recording: a red stop button.
+                readonly property bool stopsRecording: modelData.action === "screenshot" && active
+                readonly property string flashTone: root.flashAction === control.modelData.action ? root.flashTone : ""
                 opacity: actionAvailable ? 1 : 0.45
+                // A press answers at once: the button gives under the pointer and springs back.
+                property real pressScale: pointer.pressed && control.actionAvailable && !Theme.tokens.reducedMotion ? 0.86 : 1
+                Behavior on pressScale {
+                    enabled: !Theme.tokens.reducedMotion
+                    SpringAnimation { spring: Motion.springSnappy; damping: Motion.springSnappyDamping; epsilon: 0.002 }
+                }
+                property real popScale: 1
+                scale: pressScale * popScale
+                // A failure shakes the button once, a success pops it.
+                transform: Translate { id: shake }
+                onFlashToneChanged: {
+                    if (Theme.tokens.reducedMotion || !flashTone) return;
+                    if (flashTone === "error") shakeAnimation.restart();
+                    else popAnimation.restart();
+                }
+                SequentialAnimation {
+                    id: shakeAnimation
+                    NumberAnimation { target: shake; property: "x"; to: -3; duration: Motion.press; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: shake; property: "x"; to: 3; duration: Motion.press; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: shake; property: "x"; to: -2; duration: Motion.press; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: shake; property: "x"; to: 0; duration: Motion.press; easing.type: Easing.OutQuad }
+                }
+                SequentialAnimation {
+                    id: popAnimation
+                    PropertyAction { target: control; property: "popScale"; value: 0.8 }
+                    SpringAnimation { target: control; property: "popScale"; to: 1; spring: Motion.springSnappy; damping: Motion.springSnappyDamping; epsilon: 0.002 }
+                }
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.label + (actionAvailable ? "" : " unavailable")
                 Accessible.description: pending ? "In progress" : ""
                 Rectangle {
                     anchors.fill: parent
                     radius: Metrics.radiusLarge
-                    color: root.contextControl === control && (contextMenu.opened || searchMenu.opened) ? Theme.tokens.surface
+                    color: control.flashTone === "success" ? Qt.alpha(Theme.tokens.success, 0.14)
+                        : control.flashTone === "error" ? Qt.alpha(Theme.tokens.error, 0.14)
+                        : root.contextControl === control && (contextMenu.opened || searchMenu.opened) ? Theme.tokens.surface
                         : control.active
-                        ? (modelData.action === 'record' ? Qt.alpha(Theme.tokens.error, 0.1) : Theme.tokens.surfaceOverlay)
-                        : 'transparent'
+                        ? (control.modelData.action === 'record' || control.stopsRecording ? Qt.alpha(Theme.tokens.error, 0.1) : Theme.tokens.surfaceOverlay)
+                        : control.pending ? Theme.tokens.surfaceOverlay : 'transparent'
+                    Behavior on color { PentadColorAnimation {} }
                 }
                 PentadIcon {
                     anchors.centerIn: parent
-                    visible: !control.pending
-                    source: modelData.icon
+                    source: control.flashTone === "success" ? root.iconUrl("screenshot/check-symbolic.svg")
+                        : control.flashTone === "error" ? root.iconUrl("screenshot/error-symbolic.svg")
+                        : control.stopsRecording ? root.iconUrl("activity/stop-circle-symbolic.svg")
+                        : control.modelData.icon
                     pixelSize: Metrics.panelIcon
-                    color: modelData.action === 'record' && control.active
+                    color: control.flashTone === "success" ? Theme.tokens.success
+                        : control.flashTone === "error" || (control.modelData.action === 'record' || control.stopsRecording) && control.active
                         ? Theme.tokens.error
-                        : modelData.kind === "toggle" && !control.active
+                        : control.modelData.kind === "toggle" && !control.active
                             ? (pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint) : Theme.tokens.textStrong
-                    accessibleName: modelData.label
+                    accessibleName: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
                 }
-                PentadText {
+                // Work in progress turns a ring around the button instead of hiding its icon.
+                PentadProgressRing {
                     anchors.centerIn: parent
-                    visible: control.pending
-                    text: "…"
-                    role: "caption"
-                    Accessible.ignored: true
+                    width: parent.width + 2
+                    height: parent.height + 2
+                    visible: control.pending && !control.flashTone
+                    running: visible
                 }
                 MouseArea {
                     id: pointer
@@ -237,7 +310,7 @@ Item {
                 }
                 PentadToolTip {
                     visible: pointer.containsMouse && !(root.contextControl === control && (contextMenu.opened || searchMenu.opened))
-                    text: control.modelData.label
+                    text: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
                 }
             }
         }
@@ -250,7 +323,7 @@ Item {
         manager: root.services.popups || null
         contentItem: Item {
             implicitHeight: contextContent.height
-            implicitWidth: Math.max(192, contextLabel.implicitWidth, contextStatus.implicitWidth, colorButton.implicitWidth)
+            implicitWidth: Math.max(192, contextLabel.implicitWidth, contextStatus.implicitWidth)
             width: implicitWidth
             Column {
                 id: contextContent
@@ -288,26 +361,26 @@ Item {
                         visible: text !== ""
                     }
                 }
-                PentadButton {
-                    visible: !!root.contextAction && root.contextAction.action === "screenshot"
-                    controlHeight: 28
-                    requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable
-                    text: root.text("Quick copy region")
-                    onClicked: { contextMenu.close(); root.activated("screenshot-copy"); }
+                // Capture's menu starts each area tool straight away (logic/capture.mjs captureMenu).
+                Repeater {
+                    model: root.contextAction && root.contextAction.action === "screenshot" ? Capture.captureMenu : []
+                    delegate: PentadButton {
+                        id: menuEntry
+                        required property var modelData
+                        objectName: "capture-menu-" + modelData.id
+                        width: contextContent.width
+                        controlHeight: 28
+                        requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable
+                        text: root.text(menuEntry.modelData.label)
+                        onClicked: { contextMenu.close(); root.activate(menuEntry.modelData.command); }
+                    }
                 }
                 PentadButton {
                     visible: !!root.contextAction && root.contextAction.action === "screenshot"
+                    width: contextContent.width
                     controlHeight: 28
                     text: root.text("Screenshot settings")
                     onClicked: { contextMenu.close(); root.activated("screenshot-settings"); }
-                }
-                PentadButton {
-                    id: colorButton
-                    visible: !!root.contextAction && root.contextAction.action === "screenshot"
-                    controlHeight: 28
-                    requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable && !root.contextControl.pending
-                    text: root.text("Pick color")
-                    onPressed: { contextMenu.close(); root.activated("color-picker"); }
                 }
                 Repeater {
                     model: root.contextAction && root.contextAction.action === "inhibit"
