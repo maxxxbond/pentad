@@ -1,0 +1,241 @@
+import { formatBytes } from './file-tools.mjs';
+
+// Tool jobs: one run of a tool action over a set of inputs. A job lives apart from the tool view
+// that started it, so the view is free for the next input while the Activity list shows what is
+// working, what waits and what is ready. Jobs are kept oldest first.
+export const JOBS_VERSION = 1;
+export const MAX_FINISHED = 50;
+export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_RUNNING = 3;
+export const MAX_TEXT_LENGTH = 20000;
+
+// Encoding video takes every core, so only one of these runs at a time.
+const HEAVY = ['media.video', 'media.gif'];
+const STATES = ['queued', 'running', 'done', 'failed', 'cancelled', 'interrupted'];
+const SIZE_CHANGE = /^(pdf\.compress|image\.compress|image\.resize|image\.convert|media\.video|image\.strip)$/;
+const MINUTE = 60000;
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const string = (value, limit = 4096) => typeof value === 'string' ? value.slice(0, limit) : '';
+const time = value => Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : 0;
+const bytes = value => Number.isFinite(value) && value >= 0 ? value : -1;
+
+function cleanFile(input) {
+  if (!isObject(input)) return null;
+  const uri = string(input.uri);
+  if (!uri.startsWith('file://') || uri.includes('\0')) return null;
+  return { uri, name: string(input.name, 512), mimeType: string(input.mimeType, 128) || 'application/octet-stream',
+    sizeBytes: bytes(input.sizeBytes), kind: input.kind === 'folder' ? 'folder' : 'file' };
+}
+
+function cleanOptions(input) {
+  const options = {};
+  if (!isObject(input)) return options;
+  for (const key of Object.keys(input).slice(0, 32)) {
+    const value = input[key];
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') options[key] = value;
+  }
+  return options;
+}
+
+export function isActive(job) { return !!job && (job.state === 'queued' || job.state === 'running'); }
+export function isHeavy(job) { return !!job && HEAVY.includes(job.actionId); }
+
+// spec: { toolId, actionId, label, options, inputs, timeoutMs, source }. `label` is the action's
+// English name ("Compress"); it is translated where the job is shown.
+export function createJob(spec, id, now) {
+  const input = spec || {};
+  return {
+    id: String(id), toolId: string(input.toolId, 128), actionId: string(input.actionId, 128), label: string(input.label, 128),
+    options: cleanOptions(input.options), inputs: (input.inputs || []).map(cleanFile).filter(Boolean),
+    timeoutMs: time(input.timeoutMs), source: string(input.source, 32) || 'panel',
+    state: 'queued', createdAt: time(now), startedAt: 0, finishedAt: 0,
+    outputs: [], text: '', summary: '', inputBytes: -1, outputBytes: -1, reason: '',
+  };
+}
+
+const replace = (jobs, id, change) => (jobs || []).map(job => job.id === id ? Object.assign({}, job, change(job)) : job);
+
+// The queued jobs that may start now, oldest first: at most MAX_RUNNING at once and one heavy job.
+// A heavy job that has to wait does not hold back the lighter ones behind it.
+export function startable(jobs) {
+  const list = jobs || [];
+  let running = list.filter(job => job.state === 'running').length;
+  let heavy = list.some(job => job.state === 'running' && isHeavy(job));
+  const ids = [];
+  for (const job of list) {
+    if (running >= MAX_RUNNING) break;
+    if (job.state !== 'queued' || isHeavy(job) && heavy) continue;
+    ids.push(job.id);
+    running++;
+    heavy = heavy || isHeavy(job);
+  }
+  return ids;
+}
+
+export function markRunning(jobs, id, now) {
+  return replace(jobs, id, job => job.state === 'queued' ? { state: 'running', startedAt: time(now) } : {});
+}
+
+// `result` has the file helper's shape: the success object, or { ok: false, reason, cancelled? }.
+export function finishJob(jobs, id, result, now) {
+  return replace(jobs, id, job => {
+    if (!isActive(job)) return {};
+    const value = isObject(result) ? result : { ok: false };
+    const finishedAt = time(now);
+    if (value.ok !== true) {
+      return { state: value.cancelled ? 'cancelled' : 'failed', finishedAt,
+        reason: value.cancelled ? '' : string(value.reason, 512) || 'The action failed.' };
+    }
+    return { state: 'done', finishedAt, outputs: Array.prototype.slice.call(value.outputs || []).map(cleanFile).filter(Boolean),
+      text: string(value.text, MAX_TEXT_LENGTH), summary: string(value.summary, 512),
+      inputBytes: bytes(value.inputBytes), outputBytes: bytes(value.outputBytes) };
+  });
+}
+
+// The outcome of an ended job in the file helper's shape, for a tool view that was closed when
+// its job finished.
+export function jobResult(job) {
+  if (!job || isActive(job)) return null;
+  if (job.state === 'done')
+    return { ok: true, outputs: job.outputs.slice(), text: job.text, summary: job.summary, inputBytes: job.inputBytes, outputBytes: job.outputBytes };
+  if (job.state === 'failed') return { ok: false, reason: job.reason };
+  return { ok: false, cancelled: true, reason: job.state === 'interrupted' ? 'Interrupted' : 'Cancelled' };
+}
+
+// Finished jobs older than a week go, and only the newest MAX_FINISHED stay. Active jobs always stay.
+export function prune(jobs, now) {
+  const list = jobs || [];
+  const finished = list.filter(job => !isActive(job) && now - (job.finishedAt || job.createdAt) <= KEEP_MS);
+  const kept = new Set(finished.slice(-MAX_FINISHED).map(job => job.id));
+  return list.filter(job => isActive(job) || kept.has(job.id));
+}
+
+export function removeJob(jobs, id) { return (jobs || []).filter(job => job.id !== id || isActive(job)); }
+export function clearFinished(jobs) { return (jobs || []).filter(isActive); }
+
+// What starting the same job again needs. A job read back from disk has no password.
+export function rerunSpec(job) {
+  return { toolId: job.toolId, actionId: job.actionId, label: job.label, options: Object.assign({}, job.options),
+    inputs: job.inputs.slice(), timeoutMs: job.timeoutMs, source: 'retry' };
+}
+
+// Working (running), Waiting (queued) and Done (everything that ended), each newest first.
+export function activityGroups(jobs) {
+  const newest = (jobs || []).slice().reverse();
+  return {
+    working: newest.filter(job => job.state === 'running'),
+    waiting: newest.filter(job => job.state === 'queued'),
+    done: newest.filter(job => !isActive(job)),
+  };
+}
+
+// --- Saved history -----------------------------------------------------------
+
+function cleanJob(input) {
+  if (!isObject(input) || !string(input.id, 128) || !STATES.includes(input.state)) return null;
+  const job = createJob(input, string(input.id, 128), input.createdAt);
+  if (!job.toolId || !job.actionId || !job.createdAt) return null;
+  job.startedAt = time(input.startedAt);
+  job.finishedAt = time(input.finishedAt);
+  job.outputs = Array.isArray(input.outputs) ? input.outputs.map(cleanFile).filter(Boolean) : [];
+  job.text = string(input.text, MAX_TEXT_LENGTH);
+  job.summary = string(input.summary, 512);
+  job.inputBytes = bytes(input.inputBytes);
+  job.outputBytes = bytes(input.outputBytes);
+  job.reason = string(input.reason, 512);
+  // A job that was still going when the shell stopped did not finish: its process went with the shell.
+  job.state = isActive(input) ? 'interrupted' : input.state;
+  if (!job.finishedAt) job.finishedAt = job.startedAt || job.createdAt;
+  return job;
+}
+
+// Anything unreadable becomes an empty list; bad jobs and repeated ids are dropped.
+export function parseJobs(input, now) {
+  if (!isObject(input) || input.version !== JOBS_VERSION || !Array.isArray(input.jobs)) return [];
+  const seen = new Set();
+  const jobs = [];
+  for (const item of input.jobs) {
+    const job = cleanJob(item);
+    if (!job || seen.has(job.id)) continue;
+    seen.add(job.id);
+    jobs.push(job);
+  }
+  jobs.sort((a, b) => a.createdAt - b.createdAt);
+  return prune(jobs, now);
+}
+
+// Every job is written, so one that is cut off by a restart comes back as interrupted. Passwords
+// never reach the disk.
+export function serializeJobs(jobs) {
+  return { version: JOBS_VERSION, jobs: (jobs || []).map(job => {
+    const options = {};
+    for (const key of Object.keys(job.options || {})) if (!/password/i.test(key)) options[key] = job.options[key];
+    return Object.assign({}, job, { options });
+  }) };
+}
+
+// --- What a row says ---------------------------------------------------------
+
+const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) =>
+  args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
+const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));
+
+function inputName(job, text, plural) {
+  const inputs = job.inputs || [];
+  if (inputs.length === 1) return inputs[0].name;
+  return plural(inputs.length, '{count} file', '{count} files');
+}
+
+export function agoText(elapsedMs, text = english, plural = englishPlural) {
+  const minutes = Math.floor(Math.max(0, elapsedMs) / MINUTE);
+  if (minutes < 1) return text('just now');
+  if (minutes < 60) return text('{count} min ago', { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return text('{count} h ago', { count: hours });
+  const days = Math.floor(hours / 24);
+  return plural(days, '{count} day ago', '{count} days ago');
+}
+
+function doneDetail(job, plural) {
+  if (job.text) return job.summary;
+  if (SIZE_CHANGE.test(job.actionId) && job.inputBytes > 0 && job.outputBytes > 0 && job.outputBytes < job.inputBytes)
+    return `${formatBytes(job.inputBytes)} → ${formatBytes(job.outputBytes)}`;
+  if (job.outputs.length > 1) return plural(job.outputs.length, '{count} file', '{count} files');
+  if (job.outputs.length === 1 && job.outputs[0].kind !== 'folder') return formatBytes(job.outputs[0].sizeBytes);
+  return job.summary;
+}
+
+// The row the Activity list draws for a job: its title, the state word with its tone (success,
+// error or plain), the quieter detail after it, and the one action at the trailing edge
+// (cancel, show, copy or retry). `text` and `plural` translate; names and sizes pass through.
+export function jobPresentation(job, jobs, now, text = english, plural = englishPlural) {
+  if (!job) return null;
+  const name = inputName(job, text, plural);
+  const doing = text('{action} {name}', { action: text(job.label), name });
+  const join = parts => parts.filter(Boolean).join(' · ');
+  switch (job.state) {
+    case 'queued': {
+      const ahead = isHeavy(job) ? (jobs || []).find(item => item.state === 'running' && isHeavy(item)) : null;
+      return { title: doing, state: text('Waiting'), tone: 'text', action: 'cancel',
+        detail: ahead ? text('starts after {name}', { name: inputName(ahead, text, plural) }) : '' };
+    }
+    case 'running':
+      return { title: doing, state: text('Working…'), tone: 'text', detail: '', action: 'cancel' };
+    case 'done': {
+      const ago = agoText(now - job.finishedAt, text, plural);
+      if (job.text)
+        return { title: text('Text from {name}', { name }), state: text('Copied'), tone: 'success', action: 'copy',
+          detail: join([doneDetail(job, plural), ago]) };
+      const title = job.outputs.length === 1 ? job.outputs[0].name : doing;
+      return { title, state: text('Ready'), tone: 'success', action: job.outputs.length ? 'show' : '',
+        detail: join([doneDetail(job, plural), ago]) };
+    }
+    case 'cancelled':
+      return { title: doing, state: text('Cancelled'), tone: 'text', detail: text('nothing was changed'), action: 'retry' };
+    case 'interrupted':
+      return { title: doing, state: text('Interrupted'), tone: 'text', detail: text('the shell restarted'), action: 'retry' };
+    default:
+      return { title: doing, state: text('Stopped'), tone: 'error', detail: text(job.reason), action: 'retry' };
+  }
+}

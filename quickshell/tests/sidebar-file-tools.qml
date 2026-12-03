@@ -26,6 +26,7 @@ ShellRoot {
         readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
         readonly property FileInput fileInput: FileInput { helperPath: root.helper('pentad_read_input.py') }
         readonly property FileTools fileTools: FileTools { helperPath: root.helper('pentad_file_tool.py') }
+        readonly property Jobs jobs: Jobs { fileTools: root.fakeServices.fileTools; preview: true }
         readonly property ToolPreviews toolPreviews: ToolPreviews { helperPath: root.helper('pentad_shelf_preview.py') }
         // The desktop chooser cannot open headless; a fake helper answers with a staged file.
         readonly property FilePicker filePicker: FilePicker {
@@ -359,10 +360,11 @@ ShellRoot {
             return true;
         },
         function() {
-            const recent = root.findNamed(sidebar, 'sidebar-recent-results');
+            const activity = root.findNamed(sidebar, 'sidebar-activity');
             const pinned = root.findNamed(sidebar, 'sidebar-pinned');
-            if (!recent || !pinned) return root.stageTicks > 40 ? root.check('catalog-shows-pinned-and-recent', false, !!recent + ' ' + !!pinned) : false;
-            root.check('catalog-shows-pinned-and-recent', pinned.visible && recent.count > 0 && root.fakeServices.fileTools.history[0].name === 'sample', recent.count + ' ' + JSON.stringify(root.fakeServices.fileTools.history.map(item => item.name)));
+            if (!activity || !pinned) return root.stageTicks > 40 ? root.check('catalog-shows-pinned-and-activity', false, !!activity + ' ' + !!pinned) : false;
+            const done = root.fakeServices.jobs.groups.done;
+            root.check('catalog-shows-pinned-and-activity', pinned.visible && activity.visible && done.some(job => job.state === 'done' && job.outputs.some(item => item.name === 'sample')), JSON.stringify(done.map(job => job.state + ' ' + job.outputs.map(item => item.name))));
             const catalog = root.findNamed(sidebar, 'sidebar-catalog');
             root.check('resting-catalog-is-sectioned', catalog.resting && catalog.rows[0].section === 'Documents', catalog.rows.length ? catalog.rows[0].section : 'none');
             return root.capture('.catalog.png');

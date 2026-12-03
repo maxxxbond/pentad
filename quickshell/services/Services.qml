@@ -229,6 +229,11 @@ QtObject {
         helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_file_tool.py')
         worker: container.worker
     }
+    readonly property Jobs jobs: Jobs {
+        fileTools: container.fileTools
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property FilePicker filePicker: FilePicker {
         helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_pick_files.py')
         popups: container.popups

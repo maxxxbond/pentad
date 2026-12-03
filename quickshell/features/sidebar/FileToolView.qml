@@ -6,6 +6,7 @@ import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/file-tools.mjs' as Files
+import '../../logic/jobs.mjs' as Jobs
 
 // Shared body of the sidebar file tools: files in, one action with options, results beside the originals.
 Item {
@@ -27,7 +28,11 @@ Item {
     property var languageCodes: []
     property string readRequestId: ''
     property string languageJob: ''
-    readonly property bool running: !!jobId
+    // With the jobs service the run is a job of its own (services/Jobs.qml): it goes on in the
+    // Activity list while this view takes the next files. Without it the view owns the request.
+    readonly property var jobs: services.jobs || null
+    readonly property var job: jobs && jobId ? jobs.jobs.find(item => item.id === jobId) || null : null
+    readonly property bool running: jobs ? Jobs.isActive(job) : !!jobId
     readonly property var actions: Files.availableActions(toolId, files)
     readonly property var action: Files.findAction(toolId, actionId)
     readonly property var check: Files.validate(action, files, options)
@@ -42,12 +47,15 @@ Item {
     implicitHeight: content.implicitHeight
 
     function acceptInput(items, choice) {
-        if (running) { message = 'Wait for the current job or cancel it.'; return false; }
-        const merged = Files.mergeFiles(files, items, accepts, choice || '');
+        if (running && !jobs) { message = 'Wait for the current job or cancel it.'; return false; }
+        // New files while a job runs start over: the job stays in the Activity list.
+        const fresh = running;
+        const merged = Files.mergeFiles(fresh ? [] : files, items, accepts, fresh ? '' : choice || '');
         if (!merged.ok) {
             if (merged.reason !== 'choose-replace-or-append') message = merged.reason;
             return false;
         }
+        if (fresh) jobId = '';
         setFiles(merged.files);
         // A drop on a quick-action tile arrives with the action (and options) already chosen.
         const preset = services.toolWorkspace.takePreset ? services.toolWorkspace.takePreset(toolId) : null;
@@ -55,7 +63,7 @@ Item {
             if (actions.some(item => item.id === preset.actionId)) selectAction(preset.actionId);
             for (const key of Object.keys(preset.options || {})) setOption(key, preset.options[key]);
             // Dropped on a one-step target whose action needs nothing more: it starts at once.
-            if (preset.run) Qt.callLater(function() { if (root.check.ok && !root.running) root.start(); });
+            if (preset.run) Qt.callLater(function() { if (root.check.ok && !root.running) root.start('drop'); });
             else Qt.callLater(function() { if (runButton.enabled) runButton.forceActiveFocus(Qt.OtherFocusReason); });
         }
         return true;
@@ -85,15 +93,21 @@ Item {
     function choicesFor(option) {
         return option.source === 'ocr-languages' ? Files.languageChoices(languageCodes) : option.choices;
     }
-    function start() {
+    function start(source) {
         if (!check.ok) { message = check.reason; return; }
         const request = Files.requestFor(action, files, options);
         message = '';
         result = null;
-        jobId = services.fileTools.run(request.operation, request.inputs, request.options, undefined, request.timeoutMs);
+        jobId = jobs ? jobs.start({ toolId: toolId, actionId: request.operation, label: action.label, options: request.options,
+                inputs: files, timeoutMs: request.timeoutMs, source: source || 'panel' })
+            : services.fileTools.run(request.operation, request.inputs, request.options, undefined, request.timeoutMs);
         save();
     }
-    function cancel() { if (jobId) services.fileTools.cancel(jobId); }
+    function cancel() {
+        if (!jobId) return;
+        if (jobs) jobs.cancel(jobId);
+        else services.fileTools.cancel(jobId);
+    }
     // The desktop chooser hides the drawer and delivers through the sidebar; Qt's dialog is the fallback.
     function chooseFiles() {
         if (services.filePicker && context && context.outputId) {
@@ -121,9 +135,11 @@ Item {
             options = Object.assign(Files.defaultOptions(Files.findAction(toolId, actionId)), draft.options || {});
             result = draft.result || null;
             message = draft.message || '';
-            const finished = draft.jobId ? services.fileTools.finished[draft.jobId] : null;
+            const known = jobs && draft.jobId ? jobs.find(draft.jobId) : null;
+            const finished = jobs ? (known && !Jobs.isActive(known) && !draft.result && !draft.message ? Jobs.jobResult(known) : null)
+                : draft.jobId ? services.fileTools.finished[draft.jobId] : null;
             if (finished) { jobId = draft.jobId; finishJob(finished); }
-            else if (draft.jobId && services.fileTools.requests[draft.jobId]) jobId = draft.jobId;
+            else if (jobs ? Jobs.isActive(known) : draft.jobId && services.fileTools.requests[draft.jobId]) jobId = draft.jobId;
         }
         if (!actionId) selectAction(Files.pickAction(toolId, files, ''));
         if (Files.actionsFor(toolId).some(item => (item.options || []).some(option => option.source === 'ocr-languages')))
@@ -139,8 +155,12 @@ Item {
                 root.languageCodes = value.ok ? value.languages || [] : [];
                 if (root.languageCodes.length && root.options.language !== undefined && root.languageCodes.indexOf(root.options.language) < 0)
                     root.setOption('language', root.languageCodes[0]);
-            } else if (requestId === root.jobId) root.finishJob(value);
+            } else if (!root.jobs && requestId === root.jobId) root.finishJob(value);
         }
+    }
+    Connections {
+        target: root.jobs
+        function onJobFinished(jobId, value) { if (jobId === root.jobId) root.finishJob(value); }
     }
     Connections {
         target: root.services.fileInput || null

@@ -11,13 +11,13 @@ Item {
     required property var sidebar
     readonly property var state: sidebar.toolState
     readonly property var entries: sidebar.visibleTools
-    // At rest the catalog reads as sections under pinned tiles and recent results; any filter flattens it.
+    // At rest the catalog reads as sections under pinned tiles and the Activity list; any filter flattens it.
     readonly property bool resting: !state.searchQuery && state.catalogView === 'all' && !state.catalogCategory && !state.pendingInput
     readonly property var rows: Tools.catalogRows(entries, { sectioned: resting })
     readonly property var pendingTiles: state.pendingInput ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
     readonly property var pinned: resting ? Tools.pinnedTools(sidebar.toolEntries, state.favorites, state.recent)
         .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
-    readonly property var history: resting && sidebar.services.fileTools ? sidebar.services.fileTools.history : []
+    readonly property int activityCount: resting && sidebar.services.jobs ? sidebar.services.jobs.jobs.length : 0
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
     readonly property alias searchField: search
@@ -74,7 +74,7 @@ Item {
         if (results.currentIndex >= 0 && results.currentIndex < rows.length) openTool(rows[results.currentIndex].manifest.id);
     }
     function openTool(id) {
-        // Stored relative to the list origin: the pinned/recent header gives the list a negative originY.
+        // Stored relative to the list origin: the pinned/activity header gives the list a negative originY.
         state.catalogScrollY = results.contentY - results.originY;
         state.selectTool(id, !!sidebar.toolState.pendingInput);
     }
@@ -340,7 +340,7 @@ Item {
                 width: results.width
                 spacing: Metrics.space2
                 topPadding: Metrics.space3
-                bottomPadding: root.pendingTiles.length || root.pinned.length || root.history.length ? 4 : 0
+                bottomPadding: root.pendingTiles.length || root.pinned.length || root.activityCount ? 4 : 0
                 Grid {
                     objectName: 'sidebar-pending-actions'
                     visible: root.pendingTiles.length > 0
@@ -379,44 +379,11 @@ Item {
                         }
                     }
                 }
-                Column {
-                    visible: root.history.length > 0
+                ActivityList {
+                    objectName: 'sidebar-activity'
+                    visible: root.resting && count > 0
                     width: parent.width
-                    spacing: Metrics.space1
-                    PentadText { x: 14; text: root.t('Recent results'); role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted }
-                    ListView {
-                        objectName: 'sidebar-recent-results'
-                        width: parent.width; height: 56
-                        orientation: ListView.Horizontal
-                        spacing: Metrics.space2
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: root.history
-                        delegate: Item {
-                            id: recentItem
-                            required property var modelData
-                            width: 56; height: 56
-                            Accessible.role: Accessible.Button
-                            Accessible.name: root.t('Open {name}', { name: modelData.name })
-                            FileThumb {
-                                id: recentThumb
-                                anchors.fill: parent
-                                services: root.sidebar.services
-                                uri: recentItem.modelData.uri
-                                mimeType: recentItem.modelData.mimeType || ''
-                                kind: recentItem.modelData.kind || 'file'
-                                radius: Metrics.radiusMedium
-                                scale: recentDrag.pressed ? 0.97 : 1
-                            }
-                            FileDragSource {
-                                id: recentDrag
-                                services: root.sidebar.services
-                                uris: [recentItem.modelData.uri]
-                                onActivated: Qt.openUrlExternally(recentItem.modelData.uri)
-                            }
-                            PentadToolTip { visible: recentDrag.containsMouse && !recentDrag.exporting; text: recentItem.modelData.name }
-                        }
-                    }
+                    services: root.sidebar.services
                 }
             }
             boundsBehavior: Flickable.StopAtBounds

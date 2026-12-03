@@ -63,6 +63,7 @@ QtObject {
     property var toolWorkspace
     property var fileInput
     property var fileTools
+    property var jobs
     property var filePicker
     property var wallpaper
     property var toolPreviews
