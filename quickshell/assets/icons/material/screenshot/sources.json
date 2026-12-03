@@ -131,6 +131,11 @@
       "file": "inventory-2-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/inventory_2/materialsymbolsrounded/inventory_2_fill1_20px.svg",
       "sha256": "c2f7535f09d46287e37cc78a2aafae98695343a73898f9c5ee261e6c68ef8214"
+    },
+    {
+      "file": "keep-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/keep/materialsymbolsrounded/keep_fill1_20px.svg",
+      "sha256": "5956add3dd188f43010e983c4facce2ba28e476f2a9c73e868d1a693d5f25ce5"
     }
   ]
 }

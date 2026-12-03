@@ -77,6 +77,7 @@ QtObject {
     readonly property Spotlight spotlight: Spotlight { services: container }
     readonly property Screenshot screenshot: Screenshot { services: container }
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
+    readonly property CapturePins capturePins: CapturePins { services: container }
     property bool workspaceHeld: false
     readonly property QtObject activity: QtObject { property bool karaoke: false }
     readonly property QtObject clock: QtObject {

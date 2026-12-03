@@ -16,13 +16,13 @@ test('copy leads the bar and every command is an area tool', () => {
   assert.equal(captureActions[0].id, 'copy');
   for (const action of captureActions)
     if (action.command) assert.ok(regionActions.includes(action.command), action.command);
-  for (const id of ['copy', 'save', 'stash', 'edit']) assert.equal(captureAction(id).command, undefined);
+  for (const id of ['copy', 'save', 'stash', 'edit', 'pin']) assert.equal(captureAction(id).command, undefined);
   assert.equal(captureAction('missing'), null);
 });
 
 test('the bar divides groups', () => {
   const bar = captureBar();
-  assert.deepEqual(bar.filter(action => action.divided).map(action => action.id), ['ocr', 'record']);
+  assert.deepEqual(bar.filter(action => action.divided).map(action => action.id), ['ocr', 'pin']);
   assert.equal(bar.length, captureActions.length);
 });
 

@@ -19,6 +19,7 @@ ShellRoot {
     CheatsheetHost { services: root.services }
     SubmapHintHost { services: root.services }
     ScreenshotHost { services: root.services }
+    PinHost { services: root.services }
     PolkitAgentHost { services: root.services }
     AppAppearance { services: root.services }
     WelcomeHost { services: root.services }

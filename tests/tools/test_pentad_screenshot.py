@@ -226,6 +226,29 @@ class ScreenshotTests(unittest.TestCase):
         with self.assertRaises(shot.RequestError):
             shot.handle({"operation": "bindings", "content": "x" * (16 * 1024 + 1)})
 
+    def test_pin_writes_a_private_rendered_file_without_copying_or_saving(self):
+        with patch.object(shot, "_run_command") as run, patch.object(shot, "_save") as save:
+            first = shot.export(self.session, self.doc, "pin", "", True)
+            second = shot.export(self.session, self.doc, "pin", "", True)
+        run.assert_not_called()
+        save.assert_not_called()
+        self.assertTrue(first["ok"])
+        self.assertFalse(first["copied"] or first["saved"])
+        pin = Path(first["pin"])
+        self.assertNotEqual(pin, Path(second["pin"]))
+        self.assertEqual(pin.parent, self.runtime / "pentad-pins")
+        self.assertRegex(pin.name, r"^pin-[0-9a-f]{32}\.png$")
+        self.assertEqual(pin.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(pin.parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((first["width"], first["height"]), (8, 7))
+        self.assertEqual(shot._png(pin)[1:], (8, 7))
+
+    def test_pin_refuses_a_shared_pin_directory(self):
+        (self.runtime / "pentad-pins").mkdir(mode=0o755)
+        os.chmod(self.runtime / "pentad-pins", 0o755)
+        with self.assertRaises(shot.RequestError):
+            shot.export(self.session, self.doc, "pin", "", False)
+
     def test_missing_xdg_user_dir_falls_back_to_pictures(self):
         with patch.object(shot, "_run_command", side_effect=FileNotFoundError("xdg-user-dir")):
             self.assertEqual(shot._pictures_directory(), Path.home() / "Pictures")
