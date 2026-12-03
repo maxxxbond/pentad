@@ -229,7 +229,7 @@ Slider {
         y: control.topPadding + (control.upright ? 0 : (control.availableHeight - height) / 2)
         width: control.availableWidth
         height: control.upright ? control.availableHeight : control.large ? control.availableHeight : control.thin ? 4 : 16
-        opacity: !control.large && !control.enabled ? 0.4 : 1
+        opacity: !control.large && !control.enabled ? Metrics.stateDisabled : 1
         // The start-edge-anchored box of the given length along the axis, in track coordinates.
         function spanX(start, length) {
             return control.upright ? 0 : control.mirrored ? width - start - length : start
@@ -291,7 +291,7 @@ Slider {
             anchors.fill: parent
             radius: Math.min(width, height) / 2
             color: "transparent"
-            border.width: 2
+            border.width: Metrics.focusRing
             border.color: Theme.tokens.accent
         }
 
@@ -323,7 +323,7 @@ Slider {
         implicitHeight: control.upright ? control.stickWidth : control.stickLength
         radius: Math.min(width, height) / 2
         opacity: control.large ? control.handleShown
-            : (control.thin ? control.thinReveal : 1) * (control.enabled ? 1 : 0.4)
+            : (control.thin ? control.thinReveal : 1) * (control.enabled ? 1 : Metrics.stateDisabled)
         color: control.large ? Qt.alpha(control.inkMuted ? Theme.tokens.textMuted : control.fillInk, control.held ? 1 : 0.7)
             : !control.valueKnown ? Theme.tokens.textMuted : control.error ? Theme.tokens.error
             : control.onAccent ? Theme.tokens.onAccent : Theme.tokens.accent

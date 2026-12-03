@@ -86,7 +86,7 @@ Item {
         fill: Theme.tokens.surfaceRaised
         edge: root.error ? root.errorEdge : "transparent"
         extent: Metrics.radiusCard
-        opacity: root.requestedEnabled ? 1 : 0.55
+        opacity: root.requestedEnabled ? 1 : Metrics.stateDisabled
     }
     Rectangle {
         id: separator
@@ -228,7 +228,7 @@ Item {
                 width: parent.width
                 spacing: Metrics.space2
                 enabled: root.requestedEnabled && (!root.pending || root.bare)
-                opacity: root.requestedEnabled ? 1 : 0.55
+                opacity: root.requestedEnabled ? 1 : Metrics.stateDisabled
             }
         }
         PentadText {

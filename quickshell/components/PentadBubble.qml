@@ -202,7 +202,7 @@ Popup {
                 background: Rectangle {
                     radius: height / 2
                     color: Qt.alpha(Theme.tokens.onBubble, action.down ? 0.16 : action.hovered ? 0.12 : 0.08)
-                    border.width: action.visualFocus ? 2 : 0
+                    border.width: action.visualFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                     Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                 }

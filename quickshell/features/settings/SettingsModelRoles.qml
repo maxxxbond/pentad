@@ -15,7 +15,8 @@ Item {
     readonly property var document: ms ? ms.document : null
     readonly property var tr: services.i18n
     readonly property bool wide: width >= 520
-    readonly property real pad: Metrics.space4
+    // The settings grid: rows start and end on the same lines as every other card.
+    readonly property real pad: Metrics.settingsRowInset
     readonly property real nameWidth: wide ? 140 : width - 2 * pad
     readonly property real actionWidth: wide ? 112 : 0
     objectName: "settings-model-roles"

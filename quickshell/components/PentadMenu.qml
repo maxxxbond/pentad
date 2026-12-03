@@ -76,7 +76,7 @@ Menu {
             background: ContinuousSurface {
                 fill: !row.separator && row.highlighted ? Theme.tokens.layerHover : "transparent"
                 extent: Metrics.radiusMedium
-                opacity: row.enabled ? 1 : 0.4
+                opacity: row.enabled ? 1 : Metrics.stateDisabled
             }
 
             onTriggered: if (!separator) { control.close(); control.activated(modelData); }

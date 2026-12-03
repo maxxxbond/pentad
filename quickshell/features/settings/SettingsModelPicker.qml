@@ -165,7 +165,7 @@ Item {
         x: combo.width - combo.wellSize - combo.wellInset - Metrics.space2 - width
         anchors.verticalCenter: combo.verticalCenter
         spacing: Metrics.space1
-        opacity: combo.enabled ? 1 : 0.55
+        opacity: combo.enabled ? 1 : Metrics.stateDisabled
         Repeater {
             model: root.current ? root.current.chips : []
             delegate: SettingsModelTag {

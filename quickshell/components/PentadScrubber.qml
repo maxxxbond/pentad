@@ -138,7 +138,7 @@ Control {
     implicitWidth: 240
     implicitHeight: Metrics.space6 + Metrics.space1
     focusPolicy: Qt.StrongFocus
-    opacity: enabled ? 1 : 0.4
+    opacity: enabled ? 1 : Metrics.stateDisabled
     Accessible.role: Accessible.Slider
     Accessible.name: accessibleName !== "" ? accessibleName : label
     Accessible.description: valueKnown ? (muted ? label + " · " + shownValue : shownValue) : "Unknown"
@@ -302,7 +302,7 @@ Control {
             anchors.fill: parent
             radius: parent.radius
             color: "transparent"
-            border.width: root.visualFocus ? 2 : 0
+            border.width: root.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
         }
     }
@@ -429,7 +429,7 @@ Control {
                 radius: width / 2
                 color: iconPad.pressed ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
                 opacity: iconPad.enabled && (iconPad.hovered || iconPad.pressed) ? 1 : 0
-                border.width: iconPad.visualFocus ? 2 : 0
+                border.width: iconPad.visualFocus ? Metrics.focusRing : 0
                 border.color: Theme.tokens.accent
                 Behavior on opacity {
                     NumberAnimation {

@@ -35,7 +35,7 @@ AbstractButton {
         readonly property color fill: root.tinted ? Qt.tint(root.base, Qt.alpha(root.ink, 0.12)) : root.base
         radius: Metrics.radiusPill
         color: root.stateLayer > 0 ? Qt.tint(fill, Qt.alpha(Theme.tokens.text, root.stateLayer)) : fill
-        border.width: root.visualFocus ? 1 : 0
+        border.width: root.visualFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
         Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.state } }
     }

@@ -7,6 +7,7 @@ import qs.theme
 // Slider editor for a SettingsField: slider, number input and optional unit.
 // `owner` is the owning SettingsField. The slider and its number box together are one field wide
 // and one control tall, so the editor ends on the row's trailing line like every other control.
+// The unit sits inside the number box, after the number, so a row with a unit ends on that line too.
 RowLayout {
     required property var owner
     spacing: Metrics.space2
@@ -20,8 +21,9 @@ RowLayout {
         return [shown(from), shown(to), shown(to - step)]
             .reduce(function(longest, text) { return text.length > longest.length ? text : longest; }, "");
     }
+    readonly property real unitWidth: unitLabel.visible ? Math.ceil(unitLabel.implicitWidth) + Metrics.space1 : 0
     readonly property real numberWidth: Math.max(Metrics.space6 + Metrics.space4,
-        Math.ceil(numberMetrics.advanceWidth(widestNumber)) + 2 * Metrics.space2 + Metrics.space1)
+        Math.ceil(numberMetrics.advanceWidth(widestNumber)) + 2 * Metrics.space2 + Metrics.space1) + unitWidth
     FontMetrics {
         id: numberMetrics
         font: numberInput.font
@@ -57,7 +59,7 @@ RowLayout {
         implicitHeight: Metrics.controlSmall
         capsule: Metrics.settingsFieldCapsule
         leftPadding: Metrics.space2
-        rightPadding: Metrics.space2
+        rightPadding: Metrics.space2 + parent.unitWidth
         fill: Theme.tokens.surfaceOverlay
         accessibleName: owner.labelText
         horizontalAlignment: TextInput.AlignHCenter
@@ -74,15 +76,18 @@ RowLayout {
             if (v !== Number(owner.displayed)) owner.change(v);
             text = Qt.binding(function() { return String(Math.round(slider.value * 1000) / 1000); });
         }
-    }
-    // The unit is smaller than the number and sits on the number's baseline, not on the row's axis.
-    PentadText {
-        Layout.alignment: Qt.AlignBaseline
-        visible: owner.item.unit !== undefined
-        text: owner.item.unit || ""
-        textFormat: Text.PlainText
-        role: "caption"
-        color: Theme.tokens.textMuted
-        wrapMode: Text.NoWrap
+        // The unit is smaller than the number and sits on the number's baseline.
+        PentadText {
+            id: unitLabel
+            anchors.right: parent.right
+            anchors.rightMargin: Metrics.space2
+            anchors.baseline: parent.baseline
+            visible: owner.item.unit !== undefined
+            text: owner.item.unit || ""
+            textFormat: Text.PlainText
+            role: "caption"
+            color: Theme.tokens.textMuted
+            wrapMode: Text.NoWrap
+        }
     }
 }

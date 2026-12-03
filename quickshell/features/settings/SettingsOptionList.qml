@@ -46,7 +46,7 @@ Item {
             radius: height / 2
             color: ghost.down || ghost.checked ? Theme.tokens.surfaceOverlay
                 : ghost.hovered ? Theme.tokens.layerHover : "transparent"
-            border.width: ghost.visualFocus ? 2 : 0
+            border.width: ghost.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
         }
     }

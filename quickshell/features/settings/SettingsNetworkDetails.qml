@@ -175,10 +175,11 @@ ContinuousSurface {
             width: addressRows.width
             label: root.t("Address")
             PentadTextField {
+                capsule: Metrics.settingsFieldCapsule
                 id: addressField
                 objectName: "network-details-" + addressRows.family + "-addresses"
                 width: parent ? parent.width : 220
-                implicitHeight: Metrics.controlMedium
+                implicitHeight: Metrics.controlSmall
                 fill: Theme.tokens.surfaceRaised
                 placeholderText: addressRows.family === "ipv4" ? "192.168.1.20/24" : "2001:db8::20/64"
                 accessibleName: root.t("Address")
@@ -191,10 +192,11 @@ ContinuousSurface {
             width: addressRows.width
             label: root.t("Router")
             PentadTextField {
+                capsule: Metrics.settingsFieldCapsule
                 id: gatewayField
                 objectName: "network-details-" + addressRows.family + "-gateway"
                 width: parent ? parent.width : 220
-                implicitHeight: Metrics.controlMedium
+                implicitHeight: Metrics.controlSmall
                 fill: Theme.tokens.surfaceRaised
                 placeholderText: addressRows.family === "ipv4" ? "192.168.1.1" : "fe80::1"
                 accessibleName: root.t("Router")
@@ -371,10 +373,11 @@ ContinuousSurface {
                     width: parent ? parent.width : 220
                     spacing: Metrics.space2
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: dnsField
                         objectName: "network-details-dns-servers"
                         width: parent.width
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceRaised
                         placeholderText: "192.168.1.2, 2001:db8::2"
                         function seed() { text = root.savedList("ipv4", "dns").concat(root.savedList("ipv6", "dns")).join(", "); }

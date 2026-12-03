@@ -28,7 +28,8 @@ FocusScope {
     readonly property alias repeater: cards
     readonly property int count: model ? model.length : 0
     readonly property int columns: width >= 560 ? 2 : 1
-    readonly property real gap: 8
+    // The page's own gutter, so the catalog's two columns stand on the columns of the paired cards.
+    readonly property real gap: Metrics.settingsCardGap
     readonly property real cardWidth: Math.max(1, Math.floor((width - gap * (columns - 1)) / columns))
     readonly property real cardHeight: 92
     readonly property int slots: count + (addable ? 1 : 0)
@@ -63,7 +64,7 @@ FocusScope {
             radius: Metrics.radiusSmall
             color: ghost.down || ghost.checked ? Theme.tokens.surfaceOverlay
                 : ghost.hovered ? Theme.tokens.layerHover : "transparent"
-            border.width: ghost.visualFocus ? 2 : 0
+            border.width: ghost.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
         }
     }
@@ -299,7 +300,7 @@ FocusScope {
             anchors.fill: parent
             radius: Metrics.radiusCard
             color: addHover.hovered || addTap.pressed ? Theme.tokens.layerHover : Theme.tokens.layerWash
-            border.width: addCard.visualFocus ? 2 : 0
+            border.width: addCard.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         }

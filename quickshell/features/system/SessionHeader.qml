@@ -108,11 +108,11 @@ Item {
         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeStandard } }
         background: Rectangle {
             radius: height / 2
-            opacity: action.enabled ? 1 : 0.4
+            opacity: action.enabled ? 1 : Metrics.stateDisabled
             color: action.selected ? Theme.tokens.accent
                 : action.pressed ? Theme.tokens.outline
                 : action.hovered || action.checked ? Theme.tokens.surfaceOverlay : "transparent"
-            border.width: action.visualFocus ? 2 : 0
+            border.width: action.visualFocus ? Metrics.focusRing : 0
             border.color: action.selected ? Theme.tokens.onAccent : Theme.tokens.accent
             Behavior on color { ColorAnimation { duration: Motion.state } }
         }
@@ -123,7 +123,7 @@ Item {
                 source: action.iconSource
                 pixelSize: Metrics.statusIcon
                 color: action.selected ? Theme.tokens.onAccent : Theme.tokens.text
-                opacity: action.enabled ? (action.hovered || action.selected ? 1 : 0.88) : 0.35
+                opacity: action.enabled ? (action.hovered || action.selected ? 1 : 0.88) : Metrics.stateDisabled
                 Behavior on color { ColorAnimation { duration: Motion.state } }
                 Accessible.ignored: true
             }

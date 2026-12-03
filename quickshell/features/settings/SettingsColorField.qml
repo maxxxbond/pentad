@@ -69,7 +69,7 @@ Item {
                         anchors.fill: parent
                         radius: width / 2
                         color: "transparent"
-                        border.width: sw.visualFocus ? 2 : 0
+                        border.width: sw.visualFocus ? Metrics.focusRing : 0
                         border.color: Theme.tokens.accent
                     }
                     Rectangle {

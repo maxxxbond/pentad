@@ -407,10 +407,11 @@ Item {
                     width: hiddenForm.width
                     label: root.t("Network name (SSID)")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: ssidField
                         objectName: "network-hidden-ssid"
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         accessibleName: root.t("Network name")
                     }
@@ -432,10 +433,11 @@ Item {
                     width: hiddenForm.width
                     label: root.t("Password")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: hiddenPassword
                         objectName: "network-hidden-password"
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         echoMode: TextInput.Password
                         accessibleName: root.t("Password")
@@ -670,10 +672,11 @@ Item {
                     helpText: root.t("Your carrier gives the APN name. For most SIM cards “internet” is enough.")
                     infoAccessibleName: root.t("About this setting")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: apnField
                         objectName: "network-apn"
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         placeholderText: "internet"
                         accessibleName: "APN"
@@ -683,9 +686,10 @@ Item {
                     width: apnForm.width
                     label: root.t("Username")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: apnUser
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         placeholderText: root.t("Optional")
                         accessibleName: root.t("Username")
@@ -695,9 +699,10 @@ Item {
                     width: apnForm.width
                     label: root.t("Password")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: apnPassword
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         echoMode: TextInput.Password
                         placeholderText: root.t("Optional")
@@ -790,10 +795,11 @@ Item {
                     width: hotspotForm.width
                     label: root.t("Network name")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: hotspotSsid
                         objectName: "network-hotspot-ssid"
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         // Filled when the form opens, never bound: a refresh must not overwrite typing.
                         function seed() { text = hotspotCard.hotspot && hotspotCard.hotspot.ssid ? hotspotCard.hotspot.ssid : "Pentad"; }
@@ -809,10 +815,11 @@ Item {
                     width: hotspotForm.width
                     label: root.t("Password")
                     PentadTextField {
+                        capsule: Metrics.settingsFieldCapsule
                         id: hotspotPassword
                         objectName: "network-hotspot-password"
                         width: parent ? parent.width : 220
-                        implicitHeight: Metrics.controlMedium
+                        implicitHeight: Metrics.controlSmall
                         fill: Theme.tokens.surfaceOverlay
                         echoMode: TextInput.Password
                         placeholderText: hotspotCard.hotspot ? root.t("Unchanged") : root.t("At least 8 characters")

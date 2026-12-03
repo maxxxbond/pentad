@@ -27,7 +27,7 @@ PentadButton {
         id: buttonContent
         implicitWidth: Metrics.exposedIcon + (control.text ? label.implicitWidth + 8 : 0)
         implicitHeight: Metrics.exposedIcon
-        opacity: control.enabled || control.pending ? 1 : 0.35
+        opacity: control.enabled || control.pending ? 1 : Metrics.stateDisabled
         Row {
             anchors.centerIn: parent
             spacing: Metrics.space2
@@ -76,7 +76,7 @@ PentadButton {
                 duration: Motion.short
             }
         }
-        opacity: control.enabled || control.pending ? 1 : 0.35
+        opacity: control.enabled || control.pending ? 1 : Metrics.stateDisabled
     }
 
     // Above or below the button (beside it on a vertical toolbar), flipped when the window edge leaves no room.

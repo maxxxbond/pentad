@@ -199,7 +199,7 @@ Item {
                 background: Rectangle {
                     radius: Math.min(width, height) / 2
                     color: clearAll.down || clearAll.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWell
-                    border.width: clearAll.activeFocus ? 1 : 0
+                    border.width: clearAll.activeFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                 }
                 onClicked: root.services.notifications.clearAll()
@@ -328,7 +328,7 @@ Item {
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
                                 color: groupHeading.down || groupHeading.hovered ? Theme.tokens.layerHover : "transparent"
-                                border.width: groupHeading.activeFocus ? 1 : 0
+                                border.width: groupHeading.activeFocus ? Metrics.focusRing : 0
                                 border.color: Theme.tokens.accent
                             }
                             onClicked: root.setGroupExpanded(group.modelData.key, !group.expanded)
@@ -345,7 +345,7 @@ Item {
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
                                 color: clearGroup.down || clearGroup.hovered ? Theme.tokens.layerHover : "transparent"
-                                border.width: clearGroup.activeFocus ? 1 : 0
+                                border.width: clearGroup.activeFocus ? Metrics.focusRing : 0
                                 border.color: Theme.tokens.accent
                             }
                             onClicked: root.services.notifications.clearGroup(group.modelData.key)

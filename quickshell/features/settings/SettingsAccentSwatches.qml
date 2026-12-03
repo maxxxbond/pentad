@@ -51,7 +51,7 @@ Item {
                     height: width
                     radius: width / 2
                     color: swatch.modelData.hex
-                    border.width: swatch.visualFocus ? 2 : 0
+                    border.width: swatch.visualFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.text
                     Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
                 }

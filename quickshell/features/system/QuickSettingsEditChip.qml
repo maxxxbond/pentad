@@ -19,9 +19,9 @@ Button {
         radius: height / 2
         color: chip.prominent ? (chip.hovered ? Qt.lighter(Theme.tokens.accent, 1.08) : Theme.tokens.accent)
             : chip.down || chip.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-        border.width: chip.visualFocus ? 1 : 0
+        border.width: chip.visualFocus ? Metrics.focusRing : 0
         border.color: chip.prominent ? Theme.tokens.onAccent : Theme.tokens.accent
-        opacity: chip.enabled ? 1 : 0.55
+        opacity: chip.enabled ? 1 : Metrics.stateDisabled
         Behavior on color { ColorAnimation { duration: Motion.state } }
     }
     contentItem: Item {

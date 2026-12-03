@@ -100,7 +100,7 @@ PentadButton {
         radius: width / 2
         color: control.down && !explanation.visible ? Theme.tokens.surfaceOverlay
             : control.hovered && !explanation.visible ? Theme.tokens.layerHover : "transparent"
-        border.width: control.visualFocus ? 2 : 0
+        border.width: control.visualFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
         Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
     }

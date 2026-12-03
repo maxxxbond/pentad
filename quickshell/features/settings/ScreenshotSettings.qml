@@ -142,7 +142,7 @@ Item {
             background: Rectangle {
                 radius: height / 2
                 color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Theme.tokens.layerHover : "transparent"
-                border.width: closeButton.visualFocus ? 2 : 0
+                border.width: closeButton.visualFocus ? Metrics.focusRing : 0
                 border.color: Theme.tokens.accent
             }
             onClicked: root.closeRequested()
@@ -402,7 +402,7 @@ Item {
                 background: Rectangle {
                     radius: height / 2
                     color: resetButton.down ? Theme.tokens.surfaceOverlay : resetButton.hovered ? Theme.tokens.layerHover : "transparent"
-                    border.width: resetButton.visualFocus ? 2 : 0
+                    border.width: resetButton.visualFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                 }
                 onClicked: root.restoreDefaults()

@@ -154,7 +154,7 @@ ContinuousSurface {
                 radius: Metrics.radiusMedium
                 color: playButton.down ? Qt.darker(root.accent, 1.15)
                     : playButton.hovered ? Qt.lighter(root.accent, 1.15) : root.accent
-                opacity: playButton.enabled ? 1 : 0.35
+                opacity: playButton.enabled ? 1 : Metrics.stateDisabled
             }
             onClicked: root.services.media.command(root.player.id, 'play-pause')
         }

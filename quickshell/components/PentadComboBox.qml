@@ -454,7 +454,7 @@ ComboBox {
                 visible: opacity > 0.001
                 text: control.slotText[index]
                 textFormat: Text.PlainText
-                color: control.enabled ? Theme.tokens.text : Theme.tokens.textMuted
+                color: control.enabled ? Theme.tokens.text : Theme.tokens.textFaint
                 font: control.font
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -498,9 +498,9 @@ ComboBox {
         readonly property color statusFill: control.error ? Qt.tint(control.fill, Qt.alpha(Theme.tokens.error, 0.12)) : control.fill
         radius: Metrics.radiusPill
         color: control.listOpen || control.down || control.hovered ? Qt.tint(statusFill, Theme.tokens.layerHover) : statusFill
-        border.width: control.error || control.visualFocus ? 1 : 0
+        border.width: control.visualFocus ? Metrics.focusRing : control.error ? 1 : 0
         border.color: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
-        opacity: control.enabled ? 1 : 0.55
+        opacity: control.enabled ? 1 : Metrics.stateDisabled
         transform: Scale {
             origin.x: control.width / 2
             origin.y: control.height / 2

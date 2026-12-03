@@ -66,6 +66,6 @@ Button {
             : control.selected ? Qt.alpha(control.accent, 0.22)
             : control.down ? Qt.alpha(control.accent, 0.22)
             : control.hovered ? Theme.tokens.surfaceOverlay : "transparent"
-        opacity: control.enabled ? 1 : 0.45
+        opacity: control.enabled ? 1 : Metrics.stateDisabled
     }
 }

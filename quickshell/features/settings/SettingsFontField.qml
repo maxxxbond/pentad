@@ -56,9 +56,9 @@ Control {
         anchors.fill: parent
         radius: Metrics.radiusPill
         color: root.open || tap.pressed || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
-        border.width: root.visualFocus ? 1 : 0
+        border.width: root.visualFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
-        opacity: root.enabled ? 1 : 0.55
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
     }
     PentadText {
@@ -85,7 +85,7 @@ Control {
         height: width
         radius: Metrics.radiusPill
         color: engaged ? Theme.tokens.layerPressed : Theme.tokens.layerHover
-        opacity: root.enabled ? 1 : 0.55
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         PentadChevron {
             anchors.centerIn: parent
             direction: root.open ? "up" : "down"

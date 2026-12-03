@@ -24,7 +24,7 @@ FocusScope {
     property string pendingRequest: ""
     property string pendingInstance: ""
     readonly property bool busy: pendingRequest !== ""
-    readonly property real padding: 20
+    readonly property real padding: Metrics.space5
     readonly property real gap: 8
     readonly property int columns: sheet.width >= 640 ? 3 : sheet.width >= 420 ? 2 : 1
     readonly property real cardHeight: 128
@@ -147,7 +147,7 @@ FocusScope {
                 background: Rectangle {
                     radius: width / 2
                     color: closeButton.down ? Theme.tokens.surfaceOverlay : closeButton.hovered ? Theme.tokens.layerHover : "transparent"
-                    border.width: closeButton.visualFocus ? 2 : 0
+                    border.width: closeButton.visualFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                 }
                 onClicked: root.dismiss()

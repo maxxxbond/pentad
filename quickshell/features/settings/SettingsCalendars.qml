@@ -201,6 +201,7 @@ Item {
             label: root.t("Link")
             helpText: root.t("The calendar's ICS or CalDAV address.")
             PentadTextField {
+                capsule: Metrics.settingsFieldCapsule
                 id: urlField
                 objectName: "settings-calendar-url"
                 width: parent ? parent.width : 260
@@ -218,6 +219,7 @@ Item {
             width: rows.width
             label: root.t("Name")
             PentadTextField {
+                capsule: Metrics.settingsFieldCapsule
                 id: nameField
                 objectName: "settings-calendar-name"
                 width: parent ? parent.width : 260
@@ -236,6 +238,7 @@ Item {
             label: root.t("User name")
             helpText: root.t("Only for CalDAV accounts. Many services want an app password here.")
             PentadTextField {
+                capsule: Metrics.settingsFieldCapsule
                 id: userField
                 objectName: "settings-calendar-user"
                 width: parent ? parent.width : 260
@@ -253,6 +256,7 @@ Item {
             label: root.t("Password")
             helpText: root.t("Kept in the keyring, not in a file.")
             PentadTextField {
+                capsule: Metrics.settingsFieldCapsule
                 id: passwordField
                 objectName: "settings-calendar-password"
                 width: parent ? parent.width : 260

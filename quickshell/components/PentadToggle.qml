@@ -117,7 +117,7 @@ Switch {
             anchors.margins: -3
             radius: height / 2
             color: "transparent"
-            border.width: control.visualFocus ? 2 : 0
+            border.width: control.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
         }
     }
@@ -125,7 +125,7 @@ Switch {
         leftPadding: control.text && !control.mirrored ? control.indicator.width + control.spacing : 0
         rightPadding: control.text && control.mirrored ? control.indicator.width + control.spacing : 0
         text: control.text
-        color: control.enabled ? Theme.tokens.text : Theme.tokens.textMuted
+        color: control.enabled ? Theme.tokens.text : Theme.tokens.textFaint
         font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
         verticalAlignment: Text.AlignVCenter
     }

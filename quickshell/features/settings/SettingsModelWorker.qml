@@ -63,7 +63,7 @@ Item {
             SettingsModelTag {
                 id: stateTag
                 objectName: "settings-model-worker-state"
-                x: Metrics.space5
+                x: Metrics.settingsRowInset
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.stateText()
                 ink: root.stateInk()
@@ -86,7 +86,7 @@ Item {
                 id: clear
                 objectName: "settings-model-clear-cache"
                 anchors.right: parent.right
-                anchors.rightMargin: Metrics.space4
+                anchors.rightMargin: Metrics.settingsRowInset
                 anchors.verticalCenter: parent.verticalCenter
                 controlHeight: Metrics.controlSmall
                 restFill: Theme.tokens.surfaceOverlay
@@ -101,13 +101,13 @@ Item {
             width: rows.width
             height: Metrics.settingsRowMinHeight + Metrics.space1
             Rectangle {
-                x: Metrics.space4
-                width: parent.width - 2 * Metrics.space4
+                x: Metrics.settingsRowInset
+                width: parent.width - 2 * Metrics.settingsRowInset
                 height: 1
                 color: Theme.tokens.outline
             }
             PentadText {
-                x: Metrics.space5
+                x: Metrics.settingsRowInset
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x - idle.width - unit.width - 3 * Metrics.space3
                 text: root.t("Stop when idle for")
@@ -119,6 +119,7 @@ Item {
             PentadSpinBox {
                 id: idle
                 objectName: "settings-model-idle-minutes"
+                capsule: Metrics.settingsFieldCapsule
                 anchors.right: unit.left
                 anchors.rightMargin: Metrics.space2
                 anchors.verticalCenter: parent.verticalCenter
@@ -135,7 +136,7 @@ Item {
             PentadText {
                 id: unit
                 anchors.right: parent.right
-                anchors.rightMargin: Metrics.space4
+                anchors.rightMargin: Metrics.settingsRowInset
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.t("min")
                 textFormat: Text.PlainText

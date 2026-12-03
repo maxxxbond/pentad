@@ -145,7 +145,7 @@ FocusScope {
                 radius: height / 2
                 color: clearButton.down ? Theme.tokens.surfaceOverlay
                     : clearButton.hovered ? Theme.tokens.layerHover : "transparent"
-                border.width: clearButton.visualFocus ? 2 : 0
+                border.width: clearButton.visualFocus ? Metrics.focusRing : 0
                 border.color: Theme.tokens.accent
             }
             onClicked: root.clear()

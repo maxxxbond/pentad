@@ -118,7 +118,7 @@ Button {
         radius: height / 2
         color: root.destructive && (root.hovered || root.pressed) ? Qt.alpha(Theme.tokens.error, 0.18)
             : root.hovered || root.pressed ? Theme.tokens.surfaceOverlay : "transparent"
-        border.width: root.visualFocus ? 1 : 0
+        border.width: root.visualFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
         Behavior on color { ColorAnimation { duration: Motion.state } }
         Rectangle {
@@ -132,7 +132,7 @@ Button {
     }
 
     contentItem: Item {
-        opacity: root.enabled ? 1 : 0.45
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         PentadIcon {
             id: glyph
             x: 6

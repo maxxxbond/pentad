@@ -129,7 +129,10 @@ Item {
         visible: root.titleInside
         x: root.mirrored ? root.width - width - Metrics.settingsRowInset : Metrics.settingsRowInset
         y: Metrics.space4
-        height: visible ? Math.max(insideTitle.implicitHeight, insideInfo.visible ? insideInfo.height : 0) : 0
+        // One height with or without the info button, in whole pixels: the button is centred on the
+        // title's line and does not push the rows down, so two cards side by side keep one heading
+        // line and one first row.
+        height: visible ? Math.ceil(insideTitle.implicitHeight) : 0
         spacing: Metrics.space1
         layoutDirection: root.mirrored ? Qt.RightToLeft : Qt.LeftToRight
         PentadText {

@@ -357,7 +357,7 @@ ContinuousSurface {
             contentItem: Item {
                 implicitWidth: Metrics.exposedIcon
                 implicitHeight: Metrics.exposedIcon
-                opacity: colorChip.enabled ? 1 : 0.35
+                opacity: colorChip.enabled ? 1 : Metrics.stateDisabled
                 Rectangle {
                     anchors.centerIn: parent
                     width: 18
@@ -387,7 +387,7 @@ ContinuousSurface {
             contentItem: Item {
                 implicitWidth: Metrics.exposedIcon
                 implicitHeight: Metrics.exposedIcon
-                opacity: sizeChip.enabled ? 1 : 0.35
+                opacity: sizeChip.enabled ? 1 : Metrics.stateDisabled
                 Rectangle {
                     visible: !root.hasFontSize
                     anchors.centerIn: parent

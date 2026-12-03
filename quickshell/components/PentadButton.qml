@@ -33,7 +33,7 @@ Button {
             visible: control.pending || !control.glyph
             text: control.pending ? "…" : control.text
             textFormat: Text.PlainText
-            color: control.enabled ? (control.checked ? Theme.tokens.accent : control.ink) : Theme.tokens.textMuted
+            color: control.enabled ? (control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             font.family: Theme.tokens.fontFamily
             font.pixelSize: Metrics.textBody
             horizontalAlignment: Text.AlignHCenter
@@ -45,7 +45,7 @@ Button {
             visible: !control.pending && control.iconSource.toString() !== ""
             source: control.iconSource
             pixelSize: control.iconSize
-            color: control.enabled ? (control.checked ? Theme.tokens.accent : control.ink) : Theme.tokens.textMuted
+            color: control.enabled ? (control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             Accessible.ignored: true
         }
         PentadChevron {
@@ -55,7 +55,7 @@ Button {
             opticallyCentred: true
             engaged: control.hovered || control.activeFocus || control.down
             pixelSize: control.iconSize
-            color: control.enabled ? control.ink : Theme.tokens.textMuted
+            color: control.enabled ? control.ink : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
         }
     }
     // A true capsule at every height (a square icon button becomes a circle): continuous corners
@@ -70,9 +70,9 @@ Button {
         readonly property real stateLayer: control.down ? Metrics.statePressed : control.hovered ? Metrics.stateHover : 0
         radius: Metrics.radiusPill
         color: stateLayer > 0 ? Qt.tint(statusFill, Qt.alpha(control.ink, stateLayer)) : statusFill
-        border.width: control.error || control.visualFocus ? 1 : 0
+        border.width: control.visualFocus ? Metrics.focusRing : control.error ? 1 : 0
         border.color: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
-        opacity: control.enabled ? 1 : 0.55
+        opacity: control.enabled || control.pending ? 1 : Metrics.stateDisabled
         Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
     }
 }

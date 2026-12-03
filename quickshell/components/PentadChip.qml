@@ -108,7 +108,7 @@ AbstractButton {
     background: Rectangle {
         color: root.selectedLook ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, root.stateLayer))
             : Qt.alpha(Theme.tokens.text, Metrics.stateHover + root.stateLayer)
-        border.width: root.visualFocus ? 1 : 0
+        border.width: root.visualFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
         radius: Metrics.radiusPill
         Behavior on color {

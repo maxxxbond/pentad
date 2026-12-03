@@ -100,7 +100,7 @@ Control {
         anchors.fill: parent
         fill: root.fill
         capsule: true
-        opacity: root.enabled ? 1 : 0.55
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
     }
     ContinuousSurface {
         id: thumb
@@ -111,7 +111,7 @@ Control {
         height: root.height - 2 * root.inset
         fill: Theme.tokens.surfaceOverlay
         capsule: true
-        opacity: root.enabled ? 1 : 0.55
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         Behavior on x { enabled: !Theme.tokens.reducedMotion; PentadSpatialAnimation {} }
         Behavior on width { enabled: !Theme.tokens.reducedMotion; PentadSpatialAnimation {} }
     }
@@ -125,7 +125,7 @@ Control {
         height: root.height - 2 * root.inset
         radius: root.thumbRadius
         color: "transparent"
-        border.width: 2
+        border.width: Metrics.focusRing
         border.color: Theme.tokens.accent
         Behavior on x { enabled: !Theme.tokens.reducedMotion; PentadSpatialAnimation {} }
     }
@@ -133,6 +133,8 @@ Control {
         x: root.inset
         y: root.inset
         height: root.height - 2 * root.inset
+        // The labels fade with the track, so a disabled control does not read as a live choice.
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         layoutDirection: root.rtl ? Qt.RightToLeft : Qt.LeftToRight
         Repeater {
             id: segmentRepeater

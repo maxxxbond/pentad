@@ -25,7 +25,7 @@ Item {
         return "empty";
     }
     readonly property int columns: width >= 600 ? 3 : width >= 380 ? 2 : 1
-    readonly property real gap: Metrics.space3
+    readonly property real gap: Metrics.settingsCardGap
     readonly property real cardWidth: Math.floor((width - gap * (columns - 1)) / columns)
     readonly property real pad: Metrics.space4
     readonly property real cardHeight: 116
@@ -64,9 +64,9 @@ Item {
         PentadText {
             id: note
             objectName: "settings-installed-models-note"
-            x: Metrics.space4
+            x: Metrics.settingsRowInset
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 2 * Metrics.space4
+            width: parent.width - 2 * Metrics.settingsRowInset
             text: root.view === "none" ? root.t("No local Ollama is connected.")
                 : root.view === "loading" ? root.t("Loading the list…")
                 : root.view === "error" ? root.t("Ollama does not answer.")

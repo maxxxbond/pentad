@@ -155,6 +155,7 @@ Item {
             Row {
                 spacing: Metrics.space2
                 PentadTextField {
+                    capsule: Metrics.settingsFieldCapsule
                     id: linkField
                     objectName: "settings-widget-source-link"
                     // As wide as a settings field and a half: a repository link is long.

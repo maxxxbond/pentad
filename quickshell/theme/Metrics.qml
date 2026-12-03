@@ -25,7 +25,12 @@ QtObject {
     readonly property real statePressed: ThemeLogic.layers.pressed
     // A resting fill that holds something: an icon disc, an empty cover.
     readonly property real stateWell: ThemeLogic.layers.well
-    readonly property real stateDisabled: 0.35
+    // Everything that cannot be used right now drops to this one strength: the faint ink's, the
+    // weakest that still reads on every tonal level (45 % dark, 35 % light). A label drawn in
+    // `text` at this strength is `Theme.tokens.textFaint`.
+    readonly property real stateDisabled: Qt.color(Theme.tokens.textFaint).a
+    // The keyboard focus ring: one width for every control.
+    readonly property int focusRing: 2
     // A selected item's resting layer: tonal elevation one step above its surroundings (the Settings
     // sidebar is the exception: its current page is an accent capsule).
     readonly property real stateSelected: ThemeLogic.layers.selected

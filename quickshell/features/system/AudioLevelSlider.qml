@@ -135,7 +135,7 @@ Row {
                     radius: width / 2
                     color: muteButton.pressed ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
                     opacity: muteButton.enabled && (muteButton.hovered || muteButton.pressed) ? 1 : 0
-                    border.width: muteButton.activeFocus ? 2 : 0
+                    border.width: muteButton.activeFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                     Behavior on opacity { NumberAnimation { duration: Motion.state } }
                 }
@@ -166,7 +166,7 @@ Row {
                     radius: width / 2
                     color: picker.down ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
                     opacity: picker.enabled && (picker.down || picker.hovered) ? 1 : 0
-                    border.width: picker.visualFocus ? 2 : 0
+                    border.width: picker.visualFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                     Behavior on opacity { NumberAnimation { duration: Motion.state } }
                 }

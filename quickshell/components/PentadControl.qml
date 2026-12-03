@@ -180,7 +180,7 @@ Item {
         radius: height / 2
         color: root.contextOpened ? Theme.tokens.surface
             : details.down || details.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-        border.width: details.visualFocus ? 1 : 0
+        border.width: details.visualFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
         Behavior on color { ColorAnimation { duration: Motion.state } }
     }
@@ -250,7 +250,7 @@ Item {
                     ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                 edge: primary.activeFocus ? Theme.tokens.accent : "transparent"
                 extent: Metrics.radiusMedium
-                opacity: primary.enabled ? 1 : 0.58
+                opacity: primary.enabled ? 1 : Metrics.stateDisabled
             }
             // A round toggle is a true circle or stadium, the same curve as the discs inside rows (R1).
             Rectangle {
@@ -260,9 +260,9 @@ Item {
                 color: root.contextOpened ? Theme.tokens.surface
                     : root.active ? (primary.down || primary.hovered ? Qt.lighter(Theme.tokens.accent, 1.08) : Theme.tokens.accent)
                     : primary.down || primary.hovered ? root.hoverDisc : Theme.tokens.surfaceRaised
-                border.width: primary.visualFocus ? 1 : 0
+                border.width: primary.visualFocus ? Metrics.focusRing : 0
                 border.color: root.active ? Theme.tokens.onAccent : Theme.tokens.accent
-                opacity: primary.enabled ? 1 : 0.58
+                opacity: primary.enabled ? 1 : Metrics.stateDisabled
                 Behavior on color { ColorAnimation { duration: Motion.state } }
                 Behavior on opacity { NumberAnimation { duration: Motion.state } }
             }
@@ -275,7 +275,7 @@ Item {
                 radius: height / 2
                 color: root.active ? Theme.tokens.accent
                     : primary.down || primary.hovered ? root.hoverDisc : Theme.tokens.surfaceOverlay
-                opacity: primary.enabled ? 1 : 0.58
+                opacity: primary.enabled ? 1 : Metrics.stateDisabled
                 Behavior on color { ColorAnimation { duration: Motion.state } }
             }
             Rectangle {
@@ -284,9 +284,9 @@ Item {
                 radius: height / 2
                 color: root.controlState && root.controlState.active ? Theme.tokens.accent
                     : primary.down || primary.hovered ? root.hoverDisc : Theme.tokens.surfaceOverlay
-                border.width: primary.visualFocus ? 1 : 0
+                border.width: primary.visualFocus ? Metrics.focusRing : 0
                 border.color: Theme.tokens.accent
-                opacity: primary.enabled ? 1 : 0.58
+                opacity: primary.enabled ? 1 : Metrics.stateDisabled
                 Behavior on color { ColorAnimation { duration: Motion.state } }
             }
         }

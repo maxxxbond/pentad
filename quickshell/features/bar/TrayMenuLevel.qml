@@ -397,7 +397,7 @@ Item {
                                         fill: itemButton.hovered || row.focusPainted || itemButton.down
                                             ? Theme.tokens.layerHover : "transparent"
                                         extent: Metrics.radiusMedium
-                                        opacity: itemButton.enabled ? 1 : 0.4
+                                        opacity: itemButton.enabled ? 1 : Metrics.stateDisabled
                                     }
                                     Keys.onPressed: function(event) {
                                         event.accepted = level.handleRowKey(row.index, event.key)

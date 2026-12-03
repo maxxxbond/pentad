@@ -122,7 +122,7 @@ Item {
                             radius: width / 2
                             color: dateCell.selected ? Theme.tokens.surfaceOverlay
                                 : dayButton.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.5) : "transparent"
-                            border.width: dayButton.visualFocus ? 1 : 0
+                            border.width: dayButton.visualFocus ? Metrics.focusRing : 0
                             border.color: Theme.tokens.accent
                         }
                         contentItem: Item {

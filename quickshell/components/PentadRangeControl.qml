@@ -142,9 +142,9 @@ Item {
                 : (slider.availableHeight - height) / 2 + slider.topPadding
             radius: Metrics.radiusSmall
             color: slider.pressed ? Theme.tokens.accent : Theme.tokens.text
-            border.width: slider.activeFocus ? 2 : 0
+            border.width: slider.activeFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
-            opacity: slider.enabled ? 1 : 0.55
+            opacity: slider.enabled ? 1 : Metrics.stateDisabled
         }
     }
 

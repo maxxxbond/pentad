@@ -161,7 +161,7 @@ Item {
             radius: width / 2
             color: arrow.down ? Theme.tokens.layerPressed
                 : arrow.hovered ? Theme.tokens.layerHover : "transparent"
-            border.width: arrow.visualFocus ? 2 : 0
+            border.width: arrow.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
             Behavior on color { ColorAnimation { duration: arrow.host.hoverDuration } }
         }
@@ -190,7 +190,7 @@ Item {
         background: Rectangle {
             radius: Metrics.radiusPill
             color: "transparent"
-            border.width: side.visualFocus ? 2 : 0
+            border.width: side.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
         }
         onClicked: host.requestCycle(offset)

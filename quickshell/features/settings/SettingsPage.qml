@@ -340,7 +340,9 @@ Item {
                             Item {
                                 visible: section.tiles.length > 0
                                 width: section.width
-                                height: visible ? tileGrid.height + Metrics.space3 : 0
+                                // 8 above the tiles and 12 below: with the card's own 4 the last tile keeps 16 to the
+                                // card's edge, the air the heading has above it, and 12 to a row that follows.
+                                height: visible ? Metrics.space2 + tileGrid.height + Metrics.space3 : 0
                                 Grid {
                                     id: tileGrid
                                     readonly property int fit: Math.max(1, Math.floor((width + spacing) / (Metrics.settingsTileMin + spacing)))

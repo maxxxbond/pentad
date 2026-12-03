@@ -360,9 +360,9 @@ Control {
                 anchors.fill: parent
                 radius: Metrics.radiusPill
                 color: root.expanded || triggerHover.hovered ? Qt.tint(root.fill, Theme.tokens.layerHover) : root.fill
-                border.width: root.visualFocus ? 1 : 0
+                border.width: root.visualFocus ? Metrics.focusRing : 0
                 border.color: Theme.tokens.accent
-                opacity: root.enabled ? 1 : 0.55
+                opacity: root.enabled ? 1 : Metrics.stateDisabled
                 Behavior on color {
                     enabled: !Theme.tokens.reducedMotion
                     ColorAnimation {

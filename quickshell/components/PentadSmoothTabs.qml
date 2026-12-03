@@ -116,7 +116,7 @@ Control {
         height: root.tabHeight
         fill: root.fill
         capsule: true
-        opacity: root.enabled ? 1 : 0.55
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         ContinuousSurface {
             id: pill
             x: root.inset + (root.rtl ? root.count - 1 - root.position : root.position) * root.segmentWidth
@@ -134,7 +134,7 @@ Control {
             height: pill.height
             radius: height / 2
             color: "transparent"
-            border.width: 2
+            border.width: Metrics.focusRing
             border.color: Theme.tokens.accent
         }
         Row {

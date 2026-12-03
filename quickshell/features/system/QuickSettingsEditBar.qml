@@ -67,7 +67,7 @@ Item {
                     background: Rectangle {
                         radius: height / 2
                         color: !columnButton.selected && columnButton.hovered ? Theme.tokens.surfaceOverlay : "transparent"
-                        border.width: columnButton.visualFocus ? 1 : 0
+                        border.width: columnButton.visualFocus ? Metrics.focusRing : 0
                         border.color: Theme.tokens.accent
                         Behavior on color { ColorAnimation { duration: Motion.state } }
                     }

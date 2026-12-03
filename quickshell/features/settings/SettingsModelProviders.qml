@@ -19,7 +19,7 @@ Item {
     readonly property var tr: services.i18n
     readonly property bool writable: !!ms && ms.writableState.ok
     readonly property int columns: width >= 600 ? 3 : width >= 380 ? 2 : 1
-    readonly property real gap: Metrics.space3
+    readonly property real gap: Metrics.settingsCardGap
     readonly property real cardWidth: Math.floor((width - gap * (columns - 1)) / columns)
     readonly property real cardHeight: 172
     readonly property real pad: Metrics.space4

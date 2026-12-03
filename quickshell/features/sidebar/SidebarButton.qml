@@ -6,7 +6,7 @@ PentadButton {
     id: control
     property bool opened: false
     focusPolicy: Qt.StrongFocus
-    opacity: enabled || pending ? 1 : 0.35
+    opacity: enabled || pending ? 1 : Metrics.stateDisabled
     scale: down ? 0.97 : 1
     Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
     contentItem: Text {

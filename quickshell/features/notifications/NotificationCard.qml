@@ -153,7 +153,7 @@ FocusScope {
         background: Rectangle {
             radius: Math.min(width, height) / 2
             color: headerButton.down || headerButton.hovered ? Theme.tokens.layerHover : "transparent"
-            border.width: headerButton.visualFocus ? 1 : 0
+            border.width: headerButton.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.state } }
         }
@@ -202,7 +202,7 @@ FocusScope {
             radius: Math.min(width, height) / 2
             color: Qt.alpha(Theme.tokens.text, (pill.primary && !pill.quiet ? Metrics.stateSelected : 0)
                 + (pill.down ? Metrics.statePressed : pill.hovered ? Metrics.stateHover : 0))
-            border.width: pill.visualFocus ? 1 : 0
+            border.width: pill.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.state } }
         }
@@ -598,7 +598,7 @@ FocusScope {
                     background: Rectangle {
                         radius: Math.min(width, height) / 2
                             color: Qt.alpha(Theme.tokens.text, sendButton.enabled ? Metrics.stateSelected + (sendButton.hovered ? Metrics.stateHover : 0) : Metrics.stateHover)
-                        border.width: sendButton.visualFocus ? 1 : 0
+                        border.width: sendButton.visualFocus ? Metrics.focusRing : 0
                         border.color: Theme.tokens.accent
                     }
                     onClicked: root.sendReply()

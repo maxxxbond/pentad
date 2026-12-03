@@ -39,12 +39,12 @@ Button {
     background: Rectangle {
         radius: Metrics.radiusCard
         color: root.down || root.hovered ? Theme.tokens.surfaceOverlay : "transparent"
-        opacity: root.enabled ? 1 : 0.58
-        border.width: root.activeFocus ? 1 : 0
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
+        border.width: root.activeFocus ? Metrics.focusRing : 0
         border.color: Theme.tokens.accent
     }
     contentItem: Item {
-        opacity: root.enabled ? 1 : 0.58
+        opacity: root.enabled ? 1 : Metrics.stateDisabled
         Rectangle {
             id: disc
             visible: root.hasDisc
