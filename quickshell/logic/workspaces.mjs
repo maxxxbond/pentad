@@ -1,11 +1,19 @@
+import { isPlayWorkspace } from './game-mode.mjs';
+
+// A Play space (game-mode.mjs) belongs to a game, not to the person's numbered row: its number (9000
+// and up) is an address, never a label. The bar marks it with the game glyph instead.
+export function isPlayChoice(workspace) {
+    return !!workspace && !workspace.special && (!!workspace.game || isPlayWorkspace(workspace.id));
+}
+
 export function workspaceLabel(workspace) {
-    if (workspace.game) return workspace.displayName || 'Game';
+    if (isPlayChoice(workspace)) return workspace.displayName || 'Game';
     if (workspace.special) return String(workspace.name || '').replace(/^special:/, '');
     return String(workspace.name || workspace.id);
 }
 
 export function workspaceNumberLabel(workspace) {
-    return workspace.special ? '' : String(workspace.id);
+    return workspace.special || isPlayChoice(workspace) ? '' : String(workspace.id);
 }
 
 export function workspaceDescription(workspace) {
@@ -37,14 +45,19 @@ export function workspacesForOutput(state, outputId) {
 }
 
 // `minimum` empty numbered workspaces are offered even before Hyprland creates them (layout.workspaceCount).
+// A Play space joins the row only while it is the one on screen, last and marked `play`; a game left in
+// the background is the island's to show (island-activities.mjs), so the row never says it twice.
 export function workspaceChoicesForOutput(state, outputId, minimum) {
     var count = Number.isInteger(minimum) ? Math.max(1, Math.min(8, minimum)) : 5;
     var output = state.outputs.find(function(item) {
         return item.id === String(outputId) || item.name === String(outputId);
     });
     if (!output) return [];
-    var choices = workspacesForOutput(state, outputId).map(function(item) {
-        return Object.assign({}, item, { occupied: item.occupied === undefined ? true : !!item.occupied });
+    var choices = workspacesForOutput(state, outputId).filter(function(item) {
+        return !isPlayChoice(item) || item.active === true || String(item.id) === String(output.activeWorkspaceId);
+    }).map(function(item) {
+        return Object.assign({}, item, { occupied: item.occupied === undefined ? true : !!item.occupied,
+            play: isPlayChoice(item) });
     });
     var blocked = new Set(state.workspaces.map(function(item) { return String(item.id); }));
     var used = new Set(choices.map(function(item) { return String(item.id); }));

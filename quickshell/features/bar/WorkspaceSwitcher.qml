@@ -169,6 +169,8 @@ Item {
                         height: root.slotSize
                         readonly property bool keyboardFocused: root.focusedWorkspaceId === String(modelData.id)
                         readonly property bool showsLogo: !!modelData.active && !modelData.occupied && !workspaceIcon.visible
+                        // A Play space carries the game glyph where a number would be (logic/workspaces.mjs).
+                        readonly property bool play: !!modelData.play
                         readonly property bool hasPicture: workspaceIcon.visible || showsLogo
                         Rectangle {
                             objectName: "workspace-slot-background-" + modelData.id
@@ -222,6 +224,12 @@ Item {
                             objectName: String(modelData.id) === "1"
                                 ? "expanded-workspace-fallback" : "expanded-workspace-fallback-" + modelData.id
                             anchors.centerIn: parent
+                            visible: !slot.play
+                            // A number never spills past its slot: a long one shrinks to fit instead.
+                            width: root.slotSize - 4
+                            horizontalAlignment: Text.AlignHCenter
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 10
                             text: slot.hasPicture || root.held ? Workspaces.workspaceNumberLabel(modelData) : '•'
                             opacity: slot.hasPicture ? root.heldProgress : 1
                             scale: slot.hasPicture ? 0.8 + 0.2 * root.heldProgress : 1
@@ -235,6 +243,17 @@ Item {
                                 enabled: !slot.keyboardFocused && !Theme.tokens.reducedMotion
                                 PentadColorAnimation {}
                             }
+                        }
+                        PentadIcon {
+                            objectName: "expanded-workspace-play-" + modelData.id
+                            visible: slot.play
+                            anchors.centerIn: parent
+                            source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
+                            pixelSize: Metrics.statusIcon
+                            color: slot.keyboardFocused || workspaceMouse.activeFocus || root.held
+                                ? Theme.tokens.text : Theme.tokens.textMuted
+                            opacity: slot.hasPicture ? root.heldProgress : 1
+                            scale: slot.hasPicture ? 0.8 + 0.2 * root.heldProgress : 1
                         }
                         MouseArea {
                             id: workspaceMouse
@@ -362,7 +381,16 @@ Item {
                     color: Theme.tokens.textMuted
                     font.family: Theme.tokens.fontFamily
                     font.pixelSize: 11
-                    visible: !collapsedAppIcon.visible && !collapsedLogo.visible
+                    visible: !collapsedAppIcon.visible && !collapsedLogo.visible && !collapsedPlay.visible
+                }
+                PentadIcon {
+                    id: collapsedPlay
+                    objectName: "collapsed-workspace-play"
+                    anchors.centerIn: parent
+                    source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
+                    pixelSize: Metrics.statusIcon
+                    color: Theme.tokens.textMuted
+                    visible: !!root.active && !!root.active.play && !collapsedAppIcon.visible
                 }
                 PentadLogo {
                     id: collapsedLogo

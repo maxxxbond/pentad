@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     focusedOutput,
+    isPlayChoice,
     workspaceChoiceAtSlot,
     workspaceChoicesForOutput,
     workspaceDescription,
@@ -52,6 +53,27 @@ test('labels hide special ordinals and expose their name', () => {
     assert.equal(workspaceDescription(special), 'scratch');
     assert.equal(workspaceDescription(state.workspaces[0]), '1');
     assert.equal(workspaceDescription({ id: 4, name: 'Code' }), '4 · Code');
+});
+
+test('a Play space joins the bar row only while it is on screen, and never by its number', () => {
+    const away = {
+        outputs: [{ id: '0', name: 'DP-1', activeWorkspaceId: '1' }],
+        workspaces: [
+            { id: '1', name: '1', monitor: 'DP-1', special: false, active: true },
+            { id: '9000', name: '9000', monitor: 'DP-1', special: false, active: false },
+        ],
+    };
+    assert.deepEqual(workspaceChoicesForOutput(away, '0', 1).map((item) => item.id), ['1']);
+    const playing = { ...away, outputs: [{ id: '0', name: 'DP-1', activeWorkspaceId: '9000' }],
+        workspaces: [{ ...away.workspaces[0], active: false }, { ...away.workspaces[1], active: true }] };
+    const choices = workspaceChoicesForOutput(playing, '0', 1);
+    assert.deepEqual(choices.map((item) => item.id), ['1', '9000']);
+    assert.equal(choices[1].play, true);
+    assert.equal(choices[0].play, false);
+    assert.equal(workspaceNumberLabel(choices[1]), '');
+    assert.equal(workspaceLabel(choices[1]), 'Game');
+    assert.equal(isPlayChoice({ id: '8999', name: '8999' }), false);
+    assert.equal(isPlayChoice({ id: 'special:9000', name: 'special:9000', special: true }), false);
 });
 
 test('workspace choices preserve real empty-workspace state', () => {
