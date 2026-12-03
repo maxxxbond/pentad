@@ -38,8 +38,6 @@ QtObject {
     // the track reads on every tonal level.
     readonly property real trackRest: ThemeLogic.layers.track
     readonly property int controlSmall: 28
-    // How a primary button is filled: "accent", "tonal" (accent tint, accent label) or "ink" (the text colour).
-    readonly property string buttonPrimaryStyle: "accent"
     readonly property int controlMedium: 34
     readonly property int controlLarge: 44
     readonly property int radiusSmall: 6

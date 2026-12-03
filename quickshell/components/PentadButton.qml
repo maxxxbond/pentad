@@ -27,15 +27,11 @@ Button {
     // A primary that cannot be pressed yet falls back to the secondary look, so a dim accent never
     // reads as a live action.
     readonly property bool lit: enabled || pending
-    readonly property color variantFill: primary && lit
-        ? (Metrics.buttonPrimaryStyle === "tonal" ? Qt.tint(restFill, Qt.alpha(Theme.tokens.accent, 0.22))
-            : Metrics.buttonPrimaryStyle === "ink" ? Theme.tokens.text : Theme.tokens.accent)
+    readonly property color variantFill: primary && lit ? Theme.tokens.accent
         : quiet ? "transparent"
         : danger ? Qt.tint(restFill, Qt.alpha(Theme.tokens.error, 0.14))
         : restFill
-    readonly property color variantInk: primary && lit
-        ? (Metrics.buttonPrimaryStyle === "tonal" ? Theme.tokens.accent
-            : Metrics.buttonPrimaryStyle === "ink" ? Theme.tokens.surface : Theme.tokens.onAccent)
+    readonly property color variantInk: primary && lit ? Theme.tokens.onAccent
         : quiet ? Theme.tokens.accent
         : danger ? Theme.tokens.error
         : Theme.tokens.text
