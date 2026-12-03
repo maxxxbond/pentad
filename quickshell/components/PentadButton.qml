@@ -17,6 +17,10 @@ Button {
     // Resting fill; a button on a raised card passes the next elevation step so it stays visible.
     property color restFill: Theme.tokens.surfaceRaised
     readonly property bool customFill: restFill !== Theme.tokens.surfaceRaised
+    // A choice among chips (one action, one format): checked fills with the accent, so the pick
+    // reads as chosen at a glance rather than as one more resting chip.
+    property bool filledChecked: false
+    readonly property bool accentFilled: filledChecked && checked && enabled
     readonly property bool glyph: iconSource.toString() !== "" || chevron !== ""
     enabled: requestedEnabled && !pending
     implicitHeight: controlHeight
@@ -33,7 +37,7 @@ Button {
             visible: control.pending || !control.glyph
             text: control.pending ? "…" : control.text
             textFormat: Text.PlainText
-            color: control.enabled ? (control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
+            color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             font.family: Theme.tokens.fontFamily
             font.pixelSize: Metrics.textBody
             horizontalAlignment: Text.AlignHCenter
@@ -45,7 +49,7 @@ Button {
             visible: !control.pending && control.iconSource.toString() !== ""
             source: control.iconSource
             pixelSize: control.iconSize
-            color: control.enabled ? (control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
+            color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             Accessible.ignored: true
         }
         PentadChevron {
@@ -63,13 +67,14 @@ Button {
     // press are state layers of the ink over that fill. An error keeps the fill and adds a
     // softened outline with a faint tint; otherwise the only edge is the keyboard focus ring.
     background: Rectangle {
-        readonly property color baseFill: control.checked
+        readonly property color baseFill: control.accentFilled ? Theme.tokens.accent
+            : control.checked
             ? (control.customFill ? Qt.tint(control.restFill, Theme.tokens.layerWell) : Theme.tokens.surfaceOverlay)
             : control.restFill
         readonly property color statusFill: control.error ? Qt.tint(baseFill, Qt.alpha(Theme.tokens.error, 0.12)) : baseFill
         readonly property real stateLayer: control.down ? Metrics.statePressed : control.hovered ? Metrics.stateHover : 0
         radius: Metrics.radiusPill
-        color: stateLayer > 0 ? Qt.tint(statusFill, Qt.alpha(control.ink, stateLayer)) : statusFill
+        color: stateLayer > 0 ? Qt.tint(statusFill, Qt.alpha(control.accentFilled ? Theme.tokens.onAccent : control.ink, stateLayer)) : statusFill
         border.width: control.visualFocus ? Metrics.focusRing : control.error ? 1 : 0
         border.color: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
         opacity: control.enabled || control.pending ? 1 : Metrics.stateDisabled

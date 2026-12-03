@@ -330,6 +330,7 @@ Item {
                     objectName: root.toolId + '-action-' + modelData.id
                     text: modelData.label
                     checkable: true
+                    filledChecked: true
                     checked: modelData.id === root.actionId
                     requestedEnabled: !root.running
                     onClicked: root.selectAction(modelData.id)
@@ -357,6 +358,7 @@ Item {
                             text: modelData.text
                             controlHeight: Metrics.controlSmall
                             checkable: true
+                            filledChecked: true
                             checked: root.options[optionBlock.modelData.id] === modelData.id
                             requestedEnabled: !root.running
                             onClicked: root.setOption(optionBlock.modelData.id, modelData.id)
@@ -397,6 +399,10 @@ Item {
                 objectName: root.toolId + '-run'
                 text: root.running ? 'Cancel' : Files.runLabel(root.action, root.files.length)
                 requestedEnabled: root.running || root.check.ok
+                // The one thing to do next: an accent fill while it can start, a plain chip for Cancel.
+                readonly property bool primary: enabled && !root.running
+                restFill: primary ? Theme.tokens.accent : Theme.tokens.surfaceRaised
+                ink: primary ? Theme.tokens.onAccent : Theme.tokens.text
                 onClicked: root.running ? root.cancel() : root.start()
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
@@ -406,13 +412,13 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         source: Qt.resolvedUrl('../../assets/icons/material/' + (root.running ? 'media/close' : 'media/play-arrow') + '-symbolic.svg')
                         pixelSize: Metrics.panelIcon
-                        color: runButton.enabled && !root.running ? Theme.tokens.accent : Theme.tokens.textMuted
+                        color: runButton.primary ? Theme.tokens.onAccent : Theme.tokens.textMuted
                     }
                     Text {
                         textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: runButton.text
-                        color: !runButton.enabled ? Theme.tokens.textMuted : root.running ? Theme.tokens.text : Theme.tokens.accent
+                        color: !runButton.enabled ? Theme.tokens.textMuted : root.running ? Theme.tokens.text : Theme.tokens.onAccent
                         font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody; font.weight: Font.Medium
                     }
                 }
@@ -440,8 +446,7 @@ Item {
             visible: root.outputs.length > 0 || !!(root.result && root.result.summary && !root.result.text)
             width: parent.width
             implicitHeight: resultColumn.implicitHeight + 16
-            readonly property bool sizeChange: !!root.result && root.result.inputBytes > 0 && root.result.outputBytes > 0
-                && root.result.outputBytes < root.result.inputBytes && /^(pdf\.compress|image\.compress|image\.resize|image\.convert|media\.video|image\.strip)$/.test(root.actionId)
+            readonly property string sizeLine: root.result ? Files.sizeChange(root.result.inputBytes, root.result.outputBytes) : ''
             ContinuousSurface { anchors.fill: parent; fill: Theme.tokens.surfaceRaised; extent: Metrics.radiusCard }
             Column {
                 id: resultColumn
@@ -460,17 +465,34 @@ Item {
                         font.features: ({ tnum: 1 })
                     }
                 }
-                // Two separate lanes so before and after stay readable when they are close.
-                Column {
-                    visible: resultCard.sizeChange
-                    x: 8; width: parent.width - 16
-                    spacing: Metrics.space1
-                    bottomPadding: Metrics.space1
-                    Rectangle { width: parent.width; height: 4; radius: 2; color: Theme.tokens.layerTrack }
-                    Rectangle {
-                        width: root.result && root.result.inputBytes ? Math.max(4, parent.width * root.result.outputBytes / root.result.inputBytes) : 0
-                        height: 4; radius: 2; color: Theme.tokens.accent
-                        Behavior on width { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
+                // Done, and what it did to the size, in words: a bar here read as a stuck progress bar.
+                Row {
+                    objectName: root.toolId + '-done'
+                    x: Metrics.space2
+                    width: parent.width - 2 * Metrics.space2
+                    height: 28
+                    spacing: Metrics.space2
+                    PentadIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
+                        pixelSize: Metrics.panelIcon
+                        color: Theme.tokens.success
+                    }
+                    PentadText {
+                        id: doneWord
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: 'Done'
+                        role: 'caption'; color: Theme.tokens.success
+                        font.weight: Font.Medium
+                    }
+                    PentadText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: resultCard.sizeLine !== ''
+                        width: Math.max(0, parent.width - x)
+                        text: '· ' + resultCard.sizeLine
+                        role: 'caption'; color: Theme.tokens.textMuted
+                        wrapMode: Text.NoWrap; elide: Text.ElideRight
+                        font.features: ({ tnum: 1 })
                     }
                 }
                 Column {
