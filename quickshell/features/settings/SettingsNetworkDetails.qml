@@ -211,6 +211,7 @@ ContinuousSurface {
                 id: applyButton
                 objectName: "network-details-" + addressRows.family + "-apply"
                 anchors.right: parent ? parent.right : undefined
+                variant: "primary"
                 text: root.t("Apply")
                 requestedEnabled: root.canWrite
                 onClicked: root.applyAddresses(addressRows.family, addressField.text, gatewayField.text)
@@ -394,6 +395,7 @@ ContinuousSurface {
                     PentadButton {
                         objectName: "network-details-dns-apply"
                         anchors.right: parent.right
+                        variant: "primary"
                         text: root.t("Apply")
                         requestedEnabled: root.canWrite
                         onClicked: root.applyDns("custom", dnsField.text)

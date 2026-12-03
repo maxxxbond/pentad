@@ -3,6 +3,10 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Folder, saving and the editor keys": "Тека, збереження і клавіші редактора",
+    "Every shortcut goes back to the one Pentad ships": "Кожне поєднання клавіш повертається до типового",
+    "Saves the theme and layout as they are now": "Зберігає тему й розкладку такими, як зараз",
+    "Puts back the theme and layout of the last checkpoint": "Повертає тему й розкладку з останньої точки",
     "Search apps and files": "Пошук програм і файлів",
     "Workspace overview": "Огляд робочих просторів",
     "Tools panel": "Панель інструментів",

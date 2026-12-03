@@ -69,6 +69,7 @@ FocusScope {
             spacing: Metrics.space2
             PentadButton {
                 objectName: "wallpaperRandom"
+                variant: "quiet"
                 controlHeight: Metrics.controlSmall
                 text: root.randomLabel
                 accessibleName: root.randomLabel
@@ -77,6 +78,7 @@ FocusScope {
             }
             PentadButton {
                 objectName: "wallpaperChoose"
+                variant: "primary"
                 controlHeight: Metrics.controlSmall
                 text: root.chooseLabel
                 accessibleName: root.chooseLabel
