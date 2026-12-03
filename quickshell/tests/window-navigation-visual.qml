@@ -26,6 +26,7 @@ ShellRoot {
                 { id: '1', name: '1', monitor: 'fixture', active: true },
                 { id: '2', name: '2', monitor: 'fixture' },
                 { id: '6', name: '6', monitor: 'second', active: true },
+                { id: '9000', name: '9000', monitor: 'fixture' },
                 { id: 'named:dev', name: 'dev', monitor: 'fixture' }
             ] }, activeAddress: '0xa', mru: ['a:1', 'b:1', 'c:1'], clients: [
                 { address: '0xa', instanceId: 'a:1', appClass: 'editor', appId: 'editor',
@@ -34,6 +35,12 @@ ShellRoot {
                 { address: '0xb', instanceId: 'b:1', appClass: 'browser', appId: 'browser',
                     title: 'Documentation', workspaceId: '1', monitorId: 'fixture', x: 960, y: 40,
                     width: 960, height: 1040, mapped: true, hidden: false, pinned: false, grouped: [] },
+                { address: '0xd', instanceId: 'd:1', appClass: 'terminal', appId: 'terminal',
+                    title: 'Terminal', workspaceId: '2', monitorId: 'fixture', x: 0, y: 40,
+                    width: 1920, height: 1040, mapped: true, hidden: false, pinned: false, grouped: [] },
+                { address: '0xg', instanceId: 'g:1', appClass: 'steam_app_361420', appId: 'steam_app_361420',
+                    title: 'Astroneer', workspaceId: '9000', monitorId: 'fixture', x: 0, y: 0, fullscreen: true,
+                    width: 1920, height: 1080, mapped: true, hidden: false, pinned: false, grouped: [] },
                 { address: '0xc', instanceId: 'c:1', appClass: 'editor', appId: 'editor',
                     title: 'Another editor', workspaceId: '6', monitorId: 'second', x: 2000, y: 100,
                     width: 800, height: 600, mapped: true, hidden: false, pinned: false, grouped: [] }
@@ -116,8 +123,17 @@ ShellRoot {
             if (root.phase === 0) {
                 let first = root.find(overview, 'overview-workspace-1');
                 let sixth = root.find(overview, 'overview-workspace-6');
-                let tenth = root.find(overview, 'overview-workspace-10');
-                root.check('ten-global-workspace-slots', first && tenth && overview.pageIds.length === 10);
+                root.check('board-shows-only-workspaces-in-use', first && root.find(overview, 'overview-workspace-2')
+                    && !root.find(overview, 'overview-workspace-3') && !root.find(overview, 'overview-workspace-named:dev')
+                    && overview.board.newId === '3');
+                let game = root.find(overview, 'overview-workspace-9000');
+                root.check('game-stands-in-the-play-column', game && game.play && first && game.x >= first.x + first.width
+                    && root.find(overview, 'overview-play-heading').visible
+                    && root.find(overview, 'overview-game-tag-9000').visible);
+                let header = root.find(overview, 'overview-workspace-header-1');
+                let screen = root.find(overview, 'overview-workspace-screen-1');
+                root.check('card-header-stands-above-the-miniature', header && screen && header.visible
+                    && header.y + header.height <= screen.y);
                 root.check('cross-output-workspace-appears-once', sixth && sixth.workspace.monitor === 'second');
                 let grid = root.find(overview, 'overview-grid');
                 root.check('grid-stays-inside-the-overview-viewport', grid && grid.x >= 0 && grid.y >= 0
@@ -176,7 +192,7 @@ ShellRoot {
                 root.phase++;
             } else if (root.phase === 10) {
                 root.navigation.dismissTop();
-                const target = root.find(overview, 'overview-workspace-3');
+                const target = root.find(overview, 'overview-workspace-6');
                 const point = target.mapToItem(overview, target.width / 2, target.height / 2);
                 root.pointer.mouseMove(overview, point.x, point.y, 0, Qt.LeftButton, Qt.NoModifier);
                 root.pointer.mouseRelease(overview, point.x, point.y, Qt.LeftButton, Qt.NoModifier, 0);
