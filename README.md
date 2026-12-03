@@ -79,24 +79,33 @@ Most of a working day is moving something from where it is to where it needs to 
 <td><img src="docs/assets/readme/spotlight.png" alt="Spotlight with results for apps, files and web search"><br><b>Spotlight.</b> Apps, files, a calculator, emoji, clipboard and the web.</td>
 <td><img src="docs/assets/readme/control-center.png" alt="The control center with quick settings, sliders and notifications"><br><b>Control center.</b> Quick settings, mixer, calendar and notifications.</td>
 </tr>
+<tr>
+<td><img src="docs/assets/readme/board.png" alt="The Board: a card for each workspace in use with its windows, and a Play column with a game"><br><b>Board.</b> Super+Tab shows the workspaces you use, with games in a column of their own.</td>
+<td><img src="docs/assets/readme/switcher.png" alt="The window switcher: a row of window previews, each in its own proportions"><br><b>Alt+Tab.</b> Windows as previews in their own proportions.</td>
+</tr>
+<tr>
+<td><img src="docs/assets/readme/settings.png" alt="The Sound page of Settings: a large volume card above the microphone and output cards"><br><b>Settings.</b> Every page starts with the control you came for.</td>
+<td><img src="docs/assets/readme/welcome.png" alt="The welcome tour on the step that chooses widgets for each of the five sections"><br><b>First start.</b> A short tour where you pick your widgets.</td>
+</tr>
 </table>
 
 <details>
 <summary><b>All features</b></summary>
 
 - **Bar.** Statistics on the left, statuses and the shelf in the centre with the live island for what is playing, quick tools for what is on screen, status and the clock on the right. Scroll over its left half for brightness and its right half for volume.
-- **Side menus.** Click the left half of the bar for about twenty content tools: PDF, images, text recognition, archives, converters. Click the right half for the control center.
+- **Side menus.** Click the left half of the bar for about twenty content tools: PDF, images, video and audio, text recognition, archives, converters. Each run is a job in the Activity list, with its progress while it works and its result when it is done. Click the right half for the control center.
 - **Control center.** An editable grid of quick settings (Wi-Fi, Bluetooth, VPN, power profile, do not disturb, night light and more), brightness and volume sliders, a per-app mixer, a calendar with tasks and the notification history.
-- **Live island and karaoke.** The current track in the middle of the bar, lyrics synced word by word, an audio visualizer and quick switching between players. The island also shows what needs your eye right now: a screen recording with its time (click to stop), screen sharing, the timer and running file tasks, and for a moment a charger or a Bluetooth device connecting.
+- **Live island and karaoke.** The current track in the middle of the bar, lyrics synced word by word, an audio visualizer and quick switching between players. The island also shows what needs your eye right now: a screen recording with its time (click to stop), a capture tool at work, screen sharing, the timer, running file tasks and a game waiting in the background, and for a moment a charger or a Bluetooth device connecting or the result of a capture tool.
 - **Spotlight.** Tap Super for apps, a calculator, offline emoji search in 28 languages, clipboard history and web search.
-- **Overview and window switcher.** Super+Tab shows every workspace, and you can drag windows between them. Alt+Tab switches between all windows, Alt+` between the windows of one app.
+- **Board and window switcher.** Super+Tab opens the Board: a card for each workspace you use with its windows, and a Play column for games. Type to find a window, drag windows between workspaces or onto the plus for a new one. Alt+Tab shows every window as a preview in its own proportions, Alt+` the windows of one app.
+- **Game mode.** While a game has the screen, Pentad gives it a Play space of its own, holds notification popups, keeps the screen awake, turns night light off and picks the performance power profile. Each effect has a switch in Settings → Games and is undone when the game loses the screen. Leave the game open in the background and the island leads back to it; when the session ends, one notification says how many are waiting. A fullscreen window alone is never taken for a game.
 - **Shortcut cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
 - **Displays.** Drag displays into place and set resolution, refresh rate, scale, rotation and adaptive sync. A change asks to be kept and goes back by itself if the picture is wrong, and each set of displays (the laptop alone, the laptop at the desk) keeps its own layout without touching your Hyprland config.
 - **Keyboard, mouse and touchpad.** Layouts and the shortcut that switches them, key repeat, pointer speed and acceleration, natural scrolling and tap to click, set in Settings and applied live on top of your Hyprland config.
 - **Calendars.** Subscribe to ICS links and CalDAV accounts (Nextcloud, Fastmail, iCloud and others) in Settings; their events appear in the control center calendar, with a notification before each event starts. Passwords stay in the keyring.
 - **Administrator prompts.** Pentad's own polkit agent asks for your password when an app or a setting needs administrator rights, in the same card style as the rest of the shell.
 - **Notifications.** Pentad's own notification server: popups with actions and inline reply, history grouped by app, per-app rules (quiet or off) and do not disturb that turns on by itself in fullscreen, while sharing the screen or on a schedule.
-- **Screenshots and screen tools.** Capture a region, window or monitor, then annotate with arrows, shapes, text, highlight and redaction, crop, and copy or save. The bar adds text recognition, a color picker, search by image, translation and area recording.
+- **Capture.** One Capture button in the bar opens the overlay, where a strip chooses what the area becomes: a screenshot, a recording, copied text or a color. A screenshot of a region, window or display opens in the editor: arrows, shapes, text, highlight and redaction, crop, then copy or save. The button's menu starts translation, search by image and the other tools directly. No tool ends in silence: a scanner sweeps the area while it is read, and the button and the island show the result.
 - **Phone.** With KDE Connect and a paired phone in reach, the activity menu's LocalSend tab becomes the phone's tab: its battery, find my phone, send the clipboard, and files or links dropped on it go straight to the phone. Phone notifications arrive through Pentad's notification server.
 - **Updates.** A bar icon appears when official, AUR or Flatpak updates are waiting, and turns amber while Arch news published since your last upgrade is unread. Its list shows the news first, then the packages, and opens the upgrade in your terminal. Pentad checks every three hours and never upgrades on its own.
 - **Battery care.** Warnings at 20%, 10% and 5% on battery, a shorter screen-off delay that applies only on battery, and UPower's charge limit (stop at 80%) in Settings → Power when the laptop supports it.
@@ -104,7 +113,7 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Focus sessions and screen time.** Start a 15 to 90 minute session from the Focus tab under the calendar: Do not disturb stays on until it ends, the island counts down, and a short break follows. The same tab shows how long each app had your attention today. Screen time stays on your computer.
 - **Stash.** A place to park files, links, images, notes and clipboard content: drag them onto the bar or paste them, find them by day or type, and drag them out where you need them. Open it with a shortcut as an overlay or as a normal window.
 - **Light and dark.** A dark and a light theme in the same palette, or automatic switching by time of day. GTK, libadwaita, Qt and browser apps switch with it.
-- **Wallpaper.** A gallery picker with fit modes, per-monitor choices and animated transitions, and it can rotate through your folder on a schedule. Pentad can take its accent color from the wallpaper.
+- **Wallpaper.** A gallery picker with fit modes, per-monitor choices and animated transitions, and it can rotate through your folder on a schedule. Pentad can take its accent color, or the whole shell palette, from the wallpaper, and keeps text contrast when it does.
 - **Widgets.** 25 built-in widgets use the same manifest format your own widgets use.
 
 </details>
@@ -201,14 +210,15 @@ Packagers: see [packaging](packaging/README.md) for the install layout and the f
    | Keys | Action |
    | --- | --- |
    | Super (tap) or Super+Space | Spotlight |
-   | Super+Tab | Overview |
+   | Super+Tab | Board |
    | Alt+Tab, Alt+Shift+Tab | Next or previous window |
    | Alt+`, Alt+Shift+` | Next or previous window of the same app |
    | Super+V | Clipboard history |
    | Super+. | Emoji |
    | Super+/ | Shortcut cheatsheet |
 
-3. **Settings.** Click the clock to open the control center, then the gear for Settings: wallpaper, appearance, language, bar layout, control center tiles and widgets. Until you choose a wallpaper, Pentad draws one of its own (Emerald, or Mist in the light theme); put your pictures in `~/Pictures/Wallpapers`, or pick another folder in Settings → Wallpaper.
+3. **Welcome tour.** On a first start Pentad opens a short tour: the language, the look, your widgets for each of the five sections, keyboard layouts and the keys worth knowing. Skip leaves at any time, and Settings → About opens it again.
+4. **Settings.** Click the clock to open the control center, then the gear for Settings: wallpaper, appearance, language, bar layout, control center tiles, widgets and games. Until you choose a wallpaper, Pentad draws one of its own (Emerald, or Mist in the light theme); put your pictures in `~/Pictures/Wallpapers`, or pick another folder in Settings → Wallpaper.
 
 Settings are saved as JSON in `~/.config/pentad`, and history such as notifications and Spotlight pins in `~/.local/state/pentad`.
 
