@@ -311,30 +311,30 @@ Item {
                 Row {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: Metrics.space1
-                    PentadButton { text: 'Add'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; pending: !!root.readRequestId || root.picking; onClicked: root.chooseFiles() }
-                    PentadButton { objectName: root.toolId + '-clear'; text: 'Clear'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; onClicked: root.setFiles([]) }
+                    PentadButton { text: 'Add'; variant: 'quiet'; leadingIcon: Qt.resolvedUrl('../../assets/icons/material/media/add-symbolic.svg'); controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; pending: !!root.readRequestId || root.picking; onClicked: root.chooseFiles() }
+                    PentadButton { objectName: root.toolId + '-clear'; text: 'Clear'; variant: 'quiet'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; onClicked: root.setFiles([]) }
                 }
             }
         }
 
-        // Action and its options
-        Flow {
-            objectName: root.toolId + '-actions'
+        // Action and its options. One dropdown names what the tool will do and each choice is
+        // one segmented control, so the panel holds a single accent action instead of a cloud of
+        // equal chips.
+        Column {
             visible: root.actions.length > 1
             width: parent.width
-            spacing: Metrics.space2
-            Repeater {
+            spacing: Metrics.space1
+            Caption { text: 'Action' }
+            PentadComboBox {
+                objectName: root.toolId + '-actions'
+                width: parent.width
+                implicitHeight: Metrics.controlMedium
+                fill: Theme.tokens.surfaceRaised
+                enabled: !root.running
+                textRole: 'label'
                 model: root.actions
-                delegate: PentadButton {
-                    required property var modelData
-                    objectName: root.toolId + '-action-' + modelData.id
-                    text: modelData.label
-                    checkable: true
-                    filledChecked: true
-                    checked: modelData.id === root.actionId
-                    requestedEnabled: !root.running
-                    onClicked: root.selectAction(modelData.id)
-                }
+                currentIndex: Math.max(0, root.actions.findIndex(item => item.id === root.actionId))
+                onActivated: function(index) { if (root.actions[index]) root.selectAction(root.actions[index].id); }
             }
         }
         Repeater {
@@ -346,24 +346,30 @@ Item {
                 width: content.width
                 spacing: Metrics.space1
                 Caption { text: optionBlock.modelData.label }
-                Flow {
-                    visible: optionBlock.modelData.type === 'choice'
+                PentadSegmented {
+                    readonly property var choices: optionBlock.modelData.type === 'choice' ? root.choicesFor(optionBlock.modelData) : []
+                    visible: choices.length > 0 && choices.length <= 6
+                    objectName: root.toolId + '-option-' + optionBlock.modelData.id
                     width: parent.width
-                    spacing: Metrics.space2
-                    Repeater {
-                        model: optionBlock.modelData.type === 'choice' ? root.choicesFor(optionBlock.modelData) : []
-                        delegate: PentadButton {
-                            required property var modelData
-                            objectName: root.toolId + '-option-' + optionBlock.modelData.id + '-' + modelData.id
-                            text: modelData.text
-                            controlHeight: Metrics.controlSmall
-                            checkable: true
-                            filledChecked: true
-                            checked: root.options[optionBlock.modelData.id] === modelData.id
-                            requestedEnabled: !root.running
-                            onClicked: root.setOption(optionBlock.modelData.id, modelData.id)
-                        }
-                    }
+                    segmentMinimumWidth: 40
+                    fill: Theme.tokens.surfaceRaised
+                    enabled: !root.running
+                    accessibleName: optionBlock.modelData.label
+                    options: choices.map(item => ({ value: item.id, label: item.text }))
+                    value: root.options[optionBlock.modelData.id]
+                    onActivated: function(value) { root.setOption(optionBlock.modelData.id, value); }
+                }
+                PentadComboBox {
+                    readonly property var choices: optionBlock.modelData.type === 'choice' ? root.choicesFor(optionBlock.modelData) : []
+                    visible: choices.length > 6
+                    width: parent.width
+                    implicitHeight: Metrics.controlMedium
+                    fill: Theme.tokens.surfaceRaised
+                    enabled: !root.running
+                    textRole: 'text'
+                    model: choices
+                    currentIndex: Math.max(0, choices.findIndex(item => item.id === root.options[optionBlock.modelData.id]))
+                    onActivated: function(index) { if (choices[index]) root.setOption(optionBlock.modelData.id, choices[index].id); }
                 }
                 Caption {
                     visible: optionBlock.modelData.source === 'ocr-languages' && !root.languageCodes.length && !root.languageJob
@@ -402,7 +408,8 @@ Item {
                 // The one primary of the panel while there is something to start. Once a result
                 // is shown its Open takes that place, and Cancel backs out quietly.
                 variant: root.running ? 'quiet' : root.outputs.length > 0 ? 'secondary' : 'primary'
-                leadingIcon: Qt.resolvedUrl('../../assets/icons/material/' + (root.running ? 'media/close' : 'media/play-arrow') + '-symbolic.svg')
+                width: root.running ? implicitWidth : content.width
+                leadingIcon: root.running ? Qt.resolvedUrl('../../assets/icons/material/media/close-symbolic.svg') : ''
                 onClicked: root.running ? root.cancel() : root.start()
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
