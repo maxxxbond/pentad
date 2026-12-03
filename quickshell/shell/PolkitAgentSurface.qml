@@ -7,6 +7,7 @@ import Quickshell.Services.Polkit
 import qs.theme
 import qs.features.polkit
 import "../logic/polkit-agent.mjs" as Rules
+import "../logic/workspaces.mjs" as Workspaces
 
 // The agent and its window (see PolkitAgentHost.qml). While polkit has a request, a modal card on
 // the focused output shows what the app asks for, an account chooser when several accounts may
@@ -180,9 +181,7 @@ Item {
 
                 function focusedScreen() {
                     const hyprland = root.services ? root.services.hyprland : null;
-                    const state = hyprland ? hyprland.state : null;
-                    const outputs = state && state.kind === "ready" ? state.value.outputs : [];
-                    const focused = outputs.find(output => output.id === state.value.focusedOutputId);
+                    const focused = Workspaces.focusedOutput(hyprland ? hyprland.state : null);
                     return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
                 }
 

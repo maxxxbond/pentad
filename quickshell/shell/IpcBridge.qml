@@ -119,7 +119,7 @@ QtObject {
             var screen = Quickshell.screens.find(function(screen) { return screen.name === requested || (match && screen.name === match.name) });
             return screen ? screen.name : '';
         }
-        var focused = outputs.find(function(output) { return state.kind === 'ready' && output.id === state.value.focusedOutputId });
+        var focused = Workspaces.focusedOutput(state);
         return focused && Quickshell.screens.some(function(screen) { return screen.name === focused.name })
             ? focused.name : Quickshell.screens.length ? Quickshell.screens[0].name : '';
     }

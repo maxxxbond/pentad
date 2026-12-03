@@ -7,6 +7,7 @@ import qs.theme
 import qs.components
 import qs.features.cheatsheet
 import '../logic/keybinds.mjs' as KeybindsLogic
+import '../logic/workspaces.mjs' as Workspaces
 
 // The keybind cheatsheet as a centred overlay on the focused output, while services.cheatsheet
 // is open; a closed cheatsheet has no window at all. The card grows with the output
@@ -68,9 +69,7 @@ Loader {
             }
 
             function focusedScreen() {
-                const state = window.services.hyprland ? window.services.hyprland.state : null;
-                const outputs = state && state.kind === 'ready' ? state.value.outputs : [];
-                const focused = outputs.find(output => output.id === state.value.focusedOutputId);
+                const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
                 return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
             }
 

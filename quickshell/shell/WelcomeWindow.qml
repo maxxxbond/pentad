@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.theme
 import qs.features.welcome
+import "../logic/workspaces.mjs" as Workspaces
 
 // The welcome tour over a scrim, on the focused screen. It opens by itself once, on a fresh start
 // (Welcome.shouldWelcome), and again from Settings → About. Finishing or skipping writes
@@ -11,9 +12,7 @@ PanelWindow {
     id: window
     required property var services
     screen: {
-        const state = services.hyprland.state;
-        const outputs = state.kind === 'ready' ? state.value.outputs : [];
-        const focused = outputs.find(output => state.kind === 'ready' && output.id === state.value.focusedOutputId);
+        const focused = Workspaces.focusedOutput(services.hyprland.state);
         return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
     }
     visible: services.settings.welcomeOpen

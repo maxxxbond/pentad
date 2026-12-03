@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.theme
 import qs.components
+import "../logic/workspaces.mjs" as Workspaces
 
 // Shows the enlarged capture made by the magnifier tool. Escape, a click or the close hint dismisses it.
 PanelWindow {
@@ -12,9 +13,7 @@ PanelWindow {
     readonly property string source: services.desktop.magnifierSource
     readonly property alias picture: picture
     screen: {
-        const state = services.hyprland.state;
-        const outputs = state.kind === 'ready' ? state.value.outputs : [];
-        const focused = outputs.find(output => state.kind === 'ready' && output.id === state.value.focusedOutputId);
+        const focused = Workspaces.focusedOutput(services.hyprland.state);
         return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
     }
     visible: source !== ""

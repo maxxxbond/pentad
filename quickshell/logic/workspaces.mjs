@@ -14,6 +14,16 @@ export function workspaceDescription(workspace) {
     return number && number !== label ? number + ' · ' + label : label;
 }
 
+// The output that has the focus, or null while the desktop is not ready. Unlike the functions
+// below, this takes the service's state ({ kind, value }), so a view can pass
+// services.hyprland.state as it is.
+export function focusedOutput(state) {
+    if (!state || state.kind !== 'ready') return null;
+    return state.value.outputs.find(function(output) {
+        return output.id === state.value.focusedOutputId;
+    }) || null;
+}
+
 export function workspacesForOutput(state, outputId) {
     var output = state.outputs.find(function(item) {
         return item.id === String(outputId) || item.name === String(outputId);

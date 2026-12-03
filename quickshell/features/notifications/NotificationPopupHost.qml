@@ -4,6 +4,7 @@ import Quickshell
 import qs.components
 import qs.theme
 import "../../logic/notifications.mjs" as Policy
+import "../../logic/workspaces.mjs" as Workspaces
 
 Item {
     id: root
@@ -20,12 +21,7 @@ Item {
         };
     }) : []
     readonly property string focusedOutputId: {
-        if (services.hyprland.state.kind !== "ready")
-            return "";
-        const values = services.hyprland.state.value.outputs;
-        const focused = values.find(function (output) {
-            return output.id === services.hyprland.state.value.focusedOutputId;
-        });
+        const focused = Workspaces.focusedOutput(services.hyprland.state);
         return focused ? focused.name : "";
     }
     function refreshRoutes() {

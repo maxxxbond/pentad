@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    focusedOutput,
     workspaceChoiceAtSlot,
     workspaceChoicesForOutput,
     workspaceDescription,
@@ -103,4 +104,13 @@ test('window class with several desktop entries keeps every candidate, best firs
         ['affinity.exe', 'wine-Programs-Affinity']);
     assert.deepEqual(matchWorkspaceDesktopEntries(app, [wine]).map((entry) => entry.id), ['wine-Programs-Affinity']);
     assert.equal(matchWorkspaceDesktopEntry(app, []), null);
+});
+
+test('the focused output is read from a ready desktop only', () => {
+    const outputs = [{ id: '0', name: 'DP-1' }, { id: '1', name: 'HDMI-A-1' }];
+    assert.equal(focusedOutput({ kind: 'ready', value: { outputs, focusedOutputId: '1' } }), outputs[1]);
+    assert.equal(focusedOutput({ kind: 'ready', value: { outputs, focusedOutputId: '7' } }), null);
+    assert.equal(focusedOutput({ kind: 'ready', value: { outputs: [], focusedOutputId: '' } }), null);
+    assert.equal(focusedOutput({ kind: 'loading' }), null);
+    assert.equal(focusedOutput(null), null);
 });
