@@ -2100,7 +2100,14 @@
     "Nothing installed. Install them later with: {command}": "Нічого не встановлено. Встановіть їх пізніше командою: {command}",
     "pacman did not finish; install them later with: {command}": "pacman не завершив роботу; встановіть їх пізніше командою: {command}",
     "The polkit agent did not start; run {command} yourself.": "Агент polkit не запустився; виконайте {command} самостійно.",
-    "Done. Run pentad doctor again to see what Pentad finds now.": "Готово. Запустіть pentad doctor ще раз, щоб побачити, що Pentad знаходить тепер."
+    "Done. Run pentad doctor again to see what Pentad finds now.": "Готово. Запустіть pentad doctor ще раз, щоб побачити, що Pentad знаходить тепер.",
+    "Type to find a window": "Друкуйте, щоб знайти вікно",
+    "New workspace": "Новий простір",
+    "Play": "Ігри",
+    "Resume": "Продовжити",
+    "Here": "Тут",
+    "Move": "Перемістити",
+    "Find a window by typing": "Знайти вікно, друкуючи"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

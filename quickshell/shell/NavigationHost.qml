@@ -54,10 +54,6 @@ Variants {
                 if (event.key === Qt.Key_Escape) { window.navigation.dismissTop(); event.accepted = true; }
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     window.navigation.activateSelected(); event.accepted = true;
-                } else if (event.key === Qt.Key_PageUp && window.navigation.mode === 'overview') {
-                    window.navigation.changePage(-1); event.accepted = true;
-                } else if (event.key === Qt.Key_PageDown && window.navigation.mode === 'overview') {
-                    window.navigation.changePage(1); event.accepted = true;
                 } else if (window.navigation.mode !== 'overview' && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
                     window.navigation.stepSwitcher(event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
                 }

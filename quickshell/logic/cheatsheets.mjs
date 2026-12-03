@@ -35,9 +35,9 @@ const catalog = [
         ['overview', 'Inside window overview', [
             [['← / ↑ / → / ↓'], 'Select a window'],
             [['Enter'], 'Focus selected window'],
-            [['M'], 'Choose where to move the window'],
+            [['Ctrl', 'M'], 'Choose where to move the window'],
             [['Ctrl', '← / →'], 'Previous / next workspace'],
-            [['PageUp / PageDown'], 'Previous / next page'],
+            [['A–Z'], 'Find a window by typing'],
             [['Esc'], 'Close overview'],
         ]],
     ]},

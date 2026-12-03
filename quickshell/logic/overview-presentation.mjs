@@ -12,6 +12,45 @@ export function workspaceGame(workspace, clients) {
         instanceId: game?.instanceId || '' };
 }
 
+function isGameWindow(client) {
+    return isRecognizedGameClass(client.appClass) || isRecognizedGameClass(client.appId);
+}
+
+// A workspace belongs to Play when a game owns it: nothing but games on it, or a game on it is
+// fullscreen. A windowed game beside other windows leaves the workspace an ordinary one.
+export function isPlaySpace(workspace, clients) {
+    if (workspace?.game) return true;
+    const windows = (clients || []).filter(client => !client.pinned);
+    const games = windows.filter(isGameWindow);
+    return games.length > 0 && (games.length === windows.length || games.some(client => !!client.fullscreen));
+}
+
+// What the board shows: the workspaces that hold a window or are on screen (`activeIds`), numbered
+// ones in order and named ones after them, with the Play spaces apart. `newId` is the lowest free
+// number, where the new-workspace button leads.
+export function boardSpaces(workspaces, clients, activeIds = []) {
+    const known = new Map((workspaces || []).map(workspace => [String(workspace.id), workspace]));
+    const numeric = id => /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2147483647;
+    const shown = new Set();
+    const windows = new Map();
+    for (const client of clients || []) {
+        if (client.pinned) continue;
+        const id = String(client.workspaceId ?? '');
+        if (!numeric(id) && !known.has(id)) continue;
+        shown.add(id);
+        windows.set(id, (windows.get(id) || []).concat([client]));
+    }
+    for (const id of activeIds || []) if (numeric(String(id)) || known.has(String(id))) shown.add(String(id));
+    for (const [id, workspace] of known) if (workspace.active === true || workspace.game) shown.add(id);
+    const order = [...shown].filter(numeric).sort((a, b) => Number(a) - Number(b))
+        .concat([...known.keys()].filter(id => shown.has(id) && !numeric(id)));
+    const spaces = [], games = [];
+    for (const id of order) (isPlaySpace(known.get(id), windows.get(id)) ? games : spaces).push(id);
+    let newId = 1;
+    while (shown.has(String(newId)) || known.has(String(newId))) newId++;
+    return { spaces, games, newId: String(newId) };
+}
+
 export function overviewWorkspaceIds(pageIds, workspaces, clients) {
     const ids = pageIds.map(String);
     for (const workspace of workspaces) {
