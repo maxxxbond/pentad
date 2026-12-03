@@ -38,7 +38,8 @@ Item {
     property string previousId: currentId
     property int requestedDirection: 0
     property bool initialized: false
-    // The current source stays visible with a single player; switching affordances need two.
+    // The strip only exists to switch sources. With a single player there is
+    // nothing to switch to, and the card already names what is playing.
     readonly property bool switchable: !!players && players.length > 1
     // With two sources both neighbours would name the same player; it shows on the right only.
     readonly property bool pair: !!players && players.length === 2
@@ -46,7 +47,7 @@ Item {
     width: parent ? parent.width : 420
     height: 28
     objectName: "media-source-selector"
-    visible: !!players && players.length > 0
+    visible: switchable
     clip: true
 
     function tr(source, args) {
