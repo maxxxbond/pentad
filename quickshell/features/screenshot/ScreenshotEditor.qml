@@ -68,6 +68,13 @@ Item {
         }, toolbar.length, toolbar.thickness))
     // Capture mode: the area is chosen, the action is not; the action bar takes the toolbar's place.
     readonly property bool choosingAction: mode === 'capture'
+    // Live text is on over the chosen area (Screenshot.liveText); a new area turns it off.
+    readonly property bool liveTextOn: choosingAction && screenshot.liveText.state !== 'idle'
+    readonly property string cropKey: JSON.stringify(document.crop)
+    onCropKeyChanged: {
+        if (screenshot.liveText.state !== 'idle')
+            screenshot.clearLiveText();
+    }
     // Before the area: what letting go of it does (the mode strip at the bottom).
     readonly property var captureMode: Capture.captureMode(screenshot.captureMode)
     readonly property var actionBarPlacement: Dock.dockGeometry(canvas.cropView, {
@@ -288,6 +295,23 @@ Item {
                 canvas.cancelGesture();
             event.accepted = true;
             return;
+        }
+        if (liveTextOn) {
+            // Live text keeps the keys of a text selection; Escape leaves it before the overlay.
+            if (shortcutMatches(event, keys.cancel)) {
+                screenshot.clearLiveText();
+                event.accepted = true;
+                return;
+            }
+            if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
+                liveTextLayer.selectAll();
+                event.accepted = true;
+                return;
+            }
+            if (shortcutMatches(event, keys.copy) && liveTextLayer.copySelection()) {
+                event.accepted = true;
+                return;
+            }
         }
         if (shortcutMatches(event, keys.cancel)) {
             requestClose();
@@ -599,6 +623,36 @@ Item {
                 root.style(patch);
         }
     }
+    ScreenshotLiveText {
+        id: liveTextLayer
+        objectName: 'screenshot-live-text'
+        anchors.fill: parent
+        visible: root.liveTextOn && !canvas.selecting
+        services: root.services
+        view: canvas
+        liveText: root.screenshot.liveText
+        onCopyRequested: function (text) {
+            root.screenshot.copyText(text);
+        }
+        onRedactRequested: function (boxes) {
+            let next = root.document;
+            for (const box of boxes)
+                next = Model.addAnnotation(next, {
+                    id: 'a-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+                    type: 'redact',
+                    x: box.x,
+                    y: box.y,
+                    width: box.width,
+                    height: box.height,
+                    points: [],
+                    text: '',
+                    color: root.color,
+                    strokeWidth: root.strokeWidth,
+                    fontSize: root.fontSize
+                });
+            root.edit(next);
+        }
+    }
     ScreenshotActionBar {
         id: actionBar
         objectName: 'screenshot-action-bar'
@@ -616,8 +670,15 @@ Item {
                 y: y
             }, actionBar.length, grabAlong);
         }
+        activeAction: root.liveTextOn ? 'ocr' : ''
         onActionChosen: function (id) {
-            if (id === 'copy' || id === 'save' || id === 'stash' || id === 'pin')
+            if (id === 'ocr') {
+                // Recognize text turns live text on and off over the area.
+                if (root.liveTextOn)
+                    root.screenshot.clearLiveText();
+                else
+                    root.screenshot.readText(root.document.crop);
+            } else if (id === 'copy' || id === 'save' || id === 'stash' || id === 'pin')
                 root.exportAction(id, true);
             else if (!root.screenshot.runAction(id, root.document.crop) && id !== 'record')
                 root.localError = root.services.text('Could not start this tool. Try again.');

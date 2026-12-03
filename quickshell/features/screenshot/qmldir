@@ -13,3 +13,4 @@ CaptureModeStrip 1.0 CaptureModeStrip.qml
 ScreenshotInspector 1.0 ScreenshotInspector.qml
 ScreenshotLineGlyph 1.0 ScreenshotLineGlyph.qml
 CapturePinView 1.0 CapturePinView.qml
+ScreenshotLiveText 1.0 ScreenshotLiveText.qml

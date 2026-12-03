@@ -2274,7 +2274,12 @@
     "Google's 3D emoji are installed, but Qt shows them blank until python-fonttools is installed; Pentad then converts them when it starts.": "Встановлено 3D-емодзі Google, але Qt показує їх порожніми, доки не встановлено python-fonttools; тоді Pentad перетворить їх під час запуску.",
     "Pin to screen": "Закріпити на екрані",
     "Pinned capture": "Закріплений знімок",
-    "Original size": "Початковий розмір"
+    "Original size": "Початковий розмір",
+    "Redact these words": "Зафарбувати ці слова",
+    "Text recognition failed.": "Не вдалося розпізнати текст.",
+    "Reading the text took too long.": "Читання тексту тривало задовго.",
+    "Could not read the area.": "Не вдалося прочитати область.",
+    "Text recognition is not available. Install tesseract.": "Розпізнавання тексту недоступне. Встановіть tesseract."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

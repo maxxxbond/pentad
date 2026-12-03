@@ -34,7 +34,7 @@ Protocol v1: one UTF-8 JSON object per line on stdin/stdout; stderr is diagnosti
 Ops: `ops` maps an op name to `handler(payload, ctx) -> result`. The built-in ones are
 `file.run` (payload is exactly a `pentad_file_tool.py` job object; value is exactly that
 helper's success object; progress lines carry {fraction: 0..1} in whole percents where the
-action can tell: files done out of many, encoded length for ffmpeg, bytes for checksums), `image.ocr` ({uri, language?, psm?, filterInstalled?} -> {text}),
+action can tell: files done out of many, encoded length for ffmpeg, bytes for checksums), `image.ocr` ({uri, language?, psm?, filterInstalled?, words?} -> {text, words? [{text, x, y, width, height, line}]}),
 `image.barcode` ({uri} -> {codes: [{type, text}]}), `pdf.text` ({uri} -> {text, truncated}),
 `ocr.languages` ({refresh?} -> {languages}), `worker.stats` and `worker.clear-cache` (empties the
 result cache, only inside its root -> {removed, cache}). After them the worker imports
@@ -759,9 +759,13 @@ def op_image_ocr(payload, ctx):
     engine = engine_version(['tesseract', '--version'])
     language = image.ocr_language(payload.get('language'), image.ocr_languages(), payload.get('filterInstalled') is True)
     psm = image.ocr_psm(payload.get('psm'))
-    options = {'language': language, 'psm': psm}
+    words = payload.get('words') is True
+    options = {'language': language, 'psm': psm, 'words': words}
 
     def compute(job):
+        # With `words`, the box of every word comes too, for selecting text on a capture.
+        if words:
+            return image.image_ocr_words(job, {'language': language, 'filterInstalled': True, 'psm': psm})
         # Same as the bar's script: the resolved languages, the chosen --psm, no blank lines.
         result = image.image_ocr(job, {'language': language, 'filterInstalled': True, 'psm': psm, 'dropBlankLines': True})
         return {'text': result['text']}
