@@ -71,7 +71,9 @@ main() {
     found=$(GNUPGHOME="$work" gpg --batch --with-colons --show-keys "$work/pentad.asc" 2>/dev/null |
       awk -F: '$1 == "fpr" { print $10; exit }')
     [ "$found" = "$fingerprint" ] || fail "the downloaded key is ${found:-unreadable}, not $fingerprint; nothing was changed."
-    [ -d /etc/pacman.d/gnupg ] || $as_root pacman-key --init
+    # A keyring without its own secret key cannot sign the key it trusts; pacman-key --init makes one.
+    $as_root gpg --homedir /etc/pacman.d/gnupg --batch --list-secret-keys 2>/dev/null | grep -q '^sec' ||
+      $as_root pacman-key --init
     $as_root pacman-key --add "$work/pentad.asc"
     $as_root pacman-key --lsign-key "$fingerprint"
   fi
