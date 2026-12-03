@@ -92,6 +92,24 @@ Item {
         }
         return result;
     }
+    // Two neighbouring sections marked `half` share a row when each card still gets
+    // Metrics.settingsHalfMin; anything else, or a narrow window, takes the full width.
+    readonly property bool halvesFit: (body.width - Metrics.settingsCardGap) / 2 >= Metrics.settingsHalfMin
+    readonly property var sectionRows: {
+        const rows = [];
+        const list = visibleSections;
+        for (let i = 0; i < list.length; i++) {
+            const next = list[i + 1];
+            if (halvesFit && list[i].source.half === true && next && next.source.half === true) {
+                rows.push([list[i], next]);
+                i++;
+            } else {
+                rows.push([list[i]]);
+            }
+        }
+        return rows;
+    }
+    readonly property string summary: page && page.summary !== undefined ? root.t(page.summary) : ""
 
     onModifiedCountChanged: if (modifiedCount === 0) confirmingReset = false
     onPageIdChanged: {
@@ -111,14 +129,15 @@ Item {
         x: 0
         y: 0
         width: parent.width
-        // Base-4: 16 above the title, 36 title, then 12 (or the 34 px tab strip plus 4).
-        height: top.y + top.height + (root.hasTabs ? tabs.height + Metrics.space1 : Metrics.space3)
+        // Base-4: 24 above the 32 px title, the one-line summary, then 12 (or 12, the tab strip and 4).
+        height: summaryLabel.y + summaryLabel.height
+            + (root.hasTabs ? Metrics.space3 + tabs.height + Metrics.space1 : Metrics.space3)
         Item {
             id: top
             x: root.gutter
-            y: Metrics.space4
+            y: Metrics.space5
             width: header.width - 2 * root.gutter
-            height: 36
+            height: Math.ceil(titleLabel.implicitHeight)
             PentadButton {
                 id: backButton
                 objectName: "settings-page-back"
@@ -149,7 +168,7 @@ Item {
                 width: Math.max(0, top.width - x - actions.width - Metrics.space4)
                 text: root.page ? root.t(root.page.label) : ""
                 textFormat: Text.PlainText
-                role: "title"
+                role: "display"
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
@@ -186,11 +205,25 @@ Item {
                 }
             }
         }
+        PentadText {
+            id: summaryLabel
+            objectName: "settings-page-summary"
+            x: root.gutter
+            y: top.y + top.height
+            width: top.width
+            height: visible ? Math.ceil(implicitHeight) : 0
+            visible: root.summary !== ""
+            text: root.summary
+            textFormat: Text.PlainText
+            color: Theme.tokens.textMuted
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
         PentadSmoothTabs {
             id: tabs
             objectName: "settings-page-tabs"
             x: root.gutter
-            y: top.y + top.height
+            y: summaryLabel.y + summaryLabel.height + Metrics.space3
             width: Math.min(implicitWidth, header.width - 2 * root.gutter)
             visible: root.hasTabs
             panelHeight: 0
@@ -240,35 +273,58 @@ Item {
             id: body
             x: root.gutter
             width: Math.max(0, scroll.availableWidth - 2 * root.gutter)
-            topPadding: Metrics.space5
+            topPadding: Metrics.space4
             bottomPadding: Metrics.space6
-            spacing: Metrics.space5
+            // The same gap between cards across and down: the bento grid.
+            spacing: Metrics.settingsCardGap
 
             Repeater {
-                model: root.visibleSections
-                delegate: SettingsSection {
-                    id: section
+                model: root.sectionRows
+                delegate: Row {
+                    id: sectionRow
                     required property var modelData
+                    readonly property int count: modelData.length
+                    readonly property real cardWidth: (body.width - (count - 1) * spacing) / count
+                    // The taller card sets the row; the other stretches to it.
+                    readonly property real rowHeight: {
+                        let tallest = 0;
+                        for (let i = 0; i < children.length; i++)
+                            if (children[i].objectName === "settings-page-section")
+                                tallest = Math.max(tallest, children[i].implicitHeight);
+                        return tallest;
+                    }
                     width: body.width
-                    // An untitled section (the Models page's poster strip and provider cards) shows no caption.
-                    title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
-                    // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
-                    // device panels, the Models page's cards) draws no card.
-                    framed: !modelData.items.every(function(item) {
-                        return Schema.framelessControls.indexOf(item.control) >= 0;
-                    })
-                    helpText: modelData.source.help !== undefined
-                        ? root.t(modelData.source.help) : ""
-                    infoAccessibleName: root.t("About this section")
+                    spacing: Metrics.settingsCardGap
                     Repeater {
-                        model: section.modelData.items
-                        delegate: SettingsField {
+                        model: sectionRow.modelData
+                        delegate: SettingsSection {
+                            id: section
                             required property var modelData
-                            width: section.width
-                            item: modelData
-                            controller: root.services.settings
-                            documents: root.documents
-                            services: root.services
+                            objectName: "settings-page-section"
+                            width: sectionRow.cardWidth
+                            height: sectionRow.count > 1 ? sectionRow.rowHeight : implicitHeight
+                            prominent: true
+                            // An untitled section (the Models page's poster strip and provider cards) shows no caption.
+                            title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
+                            // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
+                            // device panels, the Models page's cards) draws no card.
+                            framed: !modelData.items.every(function(item) {
+                                return Schema.framelessControls.indexOf(item.control) >= 0;
+                            })
+                            helpText: modelData.source.help !== undefined
+                                ? root.t(modelData.source.help) : ""
+                            infoAccessibleName: root.t("About this section")
+                            Repeater {
+                                model: section.modelData.items
+                                delegate: SettingsField {
+                                    required property var modelData
+                                    width: section.width
+                                    item: modelData
+                                    controller: root.services.settings
+                                    documents: root.documents
+                                    services: root.services
+                                }
+                            }
                         }
                     }
                 }

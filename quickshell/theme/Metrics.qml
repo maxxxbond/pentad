@@ -8,6 +8,8 @@ QtObject {
     readonly property int textBody: 14
     readonly property int textSection: 16
     readonly property int textTitle: 20
+    // The title of a settings page: one size above everything else in the window.
+    readonly property int textDisplay: 32
     // The spacing scale (base 4). Gaps, margins and paddings use these instead of literals.
     readonly property int space1: 4
     readonly property int space2: 8
@@ -22,7 +24,8 @@ QtObject {
     // A resting fill that holds something: an icon disc, an empty cover.
     readonly property real stateWell: ThemeLogic.layers.well
     readonly property real stateDisabled: 0.35
-    // A selected item's resting layer: tonal elevation one step above its surroundings, never an accent fill.
+    // A selected item's resting layer: tonal elevation one step above its surroundings (the Settings
+    // sidebar is the exception: its current page is an accent capsule).
     readonly property real stateSelected: ThemeLogic.layers.selected
     // The empty track of a switch: the share of the foreground laid over whatever is behind it, so
     // the track reads on every tonal level.
@@ -53,6 +56,13 @@ QtObject {
     // The shape of a field on a settings row: a capsule like the controls beside it, or (false) the
     // shell-wide 6 px rectangle of `PentadTextField`.
     readonly property bool settingsFieldCapsule: true
+    // The settings page as a bento grid: cards sit in up to two columns `settingsCardGap` apart,
+    // and a page pairs half-width cards only when each half gets at least `settingsHalfMin`.
+    readonly property int settingsCardGap: 16
+    readonly property int settingsHalfMin: 340
+    // The settings window grows to this size on screens that have room for it.
+    readonly property int settingsWindowWidth: 1200
+    readonly property int settingsWindowHeight: 780
     readonly property int radiusRow: 16
     readonly property int radiusBlock: attachedRadius - activityPadding
     readonly property int panelControl: 28

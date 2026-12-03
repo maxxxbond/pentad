@@ -11,7 +11,8 @@ Text {
     font.family: Theme.tokens.fontFamily
     font.pixelSize: role === "caption" ? Metrics.textCaption
         : role === "section" ? Metrics.textSection
-        : role === "title" ? Metrics.textTitle : Metrics.textBody
+        : role === "title" ? Metrics.textTitle
+        : role === "display" ? Metrics.textDisplay : Metrics.textBody
     bottomPadding: solid ? Math.min(0, font.pixelSize - Math.ceil(metrics.height)) : 0
     wrapMode: Text.Wrap
 

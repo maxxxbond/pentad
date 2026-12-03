@@ -16,6 +16,7 @@ function collect() {
   for (const [group, caption] of Object.entries(groupCaptions)) add(`group ${group}`, caption, 'label');
   for (const page of pages) {
     add(`page ${page.id}`, page.label, 'label', page.labelArgs);
+    if ('summary' in page) add(`page ${page.id} summary`, page.summary, 'help');
     for (const tab of page.tabs || []) add(`tab ${page.id}/${tab.id}`, tab.label, 'label');
     for (const section of page.sections) {
       const s = `section ${page.id}/${section.id}`;

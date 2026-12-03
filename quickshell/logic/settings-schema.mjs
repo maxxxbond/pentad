@@ -86,6 +86,7 @@ export function validateCatalog(pages) {
     if (!groups.includes(page.group)) errors.push(`${path}.group is invalid`);
     if (!labelled(page)) errors.push(`${path} requires label`);
     if (!Array.isArray(page.keywords)) errors.push(`${path}.keywords must be an array`);
+    if (page.summary !== undefined && !nonEmpty(page.summary)) errors.push(`${path}.summary must be a non-empty string`);
     const tabs = new Set((Array.isArray(page.tabs) ? page.tabs : []).filter(object).map(tab => tab.id));
     if (!Array.isArray(page.sections)) { errors.push(`${path}.sections must be an array`); continue; }
     const keys = new Set();
@@ -96,6 +97,7 @@ export function validateCatalog(pages) {
       if (!nonEmpty(section.id)) errors.push(`${sp}.id is invalid`);
       if (section.collapsible !== undefined && typeof section.collapsible !== 'boolean') errors.push(`${sp}.collapsible must be a boolean`);
       if (section.untitled !== undefined && typeof section.untitled !== 'boolean') errors.push(`${sp}.untitled must be a boolean`);
+      if (section.half !== undefined && typeof section.half !== 'boolean') errors.push(`${sp}.half must be a boolean`);
       if (section.tab !== undefined && !tabs.has(section.tab)) errors.push(`${sp}.tab references an unknown tab`);
       if (!Array.isArray(section.items)) { errors.push(`${sp}.items must be an array`); continue; }
       for (const [ii, item] of section.items.entries()) { itemErrors(item, `${sp}.items[${ii}]`, keys, errors); if (object(item)) all.push([`${sp}.items[${ii}]`, item]); }
