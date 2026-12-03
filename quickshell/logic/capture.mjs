@@ -1,7 +1,8 @@
 // What the capture overlay offers beside a chosen area. The first group keeps the picture, the
-// second reads it, the third records the area. `icon` is relative to assets/icons/material/.
+// second reads it, the third keeps the area on screen: pinned over the desktop, or recorded. `icon` is relative to assets/icons/material/.
 // `command` names the desktop action that continues with the area; actions without one are
-// handled by the overlay itself. `stash` saves the picture and puts the saved file into Stash.
+// handled by the overlay itself. `stash` saves the picture and puts the saved file into Stash;
+// `pin` keeps it in a small window above the other windows, where it was taken.
 export const captureActions = Object.freeze([
   Object.freeze({ id: 'copy', group: 'keep', icon: 'screenshot/content-copy-symbolic.svg', label: 'Copy' }),
   Object.freeze({ id: 'save', group: 'keep', icon: 'screenshot/save-symbolic.svg', label: 'Save' }),
@@ -11,7 +12,8 @@ export const captureActions = Object.freeze([
   Object.freeze({ id: 'translate', group: 'read', command: 'translate', icon: 'translate-symbolic.svg', label: 'Translate text' }),
   Object.freeze({ id: 'image-search', group: 'read', command: 'image-search', icon: 'image-search-symbolic.svg', label: 'Search by image' }),
   Object.freeze({ id: 'qr-scan', group: 'read', command: 'qr-scan', icon: 'tools/qr-code-2-symbolic.svg', label: 'Scan QR code' }),
-  Object.freeze({ id: 'record', group: 'record', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
+  Object.freeze({ id: 'pin', group: 'screen', icon: 'screenshot/keep-symbolic.svg', label: 'Pin to screen' }),
+  Object.freeze({ id: 'record', group: 'screen', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
 ]);
 
 export function captureAction(id) {
@@ -72,3 +74,31 @@ export const captureMenu = Object.freeze([
   Object.freeze({ id: 'color', command: 'color-picker', icon: 'colorize-symbolic.svg', label: 'Pick color' }),
   Object.freeze({ id: 'copy', command: 'screenshot-copy', icon: 'screenshot/content-copy-symbolic.svg', label: 'Quick copy region' }),
 ]);
+
+// Seconds counted down over the area before a recording starts.
+export const RECORD_COUNTDOWN = 3;
+
+// Where the recording frame and the countdown go on one screen. `target` is Desktop's recordTarget
+// ({ area } in logical compositor pixels, or { output }), `screen` { name, x, y, width, height }.
+// The frame runs `gap` pixels outside the area, so the recorder never picks it up. A whole-screen
+// recording gets no frame: there is no outside to draw it in. Null when the target is elsewhere.
+export function recordingPlacement(target, screen, gap) {
+  if (!target || typeof target !== 'object' || !screen || !(screen.width > 0) || !(screen.height > 0)) return null;
+  const space = Number.isFinite(gap) && gap > 0 ? gap : 0;
+  if (target.output !== undefined && !target.area) {
+    if (target.output !== screen.name) return null;
+    return { frame: null, center: { x: screen.width / 2, y: screen.height / 2 } };
+  }
+  const area = target.area;
+  if (!area || !(area.width > 0) || !(area.height > 0)) return null;
+  const x = area.x - screen.x, y = area.y - screen.y;
+  const cx = x + area.width / 2, cy = y + area.height / 2;
+  // The screen that holds the area's middle shows the countdown; every screen it touches shows the frame.
+  const touches = x < screen.width && y < screen.height && x + area.width > 0 && y + area.height > 0;
+  if (!touches) return null;
+  const holdsCenter = cx >= 0 && cx < screen.width && cy >= 0 && cy < screen.height;
+  return {
+    frame: { x: x - space, y: y - space, width: area.width + 2 * space, height: area.height + 2 * space },
+    center: holdsCenter ? { x: cx, y: cy } : null,
+  };
+}

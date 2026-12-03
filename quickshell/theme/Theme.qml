@@ -37,6 +37,15 @@ QtObject {
         return ThemeLogic.isHexColor(fill) ? ThemeLogic.inkOn(fill, tokens.text, tokens.surface) : tokens.text;
     }
 
+    // `fill` as an ink for the panels: a colour taken from elsewhere (a cover, an app) and drawn as text
+    // or a glyph. The light theme deepens it until it reads on the raised level; the dark theme draws
+    // such colours as they are.
+    function readable(fill) {
+        const hex = String(fill).length === 9 ? "#" + String(fill).slice(3) : String(fill);
+        if (config.appearance !== "light" || !ThemeLogic.isHexColor(hex)) return fill;
+        return ThemeLogic.deepenedOn(hex, tokens.surfaceRaised, ThemeLogic.contrastLevels.content);
+    }
+
     function resolve(document) {
         const config = Appearance.resolvedAt(document, new Date());
         ThemeLogic.resolveTheme(config);

@@ -77,6 +77,7 @@ QtObject {
     readonly property Spotlight spotlight: Spotlight { services: container }
     readonly property Screenshot screenshot: Screenshot { services: container }
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
+    readonly property CapturePins capturePins: CapturePins { services: container }
     property bool workspaceHeld: false
     readonly property QtObject activity: QtObject { property bool karaoke: false }
     readonly property QtObject clock: QtObject {
@@ -216,6 +217,22 @@ QtObject {
         safeMode: container.safeMode
         // Read on demand: for the open cheatsheet, and for the submap hint while a submap is active.
         active: container.cheatsheet.open || container.submap.name !== ''
+    }
+    // Every feature's optional global key, set in Settings > Shortcuts (logic/hotkeys.mjs).
+    readonly property Hotkeys hotkeys: Hotkeys {
+        config: container.config
+        plugins: container.plugins
+        settings: container.settings
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Text tools on the selection, run by hotkeys (logic/instant-text.mjs).
+    readonly property InstantText instantText: InstantText {
+        desktop: container.desktop
+        fileTools: container.fileTools
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
     }
     readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
     readonly property FileInput fileInput: FileInput {

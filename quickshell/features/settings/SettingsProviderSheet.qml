@@ -295,14 +295,13 @@ FocusScope {
                     PentadButton {
                         objectName: "settings-provider-cancel"
                         text: root.t("Cancel")
-                        restFill: "transparent"
-                        ink: Theme.tokens.textMuted
+                        variant: "quiet"
                         onClicked: root.dismiss()
                     }
                     PentadButton {
                         objectName: "settings-provider-save"
                         text: root.editing ? root.t("Save") : root.t("Add")
-                        restFill: Theme.tokens.surfaceOverlay
+                        variant: "primary"
                         pending: root.busy
                         requestedEnabled: root.checked.ok && !!root.ms && root.ms.writableState.ok
                         onClicked: root.save()

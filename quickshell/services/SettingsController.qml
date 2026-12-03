@@ -225,6 +225,7 @@ QtObject {
         if (name === 'welcome.open') return openWelcome();
         if (name === 'layout.edit') return openLayoutEdit();
         if (name === 'layout.edit.toggle') return toggleLayoutEdit();
+        if (name === 'hotkeys.reset') { if (services.hotkeys) services.hotkeys.resetAll(); return !!services.hotkeys; }
         if (name === 'widgets.add') {
             flow = 'add-widget';
             return true;

@@ -193,7 +193,9 @@ Item {
         PentadButton {
             objectName: "addButton"
             visible: root.addable
-            text: "+ " + root.addLabel
+            variant: "quiet"
+            leadingIcon: Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
+            text: root.addLabel
             accessibleName: root.addLabel
             requestedEnabled: root.enabled
             Layout.fillWidth: true

@@ -1,0 +1,147 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs.components
+import qs.theme
+
+// A capture pinned over the desktop (services/CapturePins.qml): the picture with room for its
+// shadow around it. Drag moves it, the wheel zooms around the pointer, a double click returns it
+// to the size it was taken at, a middle click closes it. Copy and Close show on hover.
+// shell/PinHost.qml puts each one in its own layer window.
+Item {
+    id: root
+    required property var services
+    required property var store
+    required property var pin
+    readonly property alias frame: frame
+    // Room for the floating shadow; only the picture takes input.
+    readonly property int room: Metrics.overlayShadowRoom
+    readonly property real pictureWidth: pin ? Math.max(1, Math.round(pin.width * pin.scale)) : 1
+    readonly property real pictureHeight: pin ? Math.max(1, Math.round(pin.height * pin.scale)) : 1
+    // While dragging, the window follows the pointer; the store gets the place on release.
+    property bool dragging: false
+    property real dragX: 0
+    property real dragY: 0
+    readonly property real placeX: dragging ? dragX : pin ? pin.x : 0
+    readonly property real placeY: dragging ? dragY : pin ? pin.y : 0
+    // Shown while the pointer is over the pin; `forceControls` keeps them for a picture of them.
+    property bool forceControls: false
+    readonly property bool showControls: forceControls || pictureArea.containsMouse || copyButton.hovered || closeButton.hovered || zoomButton.hovered
+    implicitWidth: pictureWidth + 2 * room
+    implicitHeight: pictureHeight + 2 * room
+
+    ContinuousSurface {
+        id: frame
+        objectName: 'capture-pin-frame'
+        x: root.room
+        y: root.room
+        width: root.pictureWidth
+        height: root.pictureHeight
+        extent: Math.min(Metrics.radiusCard, Math.min(width, height) / 4)
+        fill: Theme.tokens.surface
+        castsShadow: true
+
+        Image {
+            objectName: 'capture-pin-image'
+            anchors.fill: parent
+            source: root.pin ? 'file://' + root.pin.path : ''
+            cache: false
+            asynchronous: true
+            smooth: true
+            mipmap: root.pin && root.pin.scale < 1
+            fillMode: Image.Stretch
+            Accessible.role: Accessible.Graphic
+            Accessible.name: root.services.text('Pinned capture')
+        }
+
+        MouseArea {
+            id: pictureArea
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            property real pressX: 0
+            property real pressY: 0
+            onPressed: function (mouse) {
+                if (mouse.button !== Qt.LeftButton)
+                    return;
+                pressX = mouse.x;
+                pressY = mouse.y;
+                root.dragX = root.placeX;
+                root.dragY = root.placeY;
+                root.dragging = true;
+            }
+            onPositionChanged: function (mouse) {
+                if (!root.dragging)
+                    return;
+                // The window moves under the pointer, so the offset from the press point is the step.
+                root.dragX += mouse.x - pressX;
+                root.dragY += mouse.y - pressY;
+            }
+            onReleased: function (mouse) {
+                if (mouse.button === Qt.MiddleButton) {
+                    root.store.close(root.pin.id);
+                    return;
+                }
+                if (!root.dragging)
+                    return;
+                root.store.move(root.pin.id, root.dragX, root.dragY);
+                root.dragging = false;
+            }
+            onCanceled: root.dragging = false
+            onDoubleClicked: root.store.resetZoom(root.pin.id)
+            onWheel: function (wheel) {
+                const steps = wheel.angleDelta.y / 120;
+                if (steps !== 0)
+                    root.store.zoom(root.pin.id, Math.pow(1.1, steps), wheel.x, wheel.y);
+            }
+        }
+
+        ContinuousSurface {
+            id: controls
+            objectName: 'capture-pin-controls'
+            readonly property int padding: Metrics.space1
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Metrics.space2
+            width: controlRow.implicitWidth + 2 * padding
+            height: Metrics.controlSmall + 2 * padding
+            capsule: true
+            fill: Theme.tokens.surface
+            clipContent: false
+            visible: root.pictureWidth >= width + 2 * Metrics.space2 && root.pictureHeight >= height + 2 * Metrics.space2
+            opacity: root.showControls ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Motion.short
+                }
+            }
+            Row {
+                id: controlRow
+                x: controls.padding
+                y: controls.padding
+                spacing: Metrics.space1 / 2
+                ScreenshotIconButton {
+                    id: zoomButton
+                    visible: root.pin && root.pin.scale !== 1
+                    // How far it is zoomed; a click returns it to the size it was taken at.
+                    text: root.pin ? Math.round(root.pin.scale * 100) + '%' : ''
+                    iconSource: Qt.resolvedUrl('../../assets/icons/material/zoom-in-symbolic.svg')
+                    accessibleName: root.services.text('Original size')
+                    onClicked: root.store.resetZoom(root.pin.id)
+                }
+                ScreenshotIconButton {
+                    id: copyButton
+                    iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/content-copy-symbolic.svg')
+                    accessibleName: root.services.text('Copy')
+                    onClicked: root.store.copy(root.pin.id)
+                }
+                ScreenshotIconButton {
+                    id: closeButton
+                    iconSource: Qt.resolvedUrl('../../assets/icons/material/close-symbolic.svg')
+                    accessibleName: root.services.text('Close')
+                    onClicked: root.store.close(root.pin.id)
+                }
+            }
+        }
+    }
+}

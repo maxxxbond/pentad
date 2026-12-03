@@ -16,6 +16,7 @@ function fixture({ manualGate = false } = {}) {
     windowRegions: [], frozenWindowSnapshot: null, settingsOpen: true,
     screenClearing: false, helperPath: '/fake/pentad_screenshot.py',
     pickToken: '', pickLabel: '', pickScale: 1, analysis: null, analysisQueue: [],
+    liveText: { state: 'idle', words: [], rect: null, message: '' }, liveTextSerial: 0,
     captureGateDeadline: timer(), cancellationKillTimer: timer(),
     overlayOutputs: {}, focusReturnTarget: null, focusReturnPending: false, focusReturnScheduled: false, focusReturnSerial: 0,
     Qt: { callLater(callback) { deferred.push(callback); } },
@@ -456,4 +457,70 @@ test('closing stops the analysis and forgets the queue', () => {
   s.close();
   assert.equal(signalled, 1);
   assert.equal(s.analysisQueue.length, 0);
+});
+
+// Live text: the area is cropped at twice the size, read with word boxes in the worker, and the
+// words come back in the frame's pixels. A newer reading or a close makes older answers stale.
+function liveTextFixture() {
+  const fixture_ = fixture();
+  const s = fixture_.context;
+  const ocr = [];
+  s.LiveText = { placeWords(words, area, scale) {
+    return (words || []).map((word, index) => ({ index, row: 0, text: word.text, x: area.x + word.x / scale, y: area.y + word.y / scale,
+      width: word.width / scale, height: word.height / scale }));
+  } };
+  s.Tools = { fileUri(path) { return 'file://' + path; } };
+  s.services.worker = { accepts(op) { return op === 'image.ocr'; }, request(op, payload, callbacks) { ocr.push({ op, payload, callbacks }); return ocr.length; } };
+  Object.assign(s, { active: true, mode: 'capture', phase: 'editing', session: 'a'.repeat(32) });
+  return Object.assign(fixture_, { s, ocr });
+}
+
+test('live text reads the area with word boxes and places them in the frame', () => {
+  const { s, requests, ocr } = liveTextFixture();
+  assert.equal(s.readText({ x: 10, y: 20, width: 100, height: 50 }), true);
+  assert.equal(s.liveText.state, 'reading');
+  assert.deepEqual(plain(requests.at(-1).payload), { operation: 'crop', session: 'a'.repeat(32),
+    rect: { x: 10, y: 20, width: 100, height: 50 }, scale: 2, serial: 1 });
+  requests.at(-1).complete({ ok: true, path: '/run/pentad-pick-x.png', x: 10, y: 20, scale: 2 });
+  assert.equal(ocr.length, 1);
+  assert.equal(ocr[0].payload.words, true);
+  assert.equal(ocr[0].payload.uri, 'file:///run/pentad-pick-x.png');
+  ocr[0].callbacks.onResult({ ok: true, value: { text: 'Hi', words: [{ text: 'Hi', x: 20, y: 10, width: 40, height: 20, line: '1' }] } });
+  assert.equal(s.liveText.state, 'ready');
+  assert.deepEqual(plain(s.liveText.words), [{ index: 0, row: 0, text: 'Hi', x: 20, y: 25, width: 20, height: 10 }]);
+  assert.ok(requests.some(request => request.payload.operation === 'discard' && request.payload.path === '/run/pentad-pick-x.png'),
+    'the crop is removed once read');
+});
+
+test('live text answers that arrive after close or a new reading are dropped', () => {
+  const { s, requests, ocr } = liveTextFixture();
+  s.readText({ x: 0, y: 0, width: 10, height: 10 });
+  const crop = requests.at(-1);
+  crop.complete({ ok: true, path: '/run/pentad-pick-a.png', x: 0, y: 0, scale: 2 });
+  s.clearLiveText();
+  ocr[0].callbacks.onResult({ ok: true, value: { words: [{ text: 'late', x: 0, y: 0, width: 1, height: 1 }] } });
+  assert.equal(s.liveText.state, 'idle');
+  assert.deepEqual(plain(s.liveText.words), []);
+  // A crop that finishes after its reading was replaced is only discarded.
+  s.readText({ x: 0, y: 0, width: 10, height: 10 });
+  const stale = requests.at(-1);
+  s.clearLiveText();
+  stale.complete({ ok: true, path: '/run/pentad-pick-b.png', x: 0, y: 0, scale: 2 });
+  assert.equal(ocr.length, 1);
+  assert.ok(requests.some(request => request.payload.operation === 'discard' && request.payload.path === '/run/pentad-pick-b.png'));
+});
+
+test('live text says why when it cannot read, and large areas are read at their own size', () => {
+  const { s, requests } = liveTextFixture();
+  s.readText({ x: 0, y: 0, width: 3000, height: 2000 });
+  assert.equal(requests.at(-1).payload.scale, 1);
+  requests.at(-1).complete({ ok: false, error: 'crop is outside screenshot' });
+  assert.equal(s.liveText.state, 'failed');
+  assert.equal(s.liveText.message, 'crop is outside screenshot');
+  s.services.worker = { accepts() { return false; } };
+  assert.equal(s.readText({ x: 0, y: 0, width: 10, height: 10 }), false);
+  assert.equal(s.liveText.state, 'failed');
+  assert.match(s.liveText.message, /tesseract/);
+  s.mode = 'edit';
+  assert.equal(s.readText({ x: 0, y: 0, width: 10, height: 10 }), false, 'only in capture mode');
 });

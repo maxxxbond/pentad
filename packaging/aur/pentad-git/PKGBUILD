@@ -82,4 +82,6 @@ build() {
 package() {
   cd "$srcdir/$pkgname"
   DESTDIR="$pkgdir" PREFIX=/usr packaging/install.sh --runtime build/runtime
+  install -Dm644 packaging/pacman/hook/pentad-quickshell.hook "$pkgdir/usr/share/libalpm/hooks/pentad-quickshell.hook"
+  install -Dm755 packaging/pacman/hook/quickshell-qt-check "$pkgdir/usr/lib/pentad/quickshell-qt-check"
 }

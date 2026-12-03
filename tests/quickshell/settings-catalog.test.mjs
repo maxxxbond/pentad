@@ -70,10 +70,12 @@ test('group captions exist for all four groups', () => {
 
 test('icons exist and the emoji languages key is listed once', () => {
   for (const page of pages) assert.ok(existsSync(new URL(page.icon, iconRoot)), page.icon);
-  // A row starts with its label on the leading line of the grid: only pages and the switches of a
-  // tile section carry an icon, and every icon exists.
+  // A row starts with its label on the leading line of the grid: only pages, the switches of a
+  // tile section and action rows (a button or link is its own row, led by its badge) carry an
+  // icon, and every icon exists. Every action row has one, so a bare button never comes back.
   for (const page of pages) for (const section of page.sections) for (const item of section.items) {
-    if (section.tiles === true && item.control === 'toggle') assert.ok(existsSync(new URL(item.icon, iconRoot)), item.key);
+    if ((section.tiles === true && item.control === 'toggle') || ['button', 'link'].includes(item.control))
+      assert.ok(item.icon && existsSync(new URL(item.icon, iconRoot)), item.key);
     else assert.equal(item.icon, undefined, item.key);
   }
   assert.equal(items.filter(([, item]) => item.document === 'spotlight' && item.path === 'emoji.languages').length, 1);

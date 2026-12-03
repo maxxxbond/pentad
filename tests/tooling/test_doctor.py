@@ -528,6 +528,20 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("missing  Quickshell 0.2.1: version 0.3.2 or newer is needed", output)
         self.assertIn("sudo pacman -S --needed quickshell", output)
 
+    def test_quickshell_built_for_another_qt_fails(self):
+        self.fake("qs", 'case "$1" in --private-check-compat) echo "COMPATIBILITY WARNING: Quickshell was built against '
+                        'Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package."; exit 1;; '
+                        '*) echo "quickshell 0.3.2";; esac')
+        output, status = self.run_doctor()
+        self.assertEqual(status, 1)
+        self.assertIn("missing  Quickshell for this Qt: built for Qt 6.12.0, but Qt 6.12.1 is installed", output)
+
+    def test_quickshell_without_the_compatibility_check_passes(self):
+        self.fake("qs", 'case "$1" in --private-check-compat) echo "unknown option" >&2; exit 109;; '
+                        '*) echo "quickshell 0.3.2";; esac')
+        output, _ = self.run_doctor()
+        self.assertNotIn("Quickshell for this Qt", output)
+
     def test_required_packages_lists_only_what_pentad_cannot_start_without(self):
         self.fake("qs", 'echo "quickshell 0.2.1"')
         (self.bin / "wf-recorder").unlink()

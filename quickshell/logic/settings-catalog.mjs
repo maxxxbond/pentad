@@ -27,8 +27,6 @@ export const groupCaptions = Object.freeze({
 const opt = (value, label) => ({ value, label });
 const toggle = (key, document, path, label, def, extra = {}) =>
   Object.assign({ key, kind: 'boolean', control: 'toggle', document, path, label, default: def }, extra);
-const shortcut = (key, label, keys) =>
-  ({ key, kind: 'text', control: 'value', label, default: keys });
 
 export const pages = [
   {
@@ -372,7 +370,8 @@ export const pages = [
     keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
     sections: [
       { id: 'arrange', label: 'Arrange', items: [
-        { key: 'editLayout', kind: 'text', control: 'button', action: 'layout.edit', label: 'Edit layout',
+        { key: 'editLayout', kind: 'text', control: 'link', action: 'layout.edit', label: 'Edit layout',
+          icon: 'material/controls/edit-symbolic.svg',
           help: 'Drag widgets between the bar and the menus, right on the desktop.',
           keywords: ['arrange', 'drag', 'move', 'sections', 'place', 'bar', 'menu'] },
       ] },
@@ -529,7 +528,8 @@ export const pages = [
     sections: [
       { id: 'capture', label: 'Capture', items: [
         { key: 'openScreenshotSettings', kind: 'text', control: 'link', action: 'screenshots.open',
-          label: 'Open screenshot settings' },
+          icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshot settings',
+          help: 'Folder, saving and the editor keys' },
       ] },
     ],
   },
@@ -641,16 +641,31 @@ export const pages = [
   },
   {
     id: 'shortcuts', group: 'system', icon: 'material/keyboard-symbolic.svg', label: 'Shortcuts',
-    summary: 'Keys for the actions of the shell itself',
-    keywords: ['shortcuts', 'keys', 'hotkeys'],
+    summary: 'A key for any feature, tool or text action',
+    keywords: ['shortcuts', 'keys', 'hotkeys', 'keyboard', 'bind', 'binding', 'global', 'capture', 'screenshot',
+      'record', 'translate', 'selected text', 'tools', 'conflict', 'hyprland'],
     sections: [
-      { id: 'navigation', label: 'Navigation',
-        help: 'Read only. These are the bindings in defaults/hyprland-quickshell.lua.', items: [
-        shortcut('shortcutSpotlight', 'Spotlight', 'Super, Super + Space'),
-        shortcut('shortcutOverview', 'Overview', 'Super + Tab'),
-        shortcut('shortcutSwitcher', 'Window switcher', 'Alt + Tab'),
-        shortcut('shortcutAppSwitcher', 'Windows of this app', 'Alt + `'),
-        shortcut('shortcutCheatsheet', 'Shortcut cheatsheet', 'Super + /'),
+      { id: 'hotkeys-shell', label: 'Shell',
+        help: 'Pentad sets these keys in Hyprland while it runs; your Hyprland config is not changed. '
+          + 'A default only takes a key nothing else uses. A key you choose takes it over.', items: [
+        { key: 'hotkeysShell', kind: 'text', control: 'panel', panel: 'hotkeys-shell', label: 'Shell' },
+      ] },
+      { id: 'hotkeys-capture', label: 'Capture', items: [
+        { key: 'hotkeysCapture', kind: 'text', control: 'panel', panel: 'hotkeys-capture', label: 'Capture' },
+      ] },
+      { id: 'hotkeys-text', label: 'Selected text',
+        help: 'Works on the text you selected, or on the clipboard when nothing is selected. The result is copied.', items: [
+        { key: 'hotkeysText', kind: 'text', control: 'panel', panel: 'hotkeys-text', label: 'Selected text' },
+      ] },
+      { id: 'hotkeys-system', half: true, label: 'System', items: [
+        { key: 'hotkeysSystem', kind: 'text', control: 'panel', panel: 'hotkeys-system', label: 'System' },
+      ] },
+      { id: 'hotkeys-tools', label: 'Tools', help: 'Opens the tool in the Tools panel.', items: [
+        { key: 'hotkeysTools', kind: 'text', control: 'panel', panel: 'hotkeys-tools', label: 'Tools' },
+      ] },
+      { id: 'hotkeys-reset', half: true, label: 'Defaults', items: [
+        { key: 'hotkeysReset', kind: 'text', control: 'button', action: 'hotkeys.reset', label: 'Restore default keys',
+          icon: 'material/controls/restart-alt-symbolic.svg', tone: 'danger', help: 'Every shortcut goes back to the one Pentad ships' },
       ] },
       { id: 'keycaps', label: 'Key appearance', items: [
         { key: 'superKeyLogo', kind: 'select', control: 'dropdown', document: 'interface', path: 'superKeyLogo', default: 'pentad',
@@ -677,9 +692,10 @@ export const pages = [
       { id: 'backup', half: true, label: 'Backups',
         help: 'A checkpoint saves the current theme and layout.', items: [
         { key: 'checkpoint', kind: 'text', control: 'button', action: 'config.checkpoint',
-          label: 'Create checkpoint' },
+          icon: 'material/screenshot/save-symbolic.svg', label: 'Create checkpoint', help: 'Saves the theme and layout as they are now' },
         { key: 'restore', kind: 'text', control: 'button', action: 'config.restore',
-          label: 'Restore checkpoint' },
+          icon: 'material/screenshot/history-symbolic.svg', tone: 'danger', label: 'Restore checkpoint',
+          help: 'Puts back the theme and layout of the last checkpoint' },
       ] },
       { id: 'experimental', label: 'Experimental',
         help: 'Unfinished features that reach outside Pentad. Turn one off if something misbehaves.', items: [
@@ -701,7 +717,8 @@ export const pages = [
         { key: 'aboutPanel', kind: 'text', control: 'panel', panel: 'about', label: 'Details' },
       ] },
       { id: 'tour', label: 'Welcome tour', items: [
-        { key: 'welcomeTour', kind: 'text', control: 'button', action: 'welcome.open', label: 'Show the welcome tour',
+        { key: 'welcomeTour', kind: 'text', control: 'link', action: 'welcome.open', label: 'Show the welcome tour',
+          icon: 'material/screenshot/near-me-symbolic.svg',
           help: 'The cards from the first start: language, look, keyboard and the keys to know.' },
       ] },
     ],

@@ -16,13 +16,13 @@ test('copy leads the bar and every command is an area tool', () => {
   assert.equal(captureActions[0].id, 'copy');
   for (const action of captureActions)
     if (action.command) assert.ok(regionActions.includes(action.command), action.command);
-  for (const id of ['copy', 'save', 'stash', 'edit']) assert.equal(captureAction(id).command, undefined);
+  for (const id of ['copy', 'save', 'stash', 'edit', 'pin']) assert.equal(captureAction(id).command, undefined);
   assert.equal(captureAction('missing'), null);
 });
 
 test('the bar divides groups', () => {
   const bar = captureBar();
-  assert.deepEqual(bar.filter(action => action.divided).map(action => action.id), ['ocr', 'record']);
+  assert.deepEqual(bar.filter(action => action.divided).map(action => action.id), ['ocr', 'pin']);
   assert.equal(bar.length, captureActions.length);
 });
 
@@ -61,4 +61,21 @@ test('full-screen recording uses the focused output and falls back to an availab
   assert.equal(recordingOutput(['DP-1', 'HDMI-A-1'], 'HDMI-A-1'), 'HDMI-A-1');
   assert.equal(recordingOutput(['DP-1', 'HDMI-A-1'], 'missing'), 'DP-1');
   assert.equal(recordingOutput([], ''), '');
+});
+
+test('the recording frame sits outside the area on every screen it touches', async () => {
+  const { recordingPlacement, RECORD_COUNTDOWN } = await import('../../quickshell/logic/capture.mjs');
+  assert.equal(RECORD_COUNTDOWN, 3);
+  const left = { name: 'DP-1', x: 0, y: 0, width: 1920, height: 1080 };
+  const right = { name: 'DP-2', x: 1920, y: 0, width: 2560, height: 1440 };
+  const target = { area: { x: 100, y: 200, width: 400, height: 300 } };
+  assert.deepEqual(recordingPlacement(target, left, 4), { frame: { x: 96, y: 196, width: 408, height: 308 }, center: { x: 300, y: 350 } });
+  assert.equal(recordingPlacement(target, right, 4), null);
+  const across = { area: { x: 1800, y: 100, width: 400, height: 200 } };
+  assert.deepEqual(recordingPlacement(across, left, 4).center, null, 'the middle is on the right screen');
+  assert.deepEqual(recordingPlacement(across, right, 4), { frame: { x: -124, y: 96, width: 408, height: 208 }, center: { x: 80, y: 200 } });
+  assert.deepEqual(recordingPlacement({ output: 'DP-2' }, right, 4), { frame: null, center: { x: 1280, y: 720 } });
+  assert.equal(recordingPlacement({ output: 'DP-2' }, left, 4), null);
+  assert.equal(recordingPlacement(null, left, 4), null);
+  assert.equal(recordingPlacement({ area: { x: 0, y: 0, width: 0, height: 10 } }, left, 4), null);
 });

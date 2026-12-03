@@ -13,13 +13,21 @@
 </head>
 <body>
 <h1>Pentad pacman repository</h1>
-<p>Signed Arch Linux packages of <a href="https://github.com/maxxxbond/pentad">Pentad</a>. Latest: @VERSION@.</p>
+<p>Signed Arch Linux packages of <a href="https://github.com/maxxxbond/pentad">Pentad</a>. Latest: @VERSION@,
+with <code>pentad-quickshell</code> built for Qt @QT@.</p>
+<p>Install with one command. It shows what it is about to do and asks first:</p>
+<pre><code>curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh</code></pre>
+<h2>By hand</h2>
 <p>Trust the signing key once (fingerprint <code>@FINGERPRINT@</code>):</p>
 <pre><code>curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key @FINGERPRINT@</code></pre>
 <p>Add the repository at the end of <code>/etc/pacman.conf</code>:</p>
 <pre><code>[pentad]
 Server = https://maxxxbond.github.io/pentad/$arch</code></pre>
-<p>Then install with <code>sudo pacman -Syu pentad</code>. Updates arrive with every <code>pacman -Syu</code>.</p>
+<p>Then install with <code>sudo pacman -Syu pentad pentad-quickshell</code>. Updates arrive with every
+<code>pacman -Syu</code>.</p>
+<p><code>pentad-quickshell</code> is Quickshell rebuilt for every Qt release in Arch, usually within an hour or two.
+Quickshell uses private Qt APIs, so a build for an older Qt can crash the shell after a Qt update. It replaces
+Arch's <code>quickshell</code> package.</p>
 </body>
 </html>

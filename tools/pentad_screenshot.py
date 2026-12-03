@@ -558,10 +558,30 @@ def _remove_session(directory: Path) -> None:
     except FileNotFoundError:
         pass
 
+def _write_pin(png: bytes) -> str:
+    """Keep a rendered capture as a private file for a pin on the desktop; the shell removes it."""
+    directory = _session_root() / "pentad-pins"
+    try:
+        directory.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+        raise RequestError("invalid pin directory")
+    target = directory / f"pin-{secrets.token_hex(16)}.png"
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(png)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return str(target)
+
 def export(session: object, document: object, action: object, directory: object, auto_save: object,
            font_family: object = "Sans") -> dict:
     work = _session_dir(session)
-    if action not in ("copy", "save") or not isinstance(auto_save, bool):
+    if action not in ("copy", "save", "pin") or not isinstance(auto_save, bool):
         raise RequestError("invalid export request")
     if not isinstance(font_family, str) or not font_family or len(font_family) > 80 or not all(
             c.isalnum() or c in " -_" for c in font_family):
@@ -573,6 +593,11 @@ def export(session: object, document: object, action: object, directory: object,
     finally:
         source.finish()
     result: dict = {"ok": False, "copied": False, "saved": False}
+    if action == "pin":
+        result["pin"] = _write_pin(png)
+        result["width"], result["height"] = crop[2], crop[3]
+        result["ok"] = True
+        return result
     save_requested = action == "save" or (action == "copy" and auto_save)
     if action == "copy":
         try:

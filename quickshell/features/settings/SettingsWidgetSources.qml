@@ -123,8 +123,7 @@ Item {
                         objectName: "settings-widget-source-remove-" + sourceRow.modelData.id
                         anchors.verticalCenter: parent.verticalCenter
                         controlHeight: Metrics.controlSmall
-                        restFill: "transparent"
-                        ink: Theme.tokens.textMuted
+                        variant: "quiet"
                         text: root.t("Remove")
                         requestedEnabled: !root.locked && sourceRow.updateState !== "updating"
                         onClicked: root.plugins.removeSource(sourceRow.modelData.id)
@@ -174,7 +173,7 @@ Item {
                     id: lookButton
                     objectName: "settings-widget-source-look-up"
                     controlHeight: Metrics.controlSmall
-                    restFill: Theme.tokens.surfaceOverlay
+                    variant: "primary"
                     pending: root.busy && root.candidates.length === 0
                     text: root.t("Look up")
                     requestedEnabled: !root.locked && !root.busy && linkField.text.trim() !== ""
@@ -197,7 +196,7 @@ Item {
                 PentadButton {
                     objectName: "settings-widget-source-install-" + candidateRow.modelData.id
                     controlHeight: Metrics.controlSmall
-                    restFill: Theme.tokens.surfaceOverlay
+                    variant: "primary"
                     pending: root.busy
                     text: candidateRow.modelData.installed ? root.t("Replace") : root.t("Install")
                     requestedEnabled: !root.locked && !root.busy && candidateRow.modelData.problem === ""

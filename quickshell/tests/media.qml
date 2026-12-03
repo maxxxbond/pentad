@@ -548,7 +548,7 @@ ShellRoot {
             } else if (step === 10) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
                 root.checks.push({ name: 'removed-artwork-restores-neutral-colors', passed:
-                    String(menu.musicCard.artAccent) === '#adad9e' && String(focus.accent) === '#adad9e' });
+                    Qt.colorEqual(menu.musicCard.artAccent, Theme.readable('#adad9e')) && String(focus.accent) === '#adad9e' });
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

@@ -66,15 +66,12 @@ key disables its action. Duplicate normalized keys within the same group are
 rejected. Empty save directory uses the XDG Pictures directory plus `Pentad`,
 falling back to `~/Pictures/Pentad` when xdg-user-dir is unavailable.
 
-Global keys are proposed as Super+Shift+S (edit), Super+Ctrl+S (quick copy),
-Alt+Print (window), Print (monitor). Settings export the desired bindings into
-`$XDG_CONFIG_HOME/pentad/hyprland-screenshots.lua` (or
-`~/.config/pentad/hyprland-screenshots.lua`). Source that fragment from your
-Hyprland Lua configuration after the other keybinding imports. Each configured
-combination is unbound before registering its Pentad action, so old or
-custom screenshot handlers cannot fire alongside the new action. Unconfigured
-combinations remain untouched.
-Export never activates bindings or reloads the compositor automatically.
+Global keys (Super+Shift+S edit, Super+Ctrl+S quick copy, Alt+Print window,
+Print monitor by default) are set in Settings > Shortcuts with every other
+hotkey; see [shortcuts](shortcuts.md). The `globalKeys` saved in
+`screenshots.json` stand in for those defaults until a key is chosen there.
+The old "Export shortcuts" fragment is gone: Pentad applies the keys to
+Hyprland itself while it runs.
 
 Runtime requirements: Python 3 with Pycairo, grim, and wl-copy. No Satty,
 Swappy or ImageMagick is required by this editor. Capture/export helpers are
@@ -106,22 +103,9 @@ development packages the test reports an explicit skip.
 **Look.** The editor uses bundled Material SVGs, borderless continuous surfaces,
 a wrapping toolbar and a properties card beside it that holds only what the
 current tool or the selected annotation has. Copy success shows a temporary check icon; saved paths and recoverable
-errors stay visible. Settings keep Hyprland setup help behind an information
-button and show the binding-replacement consequence before export.
+errors stay visible.
 
-**Key export and conflicts.** Hyprland's Lua `unbind` matches its argument as a
-literal string, so a binding registered as `CTRL + SUPER + S` is not removed by
-`SUPER + CTRL + S` (upstream discussion:
-https://github.com/hyprwm/Hyprland/discussions/16095). A leftover handler for a
-combination, such as a scratchpad toggle, then fires alongside the screenshot
-action. The exporter therefore unbinds every modifier permutation, in spaced and
-compact forms, before installing one canonical action, and only for the
-configured screenshot combinations. A regression test models the literal-string
-API and checks that unrelated bindings survive. The fragment maps Print to
-monitor editing, Super+Shift+S to region editing, Super+Ctrl+S to immediate
-region copying and Alt+Print to active-window editing. If the compositor does
-not reread its files on its own, reload its configuration after exporting;
-restarting Pentad alone does not load Hyprland keys.
+**Keys and conflicts.** See [shortcuts](shortcuts.md#conflicts).
 
 **Capture ordering.** A screenshot first cancels navigation and asks
 PopupManager to hide menus and overlays (`prepareCapture`). The capture starts
@@ -199,7 +183,7 @@ clipboard need a manual check.
 shortcut and the IPC mode `capture`) shows the usual selection and then an action bar beside the
 chosen area instead of the editor toolbar. `quickshell/logic/capture.mjs` lists the actions: copy,
 save, add to Stash and annotate keep the picture; recognize text, translate, search by image and scan QR code
-read it; record area records it. Copy and save export the area as it is and close. Add to Stash
+read it; pin to screen keeps it above windows; record area records it. Copy and save export the area as it is and close. Add to Stash
 saves it the same way and hands the saved file to Stash (`Shelf.addUris`). Annotate turns
 the overlay into the editor on the same frame. The other actions belong to the area tools:
 `Screenshot.runAction(id, rect)` emits `actionRequested(command)`, `Desktop.command` runs that tool,
@@ -235,6 +219,33 @@ crosses at least once even when the tool answers at once (`SCAN_MIN_MS`); then t
 for a result or red with one shake for a failure, holds `SCAN_FINISH_MS` and fades. A cancel or an
 engine list just fades. The tool works on its own crop of the frozen screen, so the scanner never shows
 in what it reads. With reduced motion the beam stands still and the wash breathes.
+
+### Recording countdown and frame
+
+A recording starts after a 3-2-1 (`RECORD_COUNTDOWN` in `logic/capture.mjs`). `Desktop.beginRecording`
+holds the request and counts down in `recordCountdown`, with the area or output in `recordTarget`;
+pressing record again during the count cancels it. `features/system/RecordOverlay.qml` (one
+input-transparent overlay per output) shows the number in a disc over the area's middle and, for an
+area recording, a frame just outside the area: accent while counting, red and breathing while it
+records (static with reduced motion). `recordingPlacement` puts the frame a few pixels outside the
+area, so the video never shows it, and the countdown is gone before the recorder starts.
+
+### Live text
+
+The Text action in the action bar reads the area once (`Screenshot.readText`: a crop of the frozen
+frame, enlarged when small, sent to the worker's `image.ocr` with `words: true`) and lights every
+recognised line (`features/screenshot/ScreenshotLiveText.qml`, model in `logic/live-text.mjs`). A drag
+selects words in reading order, a double click takes a line and Ctrl+A everything. A small bar right of
+the text copies the selection or covers it with redaction annotations. Escape or a new area clears it.
+
+### Pin to screen
+
+Pin exports the area through the helper's `pin` action into a private file
+(`$XDG_RUNTIME_DIR/pentad-pins/pin-<id>.png`, mode 0600) and `services/CapturePins.qml` keeps it as a
+small window above application windows (`shell/PinHost.qml`, `features/screenshot/CapturePinView.qml`)
+where the area was. Drag moves it, the wheel zooms, a double click resets the zoom, a middle click
+closes it; on hover a capsule offers zoom, copy and close. At most 12 pins are kept; pins follow
+their output and are removed when the shell starts.
 
 ## Capture history
 

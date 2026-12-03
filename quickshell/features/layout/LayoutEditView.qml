@@ -485,39 +485,6 @@ FocusScope {
         font.letterSpacing: 0.6
         wrapMode: Text.NoWrap
     }
-    // A third-rank action: accent text, no shape.
-    component QuietAction: Item {
-        id: quiet
-        property alias text: quietText.text
-        signal triggered
-        implicitWidth: quietText.implicitWidth
-        implicitHeight: quietText.implicitHeight
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: text
-        Accessible.onPressAction: quiet.triggered()
-        Keys.onPressed: function (event) {
-            if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
-                return;
-            quiet.triggered();
-            event.accepted = true;
-        }
-        PentadText {
-            id: quietText
-            role: "caption"
-            color: Theme.tokens.accent
-            font.weight: Font.Medium
-            font.underline: quietHover.hovered || quiet.activeFocus
-            wrapMode: Text.NoWrap
-        }
-        HoverHandler {
-            id: quietHover
-            cursorShape: Qt.PointingHandCursor
-        }
-        TapHandler {
-            onTapped: quiet.triggered()
-        }
-    }
     // A preset: a small picture of the bar and the two menus with as many marks as the preset
     // puts there, and its name. Without a shape it is the card that saves the current layout.
     component PresetCard: Item {
@@ -1209,8 +1176,7 @@ FocusScope {
                     PentadButton {
                         objectName: "layout-edit-done"
                         text: root.tr("Done")
-                        restFill: Theme.tokens.accent
-                        ink: Theme.tokens.onAccent
+                        variant: "primary"
                         onClicked: root.done()
                     }
                 }
@@ -1238,13 +1204,15 @@ FocusScope {
                     id: presetLabel
                     text: root.tr("Presets")
                 }
-                QuietAction {
+                PentadButton {
                     objectName: "layout-edit-preset-delete"
                     visible: !root.naming && !root.readOnly && presetRow.current.indexOf("saved-") === 0
                     anchors.right: parent.right
                     anchors.verticalCenter: presetLabel.verticalCenter
+                    variant: "quiet"
+                    controlHeight: Metrics.controlSmall
                     text: root.tr("Delete preset")
-                    onTriggered: root.store(Presets.removePreset(root.layout, presetRow.current))
+                    onClicked: root.store(Presets.removePreset(root.layout, presetRow.current))
                 }
                 Row {
                     id: cardRow
