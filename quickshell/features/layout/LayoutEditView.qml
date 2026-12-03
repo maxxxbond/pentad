@@ -530,8 +530,8 @@ FocusScope {
         }
     }
 
-    // A bar section, drawn over the live bar: the free places while a widget is carried, a shade
-    // while it will not take that widget, and a pressable cover on each of its own widgets. It reaches a
+    // A bar section, drawn over the live bar: the free places while a widget is carried and a
+    // pressable cover on each of its own widgets. It reaches a
     // little below the bar, so the thin strip is an easy target.
     component LiveZone: Item {
         id: live
@@ -597,19 +597,6 @@ FocusScope {
             }
             return best;
         }
-        // A section that will not take the carried widget goes dark.
-        Rectangle {
-            width: parent.width
-            height: root.barHeight
-            color: Theme.tokens.scrim
-            opacity: live.refuses ? 1 : 0
-            Behavior on opacity {
-                enabled: !Theme.tokens.reducedMotion
-                NumberAnimation {
-                    duration: Motion.short
-                }
-            }
-        }
         Repeater {
             model: live.entries
             delegate: Item {
@@ -643,8 +630,9 @@ FocusScope {
                     width: parent.width
                     height: Metrics.controlMedium
                     radius: height / 2
-                    // A carried widget fades where it stood.
-                    color: cover.lifted ? Qt.alpha(Theme.tokens.surface, 1 - Metrics.stateDisabled) : coverPress.pressed ? Theme.tokens.layerPressed : coverHover.hovered ? Theme.tokens.layerHover : "transparent"
+                    // A carried widget fades where it stood, and so do the widgets of a section
+                    // that will not take it: only the widgets, the bar itself stays as it is.
+                    color: cover.lifted || live.refuses ? Qt.alpha(Theme.tokens.surface, 1 - Metrics.stateDisabled) : coverPress.pressed ? Theme.tokens.layerPressed : coverHover.hovered ? Theme.tokens.layerHover : "transparent"
                 }
                 Rectangle {
                     anchors.fill: plate
