@@ -40,7 +40,7 @@ const englishPlural = (count, one, other, args) => english(count === 1 ? one : o
 export function workingTitle(kind, text = english) {
   switch (kind) {
     case 'ocr': return text('Reading text…');
-    case 'translate': return text('Translating…');
+    case 'translate': case 'text-translate': return text('Translating…');
     case 'image-search': return text('Preparing the search…');
     case 'qr-scan': return text('Reading the code…');
     case 'ruler': return text('Measuring…');
@@ -69,6 +69,9 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
       case 'qr-scan': return { tone: 'success', title: text('Code copied'), detail: '' };
       case 'image-search': return { tone: 'success', title: text('Opened in the browser'), detail: '' };
       case 'ruler': return { tone: 'success', title: text('Size copied'), detail: '' };
+      // A text tool on the selection (logic/instant-text.mjs): its own line, and a look at the result.
+      case 'instant-text': return { tone: 'success', title: text(result.title || 'Copied'),
+        detail: typeof result.detail === 'string' ? result.detail : '' };
       case 'record':
         return result.message === 'Recording stopped'
           ? { tone: 'success', title: text('Recording saved'), detail: basename(result.path) } : null;
@@ -77,6 +80,7 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
   }
   switch (result.reason) {
     case 'cancelled': case 'denied': return null;
+    case 'instant': return { tone: 'error', title: text(result.message || 'The tool failed'), detail: '' };
     case 'no-text': return { tone: 'error', title: kind === 'qr-scan' ? text('No code found') : text('No text found'),
       detail: text('Try a larger area') };
     case 'missing-tool': return { tone: 'error', title: text('A program is missing'), detail: text('See the notification') };

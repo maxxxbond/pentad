@@ -52,6 +52,6 @@ ShellRoot {
     }
     Loader {
         active: !root.services.preview && !root.services.safeMode
-        sourceComponent: Component { ScreenshotShortcuts { services: root.services } }
+        sourceComponent: Component { FeatureShortcuts { services: root.services } }
     }
 }

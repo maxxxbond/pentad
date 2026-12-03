@@ -180,6 +180,20 @@ export function islandJobs(jobs, progress = {}, text = english, plural = english
     detail: parts.filter(Boolean).join(' · '), progress: fraction };
 }
 
+// Results nobody has looked at yet: jobs that ended after `seenAt` (the last time the Activity list
+// was open). The island marks them on its logo, with "!" while one of them failed.
+export function unseenResults(jobs, seenAt) {
+  const since = Number.isFinite(seenAt) ? seenAt : 0;
+  let count = 0;
+  let failed = 0;
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    if ((job.state !== 'done' && job.state !== 'failed') || !(job.finishedAt > since)) continue;
+    count++;
+    if (job.state === 'failed') failed++;
+  }
+  return { count, failed };
+}
+
 // What to say when a job ends, as { tone, title, detail, body }, or null when there is nothing to
 // say: people cancel their own jobs, and an interrupted job is found in the Activity list. `detail`
 // is short enough for the island; `body` is the notification's text, with the whole reason.

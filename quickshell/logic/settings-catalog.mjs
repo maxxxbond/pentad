@@ -27,8 +27,6 @@ export const groupCaptions = Object.freeze({
 const opt = (value, label) => ({ value, label });
 const toggle = (key, document, path, label, def, extra = {}) =>
   Object.assign({ key, kind: 'boolean', control: 'toggle', document, path, label, default: def }, extra);
-const shortcut = (key, label, keys) =>
-  ({ key, kind: 'text', control: 'value', label, default: keys });
 
 export const pages = [
   {
@@ -636,16 +634,30 @@ export const pages = [
   },
   {
     id: 'shortcuts', group: 'system', icon: 'material/keyboard-symbolic.svg', label: 'Shortcuts',
-    summary: 'Keys for the actions of the shell itself',
-    keywords: ['shortcuts', 'keys', 'hotkeys'],
+    summary: 'A key for any feature, tool or text action',
+    keywords: ['shortcuts', 'keys', 'hotkeys', 'keyboard', 'bind', 'binding', 'global', 'capture', 'screenshot',
+      'record', 'translate', 'selected text', 'tools', 'conflict', 'hyprland'],
     sections: [
-      { id: 'navigation', label: 'Navigation',
-        help: 'Read only. These are the bindings in defaults/hyprland-quickshell.lua.', items: [
-        shortcut('shortcutSpotlight', 'Spotlight', 'Super, Super + Space'),
-        shortcut('shortcutOverview', 'Overview', 'Super + Tab'),
-        shortcut('shortcutSwitcher', 'Window switcher', 'Alt + Tab'),
-        shortcut('shortcutAppSwitcher', 'Windows of this app', 'Alt + `'),
-        shortcut('shortcutCheatsheet', 'Shortcut cheatsheet', 'Super + /'),
+      { id: 'hotkeys-shell', label: 'Shell',
+        help: 'Pentad sets these keys in Hyprland while it runs; your Hyprland config is not changed. '
+          + 'A default only takes a key nothing else uses. A key you choose takes it over.', items: [
+        { key: 'hotkeysShell', kind: 'text', control: 'panel', panel: 'hotkeys-shell', label: 'Shell' },
+      ] },
+      { id: 'hotkeys-capture', label: 'Capture', items: [
+        { key: 'hotkeysCapture', kind: 'text', control: 'panel', panel: 'hotkeys-capture', label: 'Capture' },
+      ] },
+      { id: 'hotkeys-text', label: 'Selected text',
+        help: 'Works on the text you selected, or on the clipboard when nothing is selected. The result is copied.', items: [
+        { key: 'hotkeysText', kind: 'text', control: 'panel', panel: 'hotkeys-text', label: 'Selected text' },
+      ] },
+      { id: 'hotkeys-system', half: true, label: 'System', items: [
+        { key: 'hotkeysSystem', kind: 'text', control: 'panel', panel: 'hotkeys-system', label: 'System' },
+      ] },
+      { id: 'hotkeys-tools', label: 'Tools', help: 'Opens the tool in the Tools panel.', items: [
+        { key: 'hotkeysTools', kind: 'text', control: 'panel', panel: 'hotkeys-tools', label: 'Tools' },
+      ] },
+      { id: 'hotkeys-reset', half: true, label: 'Defaults', items: [
+        { key: 'hotkeysReset', kind: 'text', control: 'button', action: 'hotkeys.reset', label: 'Restore default keys' },
       ] },
       { id: 'keycaps', label: 'Key appearance', items: [
         { key: 'superKeyLogo', kind: 'select', control: 'dropdown', document: 'interface', path: 'superKeyLogo', default: 'pentad',

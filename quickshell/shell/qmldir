@@ -8,7 +8,7 @@ SpotlightHost 1.0 SpotlightHost.qml
 SpotlightEmojiGrid 1.0 SpotlightEmojiGrid.qml
 NavigationShortcuts 1.0 NavigationShortcuts.qml
 ScreenshotHost 1.0 ScreenshotHost.qml
-ScreenshotShortcuts 1.0 ScreenshotShortcuts.qml
+FeatureShortcuts 1.0 FeatureShortcuts.qml
 ScreenshotSettingsWindow 1.0 ScreenshotSettingsWindow.qml
 DragIngress 1.0 DragIngress.qml
 SettingsWindow 1.0 SettingsWindow.qml

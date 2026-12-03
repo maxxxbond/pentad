@@ -1015,13 +1015,8 @@ ShellRoot {
                 wait(0);
                 root.pointer.keyClick(Qt.Key_G, Qt.NoModifier, 0);
                 root.check("editor-key-accepts-single-letter", shots.draft.localKeys.brush === "G" && brush.recording === false, shots.draft.localKeys.brush);
-                const monitor = root.findNamed(shots, "screenshot-global-monitor");
-                if (monitor) monitor.start();
-                wait(0);
-                root.pointer.keyClick(Qt.Key_P, Qt.NoModifier, 0);
-                root.check("global-key-requires-modifier", monitor !== null && monitor.recording === true && monitor.errorText !== "" && shots.draft.globalKeys.monitor === "Print");
-                root.pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
-                root.check("escape-cancels-recording", monitor.recording === false);
+                const openShortcuts = root.findNamed(shots, "screenshot-open-shortcuts");
+                root.check("global-keys-point-to-the-shortcuts-page", openShortcuts !== null && root.findNamed(shots, "screenshot-global-monitor") === null);
                 const directory = root.findNamed(shots, "screenshot-directory");
                 directory.text = "/tmp/shots";
                 directory.textEdited();
