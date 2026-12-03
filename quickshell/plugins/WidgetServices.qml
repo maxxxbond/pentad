@@ -62,6 +62,8 @@ QtObject {
     property var cheatsheet
     property var submap
     property var keybinds
+    property var hotkeys
+    property var instantText
     property var toolWorkspace
     property var fileInput
     property var fileTools

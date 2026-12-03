@@ -219,3 +219,14 @@ test('an action comes back with the choices it ran with last time', () => {
   assert.deepEqual(rememberedOptions([run('d', { format: 'bmp' }, ok)], action), {});
   assert.deepEqual(rememberedOptions(jobs, null), {});
 });
+
+test('unseen results count jobs that ended after the Activity list was last open', async () => {
+  const { unseenResults } = await import('../../quickshell/logic/jobs.mjs');
+  const jobs = [
+    { id: 'a', state: 'done', finishedAt: 100 }, { id: 'b', state: 'failed', finishedAt: 300 },
+    { id: 'c', state: 'done', finishedAt: 400 }, { id: 'd', state: 'running', finishedAt: 0 },
+  ];
+  assert.deepEqual(unseenResults(jobs, 200), { count: 2, failed: 1 });
+  assert.deepEqual(unseenResults(jobs, 500), { count: 0, failed: 0 });
+  assert.deepEqual(unseenResults(null, 0), { count: 0, failed: 0 });
+});

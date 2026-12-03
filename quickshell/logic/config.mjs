@@ -21,6 +21,7 @@ import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mj
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
+import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -64,6 +65,7 @@ export const defaults = {
   displays: { schemaVersion: 1, restore: true, profiles: {} },
   input: { schemaVersion: 1, overrides: {} },
   calendars: calendarDefaults,
+  hotkeys: hotkeyDefaults,
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -72,6 +74,7 @@ export function parseDocument(name, text) {
     if (!object(input)) throw new Error('Document must be an object');
     const value = Object.assign({}, defaults[name] || {}, input);
     if (name === 'screenshots') return { ok: true, value: parseScreenshotSettings(input) };
+    if (name === 'hotkeys') return { ok: true, value: parseHotkeys(input) };
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };

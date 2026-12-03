@@ -28,6 +28,15 @@ Item {
         root.message = '';
         return true;
     }
+    // Formatted and checked as it is typed; there is no run button.
+    function format() {
+        if (!source.text.trim()) { root.result = ''; root.message = ''; return; }
+        if (Tools.utf8Length(source.text) > 262144) { root.result = ''; root.message = 'Input is limited to 256 KiB.'; return; }
+        var r = Tools.formatJson(source.text);
+        root.result = r.ok ? r.value : '';
+        root.message = r.ok ? '' : r.reason;
+    }
+    Component.onCompleted: format()
     Column {
         id: content
         width: root.width; spacing: Metrics.space2
@@ -36,12 +45,11 @@ Item {
             placeholderText: 'Paste or drop JSON'; text: root.services.toolWorkspace.draftFor('pentad.json')
             color: Theme.tokens.text; placeholderTextColor: Theme.tokens.textMuted
             font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            onTextChanged: root.services.toolWorkspace.setDraft('pentad.json', text)
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.json', text); root.format(); }
             background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
         }
         Row {
             spacing: Metrics.space2
-            PentadButton { text: 'Format and validate'; onPressed: { if (Tools.utf8Length(source.text) > 262144) { root.message = 'Input is limited to 256 KiB.'; return; } var r = Tools.formatJson(source.text); root.result = r.ok ? r.value : ''; root.message = r.ok ? '' : r.reason; } }
             PentadButton { text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
             PentadButton { text: 'Use in another tool'; requestedEnabled: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }
         }

@@ -224,6 +224,7 @@ SettingsRow {
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
+                : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
                 : String(field.item.panel).indexOf("network-") === 0 ? networkPanelComponent
                 : systemPanel ? systemPanelComponent : devicePanelComponent
@@ -266,6 +267,13 @@ SettingsRow {
     Component {
         id: gameAppsComponent
         SettingsGameApps { services: field.services }
+    }
+    Component {
+        id: hotkeysComponent
+        SettingsHotkeys {
+            services: field.services
+            group: String(field.item.panel).slice(8)
+        }
     }
     Component {
         id: dragMotionComponent

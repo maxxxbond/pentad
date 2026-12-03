@@ -29,6 +29,11 @@ QtObject {
     readonly property string stateRoot: (Quickshell.env('XDG_STATE_HOME') || Quickshell.env('HOME') + '/.local/state') + '/pentad'
     readonly property var groups: Model.activityGroups(jobs)
     readonly property int activeCount: groups.working.length + groups.waiting.length
+    // When the Activity list was last in view; jobs that ended later are unseen (Model.unseenResults).
+    // Starts at load time, so history from an earlier session is not news.
+    property double seenAt: Date.now()
+    readonly property var unseen: Model.unseenResults(root.jobs, root.seenAt)
+    function markSeen() { root.seenAt = Date.now(); }
     // A job ended: `result` has the file helper's shape (see FileTools.jobFinished).
     signal jobFinished(string jobId, var result)
 
