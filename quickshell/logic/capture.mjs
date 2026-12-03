@@ -1,7 +1,8 @@
 // What the capture overlay offers beside a chosen area. The first group keeps the picture, the
-// second reads it, the third records the area. `icon` is relative to assets/icons/material/.
+// second reads it, the third keeps the area on screen: pinned over the desktop, or recorded. `icon` is relative to assets/icons/material/.
 // `command` names the desktop action that continues with the area; actions without one are
-// handled by the overlay itself. `stash` saves the picture and puts the saved file into Stash.
+// handled by the overlay itself. `stash` saves the picture and puts the saved file into Stash;
+// `pin` keeps it in a small window above the other windows, where it was taken.
 export const captureActions = Object.freeze([
   Object.freeze({ id: 'copy', group: 'keep', icon: 'screenshot/content-copy-symbolic.svg', label: 'Copy' }),
   Object.freeze({ id: 'save', group: 'keep', icon: 'screenshot/save-symbolic.svg', label: 'Save' }),
@@ -11,7 +12,8 @@ export const captureActions = Object.freeze([
   Object.freeze({ id: 'translate', group: 'read', command: 'translate', icon: 'translate-symbolic.svg', label: 'Translate text' }),
   Object.freeze({ id: 'image-search', group: 'read', command: 'image-search', icon: 'image-search-symbolic.svg', label: 'Search by image' }),
   Object.freeze({ id: 'qr-scan', group: 'read', command: 'qr-scan', icon: 'tools/qr-code-2-symbolic.svg', label: 'Scan QR code' }),
-  Object.freeze({ id: 'record', group: 'record', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
+  Object.freeze({ id: 'pin', group: 'screen', icon: 'screenshot/keep-symbolic.svg', label: 'Pin to screen' }),
+  Object.freeze({ id: 'record', group: 'screen', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
 ]);
 
 export function captureAction(id) {

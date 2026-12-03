@@ -143,6 +143,17 @@ QtObject {
             width: Math.max(1, Math.round(imageRect.width / scaleX)), height: Math.max(1, Math.round(imageRect.height / scaleY)) };
     }
 
+    // Where an area of the frozen frame sits on its own output, in that output's logical pixels:
+    // { output, x, y, width, height }, or null. Pins open there, over what was taken.
+    function outputPlacement(imageRect) {
+        const area = imageRect ? logicalRect(imageRect) : null;
+        const snapshot = area ? captureWindowSnapshot() : null;
+        const outputs = snapshot && snapshot.desktop && Array.isArray(snapshot.desktop.outputs) ? snapshot.desktop.outputs : [];
+        const output = outputs.find(item => item.name === outputId || item.id === outputId);
+        if (!area || !output) return null;
+        return { output: output.name || outputId, x: area.x - output.x, y: area.y - output.y, width: area.width, height: area.height };
+    }
+
     // Suggestions come from the frozen pixels, one output at a time, without blocking the selection.
     function fetchContentRegions() {
         if (analysis || !active) return;
@@ -316,7 +327,7 @@ QtObject {
     }
 
     function exportImage(document, action, closeAfter) {
-        if (!active || worker || !session || !['copy', 'save'].includes(action)) return false;
+        if (!active || worker || !session || !['copy', 'save', 'pin'].includes(action)) return false;
         phase = 'exporting';
         error = '';
         lastExport = null;

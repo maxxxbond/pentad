@@ -52,6 +52,8 @@ Item {
     property bool lastCloseAfter: false
     // The next saved picture also goes into Stash.
     property bool stashNext: false
+    // Where the pin being made opens: the crop's place on its output, taken before the overlay closes.
+    property var pinPlacement: null
     property bool confirmDiscard: false
     property string savedState: ''
     property string editingTextId: ''
@@ -170,6 +172,7 @@ Item {
         stashNext = action === 'stash';
         if (stashNext)
             action = 'save';
+        pinPlacement = action === 'pin' ? screenshot.outputPlacement(document.crop) : null;
         localError = '';
         statusMessage = '';
         copied = false;
@@ -354,6 +357,15 @@ Item {
                 root.stashNext = false;
                 if (result.saved && result.path && root.services.shelf)
                     root.services.shelf.addUris([encodeURI('file://' + result.path)]);
+            }
+            if (result.pin) {
+                const placement = root.pinPlacement;
+                root.pinPlacement = null;
+                if (root.services.capturePins)
+                    root.services.capturePins.add(result.pin, Object.assign({
+                        width: result.width,
+                        height: result.height
+                    }, placement || {}));
             }
             root.rememberStyle();
             if (!closeAfter)
@@ -605,7 +617,7 @@ Item {
             }, actionBar.length, grabAlong);
         }
         onActionChosen: function (id) {
-            if (id === 'copy' || id === 'save' || id === 'stash')
+            if (id === 'copy' || id === 'save' || id === 'stash' || id === 'pin')
                 root.exportAction(id, true);
             else if (!root.screenshot.runAction(id, root.document.crop) && id !== 'record')
                 root.localError = root.services.text('Could not start this tool. Try again.');
