@@ -5,7 +5,9 @@ import QtQml.Models
 import Quickshell
 import Quickshell.Io
 import Qt.labs.folderlistmodel
+import '../logic/i18n.mjs' as Languages
 import '../logic/plugin-manifest.mjs' as Rules
+import '../logic/widget-catalog.mjs' as Catalogs
 
 QtObject {
     id: registry
@@ -17,6 +19,24 @@ QtObject {
     property var controllers: ({})
     property int revision: 0
     property var builtinEntries: []
+    // Translations external widgets ship with themselves (logic/widget-catalog.mjs): the catalog
+    // for the interface language of each widget folder, by the folder's URL.
+    property var widgetCatalogs: ({})
+    readonly property string language: services && services.i18n ? services.i18n.language : Languages.sourceLanguage
+    function setWidgetCatalog(baseUrl, parsed) {
+        if (!parsed && !widgetCatalogs[baseUrl]) return;
+        const next = Object.assign({}, widgetCatalogs);
+        if (parsed) next[baseUrl] = parsed;
+        else delete next[baseUrl];
+        widgetCatalogs = next;
+        const id = Object.keys(catalog).find(key => catalog[key].baseUrl === baseUrl && !catalog[key].builtin);
+        if (!id) return;
+        const entry = catalog[id];
+        catalog = Object.assign({}, catalog, { [id]: Object.assign({}, entry, {
+            manifest: Catalogs.localizeManifest(entry.source || entry.manifest, parsed || null), catalog: parsed || null }) });
+        revision++;
+        changeNotice.restart();
+    }
     signal changed()
     signal pluginLoadFailed(string id, string message)
     function registerManifest(manifest, baseUrl, builtin) {
@@ -27,7 +47,11 @@ QtObject {
         if (existing && existing.builtin && !builtin) return { ok: false, errors: ['External plugin cannot replace a built-in ID'] };
         if (existing && existing.manifest.controller !== manifest.controller)
             return { ok: false, errors: ['Controller entry changed; restart required'] };
-        catalog = Object.assign({}, catalog, { [manifest.id]: { manifest: manifest, baseUrl: baseUrl, builtin: builtin } });
+        // `manifest` is what the host shows (an external widget's own catalog already applied);
+        // `source` is the file as written.
+        const own = builtin ? null : widgetCatalogs[baseUrl] || null;
+        catalog = Object.assign({}, catalog, { [manifest.id]: {
+            manifest: Catalogs.localizeManifest(manifest, own), source: manifest, baseUrl: baseUrl, builtin: builtin, catalog: own } });
         revision++;
         changeNotice.restart();
         return { ok: true };
@@ -50,6 +74,8 @@ QtObject {
             }
         } catch (error) {
             errors = Object.assign({}, errors, { [baseUrl]: error.message });
+            // The only place a widget author sees why a folder was not accepted: `pentad logs`.
+            if (!builtin) console.warn('Widget manifest ' + baseUrl + 'manifest.json: ' + error.message);
             pluginLoadFailed(baseUrl, error.message);
         }
     }
@@ -167,13 +193,25 @@ QtObject {
     }
     property Instantiator externalReaders: Instantiator {
         model: registry.safeMode ? null : registry.externalFolders
-        delegate: FileView {
+        delegate: QtObject {
+            id: external
             required property url fileUrl
-            path: fileUrl + '/manifest.json'
-            watchChanges: true
-            printErrors: false
-            onFileChanged: reload()
-            onLoaded: registry.loadText(text(), fileUrl + '/', false)
+            readonly property string baseUrl: fileUrl + '/'
+            property FileView manifestFile: FileView {
+                path: external.baseUrl + 'manifest.json'
+                watchChanges: true
+                printErrors: false
+                onFileChanged: reload()
+                onLoaded: registry.loadText(text(), external.baseUrl, false)
+            }
+            // The widget's own translations for the interface language, when it ships them.
+            property FileView catalogFile: FileView {
+                path: Catalogs.catalogPath(external.baseUrl, registry.language)
+                printErrors: false
+                onPathChanged: if (path === '') registry.setWidgetCatalog(external.baseUrl, null)
+                onLoaded: registry.setWidgetCatalog(external.baseUrl, Languages.parseCatalog(registry.language, text()))
+                onLoadFailed: registry.setWidgetCatalog(external.baseUrl, null)
+            }
         }
     }
 }

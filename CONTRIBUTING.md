@@ -10,7 +10,7 @@ Bugs and feature ideas go through the issue templates. Search existing issues fi
 
 Writing a useful widget that looks like the rest of Pentad should be easy. Geist is the main UI typeface. The shared components handle geometry, interaction states and accessibility, and within those rules you decide the composition, content and visuals. All widgets and menus follow the [shared popup interaction standard](docs/development/popups.md): clicks inside keep the window open, an outside press closes it immediately, and there are no hover-dismiss timers. See [controls](docs/development/controls.md) for the component contract.
 
-Local experiments need no approval. The widget contract is experimental and not a stable public SDK; changes to it must update its contract documentation and compatibility notes together.
+Start with [Create a widget](docs/development/create-a-widget.md) and the [example widget](packages/widget-api/v1/examples/greeting/); the [API reference](packages/widget-api/v1/README.md) has every key and service. Local experiments need no approval. The widget contract is experimental and not a stable public SDK; changes to it must update its contract documentation and compatibility notes together.
 
 ## Architecture and setup
 
@@ -24,7 +24,7 @@ Use [Quickshell development](docs/development/quickshell.md) for the runtime, bu
 4. Run the logic tests: `node --test tests/quickshell/*.test.mjs`. Run graphical scenarios only in an isolated, headless session (private compositor, D-Bus and temporary HOME/XDG directories), never against your live desktop.
 5. State which checks you ran and which you could not; mark the latter as unverified.
 6. Preserve upstream authorship and license notices for copied code and describe its source and local changes (see [third-party notices](docs/third-party)). Only copy code whose license is compatible with GPL-3.0-only.
-7. User-visible text is written in English, the main language. In QML it goes through `services.text("Open {name}", { name })`; manifests and the settings catalog take English `label` and `help`. Translations into any language are optional and welcome: they are catalogs in `quickshell/catalogs/`, and a missing translation shows English (see [Translations](docs/development/translations.md)). Do not hard-code a language, locale, monitor name or personal path: defaults must work on any machine.
+7. User-visible text is written in English, the main language. In QML it goes through `services.text("Open {name}", { name })`; manifests and the settings catalog take English `label` and `help`. Translations into any language are optional and welcome: they are catalogs in `quickshell/catalogs/`, and a missing translation shows English (see [Translations](docs/development/translations.md), which also covers trying a language from your own folder and translating a widget). Do not hard-code a language, locale, monitor name or personal path: defaults must work on any machine.
 8. If an AI tool wrote part of the change, you remain responsible for it. Read it, run it, and be able to explain it in review.
 
 ## License and sign-off

@@ -99,7 +99,7 @@ Item {
     onServicesChanged: syncView()
     onControllerWrapperChanged: syncView()
     Component.onCompleted: {
-        widgetServices.adopt(() => host.services, () => host.builtinEntry);
+        widgetServices.adopt(() => host.services, () => host.builtinEntry, () => host.entry ? host.entry.catalog || null : null);
         componentReady = true;
         loadView();
     }

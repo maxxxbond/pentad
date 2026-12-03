@@ -34,7 +34,11 @@ QtObject {
         if (capabilityBound && services && services.capabilities) services.capabilities.detach(instanceId);
     }
     Component.onCompleted: {
-        widgetServices.adopt(() => wrapper.services, () => !!wrapper.entry && wrapper.entry.builtin === true);
+        widgetServices.adopt(() => wrapper.services, () => !!wrapper.entry && wrapper.entry.builtin === true,
+            () => {
+                const current = wrapper.services && wrapper.services.plugins ? wrapper.services.plugins.catalog[wrapper.moduleId] : null;
+                return current ? current.catalog || null : wrapper.entry ? wrapper.entry.catalog || null : null;
+            });
         component = Qt.createComponent(entry.baseUrl + entry.manifest.controller);
         if (component.status === Component.Loading) component.statusChanged.connect(load);
         else load();

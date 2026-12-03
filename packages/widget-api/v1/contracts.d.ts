@@ -36,6 +36,17 @@ export interface SettingsOption {
   value: SettingValue;
   label: string;
 }
+/**
+ * A catalog an external widget ships as `catalogs/<code>.json`, for the interface language `<code>`.
+ * Keys are the widget's English text (`"context|text"` for one meaning); a plural message is keyed by
+ * its singular English form and gives the forms its rule returns. Missing text falls back to the
+ * interface catalog, then to English.
+ */
+export interface WidgetCatalog {
+  /** Default `one-other`. */
+  plural?: 'one-other' | 'zero-one-other' | 'east-slavic' | 'west-slavic' | 'polish' | 'none';
+  messages: Record<string, string | Partial<Record<'one' | 'few' | 'many' | 'other', string>>>;
+}
 /** Labels are English and translated by the host; labelKey is a literal fallback. */
 export type SettingsField = SettingsFieldMetadata
   & ({ label: string; labelKey?: string } | { label?: string; labelKey: string })
@@ -263,6 +274,7 @@ export interface WidgetServices {
   /**
    * Translates English `source` into the interface language, or returns it unchanged when there is no
    * translation. `{name}` placeholders are filled from `args`; `args.context` picks a translation for one meaning.
+   * An external widget's own `catalogs/<code>.json` is asked first, then the interface catalog.
    */
   text(source: string, args?: { context?: string; [name: string]: unknown }): string;
   /**

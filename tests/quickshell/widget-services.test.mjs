@@ -89,14 +89,14 @@ test('the hosts decide built-in before the view or controller reads its services
   // A binding on `entry` would update after onEntryChanged has already created the view, so a
   // built-in view would first see its host-internal members as undefined.
   const host = read('plugins/PluginHost.qml');
-  assert.match(host, /widgetServices\.adopt\(\(\) => host\.services, \(\) => host\.builtinEntry\)/);
+  assert.match(host, /widgetServices\.adopt\(\(\) => host\.services, \(\) => host\.builtinEntry, /);
   const load = host.slice(host.indexOf('function loadView()'));
   const assigned = load.indexOf('builtinEntry = entry.builtin === true;');
   assert.ok(assigned > 0 && assigned < load.indexOf('bindCapabilities(reuse') && assigned < load.indexOf('loader.setSource('));
   // A controller's entry is a required property, set before adopt() runs.
   const controller = read('plugins/PlacementController.qml');
   assert.match(controller, /required property var entry/);
-  assert.match(controller, /widgetServices\.adopt\(\(\) => wrapper\.services, \(\) => !!wrapper\.entry && wrapper\.entry\.builtin === true\)/);
+  assert.match(controller, /widgetServices\.adopt\(\(\) => wrapper\.services, \(\) => !!wrapper\.entry && wrapper\.entry\.builtin === true,/);
 });
 
 test('every services member a built-in widget reads is forwarded', () => {

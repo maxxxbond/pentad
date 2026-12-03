@@ -1,0 +1,14 @@
+{
+  "plural": "one-other",
+  "messages": {
+    "Greeting": "Begrüßung",
+    "Name": "Name",
+    "Who the widget greets. Leave it empty for a plain greeting.": "Wen das Widget begrüßt. Leer lassen für einen einfachen Gruß.",
+    "Show the wave count": "Anzahl der Grüße anzeigen",
+    "Hello, {name}": "Hallo, {name}",
+    "Hello": "Hallo",
+    "No waves yet": "Noch keine Grüße",
+    "{count} wave": { "one": "{count} Gruß", "other": "{count} Grüße" },
+    "Wave": "Winken"
+  }
+}

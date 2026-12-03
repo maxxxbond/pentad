@@ -214,11 +214,11 @@ Settings are saved as JSON in `~/.config/pentad`, and history such as notificati
 
 ## Languages
 
-The interface is written in English. It follows the system language when a translation for it exists, and the language can be switched in Settings → Language; text without a translation stays English. Adding a language takes one catalog file: see [Translations](docs/development/translations.md).
+The interface is written in English. It follows the system language when a translation for it exists, and the language can be switched in Settings → Language; text without a translation stays English. Adding a language takes one catalog file, and you can add it on your own computer without touching Pentad: put it in `~/.config/pentad/catalogs/` and choose it in Settings → Language. See [Translations](docs/development/translations.md).
 
 ## Widgets
 
-Every part of the bar and the side menus is a widget described by a `manifest.json`. Your own widgets go in `~/.config/pentad/plugins/<id>/` and load after a restart:
+Every part of the bar and the side menus is a widget described by a `manifest.json`. Your own widgets go in `~/.config/pentad/plugins/<id>/`, next to the QML file that draws them:
 
 ```json
 {
@@ -233,7 +233,7 @@ Every part of the bar and the side menus is a widget described by a `manifest.js
 
 A widget someone shares in a git repository installs from Settings → Widgets → From a link, which also updates and removes it. Widgets run with your user's rights, so install only from people you trust.
 
-The [widget API guide](packages/widget-api/v1/README.md) covers the manifest, slots and the services a widget can use, and [widget design](docs/development/widgets.md) the visual rules. The API is experimental and may still change.
+[Create a widget](docs/development/create-a-widget.md) walks through a first widget step by step, with a complete [example](packages/widget-api/v1/examples/greeting/) to copy. The [widget API reference](packages/widget-api/v1/README.md) covers the manifest, slots and the services a widget can use, and [widget design](docs/development/widgets.md) the visual rules. A widget can carry its own translations. The API is experimental and may still change.
 
 ## Troubleshooting
 

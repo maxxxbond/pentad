@@ -1,4 +1,5 @@
 import QtQuick
+import "../logic/widget-catalog.mjs" as Catalogs
 import "../logic/widget-services.mjs" as Members
 
 // The `services` object one widget view or controller receives. A built-in widget gets the
@@ -81,7 +82,9 @@ QtObject {
     // source() returns the shared container (or a fixture's stand-in); builtin() says whether
     // the widget comes from the built-in registry. The host's entry can arrive or change after
     // adopt(), so members outside the external allowlist stay bound to builtin().
-    function adopt(source, builtin) {
+    // catalog() returns the translations the widget ships (logic/widget-catalog.mjs) or null;
+    // text() and plural() ask it first and the interface catalog after.
+    function adopt(source, builtin, catalog) {
         const member = name => {
             const container = source();
             return container ? container[name] : undefined;
@@ -94,7 +97,9 @@ QtObject {
             facade[name] = Qt.binding(() => builtin() === true ? member(name) || null : null);
         });
         Members.forwardedFunctions.forEach(name => {
-            const forward = (first, second, third) => source()[name](first, second, third);
+            const direct = (first, second, third, fourth) => source()[name](first, second, third, fourth);
+            const forward = name === 'text' || name === 'plural'
+                ? (first, second, third, fourth) => Catalogs.widgetText(catalog ? catalog() : null, name, [first, second, third, fourth], direct) : direct;
             facade[name] = external(name) ? forward : Qt.binding(() => builtin() === true ? forward : undefined);
         });
         facade.capabilities = Qt.binding(() => member('capabilities') ? facade.capabilityFacade : null);

@@ -1,0 +1,23 @@
+{
+  "id": "example.greeting",
+  "name": "Greeting",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "entry": "View.qml",
+  "allowedSlots": ["sidebar-left", "sidebar-right"],
+  "pentads": ["left-menu", "right-menu"],
+  "defaults": { "name": "", "showCount": true },
+  "settingsFields": [
+    {
+      "key": "name",
+      "kind": "text",
+      "label": "Name",
+      "help": "Who the widget greets. Leave it empty for a plain greeting."
+    },
+    {
+      "key": "showCount",
+      "kind": "boolean",
+      "label": "Show the wave count"
+    }
+  ]
+}

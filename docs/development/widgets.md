@@ -4,6 +4,8 @@ A widget is described by `quickshell/widgets/<name>/manifest.json` (schema and v
 
 ## Create an external widget
 
+The step-by-step guide is [Create a widget](create-a-widget.md), and a complete widget to copy is [`examples/greeting`](../../packages/widget-api/v1/examples/greeting/). This section is the short form.
+
 An external widget does not need a Pentad source change or a build step. Create a directory named `example.greeting` under `$XDG_CONFIG_HOME/pentad/plugins/` (or `~/.config/pentad/plugins/` when unset), containing these two files. Install only QML you trust: external widgets run with your user's privileges, not in a sandbox. Safe mode excludes external widgets.
 
 `manifest.json`:
@@ -55,7 +57,7 @@ Item {
 }
 ```
 
-After your next shell start, add the widget through the layout editor. Discovery makes a widget available; it does not enable a placement automatically. Each placement has a unique `instanceId` and its own settings. For a manually edited layout, add an entry like this to the existing `widgets` array, preserving the other entries:
+Pentad finds the new folder while it runs; changed QML loads after a restart. Add the widget in Settings → Widgets. Discovery makes a widget available; it does not enable a placement automatically. Each placement has a unique `instanceId` and its own settings. For a manually edited layout, add an entry like this to the existing `widgets` array, preserving the other entries:
 
 ```json
 { "instanceId": "greeting-1", "moduleId": "example.greeting", "slot": "sidebar-left", "enabled": true, "settings": {} }
@@ -74,7 +76,7 @@ Settings → Widgets → From a link installs an external widget from a public g
 
 ## Declare configuration once
 
-Use `settingsFields` to declare editable values; the host generates their controls. Supported kinds are `text`, `integer`, `number`, `boolean`, `select`, and `color`. Numeric fields accept `min` and `max`; select fields require scalar `{ "value": ..., "label": "..." }` options. Write `label` and `help` in English; the host translates them through the catalogs when it shows them, and shows the English text when a translation is missing. `labelKey` is an older form that is shown as it is, so prefer `label`. In the view, write text with `services.text("Open {name}", { name })` and `services.plural(count, "{count} file", "{count} files")`; see [translations](translations.md).
+Use `settingsFields` to declare editable values; the host generates their controls. Supported kinds are `text`, `integer`, `number`, `boolean`, `select`, and `color`. Numeric fields accept `min` and `max`; select fields require scalar `{ "value": ..., "label": "..." }` options. Write `label` and `help` in English; the host translates them through the catalogs when it shows them, and shows the English text when a translation is missing. `labelKey` is an older form that is shown as it is, so prefer `label`. In the view, write text with `services.text("Open {name}", { name })` and `services.plural(count, "{count} file", "{count} files")`. An external widget ships its translations as `catalogs/<code>.json` in its own folder; see [translate a widget](translations.md#translate-a-widget).
 
 Defaults have one precedence order everywhere: a saved placement value overrides `manifest.defaults`, which overrides a field's `default`. An empty string, `false`, or `0` is an explicit value. Prefer declaring each default in one place; give every setting the view needs a default. The runtime rejects undeclared keys, incorrect types and values outside bounds. Framework keys beginning with `_` are reserved for placement and frame settings.
 
