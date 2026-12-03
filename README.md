@@ -48,6 +48,8 @@ Pentad replaces the pieces a bare Hyprland session is missing with one consisten
 
 **Drop a file, get it back finished.** Compress a video, shrink a PDF, read the text out of a picture. Each run is a job you can walk away from; the island tells you when it is done.
 
+**A key for everything.** Any feature, capture mode, tool or text action can have its own shortcut, set in Settings. No config to edit.
+
 ## Five principles
 
 <p align="center">
@@ -257,6 +259,16 @@ Packagers: see [packaging](packaging/README.md) for the install layout and the f
    | Super+V | Clipboard history |
    | Super+. | Emoji |
    | Super+/ | Shortcut cheatsheet |
+   | Super+T | Tools panel |
+   | Super+B | Stash |
+   | Super+A | Control center |
+   | Super+, | Settings |
+   | Super+L | Lock |
+   | Super+Shift+S, Super+Ctrl+S | Screenshot of a region to edit, or straight to the clipboard |
+   | Print, Alt+Print | Screenshot of the display or the window |
+   | Super+Alt+T | Translate the selected text |
+
+   A default takes its key only when your config leaves it free. Settings → Shortcuts gives any feature, capture mode, text action or tool its own key and shows which bind holds a taken one; Pentad applies them while it runs, without editing your files.
 
 3. **Welcome tour.** On a first start Pentad opens a short tour: the language, the look, your widgets for each of the five sections, keyboard layouts and the keys worth knowing. Skip leaves at any time, and Settings → About opens it again.
 4. **Settings.** Click the clock to open the control center, then the gear for Settings: wallpaper, appearance, language, bar layout, control center tiles, widgets and games. Until you choose a wallpaper, Pentad draws one of its own (Emerald, or Mist in the light theme); put your pictures in `~/Pictures/Wallpapers`, or pick another folder in Settings → Wallpaper.
