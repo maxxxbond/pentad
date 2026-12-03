@@ -279,7 +279,7 @@ Item {
                     visible: active
                     sourceComponent: Component {
                         Column {
-                            spacing: 6
+                            spacing: Metrics.space2
                             Repeater {
                                 model: root.profileValue.profiles
                                 delegate: SelectorOption {
@@ -318,7 +318,7 @@ Item {
                     visible: active
                     sourceComponent: Component {
                         Column {
-                            spacing: 6
+                            spacing: Metrics.space2
                             PentadText {
                                 width: parent.width
                                 text: root.quickValue.bluetoothAvailable
@@ -347,7 +347,7 @@ Item {
                             }
                             PentadText {
                                 width: parent.width
-                                topPadding: 6
+                                topPadding: Metrics.space2
                                 visible: root.bluetoothOn && ((root.quickValue.bluetoothNearby || []).length > 0 || root.bluetoothScanning)
                                 text: (root.quickValue.bluetoothNearby || []).length > 0
                                     ? root.services.text("Nearby")
@@ -395,7 +395,7 @@ Item {
                     visible: active
                     sourceComponent: Component {
                         Column {
-                            spacing: 6
+                            spacing: Metrics.space2
                             Repeater {
                                 model: root.vpnProfiles
                                 delegate: SelectorOption {

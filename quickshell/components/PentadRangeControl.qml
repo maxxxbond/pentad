@@ -129,7 +129,7 @@ Item {
                     (root.confirmedValue - root.minimum) / (root.maximum - root.minimum) * track.width - width / 2))
                 y: root.vertical ? Math.max(0, Math.min(track.height - height,
                     (1 - (root.confirmedValue - root.minimum) / (root.maximum - root.minimum)) * track.height - height / 2)) : -4
-                radius: 2
+                radius: Math.min(width, height) / 2
                 color: Theme.tokens.textMuted
             }
         }

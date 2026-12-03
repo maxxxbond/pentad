@@ -34,7 +34,7 @@ Column {
         return lines.filter(function(line) { return String(line.text || "").toLocaleLowerCase().indexOf(query) >= 0; });
     }
     property int activeIndex: LyricsLogic.activeLyric(lines, positionMicros / 1000000 + Number(services.lyrics.offsetMs || 0) / 1000)
-    spacing: 2
+    spacing: Metrics.space1
     height: lyricsMode === "synced" || lyricsMode === "plain" ? implicitHeight : 0
 
     function sync() {
@@ -244,8 +244,8 @@ Column {
                             anchors.fill: parent
                             anchors.leftMargin: Metrics.space2
                             anchors.rightMargin: Metrics.space2
-                            anchors.topMargin: 6
-                            anchors.bottomMargin: 6
+                            anchors.topMargin: Metrics.space2
+                            anchors.bottomMargin: Metrics.space2
                             text: modelData.text || "♪"
                             color: parent.activeLine && !root.singalong ? root.accent : Qt.alpha(root.accent, 0.62)
                             font.family: Theme.tokens.fontFamily

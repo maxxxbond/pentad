@@ -24,7 +24,7 @@ Rectangle {
     property bool cell: false
     // A Play card: the game window fills the card under its name, with no header.
     property bool play: false
-    property int cellPadding: 6
+    property int cellPadding: Metrics.space2
     property int headerHeight: 0
     property bool highlighted: selected
     signal workspaceSelected(string id)
@@ -94,7 +94,7 @@ Rectangle {
             ? root.workspaceId + ' · ' + root.workspace.name : root.workspaceId
         textFormat: Text.PlainText
         color: root.selected ? Theme.tokens.text : Theme.tokens.textMuted
-        font.family: Theme.tokens.fontFamily; font.pixelSize: 13
+        font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
         elide: Text.ElideRight
         width: Math.max(0, parent.width - x - 24)
     }
@@ -211,7 +211,7 @@ Rectangle {
         x: 12; y: parent.height - 22
         text: String(root.workspace.monitor || '')
         color: Theme.tokens.textMuted
-        font.family: Theme.tokens.fontFamily; font.pixelSize: 11
+        font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
         elide: Text.ElideRight; width: parent.width - 24
     }
     MouseArea {
@@ -271,7 +271,7 @@ Rectangle {
         Rectangle {
             visible: !root.occupied && !root.cell
             anchors.centerIn: parent
-            width: 30; height: 22; radius: 5
+            width: 30; height: 22; radius: Metrics.radiusSmall
             color: Theme.tokens.layerWell
         }
         PentadText {
@@ -346,7 +346,7 @@ Rectangle {
                             Math.max(1, windowItem.client.width), Math.max(1, windowItem.client.height), 320, 220)
                         width: previewSize.width; height: previewSize.height
                         visible: !!windowToken
-                        radius: 12
+                        radius: Metrics.radiusCard
                         color: Qt.alpha(Theme.tokens.surface, 0.95)
                         opacity: 0.9
                         Drag.active: !!windowToken
@@ -430,7 +430,7 @@ Rectangle {
                         text: String(windowItem.client.title || windowItem.client.appClass || '')
                         textFormat: Text.PlainText
                         color: Theme.tokens.text
-                        font.family: Theme.tokens.fontFamily; font.pixelSize: 11
+                        font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
                         elide: Text.ElideRight
                     }
                 }

@@ -225,7 +225,7 @@ PanelWindow {
                         Row {
                             id: modes
                             anchors.centerIn: parent
-                            spacing: 2
+                            spacing: Metrics.space1
                             ModeButton {
                                 label: window.services.text('Applications')
                                 iconSource: Qt.resolvedUrl('../assets/icons/spotlight/apps.svg')
@@ -320,7 +320,7 @@ PanelWindow {
                                         Accessible.description: (entry.pinned ? window.services.text('Pinned. ') : '')
                                             + (entry.modelData.subtitle || '')
                                         enabled: !window.spotlight.pending
-                                        leftPadding: 8; rightPadding: 12; topPadding: 0; bottomPadding: 0
+                                        leftPadding: Metrics.space2; rightPadding: Metrics.space3; topPadding: 0; bottomPadding: 0
                                         onClicked: window.spotlight.activate(entry.index)
                                         onHoveredChanged: if (hovered && !window.spotlight.pending) window.spotlight.selectedIndex = entry.index
                                         TapHandler {
@@ -358,7 +358,7 @@ PanelWindow {
                                             Row {
                                                 x: glyph.width + 12; anchors.verticalCenter: parent.verticalCenter
                                                 width: Math.max(0, accessory.x - x - 12)
-                                                spacing: 8
+                                                spacing: Metrics.space2
                                                 PentadText {
                                                     id: title
                                                     width: Math.min(implicitWidth, parent.width)
@@ -380,7 +380,7 @@ PanelWindow {
                                             Row {
                                                 id: accessory
                                                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                                spacing: 6
+                                                spacing: Metrics.space2
                                                 Rectangle {
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     width: 4; height: 4; radius: 2
@@ -447,8 +447,8 @@ PanelWindow {
                                     id: paneActions
                                     objectName: 'spotlight-pane-actions'
                                     x: 8; width: parent.width - 16
-                                    anchors.bottom: parent.bottom; anchors.bottomMargin: 8
-                                    spacing: 4
+                                    anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space2
+                                    spacing: Metrics.space1
                                     Repeater {
                                         model: body.paneActions
                                         delegate: ToolButton {
@@ -476,7 +476,7 @@ PanelWindow {
                                                 }
                                                 PentadText {
                                                     visible: actionButton.index > 0 && actionButton.hovered && text.length > 0
-                                                    anchors.right: parent.right; anchors.rightMargin: 12
+                                                    anchors.right: parent.right; anchors.rightMargin: Metrics.space3
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     text: actionButton.modelData.shortcut
                                                     role: 'caption'; color: Theme.tokens.textMuted
@@ -485,7 +485,7 @@ PanelWindow {
                                                 // Enter runs the first action; the keycap says so without a loose arrow beside the label.
                                                 Rectangle {
                                                     visible: actionButton.index === 0
-                                                    anchors.right: parent.right; anchors.rightMargin: 8
+                                                    anchors.right: parent.right; anchors.rightMargin: Metrics.space2
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     width: 26; height: 20; radius: height / 2
                                                     color: Qt.alpha(Theme.tokens.text, 0.1)
@@ -606,7 +606,7 @@ PanelWindow {
                                                 window.services.text('B,KB,MB,GB,TB').split(','))],
                                             [window.services.text('Modified'), window.modifiedText(pane.preview.modified)]
                                         ].filter(row => row[1].length > 0)
-                                        width: parent.width; topPadding: 8
+                                        width: parent.width; topPadding: Metrics.space2
                                         visible: rows.length > 0
                                         Repeater {
                                             model: facts.rows
@@ -647,7 +647,7 @@ PanelWindow {
                                     hoverEnabled: true; focusPolicy: Qt.NoFocus
                                     Accessible.name: modelData.label
                                     enabled: !window.spotlight.pending || modelData.id.startsWith('mode-')
-                                    leftPadding: 12; rightPadding: 12; topPadding: 0; bottomPadding: 0
+                                    leftPadding: Metrics.space3; rightPadding: Metrics.space3; topPadding: 0; bottomPadding: 0
                                     onClicked: window.spotlight.runAction(modelData.id)
                                     onHoveredChanged: if (hovered) window.spotlight.actionIndex = index
                                     contentItem: Item {
@@ -683,7 +683,7 @@ PanelWindow {
                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                 Column {
                                     id: detailContent
-                                    x: 12; y: 12; width: parent.width - 24; spacing: 12
+                                    x: 12; y: 12; width: parent.width - 24; spacing: Metrics.space3
                                     PentadText {
                                         width: parent.width; text: window.spotlight.selectedResult?.title || ''
                                         role: 'title'; textFormat: Text.PlainText
@@ -702,7 +702,7 @@ PanelWindow {
                                         model: Object.entries(window.spotlight.selectedResult?.preview?.metadata || {})
                                         delegate: Row {
                                             required property var modelData
-                                            width: detailContent.width; spacing: 12
+                                            width: detailContent.width; spacing: Metrics.space3
                                             PentadText { width: 100; text: parent.modelData[0]; role: 'caption'; color: Theme.tokens.textMuted; textFormat: Text.PlainText }
                                             PentadText { width: parent.width - 112; text: parent.modelData[1]; role: 'caption'; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
                                         }

@@ -22,7 +22,7 @@ Item {
     Flow {
         id: tray
         width: parent.width
-        spacing: 6
+        spacing: Metrics.space2
         PentadText {
             width: parent.width
             text: trayArea.hiddenTiles.length

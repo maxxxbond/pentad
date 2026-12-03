@@ -153,7 +153,7 @@ Item {
             y: 2
             width: 24
             height: 24
-            radius: 12
+            radius: height / 2
             color: Theme.tokens.surfaceOverlay
             opacity: root.hoveredIndex >= 0 ? 1 : 0
             x: root.controlX(root.lastHoveredIndex)

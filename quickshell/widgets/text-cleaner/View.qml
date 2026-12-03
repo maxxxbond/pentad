@@ -42,7 +42,7 @@ Item {
             background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
         }
         Row {
-            spacing: 6
+            spacing: Metrics.space2
             PentadButton { text: 'Clean'; onPressed: { if (Tools.utf8Length(source.text) > 65536) { root.message = 'Input is limited to 64 KiB.'; return; } root.result = Tools.cleanText(source.text); root.message = ''; } }
             PentadButton { text: 'Replace input'; requestedEnabled: !!root.result; onPressed: source.text = root.result }
             PentadButton { text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }

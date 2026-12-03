@@ -13,7 +13,7 @@ Column {
     required property string kind
     readonly property var device: owner.deviceFor(kind)
     readonly property var devices: owner.devicesFor(kind)
-    spacing: 6
+    spacing: Metrics.space2
 
             PentadText {
                 visible: !section.owner.compact
@@ -62,7 +62,7 @@ Column {
                         shown: deviceOption.hovered || deviceOption.activeFocus
                     }
                     contentItem: Row {
-                        spacing: 10
+                        spacing: Metrics.space3
                         PentadIcon {
                             anchors.verticalCenter: parent.verticalCenter
                             source: Qt.resolvedUrl("../../assets/icons/" + (deviceOption.modelData.icon

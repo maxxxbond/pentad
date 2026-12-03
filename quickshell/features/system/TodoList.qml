@@ -100,7 +100,7 @@ Item {
                         required property var modelData
                         width: taskColumn.width
                         height: 36
-                        spacing: 6
+                        spacing: Metrics.space2
                         PentadButton {
                             width: 36; controlHeight: 32
                             objectName: "todo-done"

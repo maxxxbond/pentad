@@ -39,11 +39,11 @@ Item {
             PentadComboBox { id: to; width: (parent.width - 8) / 2; model: root.unitList; currentIndex: Math.min(1, count - 1) }
         }
         Row {
-            spacing: 6
+            spacing: Metrics.space2
             PentadButton { text: 'Convert'; onPressed: { if (Tools.utf8Length(amount.text) > 4096) { root.message = 'Input is limited to 4 KiB.'; return; } var r = Tools.convertUnit(amount.text, from.currentText, to.currentText, category.currentText); root.result = r.ok ? String(r.value) + ' ' + to.currentText : ''; root.message = r.ok ? '' : r.reason; } }
         }
         Row {
-            spacing: 6
+            spacing: Metrics.space2
             TextArea { id: output; visible: !!root.result; readOnly: true; selectByMouse: true; text: root.result; width: 190; height: 42 }
             PentadButton { text: 'Copy'; visible: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
             PentadButton { text: 'Use in another tool'; visible: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }

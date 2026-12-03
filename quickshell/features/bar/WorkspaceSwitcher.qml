@@ -155,7 +155,7 @@ Item {
                 id: workspaceRow
                 z: 1
                 height: strip.height
-                spacing: 2
+                spacing: Metrics.space1
                 Repeater {
                     model: root.choices
                     delegate: Item {

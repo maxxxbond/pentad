@@ -238,7 +238,7 @@ Column {
                             accent: root.lyricsMode === "synced" || root.lyricsMode === "plain"
                                 ? root.artAccent : Theme.tokens.textMuted
                             diameter: 26
-                            cornerRadius: 13
+                            cornerRadius: diameter / 2
                             glyphPixelSize: 15
                             Accessible.name: root.lyricsTooltip === "Song lyrics"
                                 ? "Song lyrics" : "Song lyrics. " + root.lyricsTooltip
@@ -250,7 +250,7 @@ Column {
                             selected: root.karaokeEnabled
                             accent: root.artAccent
                             diameter: 26
-                            cornerRadius: 13
+                            cornerRadius: diameter / 2
                             glyphPixelSize: 15
                             onPressed: { root.karaokeEnabled = !root.karaokeEnabled; root.karaokeChanged(root.karaokeEnabled); }
                         }
@@ -305,7 +305,7 @@ Column {
                     objectName: 'music-player-seek-row'
                     width: parent.width
                     height: 24
-                    spacing: 6
+                    spacing: Metrics.space2
                     MediaButton {
                         text: "Previous track"
                         glyph: "skip_previous"

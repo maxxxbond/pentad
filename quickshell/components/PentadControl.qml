@@ -365,7 +365,7 @@ Item {
                 visible: !root.rowToggleDetails && (root.pending || !!(root.controlState && root.controlState.error))
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 6
+                anchors.margins: Metrics.space2
                 text: root.controlState && root.controlState.error ? "!" : "…"
                 color: root.controlState && root.controlState.error ? Theme.tokens.error : Theme.tokens.textMuted
                 font.pixelSize: Metrics.textBody

@@ -28,7 +28,7 @@ Button {
         Row {
             id: chipRow
             anchors.centerIn: parent
-            spacing: 6
+            spacing: Metrics.space2
             PentadIcon {
                 visible: chip.iconSource.toString() !== ""
                 anchors.verticalCenter: parent.verticalCenter

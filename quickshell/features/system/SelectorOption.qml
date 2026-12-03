@@ -23,8 +23,8 @@ Button {
     readonly property int discSize: 32
     // Rows with a disc share one height whether or not they have a status line, so a list keeps one rhythm.
     implicitHeight: hasDisc ? 56 : subtitle ? 64 : 52
-    leftPadding: 14
-    rightPadding: 14
+    leftPadding: Metrics.space4
+    rightPadding: Metrics.space4
     topPadding: Metrics.space2
     bottomPadding: Metrics.space2
     Accessible.name: accessibleName

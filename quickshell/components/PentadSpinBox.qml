@@ -29,7 +29,7 @@ SpinBox {
     font.family: Theme.tokens.fontFamily
     font.pixelSize: Metrics.textBody
     editable: true
-    leftPadding: 10
+    leftPadding: Metrics.space3
     topPadding: Metrics.space1
     bottomPadding: Metrics.space1
     rightPadding: 40 + endInset

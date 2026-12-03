@@ -365,7 +365,7 @@ FocusScope {
                         height: slot.index === 0 ? 24 : 32
                         PentadText {
                             objectName: 'stash-section-' + slot.modelData.sectionId
-                            x: 6; anchors.bottom: parent.bottom; bottomPadding: 6
+                            x: Metrics.space2; anchors.bottom: parent.bottom; bottomPadding: Metrics.space2
                             text: slot.modelData.title
                             role: 'caption'; font.weight: Font.DemiBold; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap
                         }
