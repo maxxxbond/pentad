@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools

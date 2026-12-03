@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/notifications.mjs" as Policy

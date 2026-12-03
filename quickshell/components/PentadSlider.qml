@@ -99,7 +99,6 @@ Slider {
         && labelRoom >= Math.min(labelMetrics.advanceWidth, Metrics.space6 + Metrics.space4)
     readonly property bool labelShown: labelFits
     readonly property real labelEnd: labelX + Math.min(labelMetrics.advanceWidth, labelRoom)
-    readonly property bool labelOnFill: valueKnown && fillExtent > labelX
     readonly property bool valueOnFill: valueKnown && fillExtent > (upright ? trackLength - verticalValueY : valueLeft)
     readonly property real verticalValueY: availableHeight - span + Metrics.space4
     readonly property real valueY: verticalValueY

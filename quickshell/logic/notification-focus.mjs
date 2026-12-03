@@ -12,7 +12,6 @@
 // Automatic Do not disturb is separate from the switch the user flips: it is never saved, it ends by
 // itself, and a critical notification (a low battery, a failed backup) still shows its popup.
 
-export const ruleValues = Object.freeze(['show', 'quiet', 'off']);
 export const maxRules = 200;
 const maxKeyLength = 128;
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;

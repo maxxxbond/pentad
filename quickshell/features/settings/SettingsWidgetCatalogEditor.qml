@@ -1,6 +1,4 @@
 import QtQuick
-import qs.components
-import qs.theme
 
 // Widget catalog editor for a SettingsField: maps the field's widget entries onto
 // SettingsWidgetCatalog and writes reorder/remove/toggle edits back through the owner.

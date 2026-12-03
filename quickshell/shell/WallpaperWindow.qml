@@ -3,7 +3,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
-import "../services"
 import "../logic/wallpaper.mjs" as WallpaperLogic
 
 // The wallpaper of one screen on the background layer. Images decode at the screen's pixel

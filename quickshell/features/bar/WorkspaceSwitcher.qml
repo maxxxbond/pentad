@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Effects
 import Quickshell
 import "../../logic/workspaces.mjs" as Workspaces

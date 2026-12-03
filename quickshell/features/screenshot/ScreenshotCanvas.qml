@@ -184,7 +184,6 @@ Item {
         selectedId = '';
     }
     function resetView() { zoom = 1; panX = 0; panY = 0; }
-    function repaint() { layer.requestPaint(); }
     // Suggestions arrive after the overlay is already up; refresh what is under a pointer that is not moving.
     onContentRegionsChanged: if (selecting && !gesture && pointer.containsMouse) updateHover(clampPoint(imagePoint(pointer.mouseX, pointer.mouseY)))
     onDocumentChanged: layer.requestPaint()

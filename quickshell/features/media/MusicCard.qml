@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Effects
 import Quickshell
 import qs.components
@@ -351,13 +350,6 @@ Column {
         outputId: root.outputId
     }
 
-    function sourceAt(offset) {
-        if (!players.length) return "";
-        var index = players.findIndex(function(item) { return item.id === mediaValue.selectedId; });
-        if (index < 0 && player) index = players.findIndex(function(item) { return item.id === player.id; });
-        if (index < 0) index = 0;
-        return Artwork.formatPlayerName(players[(index + offset + players.length) % players.length].name);
-    }
     function cyclePlayer(offset) {
         var id = MediaLogic.adjacentPlayerId(players, player ? player.id : mediaValue.selectedId, offset);
         if (id) services.media.selectPlayer(id);

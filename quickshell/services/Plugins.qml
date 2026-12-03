@@ -83,7 +83,6 @@ QtObject {
     // ---- widgets installed from a git link (tools/pentad_widgets.py) ----
     // [{ id, url, ref, path, commit, installedAt }]
     property var sources: []
-    property bool sourcesBusy: false
     readonly property string widgetsHelper: services && services.config && services.config.helperPath
         ? services.config.helperPath.replace(/pentad-files\.py$/, 'pentad_widgets.py') : ''
     function sourceRequest(payload, done) {

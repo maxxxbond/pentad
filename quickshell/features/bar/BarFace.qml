@@ -50,7 +50,6 @@ Item {
         toolsShown = plan.tools;
     }
     readonly property real renderedHeight: Math.max(height, (height - activity.height) / 2 + activity.visualHeight)
-    readonly property real islandWidth: activity.width
     readonly property var inputRegions: activity.inputRegions
     readonly property alias workspaceSwitcher: workspaces
     readonly property var workspaceState: services.hyprland.state

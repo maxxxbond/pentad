@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/settings-bindings.mjs" as Bindings

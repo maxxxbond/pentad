@@ -18,7 +18,6 @@ QtObject {
     property int pageStart: 1
     property bool revealed: false
     property bool visible: revealed || mode === 'overview'
-    property bool inputActive: active
     property bool pickerOpen: false
     property var dragToken: null
     property var moveState: ({ kind: 'idle' })
@@ -237,11 +236,6 @@ QtObject {
         return selectedWorkspaceId ? activateWorkspace(selectedWorkspaceId) : false;
     }
     function setQuery(text) { if (mode === 'overview') query = String(text || ''); }
-    function changePage(delta) {
-        if (mode !== 'overview' || !delta) return false;
-        pageStart = Math.max(1, pageStart + (delta < 0 ? -10 : 10));
-        return true;
-    }
     function beginDrag(ref) {
         if (mode !== 'overview' || moveState.kind === 'moving') return null;
         if (!ref || typeof ref !== 'object' || !ref.instanceId) return null;
@@ -355,14 +349,5 @@ QtObject {
             _altReleasedBeforeBegin = true;
         if (!pressed && wasHeld && Object.keys(alts).length === 0 && session) commit();
         return true;
-    }
-    function switchWindow(action) {
-        if (action === 'next') return beginSwitcher('all', 1);
-        if (action === 'previous') return beginSwitcher('all', -1);
-        if (action === 'application') return beginSwitcher('application', 1);
-        if (action === 'back') return beginSwitcher('application', -1);
-        if (action === 'commit') return commit();
-        if (action === 'cancel') return cancel();
-        return false;
     }
 }
