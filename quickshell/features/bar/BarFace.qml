@@ -144,7 +144,8 @@ Item {
             height: root.height
         }
         // The focused window's class and title, or the Pentad desktop when the visible workspace is
-        // empty. Both lines elide inside the room before the centre; nothing is cut mid-glyph.
+        // empty (the workspace capsule then shows the colour mark, so the name stands alone here).
+        // Both lines elide inside the room before the centre; nothing is cut mid-glyph.
         Item {
             id: activeTitle
             objectName: "active-window-title"
@@ -172,21 +173,13 @@ Item {
                 visible: activeTitle.desktop
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.space2
-                PentadLogo {
-                    objectName: "empty-desktop-logo"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 20
-                    height: 20
-                    pixelSize: 20
-                    color: Theme.tokens.textStrong
-                }
                 PentadText {
                     id: desktopLabel
                     objectName: "empty-desktop-label"
                     wrapMode: Text.NoWrap
                     maximumLineCount: 1
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.max(0, activeTitle.room - 20 - desktopIdentity.spacing))
+                    width: Math.min(implicitWidth, activeTitle.room)
                     text: typeof root.services.text === 'function' ? root.services.text('Pentad desktop') : 'Pentad desktop'
                     font.family: root.identityFont
                     font.weight: 500
