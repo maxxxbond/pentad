@@ -15,7 +15,7 @@ const plain = value => typeof value === 'string' ? value : '';
 export function cleanText(value, limit = maxMessageLength) {
   // Control characters (a stray escape sequence from a module) never reach the screen.
   const text = plain(value).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
-  return text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
+  return text.length > limit ? `${text.slice(0, limit - 1).replace(/\s+$/, '')}…` : text;
 }
 
 // The agent runs unless the user turned it off; a preview never registers with the system.

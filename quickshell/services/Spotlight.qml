@@ -374,6 +374,12 @@ QtObject {
             results = Dispatch.rankResults(items, history, !query.trim()).slice(0, 60);
             session.results = results; selectedIndex = Math.max(0, results.findIndex(item => item.id === previous));
             searchPending = false;
+        }).catch(failure => {
+            // A failed search must not leave Spotlight pending: Enter and clicks wait for it.
+            console.warn('Spotlight: search failed (' + failure + ')');
+            if (!session.current(token)) return;
+            session.pending = false; searchPending = false;
+            error = tr('Search failed.');
         });
     }
     function search() {

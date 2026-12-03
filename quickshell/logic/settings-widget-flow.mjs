@@ -40,7 +40,7 @@ export function widgetSteps(registry) {
     { id: 'settings', icon: 'material/colorize-symbolic.svg', label: 'Settings',
       validate: (draft) => settingsErrors(registry, draft) },
     { id: 'review', icon: 'material/radio-button-checked-symbolic.svg', label: 'Review',
-      validate: (draft) => [widgetErrors, placementErrors, settingsErrors].flatMap((check) => check(registry, draft)) },
+      validate: (draft) => [].concat(widgetErrors(registry, draft), placementErrors(registry, draft), settingsErrors(registry, draft)) },
   ];
 }
 
