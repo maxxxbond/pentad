@@ -910,15 +910,6 @@ ShellRoot {
                 id: wallpaper
                 anchors.fill: parent
                 Rectangle { anchors.fill: parent; color: '#0A0F0C' }
-                // The light theme's own shipped wallpaper, over the brand field.
-                Image {
-                    anchors.fill: parent
-                    z: 1
-                    visible: root.light
-                    source: root.light ? Qt.resolvedUrl('../assets/wallpapers/mist.jpg') : ''
-                    fillMode: Image.PreserveAspectCrop
-                    smooth: true
-                }
                 Shape {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer
