@@ -321,6 +321,8 @@ ShellRoot {
             const overlay = root.findNamed(sidebar, 'sidebar-drop-actions');
             const catalog = root.findNamed(sidebar, 'sidebar-catalog');
             const plan = root.findNamed(sidebar, 'sidebar-drop-plan');
+            const follower = root.findNamed(sidebar, 'drag-follower-chip');
+            root.check('external-file-hover-uses-only-the-native-preview', !!follower && !follower.visible);
             root.check('drop-plan-replaces-the-catalog', !overlay.visible && catalog.visible && !!plan && plan.visible
                 && !!root.findNamed(plan, 'sidebar-best-pentad.pdf-pdf.compress'));
             const taking = root.findNamed(plan, 'sidebar-plan-tool-pentad.pdf');

@@ -23,8 +23,9 @@ Item {
     readonly property real heldY: point.y + (attractor.y - point.y) * pull
     readonly property real targetX: heldX + Chip.CHIP_OFFSET.x - chip.room
     readonly property real targetY: heldY + Chip.CHIP_OFFSET.y - chip.room
-    // A Pentad export already carries its own native DragChip.
+    // The source supplies the native drag icon for files, including files from other apps.
     readonly property bool shown: active && items.length > 0 && services.toolWorkspace.exports === 0
+        && !items.some(item => item.kind === 'file')
     readonly property var springs: [xs, ys, presence]
     readonly property bool moving: springs.some(spring => !spring.settled)
 
