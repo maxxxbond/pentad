@@ -34,10 +34,26 @@ QtObject {
         onLoaded: root.hostName = Rules.cleanIdentity(text(), 253)
         onLoadFailed: root.hostName = ""
     }
+    // What the session may do rarely changes, and every read starts three busctl processes. So
+    // the answers are read once at start, again when a view that offers the actions comes on
+    // screen, and every 30 seconds only while such a view is shown or an answer is still missing
+    // (logind not up yet).
+    property var consumers: []
+    readonly property bool unresolved: Object.keys(capabilities).some(function(action) {
+        return root.capabilities[action] === "unavailable";
+    })
+    function acquire(owner) {
+        if (!owner || consumers.indexOf(owner) >= 0) return;
+        consumers = consumers.concat([owner]);
+        if (started) refreshCapabilities();
+    }
+    function release(owner) {
+        if (consumers.indexOf(owner) >= 0) consumers = consumers.filter(function(item) { return item !== owner; });
+    }
     property Timer capabilityPoller: Timer {
         interval: 30000
         repeat: true
-        running: !root.preview
+        running: !root.preview && root.started && (root.consumers.length > 0 || root.unresolved)
         onTriggered: root.refreshCapabilities()
     }
     property Component workerComponent: Component {

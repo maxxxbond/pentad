@@ -24,6 +24,19 @@ Item {
     readonly property int inset: Metrics.capsulePadding
     implicitHeight: 48
 
+    // The session service re-reads what the session may do only while a header is on screen.
+    property var heldSession: null
+    function holdSession(on) {
+        const service = on ? session : heldSession;
+        if (!service || typeof service.acquire !== "function") return;
+        if (on) service.acquire(root);
+        else service.release(root);
+        heldSession = on ? service : null;
+    }
+    onVisibleChanged: holdSession(visible)
+    Component.onCompleted: holdSession(visible)
+    Component.onDestruction: holdSession(false)
+
     function iconUrl(name) { return Qt.resolvedUrl("../../assets/icons/material/controls/" + name); }
 
     function openSettings() {
