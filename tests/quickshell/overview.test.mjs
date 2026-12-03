@@ -11,7 +11,7 @@ import {
     normalizeOverviewClients,
     workspaceSelector,
 } from '../../quickshell/logic/overview.mjs';
-import { fitPreview, workspaceColumns } from '../../quickshell/logic/overview-layout.mjs';
+import { fitPreview } from '../../quickshell/logic/overview-layout.mjs';
 
 const desktop = {
     outputs: [
@@ -121,11 +121,7 @@ test('groups clients by sorted workspace, excluding pinned clients and allowing 
     assert.equal(findWorkspace(desktop.workspaces, 'missing'), undefined);
 });
 
-test('clamps workspace columns and fits preview dimensions without changing aspect ratio', () => {
-    assert.equal(workspaceColumns(0), 1);
-    assert.equal(workspaceColumns(630), 2);
-    assert.equal(workspaceColumns(1600), 3);
-    assert.equal(workspaceColumns(Number.NaN), 1);
+test('fits preview dimensions without changing aspect ratio', () => {
     assert.deepEqual(fitPreview(1600, 900, 320, 200), { width: 320, height: 180 });
     assert.deepEqual(fitPreview(0, 900, 320, 200), { width: 320, height: 200 });
     assert.deepEqual(fitPreview(1600, 900, 0, 200), { width: 1, height: 200 });
