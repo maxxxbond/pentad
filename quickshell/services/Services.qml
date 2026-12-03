@@ -243,6 +243,8 @@ QtObject {
     }
     readonly property Jobs jobs: Jobs {
         fileTools: container.fileTools
+        text: (source, args) => container.text(source, args)
+        plural: (count, one, other, args) => container.plural(count, one, other, args)
         preview: container.preview
         safeMode: container.safeMode
     }

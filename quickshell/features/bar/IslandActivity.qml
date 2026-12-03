@@ -27,6 +27,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: !!root.presentation && root.presentation.busy === true && !root.actionShown
             running: visible
+            progress: root.presentation && typeof root.presentation.progress === 'number' ? root.presentation.progress : -1
             width: Metrics.panelIcon
             height: Metrics.panelIcon
         }

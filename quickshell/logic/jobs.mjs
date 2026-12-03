@@ -14,6 +14,13 @@ const HEAVY = ['media.video', 'media.gif'];
 const STATES = ['queued', 'running', 'done', 'failed', 'cancelled', 'interrupted'];
 const SIZE_CHANGE = /^(pdf\.compress|image\.compress|image\.resize|image\.convert|media\.video|image\.strip)$/;
 const MINUTE = 60000;
+// A job that took at least this long also sends a notification when it ends: by then people have
+// usually turned to something else.
+export const NOTIFY_AFTER_MS = 30000;
+
+const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) =>
+  args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
+const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const string = (value, limit = 4096) => typeof value === 'string' ? value.slice(0, limit) : '';
@@ -138,6 +145,40 @@ export function activityGroups(jobs) {
   };
 }
 
+// --- The island and notifications --------------------------------------------
+
+const percentText = progress => Number.isFinite(progress) ? `${Math.min(99, Math.floor(progressFraction(progress) * 100))}%` : '';
+
+// What the island shows while jobs are active: the newest running job (or, when all wait, the
+// oldest waiting one), how far it is, and how many others there are. null when nothing is active.
+export function islandJobs(jobs, progress = {}, text = english, plural = englishPlural) {
+  const groups = activityGroups(jobs);
+  const count = groups.working.length + groups.waiting.length;
+  if (!count) return null;
+  const job = groups.working[0] || groups.waiting[groups.waiting.length - 1];
+  const fraction = job.state === 'running' && progress && Number.isFinite(progress[job.id]) ? progressFraction(progress[job.id]) : null;
+  const parts = [job.state === 'queued' ? text('Waiting') : percentText(fraction)];
+  if (count > 1) parts.push(plural(count - 1, '+{count} more', '+{count} more'));
+  return { count, title: text('{action} {name}', { action: text(job.label), name: inputName(job, text, plural) }),
+    detail: parts.filter(Boolean).join(' · '), progress: fraction };
+}
+
+// What to say when a job ends, as { tone, title, detail, body }, or null when there is nothing to
+// say: people cancel their own jobs, and an interrupted job is found in the Activity list. `detail`
+// is short enough for the island; `body` is the notification's text, with the whole reason.
+export function finishedNotice(job, text = english, plural = englishPlural) {
+  if (!job || (job.state !== 'done' && job.state !== 'failed')) return null;
+  const view = jobPresentation(job, [job], job.finishedAt, text, plural);
+  if (job.state === 'failed') return { tone: 'error', title: view.title, detail: view.state, body: view.detail };
+  const detail = (job.text ? view.state : doneDetail(job, plural)) || view.state;
+  return { tone: 'success', title: view.title, detail, body: detail };
+}
+
+export function shouldNotify(job) {
+  return !!job && (job.state === 'done' || job.state === 'failed') && job.startedAt > 0
+    && job.finishedAt - job.startedAt >= NOTIFY_AFTER_MS;
+}
+
 // --- Saved history -----------------------------------------------------------
 
 function cleanJob(input) {
@@ -185,9 +226,6 @@ export function serializeJobs(jobs) {
 
 // --- What a row says ---------------------------------------------------------
 
-const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) =>
-  args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
-const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));
 
 function inputName(job, text, plural) {
   const inputs = job.inputs || [];

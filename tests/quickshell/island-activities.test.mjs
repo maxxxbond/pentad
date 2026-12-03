@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation, toolResultEvent }
+import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation, toolResultEvent, opensActivity }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -94,4 +94,18 @@ test('a tool at work shows a ring after a recording, and its result passes like 
   assert.deepEqual(activityPresentation(event), { icon: 'screenshot/error', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'screenshot/check');
   assert.equal(toolResultEvent(null), null);
+});
+
+test('sidebar tool jobs name the job and how far it is, and open the Activity list', () => {
+  const jobs = { count: 3, title: 'Compress clip.mp4', detail: '42% · +2 more', progress: 0.42 };
+  const activity = islandActivity({ jobs, fileJobs: 3 });
+  assert.deepEqual(activity, { kind: 'file-jobs', count: 3, title: 'Compress clip.mp4', detail: '42% · +2 more', progress: 0.42 });
+  const view = activityPresentation(activity);
+  assert.deepEqual([view.title, view.detail, view.busy, view.progress], ['Compress clip.mp4', '42% · +2 more', true, 0.42]);
+  assert.equal(activityPresentation(islandActivity({ jobs: { ...jobs, progress: null } })).progress, null);
+  assert.equal(islandActivity({ jobs: { count: 0 } }), null);
+  assert.equal(opensActivity(activity), true);
+  assert.equal(opensActivity(toolResultEvent({ tone: 'success', title: 'Ready' }, 'jobs')), true);
+  assert.equal(opensActivity(toolResultEvent({ tone: 'success', title: 'Text copied' })), false);
+  assert.equal(opensActivity({ kind: 'recording' }), false);
 });

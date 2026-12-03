@@ -2195,6 +2195,12 @@
     "Cancel all": "Скасувати всі",
     "Show fewer": "Показати менше",
     "Show all {count}": "Показати всі {count}",
+    "+{count} more": {
+      "one": "+ ще {count}",
+      "few": "+ ще {count}",
+      "many": "+ ще {count}",
+      "other": "+ ще {count}"
+    },
     "Copy text": "Скопіювати текст",
     "Drag the area to record": "Виділіть область для запису",
     "Drag over the text to copy it": "Виділіть текст, щоб скопіювати його",
