@@ -23,3 +23,5 @@ QuickSettingsContextMenu 1.0 QuickSettingsContextMenu.qml
 AudioLevelSlider 1.0 AudioLevelSlider.qml
 AudioAppearanceMenu 1.0 AudioAppearanceMenu.qml
 AudioDeviceSection 1.0 AudioDeviceSection.qml
+ScanOverlay 1.0 ScanOverlay.qml
+ScanEffect 1.0 ScanEffect.qml
