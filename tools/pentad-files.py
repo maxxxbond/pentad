@@ -12,6 +12,29 @@ from pentad_files import (
 )
 from pentad_lyrics_cache import read_lyrics_cache, write_lyrics_cache
 
+def _failure(exc: Exception) -> dict:
+    if isinstance(exc, Conflict):
+        return {"ok": False, "reason": "conflict"}
+    if isinstance(exc, ReadOnly):
+        return {"ok": False, "reason": "read-only"}
+    return {"ok": False, "reason": getattr(exc, "reason", "io")}
+
+def read_many(config_root: str, state_root: str, names) -> dict:
+    """Reads several documents in one process, so startup does not start an interpreter per file.
+
+    Each document succeeds or fails on its own; the reply holds one read result per name."""
+    if not isinstance(names, list) or not names or len(names) > len(CONFIG_NAMES | STATE_NAMES):
+        raise InvalidDocument("names must be a non-empty list of documents")
+    documents = {}
+    for name in names:
+        if not isinstance(name, str) or (name not in CONFIG_NAMES and name not in STATE_NAMES):
+            raise InvalidDocument("unknown document")
+        try:
+            documents[name] = read_document(config_root if name in CONFIG_NAMES else state_root, name)
+        except (StoreError, OSError, UnicodeError, ValueError) as exc:
+            documents[name] = _failure(exc)
+    return {"ok": True, "documents": documents}
+
 def main() -> int:
     try:
         parser = argparse.ArgumentParser()
@@ -50,6 +73,10 @@ def main() -> int:
                 result = artwork_touch(os.path.join(args.cache_root, "pentad", "artwork"), request_id)
             else:
                 result = artwork_remove(os.path.join(args.cache_root, "pentad", "artwork"), request_id)
+            sys.stdout.write(json.dumps(result, separators=(",", ":"), ensure_ascii=False) + "\n")
+            return 0
+        if operation == "read-many":
+            result = read_many(args.config_root, args.state_root, request.get("names"))
             sys.stdout.write(json.dumps(result, separators=(",", ":"), ensure_ascii=False) + "\n")
             return 0
         name = request.get("name")

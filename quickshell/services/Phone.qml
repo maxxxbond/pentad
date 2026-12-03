@@ -13,6 +13,8 @@ QtObject {
     property var config
     property bool preview: false
     property bool safeMode: false
+    // False while the shell is still starting; see Config.settled.
+    property bool settled: true
 
     property var state: preview ? Rules.sampleState() : ({ kind: 'unavailable', reason: 'starting', devices: [] })
     readonly property var primary: Rules.primaryDevice(state)
@@ -88,7 +90,9 @@ QtObject {
         running: root.active && root.acquired
         onTriggered: root.refresh()
     }
-    // The start-up reading waits for the config, which carries the helper path.
-    onActiveChanged: if (active) refresh()
-    Component.onCompleted: if (active) refresh()
+    // The start-up reading waits for the config, which carries the helper path, and for the
+    // shell to settle.
+    onActiveChanged: if (active && settled) refresh()
+    onSettledChanged: if (active && settled) refresh()
+    Component.onCompleted: if (active && settled) refresh()
 }

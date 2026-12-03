@@ -101,6 +101,33 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(json.loads(process.stdout), {"ok": True, "revision": None})
         self.assertFalse(config_root.exists())
 
+    def test_cli_reads_many_documents_in_one_request(self):
+        config_root = self.root / "config"
+        state_root = self.root / "state"
+        config_root.mkdir()
+        state_root.mkdir()
+        (config_root / "theme.json").write_text('{"schemaVersion":1}', encoding="utf-8")
+        (state_root / "shelf.json").symlink_to(self.root / "elsewhere")
+
+        def run(request):
+            process = subprocess.run(
+                [sys.executable, "tools/pentad-files.py", "--config-root", str(config_root), "--state-root", str(state_root)],
+                input=json.dumps(request), text=True, capture_output=True, check=True,
+            )
+            self.assertEqual(process.stderr, "")
+            return json.loads(process.stdout)
+
+        reply = run({"operation": "read-many", "names": ["theme", "layout", "shelf"]})
+        self.assertTrue(reply["ok"])
+        documents = reply["documents"]
+        self.assertEqual(documents["theme"]["text"], '{"schemaVersion":1}')
+        self.assertEqual(documents["theme"]["revision"], read_document(config_root, "theme")["revision"])
+        self.assertEqual(documents["layout"], {"ok": True, "revision": None})
+        # One refused file fails alone; the others are still read.
+        self.assertEqual(documents["shelf"], {"ok": False, "reason": "invalid"})
+        self.assertEqual(run({"operation": "read-many", "names": ["theme", "secrets"]}), {"ok": False, "reason": "invalid"})
+        self.assertEqual(run({"operation": "read-many", "names": []}), {"ok": False, "reason": "invalid"})
+
     def test_rejects_symlink_and_oversized_targets(self):
         (self.root / "theme.json").symlink_to(self.root / "elsewhere")
         with self.assertRaises(InvalidDocument):

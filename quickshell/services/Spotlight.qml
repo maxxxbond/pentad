@@ -218,10 +218,20 @@ QtObject {
             if (root.visible && ['spotlight', 'interface'].includes(name) && /^\s*:/.test(root.query)) root.search();
         }
     }
-    Component.onCompleted: if (!services.preview && !services.safeMode) request({ operation: 'history' }, result => {
-        if (result.ok) { history = Dispatch.parseHistory(JSON.stringify(result.history)); if (visible) rerank(); }
-        else error = tr('Launch history unavailable');
-    })
+    // The launch history starts the helper process, so it is read once the shell has settled,
+    // or when Spotlight opens before that.
+    property bool historyRequested: false
+    readonly property bool settled: services.config.settled !== false
+    onSettledChanged: if (settled) loadHistory()
+    Component.onCompleted: if (settled) loadHistory()
+    function loadHistory() {
+        if (historyRequested || services.preview || services.safeMode) return;
+        historyRequested = true;
+        request({ operation: 'history' }, result => {
+            if (result.ok) { history = Dispatch.parseHistory(JSON.stringify(result.history)); if (visible) rerank(); }
+            else error = tr('Launch history unavailable');
+        });
+    }
     function tr(source, args) { return services.text(source, args); }
     property SpotlightHelper helper: SpotlightHelper {
         helperPath: root.services.config.helperPath.replace(/pentad-files\.py$/, 'pentad_spotlight.py')
@@ -268,6 +278,7 @@ QtObject {
         pointerSeen = false;
         windows = windowsEnabled ? currentWindows() : [];
         session.open(); visible = true; search();
+        loadHistory();
         loadSources();
         if (fileIndexAvailable && !services.preview && !services.safeMode)
             fileIndex.request({ operation: 'status' }, reply => { if (reply.reason === 'unavailable') fileIndexAvailable = false; });

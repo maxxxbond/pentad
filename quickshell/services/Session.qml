@@ -9,6 +9,8 @@ QtObject {
     id: root
     property bool preview: false
     property bool safeMode: false
+    // False while the shell is still starting; see Config.settled.
+    property bool settled: true
     readonly property bool writable: !preview && !safeMode
     readonly property string sessionId: Quickshell.env("XDG_SESSION_ID")
     readonly property string userName: Rules.cleanIdentity(Quickshell.env("USER") || Quickshell.env("LOGNAME"))
@@ -123,7 +125,7 @@ QtObject {
             });
         }
     }
-    function initialize() {
+    function initialize(force) {
         if (!controller) controller = Rules.createSessionController({
             writable: function() { return root.writable; },
             capabilities: function() { return root.capabilities; },
@@ -134,7 +136,9 @@ QtObject {
                 root.launch(argv, function(ok, output, reason) { done(ok, reason); });
             }
         });
-        if (preview || started) return;
+        // The account name and the capabilities are read once the shell has settled, or at once
+        // when an action is requested before that.
+        if (preview || started || !(settled || force)) return;
         started = true;
         if (/^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,127}$/.test(userName))
             launch(["getent", "passwd", userName], function(ok, output) {
@@ -145,7 +149,7 @@ QtObject {
     function canRequest(action) {
         return writable && !pending && ["yes", "challenge"].indexOf(capabilities[action]) >= 0;
     }
-    function request(action) { initialize(); return controller.request(action); }
+    function request(action) { initialize(true); return controller.request(action); }
     function confirm() { return controller ? controller.confirm() : false; }
     function cancel() { if (controller) controller.cancel(); }
     function stopWorkers(reason) {
@@ -154,6 +158,7 @@ QtObject {
         readsRemaining = 0;
     }
     Component.onCompleted: initialize()
+    onSettledChanged: if (settled) initialize()
     onPreviewChanged: {
         if (preview) { started = false; cancel(); stopWorkers("read-only"); }
         else Qt.callLater(initialize);
