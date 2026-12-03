@@ -69,8 +69,12 @@ test('group captions exist for all four groups', () => {
 
 test('icons exist and the emoji languages key is listed once', () => {
   for (const page of pages) assert.ok(existsSync(new URL(page.icon, iconRoot)), page.icon);
-  // A row starts with its label on the leading line of the grid: only pages carry an icon.
-  for (const [, item] of items) assert.equal(item.icon, undefined, item.key);
+  // A row starts with its label on the leading line of the grid: only pages and the switches of a
+  // tile section carry an icon, and every icon exists.
+  for (const page of pages) for (const section of page.sections) for (const item of section.items) {
+    if (section.tiles === true && item.control === 'toggle') assert.ok(existsSync(new URL(item.icon, iconRoot)), item.key);
+    else assert.equal(item.icon, undefined, item.key);
+  }
   assert.equal(items.filter(([, item]) => item.document === 'spotlight' && item.path === 'emoji.languages').length, 1);
   assert.deepEqual(pages.find(page => page.id === 'spotlight').sections.flatMap(s => s.items).map(item => item.key),
     ['calculator', 'webSearch', 'webEngine', 'windows', 'fileIndex', 'sourceSsh', 'sourceVscode', 'sourceTmux',

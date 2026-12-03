@@ -60,8 +60,8 @@ PanelWindow {
     ContinuousSurface {
         id: card
         anchors.centerIn: parent
-        width: Math.max(1, Math.min(960, parent.width - 32))
-        height: Math.max(1, Math.min(640, parent.height - 32))
+        width: Math.max(1, Math.min(Metrics.settingsWindowWidth, parent.width - 32))
+        height: Math.max(1, Math.min(Metrics.settingsWindowHeight, parent.height - 32))
         fill: Theme.tokens.surface
         extent: Metrics.radiusPopover
         // A floating surface, like the other full-window overlays: it lifts off the scrim.

@@ -33,6 +33,7 @@ const shortcut = (key, label, keys) =>
 export const pages = [
   {
     id: 'appearance', group: 'personalization', icon: 'tabler/palette-symbolic.svg', label: 'Appearance',
+    summary: 'Theme, accent color and type for the whole shell',
     keywords: ['theme', 'dark', 'light', 'automatic', 'night', 'schedule', 'gtk', 'qt', 'apps', 'accent', 'font', 'motion'],
     sections: [
       { id: 'theme', label: 'Theme', items: [
@@ -49,11 +50,11 @@ export const pages = [
           label: 'Font family',
           help: 'Any installed font; the list previews each one in its own face.' },
       ] },
-      { id: 'apps', label: 'Applications', items: [
+      { id: 'apps', half: true, label: 'Applications', items: [
         toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
           { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, and switches a GTK 3 theme to its light or dark variant when both are installed.' }),
       ] },
-      { id: 'motion', label: 'Motion', items: [
+      { id: 'motion', half: true, label: 'Motion', items: [
         toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,
           { help: 'Turns off most shell transitions.' }),
         { key: 'motionStyle', kind: 'select', control: 'segmented', document: 'theme', path: 'motionStyle', default: 'jelly',
@@ -65,13 +66,14 @@ export const pages = [
   },
   {
     id: 'wallpaper', group: 'personalization', icon: 'tabler/photo-symbolic.svg', label: 'Wallpaper',
+    summary: 'The picture behind your windows and the colors taken from it',
     keywords: ['wallpaper', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'accent', 'palette', 'colors', 'material'],
     sections: [
       { id: 'gallery', label: 'Image', items: [
         { key: 'wallpaperPath', kind: 'text', control: 'wallpapers', document: 'wallpaper', path: 'path', default: '',
           label: 'Wallpaper' },
       ] },
-      { id: 'display', label: 'Display', items: [
+      { id: 'display', half: true, label: 'Display', items: [
         { key: 'wallpaperFill', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'fill', default: 'crop',
           label: 'Fit',
           options: [opt('crop', 'Fill'), opt('fit', 'Fit'), opt('stretch', 'Stretch'),
@@ -90,7 +92,7 @@ export const pages = [
           label: 'Folder',
           help: 'The gallery, random and next wallpaper take images from here.' },
       ] },
-      { id: 'colors', label: 'Colors', items: [
+      { id: 'colors', half: true, label: 'Colors', items: [
         { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'pentad',
           label: 'Shell colors', options: [opt('pentad', 'Pentad'), opt('wallpaper', 'Wallpaper')],
           help: 'Wallpaper tints the panels, text and accent with the colors of the current image and follows it when it changes. Every color keeps the contrast the built-in palette has; when an image cannot give that, Pentad keeps its own colors.' },
@@ -109,16 +111,17 @@ export const pages = [
   },
   {
     id: 'language', group: 'personalization', icon: 'tabler/scale-symbolic.svg', label: 'Language',
+    summary: 'The language of the shell and how dates are written',
     keywords: ['language', 'locale', 'translation', 'english', 'week', 'calendar'],
     sections: [
-      { id: 'interface', label: 'Interface', items: [
+      { id: 'interface', half: true, label: 'Interface', items: [
         { key: 'language', kind: 'select', control: 'segmented', document: 'interface', path: 'language', default: 'auto',
           label: 'Interface language',
           // The languages with a catalog in quickshell/catalogs are added after these two.
           options: [opt('auto', 'Auto'), opt('en', 'English')], optionsFrom: 'interface-languages',
           help: 'Emoji languages are set in Spotlight.' },
       ] },
-      { id: 'formats', label: 'Formats', items: [
+      { id: 'formats', half: true, label: 'Formats', items: [
         { key: 'firstDayOfWeek', kind: 'select', control: 'dropdown', document: 'interface', path: 'firstDayOfWeek', default: 'auto',
           label: 'First day of week',
           options: [opt('auto', 'System default'), opt('monday', 'Monday'),
@@ -129,6 +132,7 @@ export const pages = [
   },
   {
     id: 'network', group: 'devices', icon: 'tabler/wifi-symbolic.svg', label: 'Network',
+    summary: 'Wi-Fi, cable, phone and VPN connections',
     keywords: ['network', 'wifi', 'wi-fi', 'wireless', 'internet', 'password', 'ethernet', 'lan', 'cable', 'wired', 'usb', 'tethering', 'modem', 'mobile', 'lte', '5g', 'apn', 'hotspot', 'vpn', 'wireguard', 'openvpn', 'dns', 'ip', 'dhcp', 'mac', 'metered', 'hidden'],
     sections: [
       { id: 'status', label: 'Status', items: [
@@ -159,6 +163,7 @@ export const pages = [
   },
   {
     id: 'bluetooth', group: 'devices', icon: 'material/bluetooth-symbolic.svg', label: 'Bluetooth',
+    summary: 'Headphones, mice, keyboards and phones',
     keywords: ['bluetooth', 'pair', 'headphones', 'mouse', 'keyboard', 'speaker', 'devices'],
     sections: [
       { id: 'adapter', label: 'Adapter', items: [
@@ -178,6 +183,7 @@ export const pages = [
   },
   {
     id: 'displays', group: 'devices', icon: 'fluent/fluent-desktop-symbolic.svg', label: 'Displays',
+    summary: 'Arrangement, resolution and refresh rate',
     keywords: ['display', 'displays', 'monitor', 'screen', 'resolution', 'refresh rate', 'hz', 'scale', 'scaling', 'hidpi',
       'rotate', 'rotation', 'portrait', 'arrange', 'arrangement', 'position', 'vrr', 'adaptive sync', 'freesync', 'g-sync'],
     sections: [
@@ -194,6 +200,7 @@ export const pages = [
   },
   {
     id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
+    summary: 'Keyboard layouts, mouse and touchpad',
     keywords: ['keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
       'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
     sections: [
@@ -210,10 +217,15 @@ export const pages = [
   },
   {
     id: 'sound', group: 'devices', icon: 'tabler/volume-symbolic.svg', label: 'Sound',
+    summary: 'Speakers, microphone and how loud each app plays',
+    hero: 'sound',
     keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps'],
     sections: [
-      { id: 'devices', label: 'Devices', items: [
-        { key: 'soundPanel', kind: 'text', control: 'panel', panel: 'sound', label: 'Output and input' },
+      { id: 'input', half: true, label: 'Microphone', items: [
+        { key: 'soundInputPanel', kind: 'text', control: 'panel', panel: 'sound-input', label: 'Microphone' },
+      ] },
+      { id: 'outputs', half: true, label: 'Play through', items: [
+        { key: 'soundOutputsPanel', kind: 'text', control: 'panel', panel: 'sound-outputs', label: 'Output device' },
       ] },
       { id: 'apps', label: 'Applications', items: [
         { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'Application volume' },
@@ -226,6 +238,8 @@ export const pages = [
   },
   {
     id: 'power', group: 'devices', icon: 'tabler/battery-symbolic.svg', label: 'Power',
+    summary: 'Battery, brightness and when the screen sleeps',
+    hero: 'power',
     keywords: ['power', 'battery', 'charge', 'charge limit', 'battery health', 'low battery', 'profile', 'performance', 'saver', 'brightness', 'display', 'sleep', 'idle', 'screen off', 'hypridle'],
     sections: [
       { id: 'power', label: 'Battery and mode', items: [
@@ -238,7 +252,7 @@ export const pages = [
         { key: 'idlePanel', kind: 'text', control: 'panel', panel: 'idle', label: 'Screen and sleep',
           help: 'Independent hypridle inactivity timers. Screen locking is configured separately.' },
       ] },
-      { id: 'battery-care', label: 'Battery care', items: [
+      { id: 'battery-care', half: true, label: 'Battery care', items: [
         toggle('batteryWarnings', 'interface', 'batteryWarnings', 'Warn when the battery runs low', true,
           { keywords: ['low battery', 'warning', 'critical'], help: 'A notification at 20%, 10% and 5% while on battery, once each time it discharges.' }),
         { key: 'batteryScreenOff', kind: 'select', control: 'segmented', document: 'interface', path: 'batteryScreenOff', default: 'same',
@@ -246,21 +260,19 @@ export const pages = [
           options: [opt('same', 'As plugged in'), opt('1', '1 min'), opt('2', '2 min'), opt('5', '5 min'), opt('10', '10 min')],
           help: 'A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.' },
       ] },
-      { id: 'bar', label: 'Bar', items: [
+      { id: 'bar', half: true, label: 'Bar', items: [
         toggle('showBatteryPercent', 'layout', 'showBatteryPercent', 'Battery percentage in bar', false),
       ] },
     ],
   },
   {
     id: 'bar', group: 'shell', icon: 'tabler/device-desktop-symbolic.svg', label: 'Bar',
+    summary: 'What the top bar shows and how it looks',
+    hero: 'bar',
     keywords: ['bar', 'height', 'workspaces', 'seconds', 'clock', 'tray', 'battery', 'percent', 'date', '12-hour', '24-hour', 'am', 'pm', 'tools', 'toggles', 'ocr', 'text', 'translate', 'deepl', 'picker', 'eyedropper', 'color', 'image search', 'lens', 'caffeine'],
     tabs: [{ id: 'layout', label: 'Layout' }, { id: 'tools', label: 'Tools' }],
     sections: [
-      { tab: 'layout', id: 'size', label: 'Size', items: [
-        { key: 'barHeight', kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
-          min: 28, max: 40, step: 2, label: 'Bar height' },
-      ] },
-      { tab: 'layout', id: 'content', label: 'Content', items: [
+      { tab: 'layout', id: 'content', half: true, label: 'Content', items: [
         toggle('showActiveTitle', 'layout', 'showActiveTitle', 'Active window title', true),
         toggle('showWorkspaces', 'layout', 'showWorkspaces', 'Workspaces', true),
         { key: 'workspaceCount', kind: 'integer', control: 'slider', document: 'layout', path: 'workspaceCount', default: 5,
@@ -273,7 +285,7 @@ export const pages = [
           label: 'Tray icons',
           options: [opt('soft', 'Soft'), opt('color', 'Color'), opt('monochrome', 'Monochrome')] },
       ] },
-      { tab: 'layout', id: 'clock', label: 'Clock', items: [
+      { tab: 'layout', id: 'clock', half: true, label: 'Clock', items: [
         { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
           label: 'Time format',
           options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
@@ -288,15 +300,19 @@ export const pages = [
         { key: 'clockSize', kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
-      { tab: 'tools', id: 'toggles', label: 'Toggles',
+      { tab: 'layout', id: 'size', label: 'Size', items: [
+        { key: 'barHeight', kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
+          min: 28, max: 40, step: 2, label: 'Bar height' },
+      ] },
+      { tab: 'tools', id: 'toggles', tiles: true, label: 'Toggles',
         help: 'What the left pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'toggle').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible)) },
-      { tab: 'tools', id: 'actions', label: 'Tools',
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
+      { tab: 'tools', id: 'actions', tiles: true, label: 'Tools',
         help: 'What the right pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'action').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible)) },
-      { tab: 'tools', id: 'image-search', label: 'Image search',
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
+      { tab: 'tools', id: 'image-search', half: true, label: 'Image search',
         help: 'The snippet goes to the clipboard; press Ctrl+V on the search page.',
         items: [
           { key: 'searchMode', kind: 'select', control: 'segmented', document: 'layout', path: 'barTools.search.mode', default: 'ask',
@@ -309,7 +325,7 @@ export const pages = [
           ...searchEngines.map(engine => toggle('engine-' + engine.id, 'layout', 'barTools.search.engines.' + engine.id,
             'Search: {name}', true, { labelArgs: { name: engine.name } })),
         ] },
-      { tab: 'tools', id: 'text', label: 'Text and color', items: [
+      { tab: 'tools', id: 'text', half: true, label: 'Text and color', items: [
         { key: 'ocrLanguages', kind: 'text', control: 'text', document: 'layout', path: 'barTools.ocr.languages', default: 'eng',
           label: 'Recognition languages',
           help: 'Tesseract codes joined by "+", for example eng+ukr. Language packs must be installed.' },
@@ -336,6 +352,7 @@ export const pages = [
   },
   {
     id: 'control-center', group: 'shell', icon: 'material/speed-symbolic.svg', label: 'Control center',
+    summary: 'The tiles in the right-hand menu, in your order',
     keywords: ['control center', 'quick settings', 'tiles', 'audio', 'osd', 'volume', 'brightness'],
     sections: [
       { id: 'items', label: 'Items', items: [
@@ -351,6 +368,7 @@ export const pages = [
   },
   {
     id: 'widgets', group: 'shell', icon: 'material/extension-symbolic.svg', label: 'Widgets',
+    summary: 'Pick what lives in your panels. Anyone can make one.',
     keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
     sections: [
       { id: 'catalog', label: 'Catalog',
@@ -367,36 +385,38 @@ export const pages = [
   },
   {
     id: 'spotlight', group: 'shell', icon: 'material/radio-button-checked-symbolic.svg', label: 'Spotlight',
+    summary: 'What the search box finds and how it pastes',
+    hero: 'spotlight',
     keywords: ['spotlight', 'search', 'emoji', 'languages', 'calculator', 'web', 'engine', 'clipboard', 'paste',
       'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes', 'captures'],
     sections: [
-      { id: 'results', label: 'Results', items: [
+      { id: 'results', tiles: true, label: 'Results', items: [
         toggle('calculator', 'spotlight', 'calculator', 'Calculator', true,
-          { help: 'Evaluates expressions such as 2*(3+4) right in the search field.' }),
+          { icon: 'tabler/gauge-symbolic.svg', help: 'Evaluates expressions such as 2*(3+4) right in the search field.' }),
         toggle('webSearch', 'spotlight', 'webSearch', 'Web search', true,
-          { help: 'Adds a row that opens the query in your browser. Nothing is sent until you choose it.' }),
+          { icon: 'material/media/search-symbolic.svg', help: 'Adds a row that opens the query in your browser. Nothing is sent until you choose it.' }),
         { key: 'webEngine', kind: 'select', control: 'dropdown', document: 'spotlight', path: 'webEngine', default: 'duckduckgo',
           label: 'Search engine',
           options: webSearchEngines.map(engine => opt(engine.id, engine.name)),
           visibleWhen: { key: 'webSearch', equals: true } },
         toggle('windows', 'spotlight', 'windows', 'Open windows', true,
-          { help: 'Finds windows by title or app and switches to them.' }),
+          { icon: 'tabler/device-desktop-symbolic.svg', help: 'Finds windows by title or app and switches to them.' }),
         toggle('fileIndex', 'spotlight', 'fileIndex', 'Live file index', true,
-          { help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
+          { icon: 'spotlight/folder.svg', help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
       ] },
-      { id: 'sources', label: 'Sources', items: [
+      { id: 'sources', tiles: true, label: 'Sources', summary: 'Extra places Spotlight looks in', items: [
         toggle('sourceSsh', 'spotlight', 'sources.ssh', 'SSH hosts', true,
-          { help: 'Hosts from ~/.ssh/config. Type ssh to list them all.' }),
+          { icon: 'material/settings-ethernet-symbolic.svg', help: 'Hosts from ~/.ssh/config. Type ssh to list them all.' }),
         toggle('sourceVscode', 'spotlight', 'sources.vscode', 'Recent projects', true,
-          { help: 'Folders recently opened in VS Code, VSCodium or Cursor. Type code to list them all.' }),
+          { icon: 'material/tools/code-symbolic.svg', help: 'Folders recently opened in VS Code, VSCodium or Cursor. Type code to list them all.' }),
         toggle('sourceTmux', 'spotlight', 'sources.tmux', 'Terminal sessions', true,
-          { help: 'Running tmux sessions. Type tmux to list them all.' }),
+          { icon: 'tabler/keyboard-symbolic.svg', help: 'Running tmux sessions. Type tmux to list them all.' }),
         toggle('sourceObsidian', 'spotlight', 'sources.obsidian', 'Notes', true,
-          { help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
+          { icon: 'material/stash/sticky-note-2-symbolic.svg', help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
         toggle('sourceCaptures', 'spotlight', 'sources.captures', 'Captures', true,
-          { help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
+          { icon: 'material/screenshot-region-symbolic.svg', help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
       ] },
-      { id: 'clipboard', label: 'Clipboard', items: [
+      { id: 'clipboard', half: true, label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',
           label: 'Enter in clipboard', keywords: ['paste', 'copy'],
           options: [opt('paste', 'Paste'), opt('copy', 'Copy')],
@@ -408,7 +428,7 @@ export const pages = [
           help: 'Auto presses Ctrl+Shift+V in terminals and Ctrl+V everywhere else.',
           visibleWhen: { key: 'clipboardEnter', equals: 'paste' } },
       ] },
-      { id: 'emoji', label: 'Emoji', items: [
+      { id: 'emoji', half: true, label: 'Emoji', summary: 'Names you can search emoji by', items: [
         { key: 'emojiLanguages', kind: 'select', control: 'chips', document: 'spotlight', path: 'emoji.languages', default: 'auto',
           label: 'Emoji languages', keywords: ['language'],
           sentinel: 'auto', sentinelLabel: 'Auto', choices: emojiLanguageChoices,
@@ -418,6 +438,7 @@ export const pages = [
   },
   {
     id: 'notifications', group: 'behavior', icon: 'material/notifications-symbolic.svg', label: 'Notifications',
+    summary: 'How alerts appear, and when they keep quiet',
     keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration', 'focus', 'quiet', 'mute', 'app', 'schedule', 'fullscreen', 'screen share'],
     sections: [
       { id: 'general', label: 'General', items: [
@@ -436,7 +457,7 @@ export const pages = [
           min: 1, max: 5, step: 1, label: 'On screen at once',
           help: 'Older popups move to the notification center.' },
       ] },
-      { id: 'focus', label: 'Automatic Do not disturb', items: [
+      { id: 'focus', half: true, label: 'Automatic Do not disturb', items: [
         toggle('focusFullscreen', 'interface', 'focusFullscreen', 'While a window is fullscreen', true, {
           keywords: ['game', 'video', 'film', 'presentation', 'focus'],
           help: 'Games, films and slides are not interrupted. Critical notifications still appear.' }),
@@ -451,7 +472,7 @@ export const pages = [
         { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
           label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
       ] },
-      { id: 'focus-sessions', label: 'Focus sessions', items: [
+      { id: 'focus-sessions', half: true, label: 'Focus sessions', items: [
         { key: 'focusLength', kind: 'select', control: 'segmented', document: 'interface', path: 'focusLength', default: 25,
           label: 'Session length', keywords: ['focus', 'pomodoro', 'timer', 'work', 'session'],
           options: [opt(15, '15 min'), opt(25, '25 min'), opt(50, '50 min'), opt(90, '90 min')],
@@ -467,6 +488,7 @@ export const pages = [
   },
   {
     id: 'screenshots', group: 'behavior', icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshots',
+    summary: 'Where captures go and the keys that take them',
     keywords: ['screenshot', 'capture'],
     sections: [
       { id: 'capture', label: 'Capture', items: [
@@ -477,6 +499,7 @@ export const pages = [
   },
   {
     id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
+    summary: 'The lock screen, what reopens after login, and passwords',
     keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator', 'restore', 'reopen', 'apps'],
     sections: [
       { id: 'lock', label: 'Lock screen', items: [
@@ -486,13 +509,13 @@ export const pages = [
           label: 'Preferred player',
           help: 'MPRIS player id; empty means any.' },
       ] },
-      { id: 'restore', label: 'Restore apps', items: [
+      { id: 'restore', half: true, label: 'Restore apps', items: [
         { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
           label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
           options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
           help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
       ] },
-      { id: 'admin', label: 'Administrator rights', items: [
+      { id: 'admin', half: true, label: 'Administrator rights', items: [
         toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
           keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
           help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
@@ -503,6 +526,7 @@ export const pages = [
     // Every item edits the `models` document (logic/models.mjs) through services.modelSettings,
     // except the local-only switch, which is an ordinary toggle.
     id: 'models', group: 'behavior', icon: 'material/memory-symbolic.svg', label: 'Models',
+    summary: 'Local and cloud models that power smart features',
     keywords: ['models', 'ai', 'llm', 'ollama', 'openai', 'openrouter', 'anthropic', 'gemini', 'provider', 'api key', 'key', 'local', 'cloud', 'vram', 'chat', 'embeddings', 'translation', 'privacy', 'worker', 'cache'],
     sections: [
       { id: 'overview', untitled: true, label: 'Overview', items: [
@@ -537,13 +561,14 @@ export const pages = [
   },
   {
     id: 'datetime', group: 'system', icon: 'material/tools/schedule-symbolic.svg', label: 'Date & time',
+    summary: 'Clock, time zone, calendars and reminders',
     keywords: ['date', 'time', 'timezone', 'time zone', 'ntp', 'clock', '24-hour', 'week', 'calendar', 'caldav', 'ics',
       'reminder', 'events'],
     sections: [
       { id: 'zone', label: 'Time', items: [
         { key: 'datetimePanel', kind: 'text', control: 'panel', panel: 'datetime', label: 'Zone and sync' },
       ] },
-      { id: 'formats', label: 'Formats', items: [
+      { id: 'formats', half: true, label: 'Formats', items: [
         { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
           label: 'Time format',
           options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
@@ -552,11 +577,7 @@ export const pages = [
           options: [opt('auto', 'System default'), opt('monday', 'Monday'),
             opt('sunday', 'Sunday'), opt('saturday', 'Saturday')] },
       ] },
-      { id: 'calendars', label: 'Calendars',
-        help: 'Events from these calendars appear in the calendar in the control center. Pentad only reads them.', items: [
-        { key: 'calendarsPanel', kind: 'text', control: 'panel', panel: 'calendars', label: 'Calendars' },
-      ] },
-      { id: 'reminders', label: 'Reminders', items: [
+      { id: 'reminders', half: true, label: 'Reminders', items: [
         toggle('calendarReminders', 'calendars', 'reminders', 'Remind me of events', true,
           { help: 'A notification appears when an event is about to start.' }),
         { key: 'calendarDefaultReminder', kind: 'integer', control: 'slider', document: 'calendars', path: 'defaultReminder',
@@ -564,11 +585,16 @@ export const pages = [
           help: 'For timed events without a reminder of their own. 0 means only the calendar\'s own reminders.',
           visibleWhen: { key: 'calendarReminders', equals: true } },
       ] },
+      { id: 'calendars', label: 'Calendars',
+        help: 'Events from these calendars appear in the calendar in the control center. Pentad only reads them.', items: [
+        { key: 'calendarsPanel', kind: 'text', control: 'panel', panel: 'calendars', label: 'Calendars' },
+      ] },
     ],
   },
   {
     id: 'default-apps', group: 'system', icon: 'material/tools/folder-open-symbolic.svg',
     label: 'Default apps',
+    summary: 'Which app opens each kind of file and link',
     keywords: ['default', 'apps', 'applications', 'browser', 'mail', 'open with', 'mime'],
     sections: [
       { id: 'apps', label: 'Open with',
@@ -579,6 +605,7 @@ export const pages = [
   },
   {
     id: 'shortcuts', group: 'system', icon: 'material/keyboard-symbolic.svg', label: 'Shortcuts',
+    summary: 'Keys for the actions of the shell itself',
     keywords: ['shortcuts', 'keys', 'hotkeys'],
     sections: [
       { id: 'navigation', label: 'Navigation',
@@ -601,16 +628,17 @@ export const pages = [
   },
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
+    summary: 'Memory use and checkpoints you can go back to',
     keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus'],
     sections: [
-      { id: 'performance', label: 'Performance', items: [
+      { id: 'performance', half: true, label: 'Performance', items: [
         { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'speed',
           label: 'Bar menus',
           options: [opt('speed', 'Speed'), opt('memory', 'Save memory')],
           help: 'Build bar menus ahead of time so they open instantly. Uses more memory. '
             + 'After switching to Save memory, menus that are already built are released when the shell restarts.' },
       ] },
-      { id: 'backup', label: 'Backups',
+      { id: 'backup', half: true, label: 'Backups',
         help: 'A checkpoint saves the current theme and layout.', items: [
         { key: 'checkpoint', kind: 'text', control: 'button', action: 'config.checkpoint',
           label: 'Create checkpoint' },
@@ -621,6 +649,7 @@ export const pages = [
   },
   {
     id: 'about', group: 'system', icon: 'pentad/info-symbolic.svg', label: 'About',
+    summary: 'This computer and this copy of Pentad',
     keywords: ['about', 'system', 'hostname', 'kernel', 'cpu', 'memory', 'version', 'uptime', 'welcome', 'tour', 'first start'],
     sections: [
       { id: 'device', label: 'Device', items: [

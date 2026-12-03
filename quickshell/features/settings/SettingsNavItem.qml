@@ -11,13 +11,12 @@ Button {
     property bool collapsed: false
     // Optional count badge (for example the number of widgets). Empty hides it.
     property string badge: ""
-    // Selection is tonal elevation, never an accent fill: the capsule lifts one step, the label
-    // reaches full strength and only the icon carries the accent. Hover and press lay the usual
-    // state layers over it. Every state is the same ink at a different share, so the fill fades
-    // from one to the next without passing through another hue.
-    readonly property real stateLayer: (active ? Metrics.stateSelected : 0)
-        + (down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0)
-    readonly property color foreground: active || hovered ? Theme.tokens.text : Theme.tokens.textMuted
+    // The current page is the one accent capsule in the sidebar, with onAccent ink (bento layout,
+    // user decision 2026-12-03); every other item rests without a box. Hover and press lay the usual
+    // state layers over either, in the ink that sits on that fill.
+    readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
+    readonly property color foreground: active ? Theme.tokens.onAccent
+        : hovered ? Theme.tokens.text : Theme.tokens.textMuted
     text: label
     implicitHeight: collapsed ? Metrics.settingsRailItem : Metrics.settingsNavItem
     implicitWidth: collapsed ? Metrics.settingsRailItem : 200
@@ -29,8 +28,10 @@ Button {
     Accessible.selected: active
 
     background: ContinuousSurface {
-        fill: Qt.alpha(Theme.tokens.text, control.stateLayer)
-        edge: control.visualFocus ? Theme.tokens.accent : "transparent"
+        fill: control.active ? Qt.tint(Theme.tokens.accent, Qt.alpha(Theme.tokens.onAccent, control.stateLayer))
+            : Qt.alpha(Theme.tokens.text, control.stateLayer)
+        // On the accent capsule the ring takes the page ink, which stands apart from the accent.
+        edge: control.visualFocus ? (control.active ? Theme.tokens.text : Theme.tokens.accent) : "transparent"
         // Capsule (user decision, 2026-10-20); the collapsed rail item is a circle.
         capsule: true
         Behavior on fill {
@@ -48,7 +49,7 @@ Button {
             visible: control.iconSource !== ""
             source: control.iconSource
             pixelSize: Metrics.exposedIcon
-            color: control.active ? Theme.tokens.accent : control.foreground
+            color: control.foreground
             anchors.verticalCenter: parent.verticalCenter
             anchors.horizontalCenter: control.collapsed ? parent.horizontalCenter : undefined
             x: control.collapsed ? 0 : (control.mirrored ? parent.width - width : 0)
@@ -82,11 +83,11 @@ Button {
             objectName: "settings-nav-badge"
             visible: control.badge !== "" && !control.collapsed
             // A small tonal pill, as in PentadSectionHeader. A layer rather than a surface colour,
-            // so it stays visible on the lifted capsule of the active item.
+            // so it stays visible on the accent capsule of the active item.
             width: Math.max(height, badgeLabel.implicitWidth + Metrics.space3)
             height: 20
             radius: height / 2
-            color: Theme.tokens.layerSelected
+            color: control.active ? Qt.alpha(Theme.tokens.onAccent, Metrics.stateSelected) : Theme.tokens.layerSelected
             anchors.verticalCenter: parent.verticalCenter
             x: control.mirrored ? 0 : parent.width - width
             PentadText {
@@ -95,7 +96,7 @@ Button {
                 text: control.badge
                 textFormat: Text.PlainText
                 role: "caption"
-                color: Theme.tokens.textMuted
+                color: control.active ? Theme.tokens.onAccent : Theme.tokens.textMuted
             }
         }
     }

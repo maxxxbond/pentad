@@ -5,6 +5,9 @@ import qs.theme
 
 // A 12 px sentence-case caption above one raised card. Rows inside are flattened onto the card
 // and separated by thin inset lines drawn by the rows themselves; the card has no outline.
+// With `prominent` (the Settings pages) the title is a 16 px heading: inside the card, on the rows'
+// leading line, when the section is framed, and above it when the editors bring their own cards.
+// A prominent card fills the height it is given, so two cards side by side end on one line.
 Item {
     id: root
     property string title: ""
@@ -15,17 +18,27 @@ Item {
     property bool collapsed: false
     // `framed: false` drops the card for full-width editors that bring their own (the widget catalog).
     property bool framed: true
+    property bool prominent: false
+    // One muted line under a prominent heading inside the card.
+    property string summary: ""
     default property alias content: fields.data
     readonly property bool wide: width >= 560
     readonly property bool bodyVisible: !(collapsible && collapsed)
     readonly property bool mirrored: LayoutMirroring.enabled
+    // The title sits inside the card: the caption row above is not drawn.
+    readonly property bool titleInside: prominent && framed && !collapsible && (title !== "" || helpText !== "")
+    // The heading block inside the card: 16 above the heading, the heading, then 4 before the rows.
+    readonly property real insideHeight: titleInside
+        ? Metrics.space4 + insideHeader.height + (insideSummary.visible ? insideSummary.height : 0) + Metrics.space1 : 0
     // No title and no help: the caption row takes no room.
-    readonly property bool captioned: title !== "" || helpText !== "" || collapsible
+    readonly property bool captioned: !titleInside && (title !== "" || helpText !== "" || collapsible)
     readonly property real captionGap: captioned ? Metrics.space2 : 0
     // The caption text starts on the rows' leading line: Metrics.settingsRowInset from the card
     // edge, less the caption button's own padding.
     readonly property real captionInset: Metrics.settingsRowInset - Metrics.space1
-    implicitHeight: header.height + (bodyVisible && fields.implicitHeight > 0 ? captionGap + fields.implicitHeight : 0)
+    // A titled card keeps 4 px under its last row, so the air below the rows matches the air above the heading.
+    implicitHeight: titleInside ? insideHeight + fields.implicitHeight + Metrics.space1
+        : header.height + (bodyVisible && fields.implicitHeight > 0 ? captionGap + fields.implicitHeight : 0)
     Accessible.name: title
     Accessible.role: Accessible.Grouping
 
@@ -80,9 +93,9 @@ Item {
                         - (info.visible ? info.width + header.spacing : 0) - Metrics.space2))
                     text: root.title
                     textFormat: Text.PlainText
-                    role: "caption"
-                    font.weight: Font.Medium
-                    color: captionButton.hovered && root.collapsible ? Theme.tokens.text : Theme.tokens.textMuted
+                    role: root.prominent ? "section" : "caption"
+                    font.weight: root.prominent ? Font.DemiBold : Font.Medium
+                    color: root.prominent || (captionButton.hovered && root.collapsible) ? Theme.tokens.text : Theme.tokens.textMuted
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
                     anchors.verticalCenter: parent.verticalCenter
@@ -104,17 +117,65 @@ Item {
         objectName: "settings-section-card"
         visible: root.framed && root.bodyVisible && fields.implicitHeight > 0
         x: 0
-        y: header.height + root.captionGap
+        y: root.titleInside ? 0 : header.height + root.captionGap
         width: root.width
-        height: fields.implicitHeight
+        height: root.titleInside ? Math.max(root.height, root.implicitHeight) : fields.implicitHeight
         fill: Theme.tokens.surfaceRaised
         extent: Metrics.radiusCard
+    }
+    Row {
+        id: insideHeader
+        objectName: "settings-section-heading"
+        visible: root.titleInside
+        x: root.mirrored ? root.width - width - Metrics.settingsRowInset : Metrics.settingsRowInset
+        y: Metrics.space4
+        height: visible ? Math.max(insideTitle.implicitHeight, insideInfo.visible ? insideInfo.height : 0) : 0
+        spacing: Metrics.space1
+        layoutDirection: root.mirrored ? Qt.RightToLeft : Qt.LeftToRight
+        PentadText {
+            id: insideTitle
+            objectName: "settings-section-title"
+            width: Math.min(implicitWidth, Math.max(0, root.width - 2 * Metrics.settingsRowInset
+                - (insideInfo.visible ? insideInfo.width + insideHeader.spacing : 0)))
+            text: root.title
+            textFormat: Text.PlainText
+            role: "section"
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+            anchors.verticalCenter: parent.verticalCenter
+            Accessible.role: Accessible.Heading
+            Accessible.name: root.title
+        }
+        PentadInfoButton {
+            id: insideInfo
+            objectName: "settings-section-info"
+            visible: root.helpText !== ""
+            helpText: root.helpText
+            accessibleName: root.infoAccessibleName
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+    PentadText {
+        id: insideSummary
+        objectName: "settings-section-summary"
+        visible: root.titleInside && root.summary !== ""
+        x: Metrics.settingsRowInset
+        y: insideHeader.y + insideHeader.height
+        width: root.width - 2 * Metrics.settingsRowInset
+        height: visible ? Math.ceil(implicitHeight) : 0
+        text: root.summary
+        textFormat: Text.PlainText
+        color: Theme.tokens.textMuted
+        horizontalAlignment: root.mirrored ? Text.AlignRight : Text.AlignLeft
+        elide: Text.ElideRight
+        wrapMode: Text.NoWrap
     }
     Column {
         id: fields
         objectName: "settings-section-fields"
         x: 0
-        y: header.height + root.captionGap
+        y: root.titleInside ? root.insideHeight : header.height + root.captionGap
         width: root.width
         visible: root.bodyVisible
         spacing: 0
