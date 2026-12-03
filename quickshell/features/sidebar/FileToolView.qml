@@ -399,29 +399,13 @@ Item {
                 objectName: root.toolId + '-run'
                 text: root.running ? 'Cancel' : Files.runLabel(root.action, root.files.length)
                 requestedEnabled: root.running || root.check.ok
-                // The one thing to do next: an accent fill while it can start, a plain chip for Cancel.
-                readonly property bool primary: enabled && !root.running
-                restFill: primary ? Theme.tokens.accent : Theme.tokens.surfaceRaised
-                ink: primary ? Theme.tokens.onAccent : Theme.tokens.text
+                // The one primary of the panel while there is something to start. Once a result
+                // is shown its Open takes that place, and Cancel backs out quietly.
+                variant: root.running ? 'quiet' : root.outputs.length > 0 ? 'secondary' : 'primary'
+                leadingIcon: Qt.resolvedUrl('../../assets/icons/material/' + (root.running ? 'media/close' : 'media/play-arrow') + '-symbolic.svg')
                 onClicked: root.running ? root.cancel() : root.start()
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
-                contentItem: Row {
-                    spacing: Metrics.space2
-                    PentadIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: Qt.resolvedUrl('../../assets/icons/material/' + (root.running ? 'media/close' : 'media/play-arrow') + '-symbolic.svg')
-                        pixelSize: Metrics.panelIcon
-                        color: runButton.primary ? Theme.tokens.onAccent : Theme.tokens.textMuted
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: runButton.text
-                        color: !runButton.enabled ? Theme.tokens.textMuted : root.running ? Theme.tokens.text : Theme.tokens.onAccent
-                        font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody; font.weight: Font.Medium
-                    }
-                }
             }
             BusyIndicator {
                 anchors.verticalCenter: parent.verticalCenter

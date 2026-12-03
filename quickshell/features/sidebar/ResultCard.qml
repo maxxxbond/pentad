@@ -191,8 +191,7 @@ Item {
                     objectName: 'result-open'
                     text: root.t('Open')
                     controlHeight: Metrics.controlSmall
-                    restFill: Theme.tokens.accent
-                    ink: Theme.tokens.onAccent
+                    variant: 'primary'
                     onClicked: Qt.openUrlExternally(root.first.uri)
                 }
                 PentadButton {
