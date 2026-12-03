@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[2]
 PACMAN = ROOT / "packaging/pacman"
 SERVER = "Server = https://maxxxbond.github.io/pentad/$arch"
 KEY_URL = "https://maxxxbond.github.io/pentad/pentad.asc"
+INSTALL = "curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh"
+HOOK = "packaging/pacman/hook/pentad-quickshell.hook"
+CHECK = "packaging/pacman/hook/quickshell-qt-check"
+PKGBUILDS = ("packaging/arch/PKGBUILD", "packaging/aur/pentad/PKGBUILD", "packaging/aur/pentad-git/PKGBUILD")
 
 
 def fingerprint(key: Path) -> str:
@@ -28,8 +32,67 @@ class PacmanRepositoryTest(unittest.TestCase):
         self.readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
 
-    def test_build_script_is_executable(self):
-        self.assertTrue(os.access(PACMAN / "build-repo.sh", os.X_OK))
+    def test_scripts_are_executable(self):
+        for script in ("build-repo.sh", "install.sh", "hook/quickshell-qt-check"):
+            self.assertTrue(os.access(PACMAN / script, os.X_OK), script)
+
+    def test_readme_and_index_give_the_one_command_install(self):
+        index = (PACMAN / "index.html").read_text(encoding="utf-8")
+        for text in (self.readme, index):
+            self.assertIn(INSTALL, text)
+            self.assertIn("pentad pentad-quickshell", text)
+
+    def test_installer_names_the_published_repository(self):
+        installer = (PACMAN / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("repository=https://maxxxbond.github.io/pentad\n", installer)
+        self.assertIn("packages='pentad pentad-quickshell'", installer)
+        # Everything runs inside main(), so a download cut short runs nothing.
+        self.assertTrue(installer.rstrip().endswith('main "$@"'))
+
+    @unittest.skipUnless((PACMAN / "pentad.asc").exists() and shutil.which("gpg"), "no published key yet")
+    def test_installer_trusts_only_the_published_key(self):
+        installer = (PACMAN / "install.sh").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"^  fingerprint=(\S+)$", installer, re.M), [fingerprint(PACMAN / "pentad.asc")])
+
+    def test_quickshell_package_replaces_arch_quickshell(self):
+        pkgbuild = (PACMAN / "quickshell/PKGBUILD").read_text(encoding="utf-8")
+        self.assertIn("pkgname=pentad-quickshell\n", pkgbuild)
+        self.assertIn('provides=("quickshell=$pkgver")', pkgbuild)
+        self.assertIn("conflicts=('quickshell' 'quickshell-git')", pkgbuild)
+        version = re.search(r"^pkgver=(.+)$", pkgbuild, re.M).group(1)
+        minimum = re.search(r"'quickshell>=([0-9.]+)'", (ROOT / PKGBUILDS[1]).read_text(encoding="utf-8")).group(1)
+        self.assertGreaterEqual(tuple(map(int, version.split("."))), tuple(map(int, minimum.split("."))))
+
+    def test_every_package_installs_the_qt_check_hook(self):
+        hook = (ROOT / HOOK).read_text(encoding="utf-8")
+        self.assertIn("Exec = /usr/lib/pentad/quickshell-qt-check", hook)
+        for name in ("qt6-base", "qt6-declarative", "quickshell", "pentad-quickshell"):
+            self.assertIn(f"Target = {name}\n", hook)
+        for path in PKGBUILDS:
+            pkgbuild = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn(f'{HOOK} "$pkgdir/usr/share/libalpm/hooks/pentad-quickshell.hook"', pkgbuild, path)
+            self.assertIn(f'{CHECK} "$pkgdir/usr/lib/pentad/quickshell-qt-check"', pkgbuild, path)
+
+    def test_qt_check_explains_a_mismatch_and_never_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bin_dir = Path(directory)
+            (bin_dir / "qs").write_text('#!/bin/sh\necho "COMPATIBILITY WARNING: Quickshell was built against Qt 6.12.0 '
+                                        'but the system has updated to Qt 6.12.1 without rebuilding the package."\nexit 1\n')
+            (bin_dir / "pacman").write_text("#!/bin/sh\necho quickshell-git\n")
+            for tool in ("qs", "pacman"):
+                (bin_dir / tool).chmod(0o755)
+            done = subprocess.run(["sh", str(ROOT / CHECK)], capture_output=True, text=True,
+                                  env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("built against Qt 6.12.0", done.stdout)
+        self.assertIn("paru -S --rebuild quickshell-git", done.stdout)
+
+    def test_quickshell_is_renewed_after_qt_updates(self):
+        refresh = (ROOT / ".github/workflows/pacman-repository.yml").read_text(encoding="utf-8")
+        self.assertIn("schedule:", refresh)
+        self.assertIn("build-repo.sh --refresh site", refresh)
+        self.assertIn("group: pacman-repository", refresh)
+        self.assertIn("group: pacman-repository", self.release)
 
     def test_readme_and_index_name_the_same_repository(self):
         index = (PACMAN / "index.html").read_text(encoding="utf-8")

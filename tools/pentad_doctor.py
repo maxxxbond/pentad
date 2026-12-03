@@ -150,6 +150,25 @@ def quickshell_version(qs: str, env) -> tuple[int, int, int] | None:
     match = re.search(r"(\d+)\.(\d+)\.(\d+)", output or "")
     return tuple(int(part) for part in match.groups()) if match else None
 
+def quickshell_qt_mismatch(qs: str, env) -> tuple[str, str] | None:
+    """(built for, installed) when Quickshell was built for another Qt release than the installed one.
+
+    Quickshell uses private Qt APIs and crashes under a Qt release it was not built for; 0.3.2 and newer
+    compare the two with --private-check-compat. Older versions reject the flag, which counts as no answer.
+    """
+    executable = which(qs, env)
+    if not executable:
+        return None
+    try:
+        result = subprocess.run([executable, "--private-check-compat"], capture_output=True, text=True,
+                                timeout=5, env=dict(env))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode == 0:
+        return None
+    match = re.search(r"built against Qt (\S+) but the system has updated to Qt (\S+)", result.stdout + result.stderr)
+    return (match.group(1), match.group(2)) if match else None
+
 def qt_directories(env, system_root: Path) -> tuple[list[Path], list[Path]]:
     """Return candidate Qt 6 QML and plugin directories, most specific first."""
     qml, plugins = [], []
@@ -1047,6 +1066,12 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         shown = ".".join(map(str, version))
         require(version >= MINIMUM_QUICKSHELL, f"Quickshell {shown}",
                 text("version {minimum} or newer is needed", minimum=minimum), "quickshell")
+        mismatch = quickshell_qt_mismatch(qs, env)
+        if mismatch:
+            require(False, text("Quickshell for this Qt"),
+                    text("built for Qt {built}, but Qt {installed} is installed, which can crash the shell; "
+                         "install pentad-quickshell from the Pentad repository or rebuild quickshell",
+                         built=mismatch[0], installed=mismatch[1]))
     require(which("Hyprland", env) is not None or which("hyprland", env) is not None, "Hyprland",
             text("not found"), "hyprland")
     report.row("ok", f"Python {sys.version_info.major}.{sys.version_info.minor}")
