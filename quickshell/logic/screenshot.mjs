@@ -307,6 +307,9 @@ export function blurBlock(annotation) {
 }
 
 // Black or white, whichever reads on `color` (#RRGGBB); used for the number inside a step.
+// The colours offered for annotations, first is the default.
+export const inkColors = Object.freeze(['#ff5252', '#ffb74d', '#fff176', '#81c784', '#64b5f6', '#7986cb', '#ba68c8', '#ffffff', '#9e9e9e', '#111111']);
+
 export function inkOn(color) {
   const hex = String(color).replace('#', '');
   if (hex.length !== 6) return '#ffffff';

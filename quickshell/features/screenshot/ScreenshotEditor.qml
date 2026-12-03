@@ -476,13 +476,6 @@ Item {
         visible: !canvas.selecting && root.mode !== 'pick' && !root.choosingAction
         services: root.services
         tool: root.tool
-        selectedType: root.selectedAnnotation ? root.selectedAnnotation.type : ''
-        annotationColor: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.color : root.color
-        strokeWidth: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.strokeWidth : root.strokeWidth
-        fontSize: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.fontSize : root.fontSize
-        startCap: root.shownLineStyle.startCap || 'none'
-        endCap: root.shownLineStyle.endCap || 'none'
-        dash: root.shownLineStyle.dash || 'solid'
         layersOpen: root.layersOpen
         onLayersToggled: {
             root.layersOpen = !root.layersOpen;
@@ -507,6 +500,46 @@ Item {
             if (textInput.visible && !root.commitText())
                 return;
             root.tool = value;
+            root.forceActiveFocus();
+        }
+        onUndoRequested: root.edit(Model.undo(root.document))
+        onRedoRequested: root.edit(Model.redo(root.document))
+        onCopyRequested: root.exportAction('copy', false)
+        onSaveRequested: root.exportAction('save', false)
+        onCloseRequested: root.requestClose()
+    }
+    // What the active tool draws, or the selected annotation: its own properties beside the toolbar.
+    ScreenshotInspector {
+        id: inspector
+        objectName: 'screenshot-inspector'
+        readonly property bool fitsBelow: toolbar.y + toolbar.height + Metrics.space2 + height <= root.height - Metrics.space2
+        readonly property bool fitsRight: toolbar.x + toolbar.width + Metrics.space2 + width <= root.width - Metrics.space2
+        visible: toolbar.visible && hasContent
+        services: root.services
+        kind: root.tool === 'select' ? (root.selectedAnnotation ? root.selectedAnnotation.type : '') : root.tool
+        editingSelection: !!root.selectedAnnotation && (root.tool === 'select' || root.tool === root.selectedAnnotation.type)
+        locked: editingSelection && !!root.selectedAnnotation.locked
+        title: editingSelection && root.selectedAnnotation.name ? root.selectedAnnotation.name : toolbar.toolLabel(kind)
+        annotationColor: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.color : root.color
+        strokeWidth: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.strokeWidth : root.strokeWidth
+        fontSize: root.selectedAnnotation && root.tool === 'select' ? root.selectedAnnotation.fontSize : root.fontSize
+        startCap: root.shownLineStyle.startCap || 'none'
+        endCap: root.shownLineStyle.endCap || 'none'
+        dash: root.shownLineStyle.dash || 'solid'
+        busy: root.busy
+        // Along a horizontal toolbar, centred under (or over) it; beside a vertical one, level with its top.
+        x: toolbar.horizontal ? Math.max(Metrics.space2, Math.min(root.width - width - Metrics.space2, toolbar.x + (toolbar.width - width) / 2)) : fitsRight ? toolbar.x + toolbar.width + Metrics.space2 : toolbar.x - width - Metrics.space2
+        y: toolbar.horizontal ? (fitsBelow ? toolbar.y + toolbar.height + Metrics.space2 : toolbar.y - height - Metrics.space2) : Math.max(Metrics.space2, Math.min(root.height - height - Metrics.space2, toolbar.y))
+        opacity: visible ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Motion.short
+                easing.type: Motion.easeStandard
+            }
+        }
+        onDeleteRequested: {
+            canvas.selectedPoint = -1;
+            canvas.deleteSelected();
             root.forceActiveFocus();
         }
         onColorChosen: function (value) {
@@ -551,11 +584,6 @@ Item {
             if (root.selectedAnnotation && root.selectedAnnotation.type === kind)
                 root.style(patch);
         }
-        onUndoRequested: root.edit(Model.undo(root.document))
-        onRedoRequested: root.edit(Model.redo(root.document))
-        onCopyRequested: root.exportAction('copy', false)
-        onSaveRequested: root.exportAction('save', false)
-        onCloseRequested: root.requestClose()
     }
     ScreenshotActionBar {
         id: actionBar

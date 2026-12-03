@@ -529,7 +529,7 @@ export async function main(args = process.argv.slice(2)) {
               }
             }
             if (scenario === 'screenshot-editor') {
-              for (const suffix of ['.crosshair.png', '.region.png', '.selected.png', '.right.png', '.left.png', '.palette.png']) {
+              for (const suffix of ['.crosshair.png', '.region.png', '.selected.png', '.right.png', '.left.png', '.inspector.png']) {
                 const editorCapture = capture + suffix;
                 if ((await stat(editorCapture)).size < 8) throw new Error('Empty screenshot editor capture');
                 await chmod(editorCapture, 0o600);
