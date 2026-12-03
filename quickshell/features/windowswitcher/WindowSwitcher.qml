@@ -1,9 +1,14 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.theme
 import qs.components
 import "../overview" as Overview
+import "../../logic/windowswitcher.mjs" as Logic
+import "../../logic/game-identification.mjs" as Games
 
+// Alt+Tab. A row of window pictures in their own proportions, most recent first; the app is named
+// under each picture and only the selected window spells out its title, on one line below the row.
 Item {
     id: root
     required property var services
@@ -12,27 +17,46 @@ Item {
     readonly property var candidates: session?.candidates || []
     readonly property int selectedIndex: candidates.findIndex(c => c.instanceId === navigation?.selectedWindow?.instanceId
         || c.instanceId === session?.selectedInstanceId)
-    readonly property real cardWidth: Math.min(192, Math.max(128, width - 16))
+    readonly property var selectedClient: selectedIndex >= 0 ? candidates[selectedIndex] : null
+    readonly property bool applicationMode: navigation?.mode === 'application'
     readonly property bool multipleOutputs: (navigation?.snapshot?.desktop?.outputs || []).length > 1
+    readonly property var strip: Logic.switcherStrip(candidates, { height: 120, minWidth: 96, maxWidth: 240,
+        gap: Metrics.space2, padding: Metrics.space2 })
+    readonly property int cardHeight: strip.height + 3 * strip.padding + Metrics.panelIcon
+    readonly property int headerHeight: applicationMode ? Metrics.controlSmall + Metrics.space2 : 0
+    readonly property int footerHeight: Metrics.space5
     implicitWidth: 608
-    implicitHeight: 218
+    implicitHeight: 2 * Metrics.space2 + headerHeight + cardHeight + Metrics.space2 + footerHeight
     width: parent ? parent.width : implicitWidth
     height: parent ? parent.height : implicitHeight
-    Accessible.name: navigation?.mode === 'application' ? tr('App windows')
-        : tr('Windows')
+    Accessible.name: applicationMode ? tr('App windows') : tr('Windows')
 
     function tr(source, args) { return services && typeof services.text === 'function' ? services.text(source, args) : source; }
+    function plural(count, one, other) {
+        return services && typeof services.plural === 'function' ? services.plural(count, one, other)
+            : (count === 1 ? one : other).replace('{count}', count);
+    }
     function refFor(client) { return { address: client.address, instanceId: client.instanceId }; }
+    // The app as its launcher names it, with the icon the launcher shows.
+    function appFor(client) {
+        const key = String(client?.appId || client?.appClass || '');
+        const entry = key ? DesktopEntries.heuristicLookup(key) : null;
+        const icon = [entry?.icon, client?.appId, client?.appClass].find(name => name && Quickshell.hasThemeIcon(String(name)));
+        // A game without a launcher entry has only a class like steam_app_1234; its title is its name.
+        return { name: String(entry?.name || (isGame(client) && client?.title) || key), icon: icon ? Quickshell.iconPath(String(icon), true) : '' };
+    }
+    function isGame(client) {
+        return Games.isRecognizedGameClass(client?.appClass) || Games.isRecognizedGameClass(client?.appId);
+    }
     function cardInViewport(index) {
-        const left = index * (cardWidth + 8);
-        return left + cardWidth > strip.contentX && left < strip.contentX + strip.width;
+        const item = strip.items[index];
+        return !!item && item.x + item.width > flick.contentX && item.x < flick.contentX + flick.width;
     }
     function ensureSelectedVisible() {
-        if (selectedIndex < 0) return;
-        const left = selectedIndex * (cardWidth + 8);
-        const right = left + cardWidth;
-        if (left < strip.contentX) strip.contentX = left;
-        else if (right > strip.contentX + strip.width) strip.contentX = right - strip.width;
+        const item = strip.items[selectedIndex];
+        if (!item) return;
+        if (item.x < flick.contentX) flick.contentX = item.x;
+        else if (item.x + item.width > flick.contentX + flick.width) flick.contentX = item.x + item.width - flick.width;
     }
     function activate(client) {
         navigation.selectWindow(refFor(client));
@@ -43,111 +67,158 @@ Item {
     onCandidatesChanged: Qt.callLater(ensureSelectedVisible)
     onWidthChanged: Qt.callLater(ensureSelectedVisible)
 
-    Rectangle {
+    ContinuousSurface {
         id: panel
         objectName: 'window-switcher-panel'
-        width: Math.min(root.width, root.candidates.length * root.cardWidth
-            + Math.max(0, root.candidates.length - 1) * 8 + 16)
+        width: Math.min(root.width, Math.max(root.strip.contentWidth, 240) + 2 * Metrics.space2)
         height: root.implicitHeight
         anchors.centerIn: parent
-        radius: Metrics.radiusLarge
-        color: Theme.tokens.surface
+        extent: Metrics.radiusLarge
+        fill: Theme.tokens.surface
         MouseArea { anchors.fill: parent; onClicked: {} }
         Item {
             anchors.fill: parent; anchors.margins: Metrics.space2
+            // Alt+` stays inside one app, so the app is named once, above its windows.
             Row {
                 id: heading
-                width: parent.width; height: 24
-                Text {
-                    width: parent.width - counter.width
-                    height: parent.height
-                    verticalAlignment: Text.AlignVCenter
-                    text: root.navigation.mode === 'application'
-                        ? String(root.session?.anchorApp || root.candidates[0]?.appClass || root.candidates[0]?.appId || root.tr('App'))
-                        : root.tr('Windows')
-                    color: Theme.tokens.text
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textSection
-                    elide: Text.ElideRight
+                objectName: 'window-switcher-app'
+                visible: root.applicationMode
+                readonly property var app: root.appFor(root.candidates[0])
+                x: Metrics.space2
+                width: parent.width - 2 * x; height: Metrics.controlSmall
+                spacing: Metrics.space2
+                PentadIcon {
+                    id: headingIcon
+                    visible: heading.app.icon !== ''
+                    anchors.verticalCenter: parent.verticalCenter
+                    pixelSize: Metrics.panelIcon
+                    source: heading.app.icon
+                    symbolic: false
                 }
-                Text {
-                    id: counter
-                    width: 64; height: parent.height
-                    horizontalAlignment: Text.AlignRight
-                    verticalAlignment: Text.AlignVCenter
-                    text: root.candidates.length ? (root.selectedIndex + 1) + ' / ' + root.candidates.length : '0 / 0'
+                PentadText {
+                    id: headingName
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width - windowCount.implicitWidth - 2 * parent.spacing
+                        - (headingIcon.visible ? headingIcon.width : 0))
+                    role: 'section'; font.weight: Font.Medium
+                    text: heading.app.name || String(root.session?.anchorApp || root.tr('App'))
+                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                }
+                PentadText {
+                    id: windowCount
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.plural(root.candidates.length, '{count} window', '{count} windows')
                     color: Theme.tokens.textMuted
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
+                    wrapMode: Text.NoWrap
                 }
             }
             Flickable {
-                id: strip
-                x: 0; y: 32
-                width: parent.width; height: 170
-                contentWidth: Math.max(width, root.candidates.length * (root.cardWidth + 8) - 8)
+                id: flick
+                y: root.headerHeight
+                width: parent.width; height: root.cardHeight
+                contentWidth: Math.max(width, root.strip.contentWidth)
                 contentHeight: height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                Row {
-                    spacing: Metrics.space2
-                    Repeater {
-                        model: root.candidates
-                        delegate: Rectangle {
-                            id: card
-                            objectName: 'window-switcher-card-' + index
-                            required property var modelData
-                            required property int index
-                            readonly property bool selected: index === root.selectedIndex
-                            width: root.cardWidth; height: 164; radius: Metrics.radiusMedium
-                            color: selected ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-                            Accessible.name: String(modelData.title || modelData.appClass || '')
-                            Accessible.role: Accessible.Button
-                            Rectangle {
-                                visible: card.selected
-                                x: 3; y: 8; width: 2; height: 16; radius: 1
-                                color: Theme.tokens.accent
+                Repeater {
+                    model: root.candidates
+                    delegate: ContinuousSurface {
+                        id: card
+                        objectName: 'window-switcher-card-' + index
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: index === root.selectedIndex
+                        readonly property var slot: root.strip.items[index] || ({ x: 0, width: 0, inner: 0, previewWidth: 1, previewHeight: 1 })
+                        readonly property var app: root.appFor(modelData)
+                        readonly property bool game: root.isGame(modelData)
+                        x: slot.x + Math.max(0, (flick.width - root.strip.contentWidth) / 2)
+                        width: slot.width; height: root.cardHeight
+                        extent: Metrics.radiusTag + root.strip.padding
+                        fill: selected ? Theme.tokens.surfaceOverlay
+                            : hover.hovered ? Theme.tokens.surfaceRaised : Theme.tokens.surface
+                        Accessible.name: String(modelData.title || app.name || '')
+                        Accessible.role: Accessible.Button
+                        HoverHandler { id: hover }
+                        Overview.WindowPreview {
+                            id: preview
+                            x: root.strip.padding + (card.slot.inner - width) / 2
+                            y: root.strip.padding + (root.strip.height - height) / 2
+                            width: card.slot.previewWidth; height: card.slot.previewHeight
+                            client: card.modelData
+                            showFallbackTitle: false
+                            showIconWithContent: false
+                            captureEnabled: root.navigation.revealed && root.cardInViewport(card.index)
+                                && !(root.services?.preview || root.services?.safeMode)
+                            source: captureEnabled && root.services?.hyprland
+                                ? root.services.hyprland.captureSourceFor(root.refFor(card.modelData)) : null
+                        }
+                        // A game says so on its picture, the same mark the overview uses.
+                        ContinuousSurface {
+                            objectName: 'window-switcher-game-' + card.index
+                            visible: card.game
+                            x: preview.x + Metrics.space1; y: preview.y + Metrics.space1
+                            width: Metrics.space5; height: Metrics.space5
+                            capsule: true
+                            fill: Theme.tokens.glass
+                            PentadIcon {
+                                anchors.centerIn: parent
+                                pixelSize: Metrics.panelIcon
+                                source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
+                                color: Theme.tokens.onGlass
                             }
-                            Overview.WindowPreview {
-                                id: preview
-                                x: 8; y: 8; width: parent.width - 16; height: 112
-                                client: card.modelData
-                                showFallbackTitle: false
-                                captureEnabled: root.navigation.revealed && root.cardInViewport(card.index)
-                                    && !(root.services?.preview || root.services?.safeMode)
-                                source: captureEnabled && root.services?.hyprland
-                                    ? root.services.hyprland.captureSourceFor(root.refFor(card.modelData)) : null
+                        }
+                        Row {
+                            x: root.strip.padding
+                            y: 2 * root.strip.padding + root.strip.height
+                            width: card.slot.inner; height: Metrics.panelIcon
+                            spacing: Metrics.space2
+                            PentadIcon {
+                                id: appIcon
+                                visible: !root.applicationMode && card.app.icon !== ''
+                                pixelSize: Metrics.panelIcon
+                                source: card.app.icon
+                                symbolic: false
                             }
                             PentadText {
-                                // Title and meta sit solid, centred in the former 124–160 band.
-                                solid: true; wrapMode: Text.NoWrap
-                                x: 8; y: 129; width: parent.width - 16
-                                text: String(card.modelData.title || card.modelData.appClass || '')
-                                color: Theme.tokens.text
-                                font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-                                elide: Text.ElideRight
+                                solid: true; role: 'caption'
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - (appIcon.visible ? appIcon.width + parent.spacing : 0)
+                                // Inside one app the name repeats, so each picture carries its title.
+                                text: root.applicationMode ? String(card.modelData.title || card.app.name) : card.app.name
+                                textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                color: card.selected ? Theme.tokens.text : Theme.tokens.textMuted
+                                font.weight: card.selected ? Font.Medium : Font.Normal
                             }
-                            Row {
-                                x: 8; y: 143; width: parent.width - 16; height: 12; spacing: Metrics.space1
-                                Rectangle {
-                                    visible: card.modelData.address === root.navigation.snapshot?.activeAddress
-                                    width: visible ? 4 : 0; height: 4; radius: 2
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: Theme.tokens.textMuted
-                                }
-                                PentadText {
-                                    solid: true; wrapMode: Text.NoWrap
-                                    width: parent.width - 8; height: parent.height
-                                    text: String(card.modelData.appId || card.modelData.appClass || '')
-                                        + ' · ' + String(card.modelData.workspaceId || '')
-                                        + (root.multipleOutputs && card.modelData.monitorId
-                                            ? ' · ' + card.modelData.monitorId : '')
-                                    color: Theme.tokens.textMuted
-                                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            MouseArea { anchors.fill: parent; onClicked: root.activate(card.modelData) }
                         }
+                        MouseArea { anchors.fill: parent; onClicked: root.activate(card.modelData) }
                     }
+                }
+            }
+            // Only the selected window spells out its title; where it lives follows, muted.
+            Row {
+                id: footer
+                objectName: 'window-switcher-title'
+                readonly property string place: !root.selectedClient ? ''
+                    : (root.isGame(root.selectedClient) ? root.tr('Play')
+                        : root.tr('Workspace ') + String(root.selectedClient.workspaceId || ''))
+                        + (root.multipleOutputs && root.selectedClient.monitorId ? ' · ' + root.selectedClient.monitorId : '')
+                y: flick.y + flick.height + Metrics.space2
+                height: root.footerHeight
+                spacing: Metrics.space2
+                anchors.horizontalCenter: parent.horizontalCenter
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, panel.width - 4 * Metrics.space2 - placeText.implicitWidth - footer.spacing)
+                    text: String(root.selectedClient?.title || root.selectedClient?.appClass || '')
+                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    font.weight: Font.Medium
+                }
+                PentadText {
+                    id: placeText
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: footer.place
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.NoWrap
                 }
             }
         }

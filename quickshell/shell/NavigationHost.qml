@@ -65,11 +65,11 @@ Variants {
                 width: Math.max(0, parent.width - (parent.width < 600 ? 24 : 48))
                 height: window.navigation.mode === 'overview' ? Math.max(0, parent.height
                     - host.services.config.documents.layout.barHeight - 36)
-                    : Math.min(218, Math.max(0, parent.height - 48))
+                    : Math.min(240, Math.max(0, parent.height - 48))
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: window.entranceOffset + (window.navigation.mode === 'overview'
                     ? host.services.config.documents.layout.barHeight + 12
-                    : Math.max(24, (parent.height - Math.min(218, Math.max(0, parent.height - 48))) / 2))
+                    : Math.max(24, (parent.height - Math.min(240, Math.max(0, parent.height - 48))) / 2))
                 sourceComponent: window.navigation.mode === 'overview' ? overview : switcher
                 onLoaded: item.forceActiveFocus()
             }

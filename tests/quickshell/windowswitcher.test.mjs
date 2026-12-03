@@ -100,3 +100,17 @@ test('hidden special workspaces are excluded using workspace visibility at begin
     assert.deepEqual(reconciled.allCandidates.map(item => item.instanceId), ['a:1']);
     assert.equal(selectedWindow(reconciled).instanceId, 'a:1');
 });
+
+test('the preview strip keeps each window in its own proportions at one height', async () => {
+    const { switcherStrip } = await import('../../quickshell/logic/windowswitcher.mjs');
+    const strip = switcherStrip([
+        { width: 1920, height: 1080 }, { width: 400, height: 900 }, { width: 3440, height: 600 }, {},
+    ]);
+    assert.deepEqual(strip.items.map(item => item.inner), [213, 96, 240, 192]);
+    // A narrow window keeps its shape inside the minimum card, an ultrawide one inside the maximum.
+    assert.deepEqual([strip.items[1].previewWidth, strip.items[1].previewHeight], [53, 120]);
+    assert.deepEqual([strip.items[2].previewWidth, strip.items[2].previewHeight], [240, 42]);
+    assert.deepEqual(strip.items.map(item => item.x), [0, 237, 357, 621]);
+    assert.equal(strip.contentWidth, 829);
+    assert.equal(switcherStrip([]).contentWidth, 0);
+});

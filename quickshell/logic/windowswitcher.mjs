@@ -114,3 +114,29 @@ export function reconcileSwitcherSession(session, snapshot) {
 export function selectedWindow(session) {
     return session.candidates.find(client => instanceId(client) === session.selectedInstanceId) ?? null;
 }
+
+// The preview strip. Every window keeps its own proportions at one shared height, so a wide
+// editor and a narrow chat read as themselves; the width is clamped so that neither a sliver nor
+// an ultrawide window breaks the row.
+export function switcherStrip(candidates, options = {}) {
+    const height = positive(options.height, 120);
+    const minWidth = positive(options.minWidth, 96);
+    const maxWidth = Math.max(minWidth, positive(options.maxWidth, 240));
+    const gap = Number.isFinite(options.gap) && options.gap >= 0 ? options.gap : 8;
+    const padding = Number.isFinite(options.padding) && options.padding >= 0 ? options.padding : 8;
+    const items = [];
+    let x = 0;
+    for (const client of candidates || []) {
+        const aspect = client && client.width > 0 && client.height > 0 ? client.width / client.height : 16 / 10;
+        const inner = Math.min(maxWidth, Math.max(minWidth, Math.round(aspect * height)));
+        const scale = Math.min(inner / aspect, height) / height;
+        const previewHeight = Math.max(1, Math.round(height * scale));
+        const previewWidth = Math.max(1, Math.min(inner, Math.round(previewHeight * aspect)));
+        const width = inner + 2 * padding;
+        items.push({ x, width, inner, previewWidth, previewHeight });
+        x += width + gap;
+    }
+    return { items, height, padding, gap, contentWidth: Math.max(0, x - gap) };
+}
+
+function positive(value, fallback) { return Number.isFinite(value) && value > 0 ? value : fallback; }

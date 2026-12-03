@@ -2131,6 +2131,12 @@
     "Move": "Перемістити",
     "Find a window by typing": "Знайти вікно, друкуючи",
     "{action} {name}": "{action}: {name}",
+    "{count} window": {
+      "one": "{count} вікно",
+      "few": "{count} вікна",
+      "many": "{count} вікон",
+      "other": "{count} вікна"
+    },
     "{count} file": {
       "one": "{count} файл",
       "few": "{count} файли",
