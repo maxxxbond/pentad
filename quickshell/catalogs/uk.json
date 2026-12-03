@@ -1667,6 +1667,8 @@
     "Compatible with: {types}": "Підходить для: {types}",
     "Favorite {name}": "Додати {name} до улюблених",
     "Favorites": "Улюблені",
+    "Pinned": "Закріплені",
+    "or drop files, text or a link here": "або перетягніть сюди файли, текст чи посилання",
     "Find a tool or action…": "Знайти інструмент або дію…",
     "No compatible tools found": "Немає інструментів для цього",
     "No tools found": "Інструментів не знайдено",

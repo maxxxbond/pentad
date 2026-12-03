@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { catalogRows, classifyText, cleanText, compatibleTools, convertUnit, formatJson, mergeDraft, mergeTextInput, mimeMatches, parseUriList, pinnedTools, searchTools, toolEntries, utf8Length } from '../../quickshell/logic/tool-catalog.mjs';
+import { catalogRows, classifyText, cleanText, compatibleTools, convertUnit, formatJson, mergeDraft, mergeTextInput, mimeMatches, orderedCategories, parseUriList, pinnedTools, searchTools, toolEntries, utf8Length } from '../../quickshell/logic/tool-catalog.mjs';
 
 const tool = (id, name, category) => ({ manifest: { id, name, tool: { category } } });
 
@@ -12,6 +12,11 @@ test('resting catalog reads as ordered sections while filtered results stay flat
     ['d:Documents', 'c:Text', 'b:Text', 'a:AI', 'e:Mystery']);
   assert.deepEqual(catalogRows(entries).map(row => row.section), ['', '', '', '', '']);
   assert.equal(catalogRows(entries)[0].entry, entries[0]);
+});
+
+test('filter chips list categories in the order of the sections, without repeats', () => {
+  assert.deepEqual(orderedCategories(['AI', 'Text', 'Mystery', 'Documents', 'Text', 'Convert', 'Aardvark']),
+    ['Documents', 'Convert', 'Text', 'AI', 'Aardvark', 'Mystery']);
 });
 
 test('pins favorites, then recent tools, then suggestions without repeats', () => {

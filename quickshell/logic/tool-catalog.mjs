@@ -53,6 +53,15 @@ export function toolEntries(catalog) {
 const SECTION_ORDER = ['Documents', 'Convert', 'Files', 'Text', 'Data', 'Create', 'AI'];
 const DEFAULT_PINS = ['pentad.pdf', 'pentad.images', 'pentad.media', 'pentad.translate'];
 
+// Categories in browsing order, so filter chips read in the same order as the sections below them.
+export function orderedCategories(categories) {
+  const rank = category => {
+    const index = SECTION_ORDER.indexOf(category);
+    return index < 0 ? SECTION_ORDER.length : index;
+  };
+  return [...new Set(categories || [])].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
 // The resting catalog (no query, filter or pending input) reads as sections; any filtering stays flat.
 export function catalogRows(entries, { sectioned = false } = {}) {
   const rank = category => {

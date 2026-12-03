@@ -18,7 +18,7 @@ Item {
     readonly property var pinned: resting ? Tools.pinnedTools(sidebar.toolEntries, state.favorites, state.recent)
         .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
     readonly property var history: resting && sidebar.services.fileTools ? sidebar.services.fileTools.history : []
-    readonly property var categories: [...new Set(sidebar.toolEntries.map(entry => entry.manifest.tool.category))].sort()
+    readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
     readonly property alias searchField: search
     property bool keyboardSelection: false
@@ -154,7 +154,7 @@ Item {
                 width: parent.width
                 placeholderText: root.t('Find a tool or action…')
                 accessibleName: root.t('Search tools by name, category or keyword')
-                leftPadding: 40; rightPadding: 40
+                leftPadding: 48; rightPadding: 40
                 background: ContinuousSurface {
                     objectName: 'sidebar-search-surface'
                     fill: search.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
@@ -163,7 +163,7 @@ Item {
                 }
                 text: root.state.searchQuery
                 onTextChanged: root.state.searchQuery = text
-                Glyph { x: 12; anchors.verticalCenter: parent.verticalCenter; symbol: 'media/search' }
+                Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: 'media/search' }
                 SidebarButton {
                     visible: !!search.text
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
@@ -196,13 +196,12 @@ Item {
             Grid {
                 objectName: 'sidebar-resting-pinned'
                 width: parent.width
-                columns: 4; columnSpacing: 8
+                columns: 2; rowSpacing: 8; columnSpacing: 8
                 Repeater {
                     model: root.pinned
                     delegate: QuickTile {
                         required property var modelData
-                        width: (restingTools.width - 24) / 4
-                        stacked: true
+                        width: (restingTools.width - 8) / 2
                         sidebar: root.sidebar
                         tile: modelData
                         description: modelData.purpose
@@ -278,6 +277,21 @@ Item {
                     onToggled: root.chooseChip(modelData)
                 }
             }
+            // Chips that do not fit fade out at the edge instead of being cut through a word.
+            component EdgeFade: Rectangle {
+                property bool trailing: true
+                width: 40
+                height: chips.height
+                anchors.top: chips.top
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surface, trailing ? 0 : 1) }
+                    GradientStop { position: 1; color: Qt.alpha(Theme.tokens.surface, trailing ? 1 : 0) }
+                }
+                Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
+            }
+            EdgeFade { anchors.right: chips.right; opacity: chips.atXEnd ? 0 : 1 }
+            EdgeFade { trailing: false; anchors.left: chips.left; opacity: chips.atXBeginning ? 0 : 1 }
             Item {
                 id: countRow
                 anchors { left: parent.left; right: parent.right; top: chips.bottom; topMargin: visible ? 12 : 0 }
@@ -325,7 +339,8 @@ Item {
             header: Column {
                 width: results.width
                 spacing: Metrics.space2
-                bottomPadding: root.pendingTiles.length || root.pinned.length || root.history.length ? 8 : 0
+                topPadding: Metrics.space3
+                bottomPadding: root.pendingTiles.length || root.pinned.length || root.history.length ? 4 : 0
                 Grid {
                     objectName: 'sidebar-pending-actions'
                     visible: root.pendingTiles.length > 0
@@ -341,17 +356,23 @@ Item {
                         }
                     }
                 }
+                PentadText {
+                    visible: root.pinned.length > 0
+                    x: 14; height: 20
+                    verticalAlignment: Text.AlignBottom
+                    text: root.t('Pinned', { context: 'tool view' })
+                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
+                }
                 Grid {
                     objectName: 'sidebar-pinned'
                     visible: root.pinned.length > 0
                     width: parent.width
-                    columns: 4; rowSpacing: 8; columnSpacing: 8
+                    columns: 2; rowSpacing: 8; columnSpacing: 8
                     Repeater {
                         model: root.pinned
                         delegate: QuickTile {
                             required property var modelData
-                            width: (results.width - 24) / 4
-                            stacked: true
+                            width: (results.width - 8) / 2
                             sidebar: root.sidebar
                             tile: modelData
                             description: modelData.purpose
@@ -447,18 +468,21 @@ Item {
                     hoverEnabled: true
                     Accessible.name: root.t(row.manifest.name)
                     Accessible.description: root.description(row.manifest) + '. ' + root.t(row.manifest.tool.execution, { context: 'tool execution' })
-                    PentadToolTip {
-                        visible: launch.hovered || launch.visualFocus
-                        text: root.description(row.manifest)
-                    }
                     background: Item {}
                     contentItem: Item {
-                        Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.symbol(row.manifest.id); color: launch.hovered || launch.visualFocus ? Theme.tokens.textStrong : Theme.tokens.textMuted }
+                        // The same 32 px well as the pinned tiles; the glyph stays on the 14 px line.
+                        Rectangle {
+                            id: rowWell
+                            x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
+                            width: 32; height: 32; radius: Metrics.radiusMedium
+                            color: Theme.tokens.layerWell
+                        }
+                        Glyph { anchors.centerIn: rowWell; symbol: root.symbol(row.manifest.id); color: Theme.tokens.textStrong }
                         Item {
                             x: 48; width: parent.width - 56; height: parent.height
                             PentadText {
                                 id: toolName
-                                anchors.verticalCenter: parent.verticalCenter
+                                y: Math.round((parent.height - height - purpose.height) / 2)
                                 width: Math.min(implicitWidth, parent.width - (executionBadge.visible ? executionBadge.implicitWidth + 8 : 0))
                                 text: root.t(row.manifest.name); color: launch.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
                             }
@@ -469,9 +493,19 @@ Item {
                                 text: row.manifest.tool.execution === 'ai' ? root.t('AI') : root.t('Web')
                                 role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap
                             }
+                            // What the tool does, so the list answers "which one?" without opening each.
+                            PentadText {
+                                id: purpose
+                                anchors.top: toolName.bottom
+                                width: parent.width
+                                text: root.description(row.manifest)
+                                role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            }
                         }
                     }
                     padding: 0
+                    // The Basic style adds 2 px on each side unless told otherwise; rows align to the glyph line.
+                    horizontalPadding: 0
                     scale: down ? 0.97 : 1
                     Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
                     onClicked: root.openTool(row.manifest.id)
@@ -513,7 +547,7 @@ Item {
                 width: parent.width; height: 56
                 enabled: !root.sidebar.fileReadRequestId && !(root.sidebar.services.filePicker && root.sidebar.services.filePicker.busy)
                 hoverEnabled: true
-                padding: 0
+                padding: 0; horizontalPadding: 0
                 scale: down ? 0.97 : 1
                 Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
                 Accessible.name: root.t('Choose files')
@@ -525,27 +559,39 @@ Item {
                 onClicked: root.sidebar.chooseFiles('', [], '')
                 HoverHandler { cursorShape: Qt.PointingHandCursor; enabled: fileImport.enabled }
                 background: ContinuousSurface {
-                    extent: Metrics.radiusMedium
+                    extent: Metrics.radiusCard
                     objectName: 'sidebar-import-surface'
                     fill: fileImport.down ? Theme.tokens.layerPressed
                         : root.sidebar.dragHover.mime || fileImport.visualFocus ? Theme.tokens.surfaceOverlay
-                        : fileImport.hovered ? Theme.tokens.layerHover : Theme.tokens.surfaceRaised
+                        : fileImport.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                     Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                 }
                 contentItem: Item {
+                    Rectangle {
+                        id: importWell
+                        x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
+                        width: 32; height: 32; radius: Metrics.radiusMedium
+                        color: Theme.tokens.layerWell
+                    }
                     Glyph {
-                        x: 18; anchors.verticalCenter: parent.verticalCenter
+                        anchors.centerIn: importWell
                         symbol: root.sidebar.dragHover.mime ? 'tools/input' : 'tools/folder-open'
-                        color: fileImport.hovered || fileImport.visualFocus ? Theme.tokens.textStrong : Theme.tokens.textMuted
+                        color: Theme.tokens.textStrong
                     }
                     Column {
-                        x: 52; width: parent.width - 88
-                        anchors.verticalCenter: parent.verticalCenter; spacing: Metrics.space1
+                        x: 48; width: parent.width - 84
+                        anchors.verticalCenter: parent.verticalCenter
                         PentadText {
                             objectName: 'sidebar-import-label'
                             width: parent.width
                             text: root.sidebar.dragHover.mime ? root.t('Release to find a tool') : root.t('Choose files')
                             font.weight: Font.Medium; color: fileImport.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                        }
+                        PentadText {
+                            visible: !root.sidebar.dragHover.mime
+                            width: parent.width
+                            text: root.t('or drop files, text or a link here')
+                            role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
                         }
                     }
                     BusyIndicator {

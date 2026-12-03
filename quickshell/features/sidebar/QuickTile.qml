@@ -20,7 +20,9 @@ Button {
     objectName: 'sidebar-tile-' + tile.toolId + (tile.actionId ? '-' + tile.actionId : '')
     hoverEnabled: true
     padding: 0
-    implicitHeight: stacked ? 72 : 56
+    // The Basic style adds 2 px on each side unless told otherwise.
+    horizontalPadding: 0
+    implicitHeight: stacked ? 72 : 48
     Accessible.name: tile.label
     Accessible.description: description
     scale: down ? 0.97 : dropTarget ? 1.03 : 1
@@ -32,9 +34,11 @@ Button {
         delay: control.hovered ? Metrics.tooltipDelay : 0
     }
     background: ContinuousSurface {
+        // A light wash at rest, so a row of tiles reads as one group without four heavy slabs.
         fill: control.dropTarget ? Theme.tokens.surfaceOverlay
             : control.down ? Theme.tokens.layerPressed
-            : control.visualFocus || control.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            : control.visualFocus || control.hovered ? Theme.tokens.layerHover
+            : control.stacked ? Theme.tokens.surfaceRaised : Theme.tokens.layerWash
         extent: Metrics.radiusCard
         Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         DropOutline {
@@ -49,19 +53,29 @@ Button {
         }
     }
     contentItem: Item {
+        // The glyph's well: the same 32 px plate as the catalog rows, so a tool looks the same wherever it is.
+        Rectangle {
+            id: well
+            visible: !control.stacked
+            x: Metrics.space2
+            anchors.verticalCenter: parent.verticalCenter
+            width: 32; height: 32
+            radius: Metrics.radiusMedium
+            color: control.dropTarget ? Qt.alpha(Theme.tokens.accent, Metrics.stateSelected) : Theme.tokens.layerWell
+        }
         PentadIcon {
             id: icon
-            x: control.stacked ? (parent.width - width) / 2 : 16
+            x: control.stacked ? (parent.width - width) / 2 : well.x + (well.width - width) / 2
             y: control.stacked ? 12 : (parent.height - height) / 2
             source: Qt.resolvedUrl('../../assets/icons/material/' + control.tile.symbol + '-symbolic.svg')
             pixelSize: control.stacked ? 24 : Metrics.statusIcon
             color: control.dropTarget ? Theme.tokens.accent
-                : control.hovered || control.visualFocus ? Theme.tokens.text : Theme.tokens.textMuted
+                : control.hovered || control.visualFocus || !control.stacked ? Theme.tokens.textStrong : Theme.tokens.textMuted
             Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
         }
         PentadText {
-            x: control.stacked ? 6 : icon.x + icon.width + 12
-            width: parent.width - x - (control.stacked ? 6 : 12)
+            x: control.stacked ? 6 : well.x + well.width + Metrics.space2
+            width: parent.width - x - (control.stacked ? 6 : Metrics.space3)
             y: control.stacked ? icon.y + icon.height + 8 : (parent.height - height) / 2
             text: control.tile.label
             role: control.stacked ? 'caption' : 'body'
