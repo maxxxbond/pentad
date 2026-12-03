@@ -163,7 +163,7 @@ Row {
             variant: "quiet"
             chevron: "right"
             iconSize: Metrics.chevronIcon
-            ink: row.endOnFill ? Theme.tokens.onAccent : Theme.tokens.text
+            ink: Theme.tokens.text
             accessibleName: row.isOutput ? row.owner.services.text("Choose audio output")
                 : row.owner.services.text("Choose microphone")
             feedbackDescription: row.device ? String(row.device.label || row.device.shortLabel || "") : ""
