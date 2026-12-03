@@ -87,6 +87,9 @@ Item {
                         // One width for every layout row, so the variant fields and the buttons line up.
                         width: Metrics.settingsFieldWidth
                         implicitHeight: Metrics.controlSmall
+                        // Alone, a layout without variants shows no field; among several it keeps its
+                        // place so the columns stay aligned.
+                        visible: layoutRow.variants.length > 0 || root.layouts.length > 1
                         opacity: layoutRow.variants.length > 0 ? 1 : 0
                         fill: Theme.tokens.surfaceOverlay
                         model: layoutRow.choices
@@ -109,7 +112,9 @@ Item {
                     }
                     PentadButton {
                         objectName: "settings-input-up-" + layoutRow.modelData.code
-                        // Kept in place on the first row so the columns stay aligned.
+                        // Kept in place on the first row so the columns stay aligned; with a single
+                        // layout there is nothing to reorder, and the variant field ends the row.
+                        visible: root.layouts.length > 1
                         opacity: layoutRow.index > 0 ? 1 : 0
                         controlHeight: Metrics.controlSmall
                         restFill: "transparent"
@@ -141,9 +146,9 @@ Item {
             PentadComboBox {
                 id: addBox
                 objectName: "settings-input-add-layout"
-                width: addBox.parent ? addBox.parent.width : 260
+                // One field wide, like the variant fields above it.
+                implicitWidth: Metrics.settingsFieldWidth
                 implicitHeight: Metrics.controlSmall
-                fitContent: true
                 fill: Theme.tokens.surfaceOverlay
                 model: root.addable.map(item => item.name)
                 currentIndex: -1
@@ -181,9 +186,8 @@ Item {
             PentadComboBox {
                 id: switchBox
                 objectName: "settings-input-switch"
-                width: switchBox.parent ? switchBox.parent.width : 200
+                implicitWidth: Metrics.settingsFieldWidth
                 implicitHeight: Metrics.controlSmall
-                fitContent: true
                 fill: Theme.tokens.surfaceOverlay
                 model: switchRow.choices
                 textRole: "label"
@@ -252,6 +256,9 @@ Item {
                     Component {
                         id: sliderComponent
                         SettingsSliderEditor {
+                            objectName: "settings-input-slider-" + optionRow.modelData.key
+                            // Every slider on the panel gets the same number box, so the tracks line up.
+                            minimumNumberWidth: 2 * Metrics.space6 + Metrics.space5
                             owner: QtObject {
                                 readonly property var item: ({
                                         min: optionRow.modelData.min,
