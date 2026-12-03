@@ -153,8 +153,7 @@ Item {
                         objectName: "settings-calendar-remove-" + sourceRow.modelData.id
                         anchors.verticalCenter: parent.verticalCenter
                         controlHeight: Metrics.controlSmall
-                        restFill: "transparent"
-                        ink: Theme.tokens.textMuted
+                        variant: "quiet"
                         text: root.t("Remove")
                         requestedEnabled: !root.locked
                         onClicked: root.calendars.removeSource(sourceRow.modelData.id)
@@ -185,7 +184,8 @@ Item {
             PentadButton {
                 objectName: "settings-calendar-add"
                 controlHeight: Metrics.controlSmall
-                restFill: Theme.tokens.surfaceOverlay
+                variant: "quiet"
+                leadingIcon: Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
                 text: root.t("Add a calendar")
                 requestedEnabled: !root.locked && root.list.length < 16
                 onClicked: {
@@ -279,8 +279,7 @@ Item {
                 PentadButton {
                     objectName: "settings-calendar-cancel"
                     controlHeight: Metrics.controlSmall
-                    restFill: "transparent"
-                    ink: Theme.tokens.textMuted
+                    variant: "quiet"
                     text: root.t("Cancel")
                     onClicked: {
                         root.resetForm();
@@ -290,7 +289,7 @@ Item {
                 PentadButton {
                     objectName: "settings-calendar-save"
                     controlHeight: Metrics.controlSmall
-                    restFill: Theme.tokens.surfaceOverlay
+                    variant: "primary"
                     pending: root.busy
                     text: root.t("Add")
                     requestedEnabled: !root.locked && urlField.text.trim() !== ""

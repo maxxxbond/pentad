@@ -12,34 +12,72 @@ Button {
     property url iconSource: ""
     property int iconSize: Metrics.statusIcon
     property string chevron: ""
-    // Ink for the label, icon and chevron; a button that sits on an accent fill passes `onAccent`.
-    property color ink: Theme.tokens.text
+    // Where the button stands among its neighbours. One surface (a card, a sheet, a tray) has at
+    // most one "primary": the action that commits or finishes. "secondary" (the default) is every
+    // other action, "quiet" a text link with no fill for an optional or backing-out action (Cancel,
+    // Defaults, Remove in a list), "danger" an action that throws something away.
+    property string variant: "secondary"
+    // An icon before the label (iconSource alone makes a round icon button with no label).
+    property url leadingIcon: ""
+    readonly property bool primary: variant === "primary"
+    readonly property bool quiet: variant === "quiet"
+    readonly property bool danger: variant === "danger"
     // Resting fill; a button on a raised card passes the next elevation step so it stays visible.
     property color restFill: Theme.tokens.surfaceRaised
+    // A primary that cannot be pressed yet falls back to the secondary look, so a dim accent never
+    // reads as a live action.
+    readonly property bool lit: enabled || pending
+    readonly property color variantFill: primary && lit
+        ? (Metrics.buttonPrimaryStyle === "tonal" ? Qt.tint(restFill, Qt.alpha(Theme.tokens.accent, 0.22))
+            : Metrics.buttonPrimaryStyle === "ink" ? Theme.tokens.text : Theme.tokens.accent)
+        : quiet ? "transparent"
+        : danger ? Qt.tint(restFill, Qt.alpha(Theme.tokens.error, 0.14))
+        : restFill
+    readonly property color variantInk: primary && lit
+        ? (Metrics.buttonPrimaryStyle === "tonal" ? Theme.tokens.accent
+            : Metrics.buttonPrimaryStyle === "ink" ? Theme.tokens.surface : Theme.tokens.onAccent)
+        : quiet ? Theme.tokens.accent
+        : danger ? Theme.tokens.error
+        : Theme.tokens.text
+    // Ink for the label, icon and chevron; a button that sits on an accent fill passes `onAccent`.
+    property color ink: variantInk
     readonly property bool customFill: restFill !== Theme.tokens.surfaceRaised
     // A choice among chips (one action, one format): checked fills with the accent, so the pick
     // reads as chosen at a glance rather than as one more resting chip.
     property bool filledChecked: false
     readonly property bool accentFilled: filledChecked && checked && enabled
     readonly property bool glyph: iconSource.toString() !== "" || chevron !== ""
+    readonly property bool hasLeading: leadingIcon.toString() !== "" && !glyph
     enabled: requestedEnabled && !pending
     implicitHeight: controlHeight
-    implicitWidth: Math.max(controlHeight, contentItem.implicitWidth + 24)
+    implicitWidth: Math.max(controlHeight, contentItem.implicitWidth + (quiet ? 2 * Metrics.space2 : 24))
     Accessible.name: accessibleName
     Accessible.role: Accessible.Button
     Accessible.description: pending ? "In progress" : error ? "Error" : ""
     contentItem: Item {
-        implicitWidth: control.glyph ? control.iconSize : label.implicitWidth
+        implicitWidth: control.glyph ? control.iconSize : label.implicitWidth + (control.hasLeading ? leading.width + Metrics.space1 : 0)
         implicitHeight: control.glyph ? control.iconSize : label.implicitHeight
+        PentadIcon {
+            id: leading
+            visible: control.hasLeading && !control.pending
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            source: control.leadingIcon
+            pixelSize: Metrics.statusIcon
+            color: label.color
+            Accessible.ignored: true
+        }
         Text {
             id: label
             anchors.fill: parent
+            anchors.leftMargin: leading.visible ? leading.width + Metrics.space1 : 0
             visible: control.pending || !control.glyph
             text: control.pending ? "…" : control.text
             textFormat: Text.PlainText
             color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             font.family: Theme.tokens.fontFamily
             font.pixelSize: Metrics.textBody
+            font.weight: control.primary || control.quiet ? Font.Medium : Font.Normal
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -70,11 +108,13 @@ Button {
         readonly property color baseFill: control.accentFilled ? Theme.tokens.accent
             : control.checked
             ? (control.customFill ? Qt.tint(control.restFill, Theme.tokens.layerWell) : Theme.tokens.surfaceOverlay)
-            : control.restFill
+            : control.variantFill
         readonly property color statusFill: control.error ? Qt.tint(baseFill, Qt.alpha(Theme.tokens.error, 0.12)) : baseFill
         readonly property real stateLayer: control.down ? Metrics.statePressed : control.hovered ? Metrics.stateHover : 0
         radius: Metrics.radiusPill
-        color: stateLayer > 0 ? Qt.tint(statusFill, Qt.alpha(control.accentFilled ? Theme.tokens.onAccent : control.ink, stateLayer)) : statusFill
+        // A quiet button has no fill at rest, so its state layer is drawn on nothing.
+        readonly property color stateInk: control.accentFilled ? Theme.tokens.onAccent : control.ink
+        color: stateLayer > 0 ? (control.quiet ? Qt.alpha(stateInk, stateLayer) : Qt.tint(statusFill, Qt.alpha(stateInk, stateLayer))) : statusFill
         border.width: control.visualFocus ? Metrics.focusRing : control.error ? 1 : 0
         border.color: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
         opacity: control.enabled || control.pending ? 1 : Metrics.stateDisabled

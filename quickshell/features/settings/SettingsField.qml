@@ -19,7 +19,7 @@ SettingsRow {
     readonly property bool isAction: control === "button" || control === "link"
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
-    wideControl: control === "cards" || control === "pentads" || control === "framePreview"
+    wideControl: isAction || control === "cards" || control === "pentads" || control === "framePreview"
         || control === "list" || control === "chips" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
@@ -111,7 +111,8 @@ SettingsRow {
 
     label: isAction || fullBleed ? "" : labelText
     infoAccessibleName: t("About this setting")
-    helpText: !fullBleed && (item.help !== undefined) ? t(item.help) : ""
+    // An action row says what it does under its title, so its help is not hidden behind a "?".
+    helpText: !fullBleed && !isAction && (item.help !== undefined) ? t(item.help) : ""
     pending: hasDesired && requestId !== "" && controller.pendingId === requestId
     error: failed
     errorText: failed ? controller.error : ""
@@ -431,16 +432,35 @@ SettingsRow {
         }
     }
 
+    // A setting that is only an action is a whole row, not a lone button: a round badge with its
+    // icon, the action's name over what it does, and a chevron when it opens another place ("link").
+    // The row's hover layer reaches a little past the grid lines so its text stays on them.
     Component {
         id: buttonControl
-        PentadButton {
-            controlHeight: Metrics.controlSmall
-            restFill: Theme.tokens.surfaceOverlay
-            text: field.labelText
-            accessibleName: field.labelText
-            pending: false
-            requestedEnabled: !field.blocked
-            onClicked: field.controller.runAction(field.item.action)
+        Item {
+            readonly property bool danger: field.item.tone === "danger"
+            implicitWidth: actionRow.implicitWidth - 2 * Metrics.space3
+            implicitHeight: actionRow.implicitHeight
+            PentadListRow {
+                id: actionRow
+                objectName: "settings-action-" + String(field.item.key)
+                x: -Metrics.space3
+                width: parent.width + 2 * Metrics.space3
+                iconSource: field.item.icon ? Qt.resolvedUrl("../../assets/icons/" + field.item.icon) : ""
+                iconColor: parent.danger ? Theme.tokens.error : Theme.tokens.accent
+                iconWell: Qt.alpha(parent.danger ? Theme.tokens.error : Theme.tokens.accent, 0.16)
+                title: field.labelText
+                subtitle: field.item.help !== undefined ? field.t(field.item.help) : ""
+                enabled: !field.blocked
+                onActivated: field.controller.runAction(field.item.action)
+                PentadChevron {
+                    visible: field.control === "link"
+                    direction: field.mirrored ? "left" : "right"
+                    engaged: actionRow.hovered || actionRow.activeFocus
+                    pixelSize: Metrics.panelIcon
+                    color: Theme.tokens.textMuted
+                }
+            }
         }
     }
 

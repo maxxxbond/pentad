@@ -522,7 +522,8 @@ export const pages = [
     sections: [
       { id: 'capture', label: 'Capture', items: [
         { key: 'openScreenshotSettings', kind: 'text', control: 'link', action: 'screenshots.open',
-          label: 'Open screenshot settings' },
+          icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshot settings',
+          help: 'Folder, saving and the editor keys' },
       ] },
     ],
   },
@@ -657,7 +658,8 @@ export const pages = [
         { key: 'hotkeysTools', kind: 'text', control: 'panel', panel: 'hotkeys-tools', label: 'Tools' },
       ] },
       { id: 'hotkeys-reset', half: true, label: 'Defaults', items: [
-        { key: 'hotkeysReset', kind: 'text', control: 'button', action: 'hotkeys.reset', label: 'Restore default keys' },
+        { key: 'hotkeysReset', kind: 'text', control: 'button', action: 'hotkeys.reset', label: 'Restore default keys',
+          icon: 'material/controls/restart-alt-symbolic.svg', tone: 'danger', help: 'Every shortcut goes back to the one Pentad ships' },
       ] },
       { id: 'keycaps', label: 'Key appearance', items: [
         { key: 'superKeyLogo', kind: 'select', control: 'dropdown', document: 'interface', path: 'superKeyLogo', default: 'pentad',
@@ -684,9 +686,10 @@ export const pages = [
       { id: 'backup', half: true, label: 'Backups',
         help: 'A checkpoint saves the current theme and layout.', items: [
         { key: 'checkpoint', kind: 'text', control: 'button', action: 'config.checkpoint',
-          label: 'Create checkpoint' },
+          icon: 'material/screenshot/save-symbolic.svg', label: 'Create checkpoint', help: 'Saves the theme and layout as they are now' },
         { key: 'restore', kind: 'text', control: 'button', action: 'config.restore',
-          label: 'Restore checkpoint' },
+          icon: 'material/screenshot/history-symbolic.svg', tone: 'danger', label: 'Restore checkpoint',
+          help: 'Puts back the theme and layout of the last checkpoint' },
       ] },
       { id: 'experimental', label: 'Experimental',
         help: 'Unfinished features that reach outside Pentad. Turn one off if something misbehaves.', items: [
@@ -708,7 +711,8 @@ export const pages = [
         { key: 'aboutPanel', kind: 'text', control: 'panel', panel: 'about', label: 'Details' },
       ] },
       { id: 'tour', label: 'Welcome tour', items: [
-        { key: 'welcomeTour', kind: 'text', control: 'button', action: 'welcome.open', label: 'Show the welcome tour',
+        { key: 'welcomeTour', kind: 'text', control: 'link', action: 'welcome.open', label: 'Show the welcome tour',
+          icon: 'material/screenshot/near-me-symbolic.svg',
           help: 'The cards from the first start: language, look, keyboard and the keys to know.' },
       ] },
     ],

@@ -336,6 +336,7 @@ Item {
             PentadButton {
                 id: resetButton
                 objectName: "screenshot-settings-reset"
+                variant: "quiet"
                 text: root.tr('Defaults')
                 accessibleName: root.tr('Restore defaults')
                 controlHeight: Metrics.controlMedium
@@ -351,6 +352,7 @@ Item {
             PentadButton {
                 id: saveButton
                 objectName: "screenshot-settings-save"
+                variant: "primary"
                 text: root.tr('Save')
                 accessibleName: text
                 controlHeight: Metrics.controlMedium

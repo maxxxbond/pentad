@@ -117,8 +117,7 @@ Item {
                         visible: root.layouts.length > 1
                         opacity: layoutRow.index > 0 ? 1 : 0
                         controlHeight: Metrics.controlSmall
-                        restFill: "transparent"
-                        ink: Theme.tokens.textMuted
+                        variant: "quiet"
                         text: root.t("Make default")
                         requestedEnabled: !root.locked && layoutRow.index > 0
                         onClicked: {

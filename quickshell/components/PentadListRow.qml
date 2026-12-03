@@ -10,23 +10,28 @@ import qs.theme
 AbstractButton {
     id: root
     property url iconSource: ""
+    property color iconColor: Theme.tokens.textMuted
+    // A fill behind the icon makes it a round badge (an action row); transparent leaves a bare icon.
+    property color iconWell: "transparent"
     property string title: ""
     property string subtitle: ""
     default property alias trailing: trailingRow.data
     signal activated()
 
     readonly property bool hasIcon: iconSource.toString() !== ""
+    readonly property bool hasWell: hasIcon && iconWell.a > 0
+    readonly property real iconBox: hasWell ? Metrics.controlMedium : Metrics.statusIcon
     readonly property bool hasSubtitle: subtitle !== ""
     readonly property bool hasTrailing: trailingRow.implicitWidth > 0
     readonly property real stackHeight: titleLabel.height + (hasSubtitle ? subtitleLabel.height : 0)
     readonly property real contentHeight: Math.max(stackHeight + 2 * Metrics.space2,
-        hasIcon ? Metrics.statusIcon + 2 * Metrics.space2 : 0,
+        hasIcon ? iconBox + 2 * Metrics.space2 : 0,
         hasTrailing ? trailingRow.implicitHeight + 2 * Metrics.space1 : 0)
     readonly property real stackWidth: Math.ceil(Math.max(titleLabel.implicitWidth, hasSubtitle ? subtitleLabel.implicitWidth : 0))
 
     // At least the settings row height, and on the base-4 grid when a subtitle or a tall trailing control grows it.
     implicitHeight: Math.max(Metrics.settingsRowMinHeight, Math.ceil(contentHeight / Metrics.space1) * Metrics.space1)
-    implicitWidth: leftPadding + rightPadding + (hasIcon ? Metrics.statusIcon + Metrics.space3 : 0) + stackWidth
+    implicitWidth: leftPadding + rightPadding + (hasIcon ? iconBox + Metrics.space3 : 0) + stackWidth
         + (hasTrailing ? Metrics.space3 + trailingRow.implicitWidth : 0)
     leftPadding: Metrics.space3
     rightPadding: Metrics.space3
@@ -53,20 +58,30 @@ AbstractButton {
 
     contentItem: Item {
         opacity: root.enabled ? 1 : Metrics.stateDisabled
+        Rectangle {
+            id: well
+            visible: root.hasWell
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.iconBox
+            height: width
+            radius: width / 2
+            color: root.iconWell
+        }
         PentadIcon {
             id: icon
             visible: root.hasIcon
-            anchors.left: parent.left
+            anchors.horizontalCenter: well.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             source: root.iconSource
-            pixelSize: Metrics.statusIcon
-            color: Theme.tokens.textMuted
+            pixelSize: root.hasWell ? Metrics.panelIcon : Metrics.statusIcon
+            color: root.iconColor
             Accessible.ignored: true
         }
         Column {
             id: stack
             anchors.left: parent.left
-            anchors.leftMargin: root.hasIcon ? Metrics.statusIcon + Metrics.space3 : 0
+            anchors.leftMargin: root.hasIcon ? root.iconBox + Metrics.space3 : 0
             anchors.right: parent.right
             anchors.rightMargin: root.hasTrailing ? trailingRow.implicitWidth + Metrics.space3 : 0
             anchors.verticalCenter: parent.verticalCenter

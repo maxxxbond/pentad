@@ -210,6 +210,7 @@ Item {
                 PentadButton {
                     id: undoButton
                     objectName: "settings-page-undo"
+                    variant: "quiet"
                     visible: root.status === "undo"
                     anchors.verticalCenter: parent.verticalCenter
                     controlHeight: Metrics.controlSmall

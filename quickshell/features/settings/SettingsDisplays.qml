@@ -376,8 +376,7 @@ Item {
                     objectName: "settings-displays-secondary"
                     visible: actionRow.confirming || actionRow.dirty
                     controlHeight: Metrics.controlSmall
-                    restFill: "transparent"
-                    ink: Theme.tokens.textMuted
+                    variant: "quiet"
                     text: actionRow.confirming ? root.t("Revert in {seconds} s", {
                         seconds: root.displays.remaining
                     }) : root.t("Reset")
@@ -387,7 +386,7 @@ Item {
                     objectName: "settings-displays-primary"
                     visible: actionRow.confirming || actionRow.dirty
                     controlHeight: Metrics.controlSmall
-                    restFill: Theme.tokens.surfaceOverlay
+                    variant: "primary"
                     pending: !!root.displays && root.displays.applying
                     requestedEnabled: actionRow.confirming || (actionRow.problem === "" && !root.services.safeMode)
                     text: actionRow.confirming ? root.t("Keep") : root.t("Apply")
