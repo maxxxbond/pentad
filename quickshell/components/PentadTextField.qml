@@ -10,6 +10,10 @@ TextField {
     property color fill: Theme.tokens.surfaceRaised
     // A field is a 6 px rectangle; `capsule` draws it as a capsule where its host's controls are capsules.
     property bool capsule: false
+    // A TextField is not a Control and has no visualFocus of its own: focus that came from the
+    // keyboard draws the edge, a press into the field shows the text cursor only.
+    readonly property bool visualFocus: activeFocus && (focusReason === Qt.TabFocusReason
+        || focusReason === Qt.BacktabFocusReason || focusReason === Qt.ShortcutFocusReason)
     implicitHeight: Metrics.controlLarge
     implicitWidth: 220
     Accessible.name: accessibleName
@@ -30,6 +34,7 @@ TextField {
         fill: control.activeFocus ? Qt.tint(control.fill, Theme.tokens.layerHover)
             : control.hovered ? Qt.tint(control.fill, Theme.tokens.layerHover) : control.fill
         edge: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : control.visualFocus ? Theme.tokens.accent : "transparent"
+        edgeWidth: control.visualFocus ? Metrics.focusRing : 1
         extent: Metrics.radiusSmall
         capsule: control.capsule
         Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }

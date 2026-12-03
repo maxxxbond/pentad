@@ -57,6 +57,7 @@ AbstractButton {
                 2 * Metrics.stateSelected + (tile.down ? Metrics.statePressed : tile.hovered ? Metrics.stateHover : 0)))
             : Qt.tint(Theme.tokens.surface, Qt.alpha(Theme.tokens.text, tile.down ? Metrics.statePressed : tile.hovered ? Metrics.stateHover : 0))
         edge: tile.visualFocus ? Theme.tokens.text : "transparent"
+        edgeWidth: Metrics.focusRing
         extent: Metrics.radiusCard
         Behavior on fill {
             enabled: !Theme.tokens.reducedMotion

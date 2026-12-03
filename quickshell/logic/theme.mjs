@@ -54,6 +54,16 @@ export function readableOn(hex, against, level) {
   return color;
 }
 
+// `hex` made lighter in small steps, keeping its hue, until it has `level` contrast (Lc) on every
+// fill in `against`. A colour that already has it is returned unchanged.
+export function raisedOn(hex, against, level) {
+  const [L, C, h] = hexToOklch(hex);
+  let color = hex.toUpperCase();
+  for (let step = 1; step <= 100 && against.some(fill => contrastLc(color, fill) < level); step++)
+    color = oklchToHex(clamp(L + step * 0.01, 0, 1), C, h);
+  return color;
+}
+
 // The base roles: everything a palette has to supply. Every other colour in the shell is derived
 // from these in derivedRoles(), so a palette taken from somewhere else (a wallpaper, a preset) only
 // replaces this table and has to pass contrastProblems().
@@ -269,6 +279,9 @@ export function resolveTheme(config) {
     // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
     // hue, until it stands out from the light surfaces.
     if (appearance === "light") tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, contrastLevels.secondary);
+    // An accent too dark for the dark theme is raised the same way: the focus ring, the selected disc
+    // and the toggle's track are drawn with it and have to stand out from every surface.
+    else tokens.accent = raisedOn(tokens.accent, tonalLevels.map(name => tokens[name]), contrastLevels.faint);
     tokens.onAccent = inkOn(tokens.accent, tokens.text, tokens.surface);
     return Object.assign(tokens, derivedRoles(tokens));
   };

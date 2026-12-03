@@ -335,6 +335,7 @@ FocusScope {
                     extent: height / 2
                     fill: chip.current ? Theme.tokens.surfaceOverlay : chip.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.6) : Theme.tokens.surfaceRaised
                     edge: chip.visualFocus ? Theme.tokens.accent : 'transparent'
+                    edgeWidth: Metrics.focusRing
                 }
             }
         }

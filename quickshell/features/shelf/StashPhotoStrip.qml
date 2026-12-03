@@ -119,6 +119,7 @@ Item {
                 extent: Metrics.radiusPopover - 6
                 fill: toggle.hovered || toggle.down ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                 edge: toggle.visualFocus ? Theme.tokens.accent : 'transparent'
+                edgeWidth: Metrics.focusRing
             }
             contentItem: Item {
                 PentadText {

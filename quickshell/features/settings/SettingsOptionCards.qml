@@ -77,6 +77,7 @@ FocusScope {
                     // Selection is tonal elevation plus the check mark; only keyboard focus draws an edge.
                     fill: card.selected || area.containsMouse ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                     edge: card.visualFocus ? Theme.tokens.accent : "transparent"
+                    edgeWidth: Metrics.focusRing
                     extent: Metrics.radiusMedium
                 }
                 ColumnLayout {

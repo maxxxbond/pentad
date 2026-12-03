@@ -104,6 +104,7 @@ FocusScope {
                         anchors.fill: parent
                         fill: cap.placeholder && !root.recording ? Theme.tokens.layerWash : Theme.tokens.surfaceOverlay
                         edge: caps.visualFocus ? Theme.tokens.accent : "transparent"
+                        edgeWidth: Metrics.focusRing
                         extent: Metrics.radiusSmall
                         SequentialAnimation on opacity {
                             running: root.recording && !Theme.tokens.reducedMotion

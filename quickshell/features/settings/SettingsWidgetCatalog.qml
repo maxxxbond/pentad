@@ -121,6 +121,7 @@ FocusScope {
                 fill: card.dragging ? Theme.tokens.surfaceOverlay
                     : cardHover.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover) : Theme.tokens.surfaceRaised
                 edge: card.visualFocus ? Theme.tokens.accent : "transparent"
+                edgeWidth: Metrics.focusRing
                 extent: Metrics.radiusCard
                 Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
             }

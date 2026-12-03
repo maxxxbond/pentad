@@ -67,6 +67,7 @@ Item {
             fill: popover.opened ? Theme.tokens.surface
                 : trigger.down || trigger.hovered ? Theme.tokens.surfaceOverlay : "transparent"
             edge: trigger.activeFocus ? Theme.tokens.accent : "transparent"
+            edgeWidth: Metrics.focusRing
             extent: Metrics.radiusPill
         }
         contentItem: PentadIcon {

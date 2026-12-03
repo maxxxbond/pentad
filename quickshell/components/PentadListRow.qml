@@ -110,6 +110,7 @@ AbstractButton {
     background: ContinuousSurface {
         fill: Qt.alpha(Theme.tokens.text, root.down ? Metrics.statePressed : root.hovered ? Metrics.stateHover : 0)
         edge: root.visualFocus ? Theme.tokens.accent : "transparent"
+        edgeWidth: Metrics.focusRing
         extent: Metrics.radiusMedium
         Behavior on fill {
             enabled: !Theme.tokens.reducedMotion

@@ -458,6 +458,7 @@ Item {
                     opacity: root.editing ? 1 : 0
                     fill: "transparent"
                     edge: cell.activeFocus || cell.lifted ? Theme.tokens.accent : Qt.alpha(Theme.tokens.accent, 0.55)
+                    edgeWidth: cell.activeFocus ? Metrics.focusRing : 1
                     extent: Metrics.radiusLarge + 3
                     Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
                 }

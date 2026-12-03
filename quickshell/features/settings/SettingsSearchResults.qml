@@ -113,6 +113,7 @@ Item {
                                 fill: Qt.alpha(Theme.tokens.text, hit.down ? Metrics.statePressed
                                     : hit.hovered ? Metrics.stateHover : 0)
                                 edge: hit.visualFocus ? Theme.tokens.accent : "transparent"
+                                edgeWidth: Metrics.focusRing
                                 extent: Metrics.radiusCard - Metrics.space1
                                 Behavior on fill {
                                     enabled: !Theme.tokens.reducedMotion

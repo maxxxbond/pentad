@@ -128,6 +128,7 @@ FocusScope {
                     extent: Metrics.radiusCard
                     fill: card.selected ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                     edge: card.visualFocus ? Theme.tokens.accent : "transparent"
+                    edgeWidth: Metrics.focusRing
                     clipContent: false
                 }
                 ContinuousSurface {

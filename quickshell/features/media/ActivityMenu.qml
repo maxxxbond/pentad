@@ -363,6 +363,7 @@ Column {
                     fill: localLaunch.enabled ? (localLaunch.down ? Qt.darker(Theme.tokens.accent, 1.15)
                         : localLaunch.hovered ? Qt.lighter(Theme.tokens.accent, 1.1) : Theme.tokens.accent) : Theme.tokens.surfaceRaised
                     edge: localLaunch.visualFocus ? Theme.tokens.text : 'transparent'
+                    edgeWidth: Metrics.focusRing
                 }
             }
         }

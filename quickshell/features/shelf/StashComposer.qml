@@ -65,6 +65,7 @@ Item {
         fill: field.activeFocus ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover)
             : field.hovered ? Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover) : Theme.tokens.surfaceRaised
         edge: field.keyboardFocus ? Theme.tokens.accent : 'transparent'
+        edgeWidth: Metrics.focusRing
         Flickable {
             id: scroll
             x: 12

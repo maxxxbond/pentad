@@ -161,6 +161,7 @@ Control {
         extent: Metrics.radiusBlock
         fill: root.shownFill
         edge: root.visualFocus ? Theme.tokens.text : "transparent"
+        edgeWidth: Metrics.focusRing
     }
 
     contentItem: Item {

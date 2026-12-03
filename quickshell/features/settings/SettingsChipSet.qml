@@ -52,6 +52,7 @@ FocusScope {
             fill: chip.checked ? Theme.tokens.surfaceOverlay
                 : chipHover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
             edge: chip.visualFocus ? Theme.tokens.accent : "transparent"
+            edgeWidth: Metrics.focusRing
             // Chips are capsules (user decision, 2026-10-19).
             capsule: true
             Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }

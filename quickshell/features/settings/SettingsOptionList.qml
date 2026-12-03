@@ -95,6 +95,7 @@ Item {
                     fill: row.dragging ? Theme.tokens.surfaceOverlay
                         : rowHover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
                     edge: row.visualFocus ? Theme.tokens.accent : "transparent"
+                    edgeWidth: Metrics.focusRing
                     extent: Metrics.radiusMedium
                     Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                 }

@@ -71,6 +71,7 @@ Item {
             background: ContinuousSurface {
                 fill: "transparent"
                 edge: captionButton.visualFocus ? Theme.tokens.accent : "transparent"
+                edgeWidth: Metrics.focusRing
                 extent: Metrics.radiusTag
             }
             contentItem: Row {

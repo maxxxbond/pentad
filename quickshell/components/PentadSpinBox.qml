@@ -83,6 +83,7 @@ SpinBox {
     background: ContinuousSurface {
         fill: Theme.tokens.surfaceOverlay
         edge: control.visualFocus ? Theme.tokens.accent : "transparent"
+        edgeWidth: Metrics.focusRing
         extent: Metrics.radiusMedium
         capsule: control.capsule
     }

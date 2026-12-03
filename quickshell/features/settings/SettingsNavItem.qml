@@ -32,6 +32,7 @@ Button {
             : Qt.alpha(Theme.tokens.text, control.stateLayer)
         // On the accent capsule the ring takes the page ink, which stands apart from the accent.
         edge: control.visualFocus ? (control.active ? Theme.tokens.text : Theme.tokens.accent) : "transparent"
+        edgeWidth: Metrics.focusRing
         // Capsule (user decision, 2026-10-20); the collapsed rail item is a circle.
         capsule: true
         Behavior on fill {

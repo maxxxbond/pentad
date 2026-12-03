@@ -8,6 +8,8 @@ Item {
     id: root
     property color fill: Theme.tokens.surfaceRaised
     property color edge: "transparent"
+    // The outline is one pixel; a keyboard focus edge passes Metrics.focusRing.
+    property real edgeWidth: 1
     property real extent: Metrics.radiusLarge
     property real concaveShoulder: 0
     property real joinOffset: concaveShoulder
@@ -45,7 +47,7 @@ Item {
         ShapePath {
             fillColor: root.fill
             strokeColor: root.edge
-            strokeWidth: root.edge.a === 0 ? 0 : 1
+            strokeWidth: root.edge.a === 0 ? 0 : root.edgeWidth
             PathSvg { path: root.contour || "M 0 0" }
         }
     }

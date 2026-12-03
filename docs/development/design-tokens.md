@@ -20,7 +20,7 @@ Every colour, gap, radius, text size and duration in the shell comes from one of
    | `secondary` | 45 | `textMuted`, `success`, `warning`, `error`; `onAccent` on `accent` |
    | `faint` | 30 | `textFaint`, `accent` |
 
-   Both built-in palettes are tested against it. On the light theme an accent is darkened, keeping its hue, until it has Lc 45 on `surfaceOverlay`.
+   Both built-in palettes are tested against it. On the light theme an accent is darkened, keeping its hue, until it has Lc 45 on `surfaceOverlay`. On the dark theme an accent too dark to mark a state is raised in lightness (`raisedOn()`) until it has Lc 30 on all three tonal levels, so the focus ring and the selected marks drawn with it stay visible whatever colour is chosen.
 
 9. **A palette can be grown from the wallpaper.** With `palette: "wallpaper"` in the theme document (Settings > Wallpaper > Shell colors), `seededPalette()` grows the base roles from the accent, and the wallpaper service keeps the accent on the image's main colour. Each neutral keeps the OKLab lightness of its built-in counterpart and takes the seed's hue, with a chroma scaled by how colourful the seed is (a grey seed gives grey neutrals, a vivid one at most 2.2 times the built-in tint). Status colours lean at most 8° toward the seed. Because equal OKLab lightness is not equal APCA contrast across hues, `textMuted`, the status colours and (on dark) the accent are then moved away from the surfaces until they reach their level again. `resolveTheme()` applies the grown palette only when it passes `contrastProblems()`, and otherwise falls back to the built-in one; a test sweeps the hue wheel to keep that fallback unused. The default stays `"pentad"`, the built-in sage palette.
 
@@ -33,7 +33,7 @@ Accent, status and artwork colours may still be weakened in place (`Qt.alpha(The
 - **Text** is `textCaption` 12, `textBody` 14, `textSection` 16, `textTitle` 20. An icon's `pixelSize` is an icon size (`panelIcon`, `statusIcon`, …), not a text role.
 - **A value between two steps goes to the larger one** (2 and 3 → 4, 6 → 8, 10 → 12, 14 → 16, 20 → 24), so a snap never takes air away. Secondary text (a monitor name, a page range, a hover time) is `textCaption`; a heading is `textTitle`. A circle or capsule takes `height / 2`, not a number.
 - **Unavailable is one strength.** A control that cannot be used fades to `Metrics.stateDisabled`, which is the strength of `textFaint` (45 % dark, 35 % light), and a label that is drawn apart from its fill takes `textFaint`. A control that is only busy keeps its strength.
-- **The keyboard focus ring** drawn as a border is `Metrics.focusRing` (2 px) wide on every control. The hairline edge of `ContinuousSurface` (fields, cards, rows) is still 1 px.
+- **The keyboard focus ring** drawn as a border is `Metrics.focusRing` (2 px) wide on every control. A `ContinuousSurface` (fields, cards, rows) draws a 1 px edge by default; where that edge is the focus mark it passes `edgeWidth: Metrics.focusRing`, so the ring is the same width there.
 - **What keeps its own numbers:** drawings inside a small element (equaliser bars, signal bars, grip dots, calendar dots), 1–2 px insets that keep a fill inside its stroke, icon sizes, display text (the lock clock, the timer, emoji), and the bar's compact island, whose two lines are fitted to the bar's height.
 
 ## Motion

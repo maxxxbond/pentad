@@ -168,6 +168,7 @@ Item {
             || (root.active && !root.discIndicator)
             ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
         edge: primary.activeFocus || details.activeFocus ? Theme.tokens.accent : "transparent"
+        edgeWidth: Metrics.focusRing
         extent: root.discIndicator ? Metrics.radiusPill
             : root.card ? Metrics.radiusLarge : Metrics.radiusMedium
         Behavior on fill { ColorAnimation { duration: Motion.state } }
@@ -249,6 +250,7 @@ Item {
                     : primary.down || primary.hovered || root.active
                     ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                 edge: primary.activeFocus ? Theme.tokens.accent : "transparent"
+                edgeWidth: Metrics.focusRing
                 extent: Metrics.radiusMedium
                 opacity: primary.enabled ? 1 : Metrics.stateDisabled
             }
@@ -409,6 +411,7 @@ Item {
                     && (root.presentation === "range-horizontal" || root.presentation === "range-vertical")
                 fill: details.down || details.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                 edge: details.activeFocus ? Theme.tokens.accent : "transparent"
+                edgeWidth: Metrics.focusRing
                 extent: Metrics.radiusMedium
             }
             // The arrow of a tile, compact or row control gets a round halo so it reads as its own button.
@@ -511,6 +514,7 @@ Item {
         background: ContinuousSurface {
             fill: choiceButton.down || choiceButton.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
             edge: choiceButton.activeFocus ? Theme.tokens.accent : "transparent"
+            edgeWidth: Metrics.focusRing
             extent: Metrics.radiusMedium
         }
         contentItem: Text {

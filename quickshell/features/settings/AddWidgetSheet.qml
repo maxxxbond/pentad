@@ -200,6 +200,7 @@ FocusScope {
                             anchors.fill: parent
                             fill: cardHover.hovered || cardTap.pressed ? Theme.tokens.surfaceOverlay : Theme.tokens.surface
                             edge: card.visualFocus ? Theme.tokens.accent : "transparent"
+                            edgeWidth: Metrics.focusRing
                             extent: Metrics.radiusCard
                             opacity: root.busy ? 0.6 : 1
                             Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }

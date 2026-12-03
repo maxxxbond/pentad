@@ -66,6 +66,7 @@ ColumnLayout {
                     anchors.fill: parent
                     fill: cell.checked ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
                     edge: cell.visualFocus ? Theme.tokens.accent : "transparent"
+                    edgeWidth: Metrics.focusRing
                     extent: Metrics.radiusMedium
                     opacity: cell.supported ? 1 : 0.55
                 }

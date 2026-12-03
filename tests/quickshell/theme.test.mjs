@@ -10,7 +10,7 @@ test("maps saved classic accents while preserving custom accents", () => {
     assert.equal(resolveTheme({ ...base, accent }).accent, "#869677");
     assert.equal(resolveTheme({ ...base, appearance: "light", accent }).accent, "#3E4A37");
   }
-  assert.equal(resolveTheme({ ...base, accent: "#123456" }).accent, "#123456");
+  assert.equal(resolveTheme({ ...base, accent: "#4A90D9" }).accent, "#4A90D9");
 });
 
 test("resolves semantic colors and reduced motion for both appearances", () => {
@@ -42,6 +42,22 @@ test("keeps active icons and calendar dates legible for light and dark custom ac
   // A mid-tone fill carries light ink better than dark: the sage accent takes the light ink in both appearances.
   assert.equal(resolveTheme(base).onAccent, "#F2F4F1");
   assert.equal(resolveTheme({ ...base, appearance: "light" }).onAccent, "#F9FAF7");
+});
+
+test("raises an accent that is too dark for the dark theme until it marks a state", () => {
+  for (const accent of ["#000000", "#123456", "#1A2A80", "#3B0D0D", "#242A22"]) {
+    const tokens = resolveTheme({ ...base, accent });
+    assert.notEqual(tokens.accent, accent, accent);
+    assert.deepEqual(contrastProblems(tokens), [], accent);
+    for (const level of ["surface", "surfaceRaised", "surfaceOverlay"])
+      assert.ok(contrastLc(tokens.accent, tokens[level]) >= contrastLevels.faint, `${accent} on ${level}`);
+  }
+  // Raised in lightness only: a dark blue stays blue.
+  const [red, green, blue] = [1, 3, 5].map(index => parseInt(resolveTheme({ ...base, accent: "#1A2A80" }).accent.slice(index, index + 2), 16));
+  assert.ok(blue > red && blue > green);
+  // The built-in accent and one that already stands out are left as they were chosen.
+  assert.equal(resolveTheme(base).accent, "#869677");
+  assert.equal(resolveTheme({ ...base, accent: "#FFFFFF" }).accent, "#FFFFFF");
 });
 
 test("both palettes supply the same base roles and pass the contrast rules", () => {
