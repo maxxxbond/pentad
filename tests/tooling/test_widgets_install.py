@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -113,6 +114,24 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.call({"operation": "inspect", "url": "git@github.com:a/b.git"})["reason"], "invalid-url")
         self.assertEqual(self.call({"operation": "inspect", "url": "https://example.org/x", "ref": "--upload-pack=x"})["reason"],
                          "invalid-ref")
+
+    def test_personal_git_configuration_is_ignored(self):
+        # A URL rewrite from ~/.gitconfig would send the clone somewhere else (or to a refused protocol).
+        home = Path(self.env["HOME"])
+        home.mkdir(parents=True, exist_ok=True)
+        (home / ".gitconfig").write_text('[url "file:///nonexistent/"]\n\tinsteadOf = ' + self.url + "\n")
+        with patch.dict(os.environ, {"HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}):
+            os.environ.pop("GIT_CONFIG_GLOBAL", None)
+            found = self.call({"operation": "inspect", "url": self.url})
+        self.assertTrue(found["ok"], found)
+
+    def test_an_oversized_manifest_is_not_a_widget(self):
+        (self.repo / "greeting" / "manifest.json").write_text(json.dumps({
+            "id": "example.greeting", "name": "Greeting", "version": "1.0.0", "apiVersion": 1, "entry": "View.qml",
+            "padding": "x" * (widgets.MAX_MANIFEST + 1)}))
+        git("add", "-A", cwd=self.repo)
+        git("commit", "-q", "-m", "large", cwd=self.repo)
+        self.assertEqual(self.call({"operation": "inspect", "url": self.url})["reason"], "no-widget")
 
     def test_a_repository_without_a_widget_says_so(self):
         empty = Path(self.tmp.name) / "empty"

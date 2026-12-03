@@ -36,6 +36,7 @@ MARKER = ".pentad-source.json"
 MAX_FILE = 5 * 1024 * 1024
 MAX_TREE = 20 * 1024 * 1024
 MAX_FILES = 2000
+MAX_MANIFEST = 256 * 1024
 CLONE_TIMEOUT = 60
 KEEP_CLONES = 3600  # seconds
 ALLOWED_PROTOCOL = "https"  # tests clone local repositories over file
@@ -70,7 +71,9 @@ def valid_url(url: str) -> bool:
 
 def run_git(args: list[str], cwd: Path | None = None) -> str:
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/bin/true", SSH_ASKPASS="/bin/true",
-               GIT_CONFIG_NOSYSTEM="1", GIT_LFS_SKIP_SMUDGE="1")
+               GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_LFS_SKIP_SMUDGE="1")
+    # No system or personal git configuration: a stranger's repository must not reach the filter
+    # drivers, URL rewrites or credential helpers set up for the user's own work.
     command = ["git", "-c", "protocol.allow=never", "-c", f"protocol.{ALLOWED_PROTOCOL}.allow=always",
                "-c", "core.symlinks=false", "-c", "core.hooksPath=/dev/null", *args]
     try:
@@ -114,9 +117,11 @@ def manifests_in(tree: Path) -> list[dict]:
                 continue
             relative = path.parent.relative_to(tree).as_posix()
             try:
+                if path.stat().st_size > MAX_MANIFEST:
+                    continue
                 text = path.read_text(encoding="utf-8")
                 manifest = json.loads(text)
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            except (OSError, UnicodeDecodeError, ValueError, RecursionError):
                 continue
             if not isinstance(manifest, dict) or "id" not in manifest or "entry" not in manifest:
                 continue
