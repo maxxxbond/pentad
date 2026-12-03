@@ -122,6 +122,10 @@ PanelWindow {
         screen: window.screen
         services: window.services
     }
+    RecordOverlay {
+        screen: window.screen
+        services: window.services
+    }
     LevelOverlay {
         screen: window.screen
         services: window.services

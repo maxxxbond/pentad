@@ -74,3 +74,31 @@ export const captureMenu = Object.freeze([
   Object.freeze({ id: 'color', command: 'color-picker', icon: 'colorize-symbolic.svg', label: 'Pick color' }),
   Object.freeze({ id: 'copy', command: 'screenshot-copy', icon: 'screenshot/content-copy-symbolic.svg', label: 'Quick copy region' }),
 ]);
+
+// Seconds counted down over the area before a recording starts.
+export const RECORD_COUNTDOWN = 3;
+
+// Where the recording frame and the countdown go on one screen. `target` is Desktop's recordTarget
+// ({ area } in logical compositor pixels, or { output }), `screen` { name, x, y, width, height }.
+// The frame runs `gap` pixels outside the area, so the recorder never picks it up. A whole-screen
+// recording gets no frame: there is no outside to draw it in. Null when the target is elsewhere.
+export function recordingPlacement(target, screen, gap) {
+  if (!target || typeof target !== 'object' || !screen || !(screen.width > 0) || !(screen.height > 0)) return null;
+  const space = Number.isFinite(gap) && gap > 0 ? gap : 0;
+  if (target.output !== undefined && !target.area) {
+    if (target.output !== screen.name) return null;
+    return { frame: null, center: { x: screen.width / 2, y: screen.height / 2 } };
+  }
+  const area = target.area;
+  if (!area || !(area.width > 0) || !(area.height > 0)) return null;
+  const x = area.x - screen.x, y = area.y - screen.y;
+  const cx = x + area.width / 2, cy = y + area.height / 2;
+  // The screen that holds the area's middle shows the countdown; every screen it touches shows the frame.
+  const touches = x < screen.width && y < screen.height && x + area.width > 0 && y + area.height > 0;
+  if (!touches) return null;
+  const holdsCenter = cx >= 0 && cx < screen.width && cy >= 0 && cy < screen.height;
+  return {
+    frame: { x: x - space, y: y - space, width: area.width + 2 * space, height: area.height + 2 * space },
+    center: holdsCenter ? { x: cx, y: cy } : null,
+  };
+}
