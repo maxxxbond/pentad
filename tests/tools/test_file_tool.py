@@ -14,6 +14,8 @@ from urllib.parse import quote
 from tools import pentad_file_tool as tool
 from tools.pentad_file_tool import ToolError, execute, page_ranges, parse_pages, parse_time, split_name
 
+# The module instance the helper itself imported (it puts its own directory on sys.path).
+core = sys.modules['pentad_tool_core']
 HELPER = Path(tool.__file__).resolve()
 have = shutil.which
 
@@ -197,6 +199,41 @@ class FileOperationTests(unittest.TestCase):
         self.assertIn('encrypted', str(locked.exception))
         opened = self.run_op('archive.extract', [secret], password='Secret')['outputs'][0]
         self.assertEqual((self.root / opened['name'] / 'note.txt').read_text(), 'first')
+        self.assert_no_work_dirs()
+
+    def progress_of(self, operation, paths, **options):
+        seen = []
+        with core.bind_progress(seen.append):
+            result = self.run_op(operation, paths, **options)
+        return seen, result
+
+    def test_progress_counts_bytes_and_files(self):
+        first, second = self.root / 'a.bin', self.root / 'b.bin'
+        first.write_bytes(b'x' * (3 * 1024 * 1024))
+        second.write_bytes(b'y' * (1024 * 1024))
+        seen, result = self.progress_of('checksum', [first, second])
+        self.assertEqual(len(result['text'].splitlines()), 2)
+        self.assertEqual(seen, [0.25, 0.5, 0.75, 1.0])
+        # Nobody listening: reports are dropped and the result is the same.
+        self.assertEqual(self.run_op('checksum', [first, second])['text'], result['text'])
+        steps = []
+        with core.bind_progress(steps.append):
+            for item in core.each(['a', 'b', 'c', 'd']):
+                if item == 'b':
+                    core.report(0.5)
+        self.assertEqual(steps, [0.0, 0.25, 0.375, 0.5, 0.75])
+
+    @unittest.skipUnless(have('ffmpeg'), 'ffmpeg is required')
+    def test_progress_follows_the_encoded_length(self):
+        video = self.root / 'clip.mkv'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=4:size=160x120:rate=10',
+                        '-c:v', 'libx264', str(video)], check=True)
+        seen, result = self.progress_of('media.video', [video], quality='small')
+        self.assertEqual(result['outputs'][0]['name'], 'clip.mp4')
+        self.assertGreater(len(seen), 1)
+        self.assertEqual(seen, sorted(seen))
+        self.assertTrue(all(0 <= value <= 1 for value in seen))
+        self.assertGreater(seen[-1], 0.9)
         self.assert_no_work_dirs()
 
     def test_checksums_files_and_text_and_compares(self):

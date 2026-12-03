@@ -72,7 +72,10 @@ Column {
         id: row
         required property var modelData
         readonly property var job: modelData
-        readonly property var view: Jobs.jobPresentation(job, root.jobs ? root.jobs.jobs : [], root.now, root.t, root.plural) || ({})
+        // undefined while the helper has not said how far it is: the bar then only shows life.
+        readonly property var progress: root.jobs && root.jobs.progress ? root.jobs.progress[job.id] : undefined
+        readonly property bool measured: typeof progress === 'number'
+        readonly property var view: Jobs.jobPresentation(job, root.jobs ? root.jobs.jobs : [], root.now, root.t, root.plural, progress) || ({})
         readonly property var shown: job.state === 'done' && job.outputs.length ? job.outputs[0] : job.inputs[0] || null
         readonly property bool hasFiles: job.state === 'done' && job.outputs.length > 0
         readonly property color toneColor: view.tone === 'success' ? Theme.tokens.success : view.tone === 'error' ? Theme.tokens.error : Theme.tokens.text
@@ -134,7 +137,6 @@ Column {
                     elide: Text.ElideRight
                 }
             }
-            // No percent yet: the bar only says the job is alive.
             Rectangle {
                 id: track
                 visible: row.job.state === 'running'
@@ -144,13 +146,18 @@ Column {
                 clip: true
                 Rectangle {
                     id: runner
-                    width: Theme.tokens.reducedMotion ? parent.width : parent.width * 0.35
+                    property real slide: 0
+                    // Measured: the bar fills. Otherwise a piece of it travels (or, with reduced
+                    // motion, the whole track is tinted) to show the job is alive.
+                    width: row.measured ? parent.width * row.progress : Theme.tokens.reducedMotion ? parent.width : parent.width * 0.35
                     height: parent.height
                     radius: 1.5
                     color: Theme.tokens.accent
-                    opacity: Theme.tokens.reducedMotion ? 0.5 : 1
-                    NumberAnimation on x {
-                        running: track.visible && !Theme.tokens.reducedMotion
+                    opacity: !row.measured && Theme.tokens.reducedMotion ? 0.5 : 1
+                    x: row.measured ? 0 : slide
+                    Behavior on width { enabled: row.measured; NumberAnimation { duration: Motion.state } }
+                    NumberAnimation on slide {
+                        running: track.visible && !row.measured && !Theme.tokens.reducedMotion
                         loops: Animation.Infinite
                         from: -runner.width; to: track.width
                         duration: Motion.longDuration * 4

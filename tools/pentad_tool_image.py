@@ -4,7 +4,7 @@ import re
 import threading
 import time
 
-from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, run, split_name
+from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, each, run, split_name
 
 
 IMAGE_FORMATS = {'jpg': ('.jpg', 90), 'png': ('.png', None), 'webp': ('.webp', 85), 'avif': ('.avif', 60), 'heic': ('.heic', 70)}
@@ -23,7 +23,7 @@ def _image_suffix(path):
 def image_convert(job, options):
     target = choice(options, 'format', tuple(IMAGE_FORMATS), 'jpg')
     suffix, quality = IMAGE_FORMATS[target]
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = job.link(path)
         source = name if suffix in ANIMATED else name + '[0]'
         flatten = ['-background', 'white', '-alpha', 'remove', '-alpha', 'off'] if target == 'jpg' else []
@@ -37,7 +37,7 @@ def image_resize(job, options):
     size = choice(options, 'size', ('3840', '2560', '1920', '1280', '640', '50%'), '1920')
     geometry = size if size.endswith('%') else f'{size}x{size}>'
     label = 'half' if size == '50%' else size
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = job.link(path)
         suffix = _image_suffix(path)
         out = job.scratch(name + '.out' + suffix)
@@ -49,7 +49,7 @@ def image_resize(job, options):
 def image_compress(job, options):
     quality = int(choice(options, 'quality', ('60', '75', '85'), '75'))
     before = after = skipped = 0
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = job.link(path)
         suffix = _image_suffix(path)
         out = job.scratch(name + '.out' + suffix)
@@ -72,7 +72,7 @@ def image_compress(job, options):
 
 
 def image_strip(job, options):
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = job.link(path)
         suffix = _image_suffix(path)
         out = job.scratch(name + '.out' + suffix)
@@ -84,7 +84,7 @@ def image_strip(job, options):
 def image_rotate(job, options):
     transform = choice(options, 'transform', ('90', '180', '270', 'flip-h', 'flip-v'), '90')
     operation = {'flip-h': ['-flop'], 'flip-v': ['-flip']}.get(transform, ['-rotate', transform])
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = job.link(path)
         suffix = _image_suffix(path)
         out = job.scratch(name + '.out' + suffix)
@@ -165,7 +165,7 @@ def image_ocr(job, options):
     language = ocr_language(options.get('language'), ocr_languages(), options.get('filterInstalled') is True)
     psm = ocr_psm(options.get('psm'))
     texts = []
-    for path in job.inputs:
+    for path in each(job.inputs):
         argv = ['tesseract', job.link(path), 'stdout', '-l', language] + (['--psm', str(psm)] if psm is not None else [])
         _, out, _ = run(argv, job.work, 180)
         texts.append(out.decode('utf-8', 'replace').strip())
@@ -177,7 +177,7 @@ def image_ocr(job, options):
 
 def image_barcode(job, options):
     found = []
-    for path in job.inputs:
+    for path in each(job.inputs):
         code, out, _ = run(['zbarimg', '--quiet', '--raw', job.link(path)], job.work, 60, ok_codes=(0, 4))
         if code == 0:
             found.append(out.decode('utf-8', 'replace').strip())

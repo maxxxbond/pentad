@@ -140,6 +140,54 @@ def bind_scope(scope):
         _local.scope = previous
 
 
+# --- Progress ----------------------------------------------------------------
+
+@contextlib.contextmanager
+def bind_progress(callback):
+    """Send this thread's job progress to `callback(fraction)` (0..1) for the duration of the
+    block. Without a bound callback every report is a no-op, as in the one-shot helper."""
+    previous = getattr(_local, 'progress', None), getattr(_local, 'step', None)
+    _local.progress, _local.step = callback, None
+    try:
+        yield
+    finally:
+        _local.progress, _local.step = previous
+
+
+def reports_progress():
+    return getattr(_local, 'progress', None) is not None
+
+
+def report(fraction):
+    """Report how far the current step is (0..1). Inside each() that is the share of the current
+    item; outside it is the share of the whole job."""
+    reporter()(fraction)
+
+
+def reporter():
+    """report() for the step this thread is on now, as a function any thread may call (run()
+    reads a CLI's output on a reader thread)."""
+    callback = getattr(_local, 'progress', None)
+    index, total = getattr(_local, 'step', None) or (0, 1)
+
+    def send(fraction):
+        if callback is not None:
+            callback((index + min(1.0, max(0.0, float(fraction)))) / total)
+    return send
+
+
+def each(items):
+    """Iterate a job's items and report "N of M" as each one is finished."""
+    items = list(items)
+    try:
+        for index, item in enumerate(items):
+            _local.step = (index, len(items))
+            report(0.0)
+            yield item
+    finally:
+        _local.step = None
+
+
 def _cancel(signum, frame):
     raise Cancelled()
 
@@ -178,8 +226,39 @@ def _die_with_parent():
         pass
 
 
-def run(argv, cwd, timeout, stdin=None, ok_codes=(0,)):
-    """Run a CLI in its own process group; return (code, stdout, stderr).
+def _communicate_lines(process, stdin, timeout, on_line):
+    """communicate() that hands every stdout line to `on_line` as it arrives."""
+    out, err = [], []
+
+    def read_out():
+        for line in process.stdout:
+            out.append(line)
+            try:
+                on_line(line.decode('utf-8', 'replace').strip())
+            except Exception:
+                pass
+
+    readers = [threading.Thread(target=read_out, daemon=True),
+               threading.Thread(target=lambda: err.append(process.stderr.read()), daemon=True)]
+    for reader in readers:
+        reader.start()
+    if stdin is not None:
+        with contextlib.suppress(OSError):
+            process.stdin.write(stdin)
+        with contextlib.suppress(OSError):
+            process.stdin.close()
+    process.wait(timeout=timeout)
+    for reader in readers:
+        reader.join(5)
+    for pipe in (process.stdout, process.stderr):
+        with contextlib.suppress(OSError):
+            pipe.close()
+    return b''.join(out), b''.join(err)
+
+
+def run(argv, cwd, timeout, stdin=None, ok_codes=(0,), on_line=None):
+    """Run a CLI in its own process group; return (code, stdout, stderr). With `on_line`, every
+    line the CLI writes to stdout is also passed to it while the CLI runs.
 
     With a CancelScope bound to the thread the child is tracked by the scope, and a cancelled
     scope raises Cancelled instead of returning. preexec_fn is not safe with threads, so in
@@ -199,7 +278,10 @@ def run(argv, cwd, timeout, stdin=None, ok_codes=(0,)):
     if scope is not None:
         scope.attach(process)
     try:
-        out, err = process.communicate(stdin, timeout=timeout)
+        if on_line is None:
+            out, err = process.communicate(stdin, timeout=timeout)
+        else:
+            out, err = _communicate_lines(process, stdin, timeout, on_line)
     except subprocess.TimeoutExpired:
         _kill(process)
         raise ToolError(f'{name} took longer than {timeout} s and was stopped', reason='timeout') from None

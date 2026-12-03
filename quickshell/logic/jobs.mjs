@@ -103,6 +103,14 @@ export function jobResult(job) {
   return { ok: false, cancelled: true, reason: job.state === 'interrupted' ? 'Interrupted' : 'Cancelled' };
 }
 
+// The next progress of a running job, 0..1: it never goes back and never reads as finished
+// before the result is in.
+export function progressFraction(value, previous = 0) {
+  const before = Number.isFinite(previous) ? previous : 0;
+  if (!Number.isFinite(value)) return before;
+  return Math.max(before, Math.min(1, Math.max(0, value)));
+}
+
 // Finished jobs older than a week go, and only the newest MAX_FINISHED stay. Active jobs always stay.
 export function prune(jobs, now) {
   const list = jobs || [];
@@ -209,7 +217,8 @@ function doneDetail(job, plural) {
 // The row the Activity list draws for a job: its title, the state word with its tone (success,
 // error or plain), the quieter detail after it, and the one action at the trailing edge
 // (cancel, show, copy or retry). `text` and `plural` translate; names and sizes pass through.
-export function jobPresentation(job, jobs, now, text = english, plural = englishPlural) {
+// `progress` is how far a running job is (0..1), when its helper can tell.
+export function jobPresentation(job, jobs, now, text = english, plural = englishPlural, progress) {
   if (!job) return null;
   const name = inputName(job, text, plural);
   const doing = text('{action} {name}', { action: text(job.label), name });
@@ -221,7 +230,9 @@ export function jobPresentation(job, jobs, now, text = english, plural = english
         detail: ahead ? text('starts after {name}', { name: inputName(ahead, text, plural) }) : '' };
     }
     case 'running':
-      return { title: doing, state: text('Working…'), tone: 'text', detail: '', action: 'cancel' };
+      // 100% would read as finished while the result is still being published.
+      return { title: doing, state: text('Working…'), tone: 'text', action: 'cancel',
+        detail: Number.isFinite(progress) ? `${Math.min(99, Math.floor(progressFraction(progress) * 100))}%` : '' };
     case 'done': {
       const ago = agoText(now - job.finishedAt, text, plural);
       if (job.text)

@@ -400,6 +400,15 @@ class OtherOpTests(WorkerTestCase):
         failed = process.call(2, 'file.run', {'operation': 'nope'})
         self.assertEqual((failed['ok'], failed['reason'], failed['message']), (False, 'io', 'Unknown operation nope'))
 
+    def test_file_run_reports_progress_in_whole_percents(self):
+        process = self.start()
+        data = self.root / 'data.bin'
+        data.write_bytes(b'x' * (4 * 1024 * 1024))
+        result = process.call(1, 'file.run', {'operation': 'checksum', 'inputs': [uri(data)], 'options': {}})
+        self.assertTrue(result['ok'])
+        lines = [message['data'] for message in process.seen if message.get('type') == 'progress' and message.get('id') == 1]
+        self.assertEqual(lines, [{'fraction': 0.25}, {'fraction': 0.5}, {'fraction': 0.75}, {'fraction': 1.0}])
+
 
 class ConcurrencyTests(WorkerTestCase):
     def test_three_jobs_run_at_the_same_time(self):

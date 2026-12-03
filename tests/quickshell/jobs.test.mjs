@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KEEP_MS, MAX_FINISHED, activityGroups, agoText, clearFinished, createJob, finishJob, isActive, jobPresentation, jobResult,
+import { KEEP_MS, MAX_FINISHED, activityGroups, agoText, clearFinished, createJob, finishJob, isActive, jobPresentation, jobResult, progressFraction,
   markRunning, parseJobs, prune, removeJob, rerunSpec, serializeJobs, startable } from '../../quickshell/logic/jobs.mjs';
 
 const file = name => ({ kind: 'file', uri: 'file:///tmp/' + encodeURIComponent(name), name, mimeType: 'application/octet-stream', sizeBytes: 1000 });
@@ -165,4 +165,17 @@ test('elapsed time reads as just now, minutes, hours, days', () => {
   assert.equal(agoText(3 * 3600000), '3 h ago');
   assert.equal(agoText(26 * 3600000), '1 day ago');
   assert.equal(agoText(72 * 3600000), '3 days ago');
+});
+
+test('a running row shows its percent, which never goes back or reads as finished', () => {
+  const jobs = markRunning([createJob({ toolId: 'pentad.media', actionId: 'media.video', label: 'Compress',
+    inputs: [{ uri: 'file:///v/clip.mp4', name: 'clip.mp4' }] }, 'a', 1000)], 'a', 2000);
+  assert.equal(jobPresentation(jobs[0], jobs, 3000).detail, '');
+  assert.equal(jobPresentation(jobs[0], jobs, 3000, undefined, undefined, 0.426).detail, '42%');
+  assert.equal(jobPresentation(jobs[0], jobs, 3000, undefined, undefined, 1).detail, '99%');
+  assert.equal(progressFraction(0.4, 0.6), 0.6);
+  assert.equal(progressFraction(0.7, 0.6), 0.7);
+  assert.equal(progressFraction(NaN, 0.6), 0.6);
+  assert.equal(progressFraction(7), 1);
+  assert.equal(progressFraction(-1, undefined), 0);
 });
