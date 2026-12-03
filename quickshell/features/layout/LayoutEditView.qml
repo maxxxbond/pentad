@@ -476,6 +476,203 @@ FocusScope {
         }
     }
 
+    // The name of a group inside the tray.
+    component SectionLabel: PentadText {
+        role: "caption"
+        color: Theme.tokens.textFaint
+        font.weight: Font.Medium
+        font.capitalization: Font.AllUppercase
+        font.letterSpacing: 0.6
+        wrapMode: Text.NoWrap
+    }
+    // A third-rank action: accent text, no shape.
+    component QuietAction: Item {
+        id: quiet
+        property alias text: quietText.text
+        signal triggered
+        implicitWidth: quietText.implicitWidth
+        implicitHeight: quietText.implicitHeight
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Accessible.onPressAction: quiet.triggered()
+        Keys.onPressed: function (event) {
+            if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
+                return;
+            quiet.triggered();
+            event.accepted = true;
+        }
+        PentadText {
+            id: quietText
+            role: "caption"
+            color: Theme.tokens.accent
+            font.weight: Font.Medium
+            font.underline: quietHover.hovered || quiet.activeFocus
+            wrapMode: Text.NoWrap
+        }
+        HoverHandler {
+            id: quietHover
+            cursorShape: Qt.PointingHandCursor
+        }
+        TapHandler {
+            onTapped: quiet.triggered()
+        }
+    }
+    // A preset: a small picture of the bar and the two menus with as many marks as the preset
+    // puts there, and its name. Without a shape it is the card that saves the current layout.
+    component PresetCard: Item {
+        id: preset
+        property string label: ""
+        property bool chosen: false
+        property var shape: null
+        signal picked
+        function marks(zone) {
+            return shape ? Math.min(zone === "left" || zone === "right" ? 3 : 4, shape[zone] || 0) : 0;
+        }
+        height: picture.height + Metrics.space2 + presetName.implicitHeight
+        activeFocusOnTab: true
+        Accessible.role: shape ? Accessible.RadioButton : Accessible.Button
+        Accessible.name: label
+        Accessible.checked: chosen
+        Accessible.onPressAction: preset.picked()
+        Keys.onPressed: function (event) {
+            if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
+                return;
+            preset.picked();
+            event.accepted = true;
+        }
+        Rectangle {
+            id: picture
+            width: parent.width
+            height: 72
+            radius: Metrics.radiusCard
+            color: preset.shape ? Theme.tokens.surfaceRaised : Theme.tokens.layerWell
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: presetPress.pressed ? Theme.tokens.layerPressed : presetHover.hovered ? Theme.tokens.layerHover : "transparent"
+            }
+            PentadIcon {
+                visible: !preset.shape
+                anchors.centerIn: parent
+                source: root.iconUrl("material/controls/add-symbolic.svg")
+                pixelSize: Metrics.statusIcon
+                color: Theme.tokens.textMuted
+            }
+            // The bar: marks at the left, the island, marks at the right.
+            Rectangle {
+                id: miniBar
+                visible: !!preset.shape
+                x: Metrics.space2
+                y: Metrics.space2
+                width: parent.width - 2 * x
+                height: Metrics.space3
+                radius: height / 2
+                color: Theme.tokens.surface
+                Row {
+                    x: Metrics.space1
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space1 - 1
+                    Repeater {
+                        model: preset.marks("left")
+                        delegate: Rectangle {
+                            width: Metrics.space2
+                            height: Metrics.space1
+                            radius: height / 2
+                            color: preset.chosen ? Theme.tokens.accent : Theme.tokens.textFaint
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: preset.marks("center") > 0
+                    anchors.centerIn: parent
+                    width: Metrics.space4
+                    height: Metrics.space1 + 2
+                    radius: height / 2
+                    color: Theme.tokens.textFaint
+                }
+                Row {
+                    anchors.right: parent.right
+                    anchors.rightMargin: Metrics.space1
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space1 - 1
+                    Repeater {
+                        model: preset.marks("right")
+                        delegate: Rectangle {
+                            width: Metrics.space2
+                            height: Metrics.space1
+                            radius: height / 2
+                            color: preset.chosen ? Theme.tokens.accent : Theme.tokens.textFaint
+                        }
+                    }
+                }
+            }
+            // The two menus: a row for each widget.
+            Column {
+                visible: !!preset.shape
+                x: Metrics.space2
+                anchors.top: miniBar.bottom
+                anchors.topMargin: Metrics.space1 + 2
+                width: Math.round(parent.width * 0.3)
+                spacing: Metrics.space1 - 1
+                Repeater {
+                    model: preset.marks("left-menu")
+                    delegate: Rectangle {
+                        width: parent.width
+                        height: Metrics.space2
+                        radius: Metrics.space1 - 1
+                        color: Theme.tokens.layerWell
+                    }
+                }
+            }
+            Column {
+                visible: !!preset.shape
+                anchors.right: parent.right
+                anchors.rightMargin: Metrics.space2
+                anchors.top: miniBar.bottom
+                anchors.topMargin: Metrics.space1 + 2
+                width: Math.round(parent.width * 0.3)
+                spacing: Metrics.space1 - 1
+                Repeater {
+                    model: preset.marks("right-menu")
+                    delegate: Rectangle {
+                        width: parent.width
+                        height: Metrics.space2
+                        radius: Metrics.space1 - 1
+                        color: Theme.tokens.layerWell
+                    }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.width: Metrics.focusRing
+                border.color: Theme.tokens.accent
+                visible: preset.chosen || preset.activeFocus
+            }
+        }
+        PentadText {
+            id: presetName
+            anchors.top: picture.bottom
+            anchors.topMargin: Metrics.space2
+            width: parent.width
+            text: preset.label
+            role: "caption"
+            color: preset.chosen ? Theme.tokens.text : Theme.tokens.textMuted
+            font.weight: preset.chosen ? Font.Medium : Font.Normal
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+        }
+        HoverHandler {
+            id: presetHover
+            cursorShape: Qt.PointingHandCursor
+        }
+        TapHandler {
+            id: presetPress
+            onTapped: preset.picked()
+        }
+    }
     // A free place: a plus on a soft disc.
     component PlaceMark: Rectangle {
         property bool pointed: false
@@ -943,7 +1140,7 @@ FocusScope {
             spacing: Metrics.space3
             Item {
                 width: parent.width
-                height: Metrics.controlMedium
+                height: Metrics.controlMedium + Metrics.space2
                 Column {
                     anchors.left: parent.left
                     anchors.right: actions.left
@@ -954,15 +1151,15 @@ FocusScope {
                         text: root.held && root.held.instanceId ? root.tr("Drop here to take it off") : root.selectedEntry ? root.tr("{name} in {section}", {
                             name: root.tr(root.selectedEntry.name),
                             section: root.zoneLabel(root.selected.zone)
-                        }) : root.tr("Widgets")
-                        role: "section"
+                        }) : root.tr("Edit layout")
+                        role: "title"
                         solid: true
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
                     PentadText {
                         width: parent.width
-                        text: root.readOnly ? root.tr("Read only right now") : root.held && root.held.instanceId ? root.tr("Or release it over another section") : root.selectedEntry ? root.tr("Arrows reorder, Ctrl+arrow changes section") : root.tr("Drag one up, or pick a preset")
+                        text: root.readOnly ? root.tr("Read only right now") : root.held && root.held.instanceId ? root.tr("Or release it over another section") : root.selectedEntry ? root.tr("Arrows reorder, Ctrl+arrow changes section") : root.tr("Drag a widget up to the bar or into a menu")
                         role: "caption"
                         color: Theme.tokens.textMuted
                         wrapMode: Text.NoWrap
@@ -1003,7 +1200,9 @@ FocusScope {
                     PentadButton {
                         objectName: "layout-edit-undo"
                         visible: !root.selectedEntry
-                        text: root.tr("Undo")
+                        accessibleName: root.tr("Undo")
+                        width: height
+                        iconSource: root.iconUrl("material/screenshot/undo-symbolic.svg")
                         requestedEnabled: root.history.length > 0 && !root.readOnly
                         onClicked: root.undo()
                     }
@@ -1016,14 +1215,18 @@ FocusScope {
                     }
                 }
             }
-            // Presets: ready arrangements and the ones you saved. None is marked once the layout is
-            // your own, and then it can be saved under a name.
+            // Presets: ready arrangements and the ones you saved, each a card with a small picture
+            // of what it puts on the bar and in the menus. None is marked once the layout is your
+            // own, and then a last card saves it under a name.
             Item {
                 id: presetRow
                 readonly property var saved: root.layout.presets || []
                 readonly property string current: Presets.currentPreset(root.layout.widgets, root.catalog, saved)
+                readonly property bool canAdd: current === "" && saved.length < Presets.savedLimit
+                readonly property var cards: Presets.allPresets(saved)
+                readonly property real cardWidth: Math.floor(Math.min(152, (width - (cards.length) * Metrics.space3) / (cards.length + 1)))
                 width: parent.width
-                height: Metrics.controlMedium
+                height: presetLabel.height + Metrics.space2 + (root.naming ? Metrics.controlMedium : cardRow.height)
                 function keep() {
                     if (!Presets.canSave(root.layout, presetName.text))
                         return;
@@ -1031,31 +1234,54 @@ FocusScope {
                     root.naming = false;
                     root.forceActiveFocus();
                 }
-                PentadSegmented {
-                    objectName: "layout-edit-preset"
+                SectionLabel {
+                    id: presetLabel
+                    text: root.tr("Presets")
+                }
+                QuietAction {
+                    objectName: "layout-edit-preset-delete"
+                    visible: !root.naming && !root.readOnly && presetRow.current.indexOf("saved-") === 0
+                    anchors.right: parent.right
+                    anchors.verticalCenter: presetLabel.verticalCenter
+                    text: root.tr("Delete preset")
+                    onTriggered: root.store(Presets.removePreset(root.layout, presetRow.current))
+                }
+                Row {
+                    id: cardRow
                     visible: !root.naming
-                    anchors.verticalCenter: parent.verticalCenter
-                    accessibleName: root.tr("Preset")
-                    fill: Theme.tokens.surfaceRaised
-                    options: Presets.allPresets(presetRow.saved).map(function (preset) {
-                        return {
-                            value: preset.id,
-                            label: preset.saved ? preset.label : root.tr(preset.label)
-                        };
-                    })
-                    value: presetRow.current || undefined
-                    onActivated: function (value) {
-                        root.apply(Presets.applyPreset(root.layout.widgets, root.catalog, value, presetRow.saved));
+                    y: presetLabel.height + Metrics.space2
+                    spacing: Metrics.space3
+                    Repeater {
+                        model: presetRow.cards
+                        delegate: PresetCard {
+                            required property var modelData
+                            width: presetRow.cardWidth
+                            label: modelData.saved ? modelData.label : root.tr(modelData.label)
+                            chosen: presetRow.current === modelData.id
+                            shape: Presets.presetShape(root.layout.widgets, root.catalog, modelData.id, presetRow.saved)
+                            onPicked: root.apply(Presets.applyPreset(root.layout.widgets, root.catalog, modelData.id, presetRow.saved))
+                        }
+                    }
+                    PresetCard {
+                        objectName: "layout-edit-preset-save"
+                        visible: presetRow.canAdd && !root.readOnly
+                        width: presetRow.cardWidth
+                        label: root.tr("Save current")
+                        onPicked: {
+                            presetName.text = "";
+                            root.naming = true;
+                            presetName.forceActiveFocus();
+                        }
                     }
                 }
                 PentadTextField {
                     id: presetName
                     objectName: "layout-edit-preset-name"
                     visible: root.naming
+                    y: presetLabel.height + Metrics.space2
                     anchors.left: parent.left
                     anchors.right: presetActions.left
                     anchors.rightMargin: Metrics.space2
-                    anchors.verticalCenter: parent.verticalCenter
                     height: Metrics.controlMedium
                     capsule: true
                     placeholderText: root.tr("Preset name")
@@ -1068,29 +1294,11 @@ FocusScope {
                 }
                 Row {
                     id: presetActions
+                    visible: root.naming
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: presetName.verticalCenter
                     spacing: Metrics.space2
                     PentadButton {
-                        objectName: "layout-edit-preset-save"
-                        visible: !root.naming && presetRow.current === "" && presetRow.saved.length < Presets.savedLimit
-                        text: root.tr("Save as preset")
-                        requestedEnabled: !root.readOnly
-                        onClicked: {
-                            presetName.text = "";
-                            root.naming = true;
-                            presetName.forceActiveFocus();
-                        }
-                    }
-                    PentadButton {
-                        objectName: "layout-edit-preset-delete"
-                        visible: !root.naming && presetRow.current.indexOf("saved-") === 0
-                        text: root.tr("Delete preset")
-                        requestedEnabled: !root.readOnly
-                        onClicked: root.store(Presets.removePreset(root.layout, presetRow.current))
-                    }
-                    PentadButton {
-                        visible: root.naming
                         text: root.tr("Cancel")
                         onClicked: {
                             root.naming = false;
@@ -1098,14 +1306,14 @@ FocusScope {
                         }
                     }
                     PentadButton {
-                        visible: root.naming
                         text: root.tr("Save")
                         requestedEnabled: Presets.canSave(root.layout, presetName.text)
-                        restFill: Theme.tokens.accent
-                        ink: Theme.tokens.onAccent
                         onClicked: presetRow.keep()
                     }
                 }
+            }
+            SectionLabel {
+                text: root.tr("Widgets")
             }
             // One row; the wheel moves it when there are more widgets than fit.
             ListView {

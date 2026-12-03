@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { allPresets, applyPreset, canSave, currentPreset, presets, removePreset, savePreset } from '../../quickshell/logic/layout-presets.mjs';
+import { allPresets, applyPreset, canSave, currentPreset, presetShape, presets, removePreset, savePreset } from '../../quickshell/logic/layout-presets.mjs';
 import { move, resize, sectionEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
 import { zoneIds } from '../../quickshell/logic/pentads.mjs';
@@ -87,4 +87,9 @@ test('saving needs a name and stops at the limit; a broken preset list is refuse
   assert.deepEqual(parseDocument('layout', JSON.stringify(old)).value.presets, [], 'a document from before presets has none');
   for (const broken of [{}, [{ id: 'classic', name: 'x', zones: {} }], [{ id: 'saved-1', name: '', zones: {} }], [{ id: 'saved-1', name: 'x', zones: { left: ['a'] } }]])
     assert.equal(parseDocument('layout', JSON.stringify(Object.assign({}, defaults.layout, { presets: broken }))).ok, false);
+});
+
+test('a preset tells how many widgets each section gets, for its picture', () => {
+  assert.deepEqual(presetShape(fresh(), catalog, 'quiet'), { 'left-menu': 2, 'left': 0, 'center': 1, 'right': 1, 'right-menu': 0 });
+  assert.deepEqual(presetShape(fresh(), catalog, 'studio'), { 'left-menu': 2, 'left': 1, 'center': 1, 'right': 3, 'right-menu': 2 });
 });

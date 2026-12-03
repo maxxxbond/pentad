@@ -112,3 +112,11 @@ export function removePreset(layout, id) {
   if (!saved.some(preset => preset.id === id)) return layout;
   return Object.assign({}, layout, { presets: saved.filter(preset => preset.id !== id) });
 }
+
+// How many widgets a preset puts in each section, for its small picture: { section: count }.
+export function presetShape(widgets, catalog, id, saved) {
+  const next = applyPreset(widgets, catalog, id, saved);
+  const shape = {};
+  for (const zone of zoneIds) shape[zone] = sectionEntries(next, catalog, zone).length;
+  return shape;
+}
