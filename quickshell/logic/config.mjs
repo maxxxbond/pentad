@@ -20,6 +20,7 @@ import { appearanceDefaults, appearances, isTime as isClockTime } from './appear
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
+import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -49,7 +50,10 @@ export const defaults = {
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
     batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask',
-    focusLength: 25, screenTime: true },
+    focusLength: 25, screenTime: true,
+    gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
+    gameHoldNotifications: gameDefaults.gameHoldNotifications, gameKeepAwake: gameDefaults.gameKeepAwake,
+    gameNightLightOff: gameDefaults.gameNightLightOff, gamePerformance: gameDefaults.gamePerformance, gameRules: {} },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -171,6 +175,9 @@ export function parseDocument(name, text) {
       if (!sessionRestoreModes.includes(value.sessionRestore)) throw new Error('Invalid session restore mode');
       if (!FOCUS_CHOICES.includes(value.focusLength)) throw new Error('Invalid focus session length');
       if (typeof value.screenTime !== 'boolean') throw new Error('Invalid screen time toggle');
+      for (const key of gameToggleKeys)
+        if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
+      if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

@@ -4,7 +4,18 @@ const gameClasses = new Set([
     'cyberpunk2077', 'cyberpunk 2077', 'witcher3', 'the witcher 3', 'starfield',
 ]);
 
+// The person's own rules (interface.gameRules: "<class>": "game" | "never"), set by the game mode
+// service. A module is one instance per engine, so the overview, the switcher and the Play space all
+// follow the same answer.
+let personRules = {};
+export function configureGameRules(rules) {
+    personRules = rules !== null && typeof rules === 'object' && !Array.isArray(rules) ? rules : {};
+}
+
 export function isRecognizedGameClass(appClass) {
     const normalized = String(appClass || '').trim().toLocaleLowerCase();
-    return /^steam_app_\d+$/.test(normalized) || gameClasses.has(normalized);
+    const rule = personRules[normalized];
+    if (rule === 'never') return false;
+    if (rule === 'game') return true;
+    return /^steam_app_\d+$/.test(normalized) || normalized === 'gamescope' || gameClasses.has(normalized);
 }

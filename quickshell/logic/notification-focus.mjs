@@ -7,7 +7,8 @@
 //   focusScreenShare    Do not disturb while the screen or a window is being shared.
 //   focusSchedule       Do not disturb every day between focusFrom and focusTo ("HH:MM", local time;
 //                       a range that passes midnight runs overnight).
-// A running focus session (services.focusSessions) is one more automatic reason, "focus-session".
+// A running focus session (services.focusSessions) is one more automatic reason, "focus-session", and
+// a game that has the screen (services.gameMode) is another, "game".
 //
 // Automatic Do not disturb is separate from the switch the user flips: it is never saved, it ends by
 // itself, and a critical notification (a low battery, a failed backup) still shows its popup.
@@ -127,11 +128,13 @@ export function nextScheduleChange(date, from, to) {
 
 // The automatic state now. `snoozed` is the reason the user switched off for this time; it holds
 // until that reason ends, so the next fullscreen game or the next evening starts it again.
-export function focusState({ settings, minutes = 0, fullscreen = false, screenShare = false, session = false, snoozed = '' } = {}) {
+export function focusState({ settings, minutes = 0, fullscreen = false, screenShare = false, session = false, game = false, snoozed = '' } = {}) {
   const options = settings || focusSettings({});
   const reasons = [];
   // A focus session the person started always counts; it ends with the session.
   if (session) reasons.push('focus-session');
+  // Game mode holds popups while a game has the screen (services.gameMode); its own switch decides.
+  if (game) reasons.push('game');
   if (options.screenShare && screenShare) reasons.push('screen-share');
   if (options.fullscreen && fullscreen) reasons.push('fullscreen');
   if (options.schedule && inWindow(minutes, options.from, options.to)) reasons.push('schedule');

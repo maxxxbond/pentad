@@ -372,13 +372,15 @@ QtObject {
     readonly property var focusSettings: Focus.focusSettings(config.documents.interface)
     // True while a focus session runs (services.focusSessions); Services.qml binds it.
     property bool focusSession: false
+    // True while game mode holds popups for a game that has the screen (services.gameMode).
+    property bool gameMode: false
     // Minutes since local midnight, refreshed at each edge of the schedule.
     property int clockMinutes: root.minutesNow()
     // The reason the user switched automatic Do not disturb off for; see Focus.focusState.
     property string snoozed: ""
     readonly property var focus: Focus.focusState({ settings: focusSettings, minutes: clockMinutes,
         fullscreen: !!hyprland && hyprland.activeFullscreen === true,
-        screenShare: !!hyprland && hyprland.screencasting === true, session: focusSession, snoozed: snoozed })
+        screenShare: !!hyprland && hyprland.screencasting === true, session: focusSession, game: gameMode, snoozed: snoozed })
     onFocusChanged: {
         const kept = Focus.keepSnooze(root.snoozed, root.focus.reasons);
         if (kept !== root.snoozed) root.snoozed = kept;

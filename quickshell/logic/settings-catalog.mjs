@@ -487,6 +487,37 @@ export const pages = [
     ],
   },
   {
+    id: 'games', group: 'behavior', icon: 'material/activity/sports-esports-symbolic.svg', label: 'Games',
+    summary: 'What changes while a game has the screen',
+    keywords: ['game', 'games', 'game mode', 'gaming', 'play', 'steam', 'proton', 'gamescope', 'lutris', 'heroic', 'fullscreen', 'performance', 'fps'],
+    sections: [
+      { id: 'mode', label: 'Game mode', items: [
+        toggle('gameMode', 'interface', 'gameMode', 'Game mode', true, {
+          help: 'On while a game covers the screen and has the focus. Everything below is undone when you leave the game.' }),
+      ] },
+      { id: 'effects', label: 'While a game has the screen', items: [
+        toggle('gamePlaySpace', 'interface', 'gamePlaySpace', 'Give the game its own space', true, {
+          keywords: ['workspace', 'play', 'overview'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'The game moves to a Play space, so the windows it covered stay on their workspace. Closing the game brings that workspace back.' }),
+        toggle('gameHoldNotifications', 'interface', 'gameHoldNotifications', 'Hold notifications', true, {
+          keywords: ['do not disturb', 'dnd', 'popup', 'quiet'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Popups wait in the notification center and one summary follows the game. Critical notifications still appear.' }),
+        toggle('gameKeepAwake', 'interface', 'gameKeepAwake', 'Keep the screen awake', true, {
+          keywords: ['idle', 'sleep', 'lock', 'dim', 'gamepad'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'The screen does not dim or lock while you play with a gamepad.' }),
+        toggle('gameNightLightOff', 'interface', 'gameNightLightOff', 'Switch night light off', true, {
+          keywords: ['night light', 'colour', 'color', 'warm'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Games keep their own colours. Night light comes back on afterwards if it was on.' }),
+        toggle('gamePerformance', 'interface', 'gamePerformance', 'Use the performance power mode', true, {
+          keywords: ['power', 'profile', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Only where the computer offers this mode. The mode you had returns afterwards.' }),
+      ] },
+      { id: 'apps', label: 'Which apps are games', items: [
+        { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
+      ] },
+    ],
+  },
+  {
     id: 'screenshots', group: 'behavior', icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshots',
     summary: 'Where captures go and the keys that take them',
     keywords: ['screenshot', 'capture'],

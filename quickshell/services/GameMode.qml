@@ -1,0 +1,223 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQml
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import "../logic/game-mode.mjs" as Rules
+import "../logic/game-identification.mjs" as Identification
+import "../logic/notification-focus.mjs" as NotificationFocus
+
+// Game mode (logic/game-mode.mjs).
+//
+// The mode is on while a game covers the screen and has the focus. Each effect has its own switch in
+// Settings → Games and is undone when the game loses the screen:
+//
+//   Play space           the game moves to a workspace of its own (9000 and up) and, when it closes,
+//                        the workspace it came from is shown again;
+//   notifications        popups are held as an automatic Do not disturb reason ("game"); when the
+//                        session ends one notification says how many are waiting;
+//   keep awake           the screen does not dim or lock (an idle inhibitor for the session);
+//   night light          switched off if it was on, and back on afterwards;
+//   performance          the "performance" power profile if the machine has one, the earlier profile
+//                        afterwards.
+//
+// With the game still open but out of focus the session is "away": nothing is changed, and the island
+// names the game and leads back to it (resume()). Preview and safe mode never start a session.
+QtObject {
+    id: root
+    property var config
+    property var hyprland
+    property var power
+    property var quickSettings
+    property var notifications
+    property var i18n
+    property bool preview: false
+    property bool safeMode: false
+
+    readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
+    readonly property var settings: Rules.gameSettings(documentValue)
+    readonly property bool enabled: settings.enabled && !preview && !safeMode
+    property var session: Rules.idleGame()
+    property double now: Date.now()
+    readonly property string phase: session.phase
+    readonly property bool playing: session.phase === "playing"
+    readonly property string title: session.title
+    readonly property int elapsed: Rules.gameElapsedSeconds(session, now)
+    // What the mode changed for the game on screen, and so what to put back; null while it is off.
+    property var applied: null
+    readonly property bool holdingNotifications: !!applied && applied.notifications === true
+    // The Play workspace the current game was moved to: { address, workspaceId, sourceWorkspaceId }.
+    property var route: null
+    // Games met since the shell started and the apps open now, for the list in Settings → Games.
+    property var seen: []
+    property var openApps: []
+
+    function t(source, args) { return i18n && typeof i18n.text === "function" ? i18n.text(source, args) : source; }
+    function plural(count, one, other) {
+        return i18n && typeof i18n.plural === "function" ? i18n.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
+    }
+    function address(toplevel) {
+        return toplevel && hyprland ? hyprland.canonicalAddress(toplevel.address) : "";
+    }
+    function details(toplevel) { return toplevel ? toplevel.lastIpcObject || ({}) : ({}); }
+    function entryFor(key) { return key ? DesktopEntries.heuristicLookup(key) : null; }
+    function reasonFor(toplevel) {
+        const info = details(toplevel);
+        const entry = entryFor(String(info.class || info.initialClass || ""));
+        const categories = [];
+        const listed = entry && entry.categories ? entry.categories : [];
+        for (let i = 0; i < listed.length; i++) categories.push(String(listed[i]));
+        return Rules.gameReason({ class: info.class, initialClass: info.initialClass, contentType: info.contentType },
+            { rules: root.settings.rules, categories: categories });
+    }
+    function remember(key, name) {
+        if (!key || root.seen.some(game => game.key === key)) return;
+        root.seen = root.seen.concat([{ key: key, name: name }]);
+    }
+
+    function listOpenApps() {
+        const apps = [];
+        const toplevels = Hyprland.toplevels.values;
+        for (let i = 0; i < toplevels.length; i++) {
+            const info = details(toplevels[i]);
+            const key = Rules.gameKey(info.class || info.initialClass || "");
+            if (!key || apps.some(app => app.key === key)) continue;
+            const entry = entryFor(key);
+            apps.push({ key: key, name: String(entry && entry.name || key) });
+        }
+        if (JSON.stringify(apps) !== JSON.stringify(root.openApps)) root.openApps = apps;
+    }
+
+    // One look at the desktop: which window has the focus, whether it is a game that covers the
+    // screen, and which windows are still open.
+    function look() {
+        root.now = Date.now();
+        listOpenApps();
+        if (!root.enabled) { if (root.session.phase !== "idle") root.session = Rules.idleGame(); return; }
+        const top = Hyprland.activeToplevel;
+        const info = details(top);
+        const reason = top ? reasonFor(top) : "";
+        const key = Rules.gameKey(info.class || info.initialClass || "");
+        const entry = entryFor(key);
+        if (reason) remember(key, String(entry && entry.name || top.title || key));
+        const covers = !!root.hyprland && root.hyprland.activeFullscreen === true && NotificationFocus.coversScreen(info);
+        const open = [];
+        const toplevels = Hyprland.toplevels.values;
+        for (let i = 0; i < toplevels.length; i++) open.push(address(toplevels[i]));
+        const next = Rules.advanceGame(root.session, {
+            focused: reason && covers ? { address: address(top), key: key,
+                title: String(entry && entry.name || top.title || key), reason: reason } : null,
+            open: open
+        }, root.now);
+        if (next !== root.session) root.session = next;
+    }
+
+    // Brings the game back to the front; the island calls it.
+    function resume() {
+        if (root.session.phase === "idle" || !root.hyprland || root.preview || root.safeMode) return;
+        const selector = "address:" + root.session.address;
+        root.hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify(selector) + " })", "focuswindow " + selector);
+    }
+
+    function enter() {
+        leaveTimer.stop();
+        if (root.applied) return;
+        const plan = Rules.enterEffects(root.settings, {
+            night: !!root.quickSettings && root.quickSettings.night === true,
+            nightAvailable: !!root.quickSettings && root.quickSettings.nightAvailable === true,
+            profile: root.power ? root.power.actualProfile : "",
+            profiles: root.power ? root.power.profiles : []
+        });
+        root.applied = plan;
+        if (plan.night) root.quickSettings.toggleNight();
+        if (plan.profile) root.power.setProfile("performance");
+    }
+    function leave() {
+        const plan = root.applied;
+        if (!plan) return;
+        root.applied = null;
+        // Only what is still as the mode left it goes back: a profile or night light the person
+        // changed meanwhile is theirs.
+        if (plan.night && root.quickSettings && root.quickSettings.night === false) root.quickSettings.toggleNight();
+        if (plan.profile && root.power && root.power.actualProfile === "performance") root.power.setProfile(plan.profile);
+    }
+    function moveToPlaySpace() {
+        if (!root.settings.playSpace || !root.hyprland) return;
+        const top = Hyprland.activeToplevel;
+        if (!top || address(top) !== root.session.address || !top.workspace) return;
+        const taken = [];
+        const workspaces = Hyprland.workspaces.values;
+        for (let i = 0; i < workspaces.length; i++) taken.push(String(workspaces[i].id));
+        const move = Rules.playSpaceMove({ address: root.session.address, workspaceId: String(top.workspace.id) }, taken);
+        if (!move) return;
+        root.route = { address: root.session.address, workspaceId: move.workspaceId, sourceWorkspaceId: move.sourceWorkspaceId };
+        root.hyprland.dispatch(move.lua, move.legacy);
+    }
+    function finish(ended) {
+        const back = Rules.playSpaceReturn(root.route && root.route.address === ended.address ? root.route : null,
+            Hyprland.focusedWorkspace ? String(Hyprland.focusedWorkspace.id) : "");
+        root.route = null;
+        if (back && root.hyprland) root.hyprland.dispatch(back.lua, back.legacy);
+        const history = root.notifications && root.notifications.state ? root.notifications.state.history || [] : [];
+        const held = root.settings.holdNotifications ? Rules.heldSince(history, ended.since) : 0;
+        if (held > 0) Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=applications-games",
+            root.t("While you played"), root.plural(held, "{count} notification is waiting in the notification center.",
+                "{count} notifications are waiting in the notification center.")]);
+    }
+
+    property var lastSession: Rules.idleGame()
+    onSessionChanged: {
+        const before = root.lastSession;
+        root.lastSession = root.session;
+        if (root.session.phase === "playing") {
+            const fresh = before.phase === "idle" || before.address !== root.session.address;
+            if (fresh && before.phase !== "idle") finish(before);
+            enter();
+            if (fresh) moveToPlaySpace();
+        } else {
+            // A moment of grace: a dialog over the game or a quick look elsewhere does not flip the
+            // power profile and night light back and forth.
+            if (root.applied) leaveTimer.restart();
+            if (root.session.phase === "idle" && before.phase !== "idle") finish(before);
+        }
+    }
+    onSettingsChanged: {
+        Identification.configureGameRules(root.settings.rules);
+        Qt.callLater(root.look);
+    }
+    onEnabledChanged: Qt.callLater(root.look)
+
+    property Timer leaveTimer: Timer {
+        interval: 1500
+        onTriggered: if (!root.playing) root.leave()
+    }
+    property Timer ticker: Timer {
+        interval: 1000
+        repeat: true
+        running: root.session.phase !== "idle"
+        onTriggered: root.look()
+    }
+    property Connections activeWindow: Connections {
+        target: root.enabled ? Hyprland : null
+        function onActiveToplevelChanged() { Qt.callLater(root.look); }
+    }
+    property Connections fullscreen: Connections {
+        target: root.enabled ? root.hyprland : null
+        function onActiveFullscreenChanged() { Qt.callLater(root.look); }
+    }
+    property Connections windows: Connections {
+        target: root.preview || root.safeMode ? null : Hyprland.toplevels
+        function onValuesChanged() { Qt.callLater(root.look); }
+    }
+    // Keeps the screen awake for as long as the game has it.
+    property Process awake: Process {
+        command: ["systemd-inhibit", "--what=idle", "--who=Pentad", "--why=Game mode", "--mode=block", "sleep", "infinity"]
+        running: !!root.applied && root.applied.awake === true
+    }
+    Component.onCompleted: {
+        Identification.configureGameRules(root.settings.rules);
+        Qt.callLater(root.look);
+    }
+    Component.onDestruction: leave()
+}

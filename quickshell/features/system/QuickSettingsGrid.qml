@@ -103,6 +103,7 @@ Item {
         if (reason === "screen-share") return services.text("While sharing the screen");
         if (reason === "schedule") return services.text("Scheduled");
         if (reason === "focus-session") return services.text("Focus session");
+        if (reason === "game") return services.text("While playing");
         return services.text("Automatic");
     }
 
