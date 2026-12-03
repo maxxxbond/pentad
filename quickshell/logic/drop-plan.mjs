@@ -49,13 +49,20 @@ export function resultName(actionId, options, item) {
   }
 }
 
-// Whether a quick action can start the moment it is dropped: every option it needs has a value.
-// Trim has optional fields that are the whole point of the action, so it always waits for them.
+// Whether a quick action can start the moment it is dropped: every option it needs has a value,
+// and every choice it offers is already made by the target itself ("To WebP", "Resize to 1920").
+// A target that leaves a choice open ("Compress": how much?) opens its tool set up, so the person
+// picks it before anything runs. A choice filled from the system (the OCR language) does not
+// count: it already defaults to what is installed. Trim has optional fields that are the whole point of the action,
+// so it always waits for them.
 const WAITS_FOR_INPUT = ['media.trim'];
 export function runsOnDrop(tile, items) {
   if (!tile || !tile.actionId || WAITS_FOR_INPUT.includes(tile.actionId)) return false;
   const action = findAction(tile.toolId, tile.actionId);
   if (!action) return false;
+  const chosen = tile.options || {};
+  if ((action.options || []).some(option => option.type === 'choice' && !option.source
+    && !Object.prototype.hasOwnProperty.call(chosen, option.id))) return false;
   const options = {};
   for (const option of action.options || []) options[option.id] = option.default ?? '';
   Object.assign(options, tile.options || {});

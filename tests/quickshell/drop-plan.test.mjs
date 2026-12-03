@@ -54,7 +54,13 @@ test('an offer that cannot be read yet rules nothing out', () => {
 
 test('actions that need input do not start on drop', () => {
   const pdf = files('a.pdf');
-  assert.equal(runsOnDrop({ toolId: 'pentad.pdf', actionId: 'pdf.compress' }, pdf), true);
+  assert.equal(runsOnDrop({ toolId: 'pentad.pdf', actionId: 'pdf.text' }, pdf), true);
+  // A choice the target leaves open (how much to compress) is made before anything runs.
+  assert.equal(runsOnDrop({ toolId: 'pentad.pdf', actionId: 'pdf.compress' }, pdf), false);
+  assert.equal(runsOnDrop({ toolId: 'pentad.images', actionId: 'image.compress' }, files('a.png')), false);
+  assert.equal(runsOnDrop({ toolId: 'pentad.images', actionId: 'image.convert', options: { format: 'webp' } }, files('a.png')), true);
+  assert.equal(runsOnDrop({ toolId: 'pentad.images', actionId: 'image.strip' }, files('a.png')), true);
+  assert.equal(runsOnDrop({ toolId: 'pentad.image-text', actionId: 'image.ocr' }, files('a.png')), true);
   assert.equal(runsOnDrop({ toolId: 'pentad.pdf', actionId: 'pdf.extract' }, pdf), false);
   assert.equal(runsOnDrop({ toolId: 'pentad.pdf', actionId: 'pdf.lock' }, pdf), false);
   assert.equal(runsOnDrop({ toolId: 'pentad.media', actionId: 'media.trim' }, files('a.mp4')), false);
