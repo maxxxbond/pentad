@@ -38,6 +38,7 @@ QtObject {
     property var spotlight
     property var screenshot
     property var captureHistory
+    property var capturePins
     property var workspaceHeld
     property var activity
     property var clock
