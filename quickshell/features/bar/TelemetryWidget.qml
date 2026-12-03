@@ -15,8 +15,29 @@ Item {
     readonly property var detailsInputRegion: details.window.mask
     readonly property alias detailsPopover: details
     readonly property alias metricRepeater: metrics
-    implicitWidth: capsule.width
-    implicitHeight: 28
+    // In a menu the section asks for a row or a tile; the bar keeps the capsule of discs.
+    property bool menuFace: false
+    property string menuSize: 'row'
+    implicitWidth: menuFace ? face.implicitWidth : capsule.width
+    implicitHeight: menuFace ? face.implicitHeight : 28
+    function tr(source, args) {
+        return typeof services.text === "function" ? services.text(source, args) : source;
+    }
+    function percentText(name) {
+        const ratio = metricRatio(name);
+        return Number.isFinite(ratio) ? Math.round(ratio * 100) + '%' : '—';
+    }
+    PentadWidgetFace {
+        id: face
+        visible: root.menuFace
+        menu: true
+        width: parent.width
+        size: root.menuSize
+        iconSource: Qt.resolvedUrl("../../assets/icons/tabler/gauge-symbolic.svg")
+        title: root.tr("Processor")
+        value: root.percentText('CPU')
+        detail: root.tr("Memory {memory} · Graphics {graphics}", { memory: root.percentText('Memory'), graphics: root.percentText('GPU') })
+    }
     FontMetrics {
         id: labelMetrics
         font.family: Theme.tokens.fontFamily
@@ -40,7 +61,7 @@ Item {
         return Number.isFinite(ratio) ? String(Math.round(ratio * 100)) : '—';
     }
     function openDetails() {
-        if (root.visible && root.enabled) details.open();
+        if (root.visible && root.enabled && !root.menuFace) details.open();
     }
     function toggleDetails() {
         if (details.opened) details.close();
@@ -52,6 +73,7 @@ Item {
 
     Rectangle {
         id: capsule
+        visible: !root.menuFace
         anchors.centerIn: parent
         height: 28
         width: row.childrenRect.width + 20

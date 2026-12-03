@@ -41,17 +41,31 @@ Item {
         || timeInkWidth <= 0 || dateInkWidth <= 0 ? 0
         : Math.max(0, (timeInkWidth - dateInkWidth) / (controller.date.length - 1))
     signal actionRequested(string action)
+    // In a menu the section asks for a row or a tile instead of the bar's digits.
+    readonly property bool inMenu: context && ['left-menu', 'right-menu'].indexOf(context.placementZone) >= 0
 
     visible: controllerReady
 
-    implicitWidth: Math.ceil(stacked ? clockColumn.implicitWidth : clockRow.implicitWidth)
-    implicitHeight: Math.ceil(stacked ? clockColumn.implicitHeight : clockRow.implicitHeight)
-    MouseArea { anchors.fill: parent; onPressed: root.actionRequested('right') }
+    implicitWidth: inMenu ? menuFace.implicitWidth : Math.ceil(stacked ? clockColumn.implicitWidth : clockRow.implicitWidth)
+    implicitHeight: inMenu ? menuFace.implicitHeight : Math.ceil(stacked ? clockColumn.implicitHeight : clockRow.implicitHeight)
+    MouseArea { anchors.fill: parent; enabled: !root.inMenu; onPressed: root.actionRequested(root.context && root.context.placementZone === 'left' ? 'left' : 'right') }
+
+    PentadWidgetFace {
+        id: menuFace
+        visible: root.inMenu
+        menu: true
+        width: parent.width
+        size: root.context && root.context.placementSize ? root.context.placementSize : 'row'
+        iconSource: Qt.resolvedUrl('../../assets/icons/material/tools/schedule-symbolic.svg')
+        title: typeof root.services.text === 'function' ? root.services.text('Clock') : 'Clock'
+        value: root.controllerReady ? root.controller.time : ''
+        detail: root.controllerReady ? root.controller.dateTime.toLocaleDateString(Qt.locale(), 'dddd, d MMMM') : ''
+    }
 
     Row {
         id: clockRow
         objectName: "clock-inline"
-        visible: !root.stacked
+        visible: !root.stacked && !root.inMenu
         spacing: Metrics.space2
         anchors.centerIn: parent
 
@@ -87,7 +101,7 @@ Item {
     Column {
         id: clockColumn
         objectName: root.emphasis ? "clock-emphasis" : "clock-stacked"
-        visible: root.stacked
+        visible: root.stacked && !root.inMenu
         anchors.centerIn: parent
         // Date digits begin stackGap below the time's baseline.
         spacing: root.stackGap + root.dateDigitHeight - stackedTime.height

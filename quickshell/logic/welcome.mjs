@@ -73,7 +73,7 @@ export const sections = Object.freeze([
 // icon and its manifest description, if it has one.
 const builtin = Object.freeze({
   'pentad.workspaces': { icon: 'fluent/fluent-desktop-symbolic.svg', purpose: 'Windows on each desk' },
-  'pentad.weather': { icon: 'material/controls/light-mode-symbolic.svg', purpose: 'Forecast for today' },
+  'pentad.weather': { icon: 'material/weather/partly-cloudy-day-symbolic.svg', purpose: 'Forecast for today' },
   'pentad.chat': { icon: 'material/tools/chat-bubble-symbolic.svg', purpose: 'Ask a model you pick' },
   'pentad.activity': { icon: 'material/activity/bolt-symbolic.svg', purpose: 'Music, timers and more' },
   'pentad.clock': { icon: 'material/tools/schedule-symbolic.svg', purpose: 'Time, date and a timer' },
@@ -83,6 +83,20 @@ const builtin = Object.freeze({
   'pentad.audio-mixer': { icon: 'tabler/volume-symbolic.svg', purpose: 'Volume of each app' },
 });
 const fallbackIcon = 'tabler/puzzle-symbolic.svg';
+
+// Icon (relative to assets/icons/) and one-line purpose of a widget, for pickers that list widgets.
+// `sized` names the kinds of section ('bar', 'menu') where the widget draws the section's sizes;
+// a widget someone else wrote is taken at its word in both.
+const sizedBuiltin = Object.freeze({ 'pentad.weather': ['bar'], 'pentad.clock': ['menu'], 'pentad.telemetry': ['menu'] });
+export function widgetMeta(manifest) {
+  const known = manifest && builtin[manifest.id];
+  const own = manifest && typeof manifest.id === 'string' && manifest.id.startsWith('pentad.');
+  return {
+    icon: known ? known.icon : fallbackIcon,
+    purpose: known ? known.purpose : manifest && typeof manifest.description === 'string' ? manifest.description : '',
+    sized: own ? sizedBuiltin[manifest.id] || [] : ['bar', 'menu'],
+  };
+}
 
 // Bar layout switches that are not widgets but read as pieces of the left of the bar.
 const barSwitches = Object.freeze([

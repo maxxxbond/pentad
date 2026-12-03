@@ -1,6 +1,7 @@
 OutputHost 1.0 OutputHost.qml
 BarWindow 1.0 BarWindow.qml
 IpcBridge 1.0 IpcBridge.qml
+LayoutEditWindow 1.0 LayoutEditWindow.qml
 PopupManager 1.0 PopupManager.qml
 SurfaceHost 1.0 SurfaceHost.qml
 NavigationHost 1.0 NavigationHost.qml

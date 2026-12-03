@@ -19,9 +19,14 @@ Item {
     property string locationSaveRequestId: ''
     property string locationMessage: ''
     property bool locationSaveError: false
-    width: 350
+    // On the bar the section asks for a capsule; a press opens the forecast under it.
+    readonly property bool onBar: context && ['left', 'center', 'right'].indexOf(context.placementZone) >= 0
+    width: onBar ? face.implicitWidth : 350
     implicitWidth: width
-    implicitHeight: content.implicitHeight
+    implicitHeight: onBar ? face.implicitHeight : content.implicitHeight
+    function tr(source, args) {
+        return services && typeof services.text === 'function' ? services.text(source, args) : source;
+    }
 
     function detach() {
         if (!handle) return;
@@ -129,8 +134,58 @@ Item {
         }
     }
 
+    PentadWidgetFace {
+        id: face
+        visible: root.onBar
+        size: root.context && root.context.placementSize ? root.context.placementSize : 'label'
+        iconSource: Qt.resolvedUrl('../../assets/icons/' + WeatherLogic.weatherIcon(root.weatherState.value ? root.weatherState.value.code : -1))
+        title: root.tr('Weather')
+        value: root.weatherState.value ? root.temperature(root.weatherState.value.temperature) : root.config ? '—°' : ''
+        detail: root.weatherState.value
+            ? [root.tr(WeatherLogic.describeWeather(root.weatherState.value.code)), root.config ? root.config.location.name : ''].filter(function(part) { return !!part; }).join(' · ')
+            : root.config ? '' : root.tr('Choose a city')
+        interactive: true
+        active: !!forecast.item && forecast.item.opened
+        onActivated: if (forecast.item) forecast.item.toggle()
+    }
+    // Built only on the bar: a menu shows the forecast itself.
+    Loader {
+        id: forecast
+        active: root.onBar
+        sourceComponent: Component {
+            AttachedPopover {
+                id: popover
+                anchorItem: face.capsuleItem
+                manager: root.services && root.services.popups ? root.services.popups : null
+                contentItem: Item {
+                    implicitWidth: 350 + 2 * Metrics.space4
+                    implicitHeight: forecastLoader.item ? forecastLoader.item.implicitHeight + 2 * Metrics.space4 : 0
+                    width: implicitWidth
+                    // The forecast is this same view in its menu shape, built only while the popover is open.
+                    Loader {
+                        id: forecastLoader
+                        x: Metrics.space4
+                        y: Metrics.space4
+                        width: 350
+                        active: popover.opened
+                        onActiveChanged: {
+                            if (active)
+                                setSource(Qt.resolvedUrl('View.qml'), {
+                                    instanceId: root.instanceId, settings: root.settings, services: root.services, controller: root.controller,
+                                    context: ({ slot: 'sidebar-left', outputId: root.context.outputId, compact: false, preview: root.context.preview })
+                                });
+                            else
+                                source = '';
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Column {
         id: content
+        visible: !root.onBar
         width: root.width
         spacing: Metrics.space3
         Row {

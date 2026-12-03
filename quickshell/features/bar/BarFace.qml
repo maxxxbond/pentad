@@ -77,6 +77,11 @@ Item {
     signal actionRequested(string action)
     implicitHeight: layout.barHeight
 
+    // What a widget in a bar section asks for: 'left' and 'right' open that side's menu, the rest is a desktop action.
+    function slotAction(action) {
+        if (action === 'left' || action === 'right') sideRequested(action);
+        else actionRequested(action);
+    }
     function systemHasClock(placements) {
         return placements.some(function(item) { return item.moduleId === 'pentad.clock'; });
     }
@@ -126,7 +131,7 @@ Item {
         height: parent.height
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.space2
-        BarSlot { id: navigation; services: root.services; slot: 'navigation'; outputId: root.outputId; height: parent.height }
+        BarSlot { id: navigation; services: root.services; slot: 'navigation'; outputId: root.outputId; height: parent.height; onActivated: function(action) { root.slotAction(action) } }
         WorkspaceSwitcher {
             id: workspaces
             services: root.services
@@ -173,6 +178,7 @@ Item {
             height: parent.height
             enabled: root.telemetryShown
             opacity: enabled ? 1 : 0
+            onActivated: function(action) { root.slotAction(action) }
             Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
         }
         BarSlot {
@@ -190,7 +196,7 @@ Item {
             enabled: root.toolsShown
             opacity: enabled ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
-            onActivated: function(action) { root.actionRequested(action) }
+            onActivated: function(action) { root.slotAction(action) }
         }
     }
     Row {
@@ -245,7 +251,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: Theme.tokens.textMuted; opacity: 0.9 }
             }
-            BarSlot { id: system; objectName: "bar-system-slot"; services: root.services; slot: 'system'; outputId: root.outputId; height: parent.height; anchors.verticalCenter: parent.verticalCenter; onActivated: function(action) { if (action === 'right') root.sideRequested('right') } }
+            BarSlot { id: system; objectName: "bar-system-slot"; services: root.services; slot: 'system'; outputId: root.outputId; height: parent.height; anchors.verticalCenter: parent.verticalCenter; onActivated: function(action) { if (action === 'left' || action === 'right') root.sideRequested(action) } }
         }
     }
 }

@@ -55,3 +55,4 @@ PentadSpatialAnimation 1.0 PentadSpatialAnimation.qml
 PentadEffectsAnimation 1.0 PentadEffectsAnimation.qml
 PentadColorAnimation 1.0 PentadColorAnimation.qml
 PentadProgressRing 1.0 PentadProgressRing.qml
+PentadWidgetFace 1.0 PentadWidgetFace.qml

@@ -6,4 +6,6 @@ TelemetryWidget {
     required property var context
     required property var settings
     required property var controller
+    menuFace: !!context && ['left-menu', 'right-menu'].indexOf(context.placementZone) >= 0
+    menuSize: context && context.placementSize ? context.placementSize : 'row'
 }

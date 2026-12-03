@@ -41,6 +41,12 @@ ShellRoot {
         }
     }
     Loader {
+        active: root.services.settings.layoutEditOpen
+        sourceComponent: Component {
+            LayoutEditWindow { services: root.services }
+        }
+    }
+    Loader {
         active: root.services.settings.open
         sourceComponent: Component {
             SettingsWindow { services: root.services }

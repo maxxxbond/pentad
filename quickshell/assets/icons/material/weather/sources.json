@@ -1,0 +1,41 @@
+{
+  "license": "Apache-2.0",
+  "revision": "737e3324305806514d7909874fa1818ae1808232",
+  "icons": [
+    {
+      "file": "clear-day-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/clear_day/materialsymbolsrounded/clear_day_fill1_20px.svg",
+      "sha256": "628620310637c30d5053833c349e9e18e5caa2114e39045c49cf00278ca90fd5"
+    },
+    {
+      "file": "partly-cloudy-day-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/partly_cloudy_day/materialsymbolsrounded/partly_cloudy_day_fill1_20px.svg",
+      "sha256": "c10c9088aeea283bac1726c38e4c41a51e714762b3650ba7346700c5791aa04d"
+    },
+    {
+      "file": "cloud-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/cloud/materialsymbolsrounded/cloud_fill1_20px.svg",
+      "sha256": "1d7022bffb1aae515ebd569181af46f56a370a8fb92b0ca9d4dcdec1e23f8fd2"
+    },
+    {
+      "file": "foggy-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/foggy/materialsymbolsrounded/foggy_fill1_20px.svg",
+      "sha256": "005a8484930d39a1ff8d7bb4f0f322a0b0f0f5a61f66a89d8169d443abe61cbc"
+    },
+    {
+      "file": "rainy-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/rainy/materialsymbolsrounded/rainy_fill1_20px.svg",
+      "sha256": "ad1b01c930dd1b65b0328bc0d890abe1f6756a54c9e407113503d755cad14c07"
+    },
+    {
+      "file": "snowy-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/weather_snowy/materialsymbolsrounded/weather_snowy_fill1_20px.svg",
+      "sha256": "a79f87fa2dc17af1b7631a7af308fd89e760794670f7d8814733b6d90e357683"
+    },
+    {
+      "file": "thunderstorm-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/thunderstorm/materialsymbolsrounded/thunderstorm_fill1_20px.svg",
+      "sha256": "87573507fbb77fbbfa9ddca35c6221009da6920ca9dc719fb7332d743e740566"
+    }
+  ]
+}

@@ -113,6 +113,17 @@ export function describeWeather(code) {
   return 'Unknown conditions';
 }
 
+// The icon for a WMO weather code, relative to assets/icons/.
+export function weatherIcon(code) {
+  const name = code === 0 ? 'clear-day'
+    : [1, 2].includes(code) ? 'partly-cloudy-day'
+    : [45, 48].includes(code) ? 'foggy'
+    : [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code) ? 'rainy'
+    : [71, 73, 75, 77, 85, 86].includes(code) ? 'snowy'
+    : [95, 96, 99].includes(code) ? 'thunderstorm' : 'cloud';
+  return `material/weather/${name}-symbolic.svg`;
+}
+
 class Cancellation {
   constructor() { this.cancelled = false; this.listeners = new Set(); }
   isCancelled() { return this.cancelled; }

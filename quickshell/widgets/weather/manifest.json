@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "apiVersion": 1,
   "entry": "View.qml",
-  "allowedSlots": ["sidebar-left"],
-  "pentads": ["left-menu"],
+  "allowedSlots": ["telemetry", "system", "sidebar-left", "sidebar-right"],
+  "pentads": ["left-menu", "left", "right", "right-menu"],
   "defaults": {
     "city": "",
     "country": "",

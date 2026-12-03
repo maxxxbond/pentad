@@ -371,6 +371,11 @@ export const pages = [
     summary: 'Pick what lives in your panels. Anyone can make one.',
     keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
     sections: [
+      { id: 'arrange', label: 'Arrange', items: [
+        { key: 'editLayout', kind: 'text', control: 'button', action: 'layout.edit', label: 'Edit layout',
+          help: 'Drag widgets between the bar and the menus, right on the desktop.',
+          keywords: ['arrange', 'drag', 'move', 'sections', 'place', 'bar', 'menu'] },
+      ] },
       { id: 'catalog', label: 'Catalog',
         help: 'The switch turns a widget on, the gear opens its settings, dragging changes its order on the bar.',
         items: [

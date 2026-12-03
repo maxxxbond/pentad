@@ -21,6 +21,8 @@ QtObject {
     property string flow: ''
     // The welcome tour (shell/WelcomeWindow.qml): open on a fresh start or from Settings → About.
     property bool welcomeOpen: false
+    // Edit layout (shell/LayoutEditWindow.qml): the five sections as drop targets over the desktop.
+    property bool layoutEditOpen: false
     property int welcomeStep: 0
     property var checkpoints: ({})
     property var checkpointRequests: ({})
@@ -141,6 +143,16 @@ QtObject {
         open = false;
     }
 
+    // Opens the layout editor on the focused screen; the Settings window steps aside for it.
+    function openLayoutEdit() {
+        close();
+        layoutEditOpen = true;
+        return true;
+    }
+    function closeLayoutEdit() {
+        layoutEditOpen = false;
+    }
+
     function openWelcome() {
         close();
         welcomeStep = 0;
@@ -190,6 +202,7 @@ QtObject {
     function runAction(name) {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
         if (name === 'welcome.open') return openWelcome();
+        if (name === 'layout.edit') return openLayoutEdit();
         if (name === 'widgets.add') {
             flow = 'add-widget';
             return true;
