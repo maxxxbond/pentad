@@ -69,7 +69,7 @@ FEATURES = (
     Feature("Keep awake", (program("systemd-inhibit", "systemd"),)),
     Feature("Date and time", (program("timedatectl", "systemd"),)),
     Feature("Default apps", (program("xdg-mime", "xdg-utils"),)),
-    Feature("Session: power off, restart, log out",
+    Feature("Session: shut down, restart, log out",
             (program("busctl", "systemd"), program("loginctl", "systemd"))),
     # hypridle turns Super+L, idle and sleep into `pentad lock`; hyprlock takes over if that fails.
     Feature("Lock screen", (program("hypridle"),)),

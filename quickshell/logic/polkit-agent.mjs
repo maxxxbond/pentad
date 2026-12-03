@@ -66,7 +66,7 @@ export function dialogView(flow, submitted = false) {
   }
   return {
     active: !flow.isCompleted,
-    message: cleanText(flow.message) || 'An application wants to make a change that needs administrator rights.',
+    message: cleanText(flow.message) || 'An app wants to make a change that needs administrator rights.',
     iconName: cleanText(flow.iconName, 128),
     actionId: cleanText(flow.actionId, 200),
     identities: identities.map(identityLabel),

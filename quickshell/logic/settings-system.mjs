@@ -11,17 +11,17 @@ const categoryNames = Object.freeze({
   video: 'Video',
 });
 const reasons = Object.freeze({
-  denied: 'The system did not allow the change',
-  timeout: 'No answer. The password prompt may have been dismissed',
+  denied: 'The system did not allow the change.',
+  timeout: 'No answer. The password prompt may have been dismissed.',
   'invalid-timezone': 'Unknown time zone',
-  'unknown-application': 'The application does not handle this type',
-  'xdg-mime-missing': 'Requires xdg-utils',
+  'unknown-application': 'The app does not handle this type.',
+  'xdg-mime-missing': 'Needs xdg-utils',
   preview: 'Preview only',
   'safe-mode': 'Read only in safe mode',
-  'idle-config-missing': 'Set up hypridle.conf first',
-  'idle-config-complex': 'These hypridle rules need manual editing',
-  'idle-config-read-only': 'Cannot access hypridle.conf',
-  conflict: 'Configuration changed. Check the values and try again',
+  'idle-config-missing': 'Set up hypridle.conf first.',
+  'idle-config-complex': 'Edit these hypridle rules by hand.',
+  'idle-config-read-only': 'Could not access hypridle.conf.',
+  conflict: 'Configuration changed. Check the values and try again.',
 });
 
 export function idleTimeoutOptions(current, text) {

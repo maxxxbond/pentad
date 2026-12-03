@@ -25,7 +25,7 @@ Item {
     implicitWidth: 340
     implicitHeight: Math.min(320, (showHeader ? header.implicitHeight + 8 : 0) + Math.min(272, Math.max(44, streamColumn.implicitHeight)))
     Accessible.role: Accessible.Pane
-    Accessible.name: tr("Application volume")
+    Accessible.name: tr("App volume")
 
     function tr(source, args) {
         return services && typeof services.text === "function" ? services.text(source, args) : source
@@ -146,7 +146,7 @@ Item {
             let errors = Object.assign({}, root.localErrors)
             if (result && result.ok) delete errors[id]
             else errors[id] = result && (result.message || result.reason)
-                ? String(result.message || result.reason) : root.tr("Could not update stream")
+                ? String(result.message || result.reason) : root.tr("Could not update stream.")
             root.localErrors = errors
         }
     }
@@ -168,7 +168,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             PentadText {
-                text: root.tr("Application volume")
+                text: root.tr("App volume")
                 role: "section"
                 width: parent.width - 30
                 anchors.verticalCenter: parent.verticalCenter
@@ -277,7 +277,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         text: root.unavailable
-                            ? root.tr("Audio is unavailable")
+                            ? root.tr("Audio unavailable")
                             : root.tr("No active audio streams")
                         role: "caption"
                         color: Theme.tokens.textMuted

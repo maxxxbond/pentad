@@ -43,7 +43,7 @@ ShellRoot {
             ...(selectedResult?.category === 'file' ? [{ id: 'reveal', label: 'Show in folder', shortcut: '' },
                 { id: 'copy-path', label: 'Copy path', shortcut: 'Ctrl+C' }] : []),
             { id: 'details', label: 'Learn more', shortcut: 'Ctrl+Space' },
-            { id: 'mode-app', label: 'Applications', shortcut: '' },
+            { id: 'mode-app', label: 'Apps', shortcut: '' },
             { id: 'mode-clipboard', label: 'Clipboard', shortcut: 'cb' },
             { id: 'mode-emoji', label: 'Emoji', shortcut: ':' }
         ]
@@ -53,7 +53,7 @@ ShellRoot {
                 if (history.pinned.includes(result.id)) return 'Pinned';
                 if (history.recent.some(item => item.id === result.id)) return 'Recent';
             }
-            return ({ app: 'Applications', calc: 'Calculator', clipboard: 'Clipboard', emoji: 'Emoji', file: 'Files', web: 'Web search' })[result.category] || '';
+            return ({ app: 'Apps', calc: 'Calculator', clipboard: 'Clipboard', emoji: 'Emoji', file: 'Files', web: 'Web search' })[result.category] || '';
         }
         function primaryLabel(result) { return result?.category === 'app' || result?.category === 'file' ? 'Open' : result?.category === 'web' ? 'Search'
             : result?.category === 'clipboard' ? 'Paste' : 'Copy'; }

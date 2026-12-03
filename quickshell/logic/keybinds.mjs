@@ -395,7 +395,7 @@ export function reasonText(reason, text) {
     if (reason === 'timeout') return tr('hyprctl did not answer within 5 seconds.');
     if (reason === 'too-large') return tr('The answer is larger than 1 MiB.');
     if (reason === 'invalid-json' || reason === 'not-a-list')
-        return tr('The answer from hyprctl could not be read.');
+        return tr('Could not read the answer from hyprctl.');
     return '';
 }
 

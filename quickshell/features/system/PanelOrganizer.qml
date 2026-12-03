@@ -18,9 +18,9 @@ Item {
         NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
     }
     function errorText() {
-        if (organizer.error === "organizer-conflict") return services.text("Organizer changed elsewhere. Retry writes your local version.");
-        if (organizer.error === "organizer-save-failed") return services.text("Save failed. Your changes are still here.");
-        if (organizer.error === "organizer-invalid" || organizer.error === "organizer-read-failed") return services.text("Organizer file is invalid or unreadable. Its contents were preserved.");
+        if (organizer.error === "organizer-conflict") return services.text("Organizer changed elsewhere. Try again to write your version.");
+        if (organizer.error === "organizer-save-failed") return services.text("Could not save. Your changes are still here.");
+        if (organizer.error === "organizer-invalid" || organizer.error === "organizer-read-failed") return services.text("Could not read the organizer file. Its contents were kept.");
         if (organizer.error === "organizer-loading") return services.text("Organizer is still loading.");
         return "";
     }
@@ -99,7 +99,7 @@ Item {
                 id: retryButton
                 controlHeight: 28
                 text: root.organizer.error === "organizer-invalid" || root.organizer.error === "organizer-read-failed"
-                    ? root.services.text("Recover") : root.services.text("Retry")
+                    ? root.services.text("Recover") : root.services.text("Try again")
                 visible: ["organizer-conflict", "organizer-save-failed", "organizer-invalid", "organizer-read-failed"].includes(root.organizer.error)
                 onPressed: {
                     if (root.organizer.error === "organizer-invalid" || root.organizer.error === "organizer-read-failed") root.organizer.recoverInvalidStorage();

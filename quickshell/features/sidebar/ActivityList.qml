@@ -180,13 +180,13 @@ Column {
             anchors { right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
             controlHeight: Metrics.controlSmall
             width: worded ? implicitWidth : visible ? Metrics.controlSmall : 0
-            text: worded ? root.t('Retry') : ''
+            text: worded ? root.t('Try again') : ''
             iconSource: worded ? '' : root.icon(row.view.action === 'cancel' ? 'close'
                 : row.view.action === 'copy' ? 'screenshot/content-copy' : 'tools/folder-open')
             iconSize: Metrics.panelIcon
             accessibleName: row.view.action === 'cancel' ? root.t('Cancel')
                 : row.view.action === 'copy' ? root.t('Copy')
-                : row.view.action === 'show' ? root.t('Show in folder') : root.t('Retry')
+                : row.view.action === 'show' ? root.t('Show in folder') : root.t('Try again')
             onClicked: row.act()
         }
     }

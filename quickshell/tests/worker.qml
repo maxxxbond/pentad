@@ -274,7 +274,7 @@ ShellRoot {
                 const elapsed = Date.now() - root.marks.cancelAt;
                 root.check('cancel-stops-a-running-job', root.results.cancelled && root.results.cancelled.reason === 'cancelled' && elapsed < 15000, root.json(root.results.cancelled) + ' ' + elapsed + ' ms');
                 const fileCancelled = root.results.fileCancelled || {};
-                root.check('file-cancel-keeps-the-helper-shape', Object.keys(fileCancelled).length === 3 && fileCancelled.ok === false && fileCancelled.cancelled === true && fileCancelled.reason === 'Cancelled', root.json(fileCancelled));
+                root.check('file-cancel-keeps-the-helper-shape', Object.keys(fileCancelled).length === 3 && fileCancelled.ok === false && fileCancelled.cancelled === true && fileCancelled.reason === 'Canceled', root.json(fileCancelled));
                 root.marks = Object.assign({}, root.marks, {
                     ocr: root.ocrCalls(),
                     pid: mainWorker.worker.processId

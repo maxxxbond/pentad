@@ -55,7 +55,7 @@ Item {
         if (services.screenshot.exportBindings(Settings.hyprlandScreenshotBindings(value))) exporting = true;
         else {
             failed = true;
-            message = tr('Export is unavailable.');
+            message = tr('Export unavailable');
         }
     }
     function restoreDefaults() {
@@ -74,7 +74,7 @@ Item {
     })
     readonly property var globalLabels: ({
         edit: tr('Region and editor'), copy: tr('Quick region'),
-        window: tr('Active window'), monitor: tr('Current monitor')
+        window: tr('Active window'), monitor: tr('Current display')
     })
     readonly property var globalKeys: Object.keys(Settings.screenshotDefaults.globalKeys)
     readonly property var localKeys: Object.keys(Settings.screenshotDefaults.localKeys)
@@ -409,7 +409,7 @@ Item {
             }
             PentadButton {
                 objectName: "screenshot-settings-export"
-                text: root.tr('Export bindings')
+                text: root.tr('Export shortcuts')
                 accessibleName: text
                 controlHeight: Metrics.controlMedium
                 pending: root.exporting

@@ -100,7 +100,7 @@ export function jobResult(job) {
   if (job.state === 'done')
     return { ok: true, outputs: job.outputs.slice(), text: job.text, summary: job.summary, inputBytes: job.inputBytes, outputBytes: job.outputBytes };
   if (job.state === 'failed') return { ok: false, reason: job.reason };
-  return { ok: false, cancelled: true, reason: job.state === 'interrupted' ? 'Interrupted' : 'Cancelled' };
+  return { ok: false, cancelled: true, reason: job.state === 'interrupted' ? 'Interrupted' : 'Canceled' };
 }
 
 // The next progress of a running job, 0..1: it never goes back and never reads as finished
@@ -243,7 +243,7 @@ export function jobPresentation(job, jobs, now, text = english, plural = english
         detail: join([doneDetail(job, plural), ago]) };
     }
     case 'cancelled':
-      return { title: doing, state: text('Cancelled'), tone: 'text', detail: text('nothing was changed'), action: 'retry' };
+      return { title: doing, state: text('Canceled'), tone: 'text', detail: text('nothing was changed'), action: 'retry' };
     case 'interrupted':
       return { title: doing, state: text('Interrupted'), tone: 'text', detail: text('the shell restarted'), action: 'retry' };
     default:

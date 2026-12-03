@@ -139,7 +139,7 @@ Item {
         function onCommandFinished(id, result) {
             if (id !== root.profileRequestId) return;
             root.profileRequestId = "";
-            root.profileError = result.ok ? "" : root.services.text("Could not change profile");
+            root.profileError = result.ok ? "" : root.services.text("Could not change profile.");
         }
     }
 
@@ -168,7 +168,7 @@ Item {
                     : root.section === "bluetooth" ? "Bluetooth"
                     : root.section === "vpn" ? "VPN"
                     : root.section === "energy" ? root.services.text("Power profile")
-                    : root.section === "session" ? root.services.text("Session and PC")
+                    : root.section === "session" ? root.services.text("Session and power")
                     : root.section === "audio-input" ? root.services.text("Microphone")
                     : root.services.text("Audio output")
                 role: "section"

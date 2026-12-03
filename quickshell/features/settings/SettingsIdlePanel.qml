@@ -108,8 +108,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: !root.idleState ? root.t("Loading…")
                         : !root.idleState.ok ? SystemText.systemError(root.idleState.reason, root.t)
-                        : !root.idleState.available ? root.t("Requires hypridle")
-                        : root.t("Saved. Restart hypridle or sign in again.")
+                        : !root.idleState.available ? root.t("Needs hypridle")
+                        : root.t("Saved. Restart hypridle or log in again.")
                     color: Theme.tokens.textMuted
                     wrapMode: Text.WordWrap
                 }

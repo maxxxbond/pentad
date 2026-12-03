@@ -50,7 +50,7 @@ export const pages = [
           label: 'Font family',
           help: 'Any installed font; the list previews each one in its own face.' },
       ] },
-      { id: 'apps', half: true, label: 'Applications', items: [
+      { id: 'apps', half: true, label: 'Apps', items: [
         toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
           { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, and switches a GTK 3 theme to its light or dark variant when both are installed.' }),
       ] },
@@ -105,7 +105,7 @@ export const pages = [
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
           label: 'Tint',
           options: [opt('none', 'Original'), opt('theme', 'Theme colors')],
-          help: 'Recolors the image toward the theme and follows theme changes. Requires ImageMagick.' },
+          help: 'Recolors the image toward the theme and follows theme changes. Needs ImageMagick.' },
       ] },
     ],
   },
@@ -227,8 +227,8 @@ export const pages = [
       { id: 'outputs', half: true, label: 'Play through', items: [
         { key: 'soundOutputsPanel', kind: 'text', control: 'panel', panel: 'sound-outputs', label: 'Output device' },
       ] },
-      { id: 'apps', label: 'Applications', items: [
-        { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'Application volume' },
+      { id: 'apps', label: 'Apps', items: [
+        { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'App volume' },
       ] },
       { id: 'feedback', label: 'Indicator', items: [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,
@@ -328,7 +328,7 @@ export const pages = [
       { tab: 'tools', id: 'text', half: true, label: 'Text and color', items: [
         { key: 'ocrLanguages', kind: 'text', control: 'text', document: 'layout', path: 'barTools.ocr.languages', default: 'eng',
           label: 'Recognition languages',
-          help: 'Tesseract codes joined by "+", for example eng+ukr. Language packs must be installed.' },
+          help: 'Tesseract codes joined by “+”, for example eng+deu. Language packs must be installed.' },
         { key: 'pickerFormat', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.picker.format', default: 'hex',
           label: 'Color format',
           options: colorFormats.map(format => opt(format, format.toUpperCase(), format.toUpperCase())) },
@@ -481,8 +481,8 @@ export const pages = [
           keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
           help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
       ] },
-      { id: 'apps', label: 'Applications', items: [
-        { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Applications' },
+      { id: 'apps', label: 'Apps', items: [
+        { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Apps' },
       ] },
     ],
   },
@@ -598,7 +598,7 @@ export const pages = [
     keywords: ['default', 'apps', 'applications', 'browser', 'mail', 'open with', 'mime'],
     sections: [
       { id: 'apps', label: 'Open with',
-        help: 'Saved through xdg-mime, so other applications follow it too.', items: [
+        help: 'Saved through xdg-mime, so other apps follow it too.', items: [
         { key: 'defaultAppsPanel', kind: 'text', control: 'panel', panel: 'default-apps', label: 'Default apps' },
       ] },
     ],
@@ -614,7 +614,7 @@ export const pages = [
         shortcut('shortcutOverview', 'Overview', 'Super + Tab'),
         shortcut('shortcutSwitcher', 'Window switcher', 'Alt + Tab'),
         shortcut('shortcutAppSwitcher', 'Windows of this app', 'Alt + `'),
-        shortcut('shortcutCheatsheet', 'Keybind cheatsheet', 'Super + /'),
+        shortcut('shortcutCheatsheet', 'Shortcut cheatsheet', 'Super + /'),
       ] },
       { id: 'keycaps', label: 'Key appearance', items: [
         { key: 'superKeyLogo', kind: 'select', control: 'dropdown', document: 'interface', path: 'superKeyLogo', default: 'pentad',
@@ -622,7 +622,7 @@ export const pages = [
           keywords: ['logo', 'tux', 'penguin', 'linux', 'meta', 'windows key', 'cheatsheet', 'submap'],
           options: [opt('pentad', 'Pentad logo'), opt('tux', 'Tux penguin'),
             opt('text', 'The word Super')],
-          help: 'How the Super key looks in the keybind cheatsheet and the submap hint.' },
+          help: 'How the Super key looks in the shortcut cheatsheet and the submap hint.' },
       ] },
     ],
   },

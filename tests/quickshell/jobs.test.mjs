@@ -45,7 +45,7 @@ test('a job ends as done, failed or cancelled and then stays as it is', () => {
   for (const id of startable(jobs)) jobs = markRunning(jobs, id, 2000);
   jobs = finishJob(jobs, 'a', { ok: true, outputs: [file('a-compressed.pdf')], summary: 'Compressed', inputBytes: 2000, outputBytes: 800 }, 3000);
   jobs = finishJob(jobs, 'b', { ok: false, reason: 'Wrong password' }, 3000);
-  jobs = finishJob(jobs, 'c', { ok: false, cancelled: true, reason: 'Cancelled' }, 3000);
+  jobs = finishJob(jobs, 'c', { ok: false, cancelled: true, reason: 'Canceled' }, 3000);
   assert.deepEqual(jobs.map(job => job.state), ['done', 'failed', 'cancelled']);
   assert.equal(jobs[0].outputs[0].name, 'a-compressed.pdf');
   assert.equal(jobs[1].reason, 'Wrong password');
@@ -53,7 +53,7 @@ test('a job ends as done, failed or cancelled and then stays as it is', () => {
   assert.equal(finishJob(jobs, 'a', { ok: false, reason: 'late' }, 4000)[0].state, 'done');
   assert.deepEqual(jobResult(jobs[0]), { ok: true, outputs: jobs[0].outputs, text: '', summary: 'Compressed', inputBytes: 2000, outputBytes: 800 });
   assert.deepEqual(jobResult(jobs[1]), { ok: false, reason: 'Wrong password' });
-  assert.deepEqual(jobResult(jobs[2]), { ok: false, cancelled: true, reason: 'Cancelled' });
+  assert.deepEqual(jobResult(jobs[2]), { ok: false, cancelled: true, reason: 'Canceled' });
   assert.equal(markRunning(jobs, 'b', 4000)[1].state, 'failed');
 });
 
@@ -146,7 +146,7 @@ test('a finished row names the result, what changed and when', () => {
   assert.deepEqual(row('v'), { title: 'trip.mp4', state: 'Ready', tone: 'success', action: 'show', detail: '148 MB → 41 MB · 2 min ago' });
   assert.deepEqual(row('t'), { title: 'Text from scan.png', state: 'Copied', tone: 'success', action: 'copy', detail: '1 word · 9 min ago' });
   assert.deepEqual(row('z'), { title: 'Compress 2 files', state: 'Stopped', tone: 'error', detail: 'Not enough space', action: 'retry' });
-  assert.deepEqual(row('c'), { title: 'Compress a.pdf', state: 'Cancelled', tone: 'text', detail: 'nothing was changed', action: 'retry' });
+  assert.deepEqual(row('c'), { title: 'Compress a.pdf', state: 'Canceled', tone: 'text', detail: 'nothing was changed', action: 'retry' });
   assert.deepEqual(row('m'), { title: 'Convert 2 files', state: 'Ready', tone: 'success', action: 'show', detail: '2 files · 3 h ago' });
 });
 

@@ -97,7 +97,7 @@ Variants {
                         width: parent.width
                         wrapMode: Text.Wrap
                         role: 'section'
-                        text: host.services.text('Could not capture screenshot')
+                        text: host.services.text('Could not capture screenshot.')
                     }
                     PentadIcon {
                         source: Qt.resolvedUrl('../assets/icons/material/screenshot/error-symbolic.svg')
@@ -113,7 +113,7 @@ Variants {
                         width: parent.width
                         spacing: Metrics.space2
                         Screenshot.ScreenshotIconButton {
-                            text: host.services.text('Retry')
+                            text: host.services.text('Try again')
                             iconSource: Qt.resolvedUrl('../assets/icons/material/screenshot/redo-symbolic.svg')
                             requestedEnabled: !window.screenshot.busy
                             onClicked: {

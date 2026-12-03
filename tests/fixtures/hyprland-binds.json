@@ -354,7 +354,7 @@
     "key": "SUPER_L",
     "keycode": 0,
     "catch_all": false,
-    "description": "Pentad: Search applications",
+    "description": "Pentad: Search apps",
     "allow_input_capture": false,
     "dispatcher": "__lua",
     "arg": "342"
@@ -374,7 +374,7 @@
     "key": "SUPER_R",
     "keycode": 0,
     "catch_all": false,
-    "description": "Pentad: Search applications",
+    "description": "Pentad: Search apps",
     "allow_input_capture": false,
     "dispatcher": "__lua",
     "arg": "344"

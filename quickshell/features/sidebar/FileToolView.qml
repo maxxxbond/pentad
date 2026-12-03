@@ -527,7 +527,7 @@ Item {
             width: parent.width
             text: root.message
             role: 'caption'
-            color: root.message === 'Cancelled' ? Theme.tokens.textMuted : Theme.tokens.error
+            color: root.message === 'Canceled' ? Theme.tokens.textMuted : Theme.tokens.error
             wrapMode: Text.Wrap
         }
     }

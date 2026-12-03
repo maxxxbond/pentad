@@ -93,7 +93,7 @@ test('app disappearing before dispatch reports failure, retains menu, and permit
   h.service.tailscaleAvailable = false;
   h.flush();
   assert.deepEqual(h.events, ['tailscale.open', 'unavailable']);
-  assert.equal(h.state.tailscaleError, 'Could not open Trayscale');
+  assert.equal(h.state.tailscaleError, 'Could not open Trayscale.');
   assert.equal(h.state.tailscaleRequest, '');
   h.service.tailscaleAvailable = true;
   h.click(); h.flush();

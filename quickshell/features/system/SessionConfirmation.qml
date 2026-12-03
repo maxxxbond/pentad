@@ -9,8 +9,8 @@ Column {
     readonly property var session: services.session
     readonly property string action: session.state.action
     readonly property string actionLabel: action === "logout" ? services.text("Log out")
-        : action === "reboot" ? services.text("Restart PC")
-        : action === "poweroff" ? services.text("Power off PC")
+        : action === "reboot" ? services.text("Restart")
+        : action === "poweroff" ? services.text("Shut down")
         : services.text("Lock")
     spacing: Metrics.space3
 
@@ -30,10 +30,10 @@ Column {
     }
 
     function errorText(reason) {
-        if (reason === "read-only") return services.text("Session actions are disabled in this mode.");
+        if (reason === "read-only") return services.text("Session actions are off in this mode.");
         if (reason === "unavailable" || reason === "session-unavailable")
-            return services.text("This action is currently unavailable.");
-        if (reason === "timeout") return services.text("The system did not respond. Try again.");
-        return services.text("Could not perform the action. Try again.");
+            return services.text("This action is unavailable right now.");
+        if (reason === "timeout") return services.text("The system did not answer. Try again.");
+        return services.text("Could not complete this action. Try again.");
     }
 }

@@ -303,7 +303,7 @@ Item {
         function onCommandFinished(requestId, result) {
             if (!root.tailscaleRequest || requestId !== root.tailscaleRequest) return;
             root.tailscaleRequest = "";
-            root.tailscaleError = result.ok ? "" : root.services.text("Could not open Trayscale");
+            root.tailscaleError = result.ok ? "" : root.services.text("Could not open Trayscale.");
             if (result.ok && root.services.popups) root.services.popups.close();
         }
     }

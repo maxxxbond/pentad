@@ -163,7 +163,7 @@ Item {
                         valueText: root.statusText()
                         valueKnown: root.adapterState.kind === "ready"
                         confirmedValue: root.confirmedValue
-                        accessibleName: root.text("Screen brightness")
+                        accessibleName: root.text("Display brightness")
                         enabled: root.canAdjust
                         onMoved: root.requestBrightness(value)
                         Binding {
@@ -187,7 +187,7 @@ Item {
                         valueText: root.statusText()
                         valueKnown: root.adapterState.kind === "ready"
                         confirmedValue: root.confirmedValue
-                        accessibleName: root.text("Screen brightness")
+                        accessibleName: root.text("Display brightness")
                         enabled: root.canAdjust
                         onMoved: function(next) { root.requestBrightness(next) }
                         Binding {

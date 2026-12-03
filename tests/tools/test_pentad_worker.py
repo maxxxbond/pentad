@@ -635,7 +635,7 @@ class InProcessTests(unittest.TestCase):
             server.handle(b'{"type":"cancel","id":1}\n')
             self.wait(lambda: any(line['type'] == 'result' for line in self.lines(output)))
         self.assertTrue(cancelled.is_set())
-        self.assertEqual(self.lines(output), [{'type': 'result', 'id': 1, 'result': {'ok': False, 'reason': 'cancelled', 'message': 'Cancelled'}}])
+        self.assertEqual(self.lines(output), [{'type': 'result', 'id': 1, 'result': {'ok': False, 'reason': 'cancelled', 'message': 'Canceled'}}])
         self.assertEqual(server.stats()['background'], 1)
         release.set()
         self.wait(lambda: not server.live)

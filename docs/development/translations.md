@@ -1,6 +1,6 @@
 # Translations
 
-English is Pentad's language. Every user-visible string is written in English in the code, and that English text is also the key under which a translation is found. Other languages live in catalogs in `quickshell/catalogs/`. A translation is optional: a language without a catalog, a message the catalog does not have and an empty translation all show the English text.
+English is Pentad's language. How that English is worded is in [interface voice](voice.md). Every user-visible string is written in English in the code, and that English text is also the key under which a translation is found. Other languages live in catalogs in `quickshell/catalogs/`. A translation is optional: a language without a catalog, a message the catalog does not have and an empty translation all show the English text.
 
 The language is the one chosen in Settings → Language. "Auto" (the default) follows the system language (`Qt.locale()` in the shell, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG` in the command-line helpers) when a catalog for it exists, and English otherwise.
 

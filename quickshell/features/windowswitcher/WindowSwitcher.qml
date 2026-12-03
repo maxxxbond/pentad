@@ -18,7 +18,7 @@ Item {
     implicitHeight: 218
     width: parent ? parent.width : implicitWidth
     height: parent ? parent.height : implicitHeight
-    Accessible.name: navigation?.mode === 'application' ? tr('Application windows')
+    Accessible.name: navigation?.mode === 'application' ? tr('App windows')
         : tr('Windows')
 
     function tr(source, args) { return services && typeof services.text === 'function' ? services.text(source, args) : source; }
@@ -63,7 +63,7 @@ Item {
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: root.navigation.mode === 'application'
-                        ? String(root.session?.anchorApp || root.candidates[0]?.appClass || root.candidates[0]?.appId || root.tr('Application'))
+                        ? String(root.session?.anchorApp || root.candidates[0]?.appClass || root.candidates[0]?.appId || root.tr('App'))
                         : root.tr('Windows')
                     color: Theme.tokens.text
                     font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textSection

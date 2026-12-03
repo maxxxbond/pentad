@@ -69,7 +69,7 @@ QtObject {
         if (result && result.ok === true) return Object.assign({}, result.value || {}, { ok: true });
         const reason = result ? result.reason : '';
         const message = result && typeof result.message === 'string' ? result.message : '';
-        if (reason === 'cancelled') return { ok: false, cancelled: true, reason: 'Cancelled' };
+        if (reason === 'cancelled') return { ok: false, cancelled: true, reason: 'Canceled' };
         if (reason === 'timeout') return { ok: false, cancelled: true, reason: message || 'Stopped after the time limit' };
         if (reason === 'busy') return { ok: false, reason: 'Too many file jobs are waiting; try again shortly.' };
         return { ok: false, reason: message || 'The file tool stopped unexpectedly.' };
@@ -91,6 +91,6 @@ QtObject {
         if (request.workerId !== undefined) {
             request.cancelled = true;
             if (worker) worker.cancel(request.workerId);
-        } else request.cancel('Cancelled');
+        } else request.cancel('Canceled');
     }
 }

@@ -227,18 +227,18 @@ test('stashFailureText names the store, entry and pin limits', () => {
     assert.equal(stashFailureText('too-large', english), 'Stash is full. Remove something to add more.');
     assert.equal(stashFailureText('limit', english), '300 items reached. Pin what matters or remove some.');
     assert.equal(stashFailureText('pin-limit', english), 'You can pin up to 50 items.');
-    assert.equal(stashFailureText('item-too-large', english), 'This is too large for the Stash.');
+    assert.equal(stashFailureText('item-too-large', english), 'This is too large for Stash.');
     assert.equal(stashFailureText('preview', english), '');
     assert.equal(stashFailureText('', english), '');
 });
 
 test('clipboardFailureText explains a failed paste or copy', () => {
     assert.equal(clipboardFailureText('empty', english), 'The clipboard is empty.');
-    assert.equal(clipboardFailureText('clipboard-unavailable', english), "Can't reach the clipboard. Install wl-clipboard.");
-    assert.equal(clipboardFailureText('helper-failed', english), 'The clipboard action failed.');
+    assert.equal(clipboardFailureText('clipboard-unavailable', english), "Could not reach the clipboard. Install wl-clipboard.");
+    assert.equal(clipboardFailureText('helper-failed', english), 'Could not finish the clipboard action.');
     // Any other failure of a clipboard action reads the same; the store limits keep their own message.
-    assert.equal(clipboardFailureText('invalid', english), 'The clipboard action failed.');
-    assert.equal(clipboardFailureText('item-too-large', english), 'This is too large for the Stash.');
+    assert.equal(clipboardFailureText('invalid', english), 'Could not finish the clipboard action.');
+    assert.equal(clipboardFailureText('item-too-large', english), 'This is too large for Stash.');
     assert.equal(clipboardFailureText('limit', english), '300 items reached. Pin what matters or remove some.');
     // Preview and read-only are not failures the user can act on.
     assert.equal(clipboardFailureText('preview', english), '');

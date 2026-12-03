@@ -717,7 +717,7 @@ ShellRoot {
                 root.click(hiddenJoin);
                 wait(100);
                 const hiddenError = root.findBy(page, function(candidate) {
-                    return candidate.objectName === "settings-row-error" && candidate.visible && candidate.text === "Enter the network name";
+                    return candidate.objectName === "settings-row-error" && candidate.visible && candidate.text === "Enter the network name.";
                 });
                 root.check("network-hidden-needs-a-name", hiddenError !== null && !fakeNetwork.calls.some(function(call) {
                     return call.indexOf("hidden:") === 0; }));
@@ -866,7 +866,7 @@ ShellRoot {
                 fakeSystem.idle = { ok: true, available: false, revision: "fixture-idle", display: 600, suspend: 900 };
                 wait(50);
                 root.check("idle-missing-program-is-explained", !displayTimer.enabled
-                    && root.findNamed(page, "settings-idle-status").text === "Requires hypridle");
+                    && root.findNamed(page, "settings-idle-status").text === "Needs hypridle");
                 fakeSystem.idle = { ok: true, available: true, revision: "fixture-idle", display: 600, suspend: 900 };
                 root.check("idle-recovers-when-config-and-program-return", displayTimer.enabled && sleepTimer.enabled);
                 fakeSystem.idleRestartRequired = false;
@@ -890,7 +890,7 @@ ShellRoot {
                 fakeSystem.commandFinished("system-2", { ok: false, reason: "denied" });
                 wait(50);
                 const timeError = root.findBy(page, function(candidate) {
-                    return candidate.objectName === "settings-row-error" && candidate.visible && candidate.text === "The system did not allow the change";
+                    return candidate.objectName === "settings-row-error" && candidate.visible && candidate.text === "The system did not allow the change.";
                 });
                 root.check("system-denial-is-explained", timeError !== null);
                 fakeServices.safeMode = true;

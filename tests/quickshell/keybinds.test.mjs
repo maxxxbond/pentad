@@ -96,7 +96,7 @@ test('a real Lua config parses into described groups, dispatcher groups and subm
     assert.deepEqual(rows(group(parsed.groups, 'group:media')), ['Super + Shift + P | Play/pause media',
         'Super + Alt + M | Toggle mic', 'Mic mute | Toggle mic']);
     // SUPER + SUPER_L and SUPER + SUPER_R on release read the same, so they show once.
-    assert.deepEqual(rows(group(parsed.groups, 'group:pentad')), ['Super | Search applications', 'Super + V | Clipboard history']);
+    assert.deepEqual(rows(group(parsed.groups, 'group:pentad')), ['Super | Search apps', 'Super + V | Clipboard history']);
     // Traditional binds read as dispatcher and argument; the duplicate Super + Q is dropped.
     assert.deepEqual(rows(group(parsed.groups, 'launch')), ['Super + Enter | exec kitty']);
     assert.deepEqual(rows(group(parsed.groups, 'windows')), ['Super + Q | killactive']);
@@ -311,7 +311,7 @@ test('the preview sample covers every kind of group the cheatsheet draws', () =>
     assert.equal(parsed.error, '');
     assert.deepEqual(parsed.groups.map(item => item.id), ['group:pentad', 'group:screenshot', 'group:media', 'group:shell',
         'workspaces', 'windows', 'launch', 'other', 'submap:resize']);
-    assert.deepEqual(rows(group(parsed.groups, 'group:pentad')).slice(0, 2), ['Super | Search applications', 'Super + Space | Search applications']);
+    assert.deepEqual(rows(group(parsed.groups, 'group:pentad')).slice(0, 2), ['Super | Search apps', 'Super + Space | Search apps']);
     assert.ok(rows(group(parsed.groups, 'group:pentad')).includes('Alt + ` | Next window of the app'));
     assert.ok(rows(group(parsed.groups, 'windows')).includes('Super + LMB | movewindow'));
     // Super_L's press and release Lua binds read the same and show once.
@@ -395,8 +395,8 @@ test('duplicates need the same trigger: exact modifiers, the same key and press 
         bind(0, 'Super_L', 'global', 'pentad:super-left'),
         bind(0, 'Super_L', 'global', 'pentad:super-left', '', { release: true }),
         bind(0, 'Super_R', 'global', 'pentad:super-right'),
-        bind(64, 'SUPER_L', 'global', 'pentad:search-release', 'Pentad: Search applications', { release: true }),
-        bind(64, 'SUPER_R', 'global', 'pentad:search-release', 'Pentad: Search applications', { release: true }),
+        bind(64, 'SUPER_L', 'global', 'pentad:search-release', 'Pentad: Search apps', { release: true }),
+        bind(64, 'SUPER_R', 'global', 'pentad:search-release', 'Pentad: Search apps', { release: true }),
     ]);
     assert.equal(countDuplicates(defaults.groups), 0);
     // A press and a release bind on the same keys are a pair, not a conflict.
@@ -509,12 +509,12 @@ const tiles = list => list.map(tile => tile.keys.join('+') + ' | ' + tile.descri
 test('key shortcuts on the live bindings come from the Pentad group, one per description', () => {
     const shortcuts = keyShortcuts(parseBinds(SAMPLE_BINDS).groups);
     // Super alone and Super+Space both search applications: the second is skipped.
-    assert.deepEqual(tiles(shortcuts), ['Super | Search applications', 'Super+Tab | Workspace overview',
+    assert.deepEqual(tiles(shortcuts), ['Super | Search apps', 'Super+Tab | Workspace overview',
         'Super+V | Clipboard history', 'Super+. | Emoji']);
     assert.ok(shortcuts.every(tile => tile.groupId === 'group:pentad'));
     // A wide card asks for six: the rest of the Pentad group, still one per description.
-    assert.deepEqual(tiles(keyShortcuts(parseBinds(SAMPLE_BINDS).groups, { limit: 6 })), ['Super | Search applications',
-        'Super+Tab | Workspace overview', 'Super+V | Clipboard history', 'Super+. | Emoji', 'Super+/ | Keybind cheatsheet',
+    assert.deepEqual(tiles(keyShortcuts(parseBinds(SAMPLE_BINDS).groups, { limit: 6 })), ['Super | Search apps',
+        'Super+Tab | Workspace overview', 'Super+V | Clipboard history', 'Super+. | Emoji', 'Super+/ | Shortcut cheatsheet',
         'Alt+Tab | Next window']);
     // The limit stays between two and eight; anything that is not a number keeps four.
     assert.equal(keyShortcuts(parseBinds(SAMPLE_BINDS).groups, { limit: 1 }).length, 2);
@@ -563,7 +563,7 @@ test('key shortcuts skip long combinations and need at least two tiles', () => {
 });
 
 test('key shortcuts on a reference sheet are the first rows of its first group', () => {
-    assert.deepEqual(tiles(keyShortcuts(groupsFor('pentad', en), { reference: true })), ['Super | Application search on release',
+    assert.deepEqual(tiles(keyShortcuts(groupsFor('pentad', en), { reference: true })), ['Super | App search on release',
         'Super+Space | Open search', 'Super+V | Clipboard history', 'Super+. | Emoji picker']);
     // "diff --staged" and "log --oneline" run past 12 characters.
     assert.deepEqual(tiles(keyShortcuts(groupsFor('git', en), { reference: true })).map(tile => tile.split(' | ')[0]),

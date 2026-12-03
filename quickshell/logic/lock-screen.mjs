@@ -87,9 +87,9 @@ export function busy(state) {
 export function noticeText(code) {
   switch (code) {
   case 'wrong': return 'Wrong password';
-  case 'unavailable': return 'Could not check the password';
+  case 'unavailable': return 'Could not check the password.';
   case 'tooMany': return 'Too many attempts';
-  case 'timeout': return 'The check did not answer';
+  case 'timeout': return 'The check did not answer.';
   default: return '';
   }
 }

@@ -12,8 +12,8 @@ Item {
     // Rarely used, consequential actions live behind the power button; lock stays one click away.
     readonly property var powerActions: [
         { key: "logout", icon: "logout-symbolic.svg", label: services.text("Log out") },
-        { key: "reboot", icon: "restart-alt-symbolic.svg", label: services.text("Restart PC") },
-        { key: "poweroff", icon: "power-settings-new-symbolic.svg", label: services.text("Power off PC") }
+        { key: "reboot", icon: "restart-alt-symbolic.svg", label: services.text("Restart") },
+        { key: "poweroff", icon: "power-settings-new-symbolic.svg", label: services.text("Shut down") }
     ]
     readonly property bool powerPending: ["logout", "reboot", "poweroff"].includes(session.pending)
     property bool editing: false

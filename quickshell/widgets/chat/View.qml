@@ -115,11 +115,11 @@ Item {
             return '';
         if (settings.apiKeyEnv)
             return services.text('The API key is read from {name}.', { name: settings.apiKeyEnv });
-        return services.text('The API key is not configured: set an environment variable in widget settings.');
+        return services.text('The API key is not set up. Set an API key environment variable in widget settings.');
     }
     function helpText() {
         if (registrySource)
-            return services.text('Chat uses the model bound to the "{role}" role in Models. Widget settings can switch it to its own endpoint.', { role: services.text(profile.role, { context: 'model role' }) });
+            return services.text('Chat uses the model bound to the “{role}” role in Models. Widget settings can switch it to its own endpoint.', { role: services.text(profile.role, { context: 'model role' }) });
         const base = settings.provider === 'ollama' ? services.text('Set an Ollama base URL and model in widget settings.') : services.text('Set an API-compatible base URL and model in widget settings.');
         const credential = credentialStatus();
         return credential ? base + '\n' + credential : base;

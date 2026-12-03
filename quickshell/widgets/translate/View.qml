@@ -71,8 +71,8 @@ Item {
         if (reason === 'busy')
             return services.text('The translation service is busy. Try again shortly.');
         if (reason === 'unavailable' || reason === 'service-missing' || reason === 'service-stopped')
-            return services.text('Translation is unavailable') + (detail ? ': ' + detail : '.');
-        return detail || services.text('Translation failed.');
+            return services.text('Translation unavailable') + (detail ? ': ' + detail : '.');
+        return detail || services.text('Could not translate the text.');
     }
     // translate-shell through the file tool, when the capability route is translate-shell and the
     // worker that would run it is down. A bound translate model is never replaced by a network service.
@@ -128,9 +128,9 @@ Item {
             const text = viaFileTools ? value.text : value.value && value.value.text;
             result = typeof text === 'string' ? text : '';
         } else if (value && value.reason === 'cancelled')
-            showMessage(services.text('Cancelled'), true);
+            showMessage(services.text('Canceled'), true);
         else
-            showMessage(viaFileTools ? value && value.reason || services.text('Translation failed.') : failureText(value), false);
+            showMessage(viaFileTools ? value && value.reason || services.text('Could not translate the text.') : failureText(value), false);
     }
     Connections {
         target: root.capabilities

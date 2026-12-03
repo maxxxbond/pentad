@@ -117,7 +117,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         wrapMode: Text.NoWrap
                         color: sourceRow.error ? Theme.tokens.error : Theme.tokens.textMuted
-                        text: sourceRow.updateState === "updated" ? root.t("Updated, restart to load") : sourceRow.updateState === "current" ? root.t("Up to date") : sourceRow.error ? root.t("Update failed") : Sources.shortCommit(sourceRow.modelData.commit)
+                        text: sourceRow.updateState === "updated" ? root.t("Updated, restart to load") : sourceRow.updateState === "current" ? root.t("Up to date") : sourceRow.error ? root.t("Could not update") : Sources.shortCommit(sourceRow.modelData.commit)
                     }
                     PentadButton {
                         objectName: "settings-widget-source-remove-" + sourceRow.modelData.id

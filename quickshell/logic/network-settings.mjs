@@ -111,7 +111,7 @@ export function overview(status, t) {
   if (!status.ok) {
     const missing = status.reason === 'nmcli-missing';
     return { tone: 'unavailable', icon: icons.offline,
-      title: missing ? t('NetworkManager is not installed') : t('Network is unavailable'),
+      title: missing ? t('NetworkManager is not installed') : t('Network unavailable'),
       subtitle: missing ? t('Pentad needs it to manage connections') : errorText(status.reason, t), vpns: [] };
   }
   if (!status.available) return { tone: 'unavailable', icon: icons.offline, title: t('NetworkManager is not running'), subtitle: '', vpns: [] };
@@ -393,32 +393,32 @@ export function apnProblem(apn) {
 
 export function errorText(reason, t, message) {
   switch (reason) {
-    case 'preview': return t('Not available in preview');
-    case 'safe-mode': return t('Not available in safe mode');
-    case 'nmcli-missing': return t('NetworkManager (nmcli) is not installed');
-    case 'denied': return t('Permission denied');
-    case 'timeout': return t('The network did not answer in time');
-    case 'not-found': case 'unknown-connection': return t('The connection is gone');
-    case 'unknown-device': return t('The device is gone');
-    case 'plugin-missing': return t('This VPN needs a NetworkManager plugin');
+    case 'preview': return t('Unavailable in preview');
+    case 'safe-mode': return t('Unavailable in safe mode');
+    case 'nmcli-missing': return t('NetworkManager (nmcli) is not installed.');
+    case 'denied': return t('The system did not allow the change.');
+    case 'timeout': return t('The network did not answer in time.');
+    case 'not-found': case 'unknown-connection': return t('The connection is gone.');
+    case 'unknown-device': return t('The device is gone.');
+    case 'plugin-missing': return t('This VPN needs a NetworkManager plugin.');
     case 'no-wifi': return t('No Wi-Fi adapter');
-    case 'invalid-password': return t('The password can use Latin letters, digits and symbols only');
-    case 'password-spaces': return t('The password cannot start or end with a space');
-    case 'secret-keyring': return t('The password is kept in your keyring');
-    case 'password-short': return t('The password needs at least 8 characters');
-    case 'password-long': return t('The password can have at most 63 characters');
-    case 'ssid-empty': return t('Enter the network name');
-    case 'ssid-invalid': return t('The name has invalid characters');
-    case 'ssid-long': return t('The name is too long (32 bytes at most)');
-    case 'apn-invalid': return t('Invalid APN');
-    case 'address-invalid': return t('Invalid IP address');
-    case 'address-empty': return t('Enter an IP address');
-    case 'gateway-invalid': return t('Invalid gateway');
-    case 'dns-empty': return t('Enter a DNS server');
-    case 'dns-invalid': return t('Invalid DNS server');
-    case 'dns-too-many': return t('At most 4 DNS servers per protocol');
-    case 'invalid-file': return t('This file does not look like a VPN profile');
-    case 'invalid-request': return t('Invalid input');
+    case 'invalid-password': return t('The password can use Latin letters, digits and symbols only.');
+    case 'password-spaces': return t('The password cannot start or end with a space.');
+    case 'secret-keyring': return t('The password is kept in your keyring.');
+    case 'password-short': return t('The password needs at least 8 characters.');
+    case 'password-long': return t('The password can have at most 63 characters.');
+    case 'ssid-empty': return t('Enter the network name.');
+    case 'ssid-invalid': return t('The name has invalid characters.');
+    case 'ssid-long': return t('The name is too long (32 bytes at most).');
+    case 'apn-invalid': return t('Enter a valid APN.');
+    case 'address-invalid': return t('Enter a valid IP address.');
+    case 'address-empty': return t('Enter an IP address.');
+    case 'gateway-invalid': return t('Enter a valid gateway address.');
+    case 'dns-empty': return t('Enter a DNS server.');
+    case 'dns-invalid': return t('Enter a valid DNS server address.');
+    case 'dns-too-many': return t('Enter at most 4 DNS servers per protocol.');
+    case 'invalid-file': return t('This file does not look like a VPN profile.');
+    case 'invalid-request': return t('Check the values and try again.');
     case 'failed': return message ? t('Failed: ') + message : t('Failed');
     default: return t('Failed');
   }

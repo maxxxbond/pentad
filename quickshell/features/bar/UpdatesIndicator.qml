@@ -191,7 +191,7 @@ Item {
                     visible: root.feedback !== "" || (!!root.updatesState && root.updatesState.error !== "")
                     role: "caption"
                     color: Theme.tokens.error
-                    text: root.feedback || root.text("The last check failed; this list may be out of date.")
+                    text: root.feedback || root.text("Could not check for updates. This list may be out of date.")
                 }
                 Item { width: 1; height: Metrics.space2 }
                 Row {

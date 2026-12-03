@@ -48,7 +48,7 @@ APPLIED = ("Hyprland reloaded the config without new errors.\n"
 SWITCH_PROMPT = "\nSwitch to Pentad now instead of at the next login? [y/N] "
 NOT_NOW = "All right, the switch happens at the next login.\n"
 KEYS_NOTE = ("Pentad's key bindings: tap Super or press Super+Space for Spotlight, Super+Tab for the overview, Alt+Tab to switch "
-             "windows, Super+V for clipboard history, Super+Period for emoji, Super+/ for the keybind cheatsheet.")
+             "windows, Super+V for clipboard history, Super+Period for emoji, Super+/ for the shortcut cheatsheet.")
 HYPRCTL = """#!%(python)s
 # Hyprland's hyprctl, as far as setup can tell. `reload` runs synchronously and recomputes the config errors from
 # the files as they are now (hyprlang: `source =` to a missing file; a test rule: an error while a file holds a text),

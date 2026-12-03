@@ -26,13 +26,13 @@ for key, name in pairs({ Super_L = "super-left", Super_R = "super-right",
 end
 for _, key in ipairs({ "SUPER_L", "SUPER_R" }) do
     hl.bind("SUPER + " .. key, hl.dsp.global("pentad:search-release"),
-        { release = true, description = "Pentad: Search applications" })
+        { release = true, description = "Pentad: Search apps" })
 end
 hl.bind("SUPER + Space", hl.dsp.global("pentad:search"))
 hl.bind("SUPER + V", hl.dsp.global("pentad:clipboard"), { description = "Pentad: Clipboard history" })
 hl.bind("SUPER + Period", hl.dsp.global("pentad:emoji"), { description = "Pentad: Emoji" })
 -- The keybind cheatsheet lists every binding; a description written as "Group: text" puts it in that group.
-hl.bind("SUPER + Slash", hl.dsp.global("pentad:cheatsheet"), { description = "Pentad: Keybind cheatsheet" })
+hl.bind("SUPER + Slash", hl.dsp.global("pentad:cheatsheet"), { description = "Pentad: Shortcut cheatsheet" })
 hl.bind("SUPER + Tab", hl.dsp.global("pentad:overview"))
 hl.bind("ALT + Tab", hl.dsp.global("pentad:window-next"))
 hl.bind("ALT + SHIFT + Tab", hl.dsp.global("pentad:window-previous"))

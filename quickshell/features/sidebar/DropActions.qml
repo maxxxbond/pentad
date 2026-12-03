@@ -39,11 +39,11 @@ Item {
         opacity: root.fits || root.findable ? 1 : Metrics.stateDisabled
         iconSource: Qt.resolvedUrl('../../assets/icons/material/'
             + (root.fits ? root.sidebar.toolSymbol(root.toolId) : 'tools/input') + '-symbolic.svg')
-        title: root.fits ? root.sidebar.tr('Add to %1').arg(root.sidebar.toolName(root.toolId))
+        title: root.fits ? root.sidebar.tr('Add to {name}', { name: root.sidebar.toolName(root.toolId) })
             : root.findable ? root.sidebar.tr('Find a tool')
             : root.sidebar.tr('No tool accepts this')
         hint: root.fits || !root.findable ? ''
-            : root.sidebar.tr('%1 does not take this').arg(root.sidebar.toolName(root.toolId))
+            : root.sidebar.tr('{name} does not take this', { name: root.sidebar.toolName(root.toolId) })
     }
     DropArea {
         id: target

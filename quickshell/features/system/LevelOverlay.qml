@@ -156,7 +156,7 @@ PanelWindow {
             // A follow-up write is already on its way to the desired level; keep showing that.
             if (result.ok && root.brightness.desiredValue != null) return;
             root.present('brightness', result.ok ? result.value : null, false,
-                result.ok ? root.tr('Brightness') : root.tr('Could not change brightness'),
+                result.ok ? root.tr('Brightness') : root.tr('Could not change brightness.'),
                 1500, !result.ok);
         }
     }

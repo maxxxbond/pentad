@@ -190,7 +190,7 @@ Item {
             noticeHold.restart();
         } else {
             drop.accepted = false;
-            ingressError = root.tr('The Stash could not keep this.');
+            ingressError = root.tr('Could not keep this in Stash.');
         }
         dropHandled();
     }

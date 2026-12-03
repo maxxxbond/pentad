@@ -124,7 +124,7 @@ test('a custom API endpoint needs a key reference before anything is sent, and k
   assert.equal(await missing.send('hello'), false);
   assert.equal(streamed, 0);
   assert.match(missing.read().error, /pentad-chat-api/);
-  assert.match(missing.read().error, /^\[Saved credential reference/);
+  assert.match(missing.read().error, /^\[Could not read the saved credential reference/);
   const session = service.acquire('api-main', { ...base, apiKeyEnv: 'PENTAD_API_KEY' });
   await session.send('hello');
   assert.equal(streamed, 1);
@@ -179,9 +179,9 @@ test('capability failures read as short messages', () => {
   assert.equal(chatFailureMessage({ reason: 'safe-mode', message: 'llm.chat is disabled in safe mode' }, tr), '[Chat is off in safe mode.]');
   assert.equal(chatFailureMessage({ reason: 'unavailable', message: 'The credential environment variable is not set' }),
     'The model is unavailable: The credential environment variable is not set');
-  assert.equal(chatFailureMessage({ reason: 'io', message: 'HTTP 500' }), 'Chat request failed: HTTP 500');
-  assert.equal(chatFailureMessage({ reason: 'io' }), 'Chat request failed.');
-  assert.equal(chatFailureMessage(null), 'Chat request failed.');
+  assert.equal(chatFailureMessage({ reason: 'io', message: 'HTTP 500' }), 'Could not finish the chat request: HTTP 500');
+  assert.equal(chatFailureMessage({ reason: 'io' }), 'Could not finish the chat request.');
+  assert.equal(chatFailureMessage(null), 'Could not finish the chat request.');
 });
 
 test('every Result reason has its own text, and worker English never follows a translated sentence', () => {
@@ -230,15 +230,15 @@ test('a config document is written only after a successful read', () => {
   assert.equal(documentWritable('layout', { layout: { kind: 'loading' } }).reason, 'document-loading');
   assert.equal(documentWritable('layout', { models: { kind: 'ready' } }).ok, false);
   assert.equal(documentWritable('models', undefined).ok, false);
-  assert.equal(documentFailureMessage({ ok: false, reason: 'document-invalid', document: 'models' }, tr), '[The models file has an error — fix models.json.]');
-  assert.equal(documentFailureMessage({ ok: false, reason: 'document-invalid', document: 'models' }), 'The models file has an error — fix models.json.');
-  assert.equal(documentFailureMessage({ ok: false, reason: 'document-invalid', document: 'layout' }, tr), '[The layout file has an error — fix layout.json.]');
-  assert.match(documentFailureMessage({ ok: false, reason: 'document-unreadable', document: 'models' }, tr), /^\[The models file could not be read/);
+  assert.equal(documentFailureMessage({ ok: false, reason: 'document-invalid', document: 'models' }, tr), '[The models file has an error. Fix models.json.]');
+  assert.equal(documentFailureMessage({ ok: false, reason: 'document-invalid', document: 'models' }), 'The models file has an error. Fix models.json.');
+  assert.equal(documentFailureMessage({ ok: false, reason: 'document-invalid', document: 'layout' }, tr), '[The layout file has an error. Fix layout.json.]');
+  assert.match(documentFailureMessage({ ok: false, reason: 'document-unreadable', document: 'models' }, tr), /^\[Could not read the models file/);
   assert.equal(documentFailureMessage({ ok: false, reason: 'io' }), '');
 });
 
 test('setup and move failures are localized; raw detail only follows the English sentence', () => {
-  assert.equal(chatActionFailureMessage('setup', { ok: false, reason: 'document-invalid', document: 'models' }, tr), '[The models file has an error — fix models.json.]');
+  assert.equal(chatActionFailureMessage('setup', { ok: false, reason: 'document-invalid', document: 'models' }, tr), '[The models file has an error. Fix models.json.]');
   assert.equal(chatActionFailureMessage('setup', { ok: false, reason: 'unreachable', message: 'refused' }, tr), '[Could not reach Ollama at 127.0.0.1:11434. Is it running?]');
   assert.equal(chatActionFailureMessage('setup', { ok: false, reason: 'conflict', message: 'Changed on disk' }, tr), '[Could not save Models.]');
   assert.equal(chatActionFailureMessage('setup', { ok: false, reason: 'conflict', message: 'Changed on disk' }), 'Could not save Models: Changed on disk');

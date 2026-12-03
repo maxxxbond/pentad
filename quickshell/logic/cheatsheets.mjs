@@ -11,7 +11,7 @@ import { english } from './i18n.mjs';
 const catalog = [
     { id: 'pentad', label: 'Pentad', groups: [
         ['defaults', 'Default global keys · may be remapped', [
-            [['Super'], 'Application search on release'],
+            [['Super'], 'App search on release'],
             [['Super', 'Space'], 'Open search'],
             [['Super', 'V'], 'Clipboard history'],
             [['Super', '.'], 'Emoji picker'],
@@ -19,8 +19,8 @@ const catalog = [
             [['Super', 'Tab'], 'Window overview'],
             [['Alt', 'Tab'], 'Next window'],
             [['Alt', 'Shift', 'Tab'], 'Previous window'],
-            [['Alt', 'code:49'], 'Next application window (physical key 49)'],
-            [['Alt', 'Shift', 'code:49'], 'Previous application window (physical key 49)'],
+            [['Alt', 'code:49'], 'Next app window (physical key 49)'],
+            [['Alt', 'Shift', 'code:49'], 'Previous app window (physical key 49)'],
         ]],
         ['search', 'Inside Spotlight search', [
             [['↓ / ↑'], 'Next / previous result'],

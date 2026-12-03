@@ -29,11 +29,11 @@ export function batterySummary(battery, text) {
 }
 
 const bluetoothReasons = Object.freeze({
-  busy: 'Another action is in progress',
-  timeout: 'The device did not answer in time',
-  'pairing-failed': 'Pairing failed. The device may ask for a PIN',
+  busy: 'Another action is in progress.',
+  timeout: 'The device did not answer in time.',
+  'pairing-failed': 'Could not pair. The device may ask for a PIN.',
   'adapter-unavailable': 'Bluetooth is off or unavailable',
-  'device-unavailable': 'The device is no longer available',
+  'device-unavailable': 'The device is no longer available.',
   preview: 'Preview only',
   'safe-mode': 'Read only in safe mode',
 });
@@ -41,7 +41,7 @@ const bluetoothReasons = Object.freeze({
 // The message under the Bluetooth row for a failed operation reason from QuickSettings.
 export function bluetoothError(reason, text) {
   const names = bluetoothReasons[reason];
-  return names ? text(names) : text('Bluetooth action failed') + ' (' + (reason || 'failed') + ')';
+  return names ? text(names) : text('Could not finish the Bluetooth action') + ' (' + (reason || 'failed') + ')';
 }
 
 // The icon (in assets/icons/material/devices/) for a Bluetooth device kind from QuickSettings.

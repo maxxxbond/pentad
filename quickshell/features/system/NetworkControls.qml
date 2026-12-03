@@ -129,7 +129,7 @@ Item {
         if (started) credentialPromptOpen = false;
         else {
             credentialPromptOpen = true;
-            error = root.services.text("Another network action is in progress");
+            error = root.services.text("Another network action is in progress.");
         }
     }
     function closeCredentialPrompt() {
@@ -149,7 +149,7 @@ Item {
             if (!queuedConnect) closeCredentialPrompt();
         } else if (result.reason === "secrets-required" && requestCanUsePsk) {
             if (!visible) { closeCredentialPrompt(); return; }
-            error = requestUsedPsk ? root.services.text("Password was not accepted. Try again.") : "";
+            error = requestUsedPsk ? root.services.text("That password did not work. Try again.") : "";
             password = "";
             credentialPromptOpen = true;
         } else if (["authentication-timeout", "wifi-disconnected", "wifi-failed"].includes(result.reason)
@@ -160,8 +160,8 @@ Item {
             credentialPromptOpen = true;
         } else {
             error = result.reason === "secrets-required"
-                ? root.services.text("This network needs credentials that the native API cannot prompt for")
-                : root.services.text("Network action failed") + ` (${result.reason || "failed"})`;
+                ? root.services.text("This network needs credentials that Pentad cannot ask for.")
+                : root.services.text("Could not finish the network action") + ` (${result.reason || "failed"})`;
             closeCredentialPrompt();
         }
     }
@@ -219,7 +219,7 @@ Item {
         interval: 6000
         onTriggered: {
             root.queuedConnect = null;
-            root.error = root.services.text("The network is not in range");
+            root.error = root.services.text("The network is not in range.");
             root.requestScanStop();
         }
     }
@@ -295,7 +295,7 @@ Item {
                 visible: root.networkService.safeMode
                     || root.adapterState.kind === "ready" && !root.adapterState.value.wifiHardwareEnabled
                 text: root.networkService.safeMode ? root.services.text("Read only in safe mode")
-                    : root.services.text("Wi-Fi is disabled by hardware")
+                    : root.services.text("Wi-Fi is turned off by a hardware switch")
                 color: Theme.tokens.textMuted
                 role: "caption"
             }
@@ -309,7 +309,7 @@ Item {
                     : root.adapterState.kind === "ready" && root.adapterState.value.wifiEnabled === false
                     ? root.services.text("Wi-Fi is off")
                     : root.adapterState.kind === "ready" && root.adapterState.value.wifiScanEnabled
-                    ? root.services.text("Scanning for networks")
+                    ? root.services.text("Scanning for networks…")
                     : root.services.text("No networks found")
                 color: Theme.tokens.textMuted
                 role: "caption"

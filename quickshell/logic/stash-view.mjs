@@ -265,14 +265,14 @@ export function typeBadge(entry, info) {
 
 const FAILURE_TEXT = {
     'too-large': 'Stash is full. Remove something to add more.',
-    'item-too-large': 'This is too large for the Stash.',
+    'item-too-large': 'This is too large for Stash.',
     limit: '300 items reached. Pin what matters or remove some.',
     'pin-limit': 'You can pin up to 50 items.',
 };
 const CLIPBOARD_FAILURE_TEXT = {
     empty: 'The clipboard is empty.',
-    'clipboard-unavailable': "Can't reach the clipboard. Install wl-clipboard.",
-    'helper-failed': 'The clipboard action failed.',
+    'clipboard-unavailable': "Could not reach the clipboard. Install wl-clipboard.",
+    'helper-failed': 'Could not finish the clipboard action.',
 };
 // Refusals that are not failures to show: the Stash is read-only, or the command never ran.
 const SILENT_REASONS = ['', 'preview', 'read-only'];

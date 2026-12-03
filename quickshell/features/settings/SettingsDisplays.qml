@@ -162,7 +162,7 @@ Item {
         SettingsRow {
             visible: !root.ready
             width: rows.width
-            label: !root.displays || root.displays.state.kind === "loading" ? root.t("Loading…") : root.t("Displays are unavailable")
+            label: !root.displays || root.displays.state.kind === "loading" ? root.t("Loading…") : root.t("Displays unavailable")
             helpText: root.displays && root.displays.state.reason === "missing" ? root.t("hyprctl was not found.") : ""
         }
 
@@ -350,7 +350,7 @@ Item {
             readonly property bool dirty: !!root.displays && root.displays.changed
             visible: root.ready && (dirty || confirming || (!!root.displays && root.displays.lastError !== ""))
             width: rows.width
-            label: confirming ? root.t("Keep these display settings?") : problem === "overlap" ? root.t("Two displays overlap") : root.displays && root.displays.lastError !== "" && !dirty ? root.t("The change did not apply") : root.t("Unsaved changes")
+            label: confirming ? root.t("Keep these display settings?") : problem === "overlap" ? root.t("Two displays overlap") : root.displays && root.displays.lastError !== "" && !dirty ? root.t("The change did not apply.") : root.t("Unsaved changes")
             helpText: confirming ? root.t("If the picture is wrong, wait and the previous layout comes back by itself.") : problem === "overlap" ? root.t("Drag one display to an edge of the other.") : root.displays && root.displays.lastError !== "" && !dirty ? root.t("Hyprland refused it, so the previous layout was put back.") : root.services.safeMode ? root.t("Safe mode does not change displays.") : ""
             error: !confirming && (problem !== "" || (!!root.displays && root.displays.lastError !== "" && !dirty))
             Row {

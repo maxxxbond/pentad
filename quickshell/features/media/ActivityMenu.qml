@@ -198,7 +198,7 @@ Column {
             PentadText {
                 width: parent.width
                 visible: root.services.media.writable === false
-                text: root.tr('Preview · playback controls are disabled')
+                text: root.tr('Preview · playback controls are off')
                 role: 'caption'
                 color: Theme.tokens.textMuted
             }

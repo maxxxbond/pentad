@@ -127,7 +127,7 @@ def main():
             raise ToolError('Request is too large')
         result = execute(json.loads(raw.decode('utf-8')))
     except Cancelled:
-        result = {'ok': False, 'cancelled': True, 'reason': 'Cancelled'}
+        result = {'ok': False, 'cancelled': True, 'reason': 'Canceled'}
     except ToolError as error:
         result = {'ok': False, 'reason': str(error)[:300]}
     except (OSError, UnicodeError, ValueError, TypeError) as error:

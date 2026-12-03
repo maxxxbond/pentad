@@ -287,7 +287,7 @@ ShellRoot {
             root.check("empty-available-state-is-rendered", !!root.findText(sidebarHost.view, "No active audio streams"));
             audio.state = { kind: "unavailable", error: "Audio service unavailable" };
             wait(30);
-            root.check("unavailable-state-is-rendered", !!root.findText(sidebarHost.view, "Audio is unavailable"));
+            root.check("unavailable-state-is-rendered", !!root.findText(sidebarHost.view, "Audio unavailable"));
             audio.state = { kind: "ready", value: { streams: [
                 Object.assign({}, root.initialStreams.find(function(item) { return item.id === "s1"; }),
                     { id: "s1-next", nodeId: "41-next", mediaName: "New process" }),

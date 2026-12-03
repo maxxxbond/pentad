@@ -64,7 +64,7 @@ QtObject {
             return root.streamOverride(profile, messages, key, cancellation, onDelta);
         return new Promise(function (resolve, reject) {
             if (root.preview || root.safeMode) {
-                reject(new Error(root.text('Chat requests are disabled in preview and safe mode.')));
+                reject(new Error(root.text('Chat is off in preview and safe mode.')));
                 return;
             }
             if (!root.capabilities) {

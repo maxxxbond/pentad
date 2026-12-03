@@ -56,7 +56,7 @@ Item {
         return StashLogic.entryType(entry, infoFor(entry)) === 'photo';
     }
     function failureMessage(reason) {
-        return StashLogic.stashFailureText(reason, services.i18n) || services.text('Could not add this to the Stash.');
+        return StashLogic.stashFailureText(reason, services.i18n) || services.text('Could not add this to Stash.');
     }
     // Routed like the Stash window: files as references, links, web images and text through the
     // content helper (DropLogic.shelfDropRequest).

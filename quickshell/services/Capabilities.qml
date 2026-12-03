@@ -192,7 +192,7 @@ QtObject {
         if (!entry)
             return;
         if (entry.cancelled) {
-            finish(requestId, failure('cancelled', 'Cancelled'));
+            finish(requestId, failure('cancelled', 'Canceled'));
             return;
         }
         const disclosure = prepared.disclosure;
@@ -209,7 +209,7 @@ QtObject {
             return;
         // A listener may have cancelled while handling the started progress.
         if (calls[requestId].cancelled) {
-            finish(requestId, failure('cancelled', 'Cancelled'));
+            finish(requestId, failure('cancelled', 'Canceled'));
             return;
         }
         const workerId = worker.request(prepared.op, prepared.payload, {

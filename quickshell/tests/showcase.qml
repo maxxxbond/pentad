@@ -416,7 +416,7 @@ ShellRoot {
         ]
         function group(result) {
             if (!result) return '';
-            return ({ app: 'Applications', file: 'Files', web: 'Web search' })[result.category] || '';
+            return ({ app: 'Apps', file: 'Files', web: 'Web search' })[result.category] || '';
         }
         function primaryLabel(result) { return result?.category === 'web' ? 'Search' : 'Open'; }
         function back() { if (page === 'results') return false; page = 'results'; return true; }

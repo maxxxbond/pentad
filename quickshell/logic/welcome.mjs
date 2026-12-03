@@ -16,7 +16,7 @@ export const shortcuts = Object.freeze([
   { keys: ['Super'], label: 'Search apps, files, emoji and the web' },
   { keys: ['Super', 'Tab'], label: 'See every workspace and move windows' },
   { keys: ['Alt', 'Tab'], label: 'Switch between windows' },
-  { keys: ['Super', '/'], label: 'Show all your key bindings' },
+  { keys: ['Super', '/'], label: 'Show all your shortcuts' },
 ]);
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);

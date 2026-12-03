@@ -105,7 +105,7 @@ PanelWindow {
         }
     }
     function kind(result) {
-        return ({ app: services.text('Application'), calc: services.text('Calculation'),
+        return ({ app: services.text('App'), calc: services.text('Calculation'),
             clipboard: services.text('Clipboard'), emoji: 'Emoji', web: services.text('Web search'),
             window: services.text('Window'), command: services.text('Command'), source: result?.group || '',
             file: result?.preview?.kind === 'folder' ? services.text('Folder') : services.text('File') })[result?.category] || '';
@@ -113,7 +113,7 @@ PanelWindow {
     // What a clipboard entry holds, named for the preview facts.
     function clipKind(result) {
         return ({ image: services.text('Image'), link: services.text('Link'),
-            color: services.text('Colour'), path: services.text('Path') })[result?.preview?.kind]
+            color: services.text('Color'), path: services.text('Path') })[result?.preview?.kind]
             || services.text('Text');
     }
     function clipGlyph(kind) {
@@ -179,7 +179,7 @@ PanelWindow {
                             x: 10; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36
                             focusPolicy: Qt.NoFocus
                             readonly property bool nested: window.spotlight.page !== 'results'
-                            Accessible.name: nested ? window.services.text('Back') : window.services.text('Applications')
+                            Accessible.name: nested ? window.services.text('Back') : window.services.text('Apps')
                             onClicked: {
                                 if (!window.spotlight.back()) window.spotlight.runAction('mode-app');
                                 search.forceActiveFocus();
@@ -227,7 +227,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             spacing: Metrics.space1
                             ModeButton {
-                                label: window.services.text('Applications')
+                                label: window.services.text('Apps')
                                 iconSource: Qt.resolvedUrl('../assets/icons/spotlight/apps.svg')
                                 selected: window.spotlight.page === 'results' && !window.spotlight.query.trim()
                                 onClicked: { window.spotlight.runAction('mode-app'); search.forceActiveFocus(); }

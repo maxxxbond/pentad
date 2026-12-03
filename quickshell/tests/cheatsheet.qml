@@ -343,13 +343,13 @@ ShellRoot {
                 const tiles = root.findAll(view, item => item.objectName === 'cheatsheet-shortcut');
                 const firstCard = cards.map(block => block.mapToItem(view, 0, 0).y).sort((a, b) => a - b)[0];
                 root.check('shortcuts-strip', view.shortcutsShown && !!strip && strip.title.text === 'Key shortcuts'
-                    && JSON.stringify(root.shortcutTexts(view)) === JSON.stringify(['Super | Search applications', 'Super+Tab | Workspace overview',
+                    && JSON.stringify(root.shortcutTexts(view)) === JSON.stringify(['Super | Search apps', 'Super+Tab | Workspace overview',
                         'Super+V | Clipboard history', 'Super+. | Emoji'])
                     && tiles.every(tile => Qt.colorEqual(tile.hue, view.hueColors['group:pentad']))
                     && strip.mapToItem(view, 0, 0).y + strip.height < firstCard,
                     JSON.stringify(root.shortcutTexts(view)));
                 const pentad = root.rowTexts(root.find(view, 'cheatsheet-group-group:pentad'));
-                root.check('described-binds-read-as-text', pentad[0] === 'Super | Search applications' && pentad.indexOf('Super+/ | Keybind cheatsheet') >= 0
+                root.check('described-binds-read-as-text', pentad[0] === 'Super | Search apps' && pentad.indexOf('Super+/ | Shortcut cheatsheet') >= 0
                     && pentad.indexOf('Alt+` | Next window of the app') >= 0, JSON.stringify(pentad));
                 // The Super key shows the Pentad logo by default: on every Super keycap and on the
                 // shortcut tiles. The word stays the keycap's text.
@@ -367,7 +367,7 @@ ShellRoot {
                     root.services.translated = true;
                     root.phase = 2;
                 });
-            } else if (root.phase === 2 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === '[Keybind cheatsheet]')) {
+            } else if (root.phase === 2 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === '[Shortcut cheatsheet]')) {
                 const titleOf = id => {
                     const block = root.find(view, 'cheatsheet-group-' + id);
                     const title = root.find(block, 'cheatsheet-group-title');
@@ -382,7 +382,7 @@ ShellRoot {
                     root.services.translated = false;
                     root.phase = 3;
                 });
-            } else if (root.phase === 3 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Keybind cheatsheet')) {
+            } else if (root.phase === 3 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Shortcut cheatsheet')) {
                 // A pointer click on "Show all" lists the Lua binds that have no description.
                 const toggle = view.showAllToggle;
                 root.keys.mouseClick(toggle, toggle.width / 2, toggle.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
@@ -541,7 +541,7 @@ ShellRoot {
                 const reference = brokenHost.overlay.view;
                 root.check('reference-switch-clears-search', root.brokenServices.cheatsheet.query === ''
                     && root.brokenServices.cheatsheet.sheet === 'browser');
-                root.check('reference-language-updates', root.find(reference, 'cheatsheet-title').text === '[Keybind cheatsheet]'
+                root.check('reference-language-updates', root.find(reference, 'cheatsheet-title').text === '[Shortcut cheatsheet]'
                     && root.find(reference, 'cheatsheet-selector').options[3].label !== 'Browser');
                 root.find(reference, 'cheatsheet-selector').activated('pentad');
                 root.phase = 25;
@@ -618,7 +618,7 @@ ShellRoot {
                 const blocks = root.groupBlocks(wide);
                 root.check('wide-card-list', wide.columnCount === 5 && wide.columns.length === 5 && blocks.length > 0
                     && tiles.length === 6
-                    && JSON.stringify(root.shortcutTexts(wide).slice(4)) === JSON.stringify(['Super+/ | Keybind cheatsheet', 'Alt+Tab | Next window'])
+                    && JSON.stringify(root.shortcutTexts(wide).slice(4)) === JSON.stringify(['Super+/ | Shortcut cheatsheet', 'Alt+Tab | Next window'])
                     && root.superCaps(wide).every(cap => root.capShowsLogo(cap)),
                     JSON.stringify({ columns: wide.columnCount, width: wide.columnWidth, tiles: root.shortcutTexts(wide) }));
                 root.phase = -1;
@@ -835,18 +835,18 @@ ShellRoot {
                     && view.keyboardShown && !root.find(view, 'cheatsheet-key-chip').visible);
                 root.services.translated = true;
                 root.phase = 55;
-            } else if (root.phase === 55 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === '[Keybind cheatsheet]')) {
+            } else if (root.phase === 55 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === '[Shortcut cheatsheet]')) {
                 const keyboard = root.find(view, 'cheatsheet-keyboard');
                 root.check('keyboard-translated', /^\[\d+ bound\]/.test(keyboard.summary)
                     && root.find(view, 'cheatsheet-duplicates').text === '[Duplicates]'
                     && view.viewSwitcher.options[0].label === '[List]' && view.viewSwitcher.options[1].label === '[Keyboard]'
-                    && view.sheetOptions[0].label === '[Live bindings]', keyboard.summary);
+                    && view.sheetOptions[0].label === '[Live shortcuts]', keyboard.summary);
                 root.phase = -1;
                 root.grab('.keys.translated.png', () => {
                     root.services.translated = false;
                     root.phase = 56;
                 });
-            } else if (root.phase === 56 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Keybind cheatsheet')) {
+            } else if (root.phase === 56 && root.settled(!!view && root.find(view, 'cheatsheet-title').text === 'Shortcut cheatsheet')) {
                 root.keys.keyClick(Qt.Key_Tab, Qt.ControlModifier, 0);
                 root.phase = 57;
             } else if (root.phase === 57 && root.settled(sheet.sheet !== 'live')) {

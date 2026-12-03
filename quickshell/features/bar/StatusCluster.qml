@@ -244,7 +244,7 @@ Row {
                             role: "caption"
                             solid: true
                             color: Theme.tokens.textMuted
-                            text: root.text("Applications")
+                            text: root.text("Apps")
                         }
                         ApplicationMixer {
                             objectName: "audio-applications"

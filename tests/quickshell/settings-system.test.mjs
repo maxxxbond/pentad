@@ -53,7 +53,7 @@ test('categories and failures read as words', () => {
   assert.equal(categoryLabel('web', en), 'Web browser');
   assert.equal(categoryLabel('video', markedText), '[Video]');
   assert.equal(categoryLabel('fax', en), 'fax');
-  assert.equal(systemError('denied', en), 'The system did not allow the change');
+  assert.equal(systemError('denied', en), 'The system did not allow the change.');
   assert.equal(systemError('weird', markedText), '[Failed] (weird)');
 });
 
@@ -64,6 +64,6 @@ test('idle timers preserve custom seconds and offer independent Never values', (
   const values = idleTimeoutOptions(900, en).map(option => option.value);
   assert.equal(new Set(values).size, values.length);
   assert.deepEqual(values, [...values].sort((a, b) => a - b));
-  assert.equal(systemError('idle-config-complex', en), 'These hypridle rules need manual editing');
-  assert.equal(systemError('conflict', markedText), '[Configuration changed. Check the values and try again]');
+  assert.equal(systemError('idle-config-complex', en), 'Edit these hypridle rules by hand.');
+  assert.equal(systemError('conflict', markedText), '[Configuration changed. Check the values and try again.]');
 });

@@ -23,10 +23,10 @@ test('battery summary shows the rounded charge and the state', () => {
 });
 
 test('Bluetooth failures read as sentences', () => {
-  assert.equal(bluetoothError('pairing-failed', en), 'Pairing failed. The device may ask for a PIN');
-  assert.equal(bluetoothError('timeout', markedText), '[The device did not answer in time]');
-  assert.equal(bluetoothError('weird', en), 'Bluetooth action failed (weird)');
-  assert.equal(bluetoothError(undefined, en), 'Bluetooth action failed (failed)');
+  assert.equal(bluetoothError('pairing-failed', en), 'Could not pair. The device may ask for a PIN.');
+  assert.equal(bluetoothError('timeout', markedText), '[The device did not answer in time.]');
+  assert.equal(bluetoothError('weird', en), 'Could not finish the Bluetooth action (weird)');
+  assert.equal(bluetoothError(undefined, en), 'Could not finish the Bluetooth action (failed)');
 });
 
 test('brightness rows follow Hyprland outputs by name, once each', () => {

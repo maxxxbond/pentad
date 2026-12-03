@@ -70,9 +70,9 @@ export function customProvider(profile) {
 function missingCredential(profile, text) {
   if (profile.source !== 'custom' || profile.provider !== 'api' || profile.apiKeyEnv || secretRefPattern.test(profile.credentialRef)) return '';
   return profile.credentialRef
-    ? text('Saved credential reference {ref} cannot be read. Set an API key environment variable in widget settings.',
+    ? text('Could not read the saved credential reference {ref}. Set an API key environment variable in widget settings.',
       { ref: profile.credentialRef })
-    : text('API credential is not configured. Set an API key environment variable in widget settings.');
+    : text('The API key is not set up. Set an API key environment variable in widget settings.');
 }
 
 // Worker and helper messages are English diagnostics. They follow the sentence when it is shown
@@ -104,9 +104,9 @@ export function chatFailureMessage(result, text) {
     'safe-mode': t('Chat is off in safe mode.'),
     preview: t('Chat does not run in preview.'),
     timeout: t('The model did not answer in time.'),
-    cancelled: t('Chat request cancelled.'),
+    cancelled: t('Chat request canceled.'),
     'service-stopped': t('The model worker stopped. Try again.'),
-    'service-missing': t('The model service is not available.'),
+    'service-missing': t('The model service is unavailable.'),
   };
   if (Object.prototype.hasOwnProperty.call(fixed, reason)) return fixed[reason];
   const detailed = {
@@ -116,7 +116,7 @@ export function chatFailureMessage(result, text) {
     'invalid-input': 'The request to the model is not valid.',
     'invalid-response': 'The provider sent an answer that could not be read.',
     unsupported: 'The provider or model does not support this request.',
-    io: 'Chat request failed.',
+    io: 'Could not finish the chat request.',
   };
   return withDetail(t, Object.prototype.hasOwnProperty.call(detailed, reason) ? detailed[reason] : detailed.io, message);
 }
@@ -149,9 +149,9 @@ export function documentFailureMessage(result, text) {
   const layout = result.document === 'layout';
   const file = layout ? 'layout.json' : 'models.json';
   if (result.reason === 'document-invalid')
-    return t(layout ? 'The layout file has an error — fix {file}.' : 'The models file has an error — fix {file}.', { file });
+    return t(layout ? 'The layout file has an error. Fix {file}.' : 'The models file has an error. Fix {file}.', { file });
   if (result.reason === 'document-unreadable')
-    return t(layout ? 'The layout file could not be read — check {file}.' : 'The models file could not be read — check {file}.', { file });
+    return t(layout ? 'Could not read the layout file. Check {file}.' : 'Could not read the models file. Check {file}.', { file });
   return t(layout ? 'The layout file is still loading. Try again in a moment.' : 'The models file is still loading. Try again in a moment.');
 }
 
@@ -260,13 +260,13 @@ export function createChatService({ stream, changed, preview = false, safeMode =
         setDraft(draft) { entry.state = Object.assign({}, entry.state, { draft: String(draft).slice(0, 4096) }); publish(entry); },
         send: function(input) {
           const value = String(input).trim();
-          if (preview || safeMode) { update(entry, { status: 'error', error: t('Chat requests are disabled in preview and safe mode.') }); return false; }
+          if (preview || safeMode) { update(entry, { status: 'error', error: t('Chat is off in preview and safe mode.') }); return false; }
           if (!entry.profile || entry.profile.setup) { update(entry, { status: 'setup', error: t('Choose a provider, endpoint, and model in widget settings.') }); return false; }
           if (!value) return false;
-          if (utf8Length(value) > MAX_MESSAGE_BYTES) { update(entry, { status: 'error', error: t('Message exceeds 16 KiB.') }); return false; }
+          if (utf8Length(value) > MAX_MESSAGE_BYTES) { update(entry, { status: 'error', error: t('The message is larger than 16 KiB.') }); return false; }
           if (entry.cancel) return false;
           if (entry.state.messages.some(message => ['partial', 'failed'].includes(message.status))) {
-            update(entry, { status: 'error', error: t('Retry or clear the incomplete response before sending.') }); return false;
+            update(entry, { status: 'error', error: t('Try again or clear the incomplete answer before sending.') }); return false;
           }
           const missing = missingCredential(entry.profile, t);
           if (missing) { update(entry, { status: 'error', error: missing }); return false; }
@@ -283,7 +283,7 @@ export function createChatService({ stream, changed, preview = false, safeMode =
           let responseBytes = 0;
           const fail = error => {
             if (generation === entry.generation && !cancel.isCancelled()) {
-              const message = error instanceof Error ? error.message : t('Chat request failed.');
+              const message = error instanceof Error ? error.message : t('Could not finish the chat request.');
               update(entry, { messages: entry.state.messages.map(item => item.id === assistant.id
                 ? Object.assign({}, item, { status: item.content ? 'partial' : 'failed' }) : item), status: 'error', error: message });
               entry.activeAssistant = null;
@@ -293,7 +293,7 @@ export function createChatService({ stream, changed, preview = false, safeMode =
               if (generation !== entry.generation || cancel.isCancelled()) return;
               if (delta.type === 'text') {
                 responseBytes += utf8Length(delta.text);
-                if (responseBytes > MAX_RESPONSE_BYTES) throw new Error(t('Response exceeded 1 MiB.'));
+                if (responseBytes > MAX_RESPONSE_BYTES) throw new Error(t('The answer is larger than 1 MiB.'));
                 const next = entry.state.messages.map(message => message.id === assistant.id
                   ? Object.assign({}, message, { content: message.content + delta.text }) : message);
                 entry.state = Object.assign({}, entry.state, { messages: next, status: 'streaming' });
@@ -310,7 +310,7 @@ export function createChatService({ stream, changed, preview = false, safeMode =
               }
             })).then(() => {
             if (generation === entry.generation && !cancel.isCancelled() && entry.state.status !== 'error'
-                && entry.activeAssistant === assistant.id) throw new Error(t('Provider stream ended before its completion marker.'));
+                && entry.activeAssistant === assistant.id) throw new Error(t('The answer ended before it was complete.'));
           }).then(() => {}, fail).then(() => {
             if (generation === entry.generation) entry.cancel = null;
             return entry.state.status === 'idle';

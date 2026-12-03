@@ -73,7 +73,7 @@ FocusScope {
                 }));
         return [{
                 value: 'live',
-                label: root.tr('Live bindings')
+                label: root.tr('Live shortcuts')
             }].concat(fitting, sheets.filter(sheet => sheet.id !== context).map(sheet => ({
                     value: sheet.id,
                     label: sheet.label
@@ -101,11 +101,11 @@ FocusScope {
     readonly property real listTop: keyboardShown && keyboardLoader.item ? keyboardLoader.height + cardGap
         : shortcutsShown && shortcutsLoader.item ? shortcutsLoader.height + Metrics.space3 : 0
     readonly property bool filtering: cheatsheet.query.trim() !== '' || cheatsheet.mods.length > 0 || cheatsheet.key !== '' || duplicatesOn
-    readonly property string message: stateKind === 'loading' ? root.tr('Reading key bindings…')
+    readonly property string message: stateKind === 'loading' ? root.tr('Reading shortcuts…')
         : stateKind === 'unavailable' ? root.tr('Hyprland is not answering')
         : groups.length ? '' : filtering ? root.tr('Nothing found')
-        : allGroups.length ? root.tr('No binding has a description')
-        : root.tr('There are no key bindings')
+        : allGroups.length ? root.tr('No shortcut has a description')
+        : root.tr('No shortcuts')
     // Any change of what the list shows takes it back to its top (under the map, which stays in place).
     readonly property string filterKey: [cheatsheet.query, cheatsheet.mods.join('+'), cheatsheet.key, duplicatesOn, cheatsheet.showAll].join('\u0001')
     readonly property alias searchField: search
@@ -206,7 +206,7 @@ FocusScope {
             objectName: 'cheatsheet-title'
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, Math.max(0, header.titleRoom - (header.countFits ? countLabel.implicitWidth + Metrics.space2 : 0)))
-            text: root.tr('Keybind cheatsheet')
+            text: root.tr('Shortcut cheatsheet')
             role: 'section'
             font.weight: Font.DemiBold
             wrapMode: Text.NoWrap
@@ -262,7 +262,7 @@ FocusScope {
                 objectName: 'cheatsheet-show-all'
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.tr('Show all')
-                accessibleName: root.tr('Also show bindings without a description')
+                accessibleName: root.tr('Also show shortcuts without a description')
                 focusPolicy: Qt.TabFocus
                 checked: root.cheatsheet.showAll
                 onToggled: root.cheatsheet.showAll = checked
@@ -327,7 +327,7 @@ FocusScope {
             ? root.tr('Default Bash and Zsh keys in Emacs mode. Shell and terminal settings may differ.')
             : root.cheatsheet.sheet === 'kitty'
             ? root.tr('Default kitty keys (kitty_mod is Ctrl+Shift). Custom mappings in kitty.conf may differ.')
-            : root.tr('Default Pentad bindings and in-shell keys. See Live bindings for your configured shortcuts.')
+            : root.tr('Default Pentad shortcuts and in-shell keys. See Live shortcuts for the ones you set up.')
     }
     PentadTextField {
         id: search

@@ -26,7 +26,7 @@ Item {
         PentadText {
             width: parent.width
             text: trayArea.hiddenTiles.length
-                ? trayArea.services.text("Hidden — tap to add")
+                ? trayArea.services.text("Hidden · click to add")
                 : trayArea.services.text("Everything is placed. Drag to move, pull the corner to resize.")
             role: "caption"
             color: Theme.tokens.textMuted

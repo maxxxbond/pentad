@@ -478,8 +478,8 @@ FocusScope {
             // A clipboard image the Stash saved itself goes with its entry; everything else is a reference.
             result.push({ text: root.services.text('Remove'), action: 'remove', enabled: root.writable,
                 description: entry.owned === true
-                    ? root.services.text('Remove from the Stash and delete the saved copy.')
-                    : root.services.text('Remove the selection from the Stash. Original files stay on disk.') });
+                    ? root.services.text('Remove from Stash and delete the saved copy.')
+                    : root.services.text('Remove the selection from Stash. Original files stay on disk.') });
             return result;
         }
         onActivated: entry => {

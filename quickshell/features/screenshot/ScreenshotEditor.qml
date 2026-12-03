@@ -694,7 +694,7 @@ Item {
             }
             ScreenshotIconButton {
                 visible: !!root.lastAction
-                text: root.services.text('Retry')
+                text: root.services.text('Try again')
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/redo-symbolic.svg')
                 onClicked: root.retry()
             }

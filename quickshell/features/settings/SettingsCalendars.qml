@@ -59,14 +59,14 @@ Item {
         case "no-password":
             return root.t("Remove the calendar and add it again with the right password. Many services want an app password.");
         case "offline":
-            return root.t("The server could not be reached. Pentad tries again every 15 minutes.");
+            return root.t("Could not reach the server. Pentad tries again every 15 minutes.");
         case "not-found":
         case "not-calendar":
             return root.t("This link does not lead to a calendar.");
         case "keyring":
-            return root.t("The password could not be read from the keyring. Unlock the keyring and Pentad tries again.");
+            return root.t("Could not read the password from the keyring. Unlock the keyring and Pentad tries again.");
         default:
-            return root.t("The calendar could not be read. Pentad tries again every 15 minutes.");
+            return root.t("Could not read the calendar. Pentad tries again every 15 minutes.");
         }
     }
     function problemText(reason) {
@@ -78,9 +78,9 @@ Item {
         case "full":
             return root.t("Remove a calendar before adding another.");
         case "keyring":
-            return root.t("The password could not be saved in the keyring.");
+            return root.t("Could not save the password in the keyring.");
         default:
-            return reason ? root.t("The calendar could not be saved.") : "";
+            return reason ? root.t("Could not save the calendar.") : "";
         }
     }
     function resetForm() {
@@ -235,7 +235,7 @@ Item {
         SettingsRow {
             visible: root.adding
             width: rows.width
-            label: root.t("User name")
+            label: root.t("Username")
             helpText: root.t("Only for CalDAV accounts. Many services want an app password here.")
             PentadTextField {
                 capsule: Metrics.settingsFieldCapsule
@@ -245,7 +245,7 @@ Item {
                 implicitHeight: Metrics.controlSmall
                 fill: Theme.tokens.surfaceOverlay
                 placeholderText: root.t("Optional")
-                accessibleName: root.t("User name")
+                accessibleName: root.t("Username")
                 enabled: !root.busy
                 onAccepted: root.submit()
             }

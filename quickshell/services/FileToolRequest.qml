@@ -27,7 +27,7 @@ Process {
     function cancel(reason) {
         if (settled || cancelling) return;
         cancelling = true;
-        cancelReason = reason || 'Cancelled';
+        cancelReason = reason || 'Canceled';
         if (running) { signal(15); escalation.restart(); }
         else finish({ ok: false, cancelled: true, reason: cancelReason });
     }

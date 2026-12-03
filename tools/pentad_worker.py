@@ -125,7 +125,7 @@ REASONS = frozenset((
     'unavailable', 'device-removed', 'denied', 'timeout', 'unsupported', 'conflict', 'io',
     'safe-mode', 'preview', 'superseded', 'invalid-response', 'service-missing', 'service-stopped',
     'cancelled', 'busy', 'invalid-input'))
-STOP_MESSAGES = {'cancelled': 'Cancelled', 'timeout': 'Stopped after the time limit',
+STOP_MESSAGES = {'cancelled': 'Canceled', 'timeout': 'Stopped after the time limit',
                  'service-stopped': 'The worker is shutting down'}
 # The host writes `type` first and `id` second; recover the id only from that prefix so an
 # "id" inside a damaged payload is never mistaken for the request's.
@@ -329,7 +329,7 @@ class Server:
         return self.write(line)
 
     def stop_failure(self, request, reason):
-        message = STOP_MESSAGES.get(reason, 'Cancelled')
+        message = STOP_MESSAGES.get(reason, 'Canceled')
         if reason == 'timeout':
             message = f'Stopped after the time limit of {request.timeout_s:g} s'
         return failure(reason, message)

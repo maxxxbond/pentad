@@ -142,7 +142,7 @@ Item {
 
             ValueRow {
                 visible: appsCard.categories.length === 0
-                label: root.t("Applications")
+                label: root.t("Apps")
                 value: !appsCard.reply ? root.t("Loading…") : SystemText.systemError(appsCard.reply.reason, root.t)
             }
             Repeater {
@@ -169,7 +169,7 @@ Item {
                         textRole: "label"
                         valueRole: "value"
                         currentIndex: appRow.selected
-                        displayText: appRow.options.length === 0 ? root.t("No applications")
+                        displayText: appRow.options.length === 0 ? root.t("No apps")
                             : currentIndex >= 0 ? currentText : root.t("Not set")
                         accessibleName: appRow.label
                         enabled: appRow.options.length > 0 && root.pendingRequest === "" && !root.services.safeMode

@@ -13,13 +13,13 @@ function bind(modmask, key, dispatcher, arg, description, extra) {
 const SUPER = 64, SHIFT = 1, CTRL = 4, ALT = 8;
 
 export const SAMPLE_BINDS = [
-    bind(SUPER, 'SUPER_L', 'global', 'pentad:search-release', 'Pentad: Search applications', { release: true }),
-    bind(SUPER, 'SUPER_R', 'global', 'pentad:search-release', 'Pentad: Search applications', { release: true }),
-    bind(SUPER, 'Space', 'global', 'pentad:search', 'Pentad: Search applications'),
+    bind(SUPER, 'SUPER_L', 'global', 'pentad:search-release', 'Pentad: Search apps', { release: true }),
+    bind(SUPER, 'SUPER_R', 'global', 'pentad:search-release', 'Pentad: Search apps', { release: true }),
+    bind(SUPER, 'Space', 'global', 'pentad:search', 'Pentad: Search apps'),
     bind(SUPER, 'Tab', 'global', 'pentad:overview', 'Pentad: Workspace overview'),
     bind(SUPER, 'V', 'global', 'pentad:clipboard', 'Pentad: Clipboard history'),
     bind(SUPER, 'Period', 'global', 'pentad:emoji', 'Pentad: Emoji'),
-    bind(SUPER, 'Slash', 'global', 'pentad:cheatsheet', 'Pentad: Keybind cheatsheet'),
+    bind(SUPER, 'Slash', 'global', 'pentad:cheatsheet', 'Pentad: Shortcut cheatsheet'),
     bind(ALT, 'Tab', 'global', 'pentad:window-next', 'Pentad: Next window'),
     bind(ALT, '', 'global', 'pentad:application-next', 'Pentad: Next window of the app', { keycode: 49 }),
     bind(SUPER, 'Print', 'global', 'pentad:screenshot', 'Screenshot: Region and editor'),

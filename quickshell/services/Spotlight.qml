@@ -122,7 +122,7 @@ QtObject {
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
         { id: 'details', label: tr('Show details'), shortcut: 'Ctrl+Space' }
         ] : []),
-        { id: 'mode-app', label: tr('Applications'), shortcut: '' },
+        { id: 'mode-app', label: tr('Apps'), shortcut: '' },
         { id: 'mode-clipboard', label: tr('Clipboard'), shortcut: 'cb' },
         { id: 'mode-emoji', label: 'Emoji', shortcut: ':' },
         { id: 'mode-command', label: tr('Commands'), shortcut: '>' }
@@ -405,7 +405,7 @@ QtObject {
                 // so the next keystroke does not ask the helper again.
                 if (result.ok) emojiRecords = result.records;
                 if (!session.current(token)) return;
-                if (!result.ok) error = tr('Could not load emoji');
+                if (!result.ok) error = tr('Could not load emoji.');
                 accept(token);
             });
         } else {
@@ -469,7 +469,7 @@ QtObject {
             actionPending = session.actionPending;
             if (!current) return;
             if (reply.ok) { page = 'results'; rerank(); }
-            else error = tr('Could not save pin');
+            else error = tr('Could not save pin.');
         });
     }
     function primaryLabel(result) {
@@ -486,7 +486,7 @@ QtObject {
             if (history.pinned.includes(result.id)) return tr('Pinned');
             if (history.recent.some(item => item.id === result.id)) return tr('Recent');
         }
-        return ({ app: tr('Applications'), calc: tr('Calculator'),
+        return ({ app: tr('Apps'), calc: tr('Calculator'),
             clipboard: tr('Clipboard'), emoji: 'Emoji', file: tr('Files'),
             web: tr('Web search'), window: tr('Windows'), command: tr('Commands'),
             source: result.group || '' })[result.category] || '';
@@ -528,13 +528,13 @@ QtObject {
                 history = Dispatch.recordLaunch(history, result.id);
                 request({ operation: 'record', id: result.id }, saved => {
                     if (saved.ok) history = Dispatch.parseHistory(JSON.stringify(saved.history));
-                    else if (session.current(token)) error = tr('Could not save launch history');
+                    else if (session.current(token)) error = tr('Could not save launch history.');
                 });
             }
             if (!session.live(token)) return;
             actionPending = session.actionPending;
             if (!current) return;
-            if (!reply.ok) { error = tr('Could not complete this action'); return; }
+            if (!reply.ok) { error = tr('Could not complete this action.'); return; }
             if (remove) { page = 'results'; search(); }
             else if (keepOpen) { page = 'results'; status = tr('Copied'); }
             else {

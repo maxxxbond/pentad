@@ -69,7 +69,7 @@ QtObject {
         const job = find(jobId);
         if (!job) return;
         if (job.state === 'queued') {
-            finish(jobId, { ok: false, cancelled: true, reason: 'Cancelled' });
+            finish(jobId, { ok: false, cancelled: true, reason: 'Canceled' });
             return;
         }
         const requestId = Object.keys(requestJobs).find(key => requestJobs[key] === jobId);

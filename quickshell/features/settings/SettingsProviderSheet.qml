@@ -70,7 +70,7 @@ FocusScope {
         if (!result || result.ok) return "";
         const reason = result.reason || "";
         if (reason === "document-invalid" || reason === "document-unreadable" || reason === "document-loading")
-            return t("The models file has an error — fix models.json.");
+            return t("The models file has an error. Fix models.json.");
         if (reason === "safe-mode" || reason === "preview") return t("Keys are not stored in safe mode.");
         if (reason === "unavailable" || reason === "service-missing")
             return t("The keyring is unavailable. It needs secret-tool and a Secret Service.");
@@ -139,7 +139,7 @@ FocusScope {
                     anchors.rightMargin: Metrics.space3
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property string providerName: root.editing ? root.provider.name || root.provider.id : ""
-                    text: root.editing ? root.t("Edit “%1”").arg(providerName) : root.t("New provider")
+                    text: root.editing ? root.t("Edit “{name}”", { name: providerName }) : root.t("New provider")
                     textFormat: Text.PlainText
                     role: "section"
                     font.weight: Font.DemiBold

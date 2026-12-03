@@ -50,7 +50,7 @@ Item {
                     if (requestId !== wifiCard.pendingRequest) return;
                     wifiCard.pendingRequest = "";
                     wifiCard.toggleError = result.ok ? ""
-                        : root.t("Could not switch Wi-Fi") + " (" + (result.reason || "failed") + ")";
+                        : root.t("Could not switch Wi-Fi.") + " (" + (result.reason || "failed") + ")";
                 }
             }
 
@@ -286,7 +286,7 @@ Item {
                     if (requestId !== powerCard.pendingRequest) return;
                     powerCard.pendingRequest = "";
                     powerCard.profileError = result.ok ? ""
-                        : root.t("Could not change the mode") + " (" + (result.reason || "failed") + ")";
+                        : root.t("Could not change the mode.") + " (" + (result.reason || "failed") + ")";
                 }
             }
 
@@ -356,7 +356,7 @@ Item {
                     onToggled: {
                         limitRow.limitError = "";
                         limitRow.care.setLimit(checked, function(result) {
-                            if (!result.ok) limitRow.limitError = root.t("Could not change the charge limit") + " (" + (result.reason || "failed") + ")";
+                            if (!result.ok) limitRow.limitError = root.t("Could not change the charge limit.") + " (" + (result.reason || "failed") + ")";
                         });
                         checked = Qt.binding(function() { return !!limitRow.limit && limitRow.limit.enabled; });
                     }

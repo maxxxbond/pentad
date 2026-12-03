@@ -90,7 +90,7 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Live island and karaoke.** The current track in the middle of the bar, lyrics synced word by word, an audio visualizer and quick switching between players. The island also shows what needs your eye right now: a screen recording with its time (click to stop), screen sharing, the timer and running file tasks, and for a moment a charger or a Bluetooth device connecting.
 - **Spotlight.** Tap Super for apps, a calculator, offline emoji search in 28 languages, clipboard history and web search.
 - **Overview and window switcher.** Super+Tab shows every workspace, and you can drag windows between them. Alt+Tab switches between all windows, Alt+` between the windows of one app.
-- **Keybind cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
+- **Shortcut cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
 - **Displays.** Drag displays into place and set resolution, refresh rate, scale, rotation and adaptive sync. A change asks to be kept and goes back by itself if the picture is wrong, and each set of displays (the laptop alone, the laptop at the desk) keeps its own layout without touching your Hyprland config.
 - **Keyboard, mouse and touchpad.** Layouts and the shortcut that switches them, key repeat, pointer speed and acceleration, natural scrolling and tap to click, set in Settings and applied live on top of your Hyprland config.
 - **Calendars.** Subscribe to ICS links and CalDAV accounts (Nextcloud, Fastmail, iCloud and others) in Settings; their events appear in the control center calendar, with a notification before each event starts. Passwords stay in the keyring.
@@ -206,7 +206,7 @@ Packagers: see [packaging](packaging/README.md) for the install layout and the f
    | Alt+`, Alt+Shift+` | Next or previous window of the same app |
    | Super+V | Clipboard history |
    | Super+. | Emoji |
-   | Super+/ | Keybind cheatsheet |
+   | Super+/ | Shortcut cheatsheet |
 
 3. **Settings.** Click the clock to open the control center, then the gear for Settings: wallpaper, appearance, language, bar layout, control center tiles and widgets. Until you choose a wallpaper, Pentad draws one of its own (Emerald, or Mist in the light theme); put your pictures in `~/Pictures/Wallpapers`, or pick another folder in Settings → Wallpaper.
 

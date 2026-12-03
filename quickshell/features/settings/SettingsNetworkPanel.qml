@@ -751,7 +751,7 @@ Item {
                 iconSource: root.icon("material/network/wifi-tethering-symbolic.svg")
                 title: root.t("Wi-Fi hotspot")
                 subtitle: hotspotCard.active && hotspotCard.hotspot.ssid
-                    ? root.t("Sharing “%1”").replace("%1", hotspotCard.hotspot.ssid) : ""
+                    ? root.t("Sharing “{name}”", { name: hotspotCard.hotspot.ssid }) : ""
                 PentadInfoButton {
                     helpText: root.t("This computer shares its connection (for example Ethernet) over Wi-Fi. While the hotspot is on, this Wi-Fi adapter does not join other networks.")
                     accessibleName: root.t("About this setting")
