@@ -1,0 +1,49 @@
+Pentad headless fixtures, round 2: feat/light-theme-polish @ 950161d
+Command: QS_ICON_THEME=Papirus-Dark node scripts/test-quickshell-headless.mjs --scenario <name> --appearance <mode> --scale <1|2> --report after/<folder>/<name>.json
+Folders: after/light, after/dark (scale 1), after/light-2x (showcase only, scale 2).
+The "before" set is light/ and dark/ at the repo root (main @ c1fc459, round 1).
+
+bar                  light    pass=60  fail=0 blocked=0 pictures=3
+control-center       light    pass=90  fail=0 blocked=0 pictures=6
+design-system        light    pass=35  fail=0 blocked=0 pictures=1
+lock-screen          light    pass=16  fail=0 blocked=0 pictures=1
+media                light    pass=49  fail=3 blocked=0 pictures=2
+    primary-transport-and-seek-have-separate-rows = fail
+    focus-transport-order-and-text-clearance = fail
+    shelf-tab-click-slides-selection-and-releases-player = fail
+notification-popup   light    pass=24  fail=0 blocked=0 pictures=1
+showcase             light    pass=27  fail=0 blocked=0 pictures=12
+bar                  dark     pass=60  fail=0 blocked=0 pictures=3
+control-center       dark     pass=90  fail=0 blocked=0 pictures=6
+design-system        dark     pass=35  fail=0 blocked=0 pictures=1
+lock-screen          dark     pass=16  fail=0 blocked=0 pictures=1
+media                dark     pass=49  fail=3 blocked=0 pictures=2
+    primary-transport-and-seek-have-separate-rows = fail
+    focus-transport-order-and-text-clearance = fail
+    shelf-tab-click-slides-selection-and-releases-player = fail
+notification-popup   dark     pass=24  fail=0 blocked=0 pictures=1
+showcase             dark     pass=27  fail=0 blocked=0 pictures=12
+showcase             light-2x pass=27  fail=0 blocked=0 pictures=12
+
+Changes vs previous round (main @ c1fc459, light/ and dark/):
+  none: no check fails now that passed before
+
+Pictures that changed vs before (RMSE > 0.005):
+  light control-center.json.png.collapsed.png 0.030
+  light control-center.json.png.empty.png 0.017
+  light control-center.json.png.right.png 0.028
+  light control-center.json.png.short.png 0.017
+  light control-center.json.png.tasks.png 0.027
+  light control-center.json.png.unavailable.png 0.027
+  light design-system.json.png 0.008
+  light lock-screen.json.png 0.057
+  light media.json.png 0.124
+  light media.json.png.focus.png 0.368
+  light notification-popup.json.png 0.319
+  light showcase.json.png 0.021
+  light showcase.json.png.karaoke.png 0.105
+  light showcase.json.png.media.png 0.111
+  light showcase.json.png.settings.png 0.049
+  light showcase.json.png.welcome.png 0.012
+  dark lock-screen.json.png 0.053
+  (dark lock-screen most likely differs only because of the clock; it changed between light and dark in round 1 as well)

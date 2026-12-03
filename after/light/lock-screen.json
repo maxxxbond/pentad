@@ -1,0 +1,105 @@
+{
+  "status": "pass",
+  "scenario": "lock-screen",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "field-exists",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "placeholder-names-the-password",
+      "status": "pass",
+      "detail": "Password"
+    },
+    {
+      "name": "no-power-buttons-without-logind",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "typed-text-shows-as-dots",
+      "status": "pass",
+      "detail": "3"
+    },
+    {
+      "name": "wrong-password-counts-and-clears",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "wrong-password-is-said",
+      "status": "pass",
+      "detail": "Wrong password"
+    },
+    {
+      "name": "wrong-password-draws-the-error-edge",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "password-answers-only-the-first-prompt",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "second-question-replaces-the-placeholder",
+      "status": "pass",
+      "detail": "Verification code:"
+    },
+    {
+      "name": "visible-answer-shows-text",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "escape-returns-to-the-password",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "pam-error-is-shown-as-one-line",
+      "status": "pass",
+      "detail": "The account is locked. (9 minutes left)"
+    },
+    {
+      "name": "pam-error-reads-as-an-error",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "lock-screen-captured",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "success-unlocks-and-fades",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "draft-is-cleared-on-unlock",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl2/light/lock-screen.json.png",
+    "/tmp/pl2/light/lock-screen.json.log"
+  ]
+}

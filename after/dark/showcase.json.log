@@ -1,0 +1,29 @@
+[33m  WARN[0m: [31mQuickshell was built against Qt 6.12.0 but the system has updated to Qt 6.12.1 without rebuilding the package. This is likely to cause crashes, so the quickshell package must be rebuilt.
+
+[32m  INFO[0m: Launching config: "/tmp/pentad-qs-test-MWoagy/config/quickshell-fixture/shell.qml"
+[32m  INFO[0m: Shell ID: "66ca15001c550ca78e14ca1e4a06ad2d" Path ID "66ca15001c550ca78e14ca1e4a06ad2d"
+[32m  INFO[0m: Saving logs to "/tmp/pentad-qs-test-MWoagy/runtime/quickshell/by-id/d8lrr2shpt/log.qslog"
+[33m  WARN[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+[33m  WARN[0m: The active compositor does not support the hyprland_focus_grab_v1 protocol. HyprlandFocusGrab will not work.
+[33m  WARN[0m: ** Learn why $XDG_CURRENT_DESKTOP sucks and download a better compositor today at https://hyprland.org
+[33m  WARN[0m: The active compositor does not support the hyprland_focus_grab_v1 protocol. HyprlandFocusGrab will not work.
+[33m  WARN[0m: ** Learn why $XDG_CURRENT_DESKTOP sucks and download a better compositor today at https://hyprland.org
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[97m scene[0m: @features/bar/ToolsWidget.qml[153:9]: Unable to assign [undefined] to QObject*
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @features/bar/ToolsWidget.qml[153:9]: Unable to assign [undefined] to QObject*
+[33m  WARN[97m scene[0m: @components/MenuPointerIntentOverlay.qml[22:5]: Unable to assign double to int
+[33m  WARN[97m scene[0m: @components/AttachedPopover.qml[262:9]: Unable to assign double to int
+[33m  WARN[97m scene[0m: QML QQuickImage* at @features/sidebar/FileThumb.qml[27:5]: Cannot open: file:///home/alex/Pictures/Harbor at dusk-small.png
+[34m DEBUG[97m qml[0m: PENTAD_TEST {"status":"pass","checks":[{"name":"island-shows-crawling","passed":true,"detail":"island"},{"name":"workspace-shows-app-icon","passed":true,"detail":""},{"name":"capture-.rest.png","passed":true,"detail":""},{"name":"control-center-loaded","passed":true,"detail":""},{"name":"control-center-logo","passed":true,"detail":""},{"name":"capture-main","passed":true,"detail":""},{"name":"tool-catalog-shown","passed":true,"detail":"17"},{"name":"tool-activity-shown","passed":true,"detail":"4"},{"name":"capture-.tools.png","passed":true,"detail":""},{"name":"capture-.media.png","passed":true,"detail":""},{"name":"capture-.karaoke.png","passed":true,"detail":""},{"name":"spotlight-exists","passed":true,"detail":""},{"name":"capture-.spotlight.png","passed":true,"detail":""},{"name":"screen-source","passed":true,"detail":""},{"name":"editor-annotated","passed":true,"detail":"3"},{"name":"capture-.screen-tools.png","passed":true,"detail":""},{"name":"board-opens","passed":true,"detail":""},{"name":"board-frames-fed","passed":true,"detail":""},{"name":"board-shows-four-workspaces-and-play","passed":true,"detail":"{\"spaces\":[\"1\",\"2\",\"3\",\"4\"],\"games\":[\"5\"],\"newId\":\"6\"}"},{"name":"capture-.board.png","passed":true,"detail":""},{"name":"switcher-frames-fed","passed":true,"detail":"6"},{"name":"switcher-selects-second","passed":true,"detail":"{\"address\":\"0xg\",\"instanceId\":\"g:1\",\"appClass\":\"steam_app_2718280\",\"appId\":\"steam_app_2718280\",\"title\":\"Ember Run\",\"workspaceId\":\"5\",\"monitorId\":\"showcase\",\"x\":0,\"y\":0,\"width\":1920,\"height\":1200,\"mapped\":true,\"hidden\":false,\"pinned\":false,\"grouped\":[],\"fullscreen\":true}"},{"name":"capture-.switcher.png","passed":true,"detail":""},{"name":"settings-shows-sound","passed":true,"detail":"sound"},{"name":"capture-.settings.png","passed":true,"detail":""},{"name":"welcome-widgets-step","passed":true,"detail":"widgets card missing"},{"name":"capture-.welcome.png","passed":true,"detail":""}]}

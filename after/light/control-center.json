@@ -1,0 +1,479 @@
+{
+  "status": "pass",
+  "scenario": "control-center",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Geist"
+    },
+    "gallery": {
+      "appearance": "light",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "preview-organizer-initialized",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "native-session-preview-does-not-launch-commands",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "right-drawer-attached-to-bar",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "right-drawer-uses-compositor-allocated-remaining-height",
+      "status": "pass",
+      "detail": "{\"topReserved\":40,\"pentadBar\":40,\"drawerHeight\":1000,\"expectedTop\":80,\"screenHeight\":1080}"
+    },
+    {
+      "name": "control-center-loaded",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "header-shows-user-and-pc",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "notification-center-filled",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "organizer-tasks-filled",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "volume-and-microphone-are-separate-components",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "tailscale-has-no-tile-of-its-own",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "range-controls-show-confirmed-values",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "gallery-scale-applied",
+      "status": "pass",
+      "detail": "screen DPR 1, requested 1"
+    },
+    {
+      "name": "pencil-enters-grid-editing",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "editing-shows-handles-and-true-sizes",
+      "status": "pass",
+      "detail": "{\"handle\":1,\"remove\":1,\"free\":[]}"
+    },
+    {
+      "name": "grid-switches-to-four-columns-keeping-rows",
+      "status": "pass",
+      "detail": "{\"o\":1,\"x\":187,\"y\":168,\"w\":85.5,\"h\":48,\"v\":true,\"c\":\"#08161a15\",\"p\":\"MenuGrid_QMLTYPE_350_QML_426(0x7fed4478aba0)\"}"
+    },
+    {
+      "name": "grid-returns-to-six-columns",
+      "status": "pass",
+      "detail": "{\"version\":1,\"columns\":6,\"items\":[{\"instanceId\":\"network\",\"definitionId\":\"network\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"bluetooth\",\"definitionId\":\"bluetooth\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"vpn\",\"definitionId\":\"vpn\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"energy\",\"definitionId\":\"energy\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"airplane\",\"definitionId\":\"airplane\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"dnd\",\"definitionId\":\"dnd\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"night\",\"definitionId\":\"night\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"inhibit\",\"definitionId\":\"inhibit\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"appearance\",\"definitionId\":\"appearance\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"screenshot\",\"definitionId\":\"screenshot\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"overnight\",\"definitionId\":\"overnight\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":false},{\"instanceId\":\"brightness\",\"definitionId\":\"brightness\",\"template\":\"range-horizontal\",\"columnSpan\":6,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"audio-output\",\"definitionId\":\"audio-output\",\"template\":\"range-horizontal\",\"columnSpan\":6,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"audio-input\",\"definitionId\":\"audio-input\",\"template\":\"range-horizontal\",\"columnSpan\":6,\"rowSpan\":1,\"visible\":true}]} vs {\"version\":1,\"columns\":6,\"items\":[{\"instanceId\":\"network\",\"definitionId\":\"network\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"bluetooth\",\"definitionId\":\"bluetooth\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"vpn\",\"definitionId\":\"vpn\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"energy\",\"definitionId\":\"energy\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"airplane\",\"definitionId\":\"airplane\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"dnd\",\"definitionId\":\"dnd\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"night\",\"definitionId\":\"night\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"inhibit\",\"definitionId\":\"inhibit\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"appearance\",\"definitionId\":\"appearance\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"screenshot\",\"definitionId\":\"screenshot\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"overnight\",\"definitionId\":\"overnight\",\"template\":\"icon\",\"columnSpan\":1,\"rowSpan\":1,\"visible\":false},{\"instanceId\":\"brightness\",\"definitionId\":\"brightness\",\"template\":\"range-horizontal\",\"columnSpan\":6,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"audio-output\",\"definitionId\":\"audio-output\",\"template\":\"range-horizontal\",\"columnSpan\":6,\"rowSpan\":1,\"visible\":true},{\"instanceId\":\"audio-input\",\"definitionId\":\"audio-input\",\"template\":\"range-horizontal\",\"columnSpan\":6,\"rowSpan\":1,\"visible\":true}]}"
+    },
+    {
+      "name": "corner-handle-resizes-in-cells-and-picks-template",
+      "status": "pass",
+      "detail": "{\"instanceId\":\"airplane\",\"definitionId\":\"airplane\",\"template\":\"row\",\"columnSpan\":3,\"rowSpan\":1,\"visible\":true}"
+    },
+    {
+      "name": "drag-lifts-control-and-follows-pointer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "drag-drop-reorders-draft-only",
+      "status": "pass",
+      "detail": "network,bluetooth,vpn,energy,dnd,night,inhibit,appearance,screenshot,airplane,overnight,brightness,audio-output,audio-input"
+    },
+    {
+      "name": "remove-hides-control-and-offers-it-in-tray",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "tray-adds-control-back",
+      "status": "pass",
+      "detail": "{\"editing\":true,\"hidden\":[\"overnight\"]}"
+    },
+    {
+      "name": "level-sliders-have-edit-handles",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "level-handle-stands-volume-up",
+      "status": "pass",
+      "detail": "{\"volume\":{\"instanceId\":\"audio-output\",\"definitionId\":\"audio-output\",\"template\":\"range-vertical\",\"columnSpan\":1,\"rowSpan\":3,\"visible\":true},\"presentation\":\"range-vertical\",\"orientation\":2}"
+    },
+    {
+      "name": "vertical-volume-fills-its-cell",
+      "status": "pass",
+      "detail": "{\"slider\":160,\"cell\":160}"
+    },
+    {
+      "name": "reset-restores-default-draft",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "done-leaves-editing-without-saving-unchanged-layout",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "wifi-toggle-receives-hover",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "menu-wheel-adjusts-audio-zone-0",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "menu-wheel-adjusts-audio-zone-1",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "menu-wheel-adjusts-audio-zone-2",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "menu-wheel-adjusts-audio-zone-3",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "menu-wheel-adjusts-brightness-without-scrolling-panel",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "volume-range-responds-to-pointer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "output-mute-keeps-volume-and-shows-muted-state",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "near-full-level-passes-under-chevron-continuously",
+      "status": "pass",
+      "detail": "{\"position\":0.9500000000000001,\"fill\":347.70000000000005,\"separator\":318}"
+    },
+    {
+      "name": "full-level-fills-capsule-under-chevron",
+      "status": "pass",
+      "detail": "{\"fill\":366,\"width\":366}"
+    },
+    {
+      "name": "full-level-chevron-uses-on-accent-ink",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "full-level-drag-keeps-device-picker-closed",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "microphone-mute-keeps-level-and-shows-muted-state",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "calendar-date-responds-to-pointer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "bluetooth-icon-toggles-without-opening-selector",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "quick-settings-pointer-click-dispatched",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "bluetooth-card-opens-details-without-toggling",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "quick-settings-detail-opens",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "quick-settings-detail-reopens-grid",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "calendar-marks-events-in-source-colours",
+      "status": "pass",
+      "detail": "{\"2026-10-12\":[\"#4FA3F7\",\"#F2C94C\"],\"2026-10-13\":[\"#4FA3F7\"],\"2026-10-14\":[\"#F2C94C\"]}"
+    },
+    {
+      "name": "control-center-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "right-menu-loads-mixer-through-plugin-host",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "mixer-fits-controls-scroll-without-covering-notifications",
+      "status": "pass",
+      "detail": "{\"preferred\":409,\"top\":409,\"notifications\":163,\"panel\":1000}"
+    },
+    {
+      "name": "right-menu-mixer-is-reachable-and-targets-its-stream",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "organizer-tab-responds-to-pointer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "vpn-details-respond-to-pointer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "vpn-details-return-to-controls",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "tasks-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "short-drawer-height",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "task-add-clears-draft",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "short-control-center-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "short-calendar-dates-fit",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "organizer-collapse-responds-to-pointer",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "collapsed-organizer-fits-bottom",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "organizer-tabs-follow-calendar",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "collapsed-organizer-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "organizer-empty-state",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "organizer-tabs-follow-tasks",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "empty-organizer-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "notification-card-expansion-survives-model-update",
+      "status": "pass",
+      "detail": "card=true, expanded=true, saved=true"
+    },
+    {
+      "name": "notification-list-scroll-survives-model-update",
+      "status": "pass",
+      "detail": "anchor=fixture-19, offset=104.03999999999996, restored=104.03999999999996"
+    },
+    {
+      "name": "output-picker-opens-own-selector",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "output-header-toggle-uses-mute",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "output-switch-blocks-duplicate-pending-command",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "output-switch-restores-confirmed-state-on-failure",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "microphone-picker-opens-own-selector",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "wifi-card-opens-selector",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "wifi-selector-content-has-height",
+      "status": "pass",
+      "detail": "{\"height\":120,\"implicitHeight\":120,\"cardHeight\":120,\"cardImplicit\":120,\"contentHeight\":120,\"contentImplicit\":120,\"visible\":true}"
+    },
+    {
+      "name": "energy-card-opens-picker-without-changing-profile",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "profile-choice-waits-for-confirmed-state",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "profile-choice-shows-confirmed-state",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "wifi-without-adapter-is-unavailable",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "bluetooth-enabled-without-device-is-explicit",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "dnd-explains-competing-service",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "unavailable-state-capture",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "empty-vpn-keeps-picker-and-disables-toggle",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "power-menu-opens-poweroff",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "power-tap-only-hints-without-dispatch",
+      "status": "pass",
+      "detail": "{\"opened\":true,\"hint\":true,\"section\":\"vpn\",\"confirmation\":\"\",\"commands\":0}"
+    },
+    {
+      "name": "power-hold-fills-while-pressed",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "power-early-release-does-not-dispatch",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "power-menu-opens-reboot",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "restart-hold-dispatches-once-to-fake-port",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "session-failure-is-visible-and-clears-pending",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "session-error-page-has-no-confirm-step",
+      "status": "pass",
+      "detail": ""
+    }
+  ],
+  "artifacts": [
+    "/tmp/pl2/light/control-center.json.png.right.png",
+    "/tmp/pl2/light/control-center.json.png.tasks.png",
+    "/tmp/pl2/light/control-center.json.png.short.png",
+    "/tmp/pl2/light/control-center.json.png.collapsed.png",
+    "/tmp/pl2/light/control-center.json.png.empty.png",
+    "/tmp/pl2/light/control-center.json.log"
+  ]
+}
