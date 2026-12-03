@@ -12,6 +12,7 @@ import '../../logic/lyrics.mjs' as LyricsLogic
 import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/artwork.mjs' as Artwork
 import '../../logic/island-activities.mjs' as IslandLogic
+import '../../logic/tool-feedback.mjs' as Feedback
 
 Item {
     id: root
@@ -47,10 +48,26 @@ Item {
         showTransient(IslandLogic.deviceEvent(lastBluetoothDevices, bluetoothDevices));
         lastBluetoothDevices = bluetoothDevices;
     }
+    // A capture tool at work after its area was chosen, then its result for a moment (logic/tool-feedback.mjs).
+    readonly property string toolWorking: !!desktopState && desktopState.kind === 'ready' ? desktopState.value.toolWorking || '' : ''
+    Connections {
+        target: root.services.desktop || null
+        ignoreUnknownSignals: true
+        function onToolFinished(kind, result) {
+            root.showTransient(IslandLogic.toolResultEvent(Feedback.feedbackFor(kind, result, root.text, root.plural)));
+        }
+    }
+    Connections {
+        target: root.services.screenshot || null
+        ignoreUnknownSignals: true
+        function onExported(closeAfter) {
+            if (closeAfter) root.showTransient(IslandLogic.toolResultEvent(Feedback.exportFeedback(root.services.screenshot.lastExport, root.text)));
+        }
+    }
     property var transientActivity: null
     property double activityNow: Date.now()
     readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
-        recording: recording, recordingSince: recordingSince, screenShare: screenShare,
+        recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
         focus: focusActivity, timerVisible: timerRunning, fileJobs: fileJobs })
     readonly property bool timerVisible: !!activity && activity.kind === 'timer'
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)

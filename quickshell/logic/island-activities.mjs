@@ -1,4 +1,5 @@
 import { formatTimer } from './clock.mjs';
+import { workingTitle } from './tool-feedback.mjs';
 
 // How long a passing event (a charger plugged in, a device connected) holds the island before the
 // island goes back to what it showed.
@@ -31,16 +32,23 @@ export function transientFrom(event, now) {
   return event ? Object.assign({}, event, { until: now + TRANSIENT_MS }) : null;
 }
 
+// A desktop tool's result (logic/tool-feedback.mjs feedbackFor or exportFeedback) as a passing event.
+export function toolResultEvent(feedback) {
+  return feedback && feedback.title ? { kind: 'tool-result', tone: feedback.tone === 'error' ? 'error' : 'success',
+    title: String(feedback.title), detail: String(feedback.detail || '') } : null;
+}
+
 // What the island shows besides music, most important first: a passing event for a moment, then a
-// screen recording, screen sharing, a focus session or its break, the timer, and running file jobs. `null` leaves the island to the
-// player or the idle logo.
-export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0,
+// screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
+// session or its break, the timer, and running file jobs. `null` leaves the island to the player or the idle logo.
+export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
   screenShare = false, focus = null, timerVisible = false, fileJobs = 0 } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
     return { kind: 'recording', elapsedSeconds: elapsed };
   }
+  if (tool) return { kind: 'tool', tool: String(tool) };
   if (screenShare) return { kind: 'screen-share' };
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     return { kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) };
@@ -59,7 +67,8 @@ const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, k
 const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));
 
 // The row the island draws for an activity: a Material icon path under assets/icons/material/, a tone
-// for the icon (error, warning, success or plain text), a title and a quieter detail.
+// for the icon (error, warning, success or plain text), a title and a quieter detail. `busy` swaps the
+// icon for a turning progress ring.
 export function activityPresentation(activity, text = english, plural = englishPlural) {
   if (!activity) return null;
   switch (activity.kind) {
@@ -81,6 +90,11 @@ export function activityPresentation(activity, text = english, plural = englishP
       return { icon: deviceIcons[activity.deviceKind] || 'devices/bluetooth', tone: 'text',
         title: activity.label || text('Bluetooth device'),
         detail: activity.battery === null ? text('Connected') : `${activity.battery}%` };
+    case 'tool':
+      return { icon: 'activity/sync', tone: 'text', busy: true, title: workingTitle(activity.tool, text), detail: '' };
+    case 'tool-result':
+      return { icon: activity.tone === 'error' ? 'screenshot/error' : 'screenshot/check', tone: activity.tone,
+        title: activity.title, detail: activity.detail };
     case 'file-jobs':
       return { icon: 'activity/sync', tone: 'text',
         title: plural(activity.count, 'Processing {count} file task', 'Processing {count} file tasks'), detail: '' };

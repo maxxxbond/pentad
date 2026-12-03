@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { captureAction, captureActions, captureBar } from '../../quickshell/logic/capture.mjs';
-import { regionActions } from '../../quickshell/logic/bar-tools.mjs';
+import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes } from '../../quickshell/logic/capture.mjs';
+import { regionActions, scriptActions } from '../../quickshell/logic/bar-tools.mjs';
 
 test('capture actions have unique ids, an icon on disk and a label', () => {
   assert.equal(new Set(captureActions.map(action => action.id)).size, captureActions.length);
@@ -24,4 +24,27 @@ test('the bar divides groups', () => {
   const bar = captureBar();
   assert.deepEqual(bar.filter(action => action.divided).map(action => action.id), ['ocr', 'record']);
   assert.equal(bar.length, captureActions.length);
+});
+
+test('modes start with Screenshot, act through capture actions or a desktop command, and fall back to Screenshot', () => {
+  assert.equal(captureModes[0].id, 'screenshot');
+  assert.equal(new Set(captureModes.map(mode => mode.id)).size, captureModes.length);
+  for (const mode of captureModes) {
+    assert.ok(mode.label);
+    assert.ok(existsSync(new URL(`../../quickshell/assets/icons/material/${mode.icon}`, import.meta.url)), mode.icon);
+    if (mode.action) assert.ok(captureAction(mode.action), mode.action);
+    assert.ok(!(mode.action && mode.command), mode.id);
+  }
+  assert.equal(captureMode('text').action, 'ocr');
+  assert.equal(captureMode('record').action, 'record');
+  assert.equal(captureMode('color').command, 'picker');
+  assert.equal(captureMode('nope').id, 'screenshot');
+});
+
+test('every Capture menu entry names a desktop action the bar can send', () => {
+  const known = new Set([...scriptActions, 'record', 'color-picker', 'screenshot-copy']);
+  for (const entry of captureMenu) {
+    assert.ok(known.has(entry.command), entry.command);
+    assert.ok(existsSync(new URL(`../../quickshell/assets/icons/material/${entry.icon}`, import.meta.url)), entry.icon);
+  }
 });

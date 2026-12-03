@@ -198,6 +198,22 @@ and the tool's `pick()` call receives the area that is already chosen, so nothin
 selected twice. Search by image shows its engine list beside the area first. The accept key copies
 and closes, as in the editor.
 
+### Modes and the Capture button
+
+Before an area is chosen, a strip at the bottom of the overlay picks what letting go of the area does
+(`captureModes` in `logic/capture.mjs`): Screenshot shows the action bar above, Record starts recording
+the area and Text recognises and copies its text at once, both through `runAction`. Color leaves the
+overlay and starts the live color picker. `Screenshot.captureMode` keeps the last mode for the next
+capture, until the shell restarts. The hint at the top of the overlay names the mode.
+
+The bar has one Capture button for all of this (bar tool `screenshot`); the other screen tools are off
+on a fresh config and can still be shown in Settings, and a saved choice to show one stays. Its menu
+(`captureMenu`) starts record, copy text, translate, search by image, pick color and quick copy
+directly, each with its own selection. While a capture tool works the button turns a progress ring,
+while recording it is a red stop button, and when a tool ends it flashes its result
+([island](island.md) has the feedback rules). Every bar tool button gives under the pointer on press
+and springs back.
+
 ## Capture history
 
 Every saved screenshot is recorded in `$XDG_STATE_HOME/pentad/captures.json` by

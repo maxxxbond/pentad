@@ -34,7 +34,13 @@ ShellRoot {
         id: fakeServices
         readonly property bool preview: false
         readonly property bool safeMode: false
-        readonly property var config: root.nativeServices.config
+        // Capture is the only screen tool on a fresh config; the fixture also shows Record to test its guards.
+        readonly property var config: {
+            const native = root.nativeServices.config;
+            const layout = native.documents.layout;
+            const tools = Object.assign({}, layout.barTools, { show: Object.assign({}, layout.barTools.show, { record: true }) });
+            return { documents: Object.assign({}, native.documents, { layout: Object.assign({}, layout, { barTools: tools }) }) };
+        }
         readonly property var plugins: root.nativeServices.plugins
         readonly property var hyprland: root.nativeServices.hyprland
         readonly property var audio: root.nativeServices.audio
@@ -274,13 +280,13 @@ ShellRoot {
                 screenshot.width / 2, screenshot.height / 2, Qt.RightButton, Qt.NoModifier, 0));
             wait(40);
             const screenshotAction = root.findButton(popup.contentItem, "Capture area");
-            const screenshotHeader = root.findText(popup.contentItem, "Area screenshot");
+            const screenshotHeader = root.findText(popup.contentItem, "Capture");
             root.check("bar-screenshot-menu-has-contract-continuous-corners", popup.opened
                 && popup.anchorItem === screenshot && popup.window.geometry.bodyTop === 0
                 && popup.window.geometry.radius === Metrics.attachedRadius
                 && popup.window.geometry.contentLeft >= 0
                 && popup.window.geometry.contentRight <= popup.window.width
-                && popup.window.surfaceHeight <= 160,
+                && popup.window.surfaceHeight <= 320,
                 JSON.stringify({ opened: popup.opened, width: popup.window.width, height: popup.window.surfaceHeight,
                     bodyTop: popup.window.geometry.bodyTop, contentLeft: popup.window.geometry.contentLeft,
                     contentRight: popup.window.geometry.contentRight, captureButton: !!screenshotAction,
