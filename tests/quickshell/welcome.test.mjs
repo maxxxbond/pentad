@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampStep, shortcuts, shouldWelcome, stepItems, steps } from '../../quickshell/logic/welcome.mjs';
+import { applyChoice, clampStep, sectionChips, sectionChoices, sectionIcons, sections, setWidget, shortcuts, shouldWelcome, stepItems, steps } from '../../quickshell/logic/welcome.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { pages } from '../../quickshell/logic/settings-catalog.mjs';
-import { parseDocument } from '../../quickshell/logic/config.mjs';
+import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
+import { zoneIds } from '../../quickshell/logic/pentads.mjs';
 
 const ready = { kind: 'ready' };
 const fresh = () => ({
@@ -36,4 +38,69 @@ test('every setting a step shows exists in the settings catalog', () => {
 test('the interface document accepts the welcome flag', () => {
   assert.equal(parseDocument('interface', JSON.stringify({ welcomed: true })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ welcomed: 'yes' })).ok, false);
+});
+
+// The installed catalog, as the plugin service builds it from the manifests.
+const widgetsDir = new URL('../../quickshell/widgets/', import.meta.url);
+const catalog = {};
+for (const name of readdirSync(widgetsDir)) {
+  const manifest = JSON.parse(readFileSync(new URL(`${name}/manifest.json`, widgetsDir), 'utf8'));
+  catalog[manifest.id] = { manifest };
+}
+const layout = () => JSON.parse(JSON.stringify(defaults.layout));
+const ids = (zone, doc) => sectionChoices(zone, catalog, doc).map(choice => choice.id + (choice.on ? '*' : ''));
+
+test('the widgets card covers the five sections', () => {
+  assert.deepEqual(sections.map(section => section.id), zoneIds);
+  assert.ok(steps.some(step => step.id === 'widgets'));
+});
+
+test('each section offers the widgets its manifests name, tools excluded', () => {
+  assert.deepEqual(ids('left-menu', layout()), ['pentad.workspaces*', 'pentad.weather*', 'pentad.chat*', 'pentad.audio-mixer']);
+  assert.deepEqual(ids('left', layout()), ['showWorkspaces*', 'showActiveTitle*', 'pentad.telemetry*']);
+  assert.deepEqual(ids('center', layout()), ['pentad.activity*']);
+  assert.deepEqual(ids('right', layout()), ['pentad.clock*', 'pentad.tools*', 'pentad.shelf', 'pentad.telemetry', 'pentad.audio-mixer']);
+  assert.ok(!ids('left-menu', layout()).some(id => id.startsWith('pentad.pdf')), 'tools stay in the tools sheet');
+});
+
+test('a widget someone else wrote shows up in its section', () => {
+  const extra = Object.assign({}, catalog, { 'someone.notes': { manifest: {
+    id: 'someone.notes', name: 'Notes', description: 'Quick notes', allowedSlots: ['sidebar-left'], pentads: ['left-menu'] } } });
+  const notes = sectionChoices('left-menu', extra, layout()).find(choice => choice.id === 'someone.notes');
+  assert.equal(notes.purpose, 'Quick notes');
+  assert.equal(notes.on, false);
+  const next = applyChoice(layout(), extra, 'left-menu', notes, true);
+  const added = next.widgets.find(widget => widget.moduleId === 'someone.notes');
+  assert.deepEqual([added.instanceId, added.slot, added.enabled], ['notes-1', 'sidebar-left', true]);
+});
+
+test('switching a widget reuses its placement and leaves other sections alone', () => {
+  const start = layout();
+  const on = setWidget(start.widgets, catalog, 'pentad.shelf', 'right', true);
+  assert.equal(on.length, start.widgets.length, 'the switched-off Stash placement is reused');
+  assert.equal(on.find(widget => widget.instanceId === 'shelf-main').enabled, true);
+  assert.equal(setWidget(on, catalog, 'pentad.shelf', 'right', true), on, 'no change returns the same list');
+  const off = setWidget(on, catalog, 'pentad.shelf', 'right', false);
+  assert.equal(off.find(widget => widget.instanceId === 'shelf-main').enabled, false);
+  const twoZones = [{ instanceId: 't', moduleId: 'pentad.telemetry', slot: 'telemetry', enabled: true, settings: { _zones: ['left', 'right'] } }];
+  const leftOnly = setWidget(twoZones, catalog, 'pentad.telemetry', 'right', false);
+  assert.deepEqual(leftOnly[0].settings._zones, ['left']);
+  assert.equal(leftOnly[0].enabled, true);
+});
+
+test('every change of the card is a valid layout document', () => {
+  let doc = layout();
+  doc = applyChoice(doc, catalog, 'left', { kind: 'switch', id: 'showActiveTitle' }, false);
+  doc = applyChoice(doc, catalog, 'right-menu', { kind: 'widget', id: 'pentad.audio-mixer' }, true);
+  doc = applyChoice(doc, catalog, 'right', { kind: 'widget', id: 'pentad.telemetry' }, true);
+  doc = applyChoice(doc, catalog, 'right', { kind: 'chip', id: 'ruler' }, true);
+  doc = applyChoice(doc, catalog, 'right-menu', { kind: 'chip', id: 'vpn' }, false);
+  assert.equal(doc.showActiveTitle, false);
+  assert.equal(doc.barTools.show.ruler, true);
+  assert.equal(doc.controlCenter.items.find(item => item.instanceId === 'vpn').visible, false);
+  assert.ok(sectionChoices('right-menu', catalog, doc).find(choice => choice.id === 'pentad.audio-mixer').on);
+  assert.ok(sectionChips('right', doc).chips.find(chip => chip.id === 'ruler').on);
+  assert.ok(sectionIcons('right-menu', catalog, doc).length >= 2, 'the control center and the mixer');
+  const parsed = parseDocument('layout', JSON.stringify(doc));
+  assert.equal(parsed.ok, true, parsed.message || parsed.reason);
 });

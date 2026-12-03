@@ -304,7 +304,7 @@ Column {
             x: well.x + well.width + Metrics.space3
             anchors.verticalCenter: parent.verticalCenter
             width: disc.x - x - Metrics.space2
-            spacing: 2
+            spacing: 0
             PentadText {
                 width: parent.width
                 font.weight: Font.Medium
@@ -338,7 +338,7 @@ Column {
                 anchors.centerIn: parent
                 visible: tile.on
                 source: root.icon("material/controls/check-symbolic.svg")
-                pixelSize: 14
+                pixelSize: Metrics.panelIcon
                 color: Theme.tokens.onAccent
             }
         }
