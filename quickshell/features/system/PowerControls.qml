@@ -59,7 +59,7 @@ Item {
             Flow {
                 visible: root.profileState.kind === "ready"
                 width: content.width
-                spacing: 6
+                spacing: Metrics.space2
                 Repeater {
                     model: root.profileState.kind === "ready" ? root.profileState.value.profiles : []
                     delegate: PentadButton {

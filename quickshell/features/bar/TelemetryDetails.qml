@@ -184,7 +184,7 @@ Item {
                             required property string modelData
                             readonly property bool receiving: modelData === "receive"
                             width: parent.width
-                            spacing: 2
+                            spacing: Metrics.space1
                             PentadText {
                                 id: direction
                                 role: "caption"

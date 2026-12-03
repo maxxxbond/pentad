@@ -226,8 +226,8 @@ Item {
             Text {
                 id: labelText
                 anchors.fill: parent
-                leftPadding: 14
-                rightPadding: 14
+                leftPadding: Metrics.space4
+                rightPadding: Metrics.space4
                 text: label.host.nameAt(label.offset)
                 color: label.host.mix(Theme.tokens.textMuted, Theme.tokens.text, Math.max(label.centre, label.focusLevel))
                 font.family: Theme.tokens.fontFamily

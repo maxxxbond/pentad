@@ -67,7 +67,7 @@ export const pages = [
   {
     id: 'wallpaper', group: 'personalization', icon: 'tabler/photo-symbolic.svg', label: 'Wallpaper',
     summary: 'The picture behind your windows and the colors taken from it',
-    keywords: ['wallpaper', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'accent'],
+    keywords: ['wallpaper', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'accent', 'palette', 'colors', 'material'],
     sections: [
       { id: 'gallery', label: 'Image', items: [
         { key: 'wallpaperPath', kind: 'text', control: 'wallpapers', document: 'wallpaper', path: 'path', default: '',
@@ -93,11 +93,15 @@ export const pages = [
           help: 'The gallery, random and next wallpaper take images from here.' },
       ] },
       { id: 'colors', half: true, label: 'Colors', items: [
+        { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'pentad',
+          label: 'Shell colors', options: [opt('pentad', 'Pentad'), opt('wallpaper', 'Wallpaper')],
+          help: 'Wallpaper tints the panels, text and accent with the colors of the current image and follows it when it changes. Every color keeps the contrast the built-in palette has; when an image cannot give that, Pentad keeps its own colors.' },
         { key: 'wallpaperAccent', kind: 'color', control: 'swatches', document: 'theme', path: 'accent', default: '#869677',
           label: 'Accent from wallpaper',
           help: 'Colors found in the current wallpaper, adjusted for contrast with the theme. Neutral images give none.' },
         toggle('accentFromWallpaper', 'wallpaper', 'accentFromWallpaper', 'Accent follows wallpaper', false,
-          { help: 'After a wallpaper change the accent becomes the first color found.' }),
+          { help: 'After a wallpaper change the accent becomes the first color found.',
+            visibleWhen: { key: 'themePalette', equals: 'pentad' } }),
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
           label: 'Tint',
           options: [opt('none', 'Original'), opt('theme', 'Theme colors')],

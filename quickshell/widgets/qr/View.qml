@@ -106,7 +106,7 @@ Item {
         }
         Flow {
             width: parent.width
-            spacing: 6
+            spacing: Metrics.space2
             PentadButton { text: root.running ? 'Cancel' : 'Generate QR'; onPressed: root.running ? root.cancel() : root.generate() }
             PentadButton { text: root.exporting ? 'Cancel save' : 'Save SVG'; requestedEnabled: !!root.svg; onPressed: { if (root.exporting) { root.exportCancelled = true; exportProcess.signal(15); } else saveDialog.open(); } }
             PentadButton { text: 'Copy SVG'; requestedEnabled: !!root.svg; onPressed: { svgOutput.selectAll(); svgOutput.copy(); svgOutput.deselect(); } }

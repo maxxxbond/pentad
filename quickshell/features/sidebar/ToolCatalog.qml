@@ -529,7 +529,7 @@ Item {
             }
             Column {
                 visible: results.count === 0
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 28 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space6 }
                 spacing: Metrics.space3
                 PentadText { width: parent.width; text: root.state.pendingInput ? root.t('No compatible tools found') : root.t('No tools found'); role: 'section'; horizontalAlignment: Text.AlignHCenter; Accessible.role: Accessible.StaticText }
                 SidebarButton { objectName: 'sidebar-reset-filters'; anchors.horizontalCenter: parent.horizontalCenter; text: root.t('Reset filters'); onClicked: root.resetFilters() }

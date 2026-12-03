@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.components
+import qs.theme
 import '../../logic/weather.mjs' as WeatherLogic
 
 Column {
@@ -12,7 +13,7 @@ Column {
     property var results: []
     property string message: 'Enter at least 2 characters'
     property var cancellation: null
-    spacing: 6
+    spacing: Metrics.space2
 
     function cancelSearch() {
         debounce.stop();

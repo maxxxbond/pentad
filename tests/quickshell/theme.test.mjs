@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composite, contrastLc, contrastLevels, contrastProblems, inkOn, layers, lightnessContrast, palettes, resolveTheme, withAlpha } from "../../quickshell/logic/theme.mjs";
+import { composite, contrastLc, contrastLevels, contrastProblems, inkOn, layers, lightnessContrast, palettes, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
+import { hexToOklch, oklchToHex } from "../../quickshell/logic/oklab.mjs";
 
 const base = { appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: false };
 
@@ -108,4 +109,50 @@ test("a theme without a motion style moves like jelly; an unknown style is rejec
   assert.equal(resolveTheme({ ...base, motionStyle: "smooth" }).motionStyle, "smooth");
   assert.throws(() => resolveTheme({ ...base, motionStyle: "bouncy" }), TypeError);
   assert.throws(() => resolveTheme({ ...base, motionStyle: null }), TypeError);
+});
+
+test("a theme without a palette source keeps the built-in palette; an unknown source is rejected", () => {
+  assert.equal(resolveTheme(base).palette, "pentad");
+  assert.equal(resolveTheme(base).surface, palettes.dark.surface);
+  assert.throws(() => resolveTheme({ ...base, palette: "rainbow" }), /palette source/);
+});
+
+test("a palette grown from a seed takes its hue and keeps the built-in lightness", () => {
+  const seed = "#3A7BD5";
+  const [, , hue] = hexToOklch(seed);
+  for (const appearance of ["dark", "light"]) {
+    const grown = seededPalette(seed, appearance);
+    for (const role of ["surface", "surfaceRaised", "surfaceOverlay", "outline"]) {
+      const [L, C, h] = hexToOklch(grown[role]);
+      assert.ok(Math.abs(L - hexToOklch(palettes[appearance][role])[0]) < 0.01, `${appearance} ${role} lightness`);
+      assert.ok(C > 0.005 && Math.abs(Math.atan2(Math.sin(h - hue), Math.cos(h - hue))) < 0.2, `${appearance} ${role} hue`);
+    }
+  }
+});
+
+test("a grey seed grows grey neutrals", () => {
+  const grown = seededPalette("#808080", "dark");
+  for (const role of ["surface", "surfaceRaised", "surfaceOverlay", "text", "outline"]) assert.ok(hexToOklch(grown[role])[1] < 0.003, role);
+});
+
+test("status colours keep their meaning on a grown palette", () => {
+  for (let degrees = 0; degrees < 360; degrees += 30) {
+    const grown = seededPalette(oklchToHex(0.7, 0.15, degrees * Math.PI / 180), "dark");
+    for (const status of ["success", "warning", "error"]) {
+      const drift = hexToOklch(grown[status])[2] - hexToOklch(palettes.dark[status])[2];
+      assert.ok(Math.abs(Math.atan2(Math.sin(drift), Math.cos(drift))) <= 8 * Math.PI / 180 + 0.01, `${status} at ${degrees}°`);
+    }
+  }
+});
+
+test("every grown palette passes the contrast gate, whatever the seed", () => {
+  for (const appearance of ["dark", "light"])
+    for (let degrees = 0; degrees < 360; degrees += 15)
+      for (const chroma of [0, 0.04, 0.1, 0.2])
+        for (const lightness of [0.4, 0.6, 0.8]) {
+          const accent = oklchToHex(lightness, chroma, degrees * Math.PI / 180);
+          const tokens = resolveTheme({ ...base, appearance, accent, palette: "wallpaper" });
+          assert.deepEqual(contrastProblems(tokens), [], `${appearance} ${accent}`);
+          assert.equal(tokens.surface, seededPalette(accent, appearance).surface, `${appearance} ${accent} kept the grown palette`);
+        }
 });

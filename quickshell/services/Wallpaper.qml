@@ -157,7 +157,9 @@ QtObject {
         if (root.lastPixels) root.candidates = Palette.accentCandidates(root.lastPixels, { appearance: root.look.appearance });
         root.refreshTint();
     }
-    readonly property bool accentFromWallpaper: document.accentFromWallpaper === true
+    // Shell colors from the wallpaper grow the whole palette from the accent, so the accent follows the
+    // image then too, whatever the separate switch says.
+    readonly property bool accentFromWallpaper: document.accentFromWallpaper === true || (theme && theme.palette === 'wallpaper')
     onAccentFromWallpaperChanged: if (accentFromWallpaper) Qt.callLater(applyAutoAccent)
     function applyAutoAccent() {
         if (!accentFromWallpaper || !candidates.length) return '';

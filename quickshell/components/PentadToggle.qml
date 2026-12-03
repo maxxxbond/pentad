@@ -19,7 +19,7 @@ Switch {
     implicitHeight: 36
     implicitWidth: Math.max(indicator.width, contentItem.implicitWidth)
     padding: 0
-    spacing: 10
+    spacing: Metrics.space3
     Accessible.name: accessibleName
     Accessible.role: Accessible.CheckBox
     Accessible.checked: checked

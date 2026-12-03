@@ -173,11 +173,11 @@ Item {
                 visible: root.notificationState.history.length > 0
                 text: root.services.text("Clear all")
                 controlHeight: 26
-                leftPadding: 10
-                rightPadding: 10
+                leftPadding: Metrics.space3
+                rightPadding: Metrics.space3
                 requestedEnabled: root.notificationState.history.length > 0
                 contentItem: Row {
-                    spacing: 6
+                    spacing: Metrics.space2
                     PentadIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         source: Qt.resolvedUrl("../../assets/icons/material/notifications/clear-all-symbolic.svg")
@@ -269,7 +269,7 @@ Item {
                 Column {
                     id: groupColumn
                     width: parent.width
-                    spacing: 6
+                    spacing: Metrics.space2
                     Item {
                         width: parent.width
                         height: group.stacked ? 26 : 0
@@ -287,7 +287,7 @@ Item {
                                 + root.services.text(" notifications")
                                 + (group.expanded ? root.services.text(", collapse") : root.services.text(", expand"))
                             contentItem: Row {
-                                spacing: 6
+                                spacing: Metrics.space2
                                 Text {
                                     id: groupLabel
                                     anchors.verticalCenter: parent.verticalCenter
@@ -373,7 +373,7 @@ Item {
                 x: (parent.width - width) / 2
                 y: (Metrics.controlLarge * 2 - height) / 2
                 width: Math.max(0, parent.width - 20)
-                spacing: 6
+                spacing: Metrics.space2
                 visible: root.groups.length === 0
                 PentadIcon {
                     anchors.horizontalCenter: parent.horizontalCenter

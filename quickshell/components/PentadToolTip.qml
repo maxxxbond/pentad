@@ -167,7 +167,7 @@ Item {
             ? root.bar.QsWindow.window.screen : screen
         readonly property real availableBarWidth: Math.max(1, sourceScreen ? sourceScreen.width : 1920)
         readonly property real barShoulder: 16
-        readonly property real barTextPadding: 10
+        readonly property real barTextPadding: Metrics.space3
         readonly property real barVerticalPadding: 6
         readonly property real barHorizontalOverhead: 2 * (barShoulder + barTextPadding)
         readonly property real barPresetWidth: root.activeBarSizeMode === "compact" ? Metrics.barTooltipCompactWidth

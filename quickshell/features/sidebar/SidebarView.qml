@@ -414,7 +414,7 @@ Item {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { fill: parent; margins: Metrics.space4; bottomMargin: 20 }
+        anchors { fill: parent; margins: Metrics.space4; bottomMargin: Metrics.space5 }
     }
     Item {
         id: workspaceHeader
