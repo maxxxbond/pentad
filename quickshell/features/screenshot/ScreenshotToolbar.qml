@@ -104,6 +104,15 @@ ContinuousSurface {
                 return services.text(all[i].label);
         return '';
     }
+    // Where the button of a tool sits along the toolbar, from its leading edge to the button's centre.
+    function toolOffset(id) {
+        for (let i = 0; i < body.children.length; i++) {
+            const item = body.children[i];
+            if (item.toolId === id)
+                return horizontal ? body.x + item.x + item.width / 2 : body.y + item.y + item.height / 2;
+        }
+        return length / 2;
+    }
     function icon(name) {
         return Qt.resolvedUrl('../../assets/icons/material/screenshot/' + name + '-symbolic.svg');
     }
@@ -184,6 +193,7 @@ ContinuousSurface {
             ScreenshotIconButton {
                 tipBeside: !root.horizontal
                 required property var modelData
+                readonly property string toolId: modelData.id
                 iconSource: root.icon(modelData.icon)
                 accessibleName: root.services.text(modelData.label)
                 helpText: root.help(accessibleName, modelData.id)
@@ -201,6 +211,7 @@ ContinuousSurface {
             ScreenshotIconButton {
                 tipBeside: !root.horizontal
                 required property var modelData
+                readonly property string toolId: modelData.id
                 iconSource: root.icon(modelData.icon)
                 accessibleName: root.services.text(modelData.label)
                 helpText: root.help(accessibleName, modelData.id)

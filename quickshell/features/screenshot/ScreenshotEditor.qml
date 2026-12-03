@@ -512,7 +512,7 @@ Item {
     ScreenshotInspector {
         id: inspector
         objectName: 'screenshot-inspector'
-        readonly property bool fitsBelow: toolbar.y + toolbar.height + Metrics.space2 + height <= root.height - Metrics.space2
+        readonly property bool fitsBelow: toolbar.y + toolbar.height + Metrics.space2 + 5 * Metrics.controlSmall <= root.height - Metrics.space2
         readonly property bool fitsRight: toolbar.x + toolbar.width + Metrics.space2 + width <= root.width - Metrics.space2
         visible: toolbar.visible && hasContent
         services: root.services
@@ -527,9 +527,11 @@ Item {
         endCap: root.shownLineStyle.endCap || 'none'
         dash: root.shownLineStyle.dash || 'solid'
         busy: root.busy
-        // Along a horizontal toolbar, centred under (or over) it; beside a vertical one, level with its top.
-        x: toolbar.horizontal ? Math.max(Metrics.space2, Math.min(root.width - width - Metrics.space2, toolbar.x + (toolbar.width - width) / 2)) : fitsRight ? toolbar.x + toolbar.width + Metrics.space2 : toolbar.x - width - Metrics.space2
-        y: toolbar.horizontal ? (fitsBelow ? toolbar.y + toolbar.height + Metrics.space2 : toolbar.y - height - Metrics.space2) : Math.max(Metrics.space2, Math.min(root.height - height - Metrics.space2, toolbar.y))
+        // Next to the button of the active tool: under (or over) a horizontal toolbar, beside a vertical one.
+        // It unfolds away from the toolbar, so over the toolbar its bottom edge stays put.
+        readonly property real anchorAlong: toolbar.toolOffset(root.tool)
+        x: toolbar.horizontal ? Math.max(Metrics.space2, Math.min(root.width - width - Metrics.space2, toolbar.x + anchorAlong - width / 2)) : fitsRight ? toolbar.x + toolbar.width + Metrics.space2 : toolbar.x - width - Metrics.space2
+        y: toolbar.horizontal ? (fitsBelow ? toolbar.y + toolbar.height + Metrics.space2 : toolbar.y - height - Metrics.space2) : Math.max(Metrics.space2, Math.min(root.height - height - Metrics.space2, toolbar.y + anchorAlong - toolbar.thickness / 2))
         opacity: visible ? 1 : 0
         Behavior on opacity {
             NumberAnimation {

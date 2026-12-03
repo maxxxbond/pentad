@@ -29,7 +29,7 @@ its bend points as a smooth curve (a Catmull-Rom spline drawn as cubic Béziers)
 Double-click on the path adds a bend point and double-click on a bend point removes it; Delete
 removes the bend point that was grabbed last, or the whole annotation when none was. Shift while
 drawing or dragging an end keeps the angle to a multiple of 15°. For lines and arrows the
-properties row (see Toolbar) adds the cap at the start and at the end (none, arrowhead, dot,
+properties card (see Toolbar) adds the cap at the start and at the end (none, arrowhead, dot,
 crossbar) and a solid or dashed line. The choice is remembered per tool until the editor closes. The handles work with the select, line and arrow tools.
 `quickshell/logic/screenshot.mjs` (`pathSegments`) and `tools/pentad_screenshot.py`
 (`path_segments`) compute the same curve, so the saved picture matches the editor.
@@ -104,7 +104,7 @@ development packages the test reports an explicit skip.
 ## Behavior notes
 
 **Look.** The editor uses bundled Material SVGs, borderless continuous surfaces,
-a wrapping toolbar and a properties row beside it that holds only what the
+a wrapping toolbar and a properties card beside it that holds only what the
 current tool or the selected annotation has. Copy success shows a temporary check icon; saved paths and recoverable
 errors stay visible. Settings keep Hyprland setup help behind an information
 button and show the binding-replacement consequence before export.
@@ -168,11 +168,14 @@ region from any tool, and the crop tool still moves it.
 
 **Toolbar.** The toolbar appears only after a region is chosen. Dividers group
 frame tools (select, crop), drawing tools, layers, history, and save/copy/close.
-A properties row sits beside the toolbar (under or over a horizontal one, next to
-a vertical one) whenever the active tool or the selected annotation has
-properties. It names what it edits and shows every choice in place: colour
-swatches, width or text size (presets and a number box), caps and dash for lines
-and arrows, and Delete for a selected annotation. With a drawing tool it sets
+A properties card sits next to the button of the active tool (under or over a
+horizontal toolbar, beside a vertical one) whenever that tool or the selected
+annotation has properties. Its first row names what it edits, with Delete for a
+selected annotation; its second row has one chip per property: colour, width or
+text size, and for lines and arrows the line style. A chip unfolds the card with
+that property's choices (ten swatches, size presets and a number box, or the
+start caps, the dash and the end caps), and picking a colour or a size folds it
+back. With a drawing tool it sets
 what the next annotation gets; with an annotation selected it changes that
 annotation. A locked annotation shows its properties disabled. A grip at its
 leading end drags it along the selection contour only:
@@ -185,7 +188,7 @@ The `screenshot-editor` headless scenario
 (`node scripts/test-quickshell-headless.mjs --scenario screenshot-editor`)
 renders a synthetic desktop to PNG in a private virtual KWin output and captures
 window hover, crosshair, region drag, selection with the default dock, the
-toolbar docked vertically on both sides and the properties row of the arrow tool. It drives canvas
+toolbar docked vertically on both sides and the properties card of the arrow tool. It drives canvas
 state and toolbar drag signals directly instead of generating pointer input, so
 real pointer delivery, the hidden cursor on Hyprland, live capture and the
 clipboard need a manual check.

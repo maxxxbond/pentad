@@ -662,6 +662,7 @@
     "Left {unit} masked: {value} is no longer the /dev/null link.": "Не знято маску з {unit}: {value} уже не посилання на /dev/null.",
     "Light": "Світлий",
     "Line": "Лінія",
+    "Line style": "Стиль лінії",
     "Line start": "Початок лінії",
     "Line end": "Кінець лінії",
     "Crossbar": "Риска",
