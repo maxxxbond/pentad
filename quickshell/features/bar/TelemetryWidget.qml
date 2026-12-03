@@ -76,13 +76,16 @@ Item {
                 delegate: Row {
                     required property var modelData
                     readonly property var metricRatio: root.metricRatio(modelData.name)
+                    // Whole percent: a sample that moves less than that changes nothing on screen,
+                    // so it must not start the disc's animation and repaint the bar.
+                    readonly property real discRatio: Number.isFinite(metricRatio) ? Math.round(metricRatio * 100) / 100 : 0
                     readonly property string labelText: root.metricText(modelData.name)
                     spacing: Metrics.space1
                     height: 20
                     TelemetryDisc {
                         glyph: modelData.glyph
                         fallbackSource: modelData.fallback
-                        ratio: Number.isFinite(parent.metricRatio) ? parent.metricRatio : 0
+                        ratio: parent.discRatio
                         ink: Theme.tokens.textStrong
                     }
                     Text {
@@ -117,6 +120,7 @@ Item {
         contentItem: TelemetryDetails {
             services: root.services
             value: root.value
+            animated: details.opened
         }
     }
     Accessible.name: "System telemetry"

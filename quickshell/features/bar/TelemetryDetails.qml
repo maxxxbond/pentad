@@ -10,6 +10,9 @@ Item {
     id: root
     required property var services
     property var value: null
+    // False while the popover is closed: a hidden gauge then follows the value without
+    // animating, so a closed popover does no work on every telemetry sample.
+    property bool animated: true
     readonly property var memory: value ? value.memory : null
     readonly property var gpus: value && value.gpus ? value.gpus : []
     readonly property alias gpuDelegates: gpuRepeater
@@ -58,7 +61,7 @@ Item {
                     ? Math.max(0, Math.min(1, resource.ratio)) : 0
                 property real displayedFraction: fraction
                 Behavior on displayedFraction {
-                    enabled: !Motion.reducedMotion && Number.isFinite(resource.ratio)
+                    enabled: root.animated && !Motion.reducedMotion && Number.isFinite(resource.ratio)
                     NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
                 }
                 ShapePath {

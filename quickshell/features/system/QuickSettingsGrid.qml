@@ -15,6 +15,10 @@ Item {
     readonly property var quickSettings: services.quickSettings
     readonly property var quickState: quickSettings ? quickSettings.state : ({ kind: "unavailable" })
     readonly property var tiles: makeTiles()
+    // The desktop state is replaced on every telemetry sample; reading only this flag keeps the
+    // tiles from being rebuilt every second while nothing they show has changed.
+    readonly property bool inhibited: !!services.desktop && !!services.desktop.state.value
+        && services.desktop.state.value.inhibited === true
     signal detailsRequested(string section)
 
     // The quick settings service refreshes periodically only while a grid is on screen.
@@ -65,7 +69,6 @@ Item {
         const ready = quickState.kind === "ready" ? quickState.value : ({});
         const networkState = services.network ? services.network.state : ({ kind: "unavailable" });
         const wifi = Rules.wifiTileState(networkState, t);
-        const desktopState = services.desktop ? services.desktop.state : ({ value: {} });
         const notifyState = services.notifications ? services.notifications.state : ({});
         const profileState = services.power ? services.power.profileState : ({ kind: "unavailable" });
         const themeDocument = services.config.documents.theme || ({});
@@ -84,7 +87,7 @@ Item {
             { key: "bluetooth", title: "Bluetooth", subtitle: bluetoothAvailable ? (ready.bluetooth ? ((ready.bluetoothDevices || []).find(function(item) { return item.connected; })?.label || t("Not connected")) : "") : t("Unavailable"), icon: "controls/bluetooth-symbolic.svg", available: bluetoothAvailable, active: ready.bluetooth === true, pending: ready.busy && quickSettings.operation && (quickSettings.operation.kind === "bluetooth" || quickSettings.operation.kind === "bluetooth-device"), error: ready.errorSetting === "bluetooth" ? ready.error : "", section: "bluetooth" },
             { key: "vpn", title: "VPN", subtitle: vpn ? vpn.name : t("No saved VPN"), icon: "controls/vpn-key-symbolic.svg", available: vpnProfiles.length > 0, active: !!vpn && vpn.active, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "vpn", error: ready.errorSetting === "vpn" ? ready.error : "", section: "vpn", vpns: vpnProfiles },
             { key: "airplane", title: t("Airplane mode"), subtitle: ready.airplaneAvailable === true ? "" : t("Unavailable"), icon: "controls/flight-symbolic.svg", available: ready.airplaneAvailable === true, active: ready.airplane === true, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "airplane", error: ready.errorSetting === "airplane" ? ready.error : "" },
-            { key: "inhibit", title: t("Keep awake"), subtitle: "", icon: "controls/coffee-symbolic.svg", available: !!services.desktop && !services.desktop.preview && !services.desktop.safeMode, active: !!(desktopState.value && desktopState.value.inhibited), pending: !!(services.desktop && services.desktop.inhibitRequest) },
+            { key: "inhibit", title: t("Keep awake"), subtitle: "", icon: "controls/coffee-symbolic.svg", available: !!services.desktop && !services.desktop.preview && !services.desktop.safeMode, active: root.inhibited, pending: !!(services.desktop && services.desktop.inhibitRequest) },
             { key: "overnight", title: t("Overnight mode"), subtitle: !overnightOn ? "" : overnightEnd ? t("Until {time}", { time: overnightEnd }) : t("Until turned off"), icon: "controls/bedtime-symbolic.svg", available: !!overnight && overnight.available === true, active: overnightOn, pending: !!overnight && overnight.pending === true },
             { key: "night", title: t("Night light"), subtitle: ready.nightAvailable ? "" : t("Unavailable"), icon: "controls/dark-mode-symbolic.svg", available: ready.nightAvailable === true, active: ready.night === true, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "night", error: ready.errorSetting === "night" ? ready.error : "" },
             { key: "dnd", title: t("Do not disturb"), subtitle: notifyState.status === "available" ? (notifyState.dnd !== true && notifyState.focus === true ? focusReasonLabel(notifyState.focusReason) : "") : notifyState.status === "another-server" ? t("Other service") : t("No service"), reason: notifyState.status === "another-server" ? t("Another service manages notifications") : t("Notification service unavailable"), icon: "controls/notifications-off-symbolic.svg", available: notifyState.status === "available", active: notifyState.status === "available" && (notifyState.dnd === true || notifyState.focus === true), pending: false },
