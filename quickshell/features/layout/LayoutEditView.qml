@@ -113,6 +113,23 @@ FocusScope {
     function sizeLabel(size) {
         return tr(size.charAt(0).toUpperCase() + size.slice(1));
     }
+    // A section's name while a widget is carried: where it may land keeps its name, where it may
+    // not says why.
+    function zoneNote(zone) {
+        if (!held)
+            return zoneLabel(zone);
+        const verdict = Edit.dropVerdict(layout.widgets, catalog, held.moduleId, zone);
+        if (verdict.ok)
+            return zoneLabel(zone);
+        return verdict.reason === "full" ? tr("{section} is full", {
+            section: zoneLabel(zone)
+        }) : tr("Does not fit in {section}", {
+            section: zoneLabel(zone)
+        });
+    }
+    // How strongly a section that takes the carried widget lights up.
+    readonly property real takesStrength: Math.min(1, 3 * Metrics.stateSelected)
+    readonly property color takesFill: Qt.tint(Theme.tokens.surface, Qt.alpha(Theme.tokens.accent, takesStrength))
     function accepts(zone) {
         return !!held && Edit.dropVerdict(layout.widgets, catalog, held.moduleId, zone).ok;
     }
@@ -458,8 +475,21 @@ FocusScope {
             width: parent.width - 2 * x
             height: Metrics.controlMedium
             radius: height / 2
-            color: Qt.alpha(Theme.tokens.accent, Metrics.stateSelected)
-            opacity: !!root.held && !live.refuses ? (live.target ? 1 : 0.5) : 0
+            color: Qt.alpha(Theme.tokens.accent, root.takesStrength)
+            opacity: !!root.held && !live.refuses ? 1 : 0
+            Behavior on opacity {
+                enabled: !Theme.tokens.reducedMotion
+                NumberAnimation {
+                    duration: Motion.short
+                }
+            }
+        }
+        // A section that will not take the carried widget goes dark.
+        Rectangle {
+            width: parent.width
+            height: root.barHeight
+            color: Theme.tokens.scrim
+            opacity: live.refuses ? 1 : 0
             Behavior on opacity {
                 enabled: !Theme.tokens.reducedMotion
                 NumberAnimation {
@@ -472,6 +502,7 @@ FocusScope {
             capsule: true
             visible: !!root.held && !live.refuses
             active: live.target
+            restColor: Qt.alpha(Theme.tokens.accent, Metrics.stateDisabled)
             strokeWidth: 1.5
             dashLength: 6
             gapLength: 5
@@ -565,13 +596,13 @@ FocusScope {
             height: Metrics.space5
             capsule: true
             extent: height / 2
-            fill: live.target ? Theme.tokens.accent : Theme.tokens.surface
+            fill: live.target ? Theme.tokens.accent : live.refuses ? Theme.tokens.surface : root.takesFill
             PentadText {
                 id: tagText
                 anchors.centerIn: parent
-                text: root.zoneLabel(live.zone)
+                text: root.zoneNote(live.zone)
                 role: "caption"
-                color: live.target ? Theme.tokens.onAccent : live.refuses ? Theme.tokens.textFaint : Theme.tokens.textMuted
+                color: live.target ? Theme.tokens.onAccent : live.refuses ? Theme.tokens.textFaint : Theme.tokens.accent
                 font.weight: Font.Medium
                 wrapMode: Text.NoWrap
             }
@@ -614,7 +645,7 @@ FocusScope {
         ContinuousSurface {
             anchors.fill: parent
             extent: Metrics.radiusLarge + Metrics.space1
-            fill: Theme.tokens.surface
+            fill: !!root.held && !card.refuses ? root.takesFill : Theme.tokens.surface
         }
         DropOutline {
             anchors.fill: parent
@@ -622,6 +653,7 @@ FocusScope {
             extent: Metrics.radiusLarge
             visible: !!root.held && !card.refuses
             active: card.target
+            restColor: Qt.alpha(Theme.tokens.accent, Metrics.stateDisabled)
             strokeWidth: 1.5
             dashLength: 6
             gapLength: 5
@@ -632,9 +664,9 @@ FocusScope {
             y: Metrics.space3
             height: Metrics.space5
             verticalAlignment: Text.AlignVCenter
-            text: root.zoneLabel(card.zone)
+            text: root.zoneNote(card.zone)
             role: "caption"
-            color: Theme.tokens.textMuted
+            color: !!root.held && !card.refuses ? Theme.tokens.accent : Theme.tokens.textMuted
             font.weight: Font.Medium
             wrapMode: Text.NoWrap
         }
@@ -719,6 +751,7 @@ FocusScope {
             extent: Metrics.radiusLarge + Metrics.space1
             visible: !!root.held && !!root.held.instanceId
             active: root.overTray
+            restColor: Qt.alpha(Theme.tokens.accent, Metrics.stateDisabled)
             strokeWidth: 1.5
             dashLength: 6
             gapLength: 5
@@ -1004,7 +1037,7 @@ FocusScope {
                     section: root.zoneLabel(root.hoverZone)
                 });
             }
-            return root.overTray && root.held.instanceId ? root.tr("Release to take it off") : root.tr("Drag to a section");
+            return root.overTray && root.held.instanceId ? root.tr("Release to take it off") : root.tr("Drop it on a lit section");
         }
         width: card.width + 2 * room
         height: card.height + 2 * room
