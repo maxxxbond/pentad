@@ -2133,7 +2133,14 @@
     "Files — Pictures": "Файли — Зображення",
     "Calculator · Enter copies": "Калькулятор · Enter копіює",
     "App": "Програма",
-    "Recent project": "Нещодавній проєкт"
+    "Recent project": "Нещодавній проєкт",
+    "Type to find a window": "Друкуйте, щоб знайти вікно",
+    "New workspace": "Новий простір",
+    "Play": "Ігри",
+    "Resume": "Продовжити",
+    "Here": "Тут",
+    "Move": "Перемістити",
+    "Find a window by typing": "Знайти вікно, друкуючи"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",
