@@ -15,6 +15,11 @@ QtObject {
     property real velocity: 0
     property bool active: true
     property bool autoStep: true
+    // The surface's length along its travel in px. With it the spring stops as soon as what is left
+    // of the wobble moves the outline less than a quarter of a pixel; without it, on fixed thresholds.
+    property real extent: 0
+    // px a unit of deform moves on screen: the stretch along the surface or the shoulders, if larger.
+    readonly property real pixelsPerDeform: Math.max(extent, style.limits.max > 0 ? style.limits.shoulder / style.limits.max : 0)
     readonly property bool reduced: Theme.tokens.reducedMotion
     readonly property var style: JellyLogic.motionStyle(Theme.tokens.motionStyle)
     readonly property real deform: reduced ? 0 : value
@@ -32,7 +37,10 @@ QtObject {
         if (!(dt > 0) || reduced) return;
         const next = JellyLogic.stepDeform(value, rate, velocity, dt, style);
         // A still surface comes to rest on exactly 0, so the frame loop can stop.
-        const still = velocity === 0 && Math.abs(next.value) < 0.0002 && Math.abs(next.velocity) < 0.002;
+        const px = extent > 0 ? pixelsPerDeform : 0;
+        const still = velocity === 0 && (px > 0
+            ? Math.abs(next.value) * px < 0.25 && Math.abs(next.velocity) * px < 8
+            : Math.abs(next.value) < 0.0002 && Math.abs(next.velocity) < 0.002);
         value = still ? 0 : next.value;
         rate = still ? 0 : next.velocity;
     }
