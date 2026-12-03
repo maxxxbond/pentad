@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contentReveal, deformTarget, jellyLimits, jellyScale, jellySpring, motionStyle, motionStyles, shoulderSpread, stepDeform, stepTravel, travelSprings } from "../../quickshell/logic/jelly.mjs";
+import { contentReveal, deformTarget, glideLead, stepGlide, jellyLimits, jellyScale, jellySpring, motionStyle, motionStyles, shoulderSpread, stepDeform, stepTravel, travelSprings } from "../../quickshell/logic/jelly.mjs";
 import { motionStyles as styleNames } from "../../quickshell/logic/theme.mjs";
 
 // Runs a surface `length` px long the way the surface host does, at `hz` frames per second:
@@ -173,4 +173,54 @@ test("content fades in with the smooth style and is always whole with jelly", ()
     const middle = contentReveal((style.reveal[0] + style.reveal[1]) / 2, style);
     assert.ok(Math.abs(middle - 0.5) < 1e-9);
     assert.equal(contentReveal(NaN, style), 0);
+});
+
+// A bar tooltip 96 px wide gliding from one icon to the next one 40 px to the right.
+function glide(style, { hz = 60, seconds = 1.2, from = { left: 0, right: 96, height: 28 }, to = { left: 40, right: 136, height: 28 } } = {}) {
+    let state = { ...from, leftVelocity: 0, rightVelocity: 0, heightVelocity: 0, lead: glideLead(from, to) };
+    const frames = [];
+    for (let t = 0; t < seconds; t += 1 / hz) {
+        state = stepGlide(state, to, 1 / hz, style);
+        frames.push(state);
+        if (state.done) break;
+    }
+    return frames;
+}
+
+test("a glide leads with the edge on the side it travels to", () => {
+    assert.equal(glideLead({ left: 0, right: 96 }, { left: 40, right: 136 }), 1);
+    assert.equal(glideLead({ left: 40, right: 136 }, { left: 0, right: 96 }), -1);
+    assert.equal(glideLead({ left: 0, right: 96 }, { left: -32, right: 128 }), 0);
+    for (const name of Object.keys(motionStyles)) {
+        const frames = glide(motionStyles[name]);
+        const early = frames[3];
+        assert.ok(early.right - 136 > early.left - 40, name + ": the right edge is ahead early on");
+        assert.ok(early.right - early.left > 96, name + ": the tooltip stretches on the way");
+    }
+});
+
+test("every style lands the glide exactly on the target within half a second", () => {
+    for (const name of Object.keys(motionStyles)) {
+        for (const hz of [60, 144]) {
+            const frames = glide(motionStyles[name], { hz });
+            const last = frames.at(-1);
+            assert.ok(last.done, name + " at " + hz + " Hz lands");
+            assert.ok(frames.length / hz < 0.5, name + " at " + hz + " Hz lands in " + frames.length / hz + " s");
+            assert.deepEqual([last.left, last.right, last.height], [40, 136, 28]);
+        }
+    }
+});
+
+test("jelly swings past the target and smooth never does", () => {
+    const most = frames => Math.max(...frames.map(f => f.right));
+    assert.ok(most(glide(motionStyles.jelly)) > 137, "jelly's leading edge swings past");
+    assert.ok(most(glide(motionStyles.smooth)) <= 136.01, "smooth stops on the target");
+    assert.ok(Math.min(...glide(motionStyles.smooth).map(f => f.left)) >= -0.01, "smooth's trailing edge never pulls back");
+});
+
+test("a glide never turns inside out and keeps a usable height", () => {
+    for (const name of Object.keys(motionStyles)) {
+        const frames = glide(motionStyles[name], { from: { left: 0, right: 240, height: 48 }, to: { left: 200, right: 296, height: 28 } });
+        assert.ok(frames.every(f => f.right >= f.left && f.height > 0), name);
+    }
 });

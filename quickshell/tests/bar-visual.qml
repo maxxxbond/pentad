@@ -138,7 +138,7 @@ ShellRoot {
         const titleGlobal = title.mapToGlobal(0, 0);
         const detailGlobal = detail.mapToGlobal(0, 0);
         return {
-            width: popup.width, height: popup.height,
+            width: popup.captureItem.width, height: popup.captureItem.height,
             titleX: titleGlobal.x, titleY: titleGlobal.y, titleWidth: title.width, titleHeight: title.height,
             detailX: detailGlobal.x, detailY: detailGlobal.y, detailWidth: detail.width, detailHeight: detail.height
         };
@@ -318,16 +318,16 @@ ShellRoot {
                     root.updateChecks = root.updateChecks.concat([
                         { name: 'tooltip-uses-real-bar-face-ancestor', passed: barTooltip.bar === tooltipBar
                             && tooltipBar.objectName === 'pentad-bar-face' },
-                        { name: 'discord-tooltip-uses-fixed-compact-preset', passed: popup.implicitWidth === Metrics.barTooltipCompactWidth
-                            && popup.implicitHeight === Metrics.barTooltipCompactHeight
+                        { name: 'discord-tooltip-uses-fixed-compact-preset', passed: popup.captureItem.width === Metrics.barTooltipCompactWidth
+                            && popup.captureItem.height === Metrics.barTooltipCompactHeight
                             && barTooltip.activeBarSizeMode === 'compact',
-                            detail: JSON.stringify({ size: [popup.implicitWidth, popup.implicitHeight], mode: barTooltip.activeBarSizeMode }) },
+                            detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height], mode: barTooltip.activeBarSizeMode }) },
                         { name: 'discord-label-is-not-elided', passed: !!discordLabel && discordLabel.truncated === false,
                             detail: JSON.stringify(discordLabel ? { width: discordLabel.width,
                                 implicitWidth: discordLabel.implicitWidth, truncated: discordLabel.truncated } : null) },
                         { name: 'left-edge-tooltip-remains-on-screen', passed: popupTop.x >= screenLeft
-                            && popupTop.x + popup.width <= screenLeft + screenWidth + 1,
-                            detail: JSON.stringify({ x: popupTop.x, width: popup.width, screenLeft: screenLeft,
+                            && popupTop.x + popup.captureItem.width <= screenLeft + screenWidth + 1,
+                            detail: JSON.stringify({ x: popupTop.x, width: popup.captureItem.width, screenLeft: screenLeft,
                                 screenWidth: screenWidth, hostWindowX: tooltipFixtureWindow.contentItem.mapToGlobal(0, 0).x,
                                 anchorX: popup.anchor.rect.x, triggerCenterX: popup.triggerCenterX,
                                 popupScreenX: popup.screen ? popup.screen.x : null,
@@ -350,9 +350,9 @@ ShellRoot {
                         passed: barTooltip.currentText === expectedLongTitle.text
                             && barTooltip.currentDetail === expectedLongDetail.text
                             && barTooltip.activeBarSizeMode === 'compact'
-                            && popup.width === Metrics.barTooltipCompactWidth
-                            && popup.height === Metrics.barTooltipCompactHeight,
-                        detail: JSON.stringify({ size: [popup.width, popup.height],
+                            && popup.captureItem.width === Metrics.barTooltipCompactWidth
+                            && popup.captureItem.height === Metrics.barTooltipCompactHeight,
+                        detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height],
                             measuredTextHeight: expectedLongTitle.implicitHeight + expectedLongDetail.implicitHeight
                                 + 3 + 2 * popup.barVerticalPadding,
                             labelWidth: popup.labelWidth, currentText: barTooltip.currentText,
@@ -384,19 +384,19 @@ ShellRoot {
                         passed: barTooltip.currentText === expectedLongTitle.text
                             && barTooltip.currentDetail === expectedLongDetail.text
                             && barTooltip.activeBarSizeMode === 'status'
-                            && popup.width === Metrics.barTooltipStatusWidth
-                            && popup.height === Metrics.barTooltipStatusHeight,
-                        detail: JSON.stringify({ size: [popup.width, popup.height], mode: barTooltip.activeBarSizeMode,
+                            && popup.captureItem.width === Metrics.barTooltipStatusWidth
+                            && popup.captureItem.height === Metrics.barTooltipStatusHeight,
+                        detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height], mode: barTooltip.activeBarSizeMode,
                             currentText: barTooltip.currentText, currentDetail: barTooltip.currentDetail }) });
                     root.updateChecks.push({ name: 'right-edge-tooltip-remains-on-screen', passed: popupTop.x >= screenLeft
-                        && popupTop.x + popup.width <= screenLeft + screenWidth + 1,
-                        detail: JSON.stringify({ x: popupTop.x, width: popup.width, screenLeft: screenLeft,
+                        && popupTop.x + popup.captureItem.width <= screenLeft + screenWidth + 1,
+                        detail: JSON.stringify({ x: popupTop.x, width: popup.captureItem.width, screenLeft: screenLeft,
                             screenWidth: screenWidth, hostWindowX: tooltipFixtureWindow.contentItem.mapToGlobal(0, 0).x,
                             anchorX: popup.anchor.rect.x, popupScreenX: popup.screen ? popup.screen.x : null,
                             barGlobalX: tooltipBar.mapToGlobal(0, 0).x, triggerCenterX: popup.triggerCenterX,
                             contentLeft: popup.geometry.contentLeft, contentRight: popup.geometry.contentRight }) });
                     root.updateChecks.push({ name: 'right-edge-trigger-projects-into-contour',
-                        passed: popup.triggerCenterX >= 0 && popup.triggerCenterX <= popup.width });
+                        passed: popup.triggerCenterX >= popup.captureItem.x && popup.triggerCenterX <= popup.captureItem.x + popup.captureItem.width });
                     popup.captureItem.grabToImage(function(result) {
                         root.updateChecks.push({ name: 'native-right-edge-popup-captured',
                             passed: result.saveToFile(Quickshell.env('PENTAD_TOOLTIP_EDGE_CAPTURE_PATH')) });
@@ -454,8 +454,8 @@ ShellRoot {
             const popup = tooltip.window;
             const title = root.findNamedItem(popup.captureItem, 'tooltip-title');
             const detail = root.findNamedItem(popup.captureItem, 'tooltip-detail');
-            const sizeIsStable = popup.width === Metrics.barTooltipStatusWidth
-                && popup.height === Metrics.barTooltipStatusHeight
+            const sizeIsStable = popup.captureItem.width === Metrics.barTooltipStatusWidth
+                && popup.captureItem.height === Metrics.barTooltipStatusHeight
                 && tooltip.activeBarSizeMode === 'status';
             const geometryStable = root.audioTooltipGeometryMatches(tooltip);
             const checkGeometry = function(name, textIsLatest, requireStableTextRows) {
@@ -465,7 +465,7 @@ ShellRoot {
                     && (!requireStableTextRows || (Math.abs(title.mapToGlobal(0, 0).y - root.audioTooltipGeometry.titleY) < 0.1
                         && Math.abs(detail.mapToGlobal(0, 0).y - root.audioTooltipGeometry.detailY) < 0.1));
                 root.updateChecks.push({ name: name, passed: sizeIsStable && geometryStable && rowRects && textIsLatest,
-                    detail: JSON.stringify({ size: [popup.width, popup.height], mode: tooltip.activeBarSizeMode,
+                    detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height], mode: tooltip.activeBarSizeMode,
                         title: title ? { text: title.text, truncated: title.truncated, y: title.mapToGlobal(0, 0).y,
                             width: title.width, height: title.height } : null,
                         detail: detail ? { text: detail.text, truncated: detail.truncated,
@@ -479,12 +479,12 @@ ShellRoot {
                 if (!tooltip.requested || tooltip.exposure < 0.95 || tooltip.currentDetail !== '9%') return;
                 root.updateChecks.push({ name: 'production-audio-tooltip-uses-fixed-status-preset',
                     passed: sizeIsStable && tooltip.animateContent === false,
-                    detail: JSON.stringify({ width: popup.width, height: popup.height, mode: tooltip.activeBarSizeMode,
+                    detail: JSON.stringify({ width: popup.captureItem.width, height: popup.captureItem.height, mode: tooltip.activeBarSizeMode,
                         animateContent: tooltip.animateContent }) });
                 root.updateChecks.push({ name: 'audio-9-percent-fits-within-fixed-status-preset',
                     passed: tooltip.currentDetail === '9%' && detail && detail.text === '9%'
                         && detail.truncated === false,
-                    detail: JSON.stringify({ size: [popup.width, popup.height], titleHeight: title ? title.height : null,
+                    detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height], titleHeight: title ? title.height : null,
                         detailHeight: detail ? detail.height : null, text: tooltip.currentDetail }) });
                 captureAudioTooltip('09', 1, tooltip);
                 return;
@@ -566,7 +566,7 @@ ShellRoot {
                 if (tooltip.currentText !== 'Audio unavailable' || tooltip.currentDetail !== '') return;
                 root.updateChecks.push({ name: 'unavailable-audio-retains-status-preset',
                     passed: sizeIsStable && !!title && title.text === 'Audio unavailable',
-                    detail: JSON.stringify({ text: tooltip.currentText, size: [popup.width, popup.height] }) });
+                    detail: JSON.stringify({ text: tooltip.currentText, size: [popup.captureItem.width, popup.captureItem.height] }) });
                 captureAudioTooltip('unavailable', 12, tooltip);
                 return;
             }
