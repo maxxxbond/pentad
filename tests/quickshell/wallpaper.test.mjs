@@ -144,7 +144,7 @@ test("candidates follow the dominant hues and stay readable on the surface", () 
   for (const appearance of ["dark", "light"]) {
     const candidates = accentCandidates(pixels, { appearance });
     assert.ok(candidates.length >= 2, appearance);
-    const surface = appearance === "dark" ? "#111311" : "#FAFAFA";
+    const surface = appearance === "dark" ? "#0D0F0D" : "#FAFAFA";
     for (const { hex } of candidates) assert.ok(contrastRatio(hex, surface) >= 3, `${appearance} ${hex}`);
     const [first, second] = candidates.map(({ hex }) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
     assert.ok(first[2] > first[0], `blue leads: ${candidates[0].hex}`);
@@ -161,14 +161,14 @@ test("close hues merge into one candidate", () => {
 test("recolor stops reproduce Moldavite for the default theme", () => {
   const stops = recolorStops({ appearance: "dark", accent: "#869677" });
   assert.deepEqual(stops.map(([position]) => position), [0, 0.2, 0.5, 0.75, 1]);
-  assert.deepEqual([stops[0][1], stops[1][1], stops[3][1]], ["#111311", "#191D18", "#869677"]);
+  assert.deepEqual([stops[0][1], stops[1][1], stops[3][1]], ["#0D0F0D", "#191D18", "#869677"]);
   // The computed midtone and highlight stay within a few steps of the hand-picked map.
   const near = (hex, target) => [1, 3, 5].every(i => Math.abs(parseInt(hex.slice(i, i + 2), 16) - parseInt(target.slice(i, i + 2), 16)) <= 12);
   assert.ok(near(stops[2][1], "#3E4B36"), stops[2][1]);
   assert.ok(near(stops[4][1], "#EBF0E6"), stops[4][1]);
   const light = recolorStops({ appearance: "light", accent: "#3E4A37" });
   assert.equal(light[4][1], "#F9FAF7");
-  assert.match(stopsArgument(stops), /^0:#111311,0\.2:#191D18,0\.5:#[0-9A-F]{6},0\.75:#869677,1:#[0-9A-F]{6}$/);
+  assert.match(stopsArgument(stops), /^0:#0D0F0D,0\.2:#191D18,0\.5:#[0-9A-F]{6},0\.75:#869677,1:#[0-9A-F]{6}$/);
 });
 
 test("a clean install draws a shipped wallpaper that suits the theme", () => {

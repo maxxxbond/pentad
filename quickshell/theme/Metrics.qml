@@ -103,11 +103,13 @@ QtObject {
     readonly property int capsulePadding: 4
     readonly property int attachedShoulder: 32
     readonly property int attachedRadius: 32
-    // One quiet shadow for floating shell surfaces: 0 6px 18px rgba(0,0,0,.16). The room is the
-    // transparent margin a window keeps on its free edges so the blur is never clipped.
+    // One quiet shadow for floating shell surfaces: 0 6px 18px black, at 16 % on the light theme.
+    // A dark surface over dark content needs a stronger one to read as lifted, so the dark theme
+    // draws it at 40 %. The room is the transparent margin a window keeps on its free edges so the
+    // blur is never clipped.
     readonly property int overlayShadowOffset: 6
     readonly property int overlayShadowBlur: 18
-    readonly property real overlayShadowOpacity: 0.16
+    readonly property real overlayShadowOpacity: Theme.config.appearance === "dark" ? 0.4 : 0.16
     // Measured fade: below one 8-bit level by about 30 px under the edge; 32 matches the shell's shadow allowance.
     readonly property int overlayShadowRoom: 32
     // A held item (the drag chip) floats higher than a surface: a deeper, darker shadow, and the
