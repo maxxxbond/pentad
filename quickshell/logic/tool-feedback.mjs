@@ -8,6 +8,30 @@ export const FLASH_MS = 1500;
 // Tools the Capture button stands for: while one of them works, Capture shows it.
 export const captureKinds = Object.freeze(['record', 'ocr', 'translate', 'image-search', 'qr-scan', 'screenshot']);
 
+// Tools that read the chosen area. While one works, the area shows the scanner (features/system/ScanOverlay.qml).
+export const scanKinds = Object.freeze(['ocr', 'translate', 'qr-scan', 'image-search']);
+// The beam crosses the area at least once, even when the tool answers at once, and the finish
+// (success or failure) stays this long before the scanner fades.
+export const SCAN_MIN_MS = 700;
+export const SCAN_FINISH_MS = 650;
+
+// How long to wait before showing a result that arrived `now`, for a scan that started at `startedAt`.
+export function scanFinishDelay(startedAt, now) {
+  if (!Number.isFinite(startedAt) || !Number.isFinite(now)) return 0;
+  return Math.max(0, Math.min(SCAN_MIN_MS, startedAt + SCAN_MIN_MS - now));
+}
+
+// The chosen area on one output: a rect in that output's own coordinates, or null when the area is
+// elsewhere. `area` and `screen` are both in compositor coordinates ({ x, y, width, height }).
+export function areaOnScreen(area, screen) {
+  if (!area || !screen) return null;
+  const values = [area.x, area.y, area.width, area.height, screen.x, screen.y, screen.width, screen.height];
+  if (!values.every(Number.isFinite) || !(area.width > 0) || !(area.height > 0)) return null;
+  const cx = area.x + area.width / 2, cy = area.y + area.height / 2;
+  if (cx < screen.x || cy < screen.y || cx >= screen.x + screen.width || cy >= screen.y + screen.height) return null;
+  return { x: area.x - screen.x, y: area.y - screen.y, width: area.width, height: area.height };
+}
+
 const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) =>
   args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
 const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));

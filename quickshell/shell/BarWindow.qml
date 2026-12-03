@@ -118,6 +118,10 @@ PanelWindow {
         leftContentStart: bar.horizontalInset
         leftContentEnd: bar.leftContentRight
     }
+    ScanOverlay {
+        screen: window.screen
+        services: window.services
+    }
     LevelOverlay {
         screen: window.screen
         services: window.services

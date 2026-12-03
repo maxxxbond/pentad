@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLASH_MS, captureKinds, exportFeedback, feedbackFor, wordCount, workingTitle }
+import { FLASH_MS, SCAN_MIN_MS, areaOnScreen, captureKinds, exportFeedback, feedbackFor, scanFinishDelay, scanKinds, wordCount, workingTitle }
   from '../../quickshell/logic/tool-feedback.mjs';
 import { regionActions } from '../../quickshell/logic/bar-tools.mjs';
 
@@ -52,4 +52,30 @@ test('overlay exports report the saved file or the copy', () => {
 test('Capture stands for area tools only, and a flash is short', () => {
   for (const kind of captureKinds) if (kind !== 'screenshot') assert.ok(regionActions.includes(kind), kind);
   assert.ok(FLASH_MS >= 1000 && FLASH_MS <= 2500);
+});
+
+test('the scanner covers the tools that read the chosen area', () => {
+  assert.deepEqual([...scanKinds].sort(), ['image-search', 'ocr', 'qr-scan', 'translate']);
+  for (const kind of scanKinds) assert.ok(captureKinds.includes(kind), kind);
+});
+
+test('a result waits until the beam has crossed the area once', () => {
+  assert.equal(scanFinishDelay(1000, 1000), SCAN_MIN_MS);
+  assert.equal(scanFinishDelay(1000, 1300), SCAN_MIN_MS - 300);
+  assert.equal(scanFinishDelay(1000, 5000), 0);
+  assert.equal(scanFinishDelay(1000, 500), SCAN_MIN_MS);
+  assert.equal(scanFinishDelay(NaN, 1000), 0);
+});
+
+test('the scanned area is drawn only on the output it is on, in that output\'s coordinates', () => {
+  const left = { x: 0, y: 0, width: 1920, height: 1080 };
+  const right = { x: 1920, y: 0, width: 2560, height: 1440 };
+  const area = { x: 2000, y: 100, width: 300, height: 200 };
+  assert.equal(areaOnScreen(area, left), null);
+  assert.deepEqual(areaOnScreen(area, right), { x: 80, y: 100, width: 300, height: 200 });
+  // An area across the seam belongs to the output holding its centre.
+  assert.deepEqual(areaOnScreen({ x: 1800, y: 0, width: 100, height: 50 }, left), { x: 1800, y: 0, width: 100, height: 50 });
+  assert.equal(areaOnScreen({ x: 10, y: 10, width: 0, height: 20 }, left), null);
+  assert.equal(areaOnScreen(null, left), null);
+  assert.equal(areaOnScreen(area, null), null);
 });

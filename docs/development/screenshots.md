@@ -214,6 +214,16 @@ while recording it is a red stop button, and when a tool ends it flashes its res
 ([island](island.md) has the feedback rules). Every bar tool button gives under the pointer on press
 and springs back.
 
+While a tool reads the chosen area (copy text, translate, read a code, search by image) the area keeps a
+scanner on top of the screen: a frame with viewfinder corners and a beam sweeping down through it
+(`features/system/ScanOverlay.qml`, one input-transparent overlay window per output, drawing
+`ScanEffect.qml`). The overlay follows `Desktop.toolArea`, the area in compositor coordinates, and draws
+it only on the output holding its centre (`areaOnScreen` in `logic/tool-feedback.mjs`). The beam
+crosses at least once even when the tool answers at once (`SCAN_MIN_MS`); then the area washes green
+for a result or red with one shake for a failure, holds `SCAN_FINISH_MS` and fades. A cancel or an
+engine list just fades. The tool works on its own crop of the frozen screen, so the scanner never shows
+in what it reads. With reduced motion the beam stands still and the wash breathes.
+
 ## Capture history
 
 Every saved screenshot is recorded in `$XDG_STATE_HOME/pentad/captures.json` by

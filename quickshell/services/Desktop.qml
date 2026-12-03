@@ -87,6 +87,7 @@ QtObject {
             focus: focusActive,
             toolBusy: scriptRequest !== "",
             toolWorking: toolWorking,
+            toolArea: toolArea,
             dndAvailable: false
         }
     })
@@ -97,6 +98,8 @@ QtObject {
     signal toolFinished(string kind, var result)
     // The tool working on an area the user already chose, while it works; the island shows it.
     property string toolWorking: ""
+    // The area that tool reads, in compositor coordinates, while it reads it (the scanner draws over it).
+    property var toolArea: null
     // Requests that belong to such a tool, by request id: { kind, words? }.
     property var toolRequests: ({})
     onCommandFinished: function(requestId, result) {
@@ -105,7 +108,7 @@ QtObject {
         const next = Object.assign({}, toolRequests);
         delete next[requestId];
         toolRequests = next;
-        if (toolWorking === entry.kind) toolWorking = "";
+        if (toolWorking === entry.kind) { toolWorking = ""; toolArea = null; }
         root.toolFinished(entry.kind, entry.words !== undefined ? Object.assign({}, result, { words: entry.words }) : result);
     }
     function trackTool(requestId, kind) {
@@ -663,6 +666,8 @@ QtObject {
         };
         const languages = config.ocr && config.ocr.languages ? config.ocr.languages : "eng";
         if (["ocr", "translate", "qr-scan", "image-search", "record"].indexOf(kind) >= 0) toolWorking = kind;
+        toolArea = Feedback.scanKinds.indexOf(kind) >= 0 && result.logical ? { x: result.logical.x, y: result.logical.y,
+            width: result.logical.width, height: result.logical.height } : null;
         if (kind === "magnifier") {
             scriptRequest = "";
             closeMagnifier();
