@@ -86,7 +86,8 @@ FEATURES = (
             (program("qpdf"), program("gs", "ghostscript"), program("pdftoppm", "poppler"),
              program("pdftotext", "poppler"))),
     Feature("Archives", (program("7z", "7zip"), program("zstd"))),
-    Feature("Text recognition", (program("tesseract"),)),
+    # tesseract alone makes pacman ask which of 128 language packs to install, with Afrikaans first.
+    Feature("Text recognition", (program("tesseract", "tesseract tesseract-data-eng"),)),
     Feature("QR codes", (program("zbarimg", "zbar"), program("qrencode"))),
     Feature("Translation", (program("trans", "translate-shell"), program("jq")), any_of=True),
     Feature("YAML widget", (program("yq", "go-yq"),)),
@@ -1013,7 +1014,8 @@ class Report:
         self.lines.append(f"  {line}")
 
 def describe(need: Need, arch: bool) -> str:
-    return f"{need.name} ({need.arch})" if arch and need.arch and need.arch != need.name else need.name
+    package = need.arch.split()[0] if need.arch else ""  # the program's own package; the rest only come along
+    return f"{need.name} ({package})" if arch and package and package != need.name else need.name
 
 def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str, int, list[str]]:
     text = Text.from_env(env)
@@ -1084,7 +1086,7 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         report.row("ok" if ok else "unknown" if ok is None else "missing", label, detail if missing else "")
         for need in (missing[:1] if feature.any_of else missing):
             if need.arch:
-                optional_packages.append(need.arch)
+                optional_packages.extend(need.arch.split())
 
     warnings = []
     if not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
