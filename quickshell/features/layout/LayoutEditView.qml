@@ -127,9 +127,6 @@ FocusScope {
             section: zoneLabel(zone)
         });
     }
-    // How strongly a section that takes the carried widget lights up.
-    readonly property real takesStrength: Math.min(1, 3 * Metrics.stateSelected)
-    readonly property color takesFill: Qt.tint(Theme.tokens.surface, Qt.alpha(Theme.tokens.accent, takesStrength))
     function accepts(zone) {
         return !!held && Edit.dropVerdict(layout.widgets, catalog, held.moduleId, zone).ok;
     }
@@ -425,8 +422,8 @@ FocusScope {
         }
     }
 
-    // A bar section, drawn over the live bar: a tint while a widget it takes is carried, the mark
-    // where that widget will land, and a pressable cover on each of its own widgets. It reaches a
+    // A bar section, drawn over the live bar: the mark where a carried widget will land, a shade
+    // while it will not take that widget, and a pressable cover on each of its own widgets. It reaches a
     // little below the bar, so the thin strip is an easy target.
     component LiveZone: Item {
         id: live
@@ -461,28 +458,23 @@ FocusScope {
                     return covers[i].index;
             return entries.length;
         }
+        // The landing mark stands between two widgets: by the one nearer to the pointer, since a
+        // section's widgets may stand in two groups on the bar.
         function markX(index) {
-            for (let i = 0; i < covers.length; i++)
-                if (covers[i].index >= index)
-                    return covers[i].x - 1;
-            const last = covers.length ? covers[covers.length - 1] : null;
-            return last ? last.x + last.width - 1 : Math.round(width / 2);
-        }
-        Rectangle {
-            id: tint
-            x: Metrics.space1
-            y: (root.barHeight - height) / 2
-            width: parent.width - 2 * x
-            height: Metrics.controlMedium
-            radius: height / 2
-            color: Qt.alpha(Theme.tokens.accent, root.takesStrength)
-            opacity: !!root.held && !live.refuses ? 1 : 0
-            Behavior on opacity {
-                enabled: !Theme.tokens.reducedMotion
-                NumberAnimation {
-                    duration: Motion.short
-                }
+            let before = null;
+            let after = null;
+            for (let i = 0; i < covers.length; i++) {
+                if (covers[i].index < index)
+                    before = covers[i];
+                else if (!after)
+                    after = covers[i];
             }
+            if (!before && !after)
+                return Math.round(width / 2);
+            const left = before ? before.x + before.width + 1 : -Infinity;
+            const right = after ? after.x - 3 : Infinity;
+            const pointer = root.heldPoint.x - live.x;
+            return Math.abs(pointer - left) <= Math.abs(right - pointer) ? left : right;
         }
         // A section that will not take the carried widget goes dark.
         Rectangle {
@@ -496,16 +488,6 @@ FocusScope {
                     duration: Motion.short
                 }
             }
-        }
-        DropOutline {
-            anchors.fill: tint
-            capsule: true
-            visible: !!root.held && !live.refuses
-            active: live.target
-            restColor: Qt.alpha(Theme.tokens.accent, Metrics.stateDisabled)
-            strokeWidth: 1.5
-            dashLength: 6
-            gapLength: 5
         }
         Repeater {
             model: live.covers
@@ -596,13 +578,13 @@ FocusScope {
             height: Metrics.space5
             capsule: true
             extent: height / 2
-            fill: live.target ? Theme.tokens.accent : live.refuses ? Theme.tokens.surface : root.takesFill
+            fill: live.target ? Theme.tokens.accent : Theme.tokens.surface
             PentadText {
                 id: tagText
                 anchors.centerIn: parent
                 text: root.zoneNote(live.zone)
                 role: "caption"
-                color: live.target ? Theme.tokens.onAccent : live.refuses ? Theme.tokens.textFaint : Theme.tokens.accent
+                color: live.target ? Theme.tokens.onAccent : live.refuses ? Theme.tokens.textFaint : Theme.tokens.text
                 font.weight: Font.Medium
                 wrapMode: Text.NoWrap
             }
@@ -619,13 +601,6 @@ FocusScope {
         width: root.menuWidth
         implicitHeight: column.y + column.implicitHeight + Metrics.space3
         height: implicitHeight
-        opacity: refuses ? Metrics.stateDisabled : 1
-        Behavior on opacity {
-            enabled: !Theme.tokens.reducedMotion
-            NumberAnimation {
-                duration: Motion.short
-            }
-        }
         function indexAt(point) {
             let count = 0;
             for (let i = 0; i < repeater.count; i++) {
@@ -645,18 +620,7 @@ FocusScope {
         ContinuousSurface {
             anchors.fill: parent
             extent: Metrics.radiusLarge + Metrics.space1
-            fill: !!root.held && !card.refuses ? root.takesFill : Theme.tokens.surface
-        }
-        DropOutline {
-            anchors.fill: parent
-            anchors.margins: Metrics.space1
-            extent: Metrics.radiusLarge
-            visible: !!root.held && !card.refuses
-            active: card.target
-            restColor: Qt.alpha(Theme.tokens.accent, Metrics.stateDisabled)
-            strokeWidth: 1.5
-            dashLength: 6
-            gapLength: 5
+            fill: Theme.tokens.surface
         }
         PentadText {
             id: label
@@ -666,7 +630,7 @@ FocusScope {
             verticalAlignment: Text.AlignVCenter
             text: root.zoneNote(card.zone)
             role: "caption"
-            color: !!root.held && !card.refuses ? Theme.tokens.accent : Theme.tokens.textMuted
+            color: card.target ? Theme.tokens.accent : Theme.tokens.textMuted
             font.weight: Font.Medium
             wrapMode: Text.NoWrap
         }
@@ -676,6 +640,14 @@ FocusScope {
             y: label.y + label.height + Metrics.space2
             width: parent.width - 2 * x
             spacing: Metrics.space2
+            // A menu that will not take the carried widget fades its rows and keeps the reason readable.
+            opacity: card.refuses ? Metrics.stateDisabled : 1
+            Behavior on opacity {
+                enabled: !Theme.tokens.reducedMotion
+                NumberAnimation {
+                    duration: Motion.short
+                }
+            }
             Repeater {
                 id: repeater
                 model: card.entries
@@ -1037,7 +1009,7 @@ FocusScope {
                     section: root.zoneLabel(root.hoverZone)
                 });
             }
-            return root.overTray && root.held.instanceId ? root.tr("Release to take it off") : root.tr("Drop it on a lit section");
+            return root.overTray && root.held.instanceId ? root.tr("Release to take it off") : root.tr("Drop it on a section");
         }
         width: card.width + 2 * room
         height: card.height + 2 * room
