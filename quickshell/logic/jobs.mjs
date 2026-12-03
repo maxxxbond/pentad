@@ -145,6 +145,23 @@ export function activityGroups(jobs) {
   };
 }
 
+// The choices this action ran with last time, for a tool view that selects it again: only `choice`
+// options (format, quality, size), never text typed for particular files (pages, times, a hash) and
+// never a password. A value that is no longer a choice is dropped.
+export function rememberedOptions(jobs, action) {
+  if (!action) return {};
+  const last = (jobs || []).slice().reverse().find(job => job.actionId === action.id && job.state === 'done');
+  if (!last) return {};
+  const remembered = {};
+  for (const option of action.options || []) {
+    if (option.type !== 'choice' || !Object.prototype.hasOwnProperty.call(last.options, option.id)) continue;
+    const value = String(last.options[option.id]);
+    // Choices filled at run time (installed OCR languages) are checked by the view when they load.
+    if (option.source || (option.choices || []).some(item => item.id === value)) remembered[option.id] = value;
+  }
+  return remembered;
+}
+
 // --- The island and notifications --------------------------------------------
 
 const percentText = progress => Number.isFinite(progress) ? `${Math.min(99, Math.floor(progressFraction(progress) * 100))}%` : '';

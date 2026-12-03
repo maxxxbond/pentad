@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.theme
 import '../../logic/file-tools.mjs' as Files
+import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/jobs.mjs' as Jobs
 
 // Every tool job in one place: what is working, what waits for a free slot and what is done. A
@@ -32,6 +33,11 @@ Column {
     function plural(count, one, other) {
         if (services && typeof services.plural === 'function') return services.plural(count, one, other);
         return (count === 1 ? one : other).replace('{count}', String(count));
+    }
+    // Tools that take a job's results, for "Use in another tool".
+    function targetsFor(items) {
+        const catalog = services.plugins ? services.plugins.catalog : null;
+        return catalog && items.length ? Tools.compatibleTools(Tools.toolEntries(catalog), items).map(entry => entry.manifest.id) : [];
     }
     function icon(symbol) { return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg'); }
 
@@ -78,6 +84,10 @@ Column {
         readonly property var view: Jobs.jobPresentation(job, root.jobs ? root.jobs.jobs : [], root.now, root.t, root.plural, progress) || ({})
         readonly property var shown: job.state === 'done' && job.outputs.length ? job.outputs[0] : job.inputs[0] || null
         readonly property bool hasFiles: job.state === 'done' && job.outputs.length > 0
+        // A done job's files can also go to Stash or to another tool; those buttons show on hover.
+        readonly property var items: hasFiles ? Files.outputItems({ outputs: job.outputs }) : []
+        readonly property var targets: rowHover.hovered ? root.targetsFor(items) : []
+        readonly property bool extras: hasFiles && rowHover.hovered
         readonly property color toneColor: view.tone === 'success' ? Theme.tokens.success : view.tone === 'error' ? Theme.tokens.error : Theme.tokens.text
         width: root.width
         height: 56
@@ -91,10 +101,11 @@ Column {
             else if (view.action === 'show') Qt.openUrlExternally(Files.parentUri(job.outputs[0].uri));
         }
 
+        HoverHandler { id: rowHover }
         Rectangle {
             anchors.fill: parent
             radius: Metrics.radiusMedium
-            color: rowDrag.containsMouse && row.hasFiles ? Theme.tokens.layerHover : 'transparent'
+            color: rowHover.hovered && row.hasFiles ? Theme.tokens.layerHover : 'transparent'
         }
         Rectangle {
             x: Metrics.space2
@@ -113,7 +124,7 @@ Column {
             }
         }
         Column {
-            anchors { left: parent.left; leftMargin: root.textLine; right: action.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: root.textLine; right: extraButtons.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
             spacing: Metrics.space1 / 2
             PentadText {
                 width: parent.width
@@ -172,6 +183,33 @@ Column {
             services: root.services
             uris: row.hasFiles ? row.job.outputs.map(item => item.uri) : []
             onActivated: Qt.openUrlExternally(row.job.outputs[0].uri)
+        }
+        Row {
+            id: extraButtons
+            anchors { right: action.left; rightMargin: row.extras ? Metrics.space1 : 0; verticalCenter: parent.verticalCenter }
+            spacing: Metrics.space1
+            PentadButton {
+                objectName: 'activity-keep-in-stash'
+                visible: row.extras && !!root.services.shelf
+                controlHeight: Metrics.controlSmall
+                width: Metrics.controlSmall
+                iconSource: root.icon('stash/push-pin')
+                iconSize: Metrics.panelIcon
+                accessibleName: root.t('Keep in Stash')
+                onClicked: root.services.shelf.addUris(row.job.outputs.map(item => item.uri))
+                PentadToolTip { visible: parent.hovered; text: parent.accessibleName }
+            }
+            PentadButton {
+                objectName: 'activity-use-in-tool'
+                visible: row.extras && row.targets.length > 0 && !!root.services.toolWorkspace
+                controlHeight: Metrics.controlSmall
+                width: Metrics.controlSmall
+                iconSource: root.icon('tools/input')
+                iconSize: Metrics.panelIcon
+                accessibleName: root.t('Use in another tool')
+                onClicked: root.services.toolWorkspace.receive(row.items, row.targets, '')
+                PentadToolTip { visible: parent.hovered; text: parent.accessibleName }
+            }
         }
         PentadButton {
             id: action

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { LOCAL_FILE, actionsFor, availableActions, defaultOptions, dragSummary, findAction, formatBytes, guessItems, guessMime,
+import { LOCAL_FILE, shownOptions, requestedOption, actionsFor, availableActions, defaultOptions, dragSummary, findAction, formatBytes, guessItems, guessMime,
   languageChoices, mergeFiles, outputItems, parentUri, pickAction, quickActions, requestFor, runLabel, validate } from '../../quickshell/logic/file-tools.mjs';
 
 const ALL_TOOLS = ['pentad.pdf', 'pentad.images', 'pentad.image-text', 'pentad.media', 'pentad.archive', 'pentad.checksum'];
@@ -106,4 +106,18 @@ test('formats sizes, parents, languages and hand-off items', () => {
   assert.deepEqual(languageChoices(['ukr', 'afr', 'eng']).map(item => item.id), ['eng', 'afr', 'ukr']);
   assert.deepEqual(outputItems({ outputs: [{ kind: 'folder', uri: 'file:///x' }, { kind: 'file', uri: 'file:///y.pdf', name: 'y.pdf', mimeType: 'application/pdf', sizeBytes: 3 }] }),
     [{ kind: 'file', uri: 'file:///y.pdf', name: 'y.pdf', mimeType: 'application/pdf', sizeBytes: 3, compatibleTypes: ['application/pdf', LOCAL_FILE] }]);
+});
+
+test('an archive password field appears only once the archive asks for it', () => {
+  const extract = findAction('pentad.archive', 'archive.extract');
+  assert.deepEqual(shownOptions(extract, []).map(option => option.id), []);
+  assert.equal(requestedOption(extract, 'backup.zip is encrypted; enter its password'), 'password');
+  assert.equal(requestedOption(extract, 'Wrong password'), 'password');
+  assert.equal(requestedOption(extract, 'backup.zip is empty'), '');
+  assert.deepEqual(shownOptions(extract, ['password']).map(option => option.id), ['password']);
+  assert.deepEqual(shownOptions(extract, [], { password: 'x' }).map(option => option.id), ['password']);
+  // Other actions show every option as before.
+  const unlock = findAction('pentad.pdf', 'pdf.unlock');
+  assert.deepEqual(shownOptions(unlock, []).map(option => option.id), ['password']);
+  assert.equal(requestedOption(findAction('pentad.pdf', 'pdf.merge'), 'Wrong password'), '');
 });
