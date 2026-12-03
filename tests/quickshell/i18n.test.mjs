@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  decimal, emptyCatalog, english, format, formatDate, isLanguageCode, keywords, orEnglish, parseCatalog, parseIndex,
+  decimal, emptyCatalog, english, format, formatDate, isLanguageCode, keywords, mergeCatalogs, mergeLanguages, orEnglish, parseCatalog, parseIndex,
   plural, pluralRules, resolveLanguage, translate, translator,
 } from '../../quickshell/logic/i18n.mjs';
 
@@ -108,6 +108,42 @@ test('parseIndex lists valid entries only', () => {
   const entries = [{ code: 'de', name: 'Deutsch' }, { code: 'bad code', name: 'x' }, { code: 'fr' }, { code: 'en', name: 'English' }, 'x'];
   assert.deepEqual(parseIndex(JSON.stringify(entries)), [{ code: 'de', name: 'Deutsch' }]);
   assert.deepEqual(parseIndex('nope'), []);
+});
+
+test("the user's catalog is layered over the shipped one, or stands alone for a new language", () => {
+  const shipped = parseCatalog('xx', JSON.stringify(sample));
+  const user = parseCatalog('xx', JSON.stringify({ name: 'Mine', locale: 'yy_YY', messages: { Settings: 'My settings', Extra: 'Mine' }, keywords: { 'item:dnd': 'hush' } }));
+  const merged = mergeCatalogs(shipped, user);
+  assert.equal(translate(merged, 'Settings'), 'My settings', "the user's message wins");
+  assert.equal(translate(merged, 'Extra'), 'Mine');
+  assert.equal(translate(merged, 'Open {name}', { name: 'x' }), 'x zopen', 'the shipped messages stay');
+  assert.deepEqual([merged.code, merged.name, merged.locale, merged.plural], ['xx', 'Test', 'xx_XX', 'east-slavic'], 'the shipped catalog keeps its locale and plural rule');
+  assert.equal(plural(merged, 2, '{count} file', '{count} files'), '2 fls');
+  assert.deepEqual(keywords(merged, 'item:dnd'), ['hush']);
+  assert.equal(translate(shipped, 'Settings'), 'Zettings', 'the shipped catalog is not changed');
+  assert.equal(mergeCatalogs(shipped, null), shipped);
+  assert.equal(mergeCatalogs(shipped, emptyCatalog), shipped);
+  assert.equal(mergeCatalogs(null, user), user);
+  assert.equal(mergeCatalogs(emptyCatalog, user), user);
+  assert.equal(mergeCatalogs(null, null), emptyCatalog);
+  const other = parseCatalog('zz', JSON.stringify({ messages: { Settings: 'Z' } }));
+  assert.equal(mergeCatalogs(shipped, other), other, 'catalogs of two languages are never mixed');
+});
+
+test("Settings lists the shipped languages, then the user's own", () => {
+  const shipped = [{ code: 'xx', name: 'Test' }];
+  const user = {
+    zz: parseCatalog('zz', JSON.stringify({ name: 'Zed', messages: { a: 'b' } })),
+    'pt-BR': parseCatalog('pt-BR', JSON.stringify({ messages: { a: 'b' } })),
+    xx: parseCatalog('xx', JSON.stringify({ name: 'Other name', messages: { a: 'b' } })),
+    en: parseCatalog('en', JSON.stringify({ messages: { a: 'b' } })),
+    'not a code': parseCatalog('q', JSON.stringify({ messages: { a: 'b' } })),
+    broken: emptyCatalog,
+  };
+  assert.deepEqual(mergeLanguages(shipped, user), [{ code: 'xx', name: 'Test' }, { code: 'pt-BR', name: 'pt-BR' }, { code: 'zz', name: 'Zed' }]);
+  assert.deepEqual(mergeLanguages(shipped, {}), shipped);
+  assert.deepEqual(mergeLanguages(undefined, undefined), []);
+  assert.equal(resolveLanguage('auto', 'zz_ZZ.UTF-8', mergeLanguages(shipped, user).map(entry => entry.code)), 'zz');
 });
 
 test('keywords are a comma list per Settings page or item', () => {

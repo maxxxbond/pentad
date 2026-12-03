@@ -78,6 +78,36 @@ export function parseIndex(text) {
     .map(entry => Object.freeze({ code: entry.code, name: entry.name }));
 }
 
+// A catalog from the user's folder ($XDG_CONFIG_HOME/pentad/catalogs/<code>.json) layered over the
+// shipped one for the same language: its messages and keywords win one by one, and the shipped
+// catalog keeps its locale and plural rule. For a language Pentad does not ship, the user's
+// catalog stands alone.
+export function mergeCatalogs(shipped, user) {
+  const base = shipped && shipped !== emptyCatalog ? shipped : null;
+  const extra = user && user !== emptyCatalog && user.messages ? user : null;
+  if (!extra) return base || emptyCatalog;
+  if (!base || base.code !== extra.code) return extra;
+  return Object.freeze({
+    code: base.code, name: base.name, locale: base.locale, plural: base.plural,
+    messages: Object.assign({}, base.messages, extra.messages),
+    keywords: Object.assign({}, base.keywords, extra.keywords),
+  });
+}
+
+// The languages Settings lists: the shipped index, then the user's catalogs ({ code: catalog })
+// for languages the index does not have, sorted by code.
+export function mergeLanguages(shipped, userCatalogs) {
+  const list = Array.isArray(shipped) ? shipped.slice() : [];
+  const known = new Set(list.map(entry => entry.code));
+  const user = userCatalogs && typeof userCatalogs === 'object' ? userCatalogs : {};
+  for (const code of Object.keys(user).sort()) {
+    const catalog = user[code];
+    if (known.has(code) || code === sourceLanguage || !isLanguageCode(code) || !catalog || catalog === emptyCatalog) continue;
+    list.push(Object.freeze({ code, name: catalog.name || code }));
+  }
+  return list;
+}
+
 // The language to show. `choice` is the interface.language setting ("auto", "en" or a
 // catalog code), `systemLocale` a Qt locale name such as "de_DE", `available` the codes
 // that have a catalog.

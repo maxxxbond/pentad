@@ -3,6 +3,8 @@
 Text is written in English; the catalogs the shell uses (quickshell/catalogs/<code>.json, see
 quickshell/logic/i18n.mjs) translate it. The language comes from LANGUAGE, LC_ALL, LC_MESSAGES
 or LANG. A language without a catalog and a missing translation fall back to English.
+A catalog in the user's own folder ($XDG_CONFIG_HOME/pentad/catalogs/<code>.json) adds a language, or
+is layered message by message over the shipped catalog for the same language.
 PENTAD_CATALOG_DIR names one more directory to look in first, to try a catalog before it is installed.
 """
 from __future__ import annotations
@@ -64,6 +66,20 @@ def load_catalog(language: str, dirs=CATALOG_DIRS) -> dict:
     return {}
 
 
+def user_catalog_dir(env) -> Path | None:
+    base = env.get("XDG_CONFIG_HOME", "") or (str(Path(env["HOME"]) / ".config") if env.get("HOME") else "")
+    return Path(base) / "pentad" / "catalogs" if base else None
+
+
+def layer_catalog(shipped: dict, user: dict) -> dict:
+    """The user's messages over the shipped ones; the shipped catalog keeps its plural rule."""
+    if not user:
+        return shipped
+    if not shipped:
+        return user
+    return {**shipped, "messages": {**shipped["messages"], **user["messages"]}}
+
+
 def _format(text: str, args: dict) -> str:
     if not args:
         return text
@@ -81,7 +97,9 @@ class Text:
     def from_env(cls, env) -> "Text":
         extra = env.get("PENTAD_CATALOG_DIR", "")
         dirs = ((Path(extra),) if extra else ()) + CATALOG_DIRS
-        return cls(load_catalog(language_from_env(env), dirs))
+        language = language_from_env(env)
+        own = user_catalog_dir(env)
+        return cls(layer_catalog(load_catalog(language, dirs), load_catalog(language, (own,)) if own else {}))
 
     @property
     def translated(self) -> bool:
