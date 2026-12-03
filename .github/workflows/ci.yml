@@ -29,6 +29,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pnpm install --frozen-lockfile
+      - run: python3 -m pip install fonttools  # the 3D emoji converter's tests build and convert a font
       - name: Logic tests
         run: timeout 300 node --test tests/quickshell/*.test.mjs
       - name: Python helpers compile
@@ -37,7 +38,7 @@ jobs:
         run: |
           timeout 120 python3 -m unittest discover -s tests/files -q
           cd tests/tooling
-          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_spotlight_sources test_packaging_aur test_packaging_pacman -q
+          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_spotlight_sources test_packaging_aur test_packaging_pacman test_emoji -q
 
   native:
     runs-on: ubuntu-latest

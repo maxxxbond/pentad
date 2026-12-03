@@ -2270,7 +2270,8 @@
     "Hyprland refused to load the plugin. If Hyprland was just updated, log out and back in.": "Hyprland відмовився завантажити плагін. Якщо Hyprland щойно оновився, вийди з сеансу й увійди знову.",
     "Hyprland stopped soon after the plugin loaded, so it stays off for now.": "Hyprland зупинився невдовзі після завантаження плагіна, тому поки що він вимкнений.",
     "Building took too long and was stopped.": "Збирання тривало задовго, його зупинено.",
-    "Something went wrong while loading the plugin.": "Під час завантаження плагіна щось пішло не так."
+    "Something went wrong while loading the plugin.": "Під час завантаження плагіна щось пішло не так.",
+    "Google's 3D emoji are installed, but Qt shows them blank until python-fonttools is installed; Pentad then converts them when it starts.": "Встановлено 3D-емодзі Google, але Qt показує їх порожніми, доки не встановлено python-fonttools; тоді Pentad перетворить їх під час запуску."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",
