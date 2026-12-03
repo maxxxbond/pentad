@@ -1,11 +1,18 @@
 // The welcome tour: a short sequence of cards on the first start that sets the language, the look,
-// the keyboard and the clock, and shows the few shortcuts worth knowing. Each card edits the same
-// settings as the Settings window (through the settings controller), so nothing here is new state
-// except interface.welcomed, written when the tour ends or is skipped.
+// the widgets of the five sections, the keyboard and the clock, and shows the few shortcuts worth
+// knowing. Each card edits the same settings as the Settings window (through the settings
+// controller or the layout document), so nothing here is new state except interface.welcomed,
+// written when the tour ends or is skipped.
+
+import { occupiedSlots } from './placement.mjs';
+import { zoneIds, zoneSlots, zoneOf } from './pentads.mjs';
+import { buildPlacement } from './settings-widget-flow.mjs';
+import { barTools } from './bar-tools.mjs';
 
 export const steps = Object.freeze([
   { id: 'welcome', title: 'Welcome to Pentad', items: ['language'] },
   { id: 'look', title: 'Pick a look', items: ['appearance', 'lightFrom', 'darkFrom', 'accent'] },
+  { id: 'widgets', title: 'Choose your widgets', items: [] },
   { id: 'keyboard', title: 'Keyboard and clock', items: ['clockFormat', 'firstDayOfWeek'], panel: 'input-keyboard' },
   { id: 'keys', title: 'A few keys to know', items: [] },
   { id: 'done', title: 'Pentad is ready', items: [] },
@@ -18,6 +25,7 @@ export const shortcuts = Object.freeze([
   { keys: ['Alt', 'Tab'], label: 'Switch between windows' },
   { keys: ['Super', '/'], label: 'Show all your shortcuts' },
 ]);
+
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -46,3 +54,165 @@ export function stepItems(step, pages) {
 export function clampStep(index) {
   return Math.max(0, Math.min(steps.length - 1, Number.isInteger(index) ? index : 0));
 }
+
+// ---- the widgets card ----
+// One card for all five sections: a map of the desktop picks the section, and below it the
+// section's widgets switch on and off. Widgets come from the installed catalog, so a widget someone
+// else wrote shows up here as soon as its manifest names the section. Bar tools and the control
+// center's quick controls are smaller pieces of one widget each and show as chips under it.
+
+export const sections = Object.freeze([
+  { id: 'left-menu', purpose: 'Your tools for files and text, with glance widgets above them.' },
+  { id: 'left', purpose: 'Where you are: workspaces, the window title and how the system is doing.' },
+  { id: 'center', purpose: 'What is going on right now: music, timers, recordings and downloads.' },
+  { id: 'right', purpose: 'Quick tools for what is on screen, one click away.' },
+  { id: 'right-menu', purpose: 'The control center: network, sound, light and quick switches.' },
+]);
+
+// Icons and one-line purposes of the built-in widgets. A widget without an entry gets the puzzle
+// icon and its manifest description, if it has one.
+const builtin = Object.freeze({
+  'pentad.workspaces': { icon: 'fluent/fluent-desktop-symbolic.svg', purpose: 'Windows on each desk' },
+  'pentad.weather': { icon: 'material/controls/light-mode-symbolic.svg', purpose: 'Forecast for today' },
+  'pentad.chat': { icon: 'material/tools/chat-bubble-symbolic.svg', purpose: 'Ask a model you pick' },
+  'pentad.activity': { icon: 'material/activity/bolt-symbolic.svg', purpose: 'Music, timers and more' },
+  'pentad.clock': { icon: 'material/tools/schedule-symbolic.svg', purpose: 'Time, date and a timer' },
+  'pentad.tools': { icon: 'material/screenshot-region-symbolic.svg', purpose: 'Screenshots and more' },
+  'pentad.shelf': { icon: 'material/stash/push-pin-symbolic.svg', purpose: 'Files kept at hand' },
+  'pentad.telemetry': { icon: 'tabler/gauge-symbolic.svg', purpose: 'Processor and memory' },
+  'pentad.audio-mixer': { icon: 'tabler/volume-symbolic.svg', purpose: 'Volume of each app' },
+});
+const fallbackIcon = 'tabler/puzzle-symbolic.svg';
+
+// Bar layout switches that are not widgets but read as pieces of the left of the bar.
+const barSwitches = Object.freeze([
+  { key: 'showWorkspaces', label: 'Workspace dots', purpose: 'Where you are', icon: 'tabler/circle-dot-symbolic.svg' },
+  { key: 'showActiveTitle', label: 'Window title', purpose: 'The focused app', icon: 'material/tools/match-case-symbolic.svg' },
+]);
+
+// The control center's quick controls, as the chips show them.
+const quickControls = Object.freeze({
+  network: 'Wi-Fi', bluetooth: 'Bluetooth', vpn: 'VPN', energy: 'Energy', airplane: 'Airplane mode', dnd: 'Do not disturb',
+  night: 'Night light', inhibit: 'Keep awake', appearance: 'Dark theme', screenshot: 'Screenshot', overnight: 'Overnight mode',
+  brightness: 'Brightness', 'audio-output': 'Volume', 'audio-input': 'Microphone',
+});
+
+const manifestOf = (catalog, moduleId) => (isObject(catalog) && isObject(catalog[moduleId]) && isObject(catalog[moduleId].manifest) ? catalog[moduleId].manifest : null);
+const zoneOfPlacement = (catalog, placement) => occupiedSlots(manifestOf(catalog, placement.moduleId), placement).map(item => item.zone);
+
+// Widgets that can live in a section: every catalog widget whose manifest names it, except tools,
+// which belong to the tools sheet. A tool already placed as a widget (the chat) stays listed.
+function widgetsFor(zone, catalog, widgets) {
+  const placed = new Set((Array.isArray(widgets) ? widgets : []).map(placement => placement.moduleId));
+  const list = [];
+  for (const id of Object.keys(isObject(catalog) ? catalog : {}).sort()) {
+    const manifest = manifestOf(catalog, id);
+    if (!manifest || !Array.isArray(manifest.pentads) || !manifest.pentads.includes(zone)) continue;
+    if (manifest.tool && !placed.has(manifest.id)) continue;
+    list.push(manifest);
+  }
+  // Built-in widgets first, in the order of the table above, then the rest by id.
+  const order = Object.keys(builtin);
+  const rank = manifest => (order.includes(manifest.id) ? order.indexOf(manifest.id) : order.length);
+  return list.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+export function widgetOn(widgets, catalog, moduleId, zone) {
+  return (Array.isArray(widgets) ? widgets : []).some(placement => placement && placement.enabled === true
+    && placement.moduleId === moduleId && zoneOfPlacement(catalog, placement).includes(zone));
+}
+
+// The choices a section offers. kind: 'widget' (a placement), 'switch' (a layout flag).
+// Each has id, kind, label, purpose, icon (relative to assets/icons/) and on.
+export function sectionChoices(zone, catalog, layout) {
+  const doc = isObject(layout) ? layout : {};
+  const choices = [];
+  if (zone === 'left')
+    for (const item of barSwitches)
+      choices.push({ id: item.key, kind: 'switch', label: item.label, purpose: item.purpose, icon: item.icon, on: doc[item.key] !== false });
+  for (const manifest of widgetsFor(zone, catalog, doc.widgets)) {
+    const known = builtin[manifest.id];
+    choices.push({
+      id: manifest.id, kind: 'widget', label: manifest.name,
+      purpose: known ? known.purpose : typeof manifest.description === 'string' ? manifest.description : '',
+      icon: known ? known.icon : fallbackIcon,
+      on: widgetOn(doc.widgets, catalog, manifest.id, zone),
+    });
+  }
+  return choices;
+}
+
+// The chips under a section: the bar tools under Desktop tools, the quick controls under the
+// control center. parent names the widget whose pieces they are ('' when they are always there).
+export function sectionChips(zone, layout) {
+  const doc = isObject(layout) ? layout : {};
+  if (zone === 'right') {
+    const show = isObject(doc.barTools) && isObject(doc.barTools.show) ? doc.barTools.show : {};
+    return { parent: 'pentad.tools', label: 'Tools on the bar',
+      chips: barTools.filter(tool => tool.kind === 'action').concat(barTools.filter(tool => tool.kind !== 'action')).map(tool => ({ id: tool.id, label: tool.label, on: Object.prototype.hasOwnProperty.call(show, tool.id) ? show[tool.id] === true : tool.visible })) };
+  }
+  if (zone === 'right-menu') {
+    const items = isObject(doc.controlCenter) && Array.isArray(doc.controlCenter.items) ? doc.controlCenter.items : [];
+    return { parent: '', label: 'Quick controls',
+      chips: items.filter(item => quickControls[item.definitionId]).map(item => ({ id: item.instanceId, label: quickControls[item.definitionId], on: item.visible !== false })) };
+  }
+  return { parent: '', label: '', chips: [] };
+}
+
+// Turns a widget on or off in one section and returns the new widgets list. On reuses a switched-off
+// placement of the same widget in that section before it adds a new one; off leaves the widget's
+// other sections alone.
+export function setWidget(widgets, catalog, moduleId, zone, on) {
+  const list = Array.isArray(widgets) ? widgets : [];
+  if (widgetOn(list, catalog, moduleId, zone) === on) return list;
+  if (on) {
+    const index = list.findIndex(placement => placement.moduleId === moduleId && placement.enabled !== true
+      && zoneOfPlacement(catalog, placement).includes(zone));
+    if (index >= 0) return list.map((placement, i) => (i === index ? Object.assign({}, placement, { enabled: true }) : placement));
+    const manifest = manifestOf(catalog, moduleId);
+    const allowed = manifest && Array.isArray(manifest.allowedSlots) ? manifest.allowedSlots : [];
+    const slot = (zoneSlots[zone] || []).find(candidate => allowed.includes(candidate));
+    if (!manifest || slot === undefined) return list;
+    const added = buildPlacement({ moduleId, slot, settings: isObject(manifest.defaults) ? manifest.defaults : {}, existing: list.map(placement => placement.instanceId) });
+    return list.concat([added]);
+  }
+  return list.map(placement => {
+    if (placement.moduleId !== moduleId || placement.enabled !== true || !zoneOfPlacement(catalog, placement).includes(zone)) return placement;
+    const stored = isObject(placement.settings) && Array.isArray(placement.settings._zones) ? placement.settings._zones : null;
+    if (stored && stored.length > 1)
+      return Object.assign({}, placement, { settings: Object.assign({}, placement.settings, { _zones: stored.filter(id => id !== zone) }) });
+    return Object.assign({}, placement, { enabled: false });
+  });
+}
+
+// The new layout document after one choice or chip changed. Returns the same object when nothing changed.
+export function applyChoice(layout, catalog, zone, choice, on) {
+  const doc = isObject(layout) ? layout : {};
+  if (choice.kind === 'switch') return doc[choice.id] === on ? doc : Object.assign({}, doc, { [choice.id]: on });
+  if (choice.kind === 'widget') {
+    const widgets = setWidget(doc.widgets, catalog, choice.id, zone, on);
+    return widgets === doc.widgets ? doc : Object.assign({}, doc, { widgets });
+  }
+  if (choice.kind === 'chip' && zone === 'right') {
+    const tools = isObject(doc.barTools) ? doc.barTools : {};
+    const show = Object.assign({}, isObject(tools.show) ? tools.show : {}, { [choice.id]: on });
+    return Object.assign({}, doc, { barTools: Object.assign({}, tools, { show }) });
+  }
+  if (choice.kind === 'chip' && zone === 'right-menu') {
+    const menu = isObject(doc.controlCenter) ? doc.controlCenter : { items: [] };
+    const items = (Array.isArray(menu.items) ? menu.items : []).map(item => (item.instanceId === choice.id ? Object.assign({}, item, { visible: on }) : item));
+    return Object.assign({}, doc, { controlCenter: Object.assign({}, menu, { items }) });
+  }
+  return doc;
+}
+
+// Short names of what a section shows, for the map: the switched-on choices' icons.
+// The control center is always in the right menu, so its icon leads there.
+export function sectionIcons(zone, catalog, layout) {
+  const icons = sectionChoices(zone, catalog, layout).filter(choice => choice.on).map(choice => choice.icon);
+  return zone === 'right-menu' ? ['material/speed-symbolic.svg'].concat(icons) : icons;
+}
+
+export const isSection = id => zoneIds.includes(id);
+export const sectionLabel = id => (zoneOf(id) ? zoneOf(id).label : '');
+export const sectionPurpose = id => (sections.find(section => section.id === id) || { purpose: '' }).purpose;

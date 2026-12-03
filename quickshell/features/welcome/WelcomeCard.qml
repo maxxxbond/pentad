@@ -127,7 +127,7 @@ ContinuousSurface {
                     width: parent.width
                     color: Theme.tokens.textMuted
                     lineHeight: 1.3
-                    text: card.step.id === "welcome" ? card.t("Pentad gathers your desktop into five parts: your tools on the left, what is going on in the middle, quick tools for what is on screen on the right, and the control center in the right menu. A few choices now, and everything else waits in Settings.") : card.step.id === "look" ? card.t("Dark, light, or switching with the time of day. Apps that follow the system theme switch along.") : card.step.id === "keyboard" ? card.t("Add the layouts you type in and choose how to switch between them.") : card.step.id === "keys" ? card.t("Pentad is quickest from the keyboard. These four are worth remembering; Super + / shows the rest at any time.") : card.t("Tap Super to start. Settings are in the control center, behind the right side of the bar, and you can see this tour again from Settings → About.")
+                    text: card.step.id === "welcome" ? card.t("Pentad gathers your desktop into five parts: your tools on the left, what is going on in the middle, quick tools for what is on screen on the right, and the control center in the right menu. A few choices now, and everything else waits in Settings.") : card.step.id === "look" ? card.t("Dark, light, or switching with the time of day. Apps that follow the system theme switch along.") : card.step.id === "widgets" ? card.t("Pick what each of the five parts shows. Change it, or add widgets from others, in Settings → Widgets.") : card.step.id === "keyboard" ? card.t("Add the layouts you type in and choose how to switch between them.") : card.step.id === "keys" ? card.t("Pentad is quickest from the keyboard. These four are worth remembering; Super + / shows the rest at any time.") : card.t("Tap Super to start. Settings are in the control center, behind the right side of the bar, and you can see this tour again from Settings → About.")
                 }
             }
 
@@ -139,6 +139,16 @@ ContinuousSurface {
                 sourceComponent: SettingsInputPanel {
                     services: card.services
                     panel: card.step.panel
+                }
+            }
+
+            // The widgets of the five sections.
+            Loader {
+                width: body.width
+                active: card.step.id === "widgets"
+                visible: active
+                sourceComponent: WelcomeWidgets {
+                    services: card.services
                 }
             }
 
