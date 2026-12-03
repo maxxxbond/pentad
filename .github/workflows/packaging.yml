@@ -1,17 +1,19 @@
-# Builds both AUR packages in an Arch container when a pull request touches packaging or the build, the way
-# the release workflow does before it pushes to the AUR, but against a throwaway local repository.
+# Builds the packages in an Arch container when a pull request touches packaging or the build, the way the
+# release workflow does: the pacman repository [pentad] signed with a throwaway key and installed from with
+# pacman, and both AUR packages against a throwaway local repository.
 name: Packaging
 
-# Paused with the AUR publishing in release.yml: it runs only by hand (Actions → Packaging → Run workflow).
-# To check pull requests again, put the pull_request trigger back.
+# The AUR jobs are paused with the AUR publishing in release.yml: they run only by hand (Actions → Packaging →
+# Run workflow). To check them on pull requests again, drop the "if" on the aur job.
 on:
   workflow_dispatch:
-  # pull_request:
-  #   paths:
-  #     - packaging/**
-  #     - scripts/**
-  #     - .github/workflows/packaging.yml
-  #     - .github/workflows/release.yml
+  pull_request:
+    paths:
+      - packaging/**
+      - scripts/**
+      - native/**
+      - .github/workflows/packaging.yml
+      - .github/workflows/release.yml
 
 permissions:
   contents: read
@@ -21,7 +23,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pacman:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - run: pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@v7
+      - name: Build the signed repository with a throwaway key
+        run: |
+          git config --global --add safe.directory "$PWD"
+          version=$(sed -n 's/^ *"version": "\([^"]*\)",$/\1/p' package.json)
+          # The release package downloads the tagged source; give it this pull request's source under that name.
+          install -d -m 777 /tmp/srcdest
+          git archive --prefix="pentad-$version/" -o "/tmp/srcdest/pentad-$version.tar.gz" HEAD
+          chmod 644 /tmp/srcdest/*
+          export GNUPGHOME=$(mktemp -d)
+          gpg --batch --passphrase '' --quick-gen-key 'Pentad test <test@invalid>' ed25519 sign never
+          gpg --batch --armor --export > packaging/pacman/pentad.asc
+          export PACMAN_GPG_PRIVATE_KEY=$(gpg --batch --armor --export-secret-keys)
+          unset GNUPGHOME
+          SRCDEST=/tmp/srcdest packaging/pacman/build-repo.sh "$version" packaging/aur/pentad/PKGBUILD /tmp/site
+      - name: Install from it the way users do
+        run: |
+          pacman-key --init
+          pacman-key --add /tmp/site/pentad.asc
+          fingerprint=$(gpg --with-colons --show-keys /tmp/site/pentad.asc | awk -F: '$1 == "fpr" { print $10; exit }')
+          pacman-key --lsign-key "$fingerprint"
+          printf '\n[pentad]\nServer = file:///tmp/site/$arch\n' >> /etc/pacman.conf
+          pacman -Syu --noconfirm pentad
+          pacman -Qi pentad
+          test -x /usr/bin/pentad
+
   aur:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     timeout-minutes: 20

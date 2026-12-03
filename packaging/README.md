@@ -86,6 +86,12 @@ makepkg -si
 
 `makepkg` updates the `pkgver` line from git; do not commit that change.
 
+## pacman repository
+
+`packaging/pacman/build-repo.sh <version> <PKGBUILD> <site>` builds the signed repository `[pentad]` that GitHub Pages serves. It runs as root in an `archlinux:base-devel` container, imports the private key from `PACMAN_GPG_PRIVATE_KEY` into a throwaway keyring and stops unless its fingerprint is that of `packaging/pacman/pentad.asc`, builds the release package as an unprivileged user (like `publish.sh`), signs it, and creates the database with `repo-add` and signs that too. `site/` then holds `x86_64/pentad.db`, `pentad.files`, the package and their signatures, `pentad.asc` and an `index.html` from `packaging/pacman/index.html`. `PACMAN_UNSIGNED=1` skips signing; `SRCDEST` lets it build a local source archive under the release's name.
+
+The Packaging workflow runs it on pull requests with a throwaway key, then installs `pentad` from the result with pacman the way the README tells users to. [Releasing](../docs/development/releasing.md#pacman-repository) describes the release side and the key.
+
 ## AUR packages
 
 `packaging/aur/` holds the two AUR packages. Publishing them is paused while AUR registration is closed; [Releasing](../docs/development/releasing.md#aur-packages) explains how to turn it back on. Once published, edit them here, never on the AUR: the release workflow overwrites the AUR copies.
@@ -95,7 +101,7 @@ makepkg -si
 
 Both build the runtime with `scripts/build-quickshell.mjs` in `build()` and install it through `packaging/install.sh --runtime`, so the layout matches the other install methods. Their `depends` and `optdepends` must equal those in `packaging/arch/PKGBUILD`; `tests/tooling/test_packaging_aur.py` checks that.
 
-`packaging/aur/publish.sh <package> <version>` publishes one of them. It runs as root in an `archlinux:base-devel` container, sets `pkgver` and `pkgrel=1`, fills in the checksum with `updpkgsums`, builds the package as an unprivileged user to prove it works, regenerates `.SRCINFO`, and pushes `PKGBUILD` and `.SRCINFO` to `ssh://aur@aur.archlinux.org/<package>.git` with the key in `AUR_SSH_PRIVATE_KEY`. `AUR_REMOTE` points it at another repository and `AUR_DRY_RUN=1` stops before the push. The Packaging workflow runs it against a local repository; while publishing is paused it runs only when started by hand. [Releasing](../docs/development/releasing.md) describes when it runs.
+`packaging/aur/publish.sh <package> <version>` publishes one of them. It runs as root in an `archlinux:base-devel` container, sets `pkgver` and `pkgrel=1`, fills in the checksum with `updpkgsums`, builds the package as an unprivileged user to prove it works, regenerates `.SRCINFO`, and pushes `PKGBUILD` and `.SRCINFO` to `ssh://aur@aur.archlinux.org/<package>.git` with the key in `AUR_SSH_PRIVATE_KEY`. `AUR_REMOTE` points it at another repository and `AUR_DRY_RUN=1` stops before the push. The Packaging workflow runs it against a local repository; while publishing is paused that job runs only when started by hand. [Releasing](../docs/development/releasing.md) describes when it runs.
 
 ## Release tarball
 

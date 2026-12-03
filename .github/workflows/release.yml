@@ -1,8 +1,9 @@
 # Releases. Every push to main updates one open "release" pull request with the next version and its
 # changelog, worked out from the Conventional Commit subjects since the last release (fix: patch, feat: minor,
 # a breaking change: major, or minor before 1.0). Merging that pull request tags vX.Y.Z and publishes the
-# GitHub release; the jobs below then attach the release tarball and the release notes. Publishing to the
-# AUR is paused (see the aur job). Run the workflow by hand with a tag to publish an existing release again.
+# GitHub release; the jobs below then attach the release tarball and the release notes, and publish the
+# package to the signed pacman repository [pentad] on GitHub Pages. Publishing to the AUR is paused (see the
+# aur job). Run the workflow by hand with a tag to publish an existing release again.
 # docs/development/releasing.md has the details.
 name: Release
 
@@ -90,6 +91,73 @@ jobs:
           if grep -q '<!-- release-notes -->' "$RUNNER_TEMP/changelog.md"; then exit 0; fi
           { cat "$notes"; printf '\n## Changelog\n\n'; cat "$RUNNER_TEMP/changelog.md"; } > "$RUNNER_TEMP/body.md"
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
+
+  # The signed pacman repository [pentad] on GitHub Pages (https://maxxxbond.github.io/pentad/). It builds the
+  # release with the PKGBUILD from its own tag, so publishing an older tag again works. Without the
+  # PACMAN_GPG_PRIVATE_KEY secret it only warns. docs/development/releasing.md has the one-time setup.
+  pacman:
+    needs: [version, tarball]
+    if: always() && needs.tarball.result == 'success'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.key.outputs.ready }}
+    env:
+      PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY }}
+    steps:
+      - name: Skip without the signing key
+        id: key
+        run: |
+          if [ -n "$PACMAN_GPG_PRIVATE_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::PACMAN_GPG_PRIVATE_KEY is not set, so the pacman repository was not updated."; fi
+      - if: steps.key.outputs.ready == 'true'
+        uses: actions/checkout@v7
+      - if: steps.key.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+          path: release
+          sparse-checkout: packaging/aur/pentad/PKGBUILD
+          sparse-checkout-cone-mode: false
+      - if: steps.key.outputs.ready == 'true'
+        run: packaging/pacman/build-repo.sh "${{ needs.version.outputs.version }}" release/packaging/aur/pentad/PKGBUILD site
+      - if: steps.key.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - if: steps.key.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacman-packages
+          path: site/x86_64/*.pkg.tar.zst*
+
+  pages:
+    needs: [version, pacman]
+    if: always() && needs.pacman.result == 'success' && needs.pacman.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacman-packages
+          path: packages
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" --repo "$REPO" --clobber packages/*
 
   # Paused: AUR registration is closed, so there is no account or key to publish with.
   # To turn it back on, remove "false &&" from the condition below, add the AUR_SSH_PRIVATE_KEY secret
