@@ -108,5 +108,22 @@ QtObject {
         readonly property var visualizer: root.services.visualizer
         readonly property var config: root.services.config
         readonly property var popups: root.services.popups
+        // The island's other activities (a recording, a capture tool at work, screen sharing, a focus
+        // session, a game left open, file jobs, charging and devices) and its translated text.
+        readonly property var desktop: root.services.desktop
+        readonly property var screenshot: root.services.screenshot
+        readonly property var hyprland: root.services.hyprland
+        readonly property var power: root.services.power
+        readonly property var quickSettings: root.services.quickSettings
+        readonly property var focusSessions: root.services.focusSessions
+        readonly property var gameMode: root.services.gameMode
+        readonly property var toolWorkspace: root.services.toolWorkspace
+        readonly property var fileTools: root.services.fileTools
+        readonly property var jobs: root.services.jobs
+        function text(source, args) { return typeof root.services.text === 'function' ? root.services.text(source, args) : source }
+        function plural(count, one, other, args) {
+            return typeof root.services.plural === 'function' ? root.services.plural(count, one, other, args)
+                : (count === 1 ? one : other).replace('{count}', count);
+        }
     }
 }
