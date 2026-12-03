@@ -13,6 +13,9 @@ QtObject {
     required property var fileTools
     property bool preview: false
     property bool safeMode: false
+    // Translation, from the services container; English when missing.
+    property var text: null
+    property var plural: null
     // Oldest first; see logic/jobs.mjs for the shape of a job.
     property var jobs: []
     property bool loaded: false
@@ -60,6 +63,7 @@ QtObject {
             progress = left;
         }
         if (result && result.ok === true && result.text) copyText(result.text);
+        notify(find(jobId));
         pump();
         save();
         jobFinished(jobId, result);
@@ -88,6 +92,14 @@ QtObject {
     function remove(jobId) { jobs = Model.removeJob(jobs, jobId); save(); }
     function clearFinished() { jobs = Model.clearFinished(jobs); save(); }
 
+    // A job long enough that people turned to something else also ends in a notification.
+    function notify(job) {
+        if (!root.enabled || !Model.shouldNotify(job)) return;
+        const notice = Model.finishedNotice(job, root.text || undefined, root.plural || undefined);
+        if (!notice) return;
+        Quickshell.execDetached(['notify-send', '--app-name=Pentad', '--icon=' + (notice.tone === 'error' ? 'dialog-error' : 'emblem-ok-symbolic'),
+            '--', notice.title, notice.body]);
+    }
     // A text result goes straight to the clipboard; its row copies it again on request.
     function copyText(text) {
         if (!enabled || !text) return;

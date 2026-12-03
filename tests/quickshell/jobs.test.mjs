@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KEEP_MS, MAX_FINISHED, activityGroups, agoText, clearFinished, createJob, finishJob, isActive, jobPresentation, jobResult, progressFraction,
+import { KEEP_MS, MAX_FINISHED, activityGroups, agoText, clearFinished, createJob, finishJob, isActive, jobPresentation, jobResult, progressFraction, islandJobs, finishedNotice, shouldNotify, NOTIFY_AFTER_MS,
   markRunning, parseJobs, prune, removeJob, rerunSpec, serializeJobs, startable } from '../../quickshell/logic/jobs.mjs';
 
 const file = name => ({ kind: 'file', uri: 'file:///tmp/' + encodeURIComponent(name), name, mimeType: 'application/octet-stream', sizeBytes: 1000 });
@@ -178,4 +178,26 @@ test('a running row shows its percent, which never goes back or reads as finishe
   assert.equal(progressFraction(NaN, 0.6), 0.6);
   assert.equal(progressFraction(7), 1);
   assert.equal(progressFraction(-1, undefined), 0);
+});
+
+test('the island names the newest running job, and long jobs notify when they end', () => {
+  const input = name => [{ uri: 'file:///v/' + name, name }];
+  let jobs = [createJob({ toolId: 'pentad.media', actionId: 'media.video', label: 'Compress', inputs: input('a.mp4') }, 'a', 1000),
+    createJob({ toolId: 'pentad.pdf', actionId: 'pdf.merge', label: 'Merge', inputs: input('b.pdf').concat(input('c.pdf')) }, 'b', 2000),
+    createJob({ toolId: 'pentad.media', actionId: 'media.gif', label: 'Make GIF', inputs: input('d.mov') }, 'c', 3000)];
+  assert.deepEqual(islandJobs(jobs), { count: 3, title: 'Compress a.mp4', detail: 'Waiting · +2 more', progress: null });
+  jobs = markRunning(markRunning(jobs, 'a', 4000), 'b', 4000);
+  assert.deepEqual(islandJobs(jobs, { a: 0.5 }), { count: 3, title: 'Merge 2 files', detail: '+2 more', progress: null });
+  assert.deepEqual(islandJobs(jobs.slice(0, 1), { a: 0.5 }), { count: 1, title: 'Compress a.mp4', detail: '50%', progress: 0.5 });
+  assert.equal(islandJobs(clearFinished([])), null);
+
+  const done = finishJob(jobs, 'a', { ok: true, outputs: [{ uri: 'file:///v/a-compressed.mp4', name: 'a-compressed.mp4', sizeBytes: 300 }],
+    inputBytes: 1000, outputBytes: 300 }, 4000 + NOTIFY_AFTER_MS)[0];
+  assert.deepEqual(finishedNotice(done), { tone: 'success', title: 'a-compressed.mp4', detail: '1000 B → 300 B', body: '1000 B → 300 B' });
+  assert.equal(shouldNotify(done), true);
+  const quick = finishJob(jobs, 'b', { ok: false, reason: 'Wrong password' }, 5000)[1];
+  assert.deepEqual(finishedNotice(quick), { tone: 'error', title: 'Merge 2 files', detail: 'Stopped', body: 'Wrong password' });
+  assert.equal(shouldNotify(quick), false);
+  assert.equal(finishedNotice(finishJob(jobs, 'b', { ok: false, cancelled: true }, 5000)[1]), null);
+  assert.equal(shouldNotify(null), false);
 });

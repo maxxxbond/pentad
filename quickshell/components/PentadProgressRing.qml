@@ -2,18 +2,22 @@ import QtQuick
 import QtQuick.Shapes
 import qs.theme
 
-// An indeterminate progress ring: a faint track with a short arc turning on it, for work whose length
-// is unknown (a tool reading text, a search being prepared). It takes no input. With reduced motion the
-// arc stands still and breathes instead of turning.
+// A progress ring: a faint track with a short arc turning on it, for work whose length is unknown (a
+// tool reading text, a search being prepared). It takes no input. With reduced motion the arc stands
+// still and breathes instead of turning. With `progress` (0..1) the arc stands still and fills instead.
 Item {
     id: root
     property bool running: visible
     property color color: Theme.tokens.accent
     property real lineWidth: 2
+    // How far the work is, 0..1, or a negative value while nobody can tell.
+    property real progress: -1
+    readonly property bool measured: progress >= 0
     implicitWidth: Metrics.panelIcon
     implicitHeight: Metrics.panelIcon
     Accessible.role: Accessible.ProgressBar
     Accessible.name: "In progress"
+    Accessible.description: measured ? Math.round(progress * 100) + "%" : ""
 
     Shape {
         id: ring
@@ -44,11 +48,14 @@ Item {
                 radiusX: ring.radius
                 radiusY: ring.radius
                 startAngle: -90
-                sweepAngle: 80
+                sweepAngle: root.measured ? Math.max(4, 360 * Math.min(1, root.progress)) : 80
+                Behavior on sweepAngle { enabled: root.measured; NumberAnimation { duration: Motion.state } }
             }
         }
+        rotation: 0
         RotationAnimator on rotation {
-            running: root.running && !Theme.tokens.reducedMotion
+            running: root.running && !root.measured && !Theme.tokens.reducedMotion
+            onStopped: ring.rotation = 0
             from: 0
             to: 360
             duration: Motion.longDuration * 3
@@ -56,7 +63,7 @@ Item {
         }
     }
     SequentialAnimation on opacity {
-        running: root.running && Theme.tokens.reducedMotion
+        running: root.running && !root.measured && Theme.tokens.reducedMotion
         loops: Animation.Infinite
         NumberAnimation {
             from: 1

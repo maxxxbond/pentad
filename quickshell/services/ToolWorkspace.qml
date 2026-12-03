@@ -27,6 +27,14 @@ QtObject {
         return value;
     }
 
+    // Back to the resting catalog, scrolled to the top, where the Activity list is.
+    function showActivity() {
+        selectedTool = '';
+        searchQuery = '';
+        catalogView = 'all';
+        catalogCategory = '';
+        catalogScrollY = 0;
+    }
     function selectTool(id, preserveInput) {
         selectedTool = id;
         recent = [id].concat(recent.filter(function(value) { return value !== id; })).slice(0, 8);

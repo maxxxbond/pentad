@@ -33,17 +33,26 @@ export function transientFrom(event, now) {
 }
 
 // A desktop tool's result (logic/tool-feedback.mjs feedbackFor or exportFeedback) as a passing event.
-export function toolResultEvent(feedback) {
-  return feedback && feedback.title ? { kind: 'tool-result', tone: feedback.tone === 'error' ? 'error' : 'success',
-    title: String(feedback.title), detail: String(feedback.detail || '') } : null;
+// `source` says where it came from: 'jobs' for a sidebar tool job, whose result the island opens.
+export function toolResultEvent(feedback, source = '') {
+  if (!feedback || !feedback.title) return null;
+  const event = { kind: 'tool-result', tone: feedback.tone === 'error' ? 'error' : 'success',
+    title: String(feedback.title), detail: String(feedback.detail || '') };
+  return source ? Object.assign(event, { source: String(source) }) : event;
+}
+
+// Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity list.
+export function opensActivity(activity) {
+  return !!activity && (activity.kind === 'file-jobs' || (activity.kind === 'tool-result' && activity.source === 'jobs'));
 }
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
 // session or its break, a game waiting in the background, the timer, and running file jobs. `null`
-// leaves the island to the player or the idle logo.
+// leaves the island to the player or the idle logo. `jobs` (logic/jobs.mjs islandJobs) names the job
+// and how far it is; without it the island only counts `fileJobs`.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  screenShare = false, focus = null, game = null, timerVisible = false, fileJobs = 0 } = {}) {
+  screenShare = false, focus = null, game = null, timerVisible = false, fileJobs = 0, jobs = null } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
@@ -56,6 +65,9 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
   // A game left in the background: its name, how long the session has run, and the way back.
   if (game && game.title) return { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)) };
   if (timerVisible) return { kind: 'timer' };
+  if (jobs && jobs.count > 0)
+    return { kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
+      progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null };
   if (fileJobs > 0) return { kind: 'file-jobs', count: Math.floor(fileJobs) };
   return null;
 }
@@ -102,8 +114,10 @@ export function activityPresentation(activity, text = english, plural = englishP
       return { icon: activity.tone === 'error' ? 'screenshot/error' : 'screenshot/check', tone: activity.tone,
         title: activity.title, detail: activity.detail };
     case 'file-jobs':
-      return { icon: 'activity/sync', tone: 'text',
-        title: plural(activity.count, 'Processing {count} file task', 'Processing {count} file tasks'), detail: '' };
+      return { icon: 'activity/sync', tone: 'text', busy: true,
+        progress: Number.isFinite(activity.progress) ? activity.progress : null,
+        title: activity.title || plural(activity.count, 'Processing {count} file task', 'Processing {count} file tasks'),
+        detail: activity.detail || '' };
     default:
       return null;
   }

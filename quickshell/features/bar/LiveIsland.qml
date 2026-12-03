@@ -13,6 +13,7 @@ import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/artwork.mjs' as Artwork
 import '../../logic/island-activities.mjs' as IslandLogic
 import '../../logic/tool-feedback.mjs' as Feedback
+import '../../logic/jobs.mjs' as JobsLogic
 
 Item {
     id: root
@@ -34,6 +35,21 @@ Item {
     onRecordingChanged: { recordingSince = recording ? Date.now() : 0; activityNow = Date.now() }
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
+    // Sidebar tool jobs (services.jobs): the island names the job and fills its ring, and shows the
+    // result for a moment when one ends. Pressing it opens the Activity list.
+    readonly property var jobs: services.jobs || null
+    readonly property var jobsActivity: jobs ? JobsLogic.islandJobs(jobs.jobs, jobs.progress, text, plural) : null
+    Connections {
+        target: root.jobs
+        ignoreUnknownSignals: true
+        function onJobFinished(jobId) {
+            root.showTransient(IslandLogic.toolResultEvent(JobsLogic.finishedNotice(root.jobs.find(jobId), root.text, root.plural), 'jobs'));
+        }
+    }
+    function openActivity() {
+        if (services.toolWorkspace) services.toolWorkspace.showActivity();
+        if (services.popups) services.popups.open('left', outputId);
+    }
     readonly property var focusSessions: services.focusSessions || null
     readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
         ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining } : null
@@ -72,7 +88,7 @@ Item {
     property double activityNow: Date.now()
     readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
-        focus: focusActivity, game: gameActivity, timerVisible: timerRunning, fileJobs: fileJobs })
+        focus: focusActivity, game: gameActivity, timerVisible: timerRunning, fileJobs: fileJobs, jobs: jobsActivity })
     readonly property bool timerVisible: !!activity && activity.kind === 'timer'
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
@@ -246,6 +262,7 @@ Item {
             if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
             else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
             else if (kind === 'game' && root.gameMode) root.gameMode.resume();
+            else if (IslandLogic.opensActivity(root.activity)) root.openActivity();
             else root.activated();
         }
         onWheel: function(wheel) { root.handleWheel(wheel) }
