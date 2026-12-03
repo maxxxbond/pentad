@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pentad pacman repository</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 3rem auto; padding: 0 1rem; }
+  pre { padding: 0.75rem 1rem; border-radius: 0.5rem; background: color-mix(in srgb, currentColor 8%, transparent); overflow-x: auto; }
+  code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>Pentad pacman repository</h1>
+<p>Signed Arch Linux packages of <a href="https://github.com/maxxxbond/pentad">Pentad</a>. Latest: @VERSION@.</p>
+<p>Trust the signing key once (fingerprint <code>@FINGERPRINT@</code>):</p>
+<pre><code>curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key @FINGERPRINT@</code></pre>
+<p>Add the repository at the end of <code>/etc/pacman.conf</code>:</p>
+<pre><code>[pentad]
+Server = https://maxxxbond.github.io/pentad/$arch</code></pre>
+<p>Then install with <code>sudo pacman -Syu pentad</code>. Updates arrive with every <code>pacman -Syu</code>.</p>
+</body>
+</html>

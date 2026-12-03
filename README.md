@@ -115,16 +115,28 @@ Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and
 
 ### Quick start on a fresh Arch Linux
 
-From a TTY on a system with nothing but `base` installed:
+Pentad has its own signed pacman repository, so `pacman -Syu` keeps it up to date with the rest of your system. From a TTY on a system with nothing but `base` installed, trust the repository's signing key once:
 
 ```sh
-sudo pacman -S --needed hyprland kitty noto-fonts git base-devel
-git clone https://github.com/maxxxbond/pentad.git
-cd pentad/packaging/arch && makepkg -si
+curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key PENTAD_KEY_FINGERPRINT
+```
+
+Add these two lines at the end of `/etc/pacman.conf`:
+
+```ini
+[pentad]
+Server = https://maxxxbond.github.io/pentad/$arch
+```
+
+Then install and start Hyprland:
+
+```sh
+sudo pacman -Syu --needed pentad hyprland kitty noto-fonts
 start-hyprland
 ```
 
-`makepkg -si` asks for your password up to three times: for the packages Pentad runs on, for Node.js (needed only to build), and to install the package. kitty is the terminal Hyprland's first config opens with Super+Q; any other terminal works if you change that binding. A bare system has no fonts for applications at all, hence `noto-fonts`; Pentad itself brings Geist.
+The repository has `x86_64` packages of each release. kitty is the terminal Hyprland's first config opens with Super+Q; any other terminal works if you change that binding. A bare system has no fonts for applications at all, hence `noto-fonts`; Pentad itself brings Geist.
 
 The first start writes Hyprland's own config to `~/.config/hypr/hyprland.lua` and shows a yellow warning about it. Open a terminal with Super+Q and run:
 
@@ -137,7 +149,8 @@ pentad doctor --install
 
 ### Other ways
 
-- **Arch Linux** with your own Hyprland config: the same `makepkg -si`, then `pentad setup` inside Hyprland (see [First steps](#first-steps)).
+- **Arch Linux** with your own Hyprland config: add the repository the same way, `sudo pacman -Syu pentad`, then `pentad setup` inside Hyprland (see [First steps](#first-steps)).
+- **Arch Linux, newest commit:** `git clone https://github.com/maxxxbond/pentad.git`, then `cd pentad/packaging/arch && makepkg -si` builds the `pentad-git` package from `main` (it needs `git` and `base-devel`, and replaces `pentad`). Update it by pulling and running `makepkg -si` again.
 - **Release tarball**, with no build tools: unpack `pentad-<version>.tar.gz`, enter the directory and run `packaging/install.sh`.
 - **From source** on any distribution: run `packaging/install.sh` in a clone. It needs Node.js while installing, but not pnpm.
 
@@ -162,7 +175,13 @@ Features
 
 On Arch it ends with the `pacman` command that installs whatever is missing; `pentad doctor --install` runs it for you after asking. Elsewhere it names the programs to install with your distribution's package manager.
 
-To update, run `pentad stop`, install the new version the same way, then `pentad start`. To remove Pentad, run `packaging/install.sh --uninstall` (with the same prefix) or `sudo pacman -R pentad-git`. Your settings stay in `~/.config/pentad`.
+### Updates
+
+From the pacman repository, Pentad updates with the rest of the system: `sudo pacman -Syu`. The updates icon in the bar shows a new Pentad release like any other package update, and its "Update in terminal" runs the same upgrade. Restart Pentad afterwards with `pentad stop` and `pentad start`, or log out and back in.
+
+Installed with `packaging/install.sh`, run `pentad stop`, install the new version the same way, then `pentad start`.
+
+To remove Pentad, run `sudo pacman -R pentad` (or `pentad-git`), or `packaging/install.sh --uninstall` with the same prefix. Your settings stay in `~/.config/pentad`.
 
 Packagers: see [packaging](packaging/README.md) for the install layout and the full dependency list.
 
