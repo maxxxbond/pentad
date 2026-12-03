@@ -65,7 +65,7 @@ ShellRoot {
     }
     function hostsHidden() {
         return realBars().every(item => [item.leftPopup, item.rightPopup, item.activityPopup].every(popup =>
-            !popup.visible && !popup.focusItem.activeFocus)) && services.popups.surface === '';
+            !popup.open && !popup.focusItem.activeFocus)) && services.popups.surface === '';
     }
     function consumers() {
         return { quickSettings: services.quickSettings.consumers.length, media: services.media.positionConsumers.length,
@@ -171,14 +171,14 @@ ShellRoot {
                 root.phase = 3;
             } else if (root.phase === 3 && t >= 5200) {
                 const first = root.barsOf(host)[0];
-                root.check('opened-control-center-is-the-prebuilt-one', first.rightPopup.visible
+                root.check('opened-control-center-is-the-prebuilt-one', first.rightPopup.open
                     && first.rightPopup.rightContent === root.keptContent);
                 root.check('quick-settings-are-held-while-shown', root.services.quickSettings.consumers.length === 1,
                     JSON.stringify(root.consumers()));
                 root.services.popups.closeSurface('right', first.outputId);
                 root.phase = 4;
             } else if (root.phase === 4 && t >= 5800) {
-                root.check('closing-releases-quick-settings', !root.barsOf(host)[0].rightPopup.visible && root.noConsumers(),
+                root.check('closing-releases-quick-settings', !root.barsOf(host)[0].rightPopup.open && root.noConsumers(),
                     JSON.stringify(root.consumers()));
                 // Memory: bars that appear now build nothing ahead of time; hover prepares only its side.
                 root.setMode('memory');

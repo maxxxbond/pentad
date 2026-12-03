@@ -68,7 +68,9 @@ PanelWindow {
     WlrLayershell.namespace: "pentad-surface"
     // Fixed per host, so a parked surface never changes layer (which would rebuild it).
     WlrLayershell.layer: surfaceName === 'left' || surfaceName === 'right' ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // A parked surface must never hold the keyboard: it stays mapped, so it would keep a focus it
+    // was given while open and swallow typing until the user clicked a window.
+    WlrLayershell.keyboardFocus: parked ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
     color: 'transparent'
     readonly property bool sideSurface: shownSurface === 'left' || shownSurface === 'right'
     readonly property int panelWidth: 390
@@ -95,6 +97,7 @@ PanelWindow {
         if (open) warm = true;
         if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, open);
         if (!open) {
+            keyOwner.focus = false;
             ++focusGeneration;
             slideIn.stop();
             slideOut.stop();
