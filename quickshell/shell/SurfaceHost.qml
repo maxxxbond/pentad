@@ -152,6 +152,8 @@ PanelWindow {
     PentadJelly { id: jelly; velocity: popup.slideVelocity * popup.travelLength; active: popup.visible }
     // Half the shadow's blur stays clear past a deformed edge, so the shadow fades out before the window edge.
     readonly property int jellyMargin: Math.round(Metrics.overlayShadowBlur / 2)
+    // The smooth motion style fades the content in as the surface arrives; jelly keeps it whole.
+    readonly property real contentReveal: jelly.reveal(travel)
     readonly property bool surfaceMoving: slideIn.running || slideOut.running || !jelly.resting
     PentadTravel { id: slideIn; target: popup; to: 1 }
     PentadTravel {
@@ -196,6 +198,7 @@ PanelWindow {
             stretch: pushed + (jellyScale.along - 1) * baseWidth * popup.travel
             neck: spread
             acrossScale: jellyScale.across
+            contentOpacity: popup.contentReveal
             side: popup.shownSurface
             contentComponent: popup.shownComponent
             loadContent: popup.shownSurface === 'left' ? !popup.leftComponent : !popup.rightComponent
@@ -260,6 +263,7 @@ PanelWindow {
                 width: parent.width - 2 * x
                 height: Math.max(0, outline.baseHeight - 2 * Metrics.activityPadding)
                 contentWidth: availableWidth
+                opacity: popup.contentReveal
                 Loader {
                     id: body
                     width: scroller.availableWidth

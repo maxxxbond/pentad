@@ -6,7 +6,8 @@ import "../logic/jelly.mjs" as JellyLogic
 // with the travel springs of logic/jelly.mjs. The progress and its velocity live on the target
 // (`property` and `velocityProperty`), so an opening and a closing travel hand the motion to each
 // other without a jolt: restart() carries on from wherever the surface is, at the speed it has.
-// An opening passes 1 a little before it settles; a closing finishes when it reaches 0.
+// With the jelly style an opening passes 1 a little before it settles; with the smooth style it
+// glides in and stops. A closing finishes when it reaches 0. The style is Theme.tokens.motionStyle.
 // With reduced motion restart() lands at once.
 QtObject {
     id: root
@@ -16,6 +17,7 @@ QtObject {
     property real to: 1
     property bool running: false
     property bool autoStep: true
+    readonly property var style: JellyLogic.motionStyle(Theme.tokens.motionStyle)
     signal finished()
 
     readonly property FrameAnimation driver: FrameAnimation {
@@ -38,7 +40,7 @@ QtObject {
     }
     function step(dt) {
         if (!running || !(dt > 0)) return;
-        const next = JellyLogic.stepTravel(target[property], target[velocityProperty], to, dt);
+        const next = JellyLogic.stepTravel(target[property], target[velocityProperty], to, dt, style);
         target[property] = next.progress;
         target[velocityProperty] = next.velocity;
         if (!next.done) return;

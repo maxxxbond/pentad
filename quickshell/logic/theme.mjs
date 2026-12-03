@@ -176,11 +176,16 @@ export function contrastProblems(tokens) {
   return problems;
 }
 
+// How the surfaces attached to the bar move (logic/jelly.mjs holds what each style means).
+export const motionStyles = Object.freeze(["jelly", "smooth"]);
+
 export function resolveTheme(config) {
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new TypeError("Theme config must be an object");
   }
   const { appearance, accent, fontFamily, reducedMotion } = config;
+  // Older theme documents have no style; they keep the one Pentad shipped with.
+  const motionStyle = config.motionStyle === undefined ? motionStyles[0] : config.motionStyle;
   if (appearance !== "dark" && appearance !== "light") {
     throw new TypeError("Invalid theme appearance");
   }
@@ -194,12 +199,16 @@ export function resolveTheme(config) {
   if (typeof reducedMotion !== "boolean") {
     throw new TypeError("Invalid reducedMotion setting");
   }
+  if (!motionStyles.includes(motionStyle)) {
+    throw new TypeError("Invalid motion style");
+  }
 
   const base = palettes[appearance];
   const tokens = Object.assign({}, base, {
     accent: legacyAccents.has(accent.toUpperCase()) ? base.accent : accent,
     fontFamily,
     reducedMotion,
+    motionStyle,
   });
   // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
   // hue, until it stands out from the light surfaces.
