@@ -1,3 +1,5 @@
+import { clamp, hexToOklch, oklchToHex } from "./oklab.mjs";
+
 const legacyAccents = new Set(["#CBE32B", "#C5C7C2", "#4EEBA2"]);
 const colorPattern = /^#[\da-f]{6}$/i;
 
@@ -89,6 +91,61 @@ export const palettes = {
   },
 };
 
+const tonalLevels = ["surface", "surfaceRaised", "surfaceOverlay"];
+
+// Where the base roles come from: the built-in table above, or a palette grown from the accent, which
+// follows the wallpaper when the user picks that (services/Wallpaper.qml keeps the accent on it).
+export const paletteSources = Object.freeze(["pentad", "wallpaper"]);
+
+// The chroma of the default sage accent: the built-in palettes carry this much hue in their neutrals.
+const brandSeedChroma = 0.048;
+// How far the neutrals may follow a seed: a grey seed gives grey neutrals, a vivid one at most a bit
+// over twice the built-in tint, so a surface still reads as a surface and not as a coloured panel.
+const maxTintScale = 2.2;
+// Status colours lean toward the seed by at most this many degrees, so they sit in its light without
+// losing what they mean.
+const statusLean = 8 * Math.PI / 180;
+
+function leanToward(hue, seedHue, limit) {
+  let delta = seedHue - hue;
+  while (delta > Math.PI) delta -= 2 * Math.PI;
+  while (delta < -Math.PI) delta += 2 * Math.PI;
+  return hue + clamp(delta * 0.25, -limit, limit);
+}
+
+// The base roles grown from `seed`: every neutral keeps the lightness of its built-in counterpart, so
+// the tonal steps and every contrast stay where the design put them, and takes the seed's hue with a
+// chroma scaled by how colourful the seed is. The accent is the seed itself (resolveTheme adjusts it
+// like any accent); status colours keep their meaning and only lean toward the seed.
+export function seededPalette(seed, appearance) {
+  if (!isHexColor(seed)) throw new TypeError("Invalid palette seed");
+  const brand = palettes[appearance === "light" ? "light" : "dark"];
+  const [, seedChroma, seedHue] = hexToOklch(seed);
+  const scale = clamp(seedChroma / brandSeedChroma, 0, maxTintScale);
+  const palette = {};
+  for (const [role, hex] of Object.entries(brand)) {
+    const [L, C, h] = hexToOklch(hex);
+    if (role === "accent") palette[role] = seed.toUpperCase();
+    else if (role === "success" || role === "warning" || role === "error") palette[role] = oklchToHex(L, C, leanToward(h, seedHue, statusLean));
+    else palette[role] = oklchToHex(L, C * scale, seedHue);
+  }
+  // Equal OKLab lightness is not equal APCA contrast across hues, so the inks that sit near their
+  // level are moved away from the surfaces, in lightness only, until they reach it again. The accent
+  // gets the same on the dark theme (resolveTheme darkens it on the light one).
+  const away = appearance === "light" ? -1 : 1;
+  const reach = (hex, level) => {
+    const [L, C, h] = hexToOklch(hex);
+    let color = hex.toUpperCase();
+    for (let step = 1; step <= 40 && tonalLevels.some(name => contrastLc(color, palette[name]) < level); step++)
+      color = oklchToHex(clamp(L + away * step * 0.01, 0, 1), C, h);
+    return color;
+  };
+  palette.textMuted = reach(palette.textMuted, contrastLevels.secondary);
+  for (const status of ["success", "warning", "error"]) palette[status] = reach(palette[status], contrastLevels.secondary);
+  if (appearance !== "light") palette.accent = reach(palette.accent, contrastLevels.faint);
+  return palette;
+}
+
 // Foreground layers: the share of `text` laid over whatever is behind, so one value reads on every
 // tonal level and in both appearances. These seven are the only strengths a fill may use.
 export const layers = {
@@ -124,8 +181,6 @@ export function composite(hex, alpha, under) {
 export function inkOn(fill, first, second) {
   return contrastLc(first, fill) >= contrastLc(second, fill) ? first : second;
 }
-
-const tonalLevels = ["surface", "surfaceRaised", "surfaceOverlay"];
 
 // The roles computed from the base ones. Inks and layers are `text` at a strength; the faint ink is
 // the weakest strength that still has the faint level on every tonal level, so it differs per palette.
@@ -186,6 +241,8 @@ export function resolveTheme(config) {
   const { appearance, accent, fontFamily, reducedMotion } = config;
   // Older theme documents have no style; they keep the one Pentad shipped with.
   const motionStyle = config.motionStyle === undefined ? motionStyles[0] : config.motionStyle;
+  // Older theme documents have no palette source; they keep the built-in palette.
+  const palette = config.palette === undefined ? paletteSources[0] : config.palette;
   if (appearance !== "dark" && appearance !== "light") {
     throw new TypeError("Invalid theme appearance");
   }
@@ -202,17 +259,24 @@ export function resolveTheme(config) {
   if (!motionStyles.includes(motionStyle)) {
     throw new TypeError("Invalid motion style");
   }
+  if (!paletteSources.includes(palette)) {
+    throw new TypeError("Invalid palette source");
+  }
 
-  const base = palettes[appearance];
-  const tokens = Object.assign({}, base, {
-    accent: legacyAccents.has(accent.toUpperCase()) ? base.accent : accent,
-    fontFamily,
-    reducedMotion,
-    motionStyle,
-  });
-  // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
-  // hue, until it stands out from the light surfaces.
-  if (appearance === "light") tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, contrastLevels.secondary);
-  tokens.onAccent = inkOn(tokens.accent, tokens.text, tokens.surface);
-  return Object.assign(tokens, derivedRoles(tokens));
+  const chosen = legacyAccents.has(accent.toUpperCase()) ? palettes[appearance].accent : accent;
+  const build = (base, ownAccent) => {
+    const tokens = Object.assign({}, base, { accent: ownAccent, fontFamily, reducedMotion, motionStyle, palette });
+    // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
+    // hue, until it stands out from the light surfaces.
+    if (appearance === "light") tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, contrastLevels.secondary);
+    tokens.onAccent = inkOn(tokens.accent, tokens.text, tokens.surface);
+    return Object.assign(tokens, derivedRoles(tokens));
+  };
+  if (palette === "wallpaper") {
+    // A grown palette is applied only when it keeps every contrast rule; otherwise the built-in one is.
+    const grown = seededPalette(chosen, appearance);
+    const tokens = build(grown, grown.accent);
+    if (!contrastProblems(tokens).length) return tokens;
+  }
+  return build(palettes[appearance], chosen);
 }

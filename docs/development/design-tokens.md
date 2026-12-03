@@ -22,6 +22,8 @@ Every colour, gap, radius, text size and duration in the shell comes from one of
 
    Both built-in palettes are tested against it. On the light theme an accent is darkened, keeping its hue, until it has Lc 45 on `surfaceOverlay`.
 
+9. **A palette can be grown from the wallpaper.** With `palette: "wallpaper"` in the theme document (Settings > Wallpaper > Shell colors), `seededPalette()` grows the base roles from the accent, and the wallpaper service keeps the accent on the image's main colour. Each neutral keeps the OKLab lightness of its built-in counterpart and takes the seed's hue, with a chroma scaled by how colourful the seed is (a grey seed gives grey neutrals, a vivid one at most 2.2 times the built-in tint). Status colours lean at most 8° toward the seed. Because equal OKLab lightness is not equal APCA contrast across hues, `textMuted`, the status colours and (on dark) the accent are then moved away from the surfaces until they reach their level again. `resolveTheme()` applies the grown palette only when it passes `contrastProblems()`, and otherwise falls back to the built-in one; a test sweeps the hue wheel to keep that fallback unused. The default stays `"pentad"`, the built-in sage palette.
+
 Accent, status and artwork colours may still be weakened in place (`Qt.alpha(Theme.tokens.error, 0.7)`); the foreground may not, because the inks and layers cover it. Two components keep a palette of their own, sculpted from the base roles: `PentadKeycap` and the cheatsheet keyboard. Annotation inks in the screenshot editor are the user's content, not interface colours.
 
 ## Space, shape and type
