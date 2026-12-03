@@ -22,6 +22,10 @@ Item {
     property var files: []
     property string actionId: ''
     property var options: ({})
+    // Options that wait to be asked for (an archive password) and have been: see Files.shownOptions.
+    property var askedOptions: []
+    // The option field to focus next, set when a run asks for it.
+    property string focusOption: ''
     property string jobId: ''
     property var result: null
     property string message: ''
@@ -85,10 +89,12 @@ Item {
     function selectAction(id) {
         if (id === actionId) { save(); return; }
         actionId = id;
-        const defaults = Files.defaultOptions(action);
+        // The choices this action ran with last time come back (Jobs.rememberedOptions).
+        const defaults = Object.assign(Files.defaultOptions(action), jobs ? Jobs.rememberedOptions(jobs.jobs, action) : {});
         const kept = {};
         // Options shared by several actions (format, quality) carry over; passwords never do.
         for (const key of Object.keys(defaults)) kept[key] = Object.prototype.hasOwnProperty.call(options, key) && !/password/.test(key) ? options[key] : defaults[key];
+        askedOptions = [];
         options = kept;
         result = null;
         save();
@@ -127,6 +133,13 @@ Item {
         jobId = '';
         if (value.ok) { result = value; message = ''; }
         else { result = null; message = value.cancelled ? value.reason : value.reason || 'The action failed.'; }
+        // A helper that needs a password says so: show the field and put the cursor in it.
+        const asked = value.ok || value.cancelled ? '' : Files.requestedOption(action, value.reason);
+        if (asked) {
+            if (askedOptions.indexOf(asked) < 0) askedOptions = askedOptions.concat([asked]);
+            focusOption = '';
+            focusOption = asked;
+        }
         save();
     }
     function save() {
@@ -324,7 +337,8 @@ Item {
             }
         }
         Repeater {
-            model: root.action ? root.action.options || [] : []
+            // Not bound to the values: a field typed into must not be rebuilt under the cursor.
+            model: Files.shownOptions(root.action, root.askedOptions)
             delegate: Column {
                 id: optionBlock
                 required property var modelData
@@ -355,6 +369,7 @@ Item {
                     color: Theme.tokens.error
                 }
                 PentadTextField {
+                    id: optionField
                     visible: optionBlock.modelData.type !== 'choice'
                     objectName: root.toolId + '-option-' + optionBlock.modelData.id
                     width: parent.width
@@ -365,6 +380,11 @@ Item {
                     onTextEdited: root.setOption(optionBlock.modelData.id, text)
                     Keys.onReturnPressed: root.start()
                     Keys.onEnterPressed: root.start()
+                    Component.onCompleted: if (root.focusOption === optionBlock.modelData.id) Qt.callLater(forceActiveFocus)
+                    Connections {
+                        target: root
+                        function onFocusOptionChanged() { if (root.focusOption === optionBlock.modelData.id) optionField.forceActiveFocus(); }
+                    }
                 }
             }
         }

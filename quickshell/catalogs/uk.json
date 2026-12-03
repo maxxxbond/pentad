@@ -2195,6 +2195,7 @@
     "Cancel all": "Скасувати всі",
     "Show fewer": "Показати менше",
     "Show all {count}": "Показати всі {count}",
+    "Keep in Stash": "Залишити у Сховку",
     "+{count} more": {
       "one": "+ ще {count}",
       "few": "+ ще {count}",

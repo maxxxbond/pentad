@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KEEP_MS, MAX_FINISHED, activityGroups, agoText, clearFinished, createJob, finishJob, isActive, jobPresentation, jobResult, progressFraction, islandJobs, finishedNotice, shouldNotify, NOTIFY_AFTER_MS,
+import { KEEP_MS, MAX_FINISHED, activityGroups, agoText, clearFinished, createJob, finishJob, isActive, jobPresentation, jobResult, progressFraction, islandJobs, finishedNotice, rememberedOptions, shouldNotify, NOTIFY_AFTER_MS,
   markRunning, parseJobs, prune, removeJob, rerunSpec, serializeJobs, startable } from '../../quickshell/logic/jobs.mjs';
 
 const file = name => ({ kind: 'file', uri: 'file:///tmp/' + encodeURIComponent(name), name, mimeType: 'application/octet-stream', sizeBytes: 1000 });
@@ -200,4 +200,22 @@ test('the island names the newest running job, and long jobs notify when they en
   assert.equal(shouldNotify(quick), false);
   assert.equal(finishedNotice(finishJob(jobs, 'b', { ok: false, cancelled: true }, 5000)[1]), null);
   assert.equal(shouldNotify(null), false);
+});
+
+test('an action comes back with the choices it ran with last time', () => {
+  const action = { id: 'image.convert', options: [
+    { id: 'format', type: 'choice', choices: [{ id: 'jpg' }, { id: 'webp' }] },
+    { id: 'language', type: 'choice', source: 'ocr-languages', choices: [] },
+    { id: 'pages', type: 'text' }, { id: 'password', type: 'password' }] };
+  const run = (id, options, result) => finishJob(markRunning([createJob({ toolId: 'pentad.images', actionId: 'image.convert',
+    label: 'Convert', options, inputs: [{ uri: 'file:///a.png', name: 'a.png' }] }, id, 1)], id, 2), id, result, 3)[0];
+  const ok = { ok: true, outputs: [] };
+  assert.deepEqual(rememberedOptions([], action), {});
+  assert.deepEqual(rememberedOptions([run('a', { format: 'webp', language: 'ukr', pages: '1-3', password: 'x' }, ok)], action),
+    { format: 'webp', language: 'ukr' });
+  // The newest done run counts; failed runs and stale choices do not.
+  const jobs = [run('a', { format: 'webp' }, ok), run('b', { format: 'jpg' }, ok), run('c', { format: 'webp' }, { ok: false, reason: 'x' })];
+  assert.deepEqual(rememberedOptions(jobs, action), { format: 'jpg' });
+  assert.deepEqual(rememberedOptions([run('d', { format: 'bmp' }, ok)], action), {});
+  assert.deepEqual(rememberedOptions(jobs, null), {});
 });

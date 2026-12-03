@@ -11,6 +11,8 @@ const ARCHIVES = ['application/zip', 'application/x-7z-compressed', 'application
 const choice = (id, label, choices, value) => ({ id, label, type: 'choice', default: value, choices: choices.map(([key, text]) => ({ id: key, text })) });
 const text = (id, label, placeholder, required = true, pattern = null) => ({ id, label, type: 'text', placeholder, required, pattern });
 const password = (id = 'password', label = 'Password', required = true) => ({ id, label, type: 'password', placeholder: label, required });
+// A password most files do not have: the field appears only after the helper says this one needs it.
+const askedPassword = () => ({ id: 'password', label: 'Password', type: 'password', placeholder: 'Password', required: false, onRequest: true });
 // Object spread is unavailable in Qt's JavaScript engine, so patterns travel as parameters.
 const pages = (required = true) => text('pages', 'Pages', required ? '1-3, 5, 8-' : 'All pages', required, /^(?:[\d\s,-]|z|end|last)*$/i);
 
@@ -46,7 +48,7 @@ const toolActions = {
     { id: 'media.trim', label: 'Trim', verb: 'Trim', max: 1, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 30 * MINUTE },
   ],
   'pentad.archive': [
-    { id: 'archive.extract', label: 'Extract', verb: 'Extract', accepts: ARCHIVES, max: 20, options: [password('password', 'Password, if any', false)], timeoutMs: 20 * MINUTE },
+    { id: 'archive.extract', label: 'Extract', verb: 'Extract', accepts: ARCHIVES, max: 20, options: [askedPassword()], timeoutMs: 20 * MINUTE },
     { id: 'archive.create', label: 'Compress', verb: 'Pack', options: [choice('format', 'Format', [['zip', 'ZIP'], ['7z', '7z'], ['tar.zst', 'tar.zst']], 'zip')], timeoutMs: 30 * MINUTE },
   ],
   'pentad.checksum': [
@@ -98,6 +100,21 @@ export function defaultOptions(action) {
 export function languageChoices(codes) {
   return (codes || []).map(code => ({ id: code, text: OCR_NAMES[code] || code }))
     .sort((a, b) => (a.id === 'eng' ? -1 : b.id === 'eng' ? 1 : a.text.localeCompare(b.text)));
+}
+
+// The options a tool view shows: every option except one that waits to be asked for (onRequest),
+// until `asked` names it or it already has a value.
+export function shownOptions(action, asked, options) {
+  return (action?.options || []).filter(option => !option.onRequest || (asked || []).includes(option.id)
+    || String(options?.[option.id] ?? '') !== '');
+}
+
+// The option a failed run asks for, or '': a helper that needs a password says so in its reason
+// ("… is encrypted; enter its password", "Wrong password").
+export function requestedOption(action, reason) {
+  if (!/password/i.test(String(reason || ''))) return '';
+  const option = (action?.options || []).find(item => item.type === 'password');
+  return option ? option.id : '';
 }
 
 export function validate(action, items, options) {
