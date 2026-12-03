@@ -361,6 +361,18 @@ export async function main(args = process.argv.slice(2)) {
           await writeFile(path.join(applications, 'org.pentad.Settings.desktop'), ['[Desktop Entry]', 'Type=Application',
             'Name=Pentad Settings', 'Exec=pentad settings', `Icon=${path.join(brand, 'app-icon.svg')}`,
             'StartupWMClass=org.pentad.Settings', ''].join('\n'));
+          // The board and the switcher name invented apps; their launcher entries borrow generic theme icons.
+          const apps = [['org.example.Quill', 'Quill', 'accessories-text-editor'], ['org.example.Driftwood', 'Driftwood', 'internet-web-browser'],
+            ['org.example.Tide', 'Tide', 'utilities-terminal'], ['org.example.Lumen', 'Lumen', 'multimedia-audio-player'],
+            ['org.example.Postbox', 'Postbox', 'internet-mail']];
+          // The private session has no desktop settings, so it would see no icon theme: use an installed one.
+          for (const theme of ['Papirus-Dark', 'Papirus', 'breeze-dark', 'breeze', 'Adwaita']) {
+            try { if ((await stat(`/usr/share/icons/${theme}/index.theme`)).isFile()) { env.QS_ICON_THEME = theme; break; } } catch {}
+          }
+          for (const [id, name, icon] of apps) {
+            await writeFile(path.join(applications, `${id}.desktop`), ['[Desktop Entry]', 'Type=Application', `Name=${name}`,
+              `Exec=${name.toLowerCase()}`, `Icon=${icon}`, `StartupWMClass=${id}`, ''].join('\n'));
+          }
         }
         const capture = path.resolve(`${reportPath}.png`);
         await mkdir(path.dirname(capture), { recursive: true });
@@ -389,7 +401,7 @@ export async function main(args = process.argv.slice(2)) {
         timedOut = true;
         child.kill('SIGTERM');
         setTimeout(() => child.kill('SIGKILL'), 1000).unref();
-      }, 30000);
+      }, scenario === 'showcase' ? 90000 : 30000);
       const closed = await new Promise((resolve) => {
         child.once('error', (error) => resolve({ error }));
         child.once('close', (code, signal) => resolve({ code, signal }));
@@ -404,7 +416,7 @@ export async function main(args = process.argv.slice(2)) {
         report.checks.push({ status: 'blocked', detail: `Could not launch qs: ${closed.error.message}` });
       } else if (timedOut) {
         report.status = 'blocked';
-        report.checks.push({ status: 'blocked', detail: 'Fixture exceeded the 30 second timeout.' });
+        report.checks.push({ status: 'blocked', detail: `Fixture exceeded the ${scenario === 'showcase' ? 90 : 30} second timeout.` });
       } else if (errors.length) {
         report.status = 'blocked';
         report.checks.push({ status: 'blocked', detail: errors.join('\n') });
@@ -469,7 +481,8 @@ export async function main(args = process.argv.slice(2)) {
               }
             }
             if (scenario === 'showcase') {
-              for (const suffix of ['.rest.png', '.tools.png', '.screen-tools.png', '.spotlight.png', '.media.png', '.karaoke.png']) {
+              for (const suffix of ['.rest.png', '.tools.png', '.screen-tools.png', '.spotlight.png', '.media.png', '.karaoke.png',
+                '.board.png', '.switcher.png', '.settings.png', '.welcome.png']) {
                 const sceneCapture = capture + suffix;
                 if ((await stat(sceneCapture)).size < 8) throw new Error('Empty showcase capture ' + suffix);
                 await chmod(sceneCapture, 0o600);

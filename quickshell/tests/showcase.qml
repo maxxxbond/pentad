@@ -13,16 +13,22 @@ import qs.features.media
 import qs.features.screenshot
 import qs.features.sidebar
 import qs.features.system
+import qs.features.settings as SettingsUi
+import qs.features.welcome as WelcomeUi
+import "../features/overview" as Overview
+import "../features/windowswitcher" as Switcher
 import "../shell" as Shell
 import '../logic/lyrics.mjs' as LyricsLogic
 import '../logic/organizer.mjs' as OrganizerLogic
 import '../logic/screenshot.mjs' as ScreenshotModel
 import "../logic/i18n.mjs" as I18nLogic
+import '../logic/jobs.mjs' as JobsModel
 
 // Renders the README images: a brand wallpaper with the real bar and one open surface per scene, fed by
 // invented data. Nothing here is personal; the desktop is composed inside one window because the virtual
-// compositor offers no screen capture. Scenes: rest, control-center, tools, media, karaoke, spotlight and
-// screen-tools, each saved as <artifact>.<scene>.png (the control centre also as <artifact>).
+// compositor offers no screen capture. Scenes: rest, control-center, tools, media, karaoke, spotlight,
+// screen-tools, board, switcher, settings and welcome, each saved as <artifact>.<scene>.png (the control
+// centre also as <artifact>).
 ShellRoot {
     id: root
     readonly property bool light: Quickshell.env('PENTAD_GALLERY_APPEARANCE') === 'light'
@@ -57,6 +63,260 @@ ShellRoot {
             GradientStop { position: 1; color: 'transparent' }
         }
         PathRectangle { x: 0; y: 0; width: root.canvasWidth; height: root.canvasHeight }
+    }
+
+    // Invented window content for the board and the switcher. The headless compositor has no screen
+    // capture, so each picture is drawn here and handed to WindowPreview through its shared-capture frame.
+    component MockText: Text {
+        font.family: 'Geist'
+        font.pixelSize: 12
+        color: '#D9DED8'
+        textFormat: Text.PlainText
+    }
+    component MockLine: Rectangle {
+        height: 6
+        radius: 3
+        color: '#3A403B'
+    }
+    component EditorMock: Rectangle {
+        color: '#15181C'
+        Rectangle {
+            width: 150; height: parent.height; color: '#1B1F24'
+            Column {
+                x: 14; y: 16; spacing: 9
+                MockText { text: 'TRAILHEAD'; font.pixelSize: 10; color: '#7D867F'; font.weight: Font.DemiBold }
+                Repeater {
+                    model: ['src', '  main.rs', '  route.rs', '  weather.rs', '  map', 'assets', 'Cargo.toml', 'README.md']
+                    MockText { required property string modelData; text: modelData; color: modelData === '  route.rs' ? '#F2F4F1' : '#9AA39C' }
+                }
+            }
+        }
+        Rectangle {
+            x: 150; width: parent.width - 150; height: 34; color: '#1B1F24'
+            Rectangle { x: 0; width: 120; height: parent.height; color: '#15181C'
+                MockText { anchors.centerIn: parent; text: 'route.rs'; color: '#F2F4F1' } }
+            MockText { x: 136; anchors.verticalCenter: parent.verticalCenter; text: 'weather.rs'; color: '#7D867F' }
+        }
+        Column {
+            x: 166; y: 50; spacing: 7
+            Repeater {
+                model: [
+                    [['use', '#C792EA'], [' crate::weather::Forecast;', '#D9DED8']],
+                    [['', '#D9DED8']],
+                    [['/// A route between two trailheads.', '#6B7A70']],
+                    [['pub struct', '#C792EA'], [' Route', '#FFCB6B'], [' {', '#D9DED8']],
+                    [['    pub stops', '#D9DED8'], [': Vec<', '#89DDFF'], ['Stop', '#FFCB6B'], ['>,', '#89DDFF']],
+                    [['    pub length_km', '#D9DED8'], [': f32,', '#89DDFF']],
+                    [['}', '#D9DED8']],
+                    [['', '#D9DED8']],
+                    [['impl', '#C792EA'], [' Route', '#FFCB6B'], [' {', '#D9DED8']],
+                    [['    pub fn', '#C792EA'], [' climb', '#82AAFF'], ['(&self) -> f32 {', '#D9DED8']],
+                    [['        self', '#F78C6C'], ['.stops.windows(2)', '#D9DED8']],
+                    [['            .map(|pair| (pair[1].height - pair[0].height).max(', '#D9DED8'], ['0.0', '#F78C6C'], ['))', '#D9DED8']],
+                    [['            .sum()', '#D9DED8']],
+                    [['    }', '#D9DED8']],
+                    [['', '#D9DED8']],
+                    [['    pub fn', '#C792EA'], [' safe_on', '#82AAFF'], ['(&self, day: &', '#D9DED8'], ['Forecast', '#FFCB6B'], [') -> bool {', '#D9DED8']],
+                    [['        day.wind_kmh <', '#D9DED8'], [' 45.0', '#F78C6C'], [' && !day.storm', '#D9DED8']],
+                    [['    }', '#D9DED8']],
+                    [['}', '#D9DED8']]
+                ]
+                Row {
+                    required property var modelData
+                    required property int index
+                    spacing: 0
+                    MockText { width: 30; text: String(index + 1); color: '#4C5550'; font.family: 'monospace'; font.pixelSize: 12 }
+                    Repeater {
+                        model: parent.modelData
+                        MockText { required property var modelData; text: modelData[0]; color: modelData[1]; font.family: 'monospace'; font.pixelSize: 12 }
+                    }
+                }
+            }
+        }
+    }
+    component BrowserMock: Rectangle {
+        color: '#F3F1EC'
+        clip: true
+        Rectangle {
+            width: parent.width; height: 44; color: '#22262A'
+            Rectangle { x: 64; y: 9; width: parent.width - 128; height: 26; radius: 13; color: '#33383D'
+                MockText { x: 14; anchors.verticalCenter: parent.verticalCenter; text: 'driftwood.example/trails/coast'; color: '#C9CEC9' } }
+            Row { x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                Repeater { model: 2; Rectangle { width: 10; height: 10; radius: 5; color: '#5A6159' } } }
+        }
+        Rectangle {
+            y: 44; width: parent.width; height: 210
+            gradient: Gradient {
+                GradientStop { position: 0; color: '#7FB3C8' }
+                GradientStop { position: 0.6; color: '#C9DCCB' }
+                GradientStop { position: 1; color: '#E8D9B5' }
+            }
+            Rectangle { x: parent.width * 0.62; y: 40; width: 54; height: 54; radius: 27; color: '#FFF4D6' }
+            Rectangle { y: 150; width: parent.width; height: 60; color: '#5E8C74' }
+            Rectangle { x: -40; y: 120; width: parent.width * 0.7; height: 120; radius: 60; color: '#4C7A62' }
+        }
+        Column {
+            x: 28; y: 276; width: parent.width - 56; spacing: 12
+            MockText { text: 'Coastal trails for winter'; color: '#1E211D'; font.pixelSize: 24; font.weight: Font.DemiBold }
+            MockText { text: 'Six routes that stay open when the hills are snowed in.'; color: '#5C5F57'; font.pixelSize: 13 }
+            Repeater { model: [1, 0.94, 0.97, 0.6]
+                MockLine { required property real modelData; width: parent.width * modelData; color: '#D8D4CA' } }
+            Row {
+                spacing: 12; topPadding: 8
+                Repeater { model: ['#B7CDB9', '#E3C9A4', '#A9C4D2']
+                    Rectangle { required property string modelData; width: (parent.parent.width - 24) / 3; height: 110; radius: 10; color: modelData } }
+            }
+            Repeater { model: [1, 0.9, 0.95, 0.8, 0.98, 0.5]
+                MockLine { required property real modelData; width: parent.width * modelData; color: '#D8D4CA' } }
+        }
+    }
+    component TerminalMock: Rectangle {
+        color: '#0E1311'
+        Column {
+            x: 18; y: 16; spacing: 5
+            Repeater {
+                model: [
+                    ['~/garden $ ', '#7FD49B', 'make render', '#E6EAE6'],
+                    ['  render ', '#7D867F', 'terrain tiles 1/64 … 64/64', '#C9CEC9'],
+                    ['  render ', '#7D867F', 'vegetation pass', '#C9CEC9'],
+                    ['  bake   ', '#7D867F', 'lightmaps (8 threads)', '#C9CEC9'],
+                    ['  write  ', '#7D867F', 'out/garden-0412.exr  48.2 MB', '#C9CEC9'],
+                    ['done ', '#7FD49B', 'in 2 min 14 s', '#E6EAE6'],
+                    ['', '#E6EAE6', '', '#E6EAE6'],
+                    ['~/garden $ ', '#7FD49B', 'git status', '#E6EAE6'],
+                    ['On branch ', '#C9CEC9', 'spring-light', '#82AAFF'],
+                    ['Changes not staged for commit:', '#C9CEC9', '', '#C9CEC9'],
+                    ['    modified:   ', '#F07178', 'scenes/orchard.toml', '#F07178'],
+                    ['    modified:   ', '#F07178', 'shaders/leaf.wgsl', '#F07178'],
+                    ['', '#E6EAE6', '', '#E6EAE6'],
+                    ['~/garden $ ', '#7FD49B', 'cargo test --quiet', '#E6EAE6'],
+                    ['running 128 tests', '#C9CEC9', '', '#C9CEC9'],
+                    ['test result: ', '#C9CEC9', 'ok. 128 passed; 0 failed', '#7FD49B'],
+                    ['', '#E6EAE6', '', '#E6EAE6'],
+                    ['~/garden $ ', '#7FD49B', '▌', '#E6EAE6']
+                ]
+                Row {
+                    required property var modelData
+                    MockText { text: parent.modelData[0]; color: parent.modelData[1]; font.family: 'monospace'; font.pixelSize: 13 }
+                    MockText { text: parent.modelData[2]; color: parent.modelData[3]; font.family: 'monospace'; font.pixelSize: 13 }
+                }
+            }
+        }
+    }
+    component MusicMock: Rectangle {
+        color: '#17141A'
+        clip: true
+        MockText { x: 24; y: 22; text: 'Albums'; font.pixelSize: 22; font.weight: Font.DemiBold; color: '#F2EEF4' }
+        Grid {
+            x: 24; y: 64; columns: 4; spacing: 14
+            Repeater {
+                model: [['#E07A5F', '#3D405B', 'Low Tide'], ['#81B29A', '#22333B', 'Fern Hours'], ['#F2CC8F', '#9C6644', 'Amber Static'],
+                    ['#6D597A', '#E56B6F', 'Night Ferry'], ['#2A9D8F', '#264653', 'Glass Coast'], ['#F4A261', '#6A4C93', 'Slow Signal'],
+                    ['#A8DADC', '#457B9D', 'Paper Lanterns'], ['#B5838D', '#6D6875', 'Moth Light']]
+                Column {
+                    required property var modelData
+                    spacing: 6
+                    Rectangle {
+                        width: 112; height: 112; radius: 8
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: modelData[0] }
+                            GradientStop { position: 1; color: modelData[1] }
+                        }
+                    }
+                    MockText { text: modelData[2]; color: '#E7E2EA'; font.pixelSize: 12 }
+                }
+            }
+        }
+        Rectangle {
+            y: parent.height - 64; width: parent.width; height: 64; color: '#211C25'
+            Rectangle { x: 16; y: 12; width: 40; height: 40; radius: 6
+                gradient: Gradient { GradientStop { position: 0; color: '#E07A5F' } GradientStop { position: 1; color: '#3D405B' } } }
+            MockText { x: 68; y: 14; text: 'Paper Lanterns'; color: '#F2EEF4'; font.weight: Font.Medium }
+            MockText { x: 68; y: 32; text: 'Lumen Fields'; color: '#9C94A3'; font.pixelSize: 11 }
+            Rectangle { x: 240; y: 30; width: parent.width - 280; height: 4; radius: 2; color: '#3A3340'
+                Rectangle { width: parent.width * 0.35; height: 4; radius: 2; color: '#E7E2EA' } }
+        }
+    }
+    component MailMock: Rectangle {
+        color: '#181B1E'
+        clip: true
+        Rectangle {
+            width: 300; height: parent.height; color: '#1E2226'
+            Column {
+                width: parent.width
+                Repeater {
+                    model: [['Iris Calder', 'Saturday hike — meeting point', true], ['Trailhead Club', 'December newsletter', false],
+                        ['Studio Nine', 'Proofs for the poster', false], ['Noor Haddad', 'Re: lantern festival photos', false],
+                        ['Harbor Library', 'Your hold is ready', false], ['Ben Okafor', 'Climbing gym on Thursday?', false]]
+                    Rectangle {
+                        required property var modelData
+                        width: parent.width; height: 70
+                        color: modelData[2] ? '#2B3136' : 'transparent'
+                        MockText { x: 18; y: 14; text: modelData[0]; color: '#EEF1EE'; font.weight: Font.Medium }
+                        MockText { x: 18; y: 34; width: parent.width - 36; text: modelData[1]; color: '#9AA39C'; elide: Text.ElideRight }
+                        Rectangle { x: 18; y: 69; width: parent.width - 36; height: 1; color: '#2A2F33' }
+                    }
+                }
+            }
+        }
+        Column {
+            x: 330; y: 26; width: parent.width - 360; spacing: 12
+            MockText { text: 'Saturday hike — meeting point'; font.pixelSize: 20; font.weight: Font.DemiBold; color: '#F2F4F1' }
+            MockText { text: 'Iris Calder · 8:12'; color: '#9AA39C' }
+            Item { width: 1; height: 6 }
+            MockText { width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.3; color: '#C9CEC9'
+                text: 'Hi all — we meet at the north car park at 7:30. The ridge path is dry, so boots are fine. Bring water and something warm for the top; the view over the bay should be clear until noon.' }
+            Repeater { model: [1, 0.92, 0.7]
+                MockLine { required property real modelData; width: parent.width * modelData } }
+        }
+    }
+    component GameMock: Rectangle {
+        id: game
+        clip: true
+        gradient: Gradient {
+            GradientStop { position: 0; color: '#2B1B4A' }
+            GradientStop { position: 0.45; color: '#C2456B' }
+            GradientStop { position: 0.75; color: '#F59E54' }
+            GradientStop { position: 1; color: '#F7C66B' }
+        }
+        Rectangle { x: parent.width * 0.58; y: parent.height * 0.42; width: parent.width * 0.16; height: width; radius: width / 2; color: '#FFE3A3' }
+        Shape {
+            id: hills
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: 'transparent'; fillColor: '#6B2A55'
+                PathPolyline { path: [Qt.point(0, 0.62 * game.height), Qt.point(0.18 * game.width, 0.5 * game.height),
+                    Qt.point(0.34 * game.width, 0.6 * game.height), Qt.point(0.52 * game.width, 0.46 * game.height),
+                    Qt.point(0.74 * game.width, 0.62 * game.height), Qt.point(0.9 * game.width, 0.52 * game.height),
+                    Qt.point(game.width, 0.58 * game.height), Qt.point(game.width, game.height), Qt.point(0, game.height)] }
+            }
+            ShapePath {
+                strokeColor: 'transparent'; fillColor: '#3A1638'
+                PathPolyline { path: [Qt.point(0, 0.78 * game.height), Qt.point(0.22 * game.width, 0.7 * game.height),
+                    Qt.point(0.46 * game.width, 0.8 * game.height), Qt.point(0.68 * game.width, 0.68 * game.height),
+                    Qt.point(game.width, 0.76 * game.height), Qt.point(game.width, game.height), Qt.point(0, game.height)] }
+            }
+            ShapePath {
+                strokeColor: 'transparent'; fillColor: '#1A0B1F'
+                PathPolyline { path: [Qt.point(0, 0.88 * game.height), Qt.point(game.width, 0.88 * game.height),
+                    Qt.point(game.width, game.height), Qt.point(0, game.height)] }
+            }
+        }
+        // The runner and a trail of embers behind it.
+        Repeater {
+            model: [[0.18, 0.8, 7], [0.22, 0.77, 5], [0.26, 0.79, 9], [0.3, 0.76, 6], [0.34, 0.78, 4]]
+            Rectangle { required property var modelData
+                x: modelData[0] * game.width; y: modelData[1] * game.height
+                width: modelData[2]; height: width; radius: width / 2; color: '#FFB347'; opacity: 0.9 }
+        }
+        Rectangle { x: 0.38 * game.width; y: 0.74 * game.height; width: 26; height: 54; radius: 10; color: '#1A0B1F'
+            Rectangle { x: 4; y: -18; width: 20; height: 20; radius: 10; color: '#1A0B1F' } }
+        MockText { id: score; anchors.right: parent.right; anchors.rightMargin: 24; y: 18; text: '12 480'; font.pixelSize: 26; font.weight: Font.Bold; color: '#FFF1D6' }
+        Row {
+            anchors.right: parent.right; anchors.rightMargin: 24; y: 56; spacing: 6
+            Repeater { model: 3; Rectangle { width: 16; height: 16; radius: 8; color: index < 2 ? '#FF6B5B' : '#5A2B44'; required property int index } }
+        }
     }
 
     function check(name, passed, detail) {
@@ -174,11 +434,18 @@ ShellRoot {
         function releaseMixer(id) { const next = Object.assign({}, retained); delete next[id]; retained = next; }
         property var state: ({ kind: 'ready', value: {
             streams: [{ id: 'showcase-music', nodeId: '41', appName: 'Music', label: root.fakeMedia.state.value.current.title, mediaName: root.fakeMedia.state.value.current.title,
-                icon: '', volume: 0.6, muted: false, pendingVolume: false, pendingMute: false, requestedVolume: 0.6 }],
-            output: { id: 'speakers', label: 'Speakers', volume: 0.58, muted: false },
-            input: { id: 'microphone', label: 'Microphone', volume: 0.4, muted: false },
-            outputs: [{ id: 'speakers', label: 'Speakers', volume: 0.58, muted: false }],
-            inputs: [{ id: 'microphone', label: 'Microphone', volume: 0.4, muted: false }]
+                icon: '', volume: 0.6, muted: false, pendingVolume: false, pendingMute: false, requestedVolume: 0.6 },
+                { id: 'showcase-browser', nodeId: '42', appName: 'Driftwood', label: 'Coastal trails — film', mediaName: 'Coastal trails — film',
+                icon: '', volume: 0.8, muted: false, pendingVolume: false, pendingMute: false, requestedVolume: 0.8 },
+                { id: 'showcase-game', nodeId: '43', appName: 'Ember Run', label: 'Ember Run', mediaName: '',
+                icon: '', volume: 0.45, muted: true, pendingVolume: false, pendingMute: false, requestedVolume: 0.45 }],
+            output: { id: 'speakers', label: 'Speakers', shortLabel: 'Speakers', icon: 'material/volume-up-symbolic.svg', volume: 0.58, muted: false },
+            input: { id: 'microphone', label: 'Microphone', shortLabel: 'Microphone', icon: 'material/media/mic-symbolic.svg', volume: 0.4, muted: false },
+            outputs: [{ id: 'speakers', label: 'Speakers', shortLabel: 'Speakers', icon: 'material/volume-up-symbolic.svg', volume: 0.58, muted: false },
+                { id: 'headphones', label: 'Earbuds', shortLabel: 'Earbuds', icon: 'material/headphones-symbolic.svg', volume: 0.35, muted: false },
+                { id: 'hdmi', label: 'Living room TV', shortLabel: 'Living room TV', icon: 'material/status/tv-symbolic.svg', volume: 0.7, muted: false }],
+            inputs: [{ id: 'microphone', label: 'Microphone', shortLabel: 'Microphone', icon: 'material/media/mic-symbolic.svg', volume: 0.4, muted: false },
+                { id: 'headset-mic', label: 'Earbuds microphone', shortLabel: 'Earbuds', icon: 'material/media/mic-symbolic.svg', volume: 0.6, muted: false }]
         } })
         signal commandFinished(string requestId, var result)
         function setStreamVolume(id, value) { return ''; }
@@ -186,6 +453,7 @@ ShellRoot {
         function setVolume(kind, value) { return ''; }
         function adjustVolume(kind, steps) { return ''; }
         function toggleMute(kind) { return ''; }
+        function setMuted(kind, muted) { return ''; }
         function cycleDefault(kind, steps) { return ''; }
         function setDefault(kind, id) { return ''; }
     }
@@ -365,6 +633,36 @@ ShellRoot {
         readonly property FileInput fileInput: FileInput { helperPath: root.helper('pentad_read_input.py') }
         readonly property FileTools fileTools: FileTools { helperPath: root.helper('pentad_file_tool.py') }
         readonly property ToolPreviews toolPreviews: ToolPreviews { helperPath: root.helper('pentad_shelf_preview.py') }
+        // Preview jobs never run or save; the Activity list is seeded with invented ones in addContent().
+        readonly property Jobs jobs: Jobs { fileTools: root.toolServices.fileTools; preview: true }
+    }
+    // Two finished jobs, one working and one waiting: the Activity list under the tool catalog.
+    function addJobs() {
+        const minute = 60000;
+        const now = Date.now();
+        const file = function(name, folder, mimeType, sizeBytes) {
+            return { uri: 'file:///home/alex/' + folder + '/' + encodeURIComponent(name), name: name, mimeType: mimeType, sizeBytes: sizeBytes };
+        };
+        let jobs = [
+            JobsModel.createJob({ toolId: 'pdf', actionId: 'pdf.merge', label: 'Merge', inputs: [
+                file('Trail map.pdf', 'Documents', 'application/pdf', 1200000), file('Permits.pdf', 'Documents', 'application/pdf', 640000),
+                file('Packing list.pdf', 'Documents', 'application/pdf', 210000)] }, 'showcase-merge', now - 26 * minute),
+            JobsModel.createJob({ toolId: 'images', actionId: 'image.compress', label: 'Compress', inputs: [
+                file('Harbor at dusk.png', 'Pictures', 'image/png', 8400000)] }, 'showcase-compress', now - 9 * minute),
+            JobsModel.createJob({ toolId: 'media', actionId: 'media.video', label: 'Compress', inputs: [
+                file('Ridge run.mov', 'Videos', 'video/quicktime', 412000000)] }, 'showcase-video', now - 2 * minute),
+            JobsModel.createJob({ toolId: 'images', actionId: 'image.convert', label: 'Convert', inputs: [
+                file('Sketch 1.heic', 'Pictures', 'image/heic', 2100000), file('Sketch 2.heic', 'Pictures', 'image/heic', 2300000),
+                file('Sketch 3.heic', 'Pictures', 'image/heic', 1900000), file('Sketch 4.heic', 'Pictures', 'image/heic', 2000000)] },
+                'showcase-convert', now - minute)
+        ];
+        for (const id of ['showcase-merge', 'showcase-compress', 'showcase-video']) jobs = JobsModel.markRunning(jobs, id, now - 20 * minute);
+        jobs = JobsModel.finishJob(jobs, 'showcase-merge', { ok: true, inputBytes: 2050000, outputBytes: 1980000,
+            outputs: [file('Trip pack.pdf', 'Documents', 'application/pdf', 1980000)] }, now - 24 * minute);
+        jobs = JobsModel.finishJob(jobs, 'showcase-compress', { ok: true, inputBytes: 8400000, outputBytes: 2100000,
+            outputs: [file('Harbor at dusk-small.png', 'Pictures', 'image/png', 2100000)] }, now - 8 * minute);
+        toolServices.jobs.jobs = jobs;
+        toolServices.jobs.progress = { 'showcase-video': 0.42 };
     }
     Variants {
         model: root.toolNames
@@ -467,6 +765,109 @@ ShellRoot {
     }
     readonly property rect documentWindow: Qt.rect(250, 150, 720, 470)
 
+    // The Super+Tab board and the Alt+Tab strip read one invented desktop: four workspaces in use and a
+    // game in the Play column. Apps carry invented names from launcher entries the harness writes.
+    property QtObject navSource: QtObject {
+        readonly property var overviewSnapshot: ({ kind: 'ready', value: {
+            revision: 1, desktop: { focusedOutputId: 'showcase', outputs: [
+                { id: 'showcase', name: 'showcase', x: 0, y: 0, width: 1920, height: 1200, reserved: [0, 48, 0, 0], activeWorkspaceId: '1' }
+            ], workspaces: ['1', '2', '3', '4', '5'].map(function(id) {
+                return { id: id, name: id, monitor: 'showcase', active: id === '1' };
+            }) }, activeAddress: '0xa', mru: ['a:1', 'g:1', 'b:1', 'c:1', 'd:1', 'e:1'], clients: [
+                root.navClient('a', 'org.example.Quill', 'route.rs — trailhead', '1', 12, 60, 1128, 1128),
+                root.navClient('b', 'org.example.Driftwood', 'Coastal trails for winter', '1', 1152, 60, 756, 1128),
+                root.navClient('c', 'org.example.Tide', 'garden — make render', '2', 12, 60, 1896, 1128),
+                root.navClient('d', 'org.example.Lumen', 'Albums', '3', 420, 220, 1080, 760),
+                root.navClient('e', 'org.example.Postbox', 'Inbox — Saturday hike', '4', 260, 150, 1400, 940),
+                Object.assign(root.navClient('g', 'steam_app_2718280', 'Ember Run', '5', 0, 0, 1920, 1200), { fullscreen: true })
+            ]
+        } })
+        signal commandFinished(string requestId, var result)
+        function currentOverviewSnapshot() { return overviewSnapshot; }
+        function captureSourceFor(ref) { return null; }
+        function focusWindow(ref) { return ''; }
+        function moveWindow(ref, destination) { return ''; }
+        function activateOverviewWorkspace(id) { return ''; }
+    }
+    function navClient(key, appId, title, workspaceId, x, y, width, height) {
+        return { address: '0x' + key, instanceId: key + ':1', appClass: appId, appId: appId, title: title, workspaceId: workspaceId,
+            monitorId: 'showcase', x: x, y: y, width: width, height: height, mapped: true, hidden: false, pinned: false, grouped: [] };
+    }
+    property QtObject navServices: QtObject {
+        readonly property bool preview: true
+        readonly property bool safeMode: true
+        readonly property bool workspaceHeld: false
+        readonly property var hyprland: root.navSource
+        readonly property var popups: QtObject {
+            property string surface: ''
+            signal changed()
+            function close() {}
+        }
+        readonly property var config: root.services.config
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
+    }
+    property WindowNavigation navigation: WindowNavigation { services: root.navServices }
+    // The Settings window reads the preview services, with the invented sound devices and apps.
+    property QtObject settingsServices: QtObject {
+        readonly property bool preview: root.services.preview
+        readonly property bool safeMode: root.services.safeMode
+        readonly property var audio: root.fakeAudio
+        readonly property var settings: root.services.settings
+        readonly property var config: root.services.config
+        readonly property var plugins: root.services.plugins
+        readonly property var i18n: root.services.i18n
+        readonly property var modelSettings: root.services.modelSettings
+        readonly property var systemSettings: root.services.systemSettings
+        readonly property var networkSettings: root.services.networkSettings
+        readonly property var inputSettings: root.services.inputSettings
+        readonly property var power: root.services.power
+        readonly property var notifications: root.services.notifications
+        readonly property var filePicker: root.services.filePicker
+        readonly property var desktop: root.services.desktop
+        readonly property var wallpaper: root.services.wallpaper
+        readonly property var screenshot: root.services.screenshot
+        readonly property var quickSettings: root.services.quickSettings
+        readonly property var popups: root.services.popups
+        readonly property var network: root.services.network
+        readonly property var hyprland: root.services.hyprland
+        readonly property var gameMode: root.services.gameMode
+        readonly property var displays: root.services.displays
+        readonly property var cheatsheet: root.services.cheatsheet
+        readonly property var capabilities: root.services.capabilities
+        readonly property var calendars: root.services.calendars
+        readonly property var batteryCare: root.services.batteryCare
+        function brightnessFor(outputId) { return root.services.brightnessFor(outputId); }
+        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
+    }
+    // The pictures of the windows, by instance id, in the shape WindowPreview reads from a shared capture.
+    readonly property var windowFrames: ({ 'a:1': editorFrame, 'b:1': browserFrame, 'c:1': terminalFrame,
+        'd:1': musicFrame, 'e:1': mailFrame, 'g:1': gameFrame })
+    property QtObject editorFrame: QtObject { readonly property bool ready: true; readonly property var texture: editorPicture }
+    property QtObject browserFrame: QtObject { readonly property bool ready: true; readonly property var texture: browserPicture }
+    property QtObject terminalFrame: QtObject { readonly property bool ready: true; readonly property var texture: terminalPicture }
+    property QtObject musicFrame: QtObject { readonly property bool ready: true; readonly property var texture: musicPicture }
+    property QtObject mailFrame: QtObject { readonly property bool ready: true; readonly property var texture: mailPicture }
+    property QtObject gameFrame: QtObject { readonly property bool ready: true; readonly property var texture: gamePicture }
+    function feedFrames(item, previews) {
+        if (!item) return 0;
+        let fed = 0;
+        // The board's capture pool hands its frames to every card.
+        if (typeof item.frameFor === 'function' && item.retainedIds !== undefined) {
+            item.frames = root.windowFrames;
+            fed++;
+        }
+        // The switcher's pictures read their own source; point them at the shared frames instead.
+        if (previews && item.objectName === 'navigation-window-preview' && item.client && root.windowFrames[item.client.instanceId]) {
+            item.sharedCapture = true;
+            item.frame = root.windowFrames[item.client.instanceId];
+            fed++;
+        }
+        for (const child of item.children || []) fed += root.feedFrames(child, previews);
+        return fed;
+    }
+
     Component.onCompleted: {
         Theme.resolve({ appearance: light ? 'light' : 'dark',
             accent: Quickshell.env('PENTAD_GALLERY_ACCENT') || '#869677', fontFamily: 'Geist', reducedMotion: true });
@@ -482,6 +883,22 @@ ShellRoot {
         implicitWidth: root.canvasWidth
         implicitHeight: root.canvasHeight
         color: '#0A0F0C'
+        // Invented window content, rendered off screen into textures for the board and the switcher.
+        Item {
+            x: root.canvasWidth; width: 1200; height: 800
+            EditorMock { id: editorMock; width: 677; height: 677 }
+            BrowserMock { id: browserMock; width: 454; height: 677 }
+            TerminalMock { id: terminalMock; width: 1138; height: 677 }
+            MusicMock { id: musicMock; width: 648; height: 456 }
+            MailMock { id: mailMock; width: 840; height: 564 }
+            GameMock { id: gameMock; width: 1152; height: 720 }
+            ShaderEffectSource { id: editorPicture; sourceItem: editorMock; hideSource: true; mipmap: true; smooth: true; width: 1; height: 1 }
+            ShaderEffectSource { id: browserPicture; sourceItem: browserMock; hideSource: true; mipmap: true; smooth: true; width: 1; height: 1 }
+            ShaderEffectSource { id: terminalPicture; sourceItem: terminalMock; hideSource: true; mipmap: true; smooth: true; width: 1; height: 1 }
+            ShaderEffectSource { id: musicPicture; sourceItem: musicMock; hideSource: true; mipmap: true; smooth: true; width: 1; height: 1 }
+            ShaderEffectSource { id: mailPicture; sourceItem: mailMock; hideSource: true; mipmap: true; smooth: true; width: 1; height: 1 }
+            ShaderEffectSource { id: gamePicture; sourceItem: gameMock; hideSource: true; mipmap: true; smooth: true; width: 1; height: 1 }
+        }
         Item {
             id: capture
             width: root.canvasWidth; height: root.canvasHeight
@@ -661,9 +1078,91 @@ ShellRoot {
                     initialCrop: null
                 }
             }
+
+            // Super+Tab: the board on its opaque surface, laid out as NavigationHost lays it out.
+            Item {
+                id: boardScene
+                visible: root.scene === 'board'
+                y: root.barHeight
+                width: parent.width; height: parent.height - root.barHeight
+                Rectangle { anchors.fill: parent; color: Theme.tokens.surface }
+                Loader {
+                    id: boardLoader
+                    active: root.scene === 'board'
+                    x: 24; y: 12
+                    width: parent.width - 48; height: parent.height - 36
+                    sourceComponent: Overview.OverviewWindow { services: root.navServices; navigation: root.navigation }
+                }
+            }
+            // Alt+Tab: the strip over the desktop, at NavigationHost's height.
+            Loader {
+                id: switcherLoader
+                active: root.scene === 'switcher'
+                x: 24; y: (parent.height - height) / 2
+                width: parent.width - 48; height: 240
+                sourceComponent: Switcher.WindowSwitcher { services: root.navServices; navigation: root.navigation }
+            }
+            // The Settings window on the Sound page, over its scrim as SettingsWindow draws it.
+            Item {
+                id: settingsScene
+                visible: root.scene === 'settings'
+                y: root.barHeight
+                width: parent.width; height: parent.height - root.barHeight
+                Rectangle { anchors.fill: parent; color: Theme.tokens.scrim }
+                ContinuousSurface {
+                    id: settingsCard
+                    anchors.centerIn: parent
+                    width: 1120; height: parent.height - 40
+                    fill: Theme.tokens.surface
+                    extent: Metrics.radiusPopover
+                    castsShadow: true
+                    Loader {
+                        id: settingsLoader
+                        anchors.fill: parent
+                        active: root.scene === 'settings'
+                        sourceComponent: Item {
+                            SettingsUi.SettingsSidebar {
+                                id: settingsSidebar
+                                z: 5
+                                width: preferredWidth; height: parent.height
+                                services: root.settingsServices
+                                collapsed: false
+                            }
+                            SettingsUi.SettingsPage {
+                                objectName: 'showcase-settings-page'
+                                x: settingsSidebar.width
+                                width: parent.width - x; height: parent.height
+                                services: root.settingsServices
+                            }
+                        }
+                    }
+                }
+            }
+            // The welcome tour on its widgets step, over its scrim as WelcomeWindow draws it.
+            Item {
+                id: welcomeScene
+                visible: root.scene === 'welcome'
+                y: root.barHeight
+                width: parent.width; height: parent.height - root.barHeight
+                Rectangle { anchors.fill: parent; color: Theme.tokens.scrim }
+                Loader {
+                    id: welcomeLoader
+                    active: root.scene === 'welcome'
+                    anchors.centerIn: parent
+                    width: Metrics.welcomeCardWidth
+                    height: Math.min(Metrics.welcomeCardHeight, parent.height - 2 * Metrics.space4)
+                    sourceComponent: WelcomeUi.WelcomeCard { services: root.services }
+                }
+            }
         }
     }
 
+    function findBy(item, predicate) {
+        if (!item) return null;
+        if (predicate(item)) return item;
+        for (const child of item.children || []) { const found = findBy(child, predicate); if (found) return found; }
+        return null;
+    }
     function findItem(item, name) {
         if (!item) return null;
         if (item.objectName === name) return item;
@@ -715,6 +1214,7 @@ ShellRoot {
             }
             root.services.activity.karaoke = true;
             root.addContent();
+            root.addJobs();
             root.ready = true;
             stop();
             steps.start();
@@ -742,6 +1242,8 @@ ShellRoot {
                 root.save('', function() { root.scene = 'tools'; steps.start(); });
             } else if (step === 3) {
                 root.check('tool-catalog-shown', sidebar.visibleTools.length >= 8, String(sidebar.visibleTools.length));
+                const activity = root.findNamed(sidebar, 'sidebar-activity');
+                root.check('tool-activity-shown', !!activity && activity.visible, activity ? String(activity.count) : 'missing');
                 stop();
                 root.save('.tools.png', function() { root.scene = 'media'; steps.start(); });
             } else if (step === 4) {
@@ -779,9 +1281,55 @@ ShellRoot {
                 root.annotateEditor();
             } else if (step === 9) {
                 stop();
-                root.save('.screen-tools.png', function() { root.finish(); });
+                root.save('.screen-tools.png', function() {
+                    root.check('board-opens', root.navigation.openOverview(), root.navigation.error);
+                    root.scene = 'board';
+                    steps.start();
+                });
+            } else if (step === 10) {
+                const overview = boardLoader.item;
+                root.check('board-frames-fed', root.feedFrames(overview, false) === 1);
+                root.check('board-shows-four-workspaces-and-play', !!overview && overview.board.spaces.length === 4
+                    && overview.board.games.length === 1, overview ? JSON.stringify(overview.board) : 'missing');
+            } else if (step === 11) {
+                stop();
+                root.save('.board.png', function() {
+                    root.navigation.cancel();
+                    root.navigation.beginSwitcher('all', 1);
+                    root.scene = 'switcher';
+                    steps.start();
+                });
+            } else if (step === 12) {
+                const fed = root.feedFrames(switcherLoader.item, true);
+                root.check('switcher-frames-fed', fed === 6, String(fed));
+                root.check('switcher-selects-second', !!root.navigation.selectedWindow
+                    && root.navigation.selectedWindow.instanceId === 'g:1', JSON.stringify(root.navigation.selectedWindow));
+            } else if (step === 13) {
+                stop();
+                root.save('.switcher.png', function() {
+                    root.navigation.cancel();
+                    root.services.settings.openPage('sound');
+                    root.scene = 'settings';
+                    steps.start();
+                });
+            } else if (step === 15) {
+                const page = root.findNamed(settingsLoader.item, 'showcase-settings-page');
+                root.check('settings-shows-sound', !!page && !!root.findNamed(page, 'settings-panel-sound-input') && !!root.findNamed(page, 'settings-panel-mixer'), root.services.settings.pageId);
+                stop();
+                root.save('.settings.png', function() {
+                    root.services.settings.welcomeStep = 2;
+                    root.scene = 'welcome';
+                    steps.start();
+                });
+            } else if (step === 16) {
+                const widgets = root.findBy(welcomeLoader.item, function(item) { return item.chipSet !== undefined && item.zone !== undefined; });
+                root.check('welcome-widgets-step', !!widgets, 'widgets card missing');
+                if (widgets) widgets.zone = 'right';
+            } else if (step === 17) {
+                stop();
+                root.save('.welcome.png', function() { root.finish(); });
             }
         }
     }
-    Timer { interval: 60000; running: true; onTriggered: { root.check('showcase-timeout', false); root.finish(); } }
+    Timer { interval: 80000; running: true; onTriggered: { root.check('showcase-timeout', false); root.finish(); } }
 }

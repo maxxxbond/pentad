@@ -27,7 +27,8 @@ try {
   // One image per scene, all at the published size. The media scene shows the real track with its cover and
   // no lyrics; the karaoke scene stays a fixture check only.
   const scenes = [['.rest.png', 'rest.png'], ['', 'control-center.png'], ['.tools.png', 'tools.png'],
-    ['.screen-tools.png', 'screenshot-editor.png'], ['.spotlight.png', 'spotlight.png'], ['.media.png', 'media.png']];
+    ['.screen-tools.png', 'screenshot-editor.png'], ['.spotlight.png', 'spotlight.png'], ['.media.png', 'media.png'],
+    ['.board.png', 'board.png'], ['.switcher.png', 'switcher.png'], ['.settings.png', 'settings.png'], ['.welcome.png', 'welcome.png']];
   for (const [suffix, name] of scenes) {
     run('magick', [`${report}.png${suffix}`, '-resize', '1600x1000', ...strip, path.join(output, name)]);
   }
