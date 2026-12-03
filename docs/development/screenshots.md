@@ -217,8 +217,11 @@ capture, until the shell restarts. The hint at the top of the overlay names the 
 
 The bar has one Capture button for all of this (bar tool `screenshot`); the other screen tools are off
 on a fresh config and can still be shown in Settings, and a saved choice to show one stays. Its menu
-(`captureMenu`) starts record, copy text, translate, search by image, pick color and quick copy
-directly, each with its own selection. While a capture tool works the button turns a progress ring,
+(`captureMenu`) starts area recording, full-screen recording, copy text, translate, search by image,
+pick color and quick copy directly. Area recording uses the chosen rectangle; full-screen recording
+uses the focused monitor (or the first available monitor if focus is unavailable). Both include audio
+from the default audio source and save MP4 files in the user's Pictures directory under `Pentad`.
+While a capture tool works the button turns a progress ring,
 while recording it is a red stop button, and when a tool ends it flashes its result
 ([island](island.md) has the feedback rules). Every bar tool button gives under the pointer on press
 and springs back.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes } from '../../quickshell/logic/capture.mjs';
+import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes, recordingCommand, recordingOutput } from '../../quickshell/logic/capture.mjs';
 import { regionActions, scriptActions } from '../../quickshell/logic/bar-tools.mjs';
 
 test('capture actions have unique ids, an icon on disk and a label', () => {
@@ -42,9 +42,23 @@ test('modes start with Screenshot, act through capture actions or a desktop comm
 });
 
 test('every Capture menu entry names a desktop action the bar can send', () => {
-  const known = new Set([...scriptActions, 'record', 'color-picker', 'screenshot-copy']);
+  const known = new Set([...scriptActions, 'record', 'record-screen', 'color-picker', 'screenshot-copy']);
   for (const entry of captureMenu) {
     assert.ok(known.has(entry.command), entry.command);
     assert.ok(existsSync(new URL(`../../quickshell/assets/icons/material/${entry.icon}`, import.meta.url)), entry.icon);
   }
+});
+
+test('recording includes audio and targets either an area or one complete output', () => {
+  assert.deepEqual(recordingCommand('/tmp/area.mp4', { geometry: '10,20 300x200' }),
+    ['wf-recorder', '-a', '-g', '10,20 300x200', '-f', '/tmp/area.mp4']);
+  assert.deepEqual(recordingCommand('/tmp/screen.mp4', { output: 'DP-1' }),
+    ['wf-recorder', '-a', '-o', 'DP-1', '-f', '/tmp/screen.mp4']);
+  assert.equal(recordingCommand('/tmp/bad.mp4', {}), null);
+});
+
+test('full-screen recording uses the focused output and falls back to an available one', () => {
+  assert.equal(recordingOutput(['DP-1', 'HDMI-A-1'], 'HDMI-A-1'), 'HDMI-A-1');
+  assert.equal(recordingOutput(['DP-1', 'HDMI-A-1'], 'missing'), 'DP-1');
+  assert.equal(recordingOutput([], ''), '');
 });

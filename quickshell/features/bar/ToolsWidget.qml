@@ -352,7 +352,7 @@ Item {
                             ? root.text("Unavailable")
                             : root.contextControl.pending ? root.text("In progress…")
                             : root.contextAction && root.contextAction.action === "record"
-                                ? root.text("Area · no audio")
+                                ? root.text("Audio: default source")
                             : root.contextAction && root.contextAction.action === "image-search"
                                 ? root.text("Search with…")
                             : root.contextAction && root.contextAction.action === "overnight" && root.contextControl.active
@@ -361,7 +361,7 @@ Item {
                         visible: text !== ""
                     }
                 }
-                // Capture's menu starts each area tool straight away (logic/capture.mjs captureMenu).
+                // Capture's menu starts each screen tool straight away (logic/capture.mjs captureMenu).
                 Repeater {
                     model: root.contextAction && root.contextAction.action === "screenshot" ? Capture.captureMenu : []
                     delegate: PentadButton {

@@ -42,10 +42,30 @@ export function captureMode(id) {
   return captureModes.find(mode => mode.id === id) || captureModes[0];
 }
 
-// The Capture button's menu: each entry starts a tool straight away, with its own area selection.
+export function recordingOutput(screenNames, focusedName) {
+  const screens = Array.isArray(screenNames)
+    ? screenNames.filter(name => typeof name === 'string' && name.trim())
+    : [];
+  return screens.includes(focusedName) ? focusedName : screens[0] || '';
+}
+
+export function recordingCommand(path, target) {
+  if (typeof path !== 'string' || !path || !target || typeof target !== 'object') return null;
+  const geometry = typeof target.geometry === 'string' ? target.geometry.trim() : '';
+  const output = typeof target.output === 'string' ? target.output.trim() : '';
+  if (!!geometry === !!output) return null;
+  const command = ['wf-recorder', '-a'];
+  if (geometry) command.push('-g', geometry);
+  else command.push('-o', output);
+  command.push('-f', path);
+  return command;
+}
+
+// The Capture button's menu: each entry starts a tool straight away.
 // `command` is the desktop action the bar sends.
 export const captureMenu = Object.freeze([
   Object.freeze({ id: 'record', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
+  Object.freeze({ id: 'record-screen', command: 'record-screen', icon: 'videocam-symbolic.svg', label: 'Record full screen' }),
   Object.freeze({ id: 'text', command: 'ocr', icon: 'ocr-symbolic.svg', label: 'Copy text' }),
   Object.freeze({ id: 'translate', command: 'translate', icon: 'translate-symbolic.svg', label: 'Translate text' }),
   Object.freeze({ id: 'search', command: 'image-search', icon: 'image-search-symbolic.svg', label: 'Search by image' }),
