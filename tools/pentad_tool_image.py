@@ -175,6 +175,50 @@ def image_ocr(job, options):
     return {'text': text[:MAX_TEXT], 'summary': f'{len(text.split())} words recognized' if text else 'No text recognized'}
 
 
+MAX_WORDS = 5000
+
+
+def parse_ocr_words(tsv):
+    """Words from `tesseract ... tsv`: {text, x, y, width, height, line} in image pixels, in
+    tesseract's reading order. `line` names the block, paragraph and line the word belongs to."""
+    words = []
+    for row in tsv.splitlines()[1:]:
+        cells = row.split('\t')
+        if len(cells) < 12 or cells[0] != '5':
+            continue
+        text = cells[11].strip()
+        try:
+            left, top, width, height = (int(value) for value in cells[6:10])
+            confidence = float(cells[10])
+        except ValueError:
+            continue
+        if not text or confidence < 0 or width <= 0 or height <= 0:
+            continue
+        words.append({'text': text[:200], 'x': left, 'y': top, 'width': width, 'height': height,
+                      'line': f'{cells[2]}.{cells[3]}.{cells[4]}'})
+        if len(words) >= MAX_WORDS:
+            break
+    return words
+
+
+def image_ocr_words(job, options):
+    """Like image_ocr for one image, plus where every word is, for selecting text on a picture."""
+    language = ocr_language(options.get('language'), ocr_languages(), options.get('filterInstalled') is True)
+    psm = ocr_psm(options.get('psm'))
+    path = job.inputs[0]
+    argv = ['tesseract', job.link(path), 'stdout', '-l', language] + (['--psm', str(psm)] if psm is not None else []) + ['tsv']
+    _, out, _ = run(argv, job.work, 180)
+    words = parse_ocr_words(out.decode('utf-8', 'replace'))
+    lines, current = [], None
+    for word in words:
+        if word['line'] != current:
+            lines.append([])
+            current = word['line']
+        lines[-1].append(word['text'])
+    text = '\n'.join(' '.join(line) for line in lines)
+    return {'text': text[:MAX_TEXT], 'words': words}
+
+
 def image_barcode(job, options):
     found = []
     for path in each(job.inputs):

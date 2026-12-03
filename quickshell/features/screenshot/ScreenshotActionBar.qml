@@ -19,6 +19,8 @@ ContinuousSurface {
     readonly property real length: Math.max(body.implicitWidth, body.implicitHeight) + 2 * padding
     readonly property var actions: Capture.captureBar()
     property bool historyOpen: false
+    // The action whose mode is on in the overlay now, such as live text; its button shows as checked.
+    property string activeAction: ''
     signal actionChosen(string id)
     signal historyToggled
     signal closeRequested
@@ -120,6 +122,7 @@ ContinuousSurface {
                     iconSource: Qt.resolvedUrl('../../assets/icons/material/' + (slot.primary && root.copied ? 'screenshot/check-symbolic.svg' : slot.modelData.icon))
                     accessibleName: root.services.text(slot.modelData.label)
                     helpText: slot.primary ? root.help(accessibleName, 'accept') : slot.modelData.id === 'save' ? root.help(accessibleName, 'save') : accessibleName
+                    checked: root.activeAction === slot.modelData.id
                     pending: root.busy && root.pendingAction === slot.modelData.id
                     requestedEnabled: !root.busy
                     onClicked: root.actionChosen(slot.modelData.id)

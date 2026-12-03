@@ -39,6 +39,16 @@ if [ -n "$FAKE_TESS_GATHER" ]; then
   i=0; while [ "$(ls "$FAKE_DIR" | grep -c '^started-')" -lt "$FAKE_TESS_GATHER" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done
   [ $i -lt 200 ] && echo together
 fi
+for last; do :; done
+if [ "$last" = tsv ]; then
+  printf 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
+  printf '4\t1\t1\t1\t1\t0\t10\t20\t200\t30\t-1\t\n'
+  printf '5\t1\t1\t1\t1\t1\t10\t20\t60\t30\t95.5\tHello\n'
+  printf '5\t1\t1\t1\t1\t2\t80\t20\t70\t30\t91\tworld\n'
+  printf '5\t1\t1\t1\t1\t3\t160\t20\t5\t30\t-1\t \n'
+  printf '5\t1\t2\t1\t1\t1\t10\t70\t90\t28\t88\t%s\n' "$(cat "$1")"
+  exit 0
+fi
 printf 'read: %s\n\n   \nargs: %s\n' "$(cat "$1")" "$*"
 '''
 
@@ -293,6 +303,24 @@ class ProtocolTests(WorkerTestCase):
 
 
 class OcrTests(WorkerTestCase):
+    def test_words_come_with_their_boxes_and_lines(self):
+        process = self.start()
+        picture = self.image('shot.png', 'second')
+        payload = {'uri': uri(picture), 'psm': 3, 'filterInstalled': True, 'words': True}
+        answer = process.call(1, 'image.ocr', payload)
+        self.assertEqual(answer['ok'], True, answer)
+        self.assertEqual(answer['value']['text'], 'Hello world\nsecond')
+        self.assertEqual(answer['value']['words'], [
+            {'text': 'Hello', 'x': 10, 'y': 20, 'width': 60, 'height': 30, 'line': '1.1.1'},
+            {'text': 'world', 'x': 80, 'y': 20, 'width': 70, 'height': 30, 'line': '1.1.1'},
+            {'text': 'second', 'x': 10, 'y': 70, 'width': 90, 'height': 28, 'line': '2.1.1'},
+        ])
+        self.assertTrue(self.log('ocr ')[0].endswith(' tsv'))
+        # The plain request is cached apart from the one with words.
+        plain = process.call(2, 'image.ocr', dict(payload, words=False))
+        self.assertFalse(plain['cached'])
+        self.assertNotIn('words', plain['value'])
+
     def test_bar_compatible_options_and_cache_hit(self):
         process = self.start()
         picture = self.image('shot.png', 'first image')

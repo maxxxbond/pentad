@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Io
 import '../logic/screenshot-windows.mjs' as Windows
 import '../logic/capture.mjs' as Capture
+import '../logic/live-text.mjs' as LiveText
+import '../logic/bar-tools.mjs' as Tools
 
 QtObject {
     id: root
@@ -93,6 +95,75 @@ QtObject {
         actionRequested(action.command);
         captureRect = null;
         return mode === 'pick';
+    }
+
+    // Live text: the words recognised in the chosen area, which the overlay lets the user select
+    // like text in a document. state: idle | reading | ready | empty | failed. Words are in the
+    // frozen frame's pixels (logic/live-text.mjs).
+    property var liveText: ({ state: 'idle', words: [], rect: null, message: '' })
+    property int liveTextSerial: 0
+    function readText(rect) {
+        if (!active || mode !== 'capture' || phase !== 'editing' || worker || !session || !rect
+            || !(rect.width > 0) || !(rect.height > 0)) return false;
+        const area = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+        const reader = services.worker;
+        if (!reader || !reader.accepts('image.ocr')) {
+            liveText = { state: 'failed', words: [], rect: area, message: 'Text recognition is not available. Install tesseract.' };
+            return false;
+        }
+        const serial = ++liveTextSerial;
+        liveText = { state: 'reading', words: [], rect: area, message: '' };
+        // Read at twice the size where that stays small: interface text is recognised far better.
+        const scale = area.width * area.height <= 4000000 ? 2 : 1;
+        startRequest({ operation: 'crop', session: session, rect: area, scale: scale, serial: serial }, 'text-crop');
+        return true;
+    }
+    // Puts recognised text on the clipboard; the overlay stays open.
+    function copyText(text) {
+        if (services.preview || services.safeMode || typeof text !== 'string' || !text) return false;
+        Quickshell.execDetached(['wl-copy', '--', text]);
+        return true;
+    }
+    function clearLiveText() {
+        liveTextSerial++;
+        liveText = { state: 'idle', words: [], rect: null, message: '' };
+    }
+    function liveTextCropped(serial, result) {
+        if (serial !== liveTextSerial) {
+            if (result.ok && result.path) discardCrop(result.path);
+            return;
+        }
+        if (!result.ok || !result.path) {
+            liveText = Object.assign({}, liveText, { state: 'failed', message: result.error || 'Could not read the area.' });
+            return;
+        }
+        const layout = services.config.documents.layout;
+        const ocr = layout && layout.barTools && layout.barTools.ocr;
+        const area = { x: result.x, y: result.y };
+        const scale = result.scale || 1;
+        services.worker.request('image.ocr', { uri: Tools.fileUri(result.path),
+            language: ocr && ocr.languages ? ocr.languages : 'eng', psm: 3, filterInstalled: true, words: true }, {
+            timeoutMs: 100000,
+            onResult: function(answer) {
+                root.discardCrop(result.path);
+                if (serial !== root.liveTextSerial) return;
+                if (!answer || answer.ok !== true) {
+                    root.liveText = Object.assign({}, root.liveText, { state: 'failed',
+                        message: answer && answer.reason === 'timeout' ? 'Reading the text took too long.' : 'Text recognition failed.' });
+                    return;
+                }
+                const words = LiveText.placeWords(answer.value && answer.value.words, area, scale);
+                root.liveText = Object.assign({}, root.liveText, { state: words.length ? 'ready' : 'empty', words: words });
+            }
+        });
+    }
+    function discardCrop(path) {
+        if (!path || !helperPath) return;
+        const process = requestComponent.createObject(root, { helperPath: helperPath, payload: { operation: 'discard', path: path } });
+        if (!process) return;
+        process.completed.connect(function(_result) { process.destroy(); });
+        process.watchdog.restart();
+        process.running = true;
     }
 
     // Ask the user to choose an area. `options`: { label, scale (integer enlargement of the crop), output }.
@@ -422,6 +493,11 @@ QtObject {
                     prepareSelection(initialCrop);
                 }
             } else {
+                if (kind === 'text-crop') {
+                    liveTextCropped(payload.serial, result);
+                    process.destroy();
+                    return;
+                }
                 if (kind === 'crop') {
                     if (!result.ok || !result.path) {
                         fail(result.error || 'Could not crop the selection.');
@@ -508,6 +584,7 @@ QtObject {
 
     function close() {
         const abandonedPick = pickToken;
+        clearLiveText();
         captureRect = null;
         pickToken = '';
         pickLabel = '';
