@@ -23,12 +23,15 @@ import '../logic/organizer.mjs' as OrganizerLogic
 import '../logic/screenshot.mjs' as ScreenshotModel
 import "../logic/i18n.mjs" as I18nLogic
 import '../logic/jobs.mjs' as JobsModel
+import '../logic/wallpaper-palette.mjs' as Palette
 
 // Renders the README images: a brand wallpaper with the real bar and one open surface per scene, fed by
 // invented data. Nothing here is personal; the desktop is composed inside one window because the virtual
 // compositor offers no screen capture. Scenes: rest, control-center, tools, media, karaoke, spotlight,
-// screen-tools, board, switcher, settings and welcome, each saved as <artifact>.<scene>.png (the control
-// centre also as <artifact>).
+// screen-tools, board, switcher, settings, welcome and capture, each saved as <artifact>.<scene>.png (the
+// control centre also as <artifact>); then the island in four states (island-music, island-recording,
+// island-job, island-game) and the control centre over each wallpaper with its colours grown from it
+// (palette-1 … palette-3).
 ShellRoot {
     id: root
     readonly property bool light: Quickshell.env('PENTAD_GALLERY_APPEARANCE') === 'light'
@@ -49,6 +52,14 @@ ShellRoot {
     // synced lines.
     property string track: 'crawling'
     property string screenSource: ''
+    property string captureSource: ''
+    // What the island shows besides the track: '', 'recording', 'job' or 'game'.
+    property string islandState: ''
+    // The wallpapers of the palette scenes, absolute paths in PENTAD_SHOWCASE_WALLPAPERS (colon separated).
+    readonly property var paletteWallpapers: (Quickshell.env('PENTAD_SHOWCASE_WALLPAPERS') || '').split(':').filter(Boolean)
+    property int paletteIndex: -1
+    readonly property string paletteWallpaper: paletteIndex >= 0 ? paletteWallpapers[paletteIndex] || '' : ''
+    property string paletteAccent: ''
 
     component LightPool: ShapePath {
         property real cx
@@ -491,7 +502,7 @@ ShellRoot {
         readonly property bool preview: false
         readonly property bool safeMode: false
         readonly property string inhibitRequest: ''
-        readonly property var state: ({ kind: 'ready', value: { inhibited: false, recording: false, keyboardLayout: 'EN',
+        readonly property var state: ({ kind: 'ready', value: { inhibited: false, recording: root.islandState === 'recording', keyboardLayout: 'EN',
             telemetry: { cpuPercent: 0.18, gpuPercent: 0.09, memory: { used: 7.4 * 1073741824, total: 32 * 1073741824 },
                 rxBytesPerSecond: 182000, txBytesPerSecond: 24000 } } })
         signal commandFinished(string requestId, var result)
@@ -525,8 +536,27 @@ ShellRoot {
         readonly property var popups: root.services.popups
         readonly property var shelf: root.fakeShelf
         readonly property var desktop: root.fakeDesktop
+        readonly property var jobs: root.islandState === 'job' ? root.islandJobs : null
+        readonly property var gameMode: root.islandState === 'game' ? root.fakeGameMode : null
         function text(source, args) { return I18nLogic.english.text(source, args); }
         function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
+    }
+    // One video being compressed, for the island's job state.
+    property QtObject islandJobs: QtObject {
+        property var jobs: []
+        property var progress: ({})
+        signal jobFinished(string jobId)
+        function find(id) { return jobs.find(function(job) { return job.id === id; }) || null; }
+    }
+    // A game left open in the background, for the island's game state.
+    property QtObject fakeGameMode: QtObject {
+        readonly property string phase: 'background'
+        readonly property var games: [{ title: 'Ember Run', appId: 'steam_app_2718280' }]
+        readonly property var pickedGame: games[0]
+        readonly property int pickedIndex: 0
+        readonly property int pickedElapsed: 47 * 60 + 12
+        function resume() {}
+        function cycle(delta) {}
     }
     property QtObject panelServices: QtObject {
         readonly property bool preview: false
@@ -663,6 +693,9 @@ ShellRoot {
             outputs: [file('Harbor at dusk-small.png', 'Pictures', 'image/png', 2100000)] }, now - 8 * minute);
         toolServices.jobs.jobs = jobs;
         toolServices.jobs.progress = { 'showcase-video': 0.42 };
+        islandJobs.jobs = JobsModel.markRunning([JobsModel.createJob({ toolId: 'media', actionId: 'media.video', label: 'Compress', inputs: [
+            file('Ridge run.mov', 'Videos', 'video/quicktime', 412000000)] }, 'island-video', now - 3 * minute)], 'island-video', now - 3 * minute);
+        islandJobs.progress = { 'island-video': 0.64 };
     }
     Variants {
         model: root.toolNames
@@ -749,7 +782,9 @@ ShellRoot {
     }
     property QtObject fakeScreenshot: QtObject {
         property string outputId: 'showcase'
-        property string imagePath: root.screenSource
+        property string imagePath: root.scene === 'capture' ? root.captureSource : root.screenSource
+        property string captureMode: 'text'
+        function setCaptureMode(id) { captureMode = id; }
         property int imageWidth: root.canvasWidth * root.captureScale
         property int imageHeight: root.canvasHeight * root.captureScale
         property var windowRegions: []
@@ -764,6 +799,9 @@ ShellRoot {
         function close() {}
     }
     readonly property rect documentWindow: Qt.rect(250, 150, 720, 470)
+    // The code window under the capture overlay, and the lines the text scan reads.
+    readonly property rect codeWindow: Qt.rect(200, 92, 880, 540)
+    readonly property rect scanArea: Qt.rect(codeWindow.x + 184, codeWindow.y + 102, 536, 222)
 
     // The Super+Tab board and the Alt+Tab strip read one invented desktop: four workspaces in use and a
     // game in the Play column. Apps carry invented names from launcher entries the harness writes.
@@ -872,6 +910,23 @@ ShellRoot {
         Theme.resolve({ appearance: light ? 'light' : 'dark',
             accent: Quickshell.env('PENTAD_GALLERY_ACCENT') || '#869677', fontFamily: 'Geist', reducedMotion: true });
     }
+    // The wallpaper's colours as the Wallpaper service reads them: the same quantizer settings and accent
+    // candidates, then Shell colors: Wallpaper (a palette grown from the first candidate).
+    ColorQuantizer {
+        id: paletteQuantizer
+        source: root.paletteWallpaper ? 'file://' + root.paletteWallpaper.split('/').map(encodeURIComponent).join('/') : ''
+        depth: 5
+        rescaleSize: 128
+        onColorsChanged: {
+            const pixels = [];
+            for (let i = 0; i < colors.length; i++)
+                pixels.push(Math.round(colors[i].r * 255), Math.round(colors[i].g * 255), Math.round(colors[i].b * 255), 255);
+            const candidates = pixels.length ? Palette.accentCandidates(pixels, { appearance: root.light ? 'light' : 'dark' }) : [];
+            root.paletteAccent = candidates.length ? candidates[0].hex : '#869677';
+            Theme.resolve({ appearance: root.light ? 'light' : 'dark', accent: root.paletteAccent, palette: 'wallpaper',
+                fontFamily: 'Geist', reducedMotion: true });
+        }
+    }
 
     Shell.SpotlightHost {
         id: spotlightHost
@@ -950,6 +1005,25 @@ ShellRoot {
                     autoPaddingEnabled: true
                 }
                 Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.35) }
+                // A wallpaper image for the palette scenes, over the brand field.
+                Image {
+                    anchors.fill: parent
+                    visible: root.scene === 'palette' && !!root.paletteWallpaper
+                    source: root.paletteWallpaper ? 'file://' + root.paletteWallpaper : ''
+                    sourceSize: Qt.size(root.canvasWidth * 2, root.canvasHeight * 2)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: false
+                }
+            }
+
+            // A code window, only on the frame the capture overlay freezes.
+            Rectangle {
+                visible: root.scene === 'capture-source'
+                x: root.codeWindow.x; y: root.codeWindow.y
+                width: root.codeWindow.width; height: root.codeWindow.height
+                radius: 14
+                color: '#15181C'
+                EditorMock { anchors.fill: parent; anchors.margins: 6; anchors.topMargin: 10 }
             }
 
             // A document window, only on the frame the screenshot editor freezes.
@@ -1017,7 +1091,7 @@ ShellRoot {
 
             AttachedSideSurface {
                 id: rightSurface
-                visible: root.scene === 'control-center'
+                visible: root.scene === 'control-center' || root.scene === 'palette'
                 x: parent.width - width
                 y: root.barHeight
                 width: 390 + shoulder
@@ -1077,6 +1151,28 @@ ShellRoot {
                     mode: 'edit'
                     initialCrop: null
                 }
+            }
+            // The capture overlay in Text mode over the code window, with the text scan sweeping the lines.
+            Loader {
+                id: captureLoader
+                anchors.fill: parent
+                active: root.scene === 'capture' && !!root.captureSource
+                sourceComponent: ScreenshotEditor {
+                    services: root.screenshotServices
+                    screenshot: root.fakeScreenshot
+                    outputId: 'showcase'
+                    capture: ({ path: root.captureSource, width: root.canvasWidth * root.captureScale,
+                        height: root.canvasHeight * root.captureScale, windowRegions: [] })
+                    mode: 'capture'
+                    initialCrop: null
+                }
+            }
+            ScanEffect {
+                id: scanEffect
+                anchors.fill: parent
+                visible: root.scene === 'capture' && !!captureLoader.item
+                area: root.scanArea
+                phase: 'scanning'
             }
 
             // Super+Tab: the board on its opaque surface, laid out as NavigationHost lays it out.
@@ -1196,6 +1292,18 @@ ShellRoot {
         root.check('editor-annotated', editor.document.annotations.length === 3, String(editor.document.annotations.length));
     }
 
+    // Text mode with the area being dragged over the code: the region frame and the mode strip stay up.
+    function markScanArea() {
+        const canvas = root.findItem(captureLoader.item, 'screenshot-canvas');
+        const s = root.captureScale;
+        const a = root.scanArea;
+        canvas.selecting = true;
+        canvas.draft = { kind: 'crop', rect: { x: Math.round(a.x * s), y: Math.round(a.y * s), width: Math.round(a.width * s), height: Math.round(a.height * s) } };
+        // Reduced motion keeps the beam hidden; show it partway down the lines.
+        const beam = root.findBy(scanEffect, function(item) { return item.travel !== undefined; });
+        if (beam) { beam.parent.visible = true; beam.travel = 0.62; }
+        root.check('scan-beam', !!beam);
+    }
     Timer {
         interval: 100
         repeat: true
@@ -1327,9 +1435,59 @@ ShellRoot {
                 if (widgets) widgets.zone = 'right';
             } else if (step === 17) {
                 stop();
-                root.save('.welcome.png', function() { root.finish(); });
+                root.save('.welcome.png', function() { root.scene = 'capture-source'; steps.start(); });
+            } else if (step === 18) {
+                stop();
+                capture.grabToImage(function(result) {
+                    const source = path + '.capture-source.png';
+                    root.check('capture-source', result.saveToFile(source));
+                    root.captureSource = source;
+                    root.scene = 'capture';
+                    steps.start();
+                });
+            } else if (step === 19) {
+                if (!captureLoader.item || !captureLoader.item.ready) { step--; return; }
+                root.markScanArea();
+            } else if (step === 20) {
+                root.check('capture-mode-strip', !!root.findItem(captureLoader.item, 'capture-mode-strip')
+                    && root.findItem(captureLoader.item, 'capture-mode-strip').visible);
+                stop();
+                root.save('.capture.png', function() { root.scene = 'rest'; steps.start(); });
+            } else if (step === 21) {
+                stop();
+                root.save('.island-music.png', function() { root.islandState = 'recording'; steps.start(); });
+            } else if (step === 22) {
+                // The island counts from the moment the recording started; start it 42 seconds ago.
+                const island = root.findBy(bar, function(item) { return item.recordingSince !== undefined && item.activityNow !== undefined; });
+                root.check('island-found', !!island);
+                if (island) { island.recordingSince = Date.now() - 42000 - 200; island.activityNow = Date.now(); }
+            } else if (step === 23) {
+                stop();
+                root.save('.island-recording.png', function() { root.islandState = 'job'; steps.start(); });
+            } else if (step === 24) {
+                stop();
+                root.save('.island-job.png', function() { root.islandState = 'game'; steps.start(); });
+            } else if (step === 25) {
+                stop();
+                root.save('.island-game.png', function() {
+                    root.islandState = '';
+                    if (!root.paletteWallpapers.length) { root.check('palette-wallpapers', false, 'none given'); root.finish(); return; }
+                    root.scene = 'palette';
+                    root.paletteIndex = 0;
+                    steps.start();
+                });
+            } else if (step >= 26 && step <= 28) {
+                const index = step - 26;
+                root.check('palette-accent-' + (index + 1), !!root.paletteAccent, root.paletteWallpaper + ' ' + root.paletteAccent);
+                stop();
+                root.save('.palette-' + (index + 1) + '.png', function() {
+                    if (index + 1 >= Math.min(3, root.paletteWallpapers.length)) { root.finish(); return; }
+                    root.paletteAccent = '';
+                    root.paletteIndex = index + 1;
+                    steps.start();
+                });
             }
         }
     }
-    Timer { interval: 80000; running: true; onTriggered: { root.check('showcase-timeout', false); root.finish(); } }
+    Timer { interval: 110000; running: true; onTriggered: { root.check('showcase-timeout', false); root.finish(); } }
 }

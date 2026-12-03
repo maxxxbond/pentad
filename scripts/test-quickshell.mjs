@@ -356,6 +356,9 @@ export async function main(args = process.argv.slice(2)) {
           // artifacts folder, and the media scene falls back to the brand icon without it.
           const cover = path.join(repo, 'artifacts/readme-shots/cover.jpg');
           try { if ((await stat(cover)).isFile()) env.PENTAD_SHOWCASE_COVER = cover; } catch {}
+          // The palette scenes: the caller's wallpapers (colon separated) or the shipped ones.
+          env.PENTAD_SHOWCASE_WALLPAPERS = process.env.PENTAD_SHOWCASE_WALLPAPERS
+            || ['emerald', 'dusk', 'mist'].map((name) => path.join(repo, `quickshell/assets/wallpapers/${name}.jpg`)).join(':');
           const applications = path.join(roots.data, 'applications');
           await mkdir(applications, { recursive: true, mode: 0o700 });
           await writeFile(path.join(applications, 'org.pentad.Settings.desktop'), ['[Desktop Entry]', 'Type=Application',
@@ -401,7 +404,7 @@ export async function main(args = process.argv.slice(2)) {
         timedOut = true;
         child.kill('SIGTERM');
         setTimeout(() => child.kill('SIGKILL'), 1000).unref();
-      }, scenario === 'showcase' ? 90000 : 30000);
+      }, scenario === 'showcase' ? 120000 : 30000);
       const closed = await new Promise((resolve) => {
         child.once('error', (error) => resolve({ error }));
         child.once('close', (code, signal) => resolve({ code, signal }));
@@ -416,7 +419,7 @@ export async function main(args = process.argv.slice(2)) {
         report.checks.push({ status: 'blocked', detail: `Could not launch qs: ${closed.error.message}` });
       } else if (timedOut) {
         report.status = 'blocked';
-        report.checks.push({ status: 'blocked', detail: `Fixture exceeded the ${scenario === 'showcase' ? 90 : 30} second timeout.` });
+        report.checks.push({ status: 'blocked', detail: `Fixture exceeded the ${scenario === 'showcase' ? 120 : 30} second timeout.` });
       } else if (errors.length) {
         report.status = 'blocked';
         report.checks.push({ status: 'blocked', detail: errors.join('\n') });
@@ -482,7 +485,8 @@ export async function main(args = process.argv.slice(2)) {
             }
             if (scenario === 'showcase') {
               for (const suffix of ['.rest.png', '.tools.png', '.screen-tools.png', '.spotlight.png', '.media.png', '.karaoke.png',
-                '.board.png', '.switcher.png', '.settings.png', '.welcome.png']) {
+                '.board.png', '.switcher.png', '.settings.png', '.welcome.png', '.capture.png', '.island-music.png',
+                '.island-recording.png', '.island-job.png', '.island-game.png', '.palette-1.png', '.palette-2.png', '.palette-3.png']) {
                 const sceneCapture = capture + suffix;
                 if ((await stat(sceneCapture)).size < 8) throw new Error('Empty showcase capture ' + suffix);
                 await chmod(sceneCapture, 0o600);
