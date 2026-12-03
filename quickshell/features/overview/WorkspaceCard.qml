@@ -24,7 +24,7 @@ Rectangle {
     property bool cell: false
     // A Play card: the game window fills the card under its name, with no header.
     property bool play: false
-    property int cellPadding: 6
+    property int cellPadding: Metrics.space2
     property int headerHeight: 0
     property bool highlighted: selected
     signal workspaceSelected(string id)
@@ -39,7 +39,7 @@ Rectangle {
         ? Layout.fitPreview(workarea.width, workarea.height,
             Math.max(1, width - 2 * cellPadding), Math.max(1, height - headerHeight - 2 * cellPadding))
         : ({ width: 0, height: 0 })
-    radius: cell ? Metrics.radiusRow : 16
+    radius: cell ? Metrics.radiusCard : 16
     readonly property bool windowSelectedHere: !!navigation?.selectedWindow
         && String(navigation.selectedWindow.workspaceId) === workspaceId
     // The apps on the workspace, one entry per app, named as their launchers name them.
