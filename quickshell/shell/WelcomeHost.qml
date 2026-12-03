@@ -7,13 +7,14 @@ QtObject {
     id: host
     required property var services
     property bool decided: false
-    readonly property bool fresh: !decided && !services.preview && !services.safeMode && Welcome.shouldWelcome(services.config)
-    onFreshChanged: if (fresh) {
+    // `decided` stays out of this binding: setting it from the change handler below would
+    // re-evaluate `fresh` while it is being notified, which Qt reports as a binding loop.
+    readonly property bool fresh: !services.preview && !services.safeMode && Welcome.shouldWelcome(services.config)
+    function welcome() {
+        if (!fresh || decided) return;
         decided = true;
         Qt.callLater(() => host.services.settings.openWelcome());
     }
-    Component.onCompleted: if (fresh) {
-        decided = true;
-        Qt.callLater(() => host.services.settings.openWelcome());
-    }
+    onFreshChanged: welcome()
+    Component.onCompleted: welcome()
 }
