@@ -36,6 +36,10 @@ Item {
     readonly property var focusSessions: services.focusSessions || null
     readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
         ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining } : null
+    // A game left in the background (services.gameMode): the island names it and leads back to it.
+    readonly property var gameMode: services.gameMode || null
+    readonly property var gameActivity: gameMode && gameMode.phase === 'away'
+        ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed } : null
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
@@ -51,7 +55,7 @@ Item {
     property double activityNow: Date.now()
     readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, screenShare: screenShare,
-        focus: focusActivity, timerVisible: timerRunning, fileJobs: fileJobs })
+        focus: focusActivity, game: gameActivity, timerVisible: timerRunning, fileJobs: fileJobs })
     readonly property bool timerVisible: !!activity && activity.kind === 'timer'
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
@@ -225,6 +229,7 @@ Item {
             const kind = root.activity ? root.activity.kind : '';
             if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
             else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
+            else if (kind === 'game' && root.gameMode) root.gameMode.resume();
             else root.activated();
         }
         onWheel: function(wheel) { root.handleWheel(wheel) }

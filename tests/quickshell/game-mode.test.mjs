@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  advanceGame, enterEffects, gameDefaults, gameElapsedSeconds, gameKey, gameReason, gameSettings, heldSince,
+  idleGame, isPlayWorkspace, knownGames, playSpaceMove, playSpaceReturn, validGameRules, withGameRule,
+} from '../../quickshell/logic/game-mode.mjs';
+import { configureGameRules, isRecognizedGameClass } from '../../quickshell/logic/game-identification.mjs';
+import { focusState, focusSettings } from '../../quickshell/logic/notification-focus.mjs';
+import { activityPresentation, islandActivity } from '../../quickshell/logic/island-activities.mjs';
+import { parseDocument } from '../../quickshell/logic/config.mjs';
+
+test('a game is found by the first rule that matches, and fullscreen alone is never one', () => {
+  assert.equal(gameReason({ class: 'steam_app_1245620' }), 'steam');
+  assert.equal(gameReason({ class: 'gamescope' }), 'gamescope');
+  assert.equal(gameReason({ class: 'firefox', contentType: 'game' }), 'content-type');
+  assert.equal(gameReason({ class: 'cs2' }), 'known');
+  assert.equal(gameReason({ class: 'supertuxkart' }, { categories: ['Game', 'ArcadeGame'] }), 'category');
+  assert.equal(gameReason({ class: 'mpv', fullscreen: 2 }), '', 'a film is not a game');
+  assert.equal(gameReason({ class: 'mpv', contentType: 'video' }), '');
+  assert.equal(gameReason(null), '');
+});
+
+test("the person's rule wins in both directions", () => {
+  const rules = { 'steam_app_10': 'never', 'my-emulator': 'game' };
+  assert.equal(gameReason({ class: 'steam_app_10', contentType: 'game' }, { rules }), '');
+  assert.equal(gameReason({ class: 'My-Emulator' }, { rules }), 'rule');
+  assert.equal(gameReason({ class: 'other', initialClass: 'my-emulator' }, { rules }), 'rule');
+
+  assert.deepEqual(withGameRule({}, ' Blender ', 'game'), { blender: 'game' });
+  assert.deepEqual(withGameRule({ blender: 'game' }, 'blender', 'auto'), {});
+  assert.deepEqual(withGameRule({ a: 'game' }, '', 'never'), { a: 'game' });
+  assert.equal(validGameRules({ a: 'game', b: 'never' }), true);
+  for (const bad of [null, [], { a: 'auto' }, { A: 'game' }, { '': 'game' }]) assert.equal(validGameRules(bad), false);
+  assert.equal(gameKey('  Steam_App_1 '), 'steam_app_1');
+});
+
+test('the overview and the switcher follow the same rules as the mode', () => {
+  try {
+    configureGameRules({ 'my-emulator': 'game', cs2: 'never' });
+    assert.equal(isRecognizedGameClass('My-Emulator'), true);
+    assert.equal(isRecognizedGameClass('cs2'), false);
+    assert.equal(isRecognizedGameClass('gamescope'), true);
+  } finally { configureGameRules({}); }
+  assert.equal(isRecognizedGameClass('cs2'), true);
+  assert.equal(isRecognizedGameClass('my-emulator'), false);
+});
+
+test('settings default on and a damaged rules object is ignored', () => {
+  assert.deepEqual(gameSettings({}), { enabled: true, playSpace: true, holdNotifications: true, keepAwake: true,
+    nightLightOff: true, performance: true, rules: {} });
+  assert.equal(gameSettings({ gameMode: false, gameRules: { A: 'x' } }).enabled, false);
+  assert.deepEqual(gameSettings({ gameRules: { A: 'x' } }).rules, {});
+  const parsed = parseDocument('interface', '{}');
+  assert.equal(parsed.ok, true);
+  for (const [key, value] of Object.entries(gameDefaults)) assert.equal(parsed.value[key], value, key);
+  assert.deepEqual(parsed.value.gameRules, {});
+  assert.equal(parseDocument('interface', '{"gameMode":1}').ok, false);
+  assert.equal(parseDocument('interface', '{"gameRules":{"a":"maybe"}}').ok, false);
+  assert.equal(parseDocument('interface', '{"gameRules":{"a":"never"}}').ok, true);
+});
+
+test('a session plays while the game has the screen, waits while it is open, and ends when it closes', () => {
+  const game = { address: '0xa', key: 'steam_app_1', title: 'Ember Run', reason: 'steam' };
+  let session = advanceGame(idleGame(), { focused: game, open: ['0xa', '0xb'] }, 1000);
+  assert.deepEqual(session, { phase: 'playing', address: '0xa', key: 'steam_app_1', title: 'Ember Run', reason: 'steam', since: 1000 });
+  assert.equal(gameElapsedSeconds(session, 62000), 61);
+
+  const away = advanceGame(session, { focused: null, open: ['0xa', '0xb'] }, 5000);
+  assert.equal(away.phase, 'away');
+  assert.equal(away.since, 1000, 'the clock keeps running');
+  assert.equal(advanceGame(away, { focused: null, open: ['0xa'] }, 6000), away, 'nothing changed, same object');
+
+  const back = advanceGame(away, { focused: game, open: ['0xa'] }, 9000);
+  assert.equal(back.phase, 'playing');
+  assert.equal(back.since, 1000, 'coming back continues the session');
+
+  const other = advanceGame(back, { focused: { address: '0xc', key: 'cs2', title: 'CS2', reason: 'known' }, open: ['0xa', '0xc'] }, 12000);
+  assert.equal(other.since, 12000, 'another game starts its own session');
+
+  assert.deepEqual(advanceGame(away, { focused: null, open: ['0xb'] }, 7000), idleGame());
+  const idle = idleGame();
+  assert.equal(advanceGame(idle, { focused: null, open: [] }, 1), idle);
+  assert.equal(gameElapsedSeconds(idleGame(), 99999), 0);
+});
+
+test('the mode changes only what it can put back', () => {
+  const settings = gameSettings({});
+  assert.deepEqual(enterEffects(settings, { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'] }),
+    { notifications: true, awake: true, night: true, profile: 'balanced' });
+  // Night light already off, no performance profile on this machine: nothing to change or restore.
+  assert.deepEqual(enterEffects(settings, { night: false, nightAvailable: true, profile: 'balanced', profiles: ['balanced', 'power-saver'] }),
+    { notifications: true, awake: true, night: false, profile: '' });
+  assert.equal(enterEffects(settings, { profile: 'performance', profiles: ['performance'] }).profile, '', 'already there');
+  assert.deepEqual(enterEffects(gameSettings({ gameHoldNotifications: false, gameKeepAwake: false, gameNightLightOff: false, gamePerformance: false }),
+    { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'] }),
+    { notifications: false, awake: false, night: false, profile: '' });
+  assert.deepEqual(enterEffects(gameSettings({ gameMode: false }), { night: true, nightAvailable: true }),
+    { notifications: false, awake: false, night: false, profile: '' });
+});
+
+test('a game on an ordinary workspace moves to the first free Play space and returns from it', () => {
+  const move = playSpaceMove({ address: '0x1a2b', workspaceId: '3' }, ['1', '3', '9000']);
+  assert.deepEqual(move, { workspaceId: '9001', sourceWorkspaceId: '3',
+    lua: 'hl.dsp.window.move({ window = "address:0x1a2b", workspace = "9001", follow = true })',
+    legacy: 'movetoworkspace 9001,address:0x1a2b' });
+  assert.equal(playSpaceMove({ address: '0x1a2b', workspaceId: '9000' }, []), null, 'already in a Play space');
+  assert.equal(playSpaceMove({ address: '0x1a2b', workspaceId: 'special:drawer' }, []), null);
+  assert.equal(playSpaceMove({ address: 'evil; exec', workspaceId: '3' }, []), null);
+  assert.equal(isPlayWorkspace('9000'), true);
+  assert.equal(isPlayWorkspace('12'), false);
+
+  const route = { address: '0x1a2b', workspaceId: '9001', sourceWorkspaceId: '3' };
+  assert.deepEqual(playSpaceReturn(route, '9001'), { workspaceId: '3',
+    lua: 'hl.dsp.focus({ workspace = "3", on_current_monitor = true })', legacy: 'focusworkspaceoncurrentmonitor 3' });
+  assert.equal(playSpaceReturn(route, '5'), null, 'the person already went elsewhere');
+  assert.equal(playSpaceReturn(null, '9001'), null);
+});
+
+test('game mode is one more reason for automatic Do not disturb', () => {
+  const settings = focusSettings({ focusFullscreen: false });
+  assert.deepEqual(focusState({ settings, game: true }), { active: true, reason: 'game', reasons: ['game'] });
+  assert.equal(focusState({ settings, game: true, snoozed: 'game' }).active, false);
+  assert.equal(focusState({ settings }).active, false);
+  assert.equal(heldSince([{ receivedAt: 5 }, { receivedAt: 20 }, { receivedAt: 30 }, {}], 20), 2);
+  assert.equal(heldSince(null, 0), 0);
+});
+
+test('the island names a game left in the background and leads back to it', () => {
+  const activity = islandActivity({ now: 0, game: { title: 'Ember Run', elapsedSeconds: 3725.9 } });
+  assert.deepEqual(activity, { kind: 'game', title: 'Ember Run', elapsedSeconds: 3725 });
+  const view = activityPresentation(activity);
+  assert.equal(view.title, 'Ember Run');
+  assert.equal(view.hoverTitle, 'Resume');
+  assert.equal(view.icon, 'activity/sports-esports');
+  assert.equal(view.detail, '01:02:05');
+  // A recording and a focus session come first; the timer and file jobs after.
+  assert.equal(islandActivity({ recording: true, game: { title: 'x' } }).kind, 'recording');
+  assert.equal(islandActivity({ focus: { phase: 'focus', remainingSeconds: 5 }, game: { title: 'x' } }).kind, 'focus');
+  assert.equal(islandActivity({ game: { title: 'x' }, timerVisible: true }).kind, 'game');
+  assert.equal(islandActivity({ game: null, timerVisible: true }).kind, 'timer');
+});
+
+test('the Games list shows rules first-class and names apps as their launchers do', () => {
+  assert.deepEqual(knownGames([{ key: 'steam_app_1', name: 'Ember Run' }, { key: 'kitty', name: 'Kitty' }, { key: 'kitty', name: 'dup' }],
+    { kitty: 'never', 'old-game': 'game' }),
+    [{ key: 'steam_app_1', name: 'Ember Run', rule: 'auto' }, { key: 'kitty', name: 'Kitty', rule: 'never' },
+      { key: 'old-game', name: 'old-game', rule: 'game' }]);
+  assert.deepEqual(knownGames(null, null), []);
+});

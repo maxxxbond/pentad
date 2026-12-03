@@ -32,10 +32,10 @@ export function transientFrom(event, now) {
 }
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
-// screen recording, screen sharing, a focus session or its break, the timer, and running file jobs. `null` leaves the island to the
+// screen recording, screen sharing, a focus session or its break, a game waiting in the background, the timer, and running file jobs. `null` leaves the island to the
 // player or the idle logo.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0,
-  screenShare = false, focus = null, timerVisible = false, fileJobs = 0 } = {}) {
+  screenShare = false, focus = null, game = null, timerVisible = false, fileJobs = 0 } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
@@ -44,6 +44,8 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
   if (screenShare) return { kind: 'screen-share' };
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     return { kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) };
+  // A game left in the background: its name, how long the session has run, and the way back.
+  if (game && game.title) return { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)) };
   if (timerVisible) return { kind: 'timer' };
   if (fileJobs > 0) return { kind: 'file-jobs', count: Math.floor(fileJobs) };
   return null;
@@ -74,6 +76,9 @@ export function activityPresentation(activity, text = english, plural = englishP
     case 'focus-break':
       return { icon: 'controls/coffee', tone: 'success', title: text('Break'), detail: formatTimer(activity.remainingSeconds),
         hoverIcon: 'activity/stop-circle', hoverTitle: text('End break') };
+    case 'game':
+      return { icon: 'activity/sports-esports', tone: 'text', title: activity.title, detail: formatTimer(activity.elapsedSeconds),
+        hoverIcon: 'activity/sports-esports', hoverTitle: text('Resume') };
     case 'charging':
       return { icon: 'activity/bolt', tone: 'success', title: text('Charging'),
         detail: activity.percent === null ? '' : `${activity.percent}%` };

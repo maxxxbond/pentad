@@ -104,6 +104,7 @@ QtObject {
         config: container.config
         hyprland: container.hyprland
         focusSession: container.focusSessions.focusing
+        gameMode: container.gameMode.holdingNotifications
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -135,6 +136,16 @@ QtObject {
     }
     readonly property Updates updates: Updates {
         config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property GameMode gameMode: GameMode {
+        config: container.config
+        hyprland: container.hyprland
+        power: container.power
+        quickSettings: container.quickSettings
+        notifications: container.notifications
+        i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode
     }

@@ -26,6 +26,11 @@
       "file": "stop-circle-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/stop_circle/materialsymbolsrounded/stop_circle_fill1_20px.svg",
       "sha256": "0e33321aa30813d1ff2b7f23d81719dd3f78d3c0af5eb3f5ab667d3bd90e146c"
+    },
+    {
+      "file": "sports-esports-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/sports_esports/materialsymbolsrounded/sports_esports_fill1_20px.svg",
+      "sha256": "7a0e9ade36135b6feb65490f8fec39f19b9ad5de25e1d010a79c5f971b52832e"
     }
   ]
 }
