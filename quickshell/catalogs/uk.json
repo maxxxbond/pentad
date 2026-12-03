@@ -2100,7 +2100,36 @@
     "Nothing installed. Install them later with: {command}": "Нічого не встановлено. Встановіть їх пізніше командою: {command}",
     "pacman did not finish; install them later with: {command}": "pacman не завершив роботу; встановіть їх пізніше командою: {command}",
     "The polkit agent did not start; run {command} yourself.": "Агент polkit не запустився; виконайте {command} самостійно.",
-    "Done. Run pentad doctor again to see what Pentad finds now.": "Готово. Запустіть pentad doctor ще раз, щоб побачити, що Pentad знаходить тепер."
+    "Done. Run pentad doctor again to see what Pentad finds now.": "Готово. Запустіть pentad doctor ще раз, щоб побачити, що Pentad знаходить тепер.",
+    "{action} {name}": "{action}: {name}",
+    "{count} file": {
+      "one": "{count} файл",
+      "few": "{count} файли",
+      "many": "{count} файлів",
+      "other": "{count} файлу"
+    },
+    "Waiting": "Чекає",
+    "starts after {name}": "почнеться після {name}",
+    "Working…": "Працює…",
+    "Working": "У роботі",
+    "Text from {name}": "Текст із {name}",
+    "Ready": "Готово",
+    "nothing was changed": "нічого не змінено",
+    "Interrupted": "Перервано",
+    "the shell restarted": "оболонку перезапущено",
+    "Stopped": "Зупинено",
+    "just now": "щойно",
+    "{count} min ago": "{count} хв тому",
+    "{count} h ago": "{count} год тому",
+    "{count} day ago": {
+      "one": "{count} день тому",
+      "few": "{count} дні тому",
+      "many": "{count} днів тому",
+      "other": "{count} дня тому"
+    },
+    "Cancel all": "Скасувати всі",
+    "Show fewer": "Показати менше",
+    "Show all {count}": "Показати всі {count}"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",
