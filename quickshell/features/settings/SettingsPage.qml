@@ -225,13 +225,18 @@ Item {
             x: root.gutter
             y: top.y + top.height
             width: top.width
-            height: visible ? Math.ceil(implicitHeight) : 0
+            // One line, so the font gives its height; binding it to the laid-out text's height looped.
+            height: visible ? Math.ceil(summaryMetrics.height) : 0
             visible: root.summary !== ""
             text: root.summary
             textFormat: Text.PlainText
             color: Theme.tokens.textMuted
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
+            FontMetrics {
+                id: summaryMetrics
+                font: summaryLabel.font
+            }
         }
         PentadSmoothTabs {
             id: tabs
