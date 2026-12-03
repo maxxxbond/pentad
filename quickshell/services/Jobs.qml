@@ -19,6 +19,9 @@ QtObject {
     property int serial: 0
     // Running jobs by FileTools request id, and back.
     property var requestJobs: ({})
+    // How far each running job is, 0..1 by job id; a job that cannot tell has no entry. Kept out of
+    // `jobs` so a percent tick neither rebuilds the lists nor rewrites the saved file.
+    property var progress: ({})
     readonly property bool enabled: !preview && !safeMode
     readonly property string stateRoot: (Quickshell.env('XDG_STATE_HOME') || Quickshell.env('HOME') + '/.local/state') + '/pentad'
     readonly property var groups: Model.activityGroups(jobs)
@@ -51,6 +54,11 @@ QtObject {
         const job = find(jobId);
         if (!job || !Model.isActive(job)) return;
         jobs = Model.prune(Model.finishJob(jobs, jobId, result, Date.now()), Date.now());
+        if (progress[jobId] !== undefined) {
+            const left = Object.assign({}, progress);
+            delete left[jobId];
+            progress = left;
+        }
         if (result && result.ok === true && result.text) copyText(result.text);
         pump();
         save();
@@ -93,6 +101,10 @@ QtObject {
 
     property Connections results: Connections {
         target: root.fileTools
+        function onJobProgress(requestId, fraction) {
+            const jobId = root.requestJobs[requestId];
+            if (jobId) root.progress = Object.assign({}, root.progress, { [jobId]: Model.progressFraction(fraction, root.progress[jobId]) });
+        }
         function onJobFinished(requestId, result) {
             const jobId = root.requestJobs[requestId];
             if (!jobId) return;

@@ -33,7 +33,8 @@ Protocol v1: one UTF-8 JSON object per line on stdin/stdout; stderr is diagnosti
 
 Ops: `ops` maps an op name to `handler(payload, ctx) -> result`. The built-in ones are
 `file.run` (payload is exactly a `pentad_file_tool.py` job object; value is exactly that
-helper's success object), `image.ocr` ({uri, language?, psm?, filterInstalled?} -> {text}),
+helper's success object; progress lines carry {fraction: 0..1} in whole percents where the
+action can tell: files done out of many, encoded length for ffmpeg, bytes for checksums), `image.ocr` ({uri, language?, psm?, filterInstalled?} -> {text}),
 `image.barcode` ({uri} -> {codes: [{type, text}]}), `pdf.text` ({uri} -> {text, truncated}),
 `ocr.languages` ({refresh?} -> {languages}), `worker.stats` and `worker.clear-cache` (empties the
 result cache, only inside its root -> {removed, cache}). After them the worker imports
@@ -814,7 +815,16 @@ def op_ocr_languages(payload, ctx):
 
 
 def op_file_run(payload, ctx):
-    return ok(file_tool.execute(payload))
+    # Progress goes out as whole percents: a line per percent at most, never one per chunk.
+    sent = [-1]
+
+    def progress(fraction):
+        percent = int(fraction * 100)
+        if percent != sent[0]:
+            sent[0] = percent
+            ctx.progress({'fraction': percent / 100})
+    with core.bind_progress(progress):
+        return ok(file_tool.execute(payload))
 
 
 def builtin_ops(server):

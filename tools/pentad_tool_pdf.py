@@ -2,7 +2,7 @@
 """
 import os
 
-from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, page_ranges, parse_pages, run, secret, split_name
+from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, each, page_ranges, parse_pages, run, secret, split_name
 
 
 def _pdf(job, path):
@@ -65,7 +65,7 @@ def pdf_split(job, options):
 
 def pdf_rotate(job, options):
     angle = choice(options, 'angle', ('90', '180', '270'), '90')
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = _plain_pdf(job, path)
         pages = options.get('pages') or ''
         selection = page_ranges(parse_pages(pages, _page_count(job, name))) if pages.strip() else '1-z'
@@ -82,7 +82,7 @@ def pdf_compress(job, options):
     preset = choice(options, 'level', tuple(GS_PRESETS), 'ebook')
     before = after = 0
     skipped = 0
-    for path in job.inputs:
+    for path in each(job.inputs):
         name = _plain_pdf(job, path)
         out = job.scratch(name + '.small.pdf')
         run(['gs', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.6', f'-dPDFSETTINGS={GS_PRESETS[preset]}',

@@ -3,14 +3,14 @@
 import hashlib
 import re
 
-from pentad_tool_core import TAR_SUFFIXES, ToolError, check_cancelled, choice, run, split_name
+from pentad_tool_core import TAR_SUFFIXES, ToolError, check_cancelled, choice, each, report, run, split_name
 
 
 def archive_extract(job, options):
     password = options.get('password') or ''
     if password and ('\n' in password or '\r' in password):
         raise ToolError('The password cannot contain line breaks')
-    for path in job.inputs:
+    for path in each(job.inputs):
         stem, suffix = split_name(path.name)
         target = job.scratch('out-' + str(len(job.outputs)))
         target.mkdir()
@@ -67,6 +67,8 @@ def checksum(job, options, text=None):
     expected = re.sub(r'\s+', '', str(options.get('expected') or '')).lower()
     lines = []
     digests = []
+    total = sum(path.stat().st_size for path in job.inputs)
+    read = 0
     for path in job.inputs:
         digest = hashlib.new(algorithm)
         with open(path, 'rb') as handle:
@@ -74,6 +76,9 @@ def checksum(job, options, text=None):
             check_cancelled()
             for chunk in iter(lambda: handle.read(1024 * 1024), b''):
                 digest.update(chunk)
+                read += len(chunk)
+                if total:
+                    report(read / total)
                 check_cancelled()
         digests.append(digest.hexdigest())
         lines.append(f'{digests[-1]}  {path.name}')

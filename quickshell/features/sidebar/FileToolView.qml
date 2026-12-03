@@ -33,6 +33,13 @@ Item {
     readonly property var jobs: services.jobs || null
     readonly property var job: jobs && jobId ? jobs.jobs.find(item => item.id === jobId) || null : null
     readonly property bool running: jobs ? Jobs.isActive(job) : !!jobId
+    // What the running job is doing, in the Activity list's words: Waiting, Working…, Working… 42%.
+    readonly property string status: {
+        if (!running) return '';
+        if (!job) return 'Working…';
+        const view = Jobs.jobPresentation(job, jobs.jobs, Date.now(), undefined, undefined, jobs.progress ? jobs.progress[jobId] : undefined);
+        return view.detail && job.state === 'running' ? view.state + ' ' + view.detail : view.state;
+    }
     readonly property var actions: Files.availableActions(toolId, files)
     readonly property var action: Files.findAction(toolId, actionId)
     readonly property var check: Files.validate(action, files, options)
@@ -395,6 +402,13 @@ Item {
                 running: root.running
                 visible: running
                 Accessible.name: 'Working'
+            }
+            Caption {
+                objectName: root.toolId + '-status'
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.running
+                text: root.status
+                color: Theme.tokens.text
             }
         }
 

@@ -15,6 +15,8 @@ QtObject {
     property var finished: ({})
     readonly property int activeCount: Object.keys(requests).length
     signal jobFinished(string requestId, var result)
+    // How far a running job is, 0..1. Only jobs on the worker report it, and only actions that can tell.
+    signal jobProgress(string requestId, real fraction)
     property Component requestFactory: Component { FileToolRequest {} }
     function run(operation, inputs, options, text, timeoutMs) {
         const requestId = 'file-tool-' + (++serial);
@@ -45,6 +47,7 @@ QtObject {
         track(requestId, job);
         // The worker never answers before request() returns, so workerId is set in time for cancel().
         job.workerId = worker.request('file.run', payload, { timeoutMs: limit,
+            onProgress: data => { if (data && typeof data.fraction === 'number') root.jobProgress(requestId, data.fraction); },
             onResult: result => root.workerFinished(requestId, payload, limit, result) });
     }
     function workerFinished(requestId, payload, limit, result) {
