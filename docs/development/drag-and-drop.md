@@ -189,3 +189,51 @@ The fixture shows every state and runs one zone through a whole drop; its frames
 ## Choosing files
 
 Choose files (catalog) and Choose/Add (inside a tool) open the desktop's own file chooser through `tools/pentad_pick_files.py`: the xdg-desktop-portal FileChooser, or zenity when no portal answers. The drawer is a layer above normal windows, so `FilePicker` hides it while the chooser is open and reopens it afterwards, including on cancel. Chosen files arrive through `ToolWorkspace.picked` and the usual reader, so they behave like a drop: Choose files finds a compatible tool, Choose fills the current tool and Add appends to its files. Qt's built-in dialog remains only as a fallback where the service is missing. The headless scenario drives this path with a fake helper; the real portal dialog needs a manual check on the desktop.
+
+## Drag motion plugin (experimental)
+
+A Wayland drag image is a still picture that the compositor moves, so the lean and trail of the held drag card only happen over Pentad's own surfaces. `native/drag-motion` is a small Hyprland plugin that does the same for the icon of any drag, from any app: it tilts and lags the compositor-drawn drag icon by the pointer's velocity. It is optional and off by default.
+
+Speed and direction control the icon's lag and tilt, on every output. Releasing the pointer still drops at the pointer position. Turning Hyprland animations off (`animations:enabled`) turns the effect off. Sources that provide no drag icon are left as they are. The plugin checks the compositor's build hash when it loads and refuses a Hyprland it was not built against.
+
+### Building it by hand
+
+With the Hyprland development headers, CMake, pkg-config and a C++ compiler, from the repository root:
+
+```sh
+cmake -S native/drag-motion -B build/drag-motion
+cmake --build build/drag-motion
+hyprctl plugin load "$(realpath build/drag-motion/libpentad-drag-motion.so)"
+```
+
+`hyprctl plugin unload` with the same path removes it in the same session. The plugin changes no widget configuration or stored data.
+
+### Turning it on
+
+Settings → System → Experimental → "Drag motion in every app" (`interface.dragMotion`). With the switch on, `services/DragMotion.qml` asks `tools/pentad_hypr_plugin.py` to:
+
+1. build the plugin on this computer against the installed Hyprland headers (`pkg-config hyprland`; Arch's `hyprland` package ships them), into `$XDG_CACHE_HOME/pentad/hypr-plugins/drag-motion/<key>/`. The key covers the running Hyprland's commit and the plugin source, so a Hyprland update builds again and older builds are removed. Building needs `cmake` and a C++ compiler; no root password is involved, unlike `hyprpm update`.
+2. load it with `hyprctl plugin load`. Hyprland forgets plugins when it exits, so the shell loads it again at every start while the switch is on. Turning the switch off runs `hyprctl plugin unload`.
+
+The line under the switch shows the state: building, running, or why it failed (missing cmake, compiler or headers, a failed build, a refused load), with Try again.
+
+### When it goes wrong
+
+The shell never depends on the plugin: every failure ends as a line in Settings. A plugin runs inside Hyprland, though, so a bad one can take the compositor down. Before each load the helper writes the Hyprland instance to `$XDG_STATE_HOME/pentad/hypr-plugins.json`; a minute after the load the shell marks it healthy. If the next start finds a mark from another Hyprland instance, that Hyprland ended soon after loading the plugin, and the plugin stays off ("Hyprland stopped soon after the plugin loaded") until Try again. Safe mode and preview never load it. Built-in and external widgets cannot reach the service.
+
+If Hyprland was updated but not restarted, the installed headers are newer than the running compositor and Hyprland refuses the plugin; logging out and back in fixes it.
+
+### hyprpm
+
+The repository root has a `hyprpm.toml`, so the plugin can also be managed by hand in a terminal:
+
+```sh
+hyprpm add https://github.com/maxxxbond/pentad
+hyprpm enable drag-motion
+```
+
+Use one route, not both: leave the Settings switch off when hyprpm manages the plugin.
+
+### Verification
+
+`tests/tools/test_pentad_hypr_plugin.py` builds a stand-in library with the real CMake against a fake `hyprctl` and `hyprland.pc`, and covers build, load, unload, the rebuild after a Hyprland update, the crash guard and each missing piece. The plugin's behaviour inside a real Hyprland and the Settings rows in the real shell need a manual check.

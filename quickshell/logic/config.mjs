@@ -53,7 +53,8 @@ export const defaults = {
     focusLength: 25, screenTime: true,
     gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
     gameHoldNotifications: gameDefaults.gameHoldNotifications, gameKeepAwake: gameDefaults.gameKeepAwake,
-    gameNightLightOff: gameDefaults.gameNightLightOff, gamePerformance: gameDefaults.gamePerformance, gameRules: {} },
+    gameNightLightOff: gameDefaults.gameNightLightOff, gamePerformance: gameDefaults.gamePerformance, gameRules: {},
+    dragMotion: false },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -178,6 +179,7 @@ export function parseDocument(name, text) {
       for (const key of gameToggleKeys)
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
+      if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

@@ -660,7 +660,7 @@ export const pages = [
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
     summary: 'Memory use and checkpoints you can go back to',
-    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus'],
+    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental'],
     sections: [
       { id: 'performance', half: true, label: 'Performance', items: [
         { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'speed',
@@ -675,6 +675,15 @@ export const pages = [
           label: 'Create checkpoint' },
         { key: 'restore', kind: 'text', control: 'button', action: 'config.restore',
           label: 'Restore checkpoint' },
+      ] },
+      { id: 'experimental', label: 'Experimental',
+        help: 'Unfinished features that reach outside Pentad. Turn one off if something misbehaves.', items: [
+        toggle('dragMotion', 'interface', 'dragMotion', 'Drag motion in every app', false, {
+          keywords: ['drag', 'drop', 'tilt', 'lean', 'icon', 'plugin', 'hyprland', 'hyprpm', 'experimental', 'animation'],
+          help: 'A Hyprland plugin that leans the dragged icon and lets it trail the pointer, in every app. '
+            + 'Pentad builds it on this computer, which needs cmake and a C++ compiler, and builds it again after Hyprland updates.' }),
+        { key: 'dragMotionStatus', kind: 'text', control: 'panel', panel: 'drag-motion', label: 'Status',
+          visibleWhen: { key: 'dragMotion', equals: true } },
       ] },
     ],
   },

@@ -41,6 +41,7 @@ optdepends=(
   'curl: lyrics, weather and album art'
   'libnotify: notices from tools'
   'python-gobject: file picker, shelf previews'
+  'cmake: experimental drag motion plugin (with gcc or clang)'
   'zenity: file picker without a portal'
   'imagemagick: image tools, wallpaper colors'
   'ffmpeg: audio and video tools'
