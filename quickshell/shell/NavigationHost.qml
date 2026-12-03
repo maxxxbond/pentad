@@ -63,13 +63,16 @@ Variants {
                 id: body
                 active: window.visible
                 width: Math.max(0, parent.width - (parent.width < 600 ? 24 : 48))
+                // The switcher grows with the screen, so its height is what its pictures need.
+                readonly property real switcherHeight: Math.min(body.item && body.item.implicitHeight > 0 ? body.item.implicitHeight : 240,
+                    Math.max(0, parent.height - 48))
                 height: window.navigation.mode === 'overview' ? Math.max(0, parent.height
                     - host.services.config.documents.layout.barHeight - 36)
-                    : Math.min(240, Math.max(0, parent.height - 48))
+                    : switcherHeight
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: window.entranceOffset + (window.navigation.mode === 'overview'
                     ? host.services.config.documents.layout.barHeight + 12
-                    : Math.max(24, (parent.height - Math.min(240, Math.max(0, parent.height - 48))) / 2))
+                    : Math.max(24, (parent.height - switcherHeight) / 2))
                 sourceComponent: window.navigation.mode === 'overview' ? overview : switcher
                 onLoaded: item.forceActiveFocus()
             }
@@ -79,7 +82,7 @@ Variants {
             }
             Component {
                 id: switcher
-                Switcher.WindowSwitcher { services: host.services; navigation: window.navigation }
+                Switcher.WindowSwitcher { services: host.services; navigation: window.navigation; screenHeight: keys.height }
             }
         }
         HyprlandFocusGrab {

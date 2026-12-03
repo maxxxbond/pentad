@@ -139,4 +139,33 @@ export function switcherStrip(candidates, options = {}) {
     return { items, height, padding, gap, contentWidth: Math.max(0, x - gap) };
 }
 
+// The strip sized to the screen. Pictures start at about a quarter of the screen height, so the
+// content of a window can be made out, and shrink together only when the row would not fit the
+// screen width. Card widths follow the height:
+// a window keeps its shape between 3:5 (a tall chat) and 2:1 (an ultrawide editor).
+export function fitSwitcherStrip(candidates, options = {}) {
+    const screenHeight = positive(options.screenHeight, 1080);
+    // Below about a ninth of the screen a picture stops showing content, so the row scrolls there.
+    const minHeight = positive(options.minHeight, Math.max(120, Math.round(screenHeight * 0.11)));
+    const chrome = Number.isFinite(options.chrome) && options.chrome >= 0 ? options.chrome : 0;
+    const share = positive(options.share, 0.26);
+    const cap = positive(options.maxHeight, 380);
+    const tallest = Math.max(minHeight, Math.min(cap, Math.round(screenHeight * share), Math.floor(screenHeight - chrome)));
+    const availableWidth = positive(options.availableWidth, Infinity);
+    const at = height => switcherStrip(candidates, {
+        height, minWidth: Math.round(height * 0.6), maxWidth: Math.round(height * 2),
+        gap: options.gap, padding: options.padding,
+    });
+    let strip = at(tallest);
+    if (strip.contentWidth <= availableWidth) return strip;
+    let low = minHeight, high = tallest - 1;
+    strip = at(low);
+    while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        const candidate = at(mid);
+        if (candidate.contentWidth <= availableWidth) { low = mid; strip = candidate; } else high = mid - 1;
+    }
+    return strip;
+}
+
 function positive(value, fallback) { return Number.isFinite(value) && value > 0 ? value : fallback; }
