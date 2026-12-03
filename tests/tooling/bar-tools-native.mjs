@@ -42,7 +42,7 @@ const scenarios = {
   nokey: { image: 'text', key: false, used: 1, verify: log => [['asks-for-key', /notify -a Pentad DeepL Set an API key file/.test(log)], ['no-request-sent', !/curl/.test(log)]] },
   nologic: { image: 'text', used: 1, verify: log => [['nothing-recorded-without-a-monitor-layout', !/recorder/.test(log)]] },
   record: { image: 'text', used: 1, verify: log => [
-    ['recorder-started-on-the-chosen-area', /recorder -g 100,50 320x200 -f \S+\.mp4/.test(log)],
+    ['recorder-started-on-the-chosen-area-with-audio', /recorder -a -g 100,50 320x200 -f \S+\.mp4/.test(log)],
     ['recorder-stopped-cleanly', /recorder-stopped/.test(log)],
   ] },
   misc: { image: 'text', used: 2, verify: log => [

@@ -230,7 +230,7 @@ ShellRoot {
             root.desktopValue = { recording: true, recordPending: false, inhibited: true, inhibitPending: false };
             pointer.mouseClick(record, record.width / 2, record.height / 2, Qt.RightButton, Qt.NoModifier, 0);
             wait(40);
-            root.check("active-record-context-does-not-duplicate-stop", !!root.findText(popup.contentItem, "Area · no audio")
+            root.check("active-record-context-shows-audio-source", !!root.findText(popup.contentItem, "Audio: default source")
                 && !root.findButton(popup.contentItem, "Stop recording"));
             popup.close();
             pointer.mouseClick(inhibit, inhibit.width / 2, inhibit.height / 2, Qt.RightButton, Qt.NoModifier, 0);
@@ -249,9 +249,11 @@ ShellRoot {
                 screenshot.width / 2, screenshot.height / 2, Qt.RightButton, Qt.NoModifier, 0));
             wait(40);
             const pickColor = root.findText(popup.contentItem, "Pick color");
+            const recordScreen = root.findText(popup.contentItem, "Record full screen");
             root.check("screenshot-context-uses-real-bar-and-offers-color-picker", popup.opened
                 && toolWidget.barItem === barFace && barFace.objectName === "pentad-bar-face"
                 && !!pickColor && pickColor.enabled);
+            root.check("screenshot-context-offers-full-screen-recording", !!recordScreen && recordScreen.enabled);
             if (pickColor) pointer.mouseClick(pickColor, pickColor.width / 2, pickColor.height / 2,
                 Qt.LeftButton, Qt.NoModifier, 0);
             root.check("secondary-color-picker-action-forwarded", root.actions.length === 1
