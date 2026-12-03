@@ -129,7 +129,6 @@ export function decodeJwt(input, now = Date.now()) {
   return ok(out);
 }
 
-export const codecModes = ['base64', 'base64url', 'url', 'html', 'hex', 'jwt'];
 export function encodeText(mode, input) {
   switch (mode) {
     case 'base64': return base64Encode(input, false);
@@ -426,8 +425,6 @@ export function transliterate(text) {
   }
   return out;
 }
-
-export const caseModes = ['lower', 'upper', 'title', 'sentence', 'camel', 'pascal', 'snake', 'kebab', 'constant', 'slug'];
 
 function perLine(text, fn) { return text.split('\n').map(fn).join('\n'); }
 

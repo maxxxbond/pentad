@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Wayland
 import qs.theme
 import qs.features.welcome
-import "../logic/welcome.mjs" as Welcome
 
 // The welcome tour over a scrim, on the focused screen. It opens by itself once, on a fresh start
 // (Welcome.shouldWelcome), and again from Settings → About. Finishing or skipping writes

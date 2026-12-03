@@ -1,4 +1,3 @@
-export const spotlightCategories = Object.freeze(['app', 'calc', 'clipboard', 'emoji', 'file', 'web', 'action', 'window', 'command', 'source']);
 const MAX_QUERY = 256;
 const MAX_APPS = 2000;
 const MAX_CLIPS = 1000;

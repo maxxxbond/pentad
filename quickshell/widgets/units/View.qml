@@ -13,7 +13,6 @@ Item {
     property var controller: null
     property string message: ''
     property string result: ''
-    property string resultMessage: ''
     readonly property var unitList: category.currentText === 'mass' ? ['kg','g','mg','lb','oz']
         : category.currentText === 'time' ? ['s','min','h','day']
             : category.currentText === 'temperature' ? ['C','F','K'] : ['km','m','cm','mm','mi','ft']

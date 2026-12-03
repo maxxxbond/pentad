@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../logic/plugin-manifest.mjs' as Rules

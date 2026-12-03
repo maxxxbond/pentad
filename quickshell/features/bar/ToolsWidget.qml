@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import qs.theme
 import qs.components
 import "../../logic/bar-tools.mjs" as Tools

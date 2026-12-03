@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 
@@ -21,7 +20,6 @@ Item {
         error = "";
         pendingAddRequest = organizer.addTask(organizer.draftText);
     }
-    function focusDraft() { draft.forceActiveFocus(); }
     function commitEdit(id) {
         if (!id || pendingEditRequest) return;
         error = "";

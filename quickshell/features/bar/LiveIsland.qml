@@ -103,7 +103,6 @@ Item {
     readonly property var inputRegion: null
     readonly property alias overhangSurface: expandedSurface
     readonly property alias overhangRegion: contourRegion
-    readonly property alias overhangWindow: overhang
     // 0 is the resting pill, 1 the karaoke overhang. One value drives the island width, the overhang
     // depth and the cross-fade, so the island and the overhang grow as one shape.
     property real expandProgress: expanded ? 1 : 0

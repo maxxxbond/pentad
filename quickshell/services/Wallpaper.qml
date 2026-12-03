@@ -35,7 +35,6 @@ QtObject {
     property var folderImages: []
     // What the picker and the rotation offer: the folder's images, or the shipped ones while it has none.
     readonly property var images: Rules.availableImages(folderImages, builtinImages)
-    readonly property bool showingBuiltin: folderImages.length === 0 && builtinImages.length > 0
     property string error: ''
     // Screens a picture can target: connector name and the monitor's model for a label.
     readonly property var outputs: Quickshell.screens.map(function(screen) {
@@ -174,7 +173,6 @@ QtObject {
     property var tinted: ({})
     property var tintQueue: []
     property string tintError: ''
-    readonly property bool tinting: tintProcess.running
     readonly property var wantedTints: {
         if (document.tint !== 'theme') return [];
         const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))

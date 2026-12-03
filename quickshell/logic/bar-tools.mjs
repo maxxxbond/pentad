@@ -323,10 +323,6 @@ export function translateScript(options) {
     + 'printf %s "$out" | wl-copy; notify-send -a Pentad \'Translation copied\' "$out"';
 }
 
-export function toolLabel(tool, text) {
-  return text(tool.label);
-}
-
 export function durationLabel(seconds, text) {
   if (!seconds) return text('Until turned off', { context: 'duration' });
   if (seconds < 3600) return text('{minutes} min', { minutes: seconds / 60 });

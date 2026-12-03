@@ -10,8 +10,6 @@ const named = new Map([
 ]);
 const modifierBits = { Super: 0x10000000, Ctrl: 0x04000000, Alt: 0x08000000, Shift: 0x02000000 };
 
-export const modifierNames = Object.freeze(order.slice());
-
 export function isModifierKey(qtKey) {
   return modifierKeys.has(qtKey);
 }

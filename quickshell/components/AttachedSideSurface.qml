@@ -12,7 +12,6 @@ Item {
     required property string side
     required property Component contentComponent
     property bool loadContent: true
-    readonly property alias contentContainer: contentHost
     property real shoulderSize: Metrics.attachedShoulder
     // px the free edge (the one facing the middle of the screen) moves out, or in when negative.
     property real stretch: 0
@@ -27,7 +26,6 @@ Item {
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), 0, shoulderSize)
     readonly property real shoulder: cornerGeometry.shoulder
     readonly property real panelWidth: Math.max(0, width - shoulder)
-    readonly property real totalWidth: width
     readonly property real contentX: side === "left" ? 0 : shoulder
     readonly property bool leftSide: side === "left"
     default property alias content: contentHost.data

@@ -157,9 +157,6 @@ export function validateManifest(manifest, { slot, requirePentads = false } = {}
   return errors.length ? { ok: false, errors } : { ok: true, manifest };
 }
 
-// Pentads implied by a legacy allowedSlots list (used to migrate manifests).
-export const pentadsFromSlots = zonesForSlots;
-
 export function validateSettings(manifest, settings) {
   const errors = [];
   if (!object(manifest) || (manifest.settingsFields !== undefined && !Array.isArray(manifest.settingsFields))) return { ok: false, errors: ['manifest.settingsFields must be an array'] };

@@ -27,7 +27,6 @@ Item {
     readonly property var pinnedClients: clients.filter(c => c.pinned)
     readonly property string sceneWorkspaceId: String(navigation.selectedWindow?.workspaceId
         || navigation.selectedWorkspaceId || anchorOutput?.activeWorkspaceId || pageIds[0])
-    readonly property var sceneWorkspace: workspaceFor(sceneWorkspaceId)
     readonly property var sceneClients: clientsFor(sceneWorkspaceId)
     // A workspace card shows its monitor's work area; a Play card takes the game window's shape.
     readonly property var layout: Layout.overviewBoardLayout(width, height, {

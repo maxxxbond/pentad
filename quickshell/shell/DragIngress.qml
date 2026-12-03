@@ -2,7 +2,6 @@ import QtQuick
 import qs.components
 import qs.theme
 import '../logic/drag-drop.mjs' as DropLogic
-import '../logic/shelf.mjs' as ShelfLogic
 import '../logic/spring.mjs' as SpringLogic
 
 Item {

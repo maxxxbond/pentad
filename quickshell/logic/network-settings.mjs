@@ -164,10 +164,6 @@ export function vpnTypeLabel(type) {
   }
 }
 
-export function profileFor(status, uuid) {
-  return connectionsOf(status).find(item => item.uuid === uuid) || null;
-}
-
 // Bluetooth phones NetworkManager can use for internet, with the state of their profile.
 export function bluetoothTethers(status, t) {
   return devicesOfKind(status, 'bluetooth').map(device => ({
