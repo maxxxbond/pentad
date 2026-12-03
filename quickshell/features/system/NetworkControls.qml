@@ -320,7 +320,7 @@ Item {
                     id: accessPointItem
                     required property var modelData
                     width: content.width
-                    spacing: 6
+                    spacing: Metrics.space2
                     SelectorOption {
                         id: accessPointRow
                         readonly property var accessPoint: accessPointItem.modelData

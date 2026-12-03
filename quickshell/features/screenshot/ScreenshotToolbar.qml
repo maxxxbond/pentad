@@ -35,7 +35,7 @@ ContinuousSurface {
             dot: 'Dot',
             bar: 'Bar'
         })
-    readonly property int padding: 6
+    readonly property int padding: Metrics.space2
     readonly property real thickness: Metrics.controlSmall + 2 * padding
     readonly property real length: Math.max(body.implicitWidth, body.implicitHeight) + 2 * padding
     readonly property bool dragging: gripArea.pressed
@@ -362,7 +362,7 @@ ContinuousSurface {
                     anchors.centerIn: parent
                     width: 18
                     height: 18
-                    radius: 5
+                    radius: Metrics.radiusSmall
                     color: root.annotationColor
                     border.width: 1
                     border.color: Theme.tokens.textFaint

@@ -89,7 +89,7 @@ Item {
     Row {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        spacing: Metrics.space2
         QuickSettingsEditChip {
             objectName: "control-center-edit-reset"
             text: bar.services.text("Reset")

@@ -29,6 +29,8 @@ Accent, status and artwork colours may still be weakened in place (`Qt.alpha(The
 - **Spacing** is `Metrics.space1`–`space6`: 4, 8, 12, 16, 24, 32.
 - **Radii**: `radiusTag` 4, `radiusSmall` 6, `radiusMedium` 8, `radiusCard` 14, `radiusLarge` 16, `radiusPill` for capsules, plus the named surfaces (`radiusPopover`, `radiusRow`, `radiusBlock`, `attachedRadius`). Nested radii are concentric: inner = outer − padding.
 - **Text** is `textCaption` 12, `textBody` 14, `textSection` 16, `textTitle` 20. An icon's `pixelSize` is an icon size (`panelIcon`, `statusIcon`, …), not a text role.
+- **A value between two steps goes to the larger one** (2 and 3 → 4, 6 → 8, 10 → 12, 14 → 16, 20 → 24), so a snap never takes air away. Secondary text (a monitor name, a page range, a hover time) is `textCaption`; a heading is `textTitle`. A circle or capsule takes `height / 2`, not a number.
+- **What keeps its own numbers:** drawings inside a small element (equaliser bars, signal bars, grip dots, calendar dots), 1–2 px insets that keep a fill inside its stroke, icon sizes, display text (the lock clock, the timer, emoji), and the bar's compact island, whose two lines are fitted to the bar's height.
 
 ## Motion
 

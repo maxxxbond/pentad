@@ -163,7 +163,7 @@ Slider {
             text: root.hoverTime
             color: Theme.tokens.text
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: 11
+            font.pixelSize: Metrics.textCaption
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
         }

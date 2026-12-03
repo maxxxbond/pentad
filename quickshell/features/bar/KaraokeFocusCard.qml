@@ -133,7 +133,7 @@ ContinuousSurface {
     Row {
         id: transport
         anchors.right: parent.right; anchors.rightMargin: Metrics.space3
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 6
+        anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space2
         spacing: Metrics.space2
         MediaButton {
             objectName: 'island-focus-previous'

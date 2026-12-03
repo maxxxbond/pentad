@@ -178,7 +178,7 @@ Item {
             width: Math.max(0, pager.x - x - 12)
             text: root.sceneGame ? root.sceneGame.title : root.sceneWorkspace.name && String(root.sceneWorkspace.name) !== root.sceneWorkspaceId
                 ? String(root.sceneWorkspace.name) : root.tr('Workspace ') + root.sceneWorkspaceId
-            textFormat: Text.PlainText; font.pixelSize: 18; font.weight: Font.Medium
+            textFormat: Text.PlainText; font.pixelSize: Metrics.textTitle; font.weight: Font.Medium
             wrapMode: Text.NoWrap; elide: Text.ElideRight
         }
         Row {
@@ -198,7 +198,7 @@ Item {
                         visible: pageSlot.modelData === 0
                         anchors.centerIn: parent
                         text: root.pageStart + '–' + (root.pageStart + 9)
-                        textFormat: Text.PlainText; font.pixelSize: 13
+                        textFormat: Text.PlainText; font.pixelSize: Metrics.textCaption
                         color: Theme.tokens.textMuted
                     }
                     ToolButton {

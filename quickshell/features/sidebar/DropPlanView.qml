@@ -366,7 +366,7 @@ Item {
                         Accessible.ignored: true
                     }
                     PentadText {
-                        anchors { left: toolIcon.right; leftMargin: 14; right: purpose.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                        anchors { left: toolIcon.right; leftMargin: Metrics.space3; right: purpose.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                         text: root.sidebar.tr(toolRow.modelData.manifest.name)
                         font.weight: Font.Medium; color: Theme.tokens.textStrong
                         wrapMode: Text.NoWrap; elide: Text.ElideRight
@@ -402,7 +402,7 @@ Item {
                     Accessible.ignored: true
                 }
                 PentadText {
-                    anchors { left: hiddenIcon.right; leftMargin: 10; right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors { left: hiddenIcon.right; leftMargin: Metrics.space3; right: parent.right; verticalCenter: parent.verticalCenter }
                     text: root.sidebar.services && typeof root.sidebar.services.plural === 'function'
                         ? root.sidebar.services.plural(root.plan.hidden, '{count} tool is hidden: it cannot take this.', '{count} tools are hidden: they cannot take this.')
                         : root.plan.hidden + ' tools are hidden: they cannot take this.'
@@ -467,7 +467,7 @@ Item {
             Accessible.ignored: true
         }
         PentadText {
-            anchors { left: stashIcon.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
+            anchors { left: stashIcon.right; leftMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
             text: root.sidebar.tr('Keep in Stash')
             font.weight: Font.Medium; color: Theme.tokens.textStrong
         }

@@ -563,7 +563,7 @@ ComboBox {
                 width: parent.width
                 height: Math.max(0, control.listHeight - control.listPadding * 2)
                 clip: true
-                spacing: 2
+                spacing: Metrics.space1
                 model: list.visible || control.listOpen || list.height >= 1 ? control.delegateModel : null
                 currentIndex: control.highlightedIndex
                 highlightFollowsCurrentItem: false
@@ -598,7 +598,7 @@ ComboBox {
         width: ListView.view ? ListView.view.width : control.width
         height: Metrics.controlMedium
         leftPadding: Metrics.space3
-        rightPadding: 10
+        rightPadding: Metrics.space3
         text: {
             const entry = modelData;
             const role = control.textRole;

@@ -194,7 +194,7 @@ Item {
         manager: root.services.popups || null
         contentItem: Column {
             width: 208
-            spacing: 2
+            spacing: Metrics.space1
             Repeater {
                 model: root.powerActions
                 delegate: PentadHoldButton {

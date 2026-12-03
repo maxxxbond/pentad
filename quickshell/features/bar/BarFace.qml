@@ -154,7 +154,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: -2
             Text { width: parent.width; height: 12; text: parent.value ? parent.value.activeClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-            Text { width: parent.width; height: 15; text: parent.value ? parent.value.activeTitle : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: 15; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            Text { width: parent.width; height: 15; text: parent.value ? parent.value.activeTitle : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: Metrics.textBody; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
         }
     }
     // The island sits on the bar's physical centre and each wing takes room only from its own half (see

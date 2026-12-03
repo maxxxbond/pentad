@@ -136,7 +136,7 @@ Item {
     }
     Column {
         anchors.left: lead.right
-        anchors.leftMargin: 10
+        anchors.leftMargin: Metrics.space3
         anchors.right: trailing.left
         anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
@@ -164,7 +164,7 @@ Item {
     Item {
         id: trailing
         anchors.right: parent.right
-        anchors.rightMargin: 6
+        anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
         width: row.showActions ? actions.width : time.implicitWidth
         height: 28

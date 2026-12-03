@@ -9,8 +9,8 @@ MenuSeparator {
     property int horizontalInset: 4
 
     padding: 0
-    topPadding: 3
-    bottomPadding: 3
+    topPadding: Metrics.space1
+    bottomPadding: Metrics.space1
     implicitHeight: topPadding + lineThickness + bottomPadding
 
     contentItem: Item {

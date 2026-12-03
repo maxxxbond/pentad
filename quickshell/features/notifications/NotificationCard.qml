@@ -165,8 +165,8 @@ FocusScope {
         property bool quiet: false
         property url glyph: ""
         controlHeight: Metrics.controlSmall
-        leftPadding: 10
-        rightPadding: 10
+        leftPadding: Metrics.space3
+        rightPadding: Metrics.space3
         contentItem: Item {
             // From the label's natural width, so a pill sized to its content never loops through availableWidth.
             implicitWidth: (pill.glyph.toString() !== "" ? pillIcon.width + pillRow.spacing : 0) + pillLabel.implicitWidth
@@ -174,7 +174,7 @@ FocusScope {
             Row {
                 id: pillRow
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: Metrics.space2
                 PentadIcon {
                     id: pillIcon
                     anchors.verticalCenter: parent.verticalCenter
@@ -313,7 +313,7 @@ FocusScope {
                     id: sourceLine
                     objectName: "notification-source-line"
                     height: root.band
-                    spacing: 6
+                    spacing: Metrics.space2
                     visible: root.source
                     Item {
                         anchors.verticalCenter: parent.verticalCenter
@@ -408,7 +408,7 @@ FocusScope {
                     id: repeatChip
                     objectName: "notification-repeat-chip"
                     anchors.right: trailing.left
-                    anchors.rightMargin: 6
+                    anchors.rightMargin: Metrics.space2
                     y: Math.round((root.band - height) / 2)
                     width: Math.max(height, repeatLabel.implicitWidth + 12)
                     height: 18
@@ -440,7 +440,7 @@ FocusScope {
                         id: meta
                         anchors.right: parent.right
                         height: root.band
-                        spacing: 6
+                        spacing: Metrics.space2
                         opacity: root.showControls ? 0 : 1
                         visible: opacity > 0
                         Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
@@ -466,7 +466,7 @@ FocusScope {
                         id: controls
                         anchors.right: parent.right
                         height: root.band
-                        spacing: 2
+                        spacing: Metrics.space1
                         opacity: root.showControls ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }

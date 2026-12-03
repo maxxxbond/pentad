@@ -41,9 +41,9 @@ Item {
         Row {
             width: parent.width
             height: 36
-            spacing: 6
+            spacing: Metrics.space2
             Item {
-                width: Math.max(0, parent.width - collapseButton.width - 6)
+                width: Math.max(0, parent.width - collapseButton.width - Metrics.space2)
                 height: parent.height
                 visible: !root.collapsed
                 PentadSegmented {
@@ -85,7 +85,7 @@ Item {
         Row {
             width: parent.width
             height: 30
-            spacing: 6
+            spacing: Metrics.space2
             visible: !root.collapsed && !!root.organizer.error
             PentadText {
                 width: Math.max(0, parent.width - retryButton.width - 6)

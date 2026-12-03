@@ -52,7 +52,7 @@ Item {
         id: clockRow
         objectName: "clock-inline"
         visible: !root.stacked
-        spacing: 6
+        spacing: Metrics.space2
         anchors.centerIn: parent
 
         PentadText {
