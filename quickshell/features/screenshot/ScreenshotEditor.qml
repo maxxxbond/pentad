@@ -103,11 +103,15 @@ Item {
             width: width,
             height: height
         }, layersPanel.height, layersPanel.width))
-    readonly property bool dirty: JSON.stringify(Model.exportDocument(document)) !== savedState
     readonly property bool busy: screenshot.busy || screenshot.phase === 'exporting'
     readonly property bool ready: canvas.imageReady
     focus: true
 
+    // Asked only when the editor is about to close: as a binding it exported and serialised the
+    // whole document after every edit.
+    function hasUnsavedEdits() {
+        return JSON.stringify(Model.exportDocument(document)) !== savedState;
+    }
     function resetDocument() {
         document = Model.createDocument(capture.width, capture.height);
         if (initialCrop && initialCrop.width > 0 && initialCrop.height > 0)
@@ -184,7 +188,7 @@ Item {
             canvas.cancelGesture();
             return;
         }
-        if (dirty && mode !== 'pick') {
+        if (hasUnsavedEdits() && mode !== 'pick') {
             confirmDiscard = true;
             return;
         }
