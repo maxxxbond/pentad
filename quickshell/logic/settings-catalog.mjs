@@ -214,10 +214,14 @@ export const pages = [
   {
     id: 'sound', group: 'devices', icon: 'tabler/volume-symbolic.svg', label: 'Sound',
     summary: 'Speakers, microphone and how loud each app plays',
+    hero: 'sound',
     keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps'],
     sections: [
-      { id: 'devices', label: 'Devices', items: [
-        { key: 'soundPanel', kind: 'text', control: 'panel', panel: 'sound', label: 'Output and input' },
+      { id: 'input', half: true, label: 'Microphone', items: [
+        { key: 'soundInputPanel', kind: 'text', control: 'panel', panel: 'sound-input', label: 'Microphone' },
+      ] },
+      { id: 'outputs', half: true, label: 'Play through', items: [
+        { key: 'soundOutputsPanel', kind: 'text', control: 'panel', panel: 'sound-outputs', label: 'Output device' },
       ] },
       { id: 'apps', label: 'Applications', items: [
         { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'Application volume' },
@@ -231,6 +235,7 @@ export const pages = [
   {
     id: 'power', group: 'devices', icon: 'tabler/battery-symbolic.svg', label: 'Power',
     summary: 'Battery, brightness and when the screen sleeps',
+    hero: 'power',
     keywords: ['power', 'battery', 'charge', 'charge limit', 'battery health', 'low battery', 'profile', 'performance', 'saver', 'brightness', 'display', 'sleep', 'idle', 'screen off', 'hypridle'],
     sections: [
       { id: 'power', label: 'Battery and mode', items: [
@@ -259,13 +264,10 @@ export const pages = [
   {
     id: 'bar', group: 'shell', icon: 'tabler/device-desktop-symbolic.svg', label: 'Bar',
     summary: 'What the top bar shows and how it looks',
+    hero: 'bar',
     keywords: ['bar', 'height', 'workspaces', 'seconds', 'clock', 'tray', 'battery', 'percent', 'date', '12-hour', '24-hour', 'am', 'pm', 'tools', 'toggles', 'ocr', 'text', 'translate', 'deepl', 'picker', 'eyedropper', 'color', 'image search', 'lens', 'caffeine'],
     tabs: [{ id: 'layout', label: 'Layout' }, { id: 'tools', label: 'Tools' }],
     sections: [
-      { tab: 'layout', id: 'size', label: 'Size', items: [
-        { key: 'barHeight', kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
-          min: 28, max: 40, step: 2, label: 'Bar height' },
-      ] },
       { tab: 'layout', id: 'content', half: true, label: 'Content', items: [
         toggle('showActiveTitle', 'layout', 'showActiveTitle', 'Active window title', true),
         toggle('showWorkspaces', 'layout', 'showWorkspaces', 'Workspaces', true),
@@ -294,14 +296,18 @@ export const pages = [
         { key: 'clockSize', kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
-      { tab: 'tools', id: 'toggles', half: true, label: 'Toggles',
+      { tab: 'layout', id: 'size', label: 'Size', items: [
+        { key: 'barHeight', kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
+          min: 28, max: 40, step: 2, label: 'Bar height' },
+      ] },
+      { tab: 'tools', id: 'toggles', tiles: true, label: 'Toggles',
         help: 'What the left pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'toggle').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible)) },
-      { tab: 'tools', id: 'actions', half: true, label: 'Tools',
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
+      { tab: 'tools', id: 'actions', tiles: true, label: 'Tools',
         help: 'What the right pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'action').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible)) },
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
       { tab: 'tools', id: 'image-search', half: true, label: 'Image search',
         help: 'The snippet goes to the clipboard; press Ctrl+V on the search page.',
         items: [
@@ -376,34 +382,35 @@ export const pages = [
   {
     id: 'spotlight', group: 'shell', icon: 'material/radio-button-checked-symbolic.svg', label: 'Spotlight',
     summary: 'What the search box finds and how it pastes',
+    hero: 'spotlight',
     keywords: ['spotlight', 'search', 'emoji', 'languages', 'calculator', 'web', 'engine', 'clipboard', 'paste',
       'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes', 'captures'],
     sections: [
-      { id: 'results', half: true, label: 'Results', items: [
+      { id: 'results', tiles: true, label: 'Results', items: [
         toggle('calculator', 'spotlight', 'calculator', 'Calculator', true,
-          { help: 'Evaluates expressions such as 2*(3+4) right in the search field.' }),
+          { icon: 'tabler/gauge-symbolic.svg', help: 'Evaluates expressions such as 2*(3+4) right in the search field.' }),
         toggle('webSearch', 'spotlight', 'webSearch', 'Web search', true,
-          { help: 'Adds a row that opens the query in your browser. Nothing is sent until you choose it.' }),
+          { icon: 'material/media/search-symbolic.svg', help: 'Adds a row that opens the query in your browser. Nothing is sent until you choose it.' }),
         { key: 'webEngine', kind: 'select', control: 'dropdown', document: 'spotlight', path: 'webEngine', default: 'duckduckgo',
           label: 'Search engine',
           options: webSearchEngines.map(engine => opt(engine.id, engine.name)),
           visibleWhen: { key: 'webSearch', equals: true } },
         toggle('windows', 'spotlight', 'windows', 'Open windows', true,
-          { help: 'Finds windows by title or app and switches to them.' }),
+          { icon: 'tabler/device-desktop-symbolic.svg', help: 'Finds windows by title or app and switches to them.' }),
         toggle('fileIndex', 'spotlight', 'fileIndex', 'Live file index', true,
-          { help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
+          { icon: 'spotlight/folder.svg', help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
       ] },
-      { id: 'sources', half: true, label: 'Sources', items: [
+      { id: 'sources', tiles: true, label: 'Sources', summary: 'Extra places Spotlight looks in', items: [
         toggle('sourceSsh', 'spotlight', 'sources.ssh', 'SSH hosts', true,
-          { help: 'Hosts from ~/.ssh/config. Type ssh to list them all.' }),
+          { icon: 'material/settings-ethernet-symbolic.svg', help: 'Hosts from ~/.ssh/config. Type ssh to list them all.' }),
         toggle('sourceVscode', 'spotlight', 'sources.vscode', 'Recent projects', true,
-          { help: 'Folders recently opened in VS Code, VSCodium or Cursor. Type code to list them all.' }),
+          { icon: 'material/tools/code-symbolic.svg', help: 'Folders recently opened in VS Code, VSCodium or Cursor. Type code to list them all.' }),
         toggle('sourceTmux', 'spotlight', 'sources.tmux', 'Terminal sessions', true,
-          { help: 'Running tmux sessions. Type tmux to list them all.' }),
+          { icon: 'tabler/keyboard-symbolic.svg', help: 'Running tmux sessions. Type tmux to list them all.' }),
         toggle('sourceObsidian', 'spotlight', 'sources.obsidian', 'Notes', true,
-          { help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
+          { icon: 'material/stash/sticky-note-2-symbolic.svg', help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
         toggle('sourceCaptures', 'spotlight', 'sources.captures', 'Captures', true,
-          { help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
+          { icon: 'material/screenshot-region-symbolic.svg', help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
       ] },
       { id: 'clipboard', half: true, label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',
@@ -417,7 +424,7 @@ export const pages = [
           help: 'Auto presses Ctrl+Shift+V in terminals and Ctrl+V everywhere else.',
           visibleWhen: { key: 'clipboardEnter', equals: 'paste' } },
       ] },
-      { id: 'emoji', half: true, label: 'Emoji', items: [
+      { id: 'emoji', half: true, label: 'Emoji', summary: 'Names you can search emoji by', items: [
         { key: 'emojiLanguages', kind: 'select', control: 'chips', document: 'spotlight', path: 'emoji.languages', default: 'auto',
           label: 'Emoji languages', keywords: ['language'],
           sentinel: 'auto', sentinelLabel: 'Auto', choices: emojiLanguageChoices,

@@ -10,6 +10,8 @@ QtObject {
     readonly property int textTitle: 20
     // The title of a settings page: one size above everything else in the window.
     readonly property int textDisplay: 32
+    // The big number on a Settings hero card (volume, battery).
+    readonly property int textHero: 48
     // The spacing scale (base 4). Gaps, margins and paddings use these instead of literals.
     readonly property int space1: 4
     readonly property int space2: 8
@@ -60,6 +62,9 @@ QtObject {
     // and a page pairs half-width cards only when each half gets at least `settingsHalfMin`.
     readonly property int settingsCardGap: 16
     readonly property int settingsHalfMin: 340
+    // A switch drawn as a tile (Spotlight sources, bar tools): the least width and the height.
+    readonly property int settingsTileMin: 132
+    readonly property int settingsTileHeight: 88
     // The settings window grows to this size on screens that have room for it.
     readonly property int settingsWindowWidth: 1200
     readonly property int settingsWindowHeight: 780

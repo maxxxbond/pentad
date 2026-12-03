@@ -2122,7 +2122,18 @@
     "Which app opens each kind of file and link": "Яка програма відкриває кожен тип файлів і посилань",
     "Keys for the actions of the shell itself": "Клавіші для дій самої оболонки",
     "Memory use and checkpoints you can go back to": "Використання пам’яті й точки, до яких можна повернутися",
-    "This computer and this copy of Pentad": "Цей комп’ютер і ця копія Pentad"
+    "This computer and this copy of Pentad": "Цей комп’ютер і ця копія Pentad",
+    "Play through": "Відтворювати через",
+    "Output device": "Пристрій виводу",
+    "Microphone volume": "Гучність мікрофона",
+    "Extra places Spotlight looks in": "Додаткові місця, де шукає Spotlight",
+    "Names you can search emoji by": "Назви, за якими можна шукати емодзі",
+    "On battery": "Від батареї",
+    "Live preview": "Живий перегляд",
+    "Files — Pictures": "Файли — Зображення",
+    "Calculator · Enter copies": "Калькулятор · Enter копіює",
+    "App": "Програма",
+    "Recent project": "Нещодавній проєкт"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

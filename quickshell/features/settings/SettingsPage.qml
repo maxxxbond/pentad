@@ -110,6 +110,20 @@ Item {
         return rows;
     }
     readonly property string summary: page && page.summary !== undefined ? root.t(page.summary) : ""
+    // The page's hero card; on a page with tabs it belongs to the first tab.
+    readonly property string heroKind: page && page.hero !== undefined
+        && (!hasTabs || tabId === tabList[0].id) ? String(page.hero) : ""
+    // Live panels lie on the section card like rows; only editors with cards of their own
+    // (widget catalog, wallpaper gallery, the Models page) leave the section without one.
+    function framedSection(items) {
+        return !items.every(function(item) {
+            return item.control !== "panel" && Schema.framelessControls.indexOf(item.control) >= 0;
+        });
+    }
+    function tileItems(section) {
+        if (section.source.tiles !== true) return [];
+        return section.items.filter(function(item) { return item.control === "toggle" && item.icon !== undefined; });
+    }
 
     onModifiedCountChanged: if (modifiedCount === 0) confirmingReset = false
     onPageIdChanged: {
@@ -278,6 +292,14 @@ Item {
             // The same gap between cards across and down: the bento grid.
             spacing: Metrics.settingsCardGap
 
+            SettingsHero {
+                width: body.width
+                visible: root.heroKind !== "" && implicitHeight > 0
+                height: visible ? implicitHeight : 0
+                kind: root.heroKind
+                services: root.services
+                documents: root.documents
+            }
             Repeater {
                 model: root.sectionRows
                 delegate: Row {
@@ -308,14 +330,42 @@ Item {
                             title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
                             // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
                             // device panels, the Models page's cards) draws no card.
-                            framed: !modelData.items.every(function(item) {
-                                return Schema.framelessControls.indexOf(item.control) >= 0;
-                            })
+                            framed: root.framedSection(modelData.items)
+                            summary: modelData.source.summary !== undefined ? root.t(modelData.source.summary) : ""
+                            readonly property var tiles: root.tileItems(modelData)
                             helpText: modelData.source.help !== undefined
                                 ? root.t(modelData.source.help) : ""
                             infoAccessibleName: root.t("About this section")
+                            // Switches with icons, as a grid of tiles balanced over as few rows as fit.
+                            Item {
+                                visible: section.tiles.length > 0
+                                width: section.width
+                                height: visible ? tileGrid.height + Metrics.space3 : 0
+                                Grid {
+                                    id: tileGrid
+                                    readonly property int fit: Math.max(1, Math.floor((width + spacing) / (Metrics.settingsTileMin + spacing)))
+                                    readonly property int rowCount: Math.max(1, Math.ceil(section.tiles.length / fit))
+                                    readonly property real tileWidth: (width - (columns - 1) * spacing) / columns
+                                    x: Metrics.settingsRowInset
+                                    y: Metrics.space2
+                                    width: section.width - 2 * Metrics.settingsRowInset
+                                    spacing: Metrics.space3
+                                    columns: Math.max(1, Math.ceil(section.tiles.length / rowCount))
+                                    Repeater {
+                                        model: section.tiles
+                                        delegate: SettingsToggleTile {
+                                            required property var modelData
+                                            width: tileGrid.tileWidth
+                                            item: modelData
+                                            controller: root.services.settings
+                                            documents: root.documents
+                                            services: root.services
+                                        }
+                                    }
+                                }
+                            }
                             Repeater {
-                                model: section.modelData.items
+                                model: section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; })
                                 delegate: SettingsField {
                                     required property var modelData
                                     width: section.width

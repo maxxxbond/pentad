@@ -23,6 +23,9 @@ Slider {
     readonly property real plainGap: 4
     property bool joined: false
     property bool muted: false
+    // Regular and thin sliders laid on an accent surface (a Settings hero card): the fill and the
+    // grip take the accent's ink and the rest is a translucent share of it.
+    property bool onAccent: false
     property real wheelStepSize: NaN
     property string iconSource: ""
     property bool valueKnown: true
@@ -322,7 +325,8 @@ Slider {
         opacity: control.large ? control.handleShown
             : (control.thin ? control.thinReveal : 1) * (control.enabled ? 1 : 0.4)
         color: control.large ? Qt.alpha(control.inkMuted ? Theme.tokens.textMuted : control.fillInk, control.held ? 1 : 0.7)
-            : !control.valueKnown ? Theme.tokens.textMuted : control.error ? Theme.tokens.error : Theme.tokens.accent
+            : !control.valueKnown ? Theme.tokens.textMuted : control.error ? Theme.tokens.error
+            : control.onAccent ? Theme.tokens.onAccent : Theme.tokens.accent
         Behavior on color { ColorAnimation { duration: Motion.state } }
         // Keyboard focus only: a soft halo around the grip.
         Rectangle {
@@ -371,11 +375,12 @@ Slider {
         readonly property real leftWidth: Math.max(0, gripCentre - half)
         readonly property real rightStart: Math.min(width, gripCentre + half)
         readonly property real innerRadius: control.thin ? Math.min(height / 2, half) : 2
-        readonly property color fillColor: !control.valueKnown ? restColor : control.error ? Theme.tokens.error : Theme.tokens.accent
+        readonly property color fillColor: !control.valueKnown ? restColor : control.error ? Theme.tokens.error
+            : control.onAccent ? Theme.tokens.onAccent : Theme.tokens.accent
         // The thin track is a hairline, so its rest carries a little more ink to stay visible.
         readonly property real restAlpha: control.thin ? 0.18 : 0.11
-        readonly property color restColor: Qt.alpha(Theme.tokens.text, control.hovered && control.enabled
-            ? restAlpha + Metrics.stateHover : restAlpha)
+        readonly property color restColor: Qt.alpha(control.onAccent ? Theme.tokens.onAccent : Theme.tokens.text,
+            (control.onAccent ? 2 * restAlpha : restAlpha) + (control.hovered && control.enabled ? Metrics.stateHover : 0))
         // The outer ends are full half circles; the ends at the grip stay nearly square.
         Rectangle {
             width: plainTrack.leftWidth

@@ -22,6 +22,8 @@ Item {
         width: root.width
         sourceComponent: root.panel === "wifi" ? wifiPanel
             : root.panel === "sound" ? soundPanel
+            : root.panel === "sound-input" ? soundInputPanel
+            : root.panel === "sound-outputs" ? soundOutputsPanel
             : root.panel === "mixer" ? mixerPanel
             : root.panel === "power" ? powerPanel
             : root.panel === "brightness" ? brightnessPanel
@@ -103,6 +105,130 @@ Item {
             objectName: "settings-panel-sound"
             width: root.width
             services: root.services
+        }
+    }
+
+    // The microphone on a section card: its level, how loud it hears right now and mute. The
+    // output itself is on the page's hero card.
+    Component {
+        id: soundInputPanel
+        RowCard {
+            id: micCard
+            objectName: "settings-panel-sound-input"
+            readonly property var audio: root.services.audio || null
+            readonly property var audioState: audio ? audio.state : ({ kind: "unavailable" })
+            readonly property var device: audioState.kind === "ready" ? audioState.value.input : null
+            SettingsRow {
+                width: micCard.width
+                label: micCard.device ? micCard.device.shortLabel : root.t("No input devices")
+                iconSource: Qt.resolvedUrl("../../assets/icons/material/media/mic-symbolic.svg")
+                wideControl: true
+                Row {
+                    width: parent ? parent.width : 240
+                    spacing: Metrics.space3
+                    PentadSlider {
+                        objectName: "settings-mic-volume"
+                        width: parent.width - micValue.width - parent.spacing
+                        implicitHeight: Metrics.controlSmall
+                        from: 0
+                        to: 1
+                        value: micCard.device ? micCard.device.volume : 0
+                        valueKnown: !!micCard.device
+                        muted: !!micCard.device && micCard.device.muted
+                        enabled: !!micCard.device
+                        accessibleName: root.t("Microphone volume")
+                        onMoved: micCard.audio.setVolume("input", value)
+                    }
+                    PentadText {
+                        id: micValue
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Metrics.space6 + Metrics.space2
+                        horizontalAlignment: Text.AlignRight
+                        text: micCard.device ? Math.round(micCard.device.volume * 100) + "%" : ""
+                        color: Theme.tokens.text
+                        font.features: { "tnum": 1 }
+                    }
+                }
+            }
+            SettingsRow {
+                width: micCard.width
+                label: root.t("Mute microphone")
+                PentadToggle {
+                    objectName: "settings-mic-mute"
+                    implicitHeight: Metrics.controlSmall
+                    accessibleName: root.t("Mute microphone")
+                    checked: !!micCard.device && micCard.device.muted
+                    requestedEnabled: !!micCard.device
+                    onToggled: {
+                        micCard.audio.setMuted("input", checked);
+                        checked = Qt.binding(function() { return !!micCard.device && micCard.device.muted; });
+                    }
+                }
+            }
+        }
+    }
+
+    // Every output, one row each; choosing a row makes it the default. The current one shows the
+    // filled accent disc used by the control center's lists.
+    Component {
+        id: soundOutputsPanel
+        RowCard {
+            id: outputsCard
+            objectName: "settings-panel-sound-outputs"
+            readonly property var audio: root.services.audio || null
+            readonly property var audioState: audio ? audio.state : ({ kind: "unavailable" })
+            readonly property var outputs: audioState.kind === "ready" && Array.isArray(audioState.value.outputs) ? audioState.value.outputs : []
+            readonly property string currentId: audioState.kind === "ready" && audioState.value.output ? audioState.value.output.id : ""
+            SettingsRow {
+                visible: outputsCard.outputs.length === 0
+                width: outputsCard.width
+                label: root.t("No output devices")
+            }
+            Repeater {
+                model: outputsCard.outputs
+                delegate: SettingsRow {
+                    id: outputRow
+                    required property var modelData
+                    readonly property bool current: modelData.id === outputsCard.currentId
+                    width: outputsCard.width
+                    label: modelData.shortLabel || modelData.label
+                    iconSource: Qt.resolvedUrl("../../assets/icons/" + modelData.icon)
+                    iconColor: current ? Theme.tokens.accent : Theme.tokens.textMuted
+                    MouseArea {
+                        implicitWidth: Metrics.controlSmall
+                        implicitHeight: Metrics.controlSmall
+                        width: implicitWidth
+                        height: implicitHeight
+                        cursorShape: Qt.PointingHandCursor
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: outputRow.label
+                        Accessible.checked: outputRow.current
+                        onClicked: if (!outputRow.current) outputsCard.audio.setDefault("output", outputRow.modelData.id)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Metrics.space5
+                            height: width
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: outputRow.current ? 0 : 2
+                            border.color: Theme.tokens.outline
+                            Rectangle {
+                                visible: outputRow.current
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: Theme.tokens.accent
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Metrics.space2
+                                    height: width
+                                    radius: width / 2
+                                    color: Theme.tokens.onAccent
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

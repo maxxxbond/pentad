@@ -11,8 +11,10 @@ export const modelControls = Object.freeze(['modelsHero', 'modelProviders', 'mod
 export const fullBleedControls = Object.freeze(['catalog', 'wallpapers', 'panel'].concat(modelControls));
 // ... and those that also bring their own cards, so a section made only of them draws none.
 export const framelessControls = Object.freeze(['catalog', 'wallpapers', 'panel', 'modelsHero', 'modelProviders', 'modelRoles', 'installedModels']);
+// The accent card a page may open with (`hero`), drawn by SettingsHero.qml.
+export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight']);
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
-export const panels = Object.freeze(['wifi', 'sound', 'mixer', 'power', 'brightness',
+export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn',
   'notification-apps', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources']);
@@ -87,6 +89,7 @@ export function validateCatalog(pages) {
     if (!labelled(page)) errors.push(`${path} requires label`);
     if (!Array.isArray(page.keywords)) errors.push(`${path}.keywords must be an array`);
     if (page.summary !== undefined && !nonEmpty(page.summary)) errors.push(`${path}.summary must be a non-empty string`);
+    if (page.hero !== undefined && !heroes.includes(page.hero)) errors.push(`${path}.hero is not a known hero`);
     const tabs = new Set((Array.isArray(page.tabs) ? page.tabs : []).filter(object).map(tab => tab.id));
     if (!Array.isArray(page.sections)) { errors.push(`${path}.sections must be an array`); continue; }
     const keys = new Set();
@@ -98,6 +101,8 @@ export function validateCatalog(pages) {
       if (section.collapsible !== undefined && typeof section.collapsible !== 'boolean') errors.push(`${sp}.collapsible must be a boolean`);
       if (section.untitled !== undefined && typeof section.untitled !== 'boolean') errors.push(`${sp}.untitled must be a boolean`);
       if (section.half !== undefined && typeof section.half !== 'boolean') errors.push(`${sp}.half must be a boolean`);
+      if (section.tiles !== undefined && typeof section.tiles !== 'boolean') errors.push(`${sp}.tiles must be a boolean`);
+      if (section.summary !== undefined && !nonEmpty(section.summary)) errors.push(`${sp}.summary must be a non-empty string`);
       if (section.tab !== undefined && !tabs.has(section.tab)) errors.push(`${sp}.tab references an unknown tab`);
       if (!Array.isArray(section.items)) { errors.push(`${sp}.items must be an array`); continue; }
       for (const [ii, item] of section.items.entries()) { itemErrors(item, `${sp}.items[${ii}]`, keys, errors); if (object(item)) all.push([`${sp}.items[${ii}]`, item]); }

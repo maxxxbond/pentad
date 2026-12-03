@@ -19,6 +19,8 @@ Item {
     // `framed: false` drops the card for full-width editors that bring their own (the widget catalog).
     property bool framed: true
     property bool prominent: false
+    // One muted line under a prominent heading inside the card.
+    property string summary: ""
     default property alias content: fields.data
     readonly property bool wide: width >= 560
     readonly property bool bodyVisible: !(collapsible && collapsed)
@@ -26,7 +28,8 @@ Item {
     // The title sits inside the card: the caption row above is not drawn.
     readonly property bool titleInside: prominent && framed && !collapsible && (title !== "" || helpText !== "")
     // The heading block inside the card: 16 above the heading, the heading, then 4 before the rows.
-    readonly property real insideHeight: titleInside ? Metrics.space4 + insideHeader.height + Metrics.space1 : 0
+    readonly property real insideHeight: titleInside
+        ? Metrics.space4 + insideHeader.height + (insideSummary.visible ? insideSummary.height : 0) + Metrics.space1 : 0
     // No title and no help: the caption row takes no room.
     readonly property bool captioned: !titleInside && (title !== "" || helpText !== "" || collapsible)
     readonly property real captionGap: captioned ? Metrics.space2 : 0
@@ -152,6 +155,21 @@ Item {
             accessibleName: root.infoAccessibleName
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+    PentadText {
+        id: insideSummary
+        objectName: "settings-section-summary"
+        visible: root.titleInside && root.summary !== ""
+        x: Metrics.settingsRowInset
+        y: insideHeader.y + insideHeader.height
+        width: root.width - 2 * Metrics.settingsRowInset
+        height: visible ? Math.ceil(implicitHeight) : 0
+        text: root.summary
+        textFormat: Text.PlainText
+        color: Theme.tokens.textMuted
+        horizontalAlignment: root.mirrored ? Text.AlignRight : Text.AlignLeft
+        elide: Text.ElideRight
+        wrapMode: Text.NoWrap
     }
     Column {
         id: fields
