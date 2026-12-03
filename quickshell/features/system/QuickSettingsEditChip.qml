@@ -37,6 +37,7 @@ Button {
                 color: chip.prominent ? Theme.tokens.onAccent : Theme.tokens.text
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: chip.text
                 color: chip.prominent ? Theme.tokens.onAccent : Theme.tokens.text

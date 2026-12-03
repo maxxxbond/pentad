@@ -38,6 +38,7 @@ Item {
         width: root.lineWidth
         height: root.height
         Text {
+            textFormat: Text.PlainText
             id: base
             renderType: Text.NativeRendering
             anchors.fill: parent
@@ -54,6 +55,7 @@ Item {
             height: parent.height
             clip: true
             Text {
+                textFormat: Text.PlainText
                 renderType: Text.NativeRendering
                 width: root.lineWidth
                 height: parent.height

@@ -389,6 +389,7 @@ Item {
                         color: runButton.enabled && !root.running ? Theme.tokens.accent : Theme.tokens.textMuted
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: runButton.text
                         color: !runButton.enabled ? Theme.tokens.textMuted : root.running ? Theme.tokens.text : Theme.tokens.accent

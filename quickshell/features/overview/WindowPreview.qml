@@ -62,6 +62,7 @@ Rectangle {
         anchors.fill: parent
         visible: !root.hasContent
         Text {
+            textFormat: Text.PlainText
             visible: root.showFallbackTitle && root.width >= 104 && root.height >= 64
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             anchors.margins: Metrics.space1

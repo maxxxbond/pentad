@@ -148,7 +148,7 @@ Column {
             Accessible.role: Accessible.Button
             implicitWidth: 54
             implicitHeight: 28
-            contentItem: Text { text: offsetReset.text; color: root.accent; font.family: "monospace"; font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: Text { textFormat: Text.PlainText; text: offsetReset.text; color: root.accent; font.family: "monospace"; font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { color: "transparent"; radius: Metrics.radiusSmall }
             onPressed: root.services.lyrics.offsetMs = 0
         }
@@ -163,6 +163,7 @@ Column {
             Accessible.name: text
             onPressed: root.restoreFollow()
             contentItem: Text {
+                textFormat: Text.PlainText
                 text: followButton.text
                 color: followButton.hovered ? Theme.tokens.surface : root.accent
                 font.family: Theme.tokens.fontFamily
@@ -240,6 +241,7 @@ Column {
                         property bool activeLine: sourceIndex === root.activeIndex
                         property real karaokeProgress: activeLine ? root.lyricProgressFor(modelData) : -1
                         Text {
+                            textFormat: Text.PlainText
                             id: lyricText
                             anchors.fill: parent
                             anchors.leftMargin: Metrics.space2
@@ -261,7 +263,7 @@ Column {
                             height: lyricText.height
                             clip: true
                             visible: width > 0
-                            Text { width: lyricText.width; text: modelData.text || "♪"; color: root.accent; font: lyricText.font; wrapMode: Text.WordWrap }
+                            Text { textFormat: Text.PlainText; width: lyricText.width; text: modelData.text || "♪"; color: root.accent; font: lyricText.font; wrapMode: Text.WordWrap }
                         }
                         MouseArea {
                             anchors.fill: parent

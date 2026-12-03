@@ -71,6 +71,7 @@ Item {
                         Behavior on color { ColorAnimation { duration: Motion.state } }
                     }
                     contentItem: Text {
+                        textFormat: Text.PlainText
                         text: String(columnButton.modelData)
                         color: columnButton.selected ? Theme.tokens.onAccent : Theme.tokens.text
                         font.family: Theme.tokens.fontFamily

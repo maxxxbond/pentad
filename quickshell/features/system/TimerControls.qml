@@ -38,6 +38,7 @@ Column {
 
     PentadText { text: "Timer"; role: "section" }
     Text {
+        textFormat: Text.PlainText
         text: root.timerState.status === "finished" ? "Finished"
             : root.timerState.status === "idle" ? "Not started"
             : ClockLogic.formatTimer(root.timerState.remainingSeconds)

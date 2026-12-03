@@ -158,6 +158,7 @@ Slider {
         radius: Metrics.radiusTag
         color: Theme.tokens.surfaceOverlay
         Text {
+            textFormat: Text.PlainText
             id: chipText
             anchors.centerIn: parent
             text: root.hoverTime

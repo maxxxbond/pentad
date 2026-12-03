@@ -112,6 +112,7 @@ ContinuousSurface {
             color: Theme.tokens.textStrong
         }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             height: 14
             text: root.player ? root.player.artist : ''

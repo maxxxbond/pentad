@@ -224,6 +224,7 @@ Item {
             visible: false
             layer.enabled: true
             Text {
+                textFormat: Text.PlainText
                 id: labelText
                 anchors.fill: parent
                 leftPadding: Metrics.space4

@@ -349,6 +349,7 @@ Control {
             Accessible.ignored: true
         }
         Text {
+            textFormat: Text.PlainText
             id: labelGlyph
             x: root.labelStart
             width: Math.min(implicitWidth, Math.max(0, valueGlyph.x - Metrics.space3 - x))
@@ -362,6 +363,7 @@ Control {
             Accessible.ignored: true
         }
         Text {
+            textFormat: Text.PlainText
             id: valueGlyph
             x: root.span - Metrics.space4 - width
             anchors.verticalCenter: parent.verticalCenter

@@ -86,6 +86,7 @@ Item {
                         ink: Theme.tokens.textStrong
                     }
                     Text {
+                        textFormat: Text.PlainText
                         height: parent.height
                         verticalAlignment: Text.AlignVCenter
                         text: parent.labelText

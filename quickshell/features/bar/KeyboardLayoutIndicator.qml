@@ -72,6 +72,7 @@ Item {
     Timer { id: requestTimeout; interval: 1500; onTriggered: root.requestedIndex = -1 }
 
     Text {
+        textFormat: Text.PlainText
         id: label
         objectName: "bar-keyboard-label"
         // The label is all lowercase, so its x-height, not the line box, sits on the icons' center line.

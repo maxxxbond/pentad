@@ -362,6 +362,7 @@ Item {
                                     contentItem: RowLayout {
                                         spacing: Metrics.space2
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: row.modelData.buttonType !== undefined
                                                 && row.modelData.buttonType !== QsMenuButtonType.None
                                             Layout.preferredWidth: visible ? 14 : 0
@@ -386,6 +387,7 @@ Item {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: !!row.modelData.hasChildren
                                             text: "›"
                                             color: Theme.tokens.textMuted

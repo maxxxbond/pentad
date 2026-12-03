@@ -66,6 +66,7 @@ Item {
         radius: 3
         color: Theme.tokens.surface
         Text {
+            textFormat: Text.PlainText
             id: annotation
             anchors.fill: parent
             anchors.margins: 2

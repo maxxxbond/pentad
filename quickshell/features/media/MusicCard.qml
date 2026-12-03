@@ -255,6 +255,7 @@ Column {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width - 52 - 16
                         height: 13
                         text: root.player ? root.player.artist || "Unknown artist" : ""
@@ -273,6 +274,7 @@ Column {
                     height: 44
                     spacing: Metrics.space2
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width - timeRow.spacing - playButton.width
                         height: parent.height
                         text: root.formatTime(root.positionMicros) + " / " + root.formatTime(root.player ? root.player.lengthMicros || 0 : 0)

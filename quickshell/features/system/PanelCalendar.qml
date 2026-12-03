@@ -127,6 +127,7 @@ Item {
                         }
                         contentItem: Item {
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.fill: parent
                                 anchors.bottomMargin: Metrics.space1
                                 text: dayButton.text

@@ -56,6 +56,7 @@ Menu {
 
             contentItem: Item {
                 Text {
+                    textFormat: Text.PlainText
                     anchors.fill: parent
                     visible: !row.separator
                     text: row.text

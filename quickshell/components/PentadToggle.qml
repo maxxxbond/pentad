@@ -122,6 +122,7 @@ Switch {
         }
     }
     contentItem: Text {
+        textFormat: Text.PlainText
         leftPadding: control.text && !control.mirrored ? control.indicator.width + control.spacing : 0
         rightPadding: control.text && control.mirrored ? control.indicator.width + control.spacing : 0
         text: control.text

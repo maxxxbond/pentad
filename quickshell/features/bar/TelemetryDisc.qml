@@ -71,6 +71,7 @@ Item {
         visible: false
         anchors.fill: parent
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: root.glyphFontAvailable
             text: root.glyph

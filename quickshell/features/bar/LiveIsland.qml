@@ -273,6 +273,7 @@ Item {
         visible: !!root.activityView
     }
     Text {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         visible: root.timerVisible
         text: root.timerState.status === 'finished' ? root.text('Finished')
@@ -387,6 +388,7 @@ Item {
             color: Theme.tokens.text
         }
         Text {
+            textFormat: Text.PlainText
             x: (parent.width - width) * 0.5 * (1 - root.hoverProgress)
             width: Math.min(implicitWidth, parent.width)
             height: 13
@@ -477,6 +479,7 @@ Item {
                 visible: opacity > 0
                 transform: Translate { y: -4 * root.hoverProgress }
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.lineIndex > 0
                     width: parent.width
                     text: root.lineIndex > 0 ? root.lines[root.lineIndex - 1].text : ''
@@ -495,6 +498,7 @@ Item {
                     progress: root.gap > 0 ? 0 : LyricsLogic.lyricProgress(root.lines, root.position, root.services.lyrics.offsetMs)
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.lineIndex + 1 < root.lines.length
                     width: parent.width
                     text: root.lineIndex + 1 < root.lines.length ? root.lines[root.lineIndex + 1].text : ''

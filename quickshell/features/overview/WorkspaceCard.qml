@@ -205,6 +205,7 @@ Rectangle {
         }
     }
     Text {
+        textFormat: Text.PlainText
         visible: !root.scene && !root.cell && !root.miniature && root.otherOutput
         z: 3
         x: 12; y: parent.height - 22

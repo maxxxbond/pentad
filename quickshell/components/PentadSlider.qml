@@ -420,6 +420,7 @@ Slider {
             Accessible.ignored: true
         }
         Text {
+            textFormat: Text.PlainText
             visible: control.labelShown
             x: control.background.spanX(control.labelX, width)
             width: control.labelRoom
@@ -433,6 +434,7 @@ Slider {
             Accessible.ignored: true
         }
         Text {
+            textFormat: Text.PlainText
             x: control.upright ? 0 : control.background.spanX(control.valueLeft, width)
             y: control.upright ? control.valueY : (ink.height - height) / 2
             width: control.upright ? ink.width : control.valueWidth

@@ -28,6 +28,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: label
         anchors.verticalCenter: parent.verticalCenter
         renderType: Text.NativeRendering

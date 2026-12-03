@@ -362,6 +362,7 @@ Item {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 visible: !root.rowToggleDetails && (root.pending || !!(root.controlState && root.controlState.error))
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -465,6 +466,7 @@ Item {
                 engaged: details.hovered || details.visualFocus || details.down
             }
             Text {
+                textFormat: Text.PlainText
                 visible: root.rowToggleDetails && (root.pending || !!(root.controlState && root.controlState.error))
                 anchors.right: parent.right
                 anchors.rightMargin: Metrics.space6
@@ -512,6 +514,7 @@ Item {
             extent: Metrics.radiusMedium
         }
         contentItem: Text {
+            textFormat: Text.PlainText
             text: root.selectedChoiceLabel() !== "" ? root.selectedChoiceLabel() + "  ⌄" : "Choose  ⌄"
             color: Theme.tokens.text
             font.family: Theme.tokens.fontFamily
@@ -570,6 +573,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         objectName: "controlStatus"
         visible: rangeControl.visible && (root.pending || !!(root.controlState && root.controlState.error))
         x: root.presentation === "range-horizontal" ? rangeControl.x + rangeControl.width - width : 0

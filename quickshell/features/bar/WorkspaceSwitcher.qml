@@ -205,6 +205,7 @@ Item {
                             onStatusChanged: if (status === Image.Error && iconIndex + 1 < iconSources.length) iconIndex++
                         }
                         Text {
+                            textFormat: Text.PlainText
                             objectName: String(modelData.id) === "1"
                                 ? "expanded-workspace-fallback" : "expanded-workspace-fallback-" + modelData.id
                             anchors.centerIn: parent
@@ -341,6 +342,7 @@ Item {
                 width: 30
                 height: 24
                 Text {
+                    textFormat: Text.PlainText
                     objectName: "collapsed-workspace-fallback"
                     anchors.centerIn: parent
                     text: '•'

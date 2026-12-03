@@ -192,6 +192,7 @@ Control {
     Component {
         id: rowDelegate
         Text {
+            textFormat: Text.PlainText
             id: row
             required property int index
             readonly property int rowIndex: root.base + index - Wheel.windowRows

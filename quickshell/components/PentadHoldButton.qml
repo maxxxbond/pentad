@@ -144,6 +144,7 @@ Button {
             Behavior on color { ColorAnimation { duration: Motion.state } }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.left: glyph.visible ? glyph.right : parent.left
             anchors.leftMargin: Metrics.space3
             anchors.right: parent.right

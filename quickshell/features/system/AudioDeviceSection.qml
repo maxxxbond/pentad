@@ -72,6 +72,7 @@ Column {
                             Accessible.ignored: true
                         }
                         Text {
+                            textFormat: Text.PlainText
                             width: Math.max(0, parent.width - Metrics.menuIcon - 38)
                             anchors.verticalCenter: parent.verticalCenter
                             text: deviceOption.modelData.shortLabel || deviceOption.modelData.label
@@ -143,6 +144,7 @@ Column {
                     text: ""
                     accessibleName: section.kind === "output" ? "Toggle output mute" : "Toggle input mute"
                     contentItem: Text {
+                        textFormat: Text.PlainText
                         text: section.kind === "output"
                         ? (section.device && section.device.muted ? "volume_off" : "volume_up")
                         : (section.device && section.device.muted ? "mic_off" : "mic")
