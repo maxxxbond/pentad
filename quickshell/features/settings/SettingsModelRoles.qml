@@ -114,8 +114,7 @@ Item {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             controlHeight: Metrics.controlSmall
-                            restFill: "transparent"
-                            ink: Theme.tokens.textMuted
+                            variant: "quiet"
                             text: root.t("Warm up")
                             pending: !!row.warmth && row.warmth.state === "warming"
                             error: !!row.warmth && row.warmth.state === "error"

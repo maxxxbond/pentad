@@ -49,7 +49,15 @@ Item {
     function openActivity() {
         if (services.toolWorkspace) services.toolWorkspace.showActivity();
         if (services.popups) services.popups.open('left', outputId);
+        if (jobs) jobs.markSeen();
     }
+    // Finished results nobody looked at: a dot on the idle logo, "!" while one failed. Opening the
+    // Tools panel on its Activity list counts as looking.
+    readonly property var unseen: jobs && jobs.unseen ? jobs.unseen : ({ count: 0, failed: 0 })
+    readonly property bool activityInView: !!services.popups && services.popups.isOpen('left', outputId)
+        && !!services.toolWorkspace && services.toolWorkspace.selectedTool === ''
+    onActivityInViewChanged: if (activityInView && jobs) jobs.markSeen()
+    onUnseenChanged: if (activityInView && jobs && unseen.count > 0) jobs.markSeen()
     readonly property var focusSessions: services.focusSessions || null
     readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
         ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining } : null
@@ -284,8 +292,42 @@ Item {
         width: Metrics.logo
         height: Metrics.logo
         pixelSize: Metrics.logo
-        accessibleName: root.text('Pentad activity')
+        accessibleName: root.unseen.count > 0
+            ? root.plural(root.unseen.count, '{count} new result', '{count} new results') : root.text('Pentad activity')
         visible: !root.pill
+        // The unseen-results mark sits on the logo's upper trailing corner.
+        Rectangle {
+            objectName: 'island-unseen-mark'
+            readonly property bool failed: root.unseen.failed > 0
+            visible: root.unseen.count > 0
+            width: failed ? 12 : 8
+            height: width
+            radius: width / 2
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: failed ? -3 : -1
+            anchors.topMargin: failed ? -3 : -1
+            color: failed ? Theme.tokens.error : Theme.tokens.success
+            // "!" drawn as a stroke and a dot, so it stays crisp at this size.
+            Rectangle {
+                visible: parent.failed
+                x: (parent.width - width) / 2
+                y: 2
+                width: 2
+                height: 5
+                radius: width / 2
+                color: Theme.tokens.surface
+            }
+            Rectangle {
+                visible: parent.failed
+                x: (parent.width - width) / 2
+                y: parent.height - 4
+                width: 2
+                height: 2
+                radius: width / 2
+                color: Theme.tokens.surface
+            }
+        }
     }
     IslandActivity {
         anchors.fill: parent

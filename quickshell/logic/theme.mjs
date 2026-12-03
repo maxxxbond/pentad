@@ -64,6 +64,17 @@ export function raisedOn(hex, against, level) {
   return color;
 }
 
+// `hex` made darker, keeping its hue, until it has `level` contrast (Lc) on `against`. On light
+// surfaces a colour only scaled toward black turns muddy, so the chroma grows with the darkening (up
+// to `richer` times, within sRGB): the sage reads as a deeper sage, not as a grey-green.
+export function deepenedOn(hex, against, level, richer = 1.3) {
+  const [L, C, h] = hexToOklch(hex);
+  let color = hex.toUpperCase();
+  for (let step = 1; step <= 100 && contrastLc(color, against) < level; step++)
+    color = oklchToHex(clamp(L - step * 0.01, 0, 1), C * Math.min(richer, 1 + step * 0.02), h);
+  return color;
+}
+
 // The base roles: everything a palette has to supply. Every other colour in the shell is derived
 // from these in derivedRoles(), so a palette taken from somewhere else (a wallpaper, a preset) only
 // replaces this table and has to pass contrastProblems().
@@ -278,7 +289,9 @@ export function resolveTheme(config) {
     const tokens = Object.assign({}, base, { accent: ownAccent, fontFamily, reducedMotion, motionStyle, palette });
     // An accent picked on the dark theme is often too pale for the light one: darken it, keeping its
     // hue, until it stands out from the light surfaces.
-    if (appearance === "light") tokens.accent = readableOn(tokens.accent, tokens.surfaceOverlay, contrastLevels.secondary);
+    // The fills it marks (a toggle, a slider, the current page) carry light ink, so it goes down to
+    // the content level: a deeper, richer tone instead of a mid-tone that reads as grey.
+    if (appearance === "light") tokens.accent = deepenedOn(tokens.accent, tokens.surfaceOverlay, contrastLevels.content);
     // An accent too dark for the dark theme is raised the same way: the focus ring, the selected disc
     // and the toggle's track are drawn with it and have to stand out from every surface.
     else tokens.accent = raisedOn(tokens.accent, tonalLevels.map(name => tokens[name]), contrastLevels.faint);

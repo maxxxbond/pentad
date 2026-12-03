@@ -324,16 +324,14 @@ Item {
                         PentadButton {
                             objectName: "settings-provider-confirm-cancel-" + card.modelData.id
                             controlHeight: Metrics.controlSmall
-                            restFill: "transparent"
-                            ink: Theme.tokens.textMuted
+                            variant: "quiet"
                             text: root.t("Cancel")
                             onClicked: root.confirming = ""
                         }
                         PentadButton {
                             objectName: "settings-provider-confirm-remove-" + card.modelData.id
                             controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
-                            ink: Theme.tokens.error
+                            variant: "danger"
                             text: root.t("Remove")
                             pending: !!root.ms && root.ms.busy === "remove-provider"
                             onClicked: {
@@ -361,8 +359,9 @@ Item {
                     objectName: "settings-provider-add-button"
                     anchors.horizontalCenter: parent.horizontalCenter
                     controlHeight: Metrics.controlSmall
-                    restFill: "transparent"
-                    text: "+ " + root.t("Add provider")
+                    variant: "quiet"
+                    leadingIcon: Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
+                    text: root.t("Add provider")
                     requestedEnabled: root.writable
                     onClicked: root.openAdd(root.addPreset())
                 }

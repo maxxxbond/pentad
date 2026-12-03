@@ -43,6 +43,24 @@ QtObject {
     property bool telemetrySampleAvailable: false
     property bool recording: false
     property string recordingPath: ""
+    // Before recording starts: seconds left of the countdown (0 when none runs), and what will be
+    // recorded, { area } in the compositor's logical pixels or { output } for a whole screen. The
+    // overlay counts down over it and then frames the area while it records (features/system/RecordOverlay.qml).
+    property int recordCountdown: 0
+    property var recordTarget: null
+    property var pendingRecording: null
+    property Timer recordCountdownTimer: Timer {
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            root.recordCountdown = Math.max(0, root.recordCountdown - 1);
+            if (root.recordCountdown > 0) return;
+            stop();
+            const pending = root.pendingRecording;
+            root.pendingRecording = null;
+            if (pending) root.run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify(Object.assign({ record: true }, pending.target)), pending.requestId);
+        }
+    }
     property var keyboardLayoutValue: null
     property var keyboardLayoutNames: ({})
     property bool keyboardLayoutStale: false
@@ -75,6 +93,8 @@ QtObject {
             },
             recording: recording,
             recordPending: recordPending,
+            recordCountdown: recordCountdown,
+            recordTarget: recordTarget,
             keyboardLayout: keyboardLayoutValue ? keyboardLayoutValue.label : null,
             keyboardLayoutName: keyboardLayoutValue ? keyboardLayoutValue.name : "",
             keyboardLayoutIndex: keyboardLayoutValue ? keyboardLayoutValue.index : -1,
@@ -636,8 +656,25 @@ QtObject {
         if (/^\/.*\/pentad-pick-[0-9a-f]{32}\.png$/.test(path)) run(["rm", "-f", path], "notice", "");
     }
 
-    function beginRecording(requestId, target) {
-        run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify(Object.assign({ record: true }, target)), requestId);
+    // Three seconds to get ready, counted over what will be recorded; wf-recorder starts after them,
+    // so the numbers never show in the video. `area` is the logical rectangle of an area recording.
+    function beginRecording(requestId, target, area) {
+        recordTarget = area ? { area: { x: area.x, y: area.y, width: area.width, height: area.height } } : { output: target.output || "" };
+        pendingRecording = { requestId: requestId, target: target };
+        recordCountdown = Capture.RECORD_COUNTDOWN;
+        recordCountdownTimer.restart();
+    }
+    // Pressing Record again during the countdown calls it off.
+    function cancelCountdown() {
+        const pending = pendingRecording;
+        if (!pending) return false;
+        recordCountdownTimer.stop();
+        pendingRecording = null;
+        recordCountdown = 0;
+        recordTarget = null;
+        if (recordRequest === pending.requestId) recordRequest = "";
+        commandFinished(pending.requestId, { ok: false, reason: "cancelled", message: "" });
+        return true;
     }
 
     function recordFullScreen(requestId) {
@@ -711,7 +748,7 @@ QtObject {
                 return;
             }
             const area = result.logical.x + "," + result.logical.y + " " + result.logical.width + "x" + result.logical.height;
-            beginRecording(requestId, { geometry: area });
+            beginRecording(requestId, { geometry: area }, result.logical);
         } else if (kind === "ocr") {
             if (root.worker && root.worker.accepts("image.ocr")) recognizeInWorker(requestId, result.path, languages);
             else withFile(Tools.ocrScript(languages), [], "script:ocr");
@@ -839,6 +876,11 @@ QtObject {
         if (name.startsWith("inhibit:")) { inhibitFor = parseInt(name.slice(8)); name = "inhibit"; }
         if (preview || safeMode) {
             Qt.callLater(function() { root.commandFinished(requestId, { ok: false, reason: "denied", message: "Desktop actions are disabled in preview or safe mode" }); });
+            return requestId;
+        }
+        if ((name === "record" || name === "record-screen") && pendingRecording) {
+            const cancelled = cancelCountdown();
+            Qt.callLater(function() { root.commandFinished(requestId, { ok: cancelled, reason: cancelled ? "cancelled" : "busy", message: "" }); });
             return requestId;
         }
         if (((name === "record" || name === "record-screen") && recordPending)

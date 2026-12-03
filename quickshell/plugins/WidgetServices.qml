@@ -38,6 +38,7 @@ QtObject {
     property var spotlight
     property var screenshot
     property var captureHistory
+    property var capturePins
     property var workspaceHeld
     property var activity
     property var clock
@@ -62,6 +63,8 @@ QtObject {
     property var cheatsheet
     property var submap
     property var keybinds
+    property var hotkeys
+    property var instantText
     property var toolWorkspace
     property var fileInput
     property var fileTools

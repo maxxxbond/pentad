@@ -1,0 +1,29 @@
+#!/bin/sh
+# Run by pentad-quickshell.hook after pacman updates Qt or Quickshell. Quickshell uses private Qt APIs, so a build
+# for one Qt release can crash under the next. `qs --private-check-compat` compares the two (Quickshell 0.3.2).
+# This only reports; it never fails the pacman transaction.
+command -v qs >/dev/null 2>&1 || exit 0
+output=$(qs --private-check-compat 2>&1) && exit 0
+case "$output" in
+  *'COMPATIBILITY WARNING'*) ;;
+  *) exit 0 ;;  # an older Quickshell without the check
+esac
+owner=$(pacman -Qqo "$(command -v qs)" 2>/dev/null | head -n 1)
+printf '%s\n' "$output" | sed 's/\x1b\[[0-9;]*m//g'
+case "$owner" in
+  pentad-quickshell)
+    echo 'The [pentad] repository builds pentad-quickshell for every Qt release, usually within an hour or two.'
+    echo 'Run "sudo pacman -Syu" again a little later, then "pentad restart".' ;;
+  quickshell)
+    if grep -q '^[[:space:]]*\[pentad\]' /etc/pacman.conf; then
+      echo "Arch has not rebuilt quickshell for this Qt yet. Switch to the build from the [pentad] repository,"
+      echo 'which follows every Qt release: sudo pacman -S pentad-quickshell, then pentad restart.'
+    else
+      echo "Arch has not rebuilt quickshell for this Qt yet. Pentad's own repository has a build for every Qt"
+      echo 'release: see https://maxxxbond.github.io/pentad/ and install pentad-quickshell.'
+    fi ;;
+  *)
+    echo "Rebuild ${owner:-Quickshell} (for an AUR package, for example: paru -S --rebuild ${owner:-quickshell-git}),"
+    echo 'then run "pentad restart".' ;;
+esac
+exit 0

@@ -217,6 +217,7 @@ QtObject {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
         if (name === 'welcome.open') return openWelcome();
         if (name === 'layout.edit') return openLayoutEdit();
+        if (name === 'hotkeys.reset') { if (services.hotkeys) services.hotkeys.resetAll(); return !!services.hotkeys; }
         if (name === 'widgets.add') {
             flow = 'add-widget';
             return true;

@@ -6,8 +6,8 @@ import qs.theme
 import "../../logic/screenshot-settings.mjs" as Settings
 
 // The screenshot settings dialog body: title row, sectioned form (saving, global and editor
-// shortcuts, the Hyprland fragment) and an action bar. Edits land in a draft; Save validates
-// and writes the `screenshots` document, Export writes the Hyprland fragment.
+// shortcuts, with global keys pointing at Settings > Shortcuts) and an action bar. Edits land in a
+// draft; Save validates and writes the `screenshots` document.
 Item {
     id: root
     required property var services
@@ -17,7 +17,6 @@ Item {
     readonly property var stored: services.config.documents.screenshots || Settings.screenshotDefaults
     property var draft: JSON.parse(JSON.stringify(stored))
     property string pendingId: ''
-    property bool exporting: false
     property string message: ''
     property bool failed: false
     readonly property bool dirty: JSON.stringify(draft) !== JSON.stringify(stored)
@@ -49,15 +48,6 @@ Item {
         const value = validated();
         if (value && !pendingId) pendingId = services.config.save('screenshots', value);
     }
-    function exportBindings() {
-        const value = validated();
-        if (!value) return;
-        if (services.screenshot.exportBindings(Settings.hyprlandScreenshotBindings(value))) exporting = true;
-        else {
-            failed = true;
-            message = tr('Export unavailable');
-        }
-    }
     function restoreDefaults() {
         draft = JSON.parse(JSON.stringify(Settings.screenshotDefaults));
         failed = false;
@@ -72,11 +62,6 @@ Item {
         save: tr('Save'), accept: tr('Copy and close'), cancel: tr('Close'),
         delete: tr('Delete')
     })
-    readonly property var globalLabels: ({
-        edit: tr('Region and editor'), copy: tr('Quick region'),
-        window: tr('Active window'), monitor: tr('Current display')
-    })
-    readonly property var globalKeys: Object.keys(Settings.screenshotDefaults.globalKeys)
     readonly property var localKeys: Object.keys(Settings.screenshotDefaults.localKeys)
 
     Connections {
@@ -89,16 +74,6 @@ Item {
             if (result.ok) root.draft = JSON.parse(JSON.stringify(root.stored));
         }
     }
-    Connections {
-        target: root.services.screenshot
-        function onBindingsExported(result) {
-            root.exporting = false;
-            root.failed = !result.ok;
-            root.message = result.ok ? root.tr('Fragment saved: ') + result.path
-                : result.error || root.tr('Could not export.');
-        }
-    }
-
     Item {
         id: header
         objectName: "screenshot-settings-header"
@@ -201,33 +176,27 @@ Item {
                 }
             }
 
+            // Global keys live with every other hotkey in Settings > Shortcuts (services/Hotkeys.qml),
+            // which applies them to Hyprland itself. The `globalKeys` saved here stay the defaults
+            // there until a key is chosen on that page.
             SettingsSection {
                 id: globalSection
                 width: body.width
                 title: root.tr('Global shortcuts')
-                helpText: root.tr('After changing keys, save settings and export the fragment. Source it in your Hyprland configuration. The configured combinations replace their previous bindings.')
-                infoAccessibleName: root.tr('About global shortcuts')
-                Repeater {
-                    model: root.globalKeys
-                    delegate: SettingsRow {
-                        id: globalRow
-                        required property string modelData
-                        width: globalSection.width
-                        label: root.globalLabels[modelData]
-                        SettingsShortcutField {
-                            objectName: "screenshot-global-" + globalRow.modelData
-                            width: parent.width
-                            value: root.draft.globalKeys[globalRow.modelData] || ''
-                            accessibleName: globalRow.label
-                            recordLabel: root.tr('Record')
-                            cancelLabel: root.tr('Cancel')
-                            clearLabel: root.tr('Clear')
-                            pressText: root.tr('Press keys')
-                            disabledText: root.tr('Off')
-                            modifierText: root.tr('Add a modifier, like Super or Alt.')
-                            invalidText: root.tr('That key cannot be bound.')
-                            clearable: true
-                            onCommitted: function(shortcut) { root.shortcut('globalKeys', globalRow.modelData, shortcut); }
+                SettingsRow {
+                    width: parent.width
+                    label: root.tr('Keys for capturing')
+                    helpText: root.tr('Set in Settings, on the Shortcuts page, with the keys of every other feature.')
+                    PentadButton {
+                        objectName: "screenshot-open-shortcuts"
+                        anchors.right: parent ? parent.right : undefined
+                        controlHeight: Metrics.controlSmall
+                        restFill: Theme.tokens.surfaceOverlay
+                        text: root.tr('Open Shortcuts')
+                        accessibleName: text
+                        onClicked: {
+                            root.services.settings.openPage('shortcuts');
+                            root.closeRequested();
                         }
                     }
                 }
@@ -319,35 +288,6 @@ Item {
                     }
                 }
             }
-
-            SettingsSection {
-                id: fragmentSection
-                width: body.width
-                title: root.tr('Hyprland fragment')
-                collapsible: true
-                collapsed: true
-                helpText: root.tr('Generated from the global shortcuts. Export writes it to a file; source that file from your Hyprland configuration.')
-                infoAccessibleName: root.tr('About the fragment')
-                TextArea {
-                    objectName: "screenshot-fragment"
-                    width: parent.width
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
-                    color: Theme.tokens.text
-                    font.family: 'monospace'
-                    font.pixelSize: Metrics.textCaption
-                    padding: Metrics.space4
-                    text: {
-                        try {
-                            return Settings.hyprlandScreenshotBindings(root.draft);
-                        } catch (_error) {
-                            return root.tr('Fix shortcut values first.');
-                        }
-                    }
-                    background: Item {}
-                }
-            }
         }
     }
 
@@ -396,6 +336,7 @@ Item {
             PentadButton {
                 id: resetButton
                 objectName: "screenshot-settings-reset"
+                variant: "quiet"
                 text: root.tr('Defaults')
                 accessibleName: root.tr('Restore defaults')
                 controlHeight: Metrics.controlMedium
@@ -407,18 +348,11 @@ Item {
                 }
                 onClicked: root.restoreDefaults()
             }
-            PentadButton {
-                objectName: "screenshot-settings-export"
-                text: root.tr('Export shortcuts')
-                accessibleName: text
-                controlHeight: Metrics.controlMedium
-                pending: root.exporting
-                onClicked: root.exportBindings()
-            }
             // No accent flood: the primary action is told apart by tonal elevation and accent text.
             PentadButton {
                 id: saveButton
                 objectName: "screenshot-settings-save"
+                variant: "primary"
                 text: root.tr('Save')
                 accessibleName: text
                 controlHeight: Metrics.controlMedium

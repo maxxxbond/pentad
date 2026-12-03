@@ -110,3 +110,12 @@ test("cycles media sources in both directions and wraps around", () => {
   assert.equal(adjacentPlayerId(players.slice(0, 1), "a", 1), "");
   assert.equal(adjacentPlayerId([], "a", -1), "");
 });
+
+test("the music card's karaoke button follows the shared state instead of keeping its own copy", async () => {
+  const { readFileSync } = await import("node:fs");
+  const qml = readFileSync(new URL("../../quickshell/features/media/MusicCard.qml", import.meta.url), "utf8");
+  // Closing karaoke from the island sets the shared flag; an assignment here would cut the
+  // binding and leave the button lit the next time the menu opens.
+  assert.doesNotMatch(qml, /root\.karaokeEnabled\s*=(?!=)/);
+  assert.match(qml, /karaokeChanged\(!root\.karaokeEnabled\)/);
+});

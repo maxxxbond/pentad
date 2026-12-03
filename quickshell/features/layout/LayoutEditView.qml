@@ -1002,8 +1002,7 @@ FocusScope {
                     PentadButton {
                         objectName: "layout-edit-done"
                         text: root.tr("Done")
-                        restFill: Theme.tokens.accent
-                        ink: Theme.tokens.onAccent
+                        variant: "primary"
                         onClicked: root.done()
                     }
                 }

@@ -165,6 +165,14 @@ export function fileName(uri) {
 
 export function parentUri(uri) { return String(uri || '').replace(/\/[^/]*\/?$/, '') || 'file:///'; }
 
+// What a finished job did to the size, in one line: "2.9 MB → 99 KB · 97% smaller".
+export function sizeChange(inputBytes, outputBytes) {
+  if (!(inputBytes > 0) || !(outputBytes > 0)) return '';
+  const saved = Math.round((1 - outputBytes / inputBytes) * 100);
+  const sizes = formatBytes(inputBytes) + ' → ' + formatBytes(outputBytes);
+  return saved > 0 ? sizes + ' · ' + saved + '% smaller' : sizes;
+}
+
 export function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

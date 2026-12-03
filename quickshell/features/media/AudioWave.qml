@@ -113,11 +113,15 @@ Item {
         running: root.visible && root.playing && !Theme.tokens.reducedMotion
         onTriggered: root.updateFrame()
     }
+    // The card's ground: the panel surface with a little of the cover's colour, so the theme's inks read
+    // on it. The dark theme keeps its deeper, cooler ground.
+    readonly property bool light: Theme.config.appearance === "light"
+    readonly property color ground: light ? Theme.tokens.surfaceRaised : Qt.rgba(20 / 255, 21 / 255, 24 / 255, 1)
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(root.accent.r * 0.12 + 20 / 255 * 0.88,
-            root.accent.g * 0.12 + 21 / 255 * 0.88,
-            root.accent.b * 0.12 + 24 / 255 * 0.88, 1)
+        color: Qt.rgba(root.accent.r * 0.12 + root.ground.r * 0.88,
+            root.accent.g * 0.12 + root.ground.g * 0.88,
+            root.accent.b * 0.12 + root.ground.b * 0.88, 1)
     }
     Shape {
         anchors.fill: parent
@@ -155,9 +159,10 @@ Item {
         visible: root.artworkSource !== ""
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.alpha(Theme.tokens.glass, 0.52) }
-            GradientStop { position: 0.45; color: Qt.alpha(Theme.tokens.glass, 0.36) }
-            GradientStop { position: 1; color: Qt.alpha(Theme.tokens.glass, 0.56) }
+            // A veil in the card's own tone keeps the blurred cover behind the text quiet.
+            GradientStop { position: 0; color: Qt.alpha(root.light ? Theme.tokens.surfaceRaised : Theme.tokens.glass, root.light ? 0.66 : 0.52) }
+            GradientStop { position: 0.45; color: Qt.alpha(root.light ? Theme.tokens.surfaceRaised : Theme.tokens.glass, root.light ? 0.5 : 0.36) }
+            GradientStop { position: 1; color: Qt.alpha(root.light ? Theme.tokens.surfaceRaised : Theme.tokens.glass, root.light ? 0.7 : 0.56) }
         }
     }
     Shape {

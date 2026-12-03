@@ -28,6 +28,13 @@ Item {
         root.message = '';
         return true;
     }
+    // The result follows the input as it is typed; there is no run button.
+    function clean() {
+        if (Tools.utf8Length(source.text) > 65536) { root.result = ''; root.message = 'Input is limited to 64 KiB.'; return; }
+        root.result = source.text.trim() ? Tools.cleanText(source.text) : '';
+        root.message = '';
+    }
+    Component.onCompleted: clean()
     Column {
         id: content
         width: root.width; spacing: Metrics.space2
@@ -38,12 +45,11 @@ Item {
             placeholderText: 'Paste or drop text'; text: root.services.toolWorkspace.draftFor('pentad.text-cleaner')
             color: Theme.tokens.text; placeholderTextColor: Theme.tokens.textMuted
             font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            onTextChanged: root.services.toolWorkspace.setDraft('pentad.text-cleaner', text)
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.text-cleaner', text); root.clean(); }
             background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
         }
         Row {
             spacing: Metrics.space2
-            PentadButton { text: 'Clean'; onPressed: { if (Tools.utf8Length(source.text) > 65536) { root.message = 'Input is limited to 64 KiB.'; return; } root.result = Tools.cleanText(source.text); root.message = ''; } }
             PentadButton { text: 'Replace input'; requestedEnabled: !!root.result; onPressed: source.text = root.result }
             PentadButton { text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
             PentadButton { text: 'Use in another tool'; requestedEnabled: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }

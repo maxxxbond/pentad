@@ -34,11 +34,11 @@ Merge the release pull request when it holds something worth an update for users
 
 ## pacman repository
 
-`[pentad]` lives at `https://maxxxbond.github.io/pentad/$arch` and holds the newest release of `pentad` for `x86_64`, signed with the key in `packaging/pacman/pentad.asc`. `packaging/pacman/build-repo.sh` builds it (see [packaging](../../packaging/README.md#pacman-repository)); each release replaces the whole site, and older packages stay attached to their GitHub releases. pacman checks both the package and the database signature, so a site that someone else changed is refused.
+`[pentad]` lives at `https://maxxxbond.github.io/pentad/$arch` and holds the newest release of `pentad` for `x86_64`, signed with the key in `packaging/pacman/pentad.asc`. It also holds `pentad-quickshell`, Quickshell rebuilt for Arch's current Qt: the Pacman repository workflow checks Arch's `qt6-base` every hour and, after a Qt update, rebuilds it and deploys the repository again with the latest release of `pentad`. Users install both with the one-command installer `install.sh` that the site serves. See [packaging](../../packaging/README.md#pentad-quickshell). `packaging/pacman/build-repo.sh` builds it (see [packaging](../../packaging/README.md#pacman-repository)); each release replaces the whole site, and older packages stay attached to their GitHub releases. pacman checks both the package and the database signature, so a site that someone else changed is refused.
 
 The build uses the release package's `PKGBUILD` from the tag itself (`packaging/aur/pentad/PKGBUILD`), so publishing an older tag again builds it the way it shipped. The script refuses to sign with any key other than the one in `packaging/pacman/pentad.asc`.
 
-To replace the key (lost or leaked): make a new one as in the setup below, commit its public half as `packaging/pacman/pentad.asc`, change the fingerprint in the README, replace the secret, and publish the latest tag again. Everyone has to trust the new key once, as in the README.
+To replace the key (lost or leaked): make a new one as in the setup below, commit its public half as `packaging/pacman/pentad.asc`, change the fingerprint in the README and in `packaging/pacman/install.sh`, replace the secret, and publish the latest tag again. Everyone has to trust the new key once, as in the README.
 
 ## AUR packages
 

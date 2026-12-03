@@ -17,7 +17,8 @@ export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight']);
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn',
-  'notification-apps', 'game-apps', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'drag-motion']);
+  'notification-apps', 'game-apps', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'drag-motion',
+  'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
 const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models', 'displays', 'calendars'];
@@ -71,6 +72,8 @@ function itemErrors(item, path, keys, errors) {
   if (item.art !== undefined && !nonEmpty(item.art)) errors.push(`${path}.art must be a non-empty string`);
   if (Array.isArray(item.options) && item.options.some(option => object(option) && option.art !== undefined && !nonEmpty(option.art))) errors.push(`${path}.options art must be a non-empty string`);
   if (['button', 'link'].includes(item.control) && !nonEmpty(item.action)) errors.push(`${path} ${item.control} requires action`);
+  if (item.tone !== undefined && (item.tone !== 'danger' || !['button', 'link'].includes(item.control))) errors.push(`${path}.tone must be 'danger' on a button or link`);
+  if (item.icon !== undefined && !nonEmpty(item.icon)) errors.push(`${path}.icon must be a non-empty string`);
   if (item.control === 'panel' && !panels.includes(item.panel)) errors.push(`${path} panel requires one of ${panels.join(', ')}`);
   if (modelControls.includes(item.control) && item.document !== 'models') errors.push(`${path} ${item.control} requires document models`);
 }

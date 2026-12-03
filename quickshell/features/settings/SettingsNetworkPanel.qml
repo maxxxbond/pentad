@@ -301,6 +301,7 @@ Item {
                     PentadButton {
                         objectName: "network-overview-details"
                         visible: !!overviewCard.view.device
+                        variant: "quiet"
                         text: overviewCard.open ? root.t("Hide") : root.t("Details")
                         controlHeight: Metrics.controlSmall
                         onClicked: overviewCard.open = !overviewCard.open
@@ -377,6 +378,7 @@ Item {
                     PentadButton {
                         visible: !savedEntry.rec.active
                         objectName: "network-known-join-" + savedEntry.rec.uuid
+                        variant: "primary"
                         text: root.t("Join")
                         controlHeight: Metrics.controlSmall
                         pending: root.pendingKey === savedEntry.entryKey
@@ -392,6 +394,7 @@ Item {
                 visible: root.ready && Net.hasWifiDevice(root.status)
                 PentadButton {
                     objectName: "network-hidden-open"
+                    variant: "quiet"
                     text: root.joiningHidden ? root.t("Cancel") : root.t("Add")
                     controlHeight: Metrics.controlSmall
                     requestedEnabled: root.canWrite || root.joiningHidden
@@ -453,6 +456,7 @@ Item {
                         id: joinButton
                         objectName: "network-hidden-join"
                         anchors.right: parent ? parent.right : undefined
+                        variant: "primary"
                         text: root.t("Join")
                         requestedEnabled: root.canWrite
                         onClicked: {
@@ -655,6 +659,7 @@ Item {
                 iconSource: root.icon("material/network/add-symbolic.svg")
                 title: root.t("Add an access point (APN)…")
                 PentadButton {
+                    variant: "quiet"
                     text: root.addingApn ? root.t("Cancel") : root.t("Add")
                     controlHeight: Metrics.controlSmall
                     requestedEnabled: root.canWrite || root.addingApn
@@ -716,6 +721,7 @@ Item {
                     errorText: error ? root.failure : ""
                     PentadButton {
                         anchors.right: parent ? parent.right : undefined
+                        variant: "primary"
                         text: root.t("Save and connect")
                         requestedEnabled: root.canWrite
                         onClicked: {
@@ -780,6 +786,7 @@ Item {
                 subtitle: hotspotCard.hotspot && hotspotCard.hotspot.ssid ? hotspotCard.hotspot.ssid : root.t("Not set up yet")
                 PentadButton {
                     objectName: "network-hotspot-edit"
+                    variant: "quiet"
                     text: root.editingHotspot ? root.t("Cancel") : root.t("Change")
                     controlHeight: Metrics.controlSmall
                     requestedEnabled: root.canWrite || root.editingHotspot
@@ -834,6 +841,7 @@ Item {
                     PentadButton {
                         objectName: "network-hotspot-start"
                         anchors.right: parent ? parent.right : undefined
+                        variant: "primary"
                         text: root.t("Save and turn on")
                         requestedEnabled: root.canWrite
                         onClicked: {
