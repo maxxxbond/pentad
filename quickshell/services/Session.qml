@@ -93,6 +93,8 @@ QtObject {
         callback(ok, output, ok ? "" : reason);
     }
     function setCapability(action, value) {
+        // The poll reads the same answers nearly every time; an unchanged one must not notify.
+        if (capabilities[action] === value) return;
         capabilities = Object.assign({}, capabilities, { [action]: value });
     }
     function finishRead() {
