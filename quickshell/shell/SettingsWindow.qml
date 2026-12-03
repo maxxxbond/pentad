@@ -5,14 +5,13 @@ import qs.theme
 import qs.components
 import "../features/settings"
 import "../logic/settings-state.mjs" as State
+import "../logic/workspaces.mjs" as Workspaces
 
 PanelWindow {
     id: window
     required property var services
     screen: {
-        const state = services.hyprland.state;
-        const outputs = state.kind === 'ready' ? state.value.outputs : [];
-        const focused = outputs.find(output => state.kind === 'ready' && output.id === state.value.focusedOutputId);
+        const focused = Workspaces.focusedOutput(services.hyprland.state);
         return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
     }
     visible: services.settings.open

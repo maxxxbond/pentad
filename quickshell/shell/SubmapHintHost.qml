@@ -6,6 +6,7 @@ import qs.theme
 import qs.components
 import qs.features.keyhint
 import '../logic/keybind-hints.mjs' as KeybindHints
+import '../logic/workspaces.mjs' as Workspaces
 
 // The submap hint: while a Hyprland submap (key mode) is active, a calm strip near the bottom
 // centre of the focused output lists its binds. No submap, no window. The user is in the middle
@@ -82,9 +83,7 @@ Loader {
             Component.onCompleted: window.screen = window.focusedScreen()
 
             function focusedScreen() {
-                const state = window.services.hyprland ? window.services.hyprland.state : null;
-                const outputs = state && state.kind === 'ready' ? state.value.outputs : [];
-                const focused = outputs.find(output => output.id === state.value.focusedOutputId);
+                const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
                 return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
             }
 

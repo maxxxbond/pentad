@@ -8,6 +8,7 @@ import '../logic/spotlight-dispatch.mjs' as Dispatch
 import '../logic/spotlight-sources.mjs' as Sources
 import '../logic/settings-catalog.mjs' as SettingsCatalog
 import '../logic/bar-tools.mjs' as BarTools
+import '../logic/workspaces.mjs' as Workspaces
 
 QtObject {
     id: root
@@ -263,9 +264,7 @@ QtObject {
             else { page = 'results'; query = initialQuery; }
             return;
         }
-        const state = services.hyprland.state;
-        const outputs = state.kind === 'ready' ? state.value.outputs : [];
-        const focused = outputs.find(output => output.id === state.value.focusedOutputId);
+        const focused = Workspaces.focusedOutput(services.hyprland.state);
         const screen = Quickshell.screens.find(screen => focused && screen.name === focused.name) || Quickshell.screens[0];
         if (!screen) return;
         services.navigation.cancel(); services.popups.close();
