@@ -81,7 +81,7 @@ Row {
             readonly property var indicator: AudioLogic.audioIndicator(modelData, device)
             implicitWidth: 24
             implicitHeight: Metrics.panelControl
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             visible: true
             PentadIcon {
                 anchors.centerIn: parent

@@ -158,6 +158,7 @@ Item {
                 Repeater {
                     model: root.choices
                     delegate: Item {
+                        id: slot
                         required property var modelData
                         required property int index
                         width: root.slotSize
@@ -169,11 +170,11 @@ Item {
                             anchors.margins: root.circleInset
                             radius: Metrics.radiusPill
                             border.width: 0
-                            color: workspaceMouse.activeFocus || parent.keyboardFocused
+                            color: workspaceMouse.activeFocus || slot.keyboardFocused
                                 ? modelData.active ? Theme.tokens.layerSelected : Theme.tokens.surfaceOverlay
                                 : 'transparent'
                             Behavior on color {
-                                enabled: !parent.keyboardFocused && !Theme.tokens.reducedMotion
+                                enabled: !slot.keyboardFocused && !Theme.tokens.reducedMotion
                                 PentadColorAnimation {}
                             }
                         }
@@ -212,14 +213,14 @@ Item {
                             text: workspaceIcon.visible || root.held ? Workspaces.workspaceNumberLabel(modelData) : '•'
                             opacity: workspaceIcon.visible ? root.heldProgress : 1
                             scale: workspaceIcon.visible ? 0.8 + 0.2 * root.heldProgress : 1
-                            color: parent.keyboardFocused || workspaceMouse.activeFocus || root.held
+                            color: slot.keyboardFocused || workspaceMouse.activeFocus || root.held
                                 ? Theme.tokens.text : Theme.tokens.textMuted
                             font.family: Qt.fontFamilies().indexOf('Google Sans Flex') >= 0 ? 'Google Sans Flex' : Theme.tokens.fontFamily
                             font.pixelSize: workspaceIcon.visible || root.held ? 17 : 14
-                            font.weight: parent.keyboardFocused || workspaceMouse.activeFocus || root.held ? 700 : Font.Normal
+                            font.weight: slot.keyboardFocused || workspaceMouse.activeFocus || root.held ? 700 : Font.Normal
                             renderType: Text.NativeRendering
                             Behavior on color {
-                                enabled: !parent.keyboardFocused && !Theme.tokens.reducedMotion
+                                enabled: !slot.keyboardFocused && !Theme.tokens.reducedMotion
                                 PentadColorAnimation {}
                             }
                         }
