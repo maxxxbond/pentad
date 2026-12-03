@@ -171,6 +171,8 @@ Item {
         edgeWidth: Metrics.focusRing
         extent: root.discIndicator ? Metrics.radiusPill
             : root.card ? Metrics.radiusLarge : Metrics.radiusMedium
+        // A row with a disc is a true stadium, concentric with the disc, like the rows that also toggle.
+        capsule: root.discIndicator
         Behavior on fill { ColorAnimation { duration: Motion.state } }
     }
 
@@ -478,10 +480,14 @@ Item {
                 color: root.controlState && root.controlState.error ? Theme.tokens.error : Theme.tokens.textMuted
                 font.pixelSize: Metrics.textBody
             }
+            // On a row the arrow sits where the toggling rows keep theirs, in the same quiet ink.
             PentadChevron {
                 visible: !root.rowToggleDetails
-                anchors.centerIn: parent
-                color: root.ink
+                anchors.centerIn: root.discIndicator ? undefined : parent
+                anchors.right: root.discIndicator ? parent.right : undefined
+                anchors.rightMargin: Metrics.space3
+                anchors.verticalCenter: root.discIndicator ? parent.verticalCenter : undefined
+                color: root.discIndicator ? Theme.tokens.textMuted : root.ink
                 engaged: details.hovered || details.visualFocus || details.down
             }
         }
