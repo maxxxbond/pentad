@@ -23,7 +23,9 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 //                        afterwards.
 //
 // With the game still open but out of focus the session is "away": nothing is changed, and the island
-// names the game and leads back to it (resume()). Preview and safe mode never start a session.
+// names the game and leads back to it (resume()). Every game still open waits in `games`, the last one
+// played first; the island's mouse wheel picks among them (cycle()). Preview and safe mode never start
+// a session.
 QtObject {
     id: root
     property var config
@@ -44,6 +46,13 @@ QtObject {
     readonly property bool playing: session.phase === "playing"
     readonly property string title: session.title
     readonly property int elapsed: Rules.gameElapsedSeconds(session, now)
+    // The games still open, last played first ({ address, key, title, since }), and the one the island
+    // shows: the last played unless the mouse wheel picked another.
+    property var games: []
+    property string picked: ""
+    readonly property var pickedGame: games.find(game => game.address === picked) || games[0] || null
+    readonly property int pickedIndex: pickedGame ? games.indexOf(pickedGame) : -1
+    readonly property int pickedElapsed: pickedGame ? Rules.gameElapsedSeconds({ phase: "away", since: pickedGame.since }, now) : 0
     // What the mode changed for the game on screen, and so what to put back; null while it is off.
     property var applied: null
     readonly property bool holdingNotifications: !!applied && applied.notifications === true
@@ -94,7 +103,11 @@ QtObject {
     function look() {
         root.now = Date.now();
         listOpenApps();
-        if (!root.enabled) { if (root.session.phase !== "idle") root.session = Rules.idleGame(); return; }
+        if (!root.enabled) {
+            if (root.session.phase !== "idle") root.session = Rules.idleGame();
+            if (root.games.length) root.games = [];
+            return;
+        }
         const top = Hyprland.activeToplevel;
         const info = details(top);
         const reason = top ? reasonFor(top) : "";
@@ -111,12 +124,18 @@ QtObject {
             open: open
         }, root.now);
         if (next !== root.session) root.session = next;
+        const games = Rules.trackGames(root.games, root.session, open);
+        if (JSON.stringify(games) !== JSON.stringify(root.games)) root.games = games;
     }
 
-    // Brings the game back to the front; the island calls it.
+    // The island's mouse wheel: shows the next (1) or previous (-1) waiting game.
+    function cycle(step) {
+        if (root.games.length > 1) root.picked = Rules.stepGame(root.games, root.pickedGame ? root.pickedGame.address : "", step);
+    }
+    // Brings the game the island shows back to the front.
     function resume() {
-        if (root.session.phase === "idle" || !root.hyprland || root.preview || root.safeMode) return;
-        const selector = "address:" + root.session.address;
+        if (!root.pickedGame || !root.hyprland || root.preview || root.safeMode) return;
+        const selector = "address:" + root.pickedGame.address;
         root.hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify(selector) + " })", "focuswindow " + selector);
     }
 
@@ -170,6 +189,8 @@ QtObject {
     onSessionChanged: {
         const before = root.lastSession;
         root.lastSession = root.session;
+        // A game taking the screen is the one the island shows next.
+        if (root.session.address !== before.address) root.picked = "";
         if (root.session.phase === "playing") {
             const fresh = before.phase === "idle" || before.address !== root.session.address;
             if (fresh && before.phase !== "idle") finish(before);
@@ -195,7 +216,7 @@ QtObject {
     property Timer ticker: Timer {
         interval: 1000
         repeat: true
-        running: root.session.phase !== "idle"
+        running: root.session.phase !== "idle" || root.games.length > 0
         onTriggered: root.look()
     }
     property Connections activeWindow: Connections {

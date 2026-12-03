@@ -63,7 +63,12 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     return { kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) };
   // A game left in the background: its name, how long the session has run, and the way back.
-  if (game && game.title) return { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)) };
+  // With several games waiting, `position` of `count` says which one it shows; the wheel goes through them.
+  if (game && game.title) {
+    const count = Math.max(1, Math.floor(game.count || 1));
+    return { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
+      position: Math.max(1, Math.min(count, Math.floor(game.position || 1))), count };
+  }
   if (timerVisible) return { kind: 'timer' };
   if (jobs && jobs.count > 0)
     return { kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
@@ -99,7 +104,8 @@ export function activityPresentation(activity, text = english, plural = englishP
       return { icon: 'controls/coffee', tone: 'success', title: text('Break'), detail: formatTimer(activity.remainingSeconds),
         hoverIcon: 'activity/stop-circle', hoverTitle: text('End break') };
     case 'game':
-      return { icon: 'activity/sports-esports', tone: 'text', title: activity.title, detail: formatTimer(activity.elapsedSeconds),
+      return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
+        detail: activity.count > 1 ? `${formatTimer(activity.elapsedSeconds)} · ${activity.position}/${activity.count}` : formatTimer(activity.elapsedSeconds),
         hoverIcon: 'activity/sports-esports', hoverTitle: text('Resume') };
     case 'charging':
       return { icon: 'activity/bolt', tone: 'success', title: text('Charging'),

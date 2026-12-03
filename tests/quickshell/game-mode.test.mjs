@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   advanceGame, enterEffects, gameDefaults, gameElapsedSeconds, gameKey, gameReason, gameSettings, heldSince,
-  idleGame, isPlayWorkspace, knownGames, playSpaceMove, playSpaceReturn, validGameRules, withGameRule,
+  idleGame, isPlayWorkspace, knownGames, playSpaceMove, playSpaceReturn, stepGame, trackGames, validGameRules, withGameRule,
 } from '../../quickshell/logic/game-mode.mjs';
 import { configureGameRules, isRecognizedGameClass } from '../../quickshell/logic/game-identification.mjs';
 import { focusState, focusSettings } from '../../quickshell/logic/notification-focus.mjs';
@@ -127,7 +127,7 @@ test('game mode is one more reason for automatic Do not disturb', () => {
 
 test('the island names a game left in the background and leads back to it', () => {
   const activity = islandActivity({ now: 0, game: { title: 'Ember Run', elapsedSeconds: 3725.9 } });
-  assert.deepEqual(activity, { kind: 'game', title: 'Ember Run', elapsedSeconds: 3725 });
+  assert.deepEqual(activity, { kind: 'game', title: 'Ember Run', elapsedSeconds: 3725, position: 1, count: 1 });
   const view = activityPresentation(activity);
   assert.equal(view.title, 'Ember Run');
   assert.equal(view.hoverTitle, 'Resume');
@@ -146,4 +146,26 @@ test('the Games list shows rules first-class and names apps as their launchers d
     [{ key: 'steam_app_1', name: 'Ember Run', rule: 'auto' }, { key: 'kitty', name: 'Kitty', rule: 'never' },
       { key: 'old-game', name: 'old-game', rule: 'game' }]);
   assert.deepEqual(knownGames(null, null), []);
+});
+
+test('every open game waits for the island, the last played first, and the wheel goes through them', () => {
+  const ember = { phase: 'playing', address: '0xa', key: 'ember', title: 'Ember Run', since: 10 };
+  let games = trackGames([], ember, ['0xa', '0xf']);
+  assert.deepEqual(games.map(game => game.address), ['0xa']);
+  const harbor = { phase: 'away', address: '0xb', key: 'harbor', title: 'Star Harbor', since: 50 };
+  games = trackGames(games, harbor, ['0xa', '0xb', '0xf']);
+  assert.deepEqual(games.map(game => game.title), ['Star Harbor', 'Ember Run']);
+  assert.equal(games[1].since, 10, 'a waiting game keeps its own start');
+  // The game that last had the screen closes; the other one still waits though the session is idle.
+  games = trackGames(games, idleGame(), ['0xa', '0xf']);
+  assert.deepEqual(games.map(game => game.address), ['0xa']);
+  assert.deepEqual(trackGames(games, idleGame(), []), []);
+  const two = trackGames(trackGames([], ember, ['0xa', '0xb']), harbor, ['0xa', '0xb']);
+  assert.equal(stepGame(two, '0xb', 1), '0xa');
+  assert.equal(stepGame(two, '0xa', 1), '0xb', 'the wheel wraps around');
+  assert.equal(stepGame(two, '0xb', -1), '0xa');
+  assert.equal(stepGame(two, 'gone', 1), '0xb');
+  assert.equal(stepGame([], '0xa', 1), '');
+  const view = activityPresentation(islandActivity({ game: { title: 'Ember Run', elapsedSeconds: 61, position: 2, count: 3 } }));
+  assert.equal(view.detail, '01:01 · 2/3');
 });

@@ -114,6 +114,31 @@ export function advanceGame(session, { focused = null, open = [] } = {}, now = 0
   return current.phase === 'idle' ? current : idleGame();
 }
 
+// Every game still open, the one last played first: { address, key, title, since }. The session names
+// only the game that last had the screen; a game it replaced keeps waiting here until it closes, so the
+// island can lead back to each of them. `open` lists the addresses of every open window.
+export function trackGames(games, session, open) {
+  const alive = new Set((Array.isArray(open) ? open : []).map(String));
+  let list = (Array.isArray(games) ? games : []).filter(game => isObject(game) && alive.has(String(game.address)));
+  if (isObject(session) && session.phase !== 'idle' && session.address && alive.has(String(session.address))) {
+    const entry = { address: String(session.address), key: String(session.key || ''), title: String(session.title || ''),
+      since: Number(session.since) || 0 };
+    list = [entry].concat(list.filter(game => game.address !== entry.address));
+  }
+  return list;
+}
+
+// The waiting game `step` places from `address` (the island's mouse wheel), wrapping around; the first
+// game when `address` is not among them.
+export function stepGame(games, address, step) {
+  const list = Array.isArray(games) ? games : [];
+  if (!list.length) return '';
+  const index = list.findIndex(game => game.address === address);
+  if (index < 0) return String(list[0].address);
+  const next = ((index + Math.trunc(step || 0)) % list.length + list.length) % list.length;
+  return String(list[next].address);
+}
+
 export function gameElapsedSeconds(session, now) {
   return isObject(session) && session.phase !== 'idle' && session.since > 0
     ? Math.max(0, Math.floor((now - session.since) / 1000)) : 0;
