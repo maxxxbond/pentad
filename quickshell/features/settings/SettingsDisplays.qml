@@ -106,13 +106,30 @@ Item {
                     width: Math.max(Metrics.space6, size.width * stage.factor - 2)
                     height: Math.max(Metrics.space6, size.height * stage.factor - 2)
                     z: grab.drag.active ? 2 : chosen ? 1 : 0
+                    // From the keyboard: Tab reaches a display and chooses it, and an arrow puts it on
+                    // that side of the others, where a drag would drop it.
+                    function nudge(side) {
+                        if (!root.locked)
+                            root.displays.moveToSide(modelData.name, side);
+                    }
+                    // A press does not focus the tile, so focus here always came from the keyboard.
+                    activeFocusOnTab: true
+                    onActiveFocusChanged: if (activeFocus) root.displays.select(modelData.name)
+                    Keys.onLeftPressed: nudge("left")
+                    Keys.onRightPressed: nudge("right")
+                    Keys.onUpPressed: nudge("up")
+                    Keys.onDownPressed: nudge("down")
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData.label
+                    Accessible.description: root.locked || root.active.length < 2 ? "" : root.t("Arrow keys move this display to that side of the others.")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: root.displays.select(modelData.name)
 
                     ContinuousSurface {
                         anchors.fill: parent
                         fill: tile.chosen ? Qt.alpha(Theme.tokens.accent, 0.22) : Theme.tokens.surfaceOverlay
-                        edge: tile.chosen ? Theme.tokens.accent : "transparent"
+                        edge: tile.chosen || tile.activeFocus ? Theme.tokens.accent : "transparent"
+                        edgeWidth: tile.activeFocus ? Metrics.focusRing : 1
                         extent: Metrics.radiusMedium
                     }
                     Column {

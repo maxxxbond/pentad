@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  command, commands, fromProfile, identity, layoutSize, normalized, outputsFrom, parseMode, placed, problem,
+  command, commands, fromProfile, identity, layoutSize, movedToSide, normalized, outputsFrom, parseMode, placed, problem,
   profileKey, refreshRates, resolutions, sameLayout, scales, suggestedScale, validProfiles, withChange, withProfile,
 } from '../../quickshell/logic/display-layout.mjs';
 
@@ -58,6 +58,37 @@ test('a dragged display snaps against a neighbour and never overlaps it', () => 
   assert.equal(problem(left), '');
   const above = placed(outputs, 'DP-1', 100, -2100);
   assert.equal(above.find(output => output.name === 'eDP-1').y, 1080);
+});
+
+test('the keyboard moves a display to one side of all the others', () => {
+  const outputs = outputsFrom([laptop, desk]);
+  const at = (layout, name) => { const found = layout.find(output => output.name === name); return [found.x, found.y]; };
+  // The laptop is 1920x1200 at the origin and the Dell 1920x1080 to its right.
+  const left = movedToSide(outputs, 'DP-1', 'left');
+  assert.deepEqual(at(left, 'DP-1'), [0, 0]);
+  assert.deepEqual(at(left, 'eDP-1'), [1920, 0]);
+  const up = movedToSide(left, 'DP-1', 'up');
+  assert.deepEqual(at(up, 'DP-1')[1], 0);
+  assert.equal(at(up, 'eDP-1')[1], 1080, 'the laptop is now below');
+  const down = movedToSide(up, 'DP-1', 'down');
+  assert.equal(at(down, 'eDP-1')[1], 0);
+  assert.equal(at(down, 'DP-1')[1], 1200);
+  for (const layout of [left, up, down]) assert.equal(problem(layout), '');
+  // Already on that side, alone, switched off, or an unknown side: nothing moves.
+  assert.deepEqual(movedToSide(outputs, 'DP-1', 'right'), outputs);
+  assert.deepEqual(movedToSide(outputsFrom([laptop]), 'eDP-1', 'left'), outputsFrom([laptop]));
+  assert.equal(movedToSide(outputs, 'DP-1', 'sideways'), outputs);
+  assert.equal(movedToSide(outputs, 'HDMI-A-9', 'left'), outputs);
+  const off = outputs.map(output => output.name === 'DP-1' ? Object.assign({}, output, { enabled: false }) : output);
+  assert.equal(movedToSide(off, 'DP-1', 'left'), off);
+});
+
+test('with three displays in a row the keyboard puts one past both others', () => {
+  const third = Object.assign({}, desk, { id: 2, name: 'HDMI-A-1', serial: 'XYZ789', description: 'Dell Inc. DELL U2723QE XYZ789', x: 3840 });
+  const moved = movedToSide(outputsFrom([laptop, desk, third]), 'HDMI-A-1', 'left');
+  const xs = Object.fromEntries(moved.map(output => [output.name, output.x]));
+  assert.deepEqual(xs, { 'HDMI-A-1': 0, 'eDP-1': 1920, 'DP-1': 3840 });
+  assert.equal(problem(moved), '');
 });
 
 test('a larger mode pushes the display on its right along', () => {

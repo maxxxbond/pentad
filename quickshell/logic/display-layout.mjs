@@ -154,13 +154,12 @@ export function normalized(outputs) {
     : Object.assign({}, output));
 }
 
-// Where a dragged display lands: the free spot touching another display that is nearest to the drop,
-// edges and centres snapping when they are close. A display alone stays at the origin.
-export function placed(outputs, name, x, y) {
+// The free spots for one display around a point: touching another display, overlapping none, with
+// edges and centres snapped when they are close. Empty when the display is alone or unknown.
+function freeSpots(outputs, name, x, y) {
   const moving = outputs.find(output => output.name === name);
-  if (!moving) return outputs;
+  if (!moving) return [];
   const others = outputs.filter(output => output.enabled && output.name !== name).map(rect);
-  if (others.length === 0) return normalized(outputs.map(output => output.name === name ? Object.assign({}, output, { x: 0, y: 0 }) : output));
   const size = layoutSize(moving);
   const candidates = [];
   for (const other of others) {
@@ -181,16 +180,57 @@ export function placed(outputs, name, x, y) {
   };
   const edgesX = others.flatMap(other => [other.x, other.x + other.width - size.width]);
   const edgesY = others.flatMap(other => [other.y, other.y + other.height - size.height]);
-  let best = null;
+  const spots = [];
   for (const raw of candidates) {
     const spot = { x: Math.round(snap(raw.x, edgesX)), y: Math.round(snap(raw.y, edgesY)), width: size.width, height: size.height };
     if (others.some(other => overlaps(spot, other))) continue;
     if (!others.some(other => touches(spot, other))) continue;
+    spots.push(spot);
+  }
+  return spots;
+}
+
+function nearest(spots, x, y) {
+  let best = null;
+  for (const spot of spots) {
     const distance = Math.hypot(spot.x - x, spot.y - y);
     if (!best || distance < best.distance) best = { x: spot.x, y: spot.y, distance };
   }
-  if (!best) return outputs;
-  return normalized(outputs.map(output => output.name === name ? Object.assign({}, output, { x: best.x, y: best.y }) : output));
+  return best;
+}
+
+function moved(outputs, name, spot) {
+  return normalized(outputs.map(output => output.name === name ? Object.assign({}, output, { x: spot.x, y: spot.y }) : output));
+}
+
+// Where a dragged display lands: the free spot touching another display that is nearest to the drop,
+// edges and centres snapping when they are close. A display alone stays at the origin.
+export function placed(outputs, name, x, y) {
+  const moving = outputs.find(output => output.name === name);
+  if (!moving) return outputs;
+  if (!outputs.some(output => output.enabled && output.name !== name)) return moved(outputs, name, { x: 0, y: 0 });
+  const best = nearest(freeSpots(outputs, name, x, y), x, y);
+  return best ? moved(outputs, name, best) : outputs;
+}
+
+export const sides = Object.freeze(["left", "right", "up", "down"]);
+
+// The keyboard's way to arrange: the display goes to one side of all the others ("left" puts it
+// left of every other display), into the free spot there that is nearest to where it stands. A
+// display that is alone, or already the only one on that side, stays where it is.
+export function movedToSide(outputs, name, side) {
+  const moving = outputs.find(output => output.name === name);
+  if (!moving || !moving.enabled || !sides.includes(side)) return outputs;
+  const others = outputs.filter(output => output.enabled && output.name !== name).map(rect);
+  if (others.length === 0) return outputs;
+  const beyond = {
+    left: spot => spot.x + spot.width <= Math.min(...others.map(other => other.x)),
+    right: spot => spot.x >= Math.max(...others.map(other => other.x + other.width)),
+    up: spot => spot.y + spot.height <= Math.min(...others.map(other => other.y)),
+    down: spot => spot.y >= Math.max(...others.map(other => other.y + other.height)),
+  }[side];
+  const best = nearest(freeSpots(outputs, name, moving.x, moving.y).filter(beyond), moving.x, moving.y);
+  return best ? moved(outputs, name, best) : outputs;
 }
 
 // After a size change (resolution, scale, rotation) neighbours to the right and below move with the

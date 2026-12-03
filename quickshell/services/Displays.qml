@@ -90,6 +90,10 @@ QtObject {
     function move(name, x, y) {
         root.draft = Layout.placed(root.draft, name, Math.round(x), Math.round(y));
     }
+    // The keyboard's move: to one side of all the other displays ("left", "right", "up", "down").
+    function moveToSide(name, side) {
+        root.draft = Layout.movedToSide(root.draft, name, side);
+    }
     function discard() {
         root.draft = root.outputs;
     }
