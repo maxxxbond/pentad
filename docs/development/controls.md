@@ -100,6 +100,19 @@ Labels: the card's size, `Ø` of the inner button, `r` outer/inner radius, `p` t
 
 In the short labels, `r≠`, `insets≠` and `curve≠` correspond to these violations; the arrow after the radii shows the expected inner radius. A pure check without launching the shell: `node --test tests/quickshell/geometry-diagnostics.test.mjs`.
 
+## Buttons and action rows
+
+`PentadButton` has one shape (a capsule, a circle when it holds only an icon) and four weights, set with `variant`. Pick by what the action does, not by how much room there is:
+
+| Variant | Looks | Use for |
+| --- | --- | --- |
+| `primary` | accent fill, `onAccent` label in medium weight | the one action that commits or finishes on this surface: Save, Add, Join, Apply, Done. At most one per card, sheet or tray. While it cannot be pressed it looks like `secondary`. |
+| `secondary` (default) | the grey capsule (`restFill`) | every other action that stands on its own: Open folder, Forget, Record |
+| `quiet` | no fill, accent label, state layer on hover | backing out or optional actions: Cancel, Defaults, Undo, Details, and adding to a list (with `leadingIcon` set to the add icon) |
+| `danger` | error tint, error label | an action that throws something away: Remove, Delete |
+
+`leadingIcon` puts an icon before the label; `iconSource` alone still makes a round icon button. A setting that is only an action is never a lone button on an empty row: a catalog item with `control: 'button'` or `'link'` renders as an action row (`PentadListRow` with `iconWell`), led by a round badge with its `icon` (required), its `label` over its `help` as the subtitle, and a chevron for `link` (it opens another place). `tone: 'danger'` makes the badge red for actions that reset what the user set.
+
 ## Segmented control
 
 `PentadSegmented` is the one segmented control and tab switcher: a capsule track with a lighter thumb that slides to the selected segment. Segments have equal width; `implicitWidth` fits the widest label (at least `segmentMinimumWidth` per option, 96 px by default, and 160 overall) and `height` defaults to `Metrics.controlMedium`. A host that wants short labels to stay compact, such as a settings row, lowers `segmentMinimumWidth`. The track and the thumb are true capsules (`ContinuousSurface { capsule: true }`).
@@ -172,6 +185,7 @@ PentadListRow {
 - Click, Space and Enter emit `activated()`. A trailing control that takes the press keeps it, so its click does not also activate the row.
 - Nothing is drawn at rest; hover and press lay the ink over the row at `Metrics.stateHover` and `Metrics.statePressed`. The focus edge shows only after keyboard focus. Accessible role `Button`, named by `title`, described by `subtitle`.
 - Children become the trailing content. In RTL the icon moves to the right and the trailing slot to the left.
+- `iconColor` sets the icon ink (muted by default); a non-transparent `iconWell` draws a round `Metrics.controlMedium` badge behind a smaller icon, as action rows do.
 
 ## Chip
 
