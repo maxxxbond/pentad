@@ -220,6 +220,7 @@ SettingsRow {
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : field.item.panel === "game-apps" ? gameAppsComponent
+                : field.item.panel === "drag-motion" ? dragMotionComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
@@ -265,6 +266,10 @@ SettingsRow {
     Component {
         id: gameAppsComponent
         SettingsGameApps { services: field.services }
+    }
+    Component {
+        id: dragMotionComponent
+        SettingsDragMotion { services: field.services }
     }
     Component {
         id: devicePanelComponent

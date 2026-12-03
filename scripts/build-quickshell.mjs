@@ -13,7 +13,7 @@ if (args.length && (args.length !== 2 || args[0] !== '--output')) {
 const output = args.length ? path.resolve(args[1]) : path.join(repo, 'dist/quickshell');
 const requiredDirectories = [
   'quickshell', 'quickshell/assets', 'quickshell/catalogs',
-  'quickshell/defaults', 'LICENSES', 'tools',
+  'quickshell/defaults', 'LICENSES', 'tools', 'native/drag-motion',
 ];
 const requiredFiles = ['LICENSE'];
 
@@ -79,6 +79,8 @@ if (missing.length) {
   try {
     await copyTree(path.join(repo, 'quickshell'), staging);
     await copyTree(path.join(repo, 'tools'), path.join(staging, 'helpers'));
+    // Source of the optional Hyprland plugin; helpers/pentad_hypr_plugin.py builds it on the user's machine.
+    await copyTree(path.join(repo, 'native/drag-motion'), path.join(staging, 'native/drag-motion'));
     await copyFile(path.join(repo, 'LICENSE'), path.join(staging, 'LICENSE'));
     await copyTree(path.join(repo, 'LICENSES'), path.join(staging, 'LICENSES'));
     await writeFile(path.join(staging, 'builtin-registry.json'), `${JSON.stringify(manifests, null, 2)}\n`);
