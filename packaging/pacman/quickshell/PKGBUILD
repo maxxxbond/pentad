@@ -1,0 +1,37 @@
+# Maintainer: maxxxbond
+# Quickshell for the [pentad] repository, rebuilt for every Qt release in Arch.
+# Quickshell uses private Qt APIs, so a build for one Qt release can crash under the next one ("Quickshell was
+# built against Qt 6.12.0 but the system has updated to Qt 6.12.1"). Arch rebuilds its quickshell package only
+# some time after a Qt update. packaging/pacman/build-repo.sh builds this package whenever Arch's qt6-base
+# changes and sets pkgrel from that Qt version (6.12.1 gives 61201), so every Qt release gets a newer package.
+# To follow a new Quickshell release, change pkgver and _commit together.
+pkgname=pentad-quickshell
+pkgver=0.3.2
+_commit=4f508be500dea6e5732cc3d50382a0048b17e7b1  # tag v0.3.2
+pkgrel=1
+pkgdesc='Quickshell desktop shell toolkit, rebuilt for the current Qt (Pentad repository)'
+arch=('x86_64')
+url='https://quickshell.org'
+license=('LGPL-3.0-only')
+depends=('cpptrace' 'glibc' 'hicolor-icon-theme' 'jemalloc' 'libdrm' 'libgcc' 'libglvnd' 'libpipewire'
+         'libstdc++' 'libxcb' 'mesa' 'pam' 'polkit' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland'
+         'wayland')
+makedepends=('cli11' 'cmake' 'git' 'ninja' 'qt6-shadertools' 'spirv-tools' 'vulkan-headers'
+             'wayland-protocols')
+provides=("quickshell=$pkgver")
+conflicts=('quickshell' 'quickshell-git')
+source=("quickshell::git+https://github.com/quickshell-mirror/quickshell.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S quickshell -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DDISTRIBUTOR='Pentad pacman repository (pentad-quickshell)' \
+    -DINSTALL_QML_PREFIX=lib/qt6/qml
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

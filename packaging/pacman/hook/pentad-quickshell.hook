@@ -1,0 +1,19 @@
+# Installed by the pentad package: after an update of Qt or Quickshell, checks that Quickshell was built for
+# the Qt now installed and explains what to do when it was not.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = qt6-base
+Target = qt6-declarative
+Target = qt6-wayland
+Target = quickshell
+Target = quickshell-git
+Target = pentad-quickshell
+Target = pentad
+Target = pentad-git
+
+[Action]
+Description = Checking that Quickshell matches the installed Qt...
+When = PostTransaction
+Exec = /usr/lib/pentad/quickshell-qt-check

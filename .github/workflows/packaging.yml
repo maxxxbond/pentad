@@ -1,6 +1,6 @@
 # Builds the packages in an Arch container when a pull request touches packaging or the build, the way the
-# release workflow does: the pacman repository [pentad] signed with a throwaway key and installed from with
-# pacman, and both AUR packages against a throwaway local repository.
+# release workflow does: the pacman repository [pentad] (pentad and pentad-quickshell) signed with a throwaway
+# key and installed with the one-command installer, and both AUR packages against a throwaway local repository.
 name: Packaging
 
 # The AUR jobs are paused with the AUR publishing in release.yml: they run only by hand (Actions → Packaging →
@@ -26,7 +26,8 @@ jobs:
   pacman:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
-    timeout-minutes: 30
+    # pentad-quickshell is built from source here, which takes most of this.
+    timeout-minutes: 60
     steps:
       - run: pacman -Syu --noconfirm --needed git
       - uses: actions/checkout@v7
@@ -43,17 +44,25 @@ jobs:
           gpg --batch --armor --export > packaging/pacman/pentad.asc
           export PACMAN_GPG_PRIVATE_KEY=$(gpg --batch --armor --export-secret-keys)
           unset GNUPGHOME
-          SRCDEST=/tmp/srcdest packaging/pacman/build-repo.sh "$version" packaging/aur/pentad/PKGBUILD /tmp/site
-      - name: Install from it the way users do
+          # Nothing is reused from the published repository: this checks the build of both packages.
+          SRCDEST=/tmp/srcdest PACMAN_REPO_URL=file:///nonexistent \
+            packaging/pacman/build-repo.sh "$version" packaging/aur/pentad/PKGBUILD /tmp/site
+      - name: Install from it with the one-command installer, the way users do
         run: |
-          pacman-key --init
-          pacman-key --add /tmp/site/pentad.asc
           fingerprint=$(gpg --with-colons --show-keys /tmp/site/pentad.asc | awk -F: '$1 == "fpr" { print $10; exit }')
-          pacman-key --lsign-key "$fingerprint"
-          printf '\n[pentad]\nServer = file:///tmp/site/$arch\n' >> /etc/pacman.conf
-          pacman -Syu --noconfirm pentad
-          pacman -Qi pentad
+          # The installer trusts only the key it names; point it at this throwaway repository and key instead.
+          sed -i -e "s|^  repository=.*|  repository=file:///tmp/site|" -e "s|^  fingerprint=.*|  fingerprint=$fingerprint|" \
+            /tmp/site/install.sh
+          pacman -S --noconfirm --needed quickshell  # Arch's package first: the installer has to replace it
+          sh /tmp/site/install.sh --yes
+          sh /tmp/site/install.sh --yes  # a second run changes nothing
+          test "$(grep -c '^\[pentad\]' /etc/pacman.conf)" = 1
+          pacman -Qi pentad pentad-quickshell
+          ! pacman -Q quickshell
           test -x /usr/bin/pentad
+          test -f /usr/share/libalpm/hooks/pentad-quickshell.hook
+          qs --private-check-compat
+          /usr/lib/pentad/quickshell-qt-check
 
   aur:
     if: github.event_name == 'workflow_dispatch'

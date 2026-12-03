@@ -93,14 +93,20 @@ jobs:
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
 
   # The signed pacman repository [pentad] on GitHub Pages (https://maxxxbond.github.io/pentad/). It builds the
-  # release with the PKGBUILD from its own tag, so publishing an older tag again works. Without the
+  # release with the PKGBUILD from its own tag, so publishing an older tag again works, and adds pentad-quickshell
+  # for Arch's current Qt (pacman-repository.yml renews that one after every Qt update). Without the
   # PACMAN_GPG_PRIVATE_KEY secret it only warns. docs/development/releasing.md has the one-time setup.
   pacman:
     needs: [version, tarball]
     if: always() && needs.tarball.result == 'success'
     runs-on: ubuntu-latest
     container: archlinux:base-devel
-    timeout-minutes: 30
+    # Building pentad-quickshell for a new Qt release takes most of this; otherwise the published one is reused.
+    timeout-minutes: 60
+    # Shared with pacman-repository.yml, so an hourly refresh never deploys over a release halfway through.
+    concurrency:
+      group: pacman-repository
+      cancel-in-progress: false
     permissions:
       contents: read
     outputs:
