@@ -126,6 +126,8 @@ ShellRoot {
         }
         return null;
     }
+    Component { id: loneSelectorComponent; MediaSourceSelector {} }
+
     function findNamedItem(item, name) {
         if (!item) return null;
         if (item.objectName === name) return item;
@@ -299,6 +301,16 @@ ShellRoot {
                 root.firstPlacement.settings = { preferredId: 'fixture.a', retainedUnknownKey: true };
                 card.cyclePlayer(1);
             } else if (step === 3) {
+                const sourceSelector = root.findNamedItem(card, 'media-source-selector');
+                root.checks.push({ name: 'source-selector-shown-with-two-players', passed: !!sourceSelector && sourceSelector.visible });
+                const loneSelector = loneSelectorComponent.createObject(root, { services: root.fixtureServices,
+                    players: [root.fakeMedia.players[0]], currentId: 'fixture.a', currentName: 'Spotify' });
+                const noSelector = loneSelectorComponent.createObject(root, { services: root.fixtureServices,
+                    players: [], currentId: '', currentName: '' });
+                root.checks.push({ name: 'source-selector-hidden-with-one-player', passed: !!loneSelector && !loneSelector.visible
+                    && !!noSelector && !noSelector.visible });
+                if (loneSelector) loneSelector.destroy();
+                if (noSelector) noSelector.destroy();
                 root.checks.push({ name: 'source-selection-synchronizes', passed: card.player.id === 'fixture.b' && island.player.id === 'fixture.b' });
                 root.checks.push({ name: 'placement-selection-independent', passed: root.firstPlacement.media.state.value.current.id === 'fixture.b' && root.secondPlacement.media.state.value.current.id === 'fixture.a' && root.firstPlacement.services.media === root.secondPlacement.services.media });
                 root.firstPlacement.settings = { preferredId: 'fixture.b' };
