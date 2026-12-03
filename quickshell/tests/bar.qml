@@ -516,7 +516,7 @@ ShellRoot {
                 { name: 'preview-actions-denied', passed: !root.nativeServices.audio.active },
                 { name: 'geist-font', passed: Qt.fontFamilies().indexOf('Geist') >= 0 },
                 { name: 'telemetry-glyph-font', passed: Qt.fontFamilies().indexOf('Material Symbols Rounded') >= 0 },
-                { name: 'tools-default-set-has-eight-repeater-controls', passed: !!toolButtons && toolButtons.count === 8 },
+                { name: 'tools-default-set-is-two-toggles-and-capture', passed: !!toolButtons && toolButtons.count === 3 },
                 { name: 'active-title-width-stays-before-center', passed: !!activeTitle
                     && activeTitle.mapToItem(wide, 0, 0).x + activeTitle.width <= wide.centerLeft - 8 },
                 { name: 'tray-divider-separates-tray-from-status', passed: !!trayWidget && !!trayDivider && trayDivider.visible

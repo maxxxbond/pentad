@@ -184,10 +184,9 @@ ShellRoot {
     }
     function previewToolsAreDisabled(bar) {
         const tools = findNamedItem(bar, 'quick-tools-widget');
-        return !!tools && [2, 3].every(function(index) {
-            const action = tools.buttonRepeater.itemAt(index);
-            return action && action.actionAvailable === false;
-        });
+        // The default set ends with the one Capture action, after the two toggles.
+        const action = tools ? tools.buttonRepeater.itemAt(2) : null;
+        return !!action && action.actionAvailable === false;
     }
     Component.onCompleted: {
         const appearance = Quickshell.env('PENTAD_GALLERY_APPEARANCE') === 'light' ? 'light' : 'dark';

@@ -43,6 +43,7 @@ ShellRoot {
         return true;
     }
     property int hold: 0
+    property bool capturePartsShown: false
     property var photoRect: null
     // The tools choose their area in Pentad's own overlay. Unless a step drives the overlay by hand, this
     // "user" moves to a spot on the synthetic page and clicks the thing suggested there.
@@ -142,9 +143,19 @@ ShellRoot {
             const widget = root.findNamed(bar.barFace, 'quick-tools-widget');
             const last = root.finished.length ? root.finished[root.finished.length - 1] : null;
             if (root.step === 0) {
-                root.check('tools-widget-present', !!widget);
-                root.check('default-tools-drawn', !!widget && widget.buttonRepeater.count === 8, widget ? String(widget.buttonRepeater.count) : '');
-                root.check('desktop-service-ready', root.services.desktop.state.kind === 'ready', JSON.stringify(root.services.desktop.state.kind));
+                if (!root.capturePartsShown) {
+                    root.check('tools-widget-present', !!widget);
+                    // A fresh config draws the two toggles and the one Capture button; the other screen tools are off.
+                    root.check('default-tools-drawn', !!widget && widget.buttonRepeater.count === 3, widget ? String(widget.buttonRepeater.count) : '');
+                    root.check('capture-button-drawn', !!root.findNamed(bar.barFace, 'tools-input-screenshot'));
+                    root.check('ocr-button-hidden-by-default', !root.findNamed(bar.barFace, 'tools-input-ocr'));
+                    root.check('desktop-service-ready', root.services.desktop.state.kind === 'ready', JSON.stringify(root.services.desktop.state.kind));
+                    // The next steps press the separate tools, so they are shown as a saved choice would show them.
+                    root.showOnly(['dnd', 'inhibit', 'screenshot', 'ocr', 'picker', 'translate', 'imageSearch']);
+                    root.capturePartsShown = true;
+                    root.step--;
+                    return;
+                }
                 root.click('tools-input-ocr');
             } else if (root.step === 1) {
                 root.check('ocr-finished-ok', !!last && last.ok === true && last.reason === 'ok', JSON.stringify(last));
