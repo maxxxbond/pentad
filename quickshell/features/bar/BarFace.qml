@@ -27,6 +27,20 @@ Item {
             .filter(function(part) { return part > 0; });
         return parts.reduce(function(sum, part) { return sum + part; }, 0) + Math.max(0, parts.length - 1) * left.spacing;
     }
+    // The three bar sections as the layout editor needs them, in window coordinates: where each
+    // section may take a drop, and where its widgets stand now. A wing the bar has hidden reports none.
+    function layoutProbe() {
+        const origin = root.mapToItem(null, 0, 0);
+        const island = activity.mapToItem(null, 0, 0);
+        const seam = Metrics.centerGap / 2;
+        const wing = function(slot) { return slot.enabled ? slot.placementRects() : []; };
+        return {
+            height: root.height,
+            left: { x: origin.x, width: island.x - seam - origin.x, entries: navigation.placementRects().concat(wing(telemetry)) },
+            center: { x: island.x - seam, width: activity.width + 2 * seam, entries: activity.placementRects() },
+            right: { x: island.x + activity.width + seam, width: origin.x + root.width - island.x - activity.width - seam, entries: wing(tools).concat(system.placementRects()) }
+        };
+    }
     readonly property real titleMinimum: 120
     readonly property real titleRoom: center.x - Metrics.statusGap - left.x - leftRestingWidth - (leftRestingWidth > 0 ? left.spacing : 0)
     property bool telemetryShown: false

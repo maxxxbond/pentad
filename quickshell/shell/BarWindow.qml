@@ -75,6 +75,14 @@ PanelWindow {
         height: services.config.documents.layout.barHeight
         services: window.services
         outputId: window.outputId
+        // The layout editor reads the live bar of its screen through this.
+        function announce(face) {
+            const settings = window.services.settings;
+            if (settings && typeof settings.registerLayoutBar === "function")
+                settings.registerLayoutBar(window.outputId, face);
+        }
+        Component.onCompleted: announce(bar)
+        Component.onDestruction: announce(null)
         brightness: window.brightness
         workspaceHeld: window.services.workspaceHeld && !window.services.navigation.active
         onSideRequested: function(side) { window.services.popups.toggle(side, window.outputId) }

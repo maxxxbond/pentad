@@ -4,9 +4,9 @@ import Quickshell.Wayland
 import qs.features.layout
 import "../logic/workspaces.mjs" as Workspaces
 
-// Edit layout, over the focused screen. The window covers the whole screen but leaves the bar's
-// strip clear, so the bar under it shows every change as it is saved. Opened from Settings →
-// Widgets; Done or Escape closes it.
+// Edit layout, over the focused screen. The window covers the whole screen, bar included, and
+// draws its drop marks over the live bar under it, which shows every change as it is saved.
+// Opened from Settings → Widgets; Done or Escape closes it.
 PanelWindow {
     id: window
     required property var services
@@ -39,6 +39,12 @@ PanelWindow {
         anchors.fill: parent
         services: window.services
         focus: true
+        // Both windows start at the screen's top left corner, so the bar's window coordinates are
+        // this window's too.
+        barProbe: function () {
+            const bar = window.screen ? window.services.settings.layoutBars[window.screen.name] : null;
+            return bar ? bar.layoutProbe() : null;
+        }
         onDone: window.services.settings.closeLayoutEdit()
     }
 }

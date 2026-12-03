@@ -23,6 +23,16 @@ QtObject {
     property bool welcomeOpen: false
     // Edit layout (shell/LayoutEditWindow.qml): the five sections as drop targets over the desktop.
     property bool layoutEditOpen: false
+    // The live bar of each output, by output name, for the layout editor.
+    property var layoutBars: ({})
+    function registerLayoutBar(outputId, bar) {
+        const next = Object.assign({}, layoutBars);
+        if (bar)
+            next[outputId] = bar;
+        else
+            delete next[outputId];
+        layoutBars = next;
+    }
     property int welcomeStep: 0
     property var checkpoints: ({})
     property var checkpointRequests: ({})

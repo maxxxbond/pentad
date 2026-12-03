@@ -29,6 +29,19 @@ Row {
         }
         return result;
     }
+    // Where each widget of this slot stands in the window, for the layout editor: it draws its drop
+    // marks and selection over the live bar.
+    function placementRects() {
+        const result = [];
+        for (let i = 0; i < views.count; i++) {
+            const host = views.itemAt(i);
+            if (!host)
+                continue;
+            const origin = host.mapToItem(null, 0, 0);
+            result.push({ instanceId: host.modelData.instanceId, x: origin.x, width: host.width });
+        }
+        return result;
+    }
     readonly property var placements: {
         const catalog = services.plugins ? services.plugins.catalog : null;
         return Placement.placementsForSlot(services.config.documents.layout.widgets, catalog, root.slot);
