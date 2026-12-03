@@ -17,6 +17,9 @@ QtObject {
     property string recognizing: ''
     property var failed: ({})
     readonly property bool enabled: !services.preview && !services.safeMode
+    // Checking old captures and reading their text waits until the shell has settled.
+    readonly property bool settled: services.config.settled !== false
+    onSettledChanged: refresh()
     readonly property string stateRoot: (Quickshell.env('XDG_STATE_HOME') || Quickshell.env('HOME') + '/.local/state') + '/pentad'
     readonly property string languages: {
         const layout = services.config.documents.layout;
@@ -61,7 +64,7 @@ QtObject {
 
     // Drop the captures whose files are gone, then read the ones that still have no text.
     function refresh() {
-        if (!enabled || !loaded || existing.running) return;
+        if (!enabled || !loaded || !settled || existing.running) return;
         if (!history.entries.length) return;
         existing.command = ['sh', '-c', 'for f; do [ -f "$f" ] && printf \'%s\\n\' "$f"; done; :', 'pentad']
             .concat(history.entries.map(item => item.path));

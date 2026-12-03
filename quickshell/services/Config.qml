@@ -19,6 +19,16 @@ QtObject {
     property var documentStates: ({ organizer: { kind: "loading" }, notifications: { kind: "loading" } })
     property int serial: 0
     property string lastError: ''
+    // A reloadAll() is in flight.
+    property bool readingAll: false
+    // Becomes true two seconds after the start-up read of every document has been applied. Reads
+    // that nothing on screen needs at first (launch history, power-menu checks, phone status,
+    // capture text) wait for it, so they do not compete with drawing the bars and the wallpaper.
+    property bool settled: false
+    property Timer settleTimer: Timer {
+        interval: 2000
+        onTriggered: store.settled = true
+    }
     readonly property var names: ['theme', 'layout', 'interface', 'session', 'spotlight', 'plugin-state', 'screenshots', 'wallpaper', 'models', 'displays', 'input', 'calendars', 'notifications', 'shelf', 'activity', 'organizer']
     signal documentChanged(string name)
     signal commandFinished(string requestId, var result)
@@ -87,6 +97,75 @@ QtObject {
         return requestId;
     }
     function reload(name) { return request({ operation: 'read', name: name }); }
+    // Reads every document through one helper process and applies them in one change of
+    // `documents`, so startup starts one interpreter instead of one per file and the shell
+    // re-evaluates its config bindings once instead of once per document. A document that a
+    // later reload or save has superseded keeps that newer result.
+    function reloadAll() {
+        var requestId = 'file-' + (++serial);
+        if (preview) return requestId;
+        var expected = {};
+        var nextGenerations = Object.assign({}, generations);
+        var loading = Object.assign({}, documentStates);
+        names.forEach(function(name) {
+            nextGenerations[name] = (nextGenerations[name] || 0) + 1;
+            expected[name] = nextGenerations[name];
+            loading[name] = { kind: 'loading' };
+        });
+        generations = nextGenerations;
+        documentStates = loading;
+        readingAll = true;
+        var component = Qt.createComponent('FileRequest.qml');
+        var worker = component.status === Component.Ready
+            ? component.createObject(store, { helperPath: helperPath, configRoot: configRoot, stateRoot: stateRoot,
+                payload: { operation: 'read-many', names: names } })
+            : null;
+        if (!worker) {
+            lastError = component.status === Component.Ready ? 'Cannot create file helper request' : component.errorString();
+            Qt.callLater(function() { store.applyReads(expected, { ok: false, reason: 'io', message: store.lastError }, requestId); });
+            return requestId;
+        }
+        worker.finished.connect(function(result) { store.applyReads(expected, result, requestId); });
+        worker.running = true;
+        return requestId;
+    }
+    function applyReads(expected, result, requestId) {
+        readingAll = false;
+        var nextDocuments = Object.assign({}, documents);
+        var nextRevisions = Object.assign({}, revisions);
+        var nextStates = Object.assign({}, documentStates);
+        var changed = [];
+        Object.keys(expected).forEach(function(name) {
+            if (generations[name] !== expected[name]) return;
+            var read = result.ok && result.documents && result.documents[name]
+                || { ok: false, reason: result.reason || 'io' };
+            if (!read.ok) {
+                nextStates[name] = { kind: read.reason === 'invalid' ? 'invalid' : 'error', reason: read.reason || 'io' };
+                lastError = read.message || read.reason || 'io';
+                return;
+            }
+            nextRevisions[name] = read.revision || null;
+            if (read.text === undefined) {
+                nextStates[name] = { kind: 'ready' };
+                return;
+            }
+            var parsed = Rules.parseDocument(name, read.text);
+            if (parsed.ok) {
+                nextDocuments[name] = parsed.value;
+                nextStates[name] = { kind: 'ready' };
+                changed.push(name);
+            } else {
+                nextStates[name] = { kind: 'invalid', reason: parsed.reason || 'invalid' };
+                lastError = parsed.message || parsed.reason;
+            }
+        });
+        revisions = nextRevisions;
+        if (changed.length) documents = nextDocuments;
+        documentStates = nextStates;
+        changed.forEach(function(name) { store.documentChanged(name); });
+        if (!settled) settleTimer.start();
+        commandFinished(requestId, result.ok ? { ok: true } : result);
+    }
     function checkpoint(name) { return request({ operation: 'checkpoint', name: name }); }
     function restore(name, checkpointId) {
         return request({ operation: 'restore', name: name, checkpointId: checkpointId,
@@ -110,9 +189,10 @@ QtObject {
                 watchChanges: true
                 printErrors: false
                 onFileChanged: store.reload(modelData)
-                onLoaded: store.reload(modelData)
+                // The load as the shell starts is already covered by the reloadAll() in flight.
+                onLoaded: if (!store.readingAll) store.reload(modelData)
             }
         }
     }
-    Component.onCompleted: { if (!preview) names.forEach(function(name) { store.reload(name); }); }
+    Component.onCompleted: { if (!preview) reloadAll(); else settleTimer.start(); }
 }

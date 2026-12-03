@@ -25,7 +25,7 @@ QtObject {
     readonly property Audio audio: Audio { preview: container.preview; safeMode: container.safeMode }
     readonly property Power power: Power { preview: container.preview; safeMode: container.safeMode }
     readonly property Network network: Network { preview: container.preview; safeMode: container.safeMode }
-    readonly property Session session: Session { preview: container.preview; safeMode: container.safeMode }
+    readonly property Session session: Session { preview: container.preview; safeMode: container.safeMode; settled: container.config.settled }
     readonly property Weather weather: Weather { preview: container.preview; safeMode: container.safeMode }
     readonly property Chat chat: Chat {
         preview: container.preview
@@ -129,6 +129,7 @@ QtObject {
     }
     readonly property Phone phone: Phone {
         config: container.config
+        settled: container.config.settled
         preview: container.preview
         safeMode: container.safeMode
     }
