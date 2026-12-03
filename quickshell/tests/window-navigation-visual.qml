@@ -89,8 +89,8 @@ ShellRoot {
             }
             Switcher.WindowSwitcher {
                 id: switcher
-                x: 24; y: (parent.height - 218) / 2
-                width: parent.width - 48; height: 218
+                x: 24; y: (parent.height - 240) / 2
+                width: parent.width - 48; height: 240
                 services: root.services; navigation: root.navigation
                 visible: root.navigation.mode === 'all' || root.navigation.mode === 'application'
             }
