@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composite, contrastLc, contrastLevels, contrastProblems, inkOn, layers, lightnessContrast, palettes, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
+import { composite, contrastLc, contrastLevels, contrastProblems, deepenedOn, inkOn, layers, lightnessContrast, palettes, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
 import { hexToOklch, oklchToHex } from "../../quickshell/logic/oklab.mjs";
 
 const base = { appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: false };
@@ -171,4 +171,22 @@ test("every grown palette passes the contrast gate, whatever the seed", () => {
           assert.deepEqual(contrastProblems(tokens), [], `${appearance} ${accent}`);
           assert.equal(tokens.surface, seededPalette(accent, appearance).surface, `${appearance} ${accent} kept the grown palette`);
         }
+});
+
+test("the light theme deepens an accent to the content level without turning it grey", () => {
+  for (const accent of ["#869677", "#4A90E2", "#E2A84A", "#C04BD8", "#7FD1C1"]) {
+    const tokens = resolveTheme({ ...base, appearance: "light", accent });
+    assert.ok(contrastLc(tokens.accent, tokens.surfaceOverlay) >= contrastLevels.content, accent);
+    assert.equal(tokens.onAccent, tokens.surface, accent);
+    assert.ok(contrastLc(tokens.onAccent, tokens.accent) >= contrastLevels.body, accent);
+    // Hue kept, chroma mostly kept (sRGB holds less of it in dark tones): a deeper tone of the same colour.
+    const [, chroma, hue] = hexToOklch(accent);
+    const [, deepChroma, deepHue] = hexToOklch(tokens.accent);
+    assert.ok(deepChroma >= chroma * 0.8, accent);
+    assert.ok(Math.abs(Math.atan2(Math.sin(deepHue - hue), Math.cos(deepHue - hue))) < 0.05, accent);
+    assert.deepEqual(contrastProblems(tokens), [], accent);
+  }
+  // An accent that already reads is left alone, and the dark theme never deepens.
+  assert.equal(deepenedOn("#3E4A37", palettes.light.surfaceOverlay, contrastLevels.content), "#3E4A37");
+  assert.equal(resolveTheme(base).accent, "#869677");
 });

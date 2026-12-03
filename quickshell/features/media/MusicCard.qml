@@ -65,7 +65,9 @@ Column {
     property var artState: services.artwork.stateFor(artworkConsumerId)
     property color artAccent: {
         const tone = String(cover.source) ? Artwork.coverAccent(artColors.colors) : null;
-        return tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e";
+        // The cover's colour tints the card and draws its glyphs and lyrics, so on the light theme it
+        // is deepened until it reads there.
+        return Theme.readable(tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e");
     }
     spacing: Metrics.space3
     width: 420

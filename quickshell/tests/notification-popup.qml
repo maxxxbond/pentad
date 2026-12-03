@@ -103,7 +103,7 @@ ShellRoot {
     }
 
     Component.onCompleted: {
-        Theme.resolve({ appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: true });
+        Theme.resolve({ appearance: Quickshell.env("PENTAD_GALLERY_APPEARANCE") === "light" ? "light" : "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: true });
         if (!firstScreen || !secondScreen) {
             check("two-virtual-screens", false, "The private KWin fixture requires two virtual screens.");
             report();
@@ -306,7 +306,7 @@ ShellRoot {
                 }
                 if (root.step === 12 + 5 * root.swipes.length) { stop(); root.report(); return; }
                 const next = root.swipes[Math.floor((root.step - 13) / 5) + 1];
-                Theme.resolve({ appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: next.reducedMotion });
+                Theme.resolve({ appearance: Quickshell.env("PENTAD_GALLERY_APPEARANCE") === "light" ? "light" : "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: next.reducedMotion });
                 root.startSwipe();
             }
         }

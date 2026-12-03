@@ -7,7 +7,7 @@ Settings → Appearance → Mode is **Dark**, **Light** or **Automatic** (`theme
 - `theme/Theme.qml` keeps the saved document in `Theme.document` and the document with the appearance in effect in `Theme.config`. While the mode is automatic a one-minute timer resolves it again, so the switch also happens after a suspend.
 - Everything that draws reads `Theme.config.appearance` and `Theme.tokens`, which are only ever `dark` or `light`. The wallpaper accent candidates and the recolored wallpaper follow the resolved theme, so they change at the switch too.
 - The quick settings tile "Dark theme" shows "Automatic" in automatic mode. Pressing it picks a fixed mode, the opposite of the one in effect.
-- The rules are in `logic/appearance.mjs`. The palettes are in `logic/theme.mjs`: the light one carries the same sage tint as the dark one. An accent too pale for the light surfaces is darkened, keeping its hue, until it has Lc 45 (APCA) on the highest tonal level. The dark theme keeps accents as they are.
+- The rules are in `logic/appearance.mjs`. The palettes are in `logic/theme.mjs`: the light one carries the same sage tint as the dark one. On the light theme the accent is deepened in OKLCH, keeping its hue and growing its chroma up to 1.3 times, until it has Lc 60 (APCA) on the highest tonal level, so accent fills carry the light ink at Lc 75 or more and read as a richer tone rather than a grey one (`deepenedOn` in `logic/theme.mjs`). Colours taken from elsewhere and drawn as ink, such as the cover colour on the music card, go through `Theme.readable()`, which does the same on the raised level. The dark theme keeps accents as they are.
 
 ## Apps
 
