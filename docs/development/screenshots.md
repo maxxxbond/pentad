@@ -170,12 +170,12 @@ region from any tool, and the crop tool still moves it.
 frame tools (select, crop), drawing tools, layers, history, and save/copy/close.
 A properties card sits next to the button of the active tool (under or over a
 horizontal toolbar, beside a vertical one) whenever that tool or the selected
-annotation has properties. Its first row names what it edits, with Delete for a
-selected annotation; its second row has one chip per property: colour, width or
-text size, and for lines and arrows the line style. A chip unfolds the card with
-that property's choices (ten swatches, size presets and a number box, or the
-start caps, the dash and the end caps), and picking a colour or a size folds it
-back. With a drawing tool it sets
+annotation has properties. Folded it is one capsule as thick as the toolbar with
+a chip per property: colour, width or text size, and for lines and arrows the
+caps and a dashed-line switch, plus Delete for a selected annotation. A chip
+unfolds the card around its choices (ten swatches, five size presets, or start
+caps over end caps); picking a colour or a size folds it back. The wheel over
+the size chip steps the size one unit at a time. With a drawing tool it sets
 what the next annotation gets; with an annotation selected it changes that
 annotation. A locked annotation shows its properties disabled. A grip at its
 leading end drags it along the selection contour only:
