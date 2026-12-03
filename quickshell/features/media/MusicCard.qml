@@ -253,7 +253,8 @@ Column {
                             diameter: 26
                             cornerRadius: diameter / 2
                             glyphPixelSize: 15
-                            onPressed: { root.karaokeEnabled = !root.karaokeEnabled; root.karaokeChanged(root.karaokeEnabled); }
+                            // Ask the owner to flip it; assigning here would break the binding to the shared state.
+                            onPressed: root.karaokeChanged(!root.karaokeEnabled)
                         }
                     }
                     Text {
