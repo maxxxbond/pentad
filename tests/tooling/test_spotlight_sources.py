@@ -102,7 +102,7 @@ class BuiltinSourcesTest(unittest.TestCase):
         items = sources.ssh()
         self.assertEqual([item['title'] for item in items], ['box', 'build'])
         self.assertEqual(items[0]['subtitle'], 'me@10.0.0.2')
-        self.assertEqual(items[0]['actions'][0], {'label': 'Connect', 'terminal': ['ssh', 'box']})
+        self.assertEqual(items[0]['actions'][0], {'label': 'Connect', 'terminal': ['ssh', '--', 'box']})
 
     def test_vscode_reads_recent_folders_without_locking(self):
         project = self.home / 'src' / 'pentad'

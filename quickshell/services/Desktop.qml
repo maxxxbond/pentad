@@ -521,7 +521,7 @@ QtObject {
                 root.scriptRequest = "";
                 const reasons = { 1: "cancelled", 3: "missing-key", 4: "no-text", 5: "service-failed", 7: "missing-tool", 124: "timeout" };
                 // The script reports the failures it knows by itself; anything else must not stay silent.
-                if (!reasons[code]) run(["notify-send", "-a", "Pentad", "Pentad", error || "Tool failed (exit " + code + ")"], "notice", requestId);
+                if (!reasons[code]) run(["notify-send", "-a", "Pentad", "--", "Pentad", error || "Tool failed (exit " + code + ")"], "notice", requestId);
                 else if (code === 124) run(["notify-send", "-a", "Pentad", "Pentad", "The tool timed out"], "notice", requestId);
                 commandFinished(requestId, { ok: false, reason: reasons[code] || "unavailable", message: error });
             } else if (parts[1] === "capture" && parts[2]) {

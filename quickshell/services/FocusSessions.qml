@@ -44,7 +44,7 @@ QtObject {
     }
     function notify(title, body) {
         if (root.preview || root.safeMode) return;
-        Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=alarm", title, body]);
+        Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=alarm", "--", title, body]);
     }
 
     function start(minutes) {

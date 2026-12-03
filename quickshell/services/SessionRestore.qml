@@ -88,7 +88,7 @@ QtObject {
         root.pendingPlan = plan;
         const count = Rules.windowCount(plan);
         offerProcess.command = ["notify-send", "--app-name=Pentad", "--icon=view-restore", "--wait",
-            "--expire-time=60000", "--action=restore=" + root.t("Restore"), root.t("Restore last session?"),
+            "--expire-time=60000", "--action=restore=" + root.t("Restore"), "--", root.t("Restore last session?"),
             root.plural(count, "{count} window from your last session can open on its workspace.",
                 "{count} windows from your last session can open on their workspaces.")];
         offerProcess.running = true;

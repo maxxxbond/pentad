@@ -434,7 +434,7 @@ QtObject {
     }
 
     function notify(title, body) {
-        run(["notify-send", "-a", "Pentad", title].concat(body ? [body] : []), "notice", 5000);
+        run(["notify-send", "-a", "Pentad", "--", title].concat(body ? [body] : []), "notice", 5000);
     }
 
     function run(argv, purpose, limit) {

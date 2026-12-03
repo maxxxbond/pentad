@@ -222,7 +222,7 @@ const safeLanguages = languages => languagePattern.test(languages) ? languages :
 // The area is chosen in Pentad's own selection overlay (Screenshot service, `pick`), which hands each
 // tool a cropped PNG. The scripts below receive that file as $1 and never select anything themselves.
 // A missing program is reported by name instead of failing silently (exit 7).
-const need = tools => `for t in ${tools.join(' ')}; do command -v "$t" >/dev/null || { notify-send -a Pentad 'Missing tool' "$t"; exit 7; }; done; `;
+const need = tools => `for t in ${tools.join(' ')}; do command -v "$t" >/dev/null || { notify-send -a Pentad -- 'Missing tool' "$t"; exit 7; }; done; `;
 // Keep only the OCR languages that are installed, so a missing pack degrades to English.
 const installedLanguages = languages => `want='${safeLanguages(languages)}'; langs=''; `
   + 'for l in $(printf %s "$want" | tr + \' \'); do tesseract --list-langs 2>/dev/null | grep -qx "$l" && langs="$langs+$l"; done; '
@@ -232,12 +232,12 @@ const recognize = languages => `${need(['tesseract', 'wl-copy'])}${installedLang
 
 // $1: the picked PNG.
 export function ocrScript(languages) {
-  return `${recognize(languages)}printf %s "$text" | wl-copy; notify-send -a Pentad 'Text copied' "$text"`;
+  return `${recognize(languages)}printf %s "$text" | wl-copy; notify-send -a Pentad -- 'Text copied' "$text"`;
 }
 
 // The OCR tool when the resident worker recognised the text: copy it and tell the user.
 // $1: the recognised text, already clipped with clipUtf8 to ocrTextBytes.
-export const ocrCopyScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify-send -a Pentad \'Text copied\' "$1"';
+export const ocrCopyScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify-send -a Pentad -- \'Text copied\' "$1"';
 // One argv entry must stay under the kernel's 128 KiB limit (MAX_ARG_STRLEN).
 export const ocrTextBytes = 100000;
 
@@ -264,10 +264,10 @@ export function fileUri(path) {
 // Decode a QR code or barcode in the picked image and copy its text. $1: the picked PNG.
 export const qrScript = need(['zbarimg', 'wl-copy']) + 'text=$(zbarimg --quiet --raw "$1" 2>/dev/null); '
   + "[ -n \"$text\" ] || { notify-send -a Pentad 'Pentad' 'No code found'; exit 4; }; "
-  + 'printf %s "$text" | wl-copy; notify-send -a Pentad \'Code copied\' "$text"';
+  + 'printf %s "$text" | wl-copy; notify-send -a Pentad -- \'Code copied\' "$text"';
 
 // Copy the size of the picked area. $1: "WxH".
-export const rulerScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify-send -a Pentad \'Size copied\' "$1 px"';
+export const rulerScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify-send -a Pentad -- \'Size copied\' "$1 px"';
 
 // What each area-picking tool asks the overlay to say, and how it enlarges the crop.
 export const regionActions = Object.freeze(['ocr', 'translate', 'image-search', 'qr-scan', 'ruler', 'magnifier', 'record']);
@@ -291,7 +291,7 @@ export const audioOutputScript = need(['pactl']) + "cur=$(pactl get-default-sink
   + 'pactl set-default-sink "$next" || exit 5; '
   + 'for id in $(pactl list short sink-inputs | cut -f1); do pactl move-sink-input "$id" "$next"; done; '
   + "name=$(pactl list sinks | awk -v n=\"$next\" '$1==\"Name:\" {m=($2==n)} m && /Description:/ {sub(/^[ \\t]*Description: /, \"\"); print; exit}'); "
-  + 'notify-send -a Pentad \'Audio output\' "${name:-$next}"';
+  + 'notify-send -a Pentad -- \'Audio output\' "${name:-$next}"';
 
 // The image goes to the clipboard (Ctrl+V works on any search page) and each engine is turned into a page to open.
 // $1: the picked PNG; every further argument is "landing url|upload url|upload field". Engines with an upload form
@@ -314,7 +314,7 @@ export function translateScript(options) {
   const ocr = recognize(options.languages);
   if (options.provider === 'google')
     return `${ocr}out=$(printf %s "$text" | trans -b :${target.slice(0, 2).toLowerCase()}) || exit 5; `
-      + 'printf %s "$out" | wl-copy; notify-send -a Pentad \'Translation copied\' "$out"';
+      + 'printf %s "$out" | wl-copy; notify-send -a Pentad -- \'Translation copied\' "$out"';
   // $1: the picked PNG, $2: the file holding the DeepL key.
   return 'key=$(tr -d \'[:space:]\' < "$2" 2>/dev/null); [ -n "$key" ] || { notify-send -a Pentad \'DeepL\' \'Set an API key file in settings\'; exit 3; }; '
     + need(['curl', 'jq']) + ocr
@@ -322,7 +322,7 @@ export function translateScript(options) {
     + 'out=$(printf \'header = "Authorization: DeepL-Auth-Key %s"\\n\' "$key" | '
     + `curl -sS --fail-with-body --max-time 20 -K - "$url" --data-urlencode "text=$text" -d target_lang=${target} | `
     + "jq -er '.translations[0].text') || { notify-send -a Pentad 'DeepL' 'Translation failed'; exit 5; }; "
-    + 'printf %s "$out" | wl-copy; notify-send -a Pentad \'Translation copied\' "$out"';
+    + 'printf %s "$out" | wl-copy; notify-send -a Pentad -- \'Translation copied\' "$out"';
 }
 
 export function durationLabel(seconds, text) {

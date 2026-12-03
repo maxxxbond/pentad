@@ -161,7 +161,7 @@ QtObject {
         if (back && root.hyprland) root.hyprland.dispatch(back.lua, back.legacy);
         const history = root.notifications && root.notifications.state ? root.notifications.state.history || [] : [];
         const held = root.settings.holdNotifications ? Rules.heldSince(history, ended.since) : 0;
-        if (held > 0) Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=applications-games",
+        if (held > 0) Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=applications-games", "--",
             root.t("While you played"), root.plural(held, "{count} notification is waiting in the notification center.",
                 "{count} notifications are waiting in the notification center.")]);
     }

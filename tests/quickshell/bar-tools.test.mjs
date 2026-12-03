@@ -170,3 +170,12 @@ test('overnight settings default, parse and reject bad values', () => {
     { overnight: { openrgb: 'Night' } }, { overnight: { commands: { start: 'x'.repeat(1001) } } }, { overnight: { commands: { end: 1 } } },
   ]) assert.throws(() => parseBarTools(bad), undefined, JSON.stringify(bad));
 });
+
+test('text from the screen never reaches notify-send as an option', () => {
+  const scripts = [ocrScript('eng'), qrScript, audioOutputScript, translateScript({ provider: 'google', target: 'EN' }), translateScript({ provider: 'deepl', target: 'EN' })];
+  for (const script of scripts) {
+    const calls = script.match(/notify-send [^;|}]*"\$[^;|}]*/g) || [];
+    assert.ok(calls.length > 0, script);
+    for (const call of calls) assert.match(call, /^notify-send -a Pentad -- /, call);
+  }
+});

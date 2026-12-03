@@ -77,7 +77,7 @@ def ssh():
         if info.get('user'):
             target = info['user'] + '@' + (target or name)
         items.append(dict(id=name, title=name, subtitle=target, keywords=['ssh'],
-                          actions=[dict(label='Connect', terminal=['ssh', name]),
+                          actions=[dict(label='Connect', terminal=['ssh', '--', name]),
                                    dict(label='Copy command', copy='ssh ' + name)]))
     return items
 

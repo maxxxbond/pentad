@@ -40,7 +40,7 @@ QtObject {
         if (!next.warn || !root.active || !root.warningsOn) return;
         const message = Rules.warningMessage(next.warn.id, root.battery.percent, root.t);
         Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=battery-caution",
-            "--urgency=" + message.urgency, message.title, message.body]);
+            "--urgency=" + message.urgency, "--", message.title, message.body]);
     }
     onBatteryChanged: evaluate()
 

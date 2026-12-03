@@ -55,8 +55,10 @@ FocusScope {
     }
     readonly property url glyphSource: Qt.resolvedUrl("../../assets/icons/material/notifications/notifications-symbolic.svg")
     readonly property string imageSource: {
+        // A local file or the server's own pixmap; an app's image-path is never fetched from the network.
         const image = String(record.image || "");
-        return image.startsWith("/") ? "file://" + image : image;
+        if (image.startsWith("/")) return "file://" + image;
+        return /^(?:file|image):\/\//.test(image) ? image : "";
     }
     readonly property bool hasImage: imageSource !== "" && thumbImage.status !== Image.Error
     // From the data, never from child visibility: a card built inside a hidden popup window would
