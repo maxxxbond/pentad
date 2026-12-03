@@ -105,7 +105,7 @@ export function frecency(entry, now = Date.now()) {
 export function rankResults(results, history, home = false, now = Date.now()) {
   const usage = new Map(history.recent.map(item => [item.id, item]));
   const bonus = item => (history.pinned.includes(item.id) ? 6 : 0) + frecency(usage.get(item.id), now);
-  return results.slice().sort((a, b) => {
+  const ranked = results.slice().sort((a, b) => {
     if (home) {
       const ap = history.pinned.indexOf(a.id), bp = history.pinned.indexOf(b.id);
       if (ap >= 0 || bp >= 0) return ap < 0 ? 1 : bp < 0 ? -1 : ap - bp;
@@ -118,6 +118,20 @@ export function rankResults(results, history, home = false, now = Date.now()) {
     if (b.category === 'web' && a.category !== 'web') return -1;
     return b.score + bonus(b) - a.score - bonus(a);
   });
+  return home ? ranked : groupedByKind(ranked);
+}
+
+// The list shows a heading wherever the kind of result changes, so a ranking that interleaves
+// kinds (an app, a window, then more apps) would repeat a heading. Keep each kind together, in
+// the order of its best result, and keep the ranking inside each kind.
+function groupedByKind(ranked) {
+  const groups = new Map();
+  for (const result of ranked) {
+    const key = result?.category === 'source' ? `source:${result.group || ''}` : String(result?.category || '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(result);
+  }
+  return [...groups.values()].flat();
 }
 
 export class LauncherSession {

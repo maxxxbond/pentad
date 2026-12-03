@@ -208,6 +208,17 @@ test('history is bounded and ranked without promoting an unrelated app above exa
   assert.equal(parseHistory('x'.repeat(300000)).recent.length, 0);
 });
 
+test('ranking keeps each kind of result together so a heading appears once', () => {
+  const window = (name, score) => ({ id: `window-${name}`, category: 'window', title: name, score });
+  const source = (name, group, score) => ({ id: `src-${name}`, category: 'source', group, title: name, score });
+  const results = [app('terminal', 200), window('terminal-a', 150), app('kitty', 120), source('box', 'SSH', 140),
+    window('terminal-b', 100), source('note', 'Notes', 110), app('xterm', 90), source('build', 'SSH', 80)];
+  const ranked = rankResults(results, { pinned: [], recent: [] });
+  assert.deepEqual(ranked.map(item => item.id), ['app-terminal', 'app-kitty', 'app-xterm', 'window-terminal-a',
+    'window-terminal-b', 'src-box', 'src-build', 'src-note']);
+  assert.equal(rankResults(results, { pinned: [], recent: [] }, true).length, results.length);
+});
+
 test('launcher session rejects stale updates and preserves selected identity', () => {
   const session = new LauncherSession();
   session.open();
