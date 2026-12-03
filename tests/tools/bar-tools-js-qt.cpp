@@ -18,7 +18,7 @@ int main(int argc, char **argv) {
     const auto result = engine.evaluate(QStringLiteral(R"JS(
         function check(ok, message) { if (!ok) throw new Error(message); }
         const shown = Tools.visibleTools(undefined);
-        check(shown.toggles.length === 2 && shown.actions.length === 6, 'default tools');
+        check(shown.toggles.length === 2 && shown.actions.length === 1, 'default tools');
         check(Tools.parseBarTools(undefined).search.mode === 'ask', 'default search mode');
         let threw = false;
         try { Tools.parseBarTools({ show: { nope: true } }); } catch (error) { threw = true; }
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
         check(Tools.durationLabel(1800, I18n.english.text) === '30 min', 'duration label');
         check(Tools.expandHome('~/a', '/home/x') === '/home/x/a', 'home expansion');
         const layout = Config.parseDocument('layout', JSON.stringify(Config.defaults.layout));
-        check(layout.ok && layout.value.barTools.show.ocr === true, 'layout document with bar tools');
+        check(layout.ok && layout.value.barTools.show.screenshot === true && layout.value.barTools.show.ocr === false, 'layout document with bar tools');
         check(!Config.parseDocument('layout', JSON.stringify(Object.assign({}, Config.defaults.layout, { barTools: { show: { x: true } } }))).ok, 'bad bar tools rejected');
         check(Catalog.pages.some(function(page) { return page.id === 'bar' && page.tabs.some(function(tab) { return tab.id === 'tools'; }) && page.sections.some(function(section) { return section.tab === 'tools'; }); }), 'settings page');
         'Qt bar tools: passed';
