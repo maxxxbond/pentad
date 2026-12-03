@@ -49,3 +49,5 @@ SettingsDisplays 1.0 SettingsDisplays.qml
 SettingsCalendars 1.0 SettingsCalendars.qml
 SettingsInputPanel 1.0 SettingsInputPanel.qml
 SettingsWidgetSources 1.0 SettingsWidgetSources.qml
+SettingsHero 1.0 SettingsHero.qml
+SettingsToggleTile 1.0 SettingsToggleTile.qml
