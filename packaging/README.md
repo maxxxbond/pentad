@@ -50,7 +50,7 @@ Optional. A missing program only turns off the feature that uses it:
 | Screen recording | `wf-recorder` |
 | Clipboard history | `cliphist`, `wl-copy` |
 | Opening apps and links | `gtk-launch` (`gtk3`), `xdg-open` (`xdg-utils`) |
-| Emoji | Noto Color Emoji (`noto-fonts-emoji`) |
+| Emoji | Noto Color Emoji (`noto-fonts-emoji`); for the 3D style `noto-fonts-emoji-3d` with fontTools (`python-fonttools`), see below |
 | Volume, audio output | `wpctl` (`wireplumber`), `pactl` (`libpulse`) |
 | Audio visualizer | `cava` |
 | Network and VPN, Bluetooth, Tailscale | `nmcli` (`networkmanager`), `bluetoothctl` (`bluez-utils`), `tailscale` |
@@ -72,6 +72,8 @@ Optional. A missing program only turns off the feature that uses it:
 | Battery status, low-battery warnings, charge limit | `upower` (the charge limit needs UPower 1.90 and a battery whose firmware supports thresholds) with `busctl` (`systemd`) |
 
 Pentad serves desktop notifications and draws the wallpaper itself: the one chosen in Settings → Wallpaper, or until then one of the three it ships in `quickshell/assets/wallpapers/` (original artwork under Pentad's license, drawn by `scripts/generate-wallpapers.py`). Another notification daemon (mako, dunst, swaync) or wallpaper daemon (hyprpaper, swaybg, swww) conflicts with it; `pentad doctor` warns when one is running. Bind keys to `pentad wallpaper random|next|previous` or `pentad wallpaper set <file>`.
+
+Google's 3D emoji (`noto-fonts-emoji-3d`, the style of Android 17) come as an sbix font with the same family name as the flat Noto emoji. Qt Quick draws sbix glyphs blank, and fontconfig prefers that font, so on its own it leaves Pentad and other Qt programs without emoji. With fontTools (`python-fonttools`) installed, `pentad start` rewrites the same pictures in the CBDT format of the flat Noto font to `~/.local/share/fonts/pentad/` and hides the other "Noto Color Emoji" files with `~/.config/fontconfig/conf.d/90-pentad-emoji-3d.conf`, so every program uses the copy. It converts again after the package is updated, and removes both files after it is uninstalled. The first start after an install takes about two seconds longer; later starts only compare the file's size and date.
 
 The native screenshot editor needs no external annotation application. `xdg-user-dir` is used when available to find the Pictures folder. Right-click the screenshot button to configure shortcuts and export a Hyprland Lua fragment; the fragment is not activated automatically.
 

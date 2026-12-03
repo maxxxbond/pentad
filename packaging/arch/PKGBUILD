@@ -18,6 +18,8 @@ optdepends=(
   'gtk3: launching apps from Spotlight'
   'xdg-utils: opening links'
   'noto-fonts-emoji: emoji'
+  'noto-fonts-emoji-3d: emoji in the 3D style (with python-fonttools)'
+  'python-fonttools: 3D emoji'
   'wireplumber: volume'
   'libpulse: switching audio output'
   'cava: audio visualizer'
