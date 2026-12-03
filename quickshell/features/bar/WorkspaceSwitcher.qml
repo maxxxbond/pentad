@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import "../../logic/workspaces.mjs" as Workspaces
 import "../../logic/shape-morph.mjs" as MorphLogic
@@ -31,7 +30,10 @@ Item {
     readonly property bool expanded: !presentationSuppressed && (held || barRegionHovered || hover.hovered || capsule.activeFocus || focusedWorkspaceId !== "")
     readonly property color fg: Theme.tokens.textStrong
     readonly property int slotSize: 32
-    readonly property int slotStride: slotSize + 2
+    // The row's gap and the stride the markers move by are one number: when they differed, the active
+    // circle drifted left of its digit by the difference once per slot (8 px off by the fifth).
+    readonly property int slotGap: Metrics.space1
+    readonly property int slotStride: slotSize + slotGap
     readonly property int circleInset: 2
     readonly property int circleSize: slotSize - circleInset * 2
     property real heldProgress: held ? 1 : 0
@@ -40,7 +42,7 @@ Item {
     // The bar caps the expanded strip at the room it has; past that the strip scrolls.
     property real maximumWidth: 300
     readonly property real contentWidth: expanded
-        ? Math.max(restingWidth, Math.min(300, maximumWidth, choices.length * slotStride + 2)) : restingWidth
+        ? Math.max(restingWidth, Math.min(300, maximumWidth, choices.length * slotStride - slotGap + 4)) : restingWidth
 
     width: contentWidth
     height: 40
@@ -154,7 +156,7 @@ Item {
                 id: workspaceRow
                 z: 1
                 height: strip.height
-                spacing: Metrics.space1
+                spacing: root.slotGap
                 Repeater {
                     model: root.choices
                     delegate: Item {
@@ -187,15 +189,10 @@ Item {
                             width: 22
                             height: width
                             anchors.centerIn: parent
-                            opacity: 1 - 0.3 * root.heldProgress
-                            layer.enabled: root.heldProgress > 0
-                            layer.effect: MultiEffect {
-                                blurEnabled: true
-                                blurMax: 16
-                                blur: 0.08 * root.heldProgress
-                                saturation: -0.15 * root.heldProgress
-                            }
-                            scale: (workspaceMouse.containsMouse ? 1.08 : 1) * (1 - 0.08 * root.heldProgress)
+                            // While Super is held the number takes the slot: the icon gives way completely
+                            // instead of sitting behind the digit, so a slot never shows two things at once.
+                            opacity: 1 - root.heldProgress
+                            scale: (workspaceMouse.containsMouse ? 1.08 : 1) * (1 - 0.2 * root.heldProgress)
                             Behavior on scale { PentadSpatialAnimation { speed: "fast" } }
                             visible: String(source) !== "" && status !== Image.Error
                             fillMode: Image.PreserveAspectFit

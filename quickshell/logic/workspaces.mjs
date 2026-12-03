@@ -136,3 +136,25 @@ export function workspaceChoiceAtSlot(state, outputId, slot) {
     return { id: id, name: id, monitor: output.name, special: false,
         active: id === String(output.activeWorkspaceId), occupied: false };
 }
+
+// What the bar shows beside the workspace strip on one output: the focused window ('window'), the
+// desktop itself when the output's visible workspace holds no windows ('desktop'), or nothing (null).
+// Only the focused output shows either, so two screens never both claim the keyboard. An empty
+// workspace wins over the title, because Hyprland can keep the last window as active for a moment
+// after the focus moves to an empty workspace.
+export function activeTitleState(state, outputId) {
+    if (!state || !Array.isArray(state.outputs) || !Array.isArray(state.workspaces)) return null;
+    var output = state.outputs.find(function(item) {
+        return item.id === String(outputId) || item.name === String(outputId);
+    });
+    if (!output || String(output.id) !== String(state.focusedOutputId)) return null;
+    var activeId = String(output.activeWorkspaceId === undefined ? '' : output.activeWorkspaceId);
+    if (activeId) {
+        var workspace = state.workspaces.find(function(item) { return String(item.id) === activeId; });
+        var occupied = workspace ? (workspace.occupied === undefined ? true : !!workspace.occupied) : false;
+        if (!occupied) return { kind: 'desktop' };
+    }
+    var title = String(state.activeTitle || '');
+    if (!title) return null;
+    return { kind: 'window', title: title, appClass: String(state.activeClass || '') };
+}
