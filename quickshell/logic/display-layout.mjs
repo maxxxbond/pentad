@@ -178,8 +178,12 @@ function freeSpots(outputs, name, x, y) {
     const near = targets.find(target => Math.abs(target - value) <= snapDistance);
     return near === undefined ? value : near;
   };
-  const edgesX = others.flatMap(other => [other.x, other.x + other.width - size.width]);
-  const edgesY = others.flatMap(other => [other.y, other.y + other.height - size.height]);
+  // Not Array.prototype.flatMap: the QML engine does not have it.
+  const edgesX = [], edgesY = [];
+  for (const other of others) {
+    edgesX.push(other.x, other.x + other.width - size.width);
+    edgesY.push(other.y, other.y + other.height - size.height);
+  }
   const spots = [];
   for (const raw of candidates) {
     const spot = { x: Math.round(snap(raw.x, edgesX)), y: Math.round(snap(raw.y, edgesY)), width: size.width, height: size.height };
