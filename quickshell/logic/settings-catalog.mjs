@@ -370,7 +370,8 @@ export const pages = [
     keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
     sections: [
       { id: 'arrange', label: 'Arrange', items: [
-        { key: 'editLayout', kind: 'text', control: 'button', action: 'layout.edit', label: 'Edit layout',
+        { key: 'editLayout', kind: 'text', control: 'link', action: 'layout.edit', label: 'Edit layout',
+          icon: 'material/controls/edit-symbolic.svg',
           help: 'Drag widgets between the bar and the menus, right on the desktop.',
           keywords: ['arrange', 'drag', 'move', 'sections', 'place', 'bar', 'menu'] },
       ] },
