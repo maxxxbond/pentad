@@ -27,6 +27,8 @@ Item {
     readonly property var workspaceApps: Workspaces.representativeWorkspaceApps(value, outputId)
     readonly property var active: choices.find(function(item) { return item.active; }) || null
     readonly property int activeIndex: active ? choices.indexOf(active) : -1
+    // An empty workspace is the Pentad desktop: its slot shows the colour mark where an app icon would be.
+    readonly property bool activeEmpty: !!active && !active.occupied
     readonly property bool expanded: !presentationSuppressed && (held || barRegionHovered || hover.hovered || capsule.activeFocus || focusedWorkspaceId !== "")
     readonly property color fg: Theme.tokens.textStrong
     readonly property int slotSize: 32
@@ -166,6 +168,8 @@ Item {
                         width: root.slotSize
                         height: root.slotSize
                         readonly property bool keyboardFocused: root.focusedWorkspaceId === String(modelData.id)
+                        readonly property bool showsLogo: !!modelData.active && !modelData.occupied && !workspaceIcon.visible
+                        readonly property bool hasPicture: workspaceIcon.visible || showsLogo
                         Rectangle {
                             objectName: "workspace-slot-background-" + modelData.id
                             anchors.fill: parent
@@ -202,18 +206,29 @@ Item {
                             onIconSourcesChanged: iconIndex = 0
                             onStatusChanged: if (status === Image.Error && iconIndex + 1 < iconSources.length) iconIndex++
                         }
+                        PentadLogo {
+                            objectName: String(modelData.id) === "1"
+                                ? "expanded-workspace-logo" : "expanded-workspace-logo-" + modelData.id
+                            colourful: true
+                            pixelSize: Metrics.statusIcon
+                            anchors.centerIn: parent
+                            visible: slot.showsLogo
+                            opacity: 1 - root.heldProgress
+                            scale: (workspaceMouse.containsMouse ? 1.08 : 1) * (1 - 0.2 * root.heldProgress)
+                            Behavior on scale { PentadSpatialAnimation { speed: "fast" } }
+                        }
                         Text {
                             textFormat: Text.PlainText
                             objectName: String(modelData.id) === "1"
                                 ? "expanded-workspace-fallback" : "expanded-workspace-fallback-" + modelData.id
                             anchors.centerIn: parent
-                            text: workspaceIcon.visible || root.held ? Workspaces.workspaceNumberLabel(modelData) : '•'
-                            opacity: workspaceIcon.visible ? root.heldProgress : 1
-                            scale: workspaceIcon.visible ? 0.8 + 0.2 * root.heldProgress : 1
+                            text: slot.hasPicture || root.held ? Workspaces.workspaceNumberLabel(modelData) : '•'
+                            opacity: slot.hasPicture ? root.heldProgress : 1
+                            scale: slot.hasPicture ? 0.8 + 0.2 * root.heldProgress : 1
                             color: slot.keyboardFocused || workspaceMouse.activeFocus || root.held
                                 ? Theme.tokens.text : Theme.tokens.textMuted
                             font.family: Qt.fontFamilies().indexOf('Google Sans Flex') >= 0 ? 'Google Sans Flex' : Theme.tokens.fontFamily
-                            font.pixelSize: workspaceIcon.visible || root.held ? 17 : 14
+                            font.pixelSize: slot.hasPicture || root.held ? 17 : 14
                             font.weight: slot.keyboardFocused || workspaceMouse.activeFocus || root.held ? 700 : Font.Normal
                             renderType: Text.NativeRendering
                             Behavior on color {
@@ -347,7 +362,16 @@ Item {
                     color: Theme.tokens.textMuted
                     font.family: Theme.tokens.fontFamily
                     font.pixelSize: 11
-                    visible: !collapsedAppIcon.visible
+                    visible: !collapsedAppIcon.visible && !collapsedLogo.visible
+                }
+                PentadLogo {
+                    id: collapsedLogo
+                    objectName: "collapsed-workspace-logo"
+                    colourful: true
+                    surface: capsule.color
+                    pixelSize: Metrics.statusIcon
+                    anchors.centerIn: parent
+                    visible: root.activeEmpty && !collapsedAppIcon.visible
                 }
                 Image {
                     id: collapsedAppIcon
