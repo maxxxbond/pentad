@@ -2324,7 +2324,9 @@
     "Text recognition failed.": "Не вдалося розпізнати текст.",
     "Reading the text took too long.": "Читання тексту тривало задовго.",
     "Could not read the area.": "Не вдалося прочитати область.",
-    "Text recognition is not available. Install tesseract.": "Розпізнавання тексту недоступне. Встановіть tesseract."
+    "Text recognition is not available. Install tesseract.": "Розпізнавання тексту недоступне. Встановіть tesseract.",
+    "Recording starts in %1": "Запис почнеться за %1",
+    "Press again to cancel": "Натисніть ще раз, щоб скасувати"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

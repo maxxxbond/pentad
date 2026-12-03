@@ -183,7 +183,7 @@ clipboard need a manual check.
 shortcut and the IPC mode `capture`) shows the usual selection and then an action bar beside the
 chosen area instead of the editor toolbar. `quickshell/logic/capture.mjs` lists the actions: copy,
 save, add to Stash and annotate keep the picture; recognize text, translate, search by image and scan QR code
-read it; record area records it. Copy and save export the area as it is and close. Add to Stash
+read it; pin to screen keeps it above windows; record area records it. Copy and save export the area as it is and close. Add to Stash
 saves it the same way and hands the saved file to Stash (`Shelf.addUris`). Annotate turns
 the overlay into the editor on the same frame. The other actions belong to the area tools:
 `Screenshot.runAction(id, rect)` emits `actionRequested(command)`, `Desktop.command` runs that tool,
@@ -219,6 +219,33 @@ crosses at least once even when the tool answers at once (`SCAN_MIN_MS`); then t
 for a result or red with one shake for a failure, holds `SCAN_FINISH_MS` and fades. A cancel or an
 engine list just fades. The tool works on its own crop of the frozen screen, so the scanner never shows
 in what it reads. With reduced motion the beam stands still and the wash breathes.
+
+### Recording countdown and frame
+
+A recording starts after a 3-2-1 (`RECORD_COUNTDOWN` in `logic/capture.mjs`). `Desktop.beginRecording`
+holds the request and counts down in `recordCountdown`, with the area or output in `recordTarget`;
+pressing record again during the count cancels it. `features/system/RecordOverlay.qml` (one
+input-transparent overlay per output) shows the number in a disc over the area's middle and, for an
+area recording, a frame just outside the area: accent while counting, red and breathing while it
+records (static with reduced motion). `recordingPlacement` puts the frame a few pixels outside the
+area, so the video never shows it, and the countdown is gone before the recorder starts.
+
+### Live text
+
+The Text action in the action bar reads the area once (`Screenshot.readText`: a crop of the frozen
+frame, enlarged when small, sent to the worker's `image.ocr` with `words: true`) and lights every
+recognised line (`features/screenshot/ScreenshotLiveText.qml`, model in `logic/live-text.mjs`). A drag
+selects words in reading order, a double click takes a line and Ctrl+A everything. A small bar right of
+the text copies the selection or covers it with redaction annotations. Escape or a new area clears it.
+
+### Pin to screen
+
+Pin exports the area through the helper's `pin` action into a private file
+(`$XDG_RUNTIME_DIR/pentad-pins/pin-<id>.png`, mode 0600) and `services/CapturePins.qml` keeps it as a
+small window above application windows (`shell/PinHost.qml`, `features/screenshot/CapturePinView.qml`)
+where the area was. Drag moves it, the wheel zooms, a double click resets the zoom, a middle click
+closes it; on hover a capsule offers zoom, copy and close. At most 12 pins are kept; pins follow
+their output and are removed when the shell starts.
 
 ## Capture history
 
