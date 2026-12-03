@@ -200,11 +200,11 @@ ShellRoot {
         visible: true
         implicitWidth: 2048
         implicitHeight: 140
-        color: '#111311'
+        color: '#0D0F0D'
         Item {
             id: capture
             width: 2048; height: 140
-            Rectangle { anchors.fill: parent; color: '#111311' }
+            Rectangle { anchors.fill: parent; color: '#0D0F0D' }
             BarFace { id: wide; x: 0; y: 0; width: 2048; height: 40; horizontalInset: 16; services: root.fixtureServices; outputId: 'wide' }
             BarFace { id: compact; x: 0; y: 80; width: 1024; height: 40; horizontalInset: 16; services: root.fixtureServices; outputId: 'compact' }
         }
@@ -215,7 +215,7 @@ ShellRoot {
         visible: true
         implicitWidth: 1280
         implicitHeight: 180
-        color: '#111311'
+        color: '#0D0F0D'
         BarFace {
             id: tooltipBar
             x: 0; y: 0; width: 1280; height: 40
