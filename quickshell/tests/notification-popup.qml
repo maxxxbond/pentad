@@ -248,16 +248,15 @@ ShellRoot {
             } else if (root.step === 6) {
                 const shape = root.galleryCards("source").map(function(card) {
                     const line = root.findNamed(card, "notification-source-line");
-                    const split = root.findNamed(card, "notification-split-actions");
                     const flow = root.findNamed(card, "notification-actions-flow");
-                    return (line && line.visible ? "L" : "-") + (split && split.visible ? "S" : "-") + (flow && flow.visible ? "F" : "-");
+                    return (card.notice ? "N" : "-") + (line && line.visible ? "L" : "-") + (flow && flow.visible ? "F" : "-");
                 });
-                // Every card names its source; the two with app buttons end in the action row, never the flow.
-                root.check("source-style-header-and-action-row", JSON.stringify(shape) === '["L--","LS-","LS-"]', JSON.stringify(shape));
+                // The title-only notice rests as a capsule; the cards with app buttons name their source and
+                // end in the same action flow as every other look.
+                root.check("source-style-header-and-actions", JSON.stringify(shape) === '["N--","-LF","-LF"]', JSON.stringify(shape));
                 const line = root.galleryCards("line");
                 const heights = line.map(function(card) { return card.compact ? card.height : -1; });
-                root.check("line-style-rests-on-one-line", heights.length === 3 && heights.every(function(height) { return height === 56; }),
-                    JSON.stringify(heights));
+                root.check("line-style-rests-on-one-line", JSON.stringify(heights) === "[40,56,56]", JSON.stringify(heights));
                 const inline = line.length === 3 ? root.findNamed(line[2], "notification-inline-detail") : null;
                 root.check("line-style-keeps-detail-inline", !!inline && inline.visible && inline.width > 0);
             } else if (root.step === 7) {
@@ -274,7 +273,7 @@ ShellRoot {
             } else if (root.step === 10) {
                 const restyled = root.galleryCards("toast");
                 root.check("open-cards-follow-a-style-change", restyled.length === 3 && restyled.every(function(card) {
-                    return card.variant === "line" && card.compact && card.height === 56;
+                    return card.variant === "line" && card.compact && card.height === (card.notice ? 40 : 56);
                 }), JSON.stringify(restyled.map(function(card) { return card.variant + ":" + card.height; })));
                 root.galleryColumn("toast").styleNotifications.cardStyle = "toast";
             } else if (root.step === 11) {

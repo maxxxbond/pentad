@@ -269,68 +269,61 @@ Item {
                     id: groupColumn
                     width: parent.width
                     spacing: Metrics.space2
+                    // A folded stack is one card that carries its own count; an unfolded one gets a slim
+                    // heading to fold it again or clear the app.
                     Item {
                         width: parent.width
-                        height: group.stacked ? 26 : 0
-                        visible: group.stacked
-                        PentadButton {
-                            id: groupHeading
+                        height: group.stacked && group.expanded ? 26 : 0
+                        visible: height > 0
+                        PentadText {
                             anchors.left: parent.left
+                            anchors.leftMargin: Metrics.space2
+                            anchors.right: foldGroup.left
+                            anchors.rightMargin: Metrics.space2
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, Math.max(0, parent.width - clearGroup.width - 6))
-                            controlHeight: 26
-                            leftPadding: Metrics.space2
-                            rightPadding: Metrics.space2
                             text: group.modelData.app
-                            accessibleName: group.modelData.app + " · " + group.modelData.records.length
-                                + root.services.text(" notifications")
-                                + (group.expanded ? root.services.text(", collapse") : root.services.text(", expand"))
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                        }
+                        PentadButton {
+                            id: foldGroup
+                            anchors.right: clearGroup.left
+                            anchors.rightMargin: Metrics.space1
+                            anchors.verticalCenter: parent.verticalCenter
+                            controlHeight: 26
+                            leftPadding: Metrics.space3
+                            rightPadding: Metrics.space2
+                            text: root.services.text("Show less")
+                            accessibleName: group.modelData.app + root.services.text(", collapse")
                             contentItem: Row {
-                                spacing: Metrics.space2
+                                spacing: Metrics.space1
                                 Text {
-                                    id: groupLabel
+                                    id: foldLabel
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.min(implicitWidth, Math.max(0, groupHeading.availableWidth - groupCount.width - groupChevron.width - 12))
-                                    text: groupHeading.text
+                                    text: foldGroup.text
                                     textFormat: Text.PlainText
-                                    color: Theme.tokens.text
+                                    color: foldGroup.hovered ? Theme.tokens.text : Theme.tokens.textMuted
                                     font.family: Theme.tokens.fontFamily
                                     font.pixelSize: Metrics.textCaption
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-                                Rectangle {
-                                    id: groupCount
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.max(height, groupCountLabel.implicitWidth + 10)
-                                    height: 18
-                                    radius: Math.min(width, height) / 2
-                                    color: group.modelData.unread ? Qt.alpha(Theme.tokens.accent, 0.22) : Theme.tokens.layerWell
-                                    PentadText {
-                                        id: groupCountLabel
-                                        anchors.centerIn: parent
-                                        text: group.modelData.records.length
-                                        role: "caption"
-                                        font.weight: Font.Medium
-                                        color: Theme.tokens.text
-                                        Accessible.ignored: true
-                                    }
+                                    font.weight: Font.Medium
                                 }
                                 PentadChevron {
-                                    id: groupChevron
                                     anchors.verticalCenter: parent.verticalCenter
-                                    direction: group.expanded ? "up" : "down"
-                                    engaged: groupHeading.hovered || groupHeading.activeFocus
+                                    direction: "up"
+                                    engaged: foldGroup.hovered || foldGroup.activeFocus
                                     pixelSize: Metrics.panelIcon
                                 }
                             }
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
-                                color: groupHeading.down || groupHeading.hovered ? Theme.tokens.layerHover : "transparent"
-                                border.width: groupHeading.activeFocus ? Metrics.focusRing : 0
+                                color: foldGroup.down || foldGroup.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWell
+                                border.width: foldGroup.activeFocus ? Metrics.focusRing : 0
                                 border.color: Theme.tokens.accent
                             }
-                            onClicked: root.setGroupExpanded(group.modelData.key, !group.expanded)
+                            onClicked: root.setGroupExpanded(group.modelData.key, false)
                         }
                         PentadButton {
                             id: clearGroup
@@ -343,7 +336,7 @@ Item {
                             accessibleName: root.services.text("Clear ") + group.modelData.app
                             background: Rectangle {
                                 radius: Math.min(width, height) / 2
-                                color: clearGroup.down || clearGroup.hovered ? Theme.tokens.layerHover : "transparent"
+                                color: clearGroup.down || clearGroup.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWell
                                 border.width: clearGroup.activeFocus ? Metrics.focusRing : 0
                                 border.color: Theme.tokens.accent
                             }
@@ -360,6 +353,10 @@ Item {
                             outputId: root.outputId
                             now: root.now
                             expanded: root.expandedCards[modelData.key] === true
+                            groupCount: group.stacked && !group.expanded ? group.modelData.records.length : 1
+                            groupUnread: group.modelData.unread
+                            groupKey: group.stacked && !group.expanded ? group.modelData.key : ""
+                            onGroupExpandRequested: root.setGroupExpanded(group.modelData.key, true)
                             objectName: "notification-card-" + modelData.key
                             onExpandedChangedByUser: function(value) { root.setCardExpanded(modelData.key, value); }
                             onActivated: if (root.services.popups) root.services.popups.closeSurface("right", root.outputId)

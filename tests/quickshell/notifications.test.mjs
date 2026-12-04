@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNotificationController, parseNotificationArchive, groupNotifications, routeNotifications,
   notificationButtons, hasDefaultAction, findNotificationWindow, formatNotificationTime, popupPolicy,
-  notificationText } from '../../quickshell/logic/notifications.mjs';
+  notificationText, isNotice, offersOpen } from '../../quickshell/logic/notifications.mjs';
 
 function harness() {
   let wall = 1000, mono = 0, next = 1;
@@ -368,4 +368,28 @@ test('automatic Do not disturb holds popups back but lets critical ones through'
   controller.setFocus(false);
   notify({ title: 'After' });
   assert.ok(controller.read().popups.some(record => record.title === 'After'));
+});
+
+test('a title-only notice becomes a capsule and a card without buttons offers Open', () => {
+  const record = (extra) => Object.assign({ app: 'Example', desktopEntry: '', title: '', body: '', image: '', reply: null,
+    urgency: 'normal', wireId: 7, actions: [] }, extra);
+  assert.equal(isNotice(record({ title: 'Overnight mode on until 08:00' })), true);
+  assert.equal(isNotice(record({ body: 'Update ready' })), true);
+  assert.equal(isNotice(record({ title: 'Claude Code', body: 'Needs your input' })), false);
+  assert.equal(isNotice(record({ title: 'Disk full', urgency: 'critical' })), false);
+  assert.equal(isNotice(record({ title: 'Photo', image: '/tmp/a.png' })), false);
+  assert.equal(isNotice(record({ title: 'Chat', reply: { placeholder: '' } })), false);
+  assert.equal(isNotice(record({ title: 'Call', actions: [{ key: 'answer', label: 'Answer' }] })), false);
+  // A default action alone is the card click, so it never turns a notice into a card.
+  assert.equal(isNotice(record({ title: 'Saved', actions: [{ key: 'default', label: '' }] })), true);
+
+  const asks = { title: 'Claude Code', body: 'Needs your input' };
+  assert.equal(offersOpen(record({ ...asks, actions: [{ key: 'default', label: '' }] })), true);
+  assert.equal(offersOpen(record({ ...asks, desktopEntry: 'kitty' })), true);
+  assert.equal(offersOpen(record(asks)), false);
+  assert.equal(offersOpen(record({ ...asks, desktopEntry: 'kitty', actions: [{ key: 'open', label: 'Show' }] })), false);
+  assert.equal(offersOpen(record({ title: 'Overnight mode on', desktopEntry: 'pentad' })), false);
+  // An archived record has lost its live actions, but its desktop entry can still be opened.
+  assert.equal(offersOpen(record({ ...asks, wireId: null, actions: [{ key: 'default', label: '' }] })), false);
+  assert.equal(offersOpen(record({ ...asks, wireId: null, desktopEntry: 'kitty' })), true);
 });

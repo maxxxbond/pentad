@@ -456,6 +456,19 @@ function sourceNames(record) {
 
 // The title leads unless it is missing or only repeats the app's name; then the body's first
 // line leads and the rest becomes the detail.
+// A notice says everything in its title: no detail, picture, app buttons or reply, and nothing urgent.
+// The center and popups draw it as a one-line capsule instead of a full card.
+export function isNotice(record) {
+  if (!record || record.urgency === 'critical' || record.image || record.reply) return false;
+  if (notificationButtons(record).length > 0) return false;
+  return notificationText(record).detail === '';
+}
+// Cards without app buttons offer one Open button when the source can be reached: the app's own default
+// action, or the desktop entry the shell can launch or focus. A notice stays a single line instead.
+export function offersOpen(record) {
+  if (!record || isNotice(record) || notificationButtons(record).length > 0) return false;
+  return hasDefaultAction(record) || String(record.desktopEntry || '').trim() !== '';
+}
 export function notificationText(record) {
   const title = String(record.title || '').trim(), body = String(record.body || '').trim();
   if (title && !sourceNames(record).has(title.toLowerCase())) return { headline: title, detail: body };
