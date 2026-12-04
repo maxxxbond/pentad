@@ -45,8 +45,10 @@ jobs:
           export PACMAN_GPG_PRIVATE_KEY=$(gpg --batch --armor --export-secret-keys)
           unset GNUPGHOME
           # Nothing is reused from the published repository: this checks the build of both packages.
+          # The site is given as a relative path, as release.yml does.
+          cd /tmp
           SRCDEST=/tmp/srcdest PACMAN_REPO_URL=file:///nonexistent \
-            packaging/pacman/build-repo.sh "$version" packaging/aur/pentad/PKGBUILD /tmp/site
+            "$GITHUB_WORKSPACE/packaging/pacman/build-repo.sh" "$version" "$GITHUB_WORKSPACE/packaging/aur/pentad/PKGBUILD" site
       - name: Install from it with the one-command installer, the way users do
         run: |
           fingerprint=$(gpg --with-colons --show-keys /tmp/site/pentad.asc | awk -F: '$1 == "fpr" { print $10; exit }')
