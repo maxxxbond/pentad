@@ -444,7 +444,7 @@ impl Walk<'_> {
             }
             {
                 let mut folders = self.folders.lock().unwrap();
-                displaced = folders.bind(task.id, key, wd);
+                displaced = folders.bind(task.id, key, wd).map(|stale| (stale, key));
                 self.shared.watched.store(folders.by_watch.len(), Ordering::Relaxed);
             }
             for item in fs::read_dir(&via).into_iter().flatten().flatten() {
@@ -461,10 +461,19 @@ impl Walk<'_> {
         let mut ids = Vec::new();
         {
             let mut index = self.shared.index.write().unwrap();
-            if let Some(stale) = displaced {
+            if let Some((stale, key)) = displaced {
                 // This folder was known under another entry; the disk says it is here now.
                 if stale != task.id && index.is_alive(stale) && index.parent(stale) != NONE {
-                    index.remove(stale);
+                    // The old entry's name may have been taken by another folder since (a listing
+                    // in this walk can already have reused the entry for it). Then the entry stays
+                    // and is read again; only an entry whose name holds no folder now is dropped.
+                    let path = index.path(stale);
+                    let there = fs::symlink_metadata(&path).ok().filter(|info| info.is_dir());
+                    if there.is_some_and(|info| (info.dev(), info.ino()) != key) {
+                        self.missed.lock().unwrap().push(stale);
+                    } else {
+                        index.remove(stale);
+                    }
                 }
             }
             if !index.is_alive(task.id) {
