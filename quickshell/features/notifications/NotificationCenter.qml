@@ -232,34 +232,36 @@ Item {
                 readonly property bool expanded: root.expandedGroups[modelData.key] === true
                 readonly property bool stacked: modelData.records.length > 1
                 readonly property int peeks: stacked && !expanded ? Math.min(2, modelData.records.length - 1) : 0
+                // How much of each sheet shows under the card above it.
+                readonly property int step: 10
                 readonly property Item leadCard: cards.count > 0 ? cards.itemAt(0) : null
                 width: list.width
-                height: groupColumn.height + peeks * 5
+                height: groupColumn.height + peeks * step
                 Accessible.role: Accessible.Grouping
                 Accessible.name: modelData.app
 
-                // Collapsed stacks peek out under the newest card, like sheets in a pile.
+                // A folded stack is a deck: two narrower cards show under the newest one. They are a touch
+                // lighter than the card, not darker, so they stay visible against the dark panel.
                 Repeater {
                     model: group.peeks
                     delegate: ContinuousSurface {
                         required property int index
                         readonly property int depth: index + 1
-                        x: depth * 8
-                        y: (group.leadCard ? group.leadCard.y + groupColumn.y : 0) + depth * 5
+                        x: depth * Metrics.space3
+                        y: (group.leadCard ? group.leadCard.y + groupColumn.y : 0) + depth * group.step
                         z: -depth
-                        width: Math.max(0, group.width - depth * 16)
+                        width: Math.max(0, group.width - depth * Metrics.space3 * 2)
                         height: group.leadCard ? group.leadCard.height : 0
                         extent: group.leadCard ? Math.min(group.leadCard.cornerRadius, height / 2) : Metrics.radiusCard
-                        fill: Theme.tokens.surfaceRaised
-                        opacity: depth === 1 ? 0.7 : 0.4
+                        fill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, depth === 1 ? Metrics.stateHover : Metrics.stateHover / 2))
                     }
                 }
                 MouseArea {
                     // The visible sheet edges unfold the stack.
                     x: 0
-                    y: group.height - group.peeks * 5
+                    y: group.height - group.peeks * group.step
                     width: group.width
-                    height: group.peeks * 5
+                    height: group.peeks * group.step
                     enabled: group.peeks > 0
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.setGroupExpanded(group.modelData.key, true)

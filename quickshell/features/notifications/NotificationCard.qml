@@ -15,8 +15,8 @@ FocusScope {
     property string outputId: ""
     property real now: Date.now()
     property bool replyOpen: false
-    // The lead card of a folded stack stands for its whole group: it carries the count, and its close
-    // button clears the group.
+    // The lead card of a folded stack stands for its whole group: a badge on its icon counts the group,
+    // its chevron unfolds it, and its close button clears it.
     property int groupCount: 1
     property int groupUnread: 0
     property string groupKey: ""
@@ -303,8 +303,7 @@ FocusScope {
                 // The time slot keeps one width at rest and on hover, so nothing beside it moves.
                 readonly property real slot: Math.max(timeLabel.implicitWidth + (unreadDot.visible ? unreadDot.width + 6 : 0),
                     clearButton.width)
-                readonly property real chipRoom: groupChip.visible ? groupChip.width + Metrics.space2
-                    : repeatChip.visible ? repeatChip.width + Metrics.space2 : 0
+                readonly property real chipRoom: repeatChip.visible ? repeatChip.width + Metrics.space2 : 0
                 // What the first text line may use, left of the count and the time slot.
                 readonly property real lineRoom: Math.max(0, lead.width - root.indent - lead.trailInset - slot - Metrics.space2 - chipRoom)
                 // A capsule's end is round, so its time keeps further from the edge than the icon does.
@@ -324,6 +323,35 @@ FocusScope {
                         anchors.fill: parent
                         radius: Math.min(width, height) / 2
                         color: root.critical ? Qt.alpha(Theme.tokens.error, 0.14) : Theme.tokens.layerWell
+                    }
+                    // A folded stack counts itself on the icon, where an app's count is looked for.
+                    Rectangle {
+                        objectName: "notification-group-badge"
+                        z: 1
+                        visible: root.groupCount > 1
+                        x: parent.width - width + 5
+                        y: -5
+                        width: Math.max(height, groupBadgeLabel.implicitWidth + 10)
+                        height: 20
+                        radius: Math.min(width, height) / 2
+                        color: root.groupUnread > 0 ? Theme.tokens.accent : Theme.tokens.layerHover
+                        // A ring of the card's own colour cuts the badge out of the icon well.
+                        border.width: 2
+                        border.color: card.fill
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: root.services.plural(root.groupCount, "{count} notification", "{count} notifications",
+                            { count: root.groupCount })
+                        PentadText {
+                            id: groupBadgeLabel
+                            anchors.centerIn: parent
+                            text: root.groupCount
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            color: root.groupUnread > 0 ? Theme.tokens.onAccent : Theme.tokens.text
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.NoWrap
+                            Accessible.ignored: true
+                        }
                     }
                     PentadIcon {
                         anchors.centerIn: parent
@@ -467,49 +495,6 @@ FocusScope {
                         wrapMode: Text.NoWrap
                     }
                 }
-                // A folded stack names how many notifications it holds, once, and unfolds from here.
-                PentadButton {
-                    id: groupChip
-                    objectName: "notification-group-chip"
-                    anchors.right: parent.right
-                    anchors.rightMargin: lead.trailInset + lead.slot + Metrics.space2
-                    anchors.verticalCenter: timeLabel.verticalCenter
-                    visible: root.groupCount > 1
-                    controlHeight: 20
-                    leftPadding: Metrics.space2
-                    rightPadding: Metrics.space1
-                    text: String(root.groupCount)
-                    accessibleName: root.services.plural(root.groupCount, "{count} notification", "{count} notifications",
-                        { count: root.groupCount }) + root.services.text(", expand")
-                    contentItem: Row {
-                        spacing: 2
-                        PentadText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: groupChip.text
-                            textFormat: Text.PlainText
-                            role: "caption"
-                            color: Theme.tokens.text
-                            font.weight: Font.Medium
-                            wrapMode: Text.NoWrap
-                            Accessible.ignored: true
-                        }
-                        PentadChevron {
-                            anchors.verticalCenter: parent.verticalCenter
-                            direction: "down"
-                            engaged: groupChip.hovered || groupChip.activeFocus
-                            pixelSize: Metrics.panelIcon - 2
-                        }
-                    }
-                    background: Rectangle {
-                        radius: Math.min(width, height) / 2
-                        color: groupChip.down || groupChip.hovered ? Theme.tokens.layerHover
-                            : root.groupUnread > 0 ? Qt.alpha(Theme.tokens.accent, 0.22) : Theme.tokens.layerWell
-                        border.width: groupChip.visualFocus ? Metrics.focusRing : 0
-                        border.color: Theme.tokens.accent
-                    }
-                    onClicked: root.groupExpandRequested()
-                }
-
                 // The detail sits under the title; a picture the app sent becomes a thumbnail beside it.
                 Item {
                     id: bodyRow
@@ -557,10 +542,12 @@ FocusScope {
             }
 
             // Actions start on the text column; a text cut short gets a quiet chevron at the row's far end.
+            // On a folded stack the chevron unfolds the stack instead.
             Item {
                 id: actionRow
+                readonly property bool unfolds: root.groupCount > 1
                 readonly property bool canExpand: !root.compact
-                    && (root.expanded || headlineLabel.truncated || detailLabel.truncated)
+                    && (unfolds || root.expanded || headlineLabel.truncated || detailLabel.truncated)
                 x: root.indent - (root.bold ? 10 : 0)
                 width: content.width - x
                 height: Math.max(actions.height, canExpand ? expandButton.height : 0)
@@ -572,9 +559,10 @@ FocusScope {
                     width: Metrics.controlSmall
                     controlHeight: Metrics.controlSmall
                     visible: actionRow.canExpand
-                    chevron: root.expanded ? "up" : "down"
-                    accessibleName: root.expanded ? root.services.text("Collapse") : root.services.text("Expand")
-                    onClicked: root.toggleExpanded()
+                    chevron: root.expanded && !actionRow.unfolds ? "up" : "down"
+                    accessibleName: actionRow.unfolds ? root.services.text("Show all {count}", { count: root.groupCount })
+                        : root.expanded ? root.services.text("Collapse") : root.services.text("Expand")
+                    onClicked: actionRow.unfolds ? root.groupExpandRequested() : root.toggleExpanded()
                 }
                 Flow {
                     id: actions
