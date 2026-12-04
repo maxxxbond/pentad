@@ -206,9 +206,24 @@ class SteamHookTest(unittest.TestCase):
                  ('gamescope -f -- %command%', 'gamescope -f -- pentad play -- %command%')]
         for before, after in cases:
             self.assertEqual(play.with_hook(before, 'pentad'), after)
-            self.assertEqual(play.with_hook(after, '/other/pentad'), after)
+            self.assertEqual(play.with_hook(after, 'pentad'), after)
+            self.assertEqual(play.with_hook(after, '/other/pentad'), after.replace('pentad play', '/other/pentad play'))
         self.assertEqual(play.without_hook('pentad play -- %command%'), '')
         self.assertEqual(play.without_hook("VAR=1 '/opt/my games/pentad' play -- %command% -x"), 'VAR=1 %command% -x')
+
+    def test_a_build_in_a_checkout_hooks_its_own_script_not_an_older_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            checkout = Path(folder)
+            helper = checkout / 'dist' / 'quickshell' / 'helpers' / 'pentad_play.py'
+            helper.parent.mkdir(parents=True)
+            helper.write_text('')
+            (checkout / 'scripts').mkdir()
+            (checkout / 'scripts' / 'pentad').write_text('')
+            with patch.object(play, '__file__', str(helper)), patch.object(play.shutil, 'which', return_value='/usr/bin/pentad'):
+                self.assertEqual(play.hook_command(), str(checkout / 'scripts' / 'pentad'))
+            with patch.object(play, '__file__', str(helper)), \
+                    patch.object(play.shutil, 'which', return_value=str(checkout / 'scripts' / 'pentad')):
+                self.assertEqual(play.hook_command(), 'pentad')
 
     def test_keyvalues_round_trip_unchanged(self):
         self.assertEqual(play.kv_dump(play.kv_parse(LOCALCONFIG)) + '\n', LOCALCONFIG)
