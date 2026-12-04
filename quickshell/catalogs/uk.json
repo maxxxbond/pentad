@@ -246,7 +246,7 @@
     "Browser": "Браузер",
     "Browsing history": "Історія перегляду",
     "Brush": "Пензель",
-    "Build bar menus ahead of time so they open instantly. Uses more memory. After switching to Save memory, menus that are already built are released when the shell restarts.": "Заздалегідь будувати меню бару, щоб вони відкривалися миттєво. Займає більше оперативної пам’яті. Якщо перемкнути на економію пам’яті, уже побудовані меню звільняться з перезапуском оболонки.",
+    "Speed builds every bar menu ahead of time so even the first open is instant, at the cost of more memory. Save memory builds a menu when the pointer reaches the bar. After switching to Save memory, menus that are already built are released when the shell restarts.": "Швидкість заздалегідь будує всі меню бару, тож навіть перше відкриття миттєве, але займає більше оперативної пам’яті. Економія пам’яті будує меню, коли вказівник наближається до бару. Якщо перемкнути на економію пам’яті, уже побудовані меню звільняться з перезапуском оболонки.",
     "Built-in help": "Вбудована довідка",
     "By hand": "Зробити вручну",
     "Cable unplugged": "Кабель не під’єднано",

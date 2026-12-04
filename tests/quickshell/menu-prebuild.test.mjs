@@ -5,10 +5,10 @@ import { barMenuModes, nextPrebuild, prebuildEnabled, prebuildOrder } from '../.
 const none = () => ({ right: false, left: false, activity: false });
 const bar = (due, prepared = none()) => ({ due, prepared });
 
-test('speed is the default and only memory turns building ahead of time off', () => {
+test('memory is the default and only speed builds menus ahead of time', () => {
   assert.deepEqual(barMenuModes, ['speed', 'memory']);
-  assert.equal(prebuildEnabled(undefined), true);
-  assert.equal(prebuildEnabled({}), true, 'an old document without the key keeps the default');
+  assert.equal(prebuildEnabled(undefined), false);
+  assert.equal(prebuildEnabled({}), false, 'an old document without the key keeps the default');
   assert.equal(prebuildEnabled({ barMenus: 'speed' }), true);
   assert.equal(prebuildEnabled({ barMenus: 'memory' }), false);
 });

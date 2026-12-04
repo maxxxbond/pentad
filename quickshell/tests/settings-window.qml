@@ -907,17 +907,17 @@ ShellRoot {
                     && root.findBy(page, function(candidate) { return candidate.text === "32 GB (31.3 GB available)"; }) !== null
                     && root.findBy(page, function(candidate) { return candidate.text === "1 h 2 min"; }) !== null);
 
-                // Bar menus: speed (built ahead of time) by default, memory on request; saved in interface.
+                // Bar menus: memory (built on hover or open) by default, speed on request; saved in interface.
                 controller.openPage("system");
                 wait(300);
                 const barMenusField = root.findNamed(page, "settings-field-barMenus");
-                root.check("bar-menus-row-renders-with-speed-default", barMenusField !== null && barMenusField.visible
-                    && fakeConfig.documents.interface.barMenus === "speed"
+                root.check("bar-menus-row-renders-with-memory-default", barMenusField !== null && barMenusField.visible
+                    && fakeConfig.documents.interface.barMenus === "memory"
                     && root.findNamed(barMenusField, "settings-row-info") !== null);
-                if (barMenusField) barMenusField.change("memory");
+                if (barMenusField) barMenusField.change("speed");
                 saved = root.lastSave();
                 root.check("bar-menus-saves-interface", saved !== null && saved.name === "interface"
-                    && saved.document.barMenus === "memory" && saved.document.language === "auto"
+                    && saved.document.barMenus === "speed" && saved.document.language === "auto"
                     && saved.document.notificationPopups === 1, saved ? JSON.stringify(saved.document) : "no save");
                 root.settle(saved.requestId);
                 wait(50);
@@ -943,7 +943,7 @@ ShellRoot {
                 wait(50);
                 saved = root.lastSave();
                 root.check("super-key-pick-saves-interface", saved !== null && saved.name === "interface"
-                    && saved.document.superKeyLogo === "tux" && saved.document.barMenus === "memory"
+                    && saved.document.superKeyLogo === "tux" && saved.document.barMenus === "speed"
                     && saved.document.language === "auto", saved ? JSON.stringify(saved.document) : "no save");
                 if (saved) root.settle(saved.requestId);
                 wait(400);

@@ -813,10 +813,11 @@ export const pages = [
     keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental'],
     sections: [
       { id: 'performance', half: true, label: 'Performance', items: [
-        { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'speed',
+        { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'memory',
           label: 'Bar menus',
           options: [opt('speed', 'Speed'), opt('memory', 'Save memory')],
-          help: 'Build bar menus ahead of time so they open instantly. Uses more memory. '
+          help: 'Speed builds every bar menu ahead of time so even the first open is instant, at the cost of more memory. '
+            + 'Save memory builds a menu when the pointer reaches the bar. '
             + 'After switching to Save memory, menus that are already built are released when the shell restarts.' },
       ] },
       { id: 'backup', half: true, label: 'Backups',
