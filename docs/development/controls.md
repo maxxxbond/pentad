@@ -113,6 +113,53 @@ In the short labels, `r≠`, `insets≠` and `curve≠` correspond to these viol
 
 `leadingIcon` puts an icon before the label; `iconSource` alone still makes a round icon button. A setting that is only an action is never a lone button on an empty row: a catalog item with `control: 'button'` or `'link'` renders as an action row (`PentadListRow` with `iconWell`), led by a round badge with its `icon` (required), its `label` over its `help` as the subtitle, and a chevron for `link` (it opens another place). `tone: 'danger'` makes the badge red for actions that reset what the user set.
 
+## Tool template
+
+Every sidebar tool is built from the same parts, top to bottom: the input (files or text), a result zone, the options, and the action bar. Which parts a tool shows depends on its type:
+
+| Type | What it does | Result zone | Choosing the mode |
+| --- | --- | --- | --- |
+| Transform | changes one input in one of several ways (Image converter, PDF tools, Video & audio, Text case, Encode & decode, Colour formats, YAML and JSON) | `PentadStage` showing the input already changed, with a before and after pill | `PentadDial` when there are two or more modes |
+| Readout | reads several facts out of one input (Timestamp, Units, Checksum, JSON check, archive contents) | one `PentadReadout` row per value, all shown at once, each with its own copy button | no dial: every value is visible; plain settings are segments or a dropdown |
+| Generator | makes one thing from the input (QR code, Translate) | `PentadStage` with the made thing | none, or a dropdown for a long list such as languages |
+
+Rules that hold for every type:
+
+1. The input is always on top, in the same place.
+2. The result zone shows facts only: the real new size, the real text, never a guessed file size.
+3. `PentadDial` is for two to about ten modes of the same input whose result is shown live above it. One mode means no dial; a long list of plain values (languages, units, algorithms) is a `PentadSegmented` of up to six options or a `PentadComboBox`.
+4. Each option is one `PentadSegmented` (up to six choices), else a dropdown, else a field.
+5. `PentadActionBar` holds at most one accent action (Run, Save, Make) that fills the row, and round icon buttons for what you do with the result: Copy, Use in another tool, Show in folder. A tool that computes as you type has no primary.
+
+```qml
+PentadStage {
+    width: parent.width
+    before: '6016 × 3384'
+    after: '1280 × 720'
+    Image { anchors.fill: parent; source: preview; fillMode: Image.PreserveAspectCrop }
+}
+PentadDial {
+    width: parent.width
+    accessibleName: 'Case'
+    modes: [{ id: 'camel', label: 'camelCase', symbol: 'tools/data-object' }, { id: 'kebab', label: 'kebab-case', symbol: 'tools/remove' }]
+    current: settings.mode
+    onPicked: function(id) { settings.saveMode(id); }
+}
+PentadReadout { width: parent.width; label: 'ISO 8601'; value: '2026-12-04T01:06:00+01:00' }
+PentadActionBar {
+    width: parent.width
+    primaryText: 'Resize'
+    actions: [{ id: 'copy', symbol: 'screenshot/content-copy', name: 'Copy' }]
+    onPrimaryClicked: start()
+    onActivated: function(id) { if (id === 'copy') copyResult(); }
+}
+```
+
+- `PentadDial`: `modes` is `[{ id, label, symbol }]`, with `symbol` a path under `assets/icons/material/` without `-symbolic.svg`. The host owns the state: `current` names the chosen mode and `picked(id)` asks for another. Click, drag, the mouse wheel and the arrow keys turn it; it reports `PageTabList` with `PageTab` cells and follows reduced motion.
+- `PentadStage`: a `layerWell` card whose content goes inside; `contentHeight` is the room above the pill. Leave `after` empty to hide the pill.
+- `PentadReadout`: `label` over a selectable `value`; `emphasized` sets the value in title size for the one main answer.
+- `PentadActionBar`: `primaryText` empty hides the primary; `actions` are `[{ id, symbol, name, enabled? }]` and report `activated(id)`.
+
 ## Segmented control
 
 `PentadSegmented` is the one segmented control and tab switcher: a capsule track with a lighter thumb that slides to the selected segment. Segments have equal width; `implicitWidth` fits the widest label (at least `segmentMinimumWidth` per option, 96 px by default, and 160 overall) and `height` defaults to `Metrics.controlMedium`. A host that wants short labels to stay compact, such as a settings row, lowers `segmentMinimumWidth`. The track and the thumb are true capsules (`ContinuousSurface { capsule: true }`).

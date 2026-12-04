@@ -56,3 +56,7 @@ PentadEffectsAnimation 1.0 PentadEffectsAnimation.qml
 PentadColorAnimation 1.0 PentadColorAnimation.qml
 PentadProgressRing 1.0 PentadProgressRing.qml
 PentadWidgetFace 1.0 PentadWidgetFace.qml
+PentadDial 1.0 PentadDial.qml
+PentadStage 1.0 PentadStage.qml
+PentadReadout 1.0 PentadReadout.qml
+PentadActionBar 1.0 PentadActionBar.qml
