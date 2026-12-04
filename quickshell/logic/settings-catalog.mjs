@@ -50,7 +50,7 @@ export const pages = [
       ] },
       { id: 'apps', half: true, label: 'Apps', items: [
         toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
-          { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, and switches a GTK 3 theme to its light or dark variant when both are installed.' }),
+          { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty and fish the Pentad colors.' }),
       ] },
       { id: 'motion', half: true, label: 'Motion', items: [
         toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,

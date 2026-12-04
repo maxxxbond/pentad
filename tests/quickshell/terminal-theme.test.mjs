@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { contrastLc, contrastLevels } from '../../quickshell/logic/theme.mjs';
+import { fishTheme, generatedMark, kittyTheme, terminalPalettes, terminalThemeFiles } from '../../quickshell/logic/terminal-theme.mjs';
+
+const theme = { appearance: 'auto', accent: '#869677', fontFamily: 'Geist', reducedMotion: false };
+const hex = /^#[0-9A-F]{6}$/;
+
+test('both appearances give sixteen readable ANSI colours on the Pentad surface', () => {
+  const palettes = terminalPalettes(theme);
+  assert.equal(palettes.dark.background, '#0D0F0D');
+  assert.equal(palettes.light.background, '#F9FAF7');
+  for (const palette of Object.values(palettes)) {
+    assert.equal(palette.ansi.length, 16);
+    palette.ansi.forEach(color => assert.match(color, hex));
+    assert.ok(contrastLc(palette.foreground, palette.background) >= contrastLevels.body);
+    // red, green, yellow, blue, magenta, cyan and their bright variants are text colours
+    for (const index of [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14])
+      assert.ok(contrastLc(palette.ansi[index], palette.background) >= contrastLevels.secondary, `${palette.appearance} color${index}`);
+    assert.ok(contrastLc(palette.accent, palette.background) >= contrastLevels.content);
+  }
+});
+
+test('the accent and a wallpaper palette carry over into the terminal', () => {
+  const blue = terminalPalettes(Object.assign({}, theme, { accent: '#4F7BD9' }));
+  assert.equal(blue.dark.cursor, '#4F7BD9');
+  const grown = terminalPalettes(Object.assign({}, theme, { accent: '#C2563A', palette: 'wallpaper' }));
+  assert.notEqual(grown.dark.background, '#0D0F0D');
+});
+
+test('kitty gets three automatic theme files and fish one theme with both variants, all marked', () => {
+  const files = terminalThemeFiles(theme, 'dark');
+  assert.deepEqual(Object.keys(files.kitty).sort(), ['dark', 'light', 'no-preference']);
+  // Without a color scheme from the desktop, kitty shows the appearance Pentad has now.
+  assert.equal(files.kitty['no-preference'], files.kitty.dark);
+  assert.equal(terminalThemeFiles(theme, 'light').kitty['no-preference'], files.kitty.light);
+  for (const text of [...Object.values(files.kitty), files.fish]) assert.ok(text.startsWith(generatedMark + '\n'));
+  assert.match(files.kitty.dark, /^background #0D0F0D$/m);
+  assert.match(files.kitty.dark, /^color15 #F2F4F1$/m);
+  assert.match(files.fish, /^\[light\]$/m);
+  assert.match(files.fish, /^\[dark\]$/m);
+  assert.match(files.fish, /^# preferred_background: 0d0f0d$/m);
+  // Every fish variable appears once per variant.
+  const dark = files.fish.split('[dark]')[1].split('\n').filter(line => line.startsWith('fish_')).map(line => line.split(' ')[0]);
+  assert.equal(new Set(dark).size, dark.length);
+  assert.equal(kittyTheme(terminalPalettes(theme).dark), files.kitty.dark);
+  assert.equal(fishTheme(terminalPalettes(theme)), files.fish);
+});
