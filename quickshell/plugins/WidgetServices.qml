@@ -55,6 +55,7 @@ QtObject {
     property var phone
     property var updates
     property var batteryCare
+    property var deviceBatteries
     property var sessionRestore
     property var focusSessions
     property var gameMode

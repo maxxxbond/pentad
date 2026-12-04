@@ -133,6 +133,10 @@ Item {
                     brightness: root.brightness
                     onDetailsRequested: function(section) { root.openDetails(section); }
                 }
+                DeviceBatteryList {
+                    width: controls.width
+                    services: root.services
+                }
                 Column {
                     id: rightWidgets
                     width: controls.width
