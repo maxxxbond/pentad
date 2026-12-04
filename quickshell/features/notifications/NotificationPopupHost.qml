@@ -20,6 +20,8 @@ Item {
             name: output.name
         };
     }) : []
+    // Cards start under the bar, or at the top edge while game mode hides the bar (BarWindow.belowBar).
+    readonly property real belowBar: barWindow.belowBar !== undefined ? barWindow.belowBar : services.config.documents.layout.barHeight
     readonly property string focusedOutputId: {
         const focused = Workspaces.focusedOutput(services.hyprland.state);
         return focused ? focused.name : "";
@@ -101,10 +103,10 @@ Item {
         // Cards keep their place; the window adds shadow room around them.
         readonly property int room: Metrics.overlayShadowRoom
         implicitWidth: 360 + 2 * room
-        implicitHeight: Math.min(root.expandedHeight, Math.max(124, (root.barWindow.screen ? root.barWindow.screen.height : 800) - root.services.config.documents.layout.barHeight - 24)) + 2 * room
+        implicitHeight: Math.min(root.expandedHeight, Math.max(124, (root.barWindow.screen ? root.barWindow.screen.height : 800) - root.belowBar - 24)) + 2 * room
         anchor.window: root.barWindow
         anchor.rect.x: Math.max(0, root.barWindow.width - width - 16 + room)
-        anchor.rect.y: root.services.config.documents.layout.barHeight + 12 - room
+        anchor.rect.y: root.belowBar + 12 - room
         anchor.rect.width: 1
         anchor.rect.height: 1
         anchor.edges: Edges.Top | Edges.Right

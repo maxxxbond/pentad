@@ -45,6 +45,8 @@ PanelWindow {
     // input. The window and its reserved space stay, so nothing behind the game moves.
     readonly property bool gameHidden: !!services.gameMode && services.gameMode.barHiddenOn !== ""
         && services.gameMode.barHiddenOn === outputId
+    // Where cards that sit under the bar start: below the bar, or at the top edge while it is hidden.
+    readonly property int belowBar: gameHidden ? 0 : services.config.documents.layout.barHeight
     readonly property var activityController: {
         var selectedId = services.popups.instanceFor('activity', outputId);
         if (!selectedId) {
@@ -144,7 +146,7 @@ PanelWindow {
         services: window.services
         outputId: window.outputId
         brightness: window.brightness
-        topInset: window.margins.top + window.services.config.documents.layout.barHeight + 12
+        topInset: window.margins.top + window.belowBar + 12
     }
     SurfaceHost {
         id: leftSurface
