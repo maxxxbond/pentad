@@ -48,7 +48,7 @@ test('the overview and the switcher follow the same rules as the mode', () => {
 
 test('settings default on (tearing off) and a damaged rules object is ignored', () => {
   assert.deepEqual(gameSettings({}), { enabled: true, playSpace: true, holdNotifications: true, keepAwake: true,
-    nightLightOff: true, performance: true, gamemode: true, hideBar: true, adaptiveSync: true, tearing: false, rules: {} });
+    nightLightOff: true, performance: true, gamemode: true, hideBar: true, adaptiveSync: true, tearing: false, awayQuiet: true, awayPause: false, stayOn: true, holdBackground: true, playTime: true, rules: {} });
   assert.equal(gameSettings({ gameMode: false, gameRules: { A: 'x' } }).enabled, false);
   assert.deepEqual(gameSettings({ gameRules: { A: 'x' } }).rules, {});
   const parsed = parseDocument('interface', '{}');

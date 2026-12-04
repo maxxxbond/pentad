@@ -22,6 +22,11 @@ export const gameDefaults = Object.freeze({
   gameHideBar: true,
   gameAdaptiveSync: true,
   gameTearing: false,
+  gameAwayQuiet: true,
+  gameAwayPause: false,
+  gameStayOn: true,
+  gameHoldBackground: true,
+  gamePlayTime: true,
 });
 export const gameToggleKeys = Object.freeze(Object.keys(gameDefaults));
 export const gameRuleValues = Object.freeze(['auto', 'game', 'never']);
@@ -67,6 +72,11 @@ export function gameSettings(preferences) {
     hideBar: flag('gameHideBar'),
     adaptiveSync: flag('gameAdaptiveSync'),
     tearing: flag('gameTearing'),
+    awayQuiet: flag('gameAwayQuiet'),
+    awayPause: flag('gameAwayPause'),
+    stayOn: flag('gameStayOn'),
+    holdBackground: flag('gameHoldBackground'),
+    playTime: flag('gamePlayTime'),
     rules: validGameRules(value.gameRules) ? value.gameRules : {},
   };
 }

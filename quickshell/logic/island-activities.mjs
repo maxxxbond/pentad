@@ -1,5 +1,6 @@
 import { formatTimer } from './clock.mjs';
 import { workingTitle } from './tool-feedback.mjs';
+import { duration } from './focus-session.mjs';
 
 // How long a passing event (a charger plugged in, a device connected) holds the island before the
 // island goes back to what it showed.
@@ -31,8 +32,28 @@ export function deviceEvent(previousDevices, nextDevices) {
 // A result with a file to open (a saved clip or recording) stays longer, so there is time to press it.
 export const FILE_RESULT_MS = 6000;
 
+// A play time reminder holds a little longer, as the bar comes back over the game only for it.
+export const REMINDER_MS = 8000;
+
 export function transientMs(event) {
+  if (event && event.kind === 'game-reminder') return REMINDER_MS;
   return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
+}
+
+// Game mode's play time reminder ('break' or 'late') after `played` seconds of play.
+export function gameReminderEvent(reminder, played) {
+  return reminder === 'break' || reminder === 'late'
+    ? { kind: 'game-reminder', reminder, played: Math.max(0, Math.floor(Number(played) || 0)) } : null;
+}
+
+// A game closed after `played` seconds with nothing waiting: the island names the time for a moment.
+export function gamePlayedEvent(title, played) {
+  return title ? { kind: 'game-played', title: String(title), played: Math.max(0, Math.floor(Number(played) || 0)) } : null;
+}
+
+// Pressing the island while it lists what waited during a game opens the notification center.
+export function opensNotifications(activity) {
+  return !!activity && activity.kind === 'game-missed';
 }
 
 export function transientFrom(event, now) {
@@ -61,11 +82,12 @@ export function opensActivity(activity) {
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
-// session or its break, a game waiting in the background, the timer, and running file jobs. `null`
+// session or its break, a game waiting in the background, what waited while a game had the screen
+// (`missed`: { count, apps, played }), the timer, and running file jobs. `null`
 // leaves the island to the player or the idle logo. `jobs` (logic/jobs.mjs islandJobs) names the job
 // and how far it is; without it the island only counts `fileJobs`.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  screenShare = false, focus = null, game = null, timerVisible = false, fileJobs = 0, jobs = null } = {}) {
+  screenShare = false, focus = null, game = null, missed = null, timerVisible = false, fileJobs = 0, jobs = null } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
@@ -79,9 +101,14 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
   // With several games waiting, `position` of `count` says which one it shows; the wheel goes through them.
   if (game && game.title) {
     const count = Math.max(1, Math.floor(game.count || 1));
-    return { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
+    const activity = { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
       position: Math.max(1, Math.min(count, Math.floor(game.position || 1))), count };
+    if (game.waiting > 0) activity.waiting = Math.floor(game.waiting);
+    return activity;
   }
+  if (missed && missed.count > 0)
+    return { kind: 'game-missed', count: Math.floor(missed.count), apps: Array.isArray(missed.apps) ? missed.apps.slice(0, 3).map(String) : [],
+      played: Math.max(0, Math.floor(missed.played || 0)) };
   if (timerVisible) return { kind: 'timer' };
   if (jobs && jobs.count > 0)
     return { kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
@@ -116,10 +143,30 @@ export function activityPresentation(activity, text = english, plural = englishP
     case 'focus-break':
       return { icon: 'controls/coffee', tone: 'success', title: text('Break'), detail: formatTimer(activity.remainingSeconds),
         hoverIcon: 'activity/stop-circle', hoverTitle: text('End break') };
-    case 'game':
-      return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
-        detail: activity.count > 1 ? `${formatTimer(activity.elapsedSeconds)} · ${activity.position}/${activity.count}` : formatTimer(activity.elapsedSeconds),
+    case 'game': {
+      const parts = [formatTimer(activity.elapsedSeconds)];
+      if (activity.count > 1) parts.push(`${activity.position}/${activity.count}`);
+      if (activity.waiting > 0) parts.push(plural(activity.waiting, '{count} waiting', '{count} waiting'));
+      return { icon: 'activity/sports-esports', tone: 'text', title: activity.title, detail: parts.join(' · '),
         hoverIcon: 'activity/sports-esports', hoverTitle: text('Resume') };
+    }
+    case 'game-missed': {
+      const parts = [];
+      if (activity.played >= 60) parts.push(duration(activity.played, text));
+      parts.push(plural(activity.count, '{count} notification', '{count} notifications'));
+      if (activity.apps.length) parts.push(activity.apps.slice(0, 2).join(', '));
+      return { icon: 'notifications', tone: 'text', title: text('While you played'), detail: parts.join(' · '),
+        hoverIcon: 'notifications', hoverTitle: text('Show notifications') };
+    }
+    case 'game-reminder':
+      return activity.reminder === 'late'
+        ? { icon: 'controls/bedtime', tone: 'warning', title: text('It is getting late'),
+          detail: text('Playing for {time}', { time: duration(activity.played, text) }) }
+        : { icon: 'controls/coffee', tone: 'warning', title: text('Time for a break?'),
+          detail: text('Playing for {time}', { time: duration(activity.played, text) }) };
+    case 'game-played':
+      return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
+        detail: text('Played {time}', { time: duration(activity.played, text) }) };
     case 'charging':
       return { icon: 'activity/bolt', tone: 'success', title: text('Charging'),
         detail: activity.percent === null ? '' : `${activity.percent}%` };

@@ -5,18 +5,22 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/game-mode.mjs" as Rules
+import "../logic/game-care.mjs" as Care
 import "../logic/game-identification.mjs" as Identification
 import "../logic/notification-focus.mjs" as NotificationFocus
 
-// Game mode (logic/game-mode.mjs).
+// Game mode (logic/game-mode.mjs, logic/game-care.mjs).
 //
 // The mode is on while a game covers the screen and has the focus. Each effect has its own switch in
-// Settings → Games and is undone when the game loses the screen:
+// Settings → Games. What the person meets (held popups, the hidden bar, the awake screen) follows the
+// focus; what the display and the machine feel (night light, power profile, GameMode, VRR, tearing)
+// stays until the game closes, so leaving the game with Alt+Tab and coming back changes no display
+// mode and nothing flickers:
 //
 //   Play space           the game moves to a workspace of its own (9000 and up) and, when it closes,
 //                        the workspace it came from is shown again;
 //   notifications        popups are held as an automatic Do not disturb reason ("game"); when the
-//                        session ends one notification says how many are waiting;
+//                        game closes the island says what waited (`missed`);
 //   keep awake           the screen does not dim or lock (an idle inhibitor for the session);
 //   night light          switched off if it was on, and back on afterwards;
 //   performance          the "performance" power profile if the machine has one, the earlier profile
@@ -29,10 +33,15 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 //
 // VRR and tearing are changed only when they were off, and put back afterwards.
 //
-// With the game still open but out of focus the session is "away": nothing is changed, and the island
-// names the game and leads back to it (resume()). Every game still open waits in `games`, the last one
-// played first; the island's mouse wheel picks among them (cycle()). Preview and safe mode never start
-// a session.
+// With the game still open but out of focus the session is "away": the island names the game and
+// leads back to it (resume()). Every game still open waits in `games`, the last one played first; the
+// island's mouse wheel picks among them (cycle()). A game in the background is turned down to a fifth
+// of its sound and, when asked, frozen until it has the focus again (`background`).
+//
+// Around the games: play time is counted, with a break and a late-hour reminder that show the bar
+// and the island for a moment (reminded()); the computer does not sleep while a game is open or
+// Steam downloads, and background work waits then (`holdBackground`). Preview and safe mode never
+// start a session.
 QtObject {
     id: root
     property var config
@@ -46,6 +55,7 @@ QtObject {
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var settings: Rules.gameSettings(documentValue)
+    readonly property var care: Care.careSettings(documentValue)
     readonly property bool enabled: settings.enabled && !preview && !safeMode
     property var session: Rules.idleGame()
     property double now: Date.now()
@@ -62,9 +72,39 @@ QtObject {
     readonly property int pickedElapsed: pickedGame ? Rules.gameElapsedSeconds({ phase: "away", since: pickedGame.since }, now) : 0
     // What the mode changed for the game on screen, and so what to put back; null while it is off.
     property var applied: null
-    readonly property bool holdingNotifications: !!applied && applied.notifications === true
-    // The screen whose bar steps aside for the game, or "".
-    readonly property string barHiddenOn: applied && applied.bar ? applied.bar : ""
+    readonly property bool holdingNotifications: playing && !!applied && applied.notifications === true
+    // The screen whose bar steps aside for the game, or "". A reminder brings the bar back for a moment.
+    readonly property string barHiddenOn: playing && !reminding && applied && applied.bar ? applied.bar : ""
+    // The window the mode's effects were planned for.
+    property string appliedFor: ""
+    // The stretches the current game had the screen ([[start, end]]), and those of the game that just
+    // closed, whose held notifications the island lists until they are read (`missed`).
+    property var stretches: []
+    property var missedStretches: []
+    property int missedPlayed: 0
+    readonly property var missed: missedStretches.length && notifications && notifications.state
+        ? Care.missedSummary(notifications.state.history || [], missedStretches) : null
+    // Held so far while a game waits in the background, for the island's game pill.
+    readonly property int waiting: {
+        if (playing || !settings.holdNotifications || !stretches.length || !notifications || !notifications.state) return 0;
+        const summary = Care.missedSummary(notifications.state.history || [], stretches);
+        return summary ? summary.count : 0;
+    }
+    // Games in the background: address → { pid, saved, paused }; and every open game's process.
+    property var background: ({})
+    property var pids: ({})
+    property bool recovered: false
+    // Play time (logic/game-care.mjs advanceClock) and the reminder showing now.
+    property var clock: Care.idleClock()
+    property bool reminding: false
+    signal reminded(string kind, int played)
+    // A game closed after `played` seconds and nothing waited for the person.
+    signal sessionEnded(string title, int played)
+    // Steam downloads (tools/pentad_game_downloads.py) and why the computer stays on: 'game', 'download' or ''.
+    property var downloads: ({ steam: false, downloading: [] })
+    readonly property string stayOnReason: enabled ? Care.stayOnReason({ games: games.length, downloading: downloads.downloading.length }) : ""
+    readonly property bool holdBackground: settings.holdBackground && stayOnReason !== ""
+    readonly property string helpersDir: config && config.helperPath ? String(config.helperPath).replace(/\/[^\/]*$/, "") : ""
     // The Hyprland options the mode changed for this session ({ vrr, tearing }, see syncChanges), and
     // so what to put back.
     property var syncApplied: null
@@ -118,6 +158,7 @@ QtObject {
         if (!root.enabled) {
             if (root.session.phase !== "idle") root.session = Rules.idleGame();
             if (root.games.length) root.games = [];
+            if (Object.keys(root.background).length) root.releaseAll();
             return;
         }
         const top = Hyprland.activeToplevel;
@@ -138,6 +179,125 @@ QtObject {
         if (next !== root.session) root.session = next;
         const games = Rules.trackGames(root.games, root.session, open);
         if (JSON.stringify(games) !== JSON.stringify(root.games)) root.games = games;
+        if (!root.recovered && toplevels.length) recover(toplevels);
+        rememberPids(toplevels);
+        if (root.session.phase !== "idle") {
+            const stretches = Care.addStretch(root.stretches, root.playing, root.now);
+            if (stretches !== root.stretches) root.stretches = stretches;
+        }
+        countPlayTime();
+        planBackground(top ? address(top) : "");
+    }
+    function rememberPids(toplevels) {
+        const pids = {};
+        for (let i = 0; i < toplevels.length; i++) {
+            const where = address(toplevels[i]);
+            if (!root.games.some(game => game.address === where)) continue;
+            const pid = Number(details(toplevels[i]).pid) || 0;
+            if (pid > 1) pids[where] = pid;
+        }
+        if (JSON.stringify(pids) !== JSON.stringify(root.pids)) root.pids = pids;
+    }
+
+    // A shell that stopped while a game was frozen leaves it frozen: the first look lets every game run.
+    function recover(toplevels) {
+        root.recovered = true;
+        for (let i = 0; i < toplevels.length; i++) {
+            const pid = Number(details(toplevels[i]).pid) || 0;
+            if (pid > 1 && reasonFor(toplevels[i])) Quickshell.execDetached(Care.signalCommand(pid, false));
+        }
+    }
+
+    // Play time: the clock runs while a game has the screen; a reminder shows the bar and the island.
+    function countPlayTime() {
+        if (!root.settings.playTime) {
+            if (root.clock.since) root.clock = Care.idleClock();
+            return;
+        }
+        const clock = Care.advanceClock(root.clock, root.playing, root.now);
+        const date = new Date(root.now);
+        const due = Care.playReminder(clock, root.care, root.now, { minutes: date.getHours() * 60 + date.getMinutes(), night: Care.nightOf(date) });
+        if (due.clock !== root.clock) root.clock = due.clock;
+        if (due.reminder) {
+            root.reminding = true;
+            reminderTimer.restart();
+            root.reminded(due.reminder.kind, due.reminder.played);
+        }
+    }
+
+    // A game left for another window is turned down and, when asked, frozen; it comes back the moment
+    // it has the focus. Leaving is acted on after a short pause, so a dialog or a quick look changes
+    // nothing; coming back is acted on at once.
+    property var wantedBackground: []
+    function planBackground(focused) {
+        const wanted = root.enabled && (root.settings.awayQuiet || root.settings.awayPause)
+            ? Care.backgroundGames(root.games, focused) : [];
+        root.wantedBackground = wanted;
+        const held = Object.keys(root.background);
+        let released = false;
+        for (let i = 0; i < held.length; i++) {
+            if (!wanted.includes(held[i])) { release(held[i]); released = true; }
+        }
+        if (wanted.some(where => !root.background[where])) {
+            if (!backgroundTimer.running) backgroundTimer.start();
+        } else backgroundTimer.stop();
+        return released;
+    }
+    function holdWanted() {
+        const wanted = root.wantedBackground;
+        for (let i = 0; i < wanted.length; i++) {
+            if (!root.background[wanted[i]]) hold(wanted[i]);
+        }
+    }
+    function hold(where) {
+        const pid = root.pids[where] || 0;
+        if (pid <= 1) return;
+        const entry = { pid: pid, saved: [], paused: false };
+        const next = Object.assign({}, root.background);
+        next[where] = entry;
+        root.background = next;
+        if (root.settings.awayPause) {
+            Quickshell.execDetached(Care.signalCommand(pid, true));
+            entry.paused = true;
+        }
+        if (root.settings.awayQuiet) readAudio(function (text) {
+            // Back in the game, or closed, before the streams were read: nothing to lower.
+            if (root.background[where] !== entry) return;
+            const plan = Care.quietPlan(Care.gameStreams(text, pid));
+            entry.saved = plan.saved;
+            for (let i = 0; i < plan.commands.length; i++) Quickshell.execDetached(plan.commands[i]);
+        });
+    }
+    function release(where) {
+        const entry = root.background[where];
+        const next = Object.assign({}, root.background);
+        delete next[where];
+        root.background = next;
+        if (!entry) return;
+        if (entry.paused) Quickshell.execDetached(Care.signalCommand(entry.pid, false));
+        if (entry.saved.length) readAudio(function (text) {
+            const commands = Care.restoreCommands(entry.saved, Care.gameStreams(text, entry.pid));
+            for (let i = 0; i < commands.length; i++) Quickshell.execDetached(commands[i]);
+        });
+    }
+    // Everything back at once, without reading first (the shell is going away).
+    function releaseAll() {
+        const held = Object.keys(root.background);
+        for (let i = 0; i < held.length; i++) {
+            const entry = root.background[held[i]];
+            if (entry.paused) Quickshell.execDetached(Care.signalCommand(entry.pid, false));
+            const commands = Care.restoreCommands(entry.saved, null);
+            for (let j = 0; j < commands.length; j++) Quickshell.execDetached(commands[j]);
+        }
+        root.background = ({});
+    }
+    function readAudio(done) {
+        const reader = audioReader.createObject(root, { done: done });
+        if (reader) reader.running = true;
+    }
+    function clearMissed() {
+        root.missedStretches = [];
+        root.missedPlayed = 0;
     }
 
     // The island's mouse wheel: shows the next (1) or previous (-1) waiting game.
@@ -167,6 +327,7 @@ QtObject {
             address: root.session.address
         });
         root.applied = plan;
+        root.appliedFor = root.session.address;
         if (plan.night) root.quickSettings.toggleNight();
         if (plan.profile) root.power.setProfile("performance");
         if (plan.tearing) Quickshell.execDetached(Rules.tearingWindowCommand(plan.tearing));
@@ -179,6 +340,7 @@ QtObject {
         const plan = root.applied;
         if (!plan) return;
         root.applied = null;
+        root.appliedFor = "";
         // Only what is still as the mode left it goes back: a profile or night light the person
         // changed meanwhile is theirs.
         if (plan.night && root.quickSettings && root.quickSettings.night === false) root.quickSettings.toggleNight();
@@ -210,11 +372,12 @@ QtObject {
             Hyprland.focusedWorkspace ? String(Hyprland.focusedWorkspace.id) : "");
         root.route = null;
         if (back && root.hyprland) root.hyprland.dispatch(back.lua, back.legacy);
-        const history = root.notifications && root.notifications.state ? root.notifications.state.history || [] : [];
-        const held = root.settings.holdNotifications ? Rules.heldSince(history, ended.since) : 0;
-        if (held > 0) Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=applications-games", "--",
-            root.t("While you played"), root.plural(held, "{count} notification is waiting in the notification center.",
-                "{count} notifications are waiting in the notification center.")]);
+        const played = Math.max(0, Math.floor((Date.now() - ended.since) / 1000));
+        const stretches = Care.addStretch(root.stretches, false, Date.now());
+        root.stretches = [];
+        root.missedStretches = root.settings.holdNotifications ? stretches : [];
+        root.missedPlayed = root.settings.playTime ? played : 0;
+        if (!root.missed && root.settings.playTime && played >= 60) root.sessionEnded(ended.title, played);
     }
 
     property var lastSession: Rules.idleGame()
@@ -226,13 +389,18 @@ QtObject {
         if (root.session.phase === "playing") {
             const fresh = before.phase === "idle" || before.address !== root.session.address;
             if (fresh && before.phase !== "idle") finish(before);
+            if (fresh) {
+                root.clearMissed();
+                // Another game took the screen: its own process and window get the effects.
+                if (root.applied && root.appliedFor !== root.session.address) root.leave();
+            }
             enter();
             if (fresh) moveToPlaySpace();
-        } else {
-            // A moment of grace: a dialog over the game or a quick look elsewhere does not flip the
-            // power profile and night light back and forth.
+        } else if (root.session.phase === "idle") {
+            // The display effects stay while the game is open, also in the background, so Alt+Tab
+            // never switches a display mode. They go a moment after the game closed.
             if (root.applied) leaveTimer.restart();
-            if (root.session.phase === "idle" && before.phase !== "idle") finish(before);
+            if (before.phase !== "idle") finish(before);
         }
     }
     onSettingsChanged: {
@@ -243,12 +411,61 @@ QtObject {
 
     property Timer leaveTimer: Timer {
         interval: 1500
-        onTriggered: if (!root.playing) root.leave()
+        onTriggered: if (root.session.phase === "idle") root.leave()
+    }
+    property Timer backgroundTimer: Timer {
+        interval: 1500
+        onTriggered: root.holdWanted()
+    }
+    property Timer reminderTimer: Timer {
+        interval: 8000
+        onTriggered: root.reminding = false
+    }
+    // Steam downloads, read while something would use the answer.
+    property Timer downloadsTimer: Timer {
+        interval: 60000
+        repeat: true
+        triggeredOnStart: true
+        running: root.enabled && root.helpersDir !== "" && (root.settings.stayOn || root.settings.holdBackground)
+        onTriggered: if (!root.downloadsReader.running) root.downloadsReader.running = true
+        onRunningChanged: if (!running) root.downloads = { steam: false, downloading: [] }
+    }
+    property Process downloadsReader: Process {
+        command: ["python3", root.helpersDir + "/pentad_game_downloads.py"]
+        stdout: StdioCollector {
+            id: downloadsOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            const next = code === 0 ? Care.parseDownloads(downloadsOut.text) : { steam: false, downloading: [] };
+            if (JSON.stringify(next) !== JSON.stringify(root.downloads)) root.downloads = next;
+        }
+    }
+    // Keeps the computer from going to sleep while a game is open or Steam downloads.
+    property Process sleepBlock: Process {
+        command: ["systemd-inhibit", "--what=sleep", "--who=Pentad",
+            "--why=" + (root.stayOnReason === "download" ? "Steam is downloading" : "A game is open"), "--mode=block", "sleep", "infinity"]
+        running: root.settings.stayOn && root.stayOnReason !== ""
+    }
+    property Component audioReader: Component {
+        Process {
+            id: reader
+            property var done: null
+            command: Care.audioReadCommand
+            stdout: StdioCollector {
+                id: audioOut
+            }
+            stderr: StdioCollector {}
+            onExited: function (code) {
+                if (code === 0 && typeof reader.done === "function") reader.done(audioOut.text);
+                reader.destroy();
+            }
+        }
     }
     property Timer ticker: Timer {
         interval: 1000
         repeat: true
-        running: root.session.phase !== "idle" || root.games.length > 0
+        running: root.session.phase !== "idle" || root.games.length > 0 || Object.keys(root.background).length > 0
         onTriggered: root.look()
     }
     property Connections activeWindow: Connections {
@@ -266,7 +483,7 @@ QtObject {
     // Keeps the screen awake for as long as the game has it.
     property Process awake: Process {
         command: ["systemd-inhibit", "--what=idle", "--who=Pentad", "--why=Game mode", "--mode=block", "sleep", "infinity"]
-        running: !!root.applied && root.applied.awake === true
+        running: root.playing && !!root.applied && root.applied.awake === true
     }
     // Reads VRR and allow_tearing, then changes what is off. A session that ended while it read
     // changes nothing.
@@ -297,5 +514,8 @@ QtObject {
         Identification.configureGameRules(root.settings.rules);
         Qt.callLater(root.look);
     }
-    Component.onDestruction: leave()
+    Component.onDestruction: {
+        releaseAll();
+        leave();
+    }
 }

@@ -15,6 +15,10 @@ QtObject {
     property var config
     property bool preview: false
     property bool safeMode: false
+    // True while a game is open or Steam downloads (services.gameMode.holdBackground): a check that
+    // falls due then waits, and runs a minute after the game closes.
+    property bool held: false
+    property bool checkWaiting: false
 
     property var state: preview ? Rules.sampleState(Date.now()) : ({ kind: 'unavailable', reason: 'starting', packages: [], news: [], checkedAt: 0, upgrader: 'pacman', error: '' })
     readonly property var counts: Rules.counts(state)
@@ -48,6 +52,7 @@ QtObject {
 
     function check() {
         if (!root.active || root.checking) return;
+        if (root.held) { root.checkWaiting = true; return; }
         root.checking = true;
         root.request({ operation: 'check', news: true }, 180000, function (reply) {
             root.checking = false;
@@ -65,6 +70,11 @@ QtObject {
         });
     }
 
+    onHeldChanged: if (!held && checkWaiting) afterHold.restart()
+    property Timer afterHold: Timer {
+        interval: 60 * 1000
+        onTriggered: if (!root.held && root.checkWaiting) { root.checkWaiting = false; root.check(); }
+    }
     property Timer first: Timer {
         interval: Rules.FIRST_CHECK_MS
         running: root.active

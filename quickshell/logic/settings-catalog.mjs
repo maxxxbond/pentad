@@ -501,7 +501,7 @@ export const pages = [
     sections: [
       { id: 'mode', label: 'Game mode', items: [
         toggle('gameMode', 'interface', 'gameMode', 'Game mode', true, {
-          help: 'On while a game covers the screen and has the focus. Everything below is undone when you leave the game.' }),
+          help: 'On while a game covers the screen and has the focus. Everything below is undone when the game closes.' }),
       ] },
       { id: 'effects', label: 'While a game has the screen', items: [
         toggle('gamePlaySpace', 'interface', 'gamePlaySpace', 'Give the game its own space', true, {
@@ -509,16 +509,16 @@ export const pages = [
           help: 'The game moves to a Play space, so the windows it covered stay on their workspace. Closing the game brings that workspace back.' }),
         toggle('gameHoldNotifications', 'interface', 'gameHoldNotifications', 'Hold notifications', true, {
           keywords: ['do not disturb', 'dnd', 'popup', 'quiet'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Popups wait in the notification center and one summary follows the game. Critical notifications still appear.' }),
+          help: 'Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear.' }),
         toggle('gameKeepAwake', 'interface', 'gameKeepAwake', 'Keep the screen awake', true, {
           keywords: ['idle', 'sleep', 'lock', 'dim', 'gamepad'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The screen does not dim or lock while you play with a gamepad.' }),
         toggle('gameNightLightOff', 'interface', 'gameNightLightOff', 'Switch night light off', true, {
           keywords: ['night light', 'colour', 'color', 'warm'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Games keep their own colours. Night light comes back on afterwards if it was on.' }),
+          help: 'Games keep their own colours. Night light comes back on when the game closes, if it was on.' }),
         toggle('gamePerformance', 'interface', 'gamePerformance', 'Use the performance power mode', true, {
           keywords: ['power', 'profile', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Only where the computer offers this mode. The mode you had returns afterwards.' }),
+          help: 'Only where the computer offers this mode. The mode you had returns when the game closes.' }),
         toggle('gameGamemode', 'interface', 'gameGamemode', 'Tune the system with GameMode', true, {
           keywords: ['gamemode', 'feral', 'cpu', 'governor', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Feral GameMode sets the processor to full speed and raises the game\'s priority. Needs the gamemode package; without it nothing changes.' }),
@@ -527,10 +527,39 @@ export const pages = [
           help: 'Only on the game\'s screen. The bar is not drawn and takes no clicks until you leave the game.' }),
         toggle('gameAdaptiveSync', 'interface', 'gameAdaptiveSync', 'Turn on adaptive sync', true, {
           keywords: ['vrr', 'freesync', 'g-sync', 'gsync', 'adaptive sync', 'refresh', 'stutter'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Variable refresh rate for the game in fullscreen, on screens that support FreeSync or G-Sync. Your own setting returns afterwards.' }),
+          help: 'Variable refresh rate for the game in fullscreen, on screens that support FreeSync or G-Sync. It stays while the game is open, so switching windows does not make the screen flicker.' }),
         toggle('gameTearing', 'interface', 'gameTearing', 'Allow tearing for lower latency', false, {
           keywords: ['tearing', 'latency', 'immediate', 'vsync', 'input lag'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Frames appear the moment they are ready, at the cost of visible tear lines. Only the game\'s window, only while it has the screen.' }),
+          help: 'Frames appear the moment they are ready, at the cost of visible tear lines. Only the game\'s window.' }),
+      ] },
+      { id: 'background', label: 'In the background', items: [
+        toggle('gameAwayQuiet', 'interface', 'gameAwayQuiet', 'Turn the game down', true, {
+          keywords: ['sound', 'volume', 'audio', 'mute', 'alt tab', 'background'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Its sound drops to a fifth while you use another window and comes back as it was.' }),
+        toggle('gameAwayPause', 'interface', 'gameAwayPause', 'Freeze the game', false, {
+          keywords: ['pause', 'freeze', 'stop', 'fps', 'cpu', 'gpu', 'alt tab', 'background'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'The game stops completely until you go back to it, so it uses no processor or graphics. For single-player games: online games may disconnect.' }),
+      ] },
+      { id: 'playtime', label: 'Play time', items: [
+        toggle('gamePlayTime', 'interface', 'gamePlayTime', 'Count play time', true, {
+          keywords: ['time', 'hours', 'break', 'late', 'reminder', 'health'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'The island counts how long you play. Reminders show the bar for a moment, never a notification.' }),
+        { key: 'gameBreakAfter', kind: 'select', control: 'segmented', document: 'interface', path: 'gameBreakAfter', default: 120,
+          label: 'Break reminder', keywords: ['break', 'rest', 'hours', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
+          options: [opt(0, 'Off'), opt(60, '1 h'), opt(90, '1.5 h'), opt(120, '2 h'), opt(180, '3 h')],
+          help: 'After this much play without a ten-minute pause, and again after each further stretch.' },
+        { key: 'gameLateAt', kind: 'select', control: 'segmented', document: 'interface', path: 'gameLateAt', default: 'off',
+          label: 'Late reminder', keywords: ['late', 'night', 'sleep', 'bedtime', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
+          options: [opt('off', 'Off'), opt('22:00', '22:00'), opt('23:00', '23:00'), opt('00:00', '00:00'), opt('01:00', '01:00')],
+          help: 'Once a night, when you are still playing at this hour.' },
+      ] },
+      { id: 'stay-on', label: 'Staying on', items: [
+        toggle('gameStayOn', 'interface', 'gameStayOn', 'Stay awake for games', true, {
+          keywords: ['sleep', 'suspend', 'steam', 'download', 'update', 'idle'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'The computer does not go to sleep while a game is open or Steam is downloading one.' }),
+        toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, {
+          keywords: ['updates', 'wallpaper', 'background', 'stutter', 'download', 'steam'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Update checks and wallpaper changes wait while a game is open or Steam is downloading.' }),
       ] },
       { id: 'replay', label: 'Instant replay', items: [
         toggle('replayBuffer', 'interface', 'replayBuffer', 'Instant replay', false, {

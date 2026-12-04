@@ -72,7 +72,22 @@ Item {
     readonly property var gameMode: services.gameMode || null
     readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
         ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
-            position: gameMode.pickedIndex + 1, count: gameMode.games.length } : null
+            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting } : null
+    // What waited while the game had the screen, until the notification center is opened.
+    readonly property var missedActivity: gameMode && gameMode.missed
+        ? Object.assign({ played: gameMode.missedPlayed }, gameMode.missed) : null
+    readonly property bool centerInView: !!services.popups && services.popups.isOpen('right', outputId)
+    onCenterInViewChanged: if (centerInView && gameMode && missedActivity) gameMode.clearMissed()
+    function openMissed() {
+        if (services.popups) services.popups.open('right', outputId);
+        if (gameMode) gameMode.clearMissed();
+    }
+    Connections {
+        target: root.gameMode
+        ignoreUnknownSignals: true
+        function onReminded(kind, played) { root.showTransient(IslandLogic.gameReminderEvent(kind, played)); }
+        function onSessionEnded(title, played) { root.showTransient(IslandLogic.gamePlayedEvent(title, played)); }
+    }
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
@@ -104,7 +119,7 @@ Item {
     property double activityNow: Date.now()
     readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
-        focus: focusActivity, game: gameActivity, timerVisible: timerRunning, fileJobs: fileJobs, jobs: jobsActivity })
+        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, fileJobs: fileJobs, jobs: jobsActivity })
     readonly property bool timerVisible: !!activity && activity.kind === 'timer'
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
@@ -281,6 +296,7 @@ Item {
             if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
             else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
             else if (kind === 'game' && root.gameMode) root.gameMode.resume();
+            else if (IslandLogic.opensNotifications(root.activity)) root.openMissed();
             else if (IslandLogic.openablePath(root.activity)) root.openFile(IslandLogic.openablePath(root.activity));
             else if (IslandLogic.opensActivity(root.activity)) root.openActivity();
             else root.activated();

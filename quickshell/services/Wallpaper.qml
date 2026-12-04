@@ -17,6 +17,8 @@ QtObject {
     required property var config
     property bool preview: false
     property bool safeMode: false
+    // True while a game is open or Steam downloads (services.gameMode.holdBackground): rotation waits.
+    property bool held: false
     property var filePicker: null
     property string helperPath: ''
     readonly property string home: Quickshell.env('HOME') || ''
@@ -113,12 +115,13 @@ QtObject {
     // Automatic rotation: while the user picked an interval and the folder holds more than one
     // image, swap to a random one on that interval, reusing step('random') (it saves and runs the
     // transition). A hidden preview, safe mode or a one-image folder keeps it idle, so nothing runs
-    // when rotation is off; changing the interval or turning it off re-binds and restarts cleanly.
+    // when rotation is off; changing the interval or turning it off re-binds and restarts cleanly. A game
+    // holds it (`held`), so a transition and a recolour never cost the game frames.
     property Timer rotateTimer: Timer {
         readonly property int seconds: Rules.rotateSeconds(root.document.rotate)
         interval: Math.max(1, seconds) * 1000
         repeat: true
-        running: seconds > 0 && !root.preview && !root.safeMode && root.images.length > 1
+        running: seconds > 0 && !root.preview && !root.safeMode && !root.held && root.images.length > 1
         onTriggered: root.step('random')
     }
 

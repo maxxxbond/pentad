@@ -22,6 +22,7 @@ import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mj
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
+import { careDefaults, validCareChoices } from './game-care.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 
@@ -59,6 +60,9 @@ export const defaults = {
     gameNightLightOff: gameDefaults.gameNightLightOff, gamePerformance: gameDefaults.gamePerformance,
     gameGamemode: gameDefaults.gameGamemode, gameHideBar: gameDefaults.gameHideBar,
     gameAdaptiveSync: gameDefaults.gameAdaptiveSync, gameTearing: gameDefaults.gameTearing, gameRules: {},
+    gameAwayQuiet: gameDefaults.gameAwayQuiet, gameAwayPause: gameDefaults.gameAwayPause,
+    gameStayOn: gameDefaults.gameStayOn, gameHoldBackground: gameDefaults.gameHoldBackground,
+    gamePlayTime: gameDefaults.gamePlayTime, gameBreakAfter: careDefaults.gameBreakAfter, gameLateAt: careDefaults.gameLateAt,
     replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
     replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
     dragMotion: false },
@@ -189,6 +193,7 @@ export function parseDocument(name, text) {
       for (const key of gameToggleKeys)
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
+      if (!validCareChoices(value)) throw new Error('Invalid play time reminders');
       validateReplay(value);
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };

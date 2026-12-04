@@ -137,6 +137,7 @@ QtObject {
     }
     readonly property Updates updates: Updates {
         config: container.config
+        held: container.gameMode.holdBackground
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -293,6 +294,7 @@ QtObject {
     }
     readonly property Wallpaper wallpaper: Wallpaper {
         config: container.config
+        held: container.gameMode.holdBackground
         preview: container.preview
         safeMode: container.safeMode
         filePicker: container.filePicker
