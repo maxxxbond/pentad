@@ -217,7 +217,7 @@ Item {
                 readonly property bool pending: toolState.pending
                 // Capture while recording: a red stop button.
                 readonly property bool stopsRecording: modelData.action === "screenshot" && active
-                // A mode that is on is an accent disc, as in the control center, so it never reads as off.
+                // A mode that is on is a tonal accent disc with an accent glyph, so it never reads as off.
                 readonly property bool switchedOn: modelData.kind === "toggle" && active && !flashTone
                 readonly property string flashTone: root.flashAction === control.modelData.action ? root.flashTone : ""
                 opacity: actionAvailable ? 1 : 0.45
@@ -261,7 +261,7 @@ Item {
                         : root.contextControl === control && (contextMenu.opened || searchMenu.opened) ? Theme.tokens.surface
                         : control.active
                         ? (control.modelData.action === 'record' || control.stopsRecording ? Qt.alpha(Theme.tokens.error, 0.1)
-                            : control.switchedOn ? (pointer.containsMouse ? Qt.lighter(Theme.tokens.accent, 1.08) : Theme.tokens.accent)
+                            : control.switchedOn ? Qt.alpha(Theme.tokens.accent, pointer.containsMouse ? 0.28 : 0.2)
                             : Theme.tokens.surfaceOverlay)
                         : control.pending ? Theme.tokens.surfaceOverlay : 'transparent'
                     Behavior on color { PentadColorAnimation {} }
@@ -276,7 +276,7 @@ Item {
                     color: control.flashTone === "success" ? Theme.tokens.success
                         : control.flashTone === "error" || (control.modelData.action === 'record' || control.stopsRecording) && control.active
                         ? Theme.tokens.error
-                        : control.switchedOn ? Theme.tokens.onAccent
+                        : control.switchedOn ? Theme.tokens.accent
                         : control.modelData.kind === "toggle" && !control.active
                             ? (pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint) : Theme.tokens.textStrong
                     accessibleName: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
