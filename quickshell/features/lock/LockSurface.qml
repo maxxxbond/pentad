@@ -85,7 +85,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             y: clock.y + clock.implicitHeight + Metrics.attachedShoulder + slide.offset
             extent: Metrics.radiusPopover
-            fill: Qt.alpha(Theme.tokens.surface, 0.72)
+            fill: Theme.tokens.surface
             castsShadow: true
 
             QtObject {
@@ -95,71 +95,138 @@ Item {
 
             Column {
                 id: content
-                readonly property int inset: Metrics.activityPadding * 2
+                readonly property int inset: Metrics.activityPadding + Metrics.capsulePadding
                 x: inset
                 y: inset
                 width: card.width - 2 * inset
                 spacing: Metrics.activityPadding
 
+                // The session header of the control centre: a disc, the name over the host, and
+                // the session actions in one capsule.
                 Item {
-                    id: avatar
-                    width: Metrics.attachedRadius * 2 + Metrics.activityPadding
-                    height: width
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width
+                    height: Metrics.controlLarge + Metrics.capsulePadding
 
-                    Rectangle {
-                        id: avatarBase
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: Theme.tokens.surfaceOverlay
-                        visible: face.status !== Image.Ready
+                    Item {
+                        id: avatar
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Metrics.controlLarge - Metrics.capsulePadding
+                        height: width
 
-                        PentadText {
-                            anchors.centerIn: parent
-                            role: "title"
-                            wrapMode: Text.NoWrap
-                            textFormat: Text.PlainText
-                            color: Theme.tokens.accent
-                            text: root.context.userName.length > 0 ? root.context.userName.charAt(0).toUpperCase() : "?"
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: Theme.tokens.surfaceRaised
+                            visible: face.status !== Image.Ready
+
+                            PentadLogo {
+                                anchors.centerIn: parent
+                                pixelSize: Metrics.logo - Metrics.capsulePadding
+                                color: Theme.tokens.textStrong
+                                Accessible.ignored: true
+                            }
+                        }
+
+                        Image {
+                            id: face
+                            anchors.fill: parent
+                            source: root.context.hasFace ? "file://" + root.context.facePath.split("/").map(encodeURIComponent).join("/") : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: false
+                            visible: false
+                            sourceSize: Qt.size(width * 2, height * 2)
+                        }
+
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: face
+                            visible: face.status === Image.Ready
+                            maskEnabled: true
+                            maskSource: faceMask
+                        }
+
+                        Rectangle {
+                            id: faceMask
+                            anchors.fill: parent
+                            radius: width / 2
+                            layer.enabled: true
+                            visible: false
                         }
                     }
 
-                    Image {
-                        id: face
-                        anchors.fill: parent
-                        source: root.context.hasFace ? "file://" + root.context.facePath.split("/").map(encodeURIComponent).join("/") : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        visible: false
-                        sourceSize: Qt.size(width * 2, height * 2)
-                    }
+                    Column {
+                        anchors.left: avatar.right
+                        anchors.leftMargin: Metrics.space3
+                        anchors.right: sessionGroup.left
+                        anchors.rightMargin: Metrics.space3
+                        anchors.verticalCenter: parent.verticalCenter
 
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: face
-                        visible: face.status === Image.Ready
-                        maskEnabled: true
-                        maskSource: faceMask
+                        PentadText {
+                            width: parent.width
+                            role: "section"
+                            solid: true
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            text: root.context.userName
+                        }
+                        PentadText {
+                            width: parent.width
+                            visible: text !== ""
+                            role: "caption"
+                            solid: true
+                            color: Theme.tokens.textMuted
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            text: root.context.hostName
+                        }
                     }
 
                     Rectangle {
-                        id: faceMask
-                        anchors.fill: parent
-                        radius: width / 2
-                        layer.enabled: true
-                        visible: false
-                    }
-                }
+                        id: sessionGroup
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: sessionRow.width + 2 * Metrics.capsulePadding
+                        height: Metrics.controlLarge - Metrics.capsulePadding
+                        radius: height / 2
+                        color: Theme.tokens.surfaceRaised
+                        visible: root.context.power.suspend || root.context.power.reboot || root.context.power.poweroff
 
-                PentadText {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    role: "title"
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                    text: root.context.userName
+                        Row {
+                            id: sessionRow
+                            x: Metrics.capsulePadding
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            LockPowerButton {
+                                context: root.context
+                                visible: root.context.power.suspend
+                                implicitWidth: sessionGroup.height - 2 * Metrics.capsulePadding
+                                iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/bedtime-symbolic.svg")
+                                label: root.context.text("Sleep")
+                                onConfirmed: root.context.runPower("suspend")
+                            }
+                            LockPowerButton {
+                                context: root.context
+                                visible: root.context.power.reboot
+                                implicitWidth: sessionGroup.height - 2 * Metrics.capsulePadding
+                                iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/restart-alt-symbolic.svg")
+                                label: root.context.text("Restart")
+                                onConfirmed: root.context.runPower("reboot")
+                            }
+                            LockPowerButton {
+                                context: root.context
+                                visible: root.context.power.poweroff
+                                implicitWidth: sessionGroup.height - 2 * Metrics.capsulePadding
+                                iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/power-settings-new-symbolic.svg")
+                                label: root.context.text("Shut down")
+                                onConfirmed: root.context.runPower("poweroff")
+                            }
+                        }
+                    }
                 }
 
                 LockPasswordField {
@@ -169,61 +236,27 @@ Item {
                     auth: root.auth
                 }
 
-                // One line for the PAM question, a notice or Caps Lock; its height never jumps.
+                // One line for the PAM question, a notice or Caps Lock; it takes room only when shown.
                 Item {
                     width: parent.width
-                    height: Metrics.textBody * 2 + Metrics.capsulePadding
+                    height: root.showNotice || root.context.capsLock ? noticeText.implicitHeight : 0
+                    Behavior on height { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
+                    clip: true
 
                     PentadText {
-                        anchors.fill: parent
+                        id: noticeText
+                        width: parent.width
                         horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignTop
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        color: root.auth.state.notice === "pam" && !root.auth.state.pamError ? Theme.tokens.textMuted : Theme.tokens.error
-                        visible: root.showNotice
-                        text: root.notice
+                        role: "caption"
+                        color: root.showNotice
+                            ? (root.auth.state.notice === "pam" && !root.auth.state.pamError ? Theme.tokens.textMuted : Theme.tokens.error)
+                            : Theme.tokens.warning
+                        text: root.showNotice ? root.notice : root.context.text("Caps Lock is on")
                         Accessible.role: Accessible.AlertMessage
                         Accessible.name: text
-                    }
-
-                    PentadText {
-                        anchors.fill: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignTop
-                        textFormat: Text.PlainText
-                        color: Theme.tokens.warning
-                        visible: !root.showNotice && root.context.capsLock
-                        text: root.context.text("Caps Lock is on")
-                    }
-                }
-
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: Metrics.attachedShoulder + Metrics.activityPadding
-                    visible: root.context.power.suspend || root.context.power.reboot || root.context.power.poweroff
-
-                    LockPowerButton {
-                        context: root.context
-                        visible: root.context.power.suspend
-                        iconSource: Qt.resolvedUrl("../../assets/icons/material/sleep-symbolic.svg")
-                        label: root.context.text("Sleep")
-                        onConfirmed: root.context.runPower("suspend")
-                    }
-                    LockPowerButton {
-                        context: root.context
-                        visible: root.context.power.reboot
-                        iconSource: Qt.resolvedUrl("../../assets/icons/material/restart-symbolic.svg")
-                        label: root.context.text("Restart")
-                        onConfirmed: root.context.runPower("reboot")
-                    }
-                    LockPowerButton {
-                        context: root.context
-                        visible: root.context.power.poweroff
-                        iconSource: Qt.resolvedUrl("../../assets/icons/material/power-symbolic.svg")
-                        label: root.context.text("Shut down")
-                        onConfirmed: root.context.runPower("poweroff")
                     }
                 }
             }
@@ -236,16 +269,14 @@ Item {
         anchors.margins: Metrics.attachedShoulder
         spacing: Metrics.statusGap
         visible: root.context.layout !== ""
-        opacity: stage.opacity * 0.7
+        opacity: stage.opacity
 
-        PentadIcon {
-            anchors.verticalCenter: parent.verticalCenter
-            source: Qt.resolvedUrl("../../assets/icons/material/keyboard-symbolic.svg")
-            pixelSize: Metrics.exposedIcon
-            accessibleName: root.context.text("Keyboard layout")
-        }
+        // The layout as the bar shows it: the code alone, no glyph.
         PentadText {
             anchors.verticalCenter: parent.verticalCenter
+            role: "section"
+            color: Theme.tokens.textStrong
+            Accessible.name: root.context.text("Keyboard layout") + ": " + text
             wrapMode: Text.NoWrap
             textFormat: Text.PlainText
             text: root.context.layout
