@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { catalogRows, classifyText, cleanText, compatibleTools, convertUnit, formatJson, mergeDraft, mergeTextInput, mimeMatches, orderedCategories, parseUriList, pinnedTools, searchTools, toolEntries, utf8Length } from '../../quickshell/logic/tool-catalog.mjs';
+import { catalogRows, classifyText, cleanText, compatibleTools, convertUnit, formatJson, mergeDraft, mergeTextInput, mimeMatches, orderedCategories, parseUriList, pinnedTools, qrModules, searchTools, toolEntries, utf8Length } from '../../quickshell/logic/tool-catalog.mjs';
 
 const tool = (id, name, category) => ({ manifest: { id, name, tool: { category } } });
 
@@ -138,4 +138,13 @@ test('catalog search ranks name matches ahead of favorites and matches words acr
   assert.deepEqual(ids('json', { favorites: ['chat'], view: 'favorites', category: 'Data' }), []);
   assert.deepEqual(ids('', { favorites: ['chat'], recent: ['json', 'chat'], view: 'recent' }), ['json', 'chat']);
   assert.deepEqual(ids('', { category: 'Data' }), ['exact', 'json']);
+});
+
+test('qrModules reads the code size from qrencode SVG without the quiet zone', () => {
+  const svg = '<svg width="3.92cm" height="3.92cm" viewBox="0 0 37 37"><g id="Pattern" transform="translate(4,4)"></g></svg>';
+  assert.equal(qrModules(svg), 29);
+  assert.equal(qrModules('<svg viewBox="0 0 21 21"></svg>'), 21);
+  assert.equal(qrModules('<svg viewBox="0 0 30 20"></svg>'), 0);
+  assert.equal(qrModules(''), 0);
+  assert.equal(qrModules(null), 0);
 });
