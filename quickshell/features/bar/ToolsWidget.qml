@@ -217,6 +217,8 @@ Item {
                 readonly property bool pending: toolState.pending
                 // Capture while recording: a red stop button.
                 readonly property bool stopsRecording: modelData.action === "screenshot" && active
+                // A mode that is on is an accent disc, as in the control center, so it never reads as off.
+                readonly property bool switchedOn: modelData.kind === "toggle" && active && !flashTone
                 readonly property string flashTone: root.flashAction === control.modelData.action ? root.flashTone : ""
                 opacity: actionAvailable ? 1 : 0.45
                 // A press answers at once: the button gives under the pointer and springs back.
@@ -247,6 +249,8 @@ Item {
                     SpringAnimation { target: control; property: "popScale"; to: 1; spring: Motion.springSnappy; damping: Motion.springSnappyDamping; epsilon: 0.002 }
                 }
                 Accessible.role: Accessible.Button
+                Accessible.checkable: modelData.kind === "toggle"
+                Accessible.checked: modelData.kind === "toggle" && active
                 Accessible.name: modelData.label + (actionAvailable ? "" : " unavailable")
                 Accessible.description: pending ? "In progress" : ""
                 Rectangle {
@@ -256,7 +260,9 @@ Item {
                         : control.flashTone === "error" ? Qt.alpha(Theme.tokens.error, 0.14)
                         : root.contextControl === control && (contextMenu.opened || searchMenu.opened) ? Theme.tokens.surface
                         : control.active
-                        ? (control.modelData.action === 'record' || control.stopsRecording ? Qt.alpha(Theme.tokens.error, 0.1) : Theme.tokens.surfaceOverlay)
+                        ? (control.modelData.action === 'record' || control.stopsRecording ? Qt.alpha(Theme.tokens.error, 0.1)
+                            : control.switchedOn ? (pointer.containsMouse ? Qt.lighter(Theme.tokens.accent, 1.08) : Theme.tokens.accent)
+                            : Theme.tokens.surfaceOverlay)
                         : control.pending ? Theme.tokens.surfaceOverlay : 'transparent'
                     Behavior on color { PentadColorAnimation {} }
                 }
@@ -270,6 +276,7 @@ Item {
                     color: control.flashTone === "success" ? Theme.tokens.success
                         : control.flashTone === "error" || (control.modelData.action === 'record' || control.stopsRecording) && control.active
                         ? Theme.tokens.error
+                        : control.switchedOn ? Theme.tokens.onAccent
                         : control.modelData.kind === "toggle" && !control.active
                             ? (pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint) : Theme.tokens.textStrong
                     accessibleName: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
