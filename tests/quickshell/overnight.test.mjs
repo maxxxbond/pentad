@@ -79,9 +79,9 @@ test('commands for razer, openrgb, user script and displays', () => {
   assert.equal(userCommand('  \n'), null);
   assert.equal(userCommand(''), null);
   assert.deepEqual(dpmsOffCommand(), ['hyprctl', 'dispatch', 'hl.dsp.dpms({ action = "disable" })']);
-  assert.deepEqual(lockCommand('3'), ['loginctl', 'lock-session', '3']);
-  assert.deepEqual(lockCommand(''), ['loginctl', 'lock-session']);
-  assert.deepEqual(lockCommand('a b'), ['loginctl', 'lock-session']);
+  assert.deepEqual(lockCommand('3', '/usr/share/pentad/quickshell').slice(-3), ['pentad-lock', '3', '/usr/share/pentad/quickshell']);
+  assert.deepEqual(lockCommand('').slice(-2), ['', '']);
+  assert.deepEqual(lockCommand('a b').slice(-2), ['', '']);
 });
 
 test('razer output parses to entries or null', () => {

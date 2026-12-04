@@ -1,6 +1,6 @@
 # Session actions and lock
 
-The session actions live in the control center header: the lock button is one click away, and log out, restart and power off sit behind the power button, each with a confirmation. Locking asks systemd-logind to lock the active session (`loginctl lock-session`). Hypridle handles that signal and runs its `lock_cmd`, which for Pentad is `pentad lock`.
+The session actions live in the control center header: the lock button is one click away, and log out, restart and power off sit behind the power button, each with a confirmation. Locking asks systemd-logind to lock the active session (`loginctl lock-session`). Hypridle handles that signal and runs its `lock_cmd`, which for Pentad is `pentad lock`. When no hypridle runs, nothing would answer logind, so Pentad starts `pentad lock` itself; a missing `XDG_SESSION_ID` does not stop the lock either.
 
 ## The lock screen
 
@@ -48,7 +48,7 @@ Starting it:
 
 1. Saves the current power profile, output mute, Do not disturb and the brightness of every openrazer device to `$XDG_STATE_HOME/pentad/overnight.json` (or `~/.local/state/pentad/overnight.json`) before anything changes.
 2. Blocks sleep with `systemd-inhibit --what=sleep --mode=block` until the end time, and waits until logind has granted it. This is the one guarantee: if logind refuses, nothing else happens and a notification says why; if the block is lost later, the night is undone. With `setpriv` (util-linux) the block also ends if Pentad crashes.
-3. Locks the screen with `loginctl lock-session`, the same path as the session menu's Lock: logind hands it to the session's locker (hypridle's `lock_cmd`, normally `pentad lock`). Without a locker listening to logind nothing locks, so keep hypridle running.
+3. Locks the screen with `loginctl lock-session`, the same path as the session menu's Lock: logind hands it to the session's locker (hypridle's `lock_cmd`, normally `pentad lock`). Without hypridle running, Pentad starts `pentad lock` itself.
 4. Switches to the power saver profile, mutes the default output, turns on Do not disturb, sets openrazer brightness to 0, applies an OpenRGB profile and runs your start command. Each step is optional: a missing program or a failure is skipped and named in the summary notification.
 5. Turns the displays off about a second after the click, unless the lock failed: then they stay on and the summary names "screen not locked". Input wakes them only when Hyprland's `misc:mouse_move_enables_dpms` or `misc:key_press_enables_dpms` is on (both are off by default), and what it shows is the lock screen. Some DisplayPort monitors drop their hotplug line once DPMS puts them to sleep and reconnect a few seconds later, which Hyprland lights as a new output; while the displays are dark, an output named in a `monitoradded` event is powered off over DDC/CI instead (`ddcutil --bus N setvcp D6 4`, found through `ddcutil detect`), which keeps its link so it stays dark. Input after at least 10 s of quiet (an `IdleMonitor`) powers those monitors on again (`D6 1`) and ends the mode, as a click would; a stop for any other reason powers them on too. A Pentad restart forgets which monitors it powered off, so after one such a monitor needs its power button. Hypridle can still blank the screen; its suspend is refused because of the block.
 
@@ -77,7 +77,7 @@ When an app or a Pentad setting asks polkit for an administrator action (a time 
 ## Diagnostics
 
 - `pentad doctor` names a missing `hypridle` or `hyprlock`, a missing `/etc/pam.d/login`, and a `hypridle.conf` without `lock_cmd`.
-- If Super+L does nothing, check that hypridle is running and that its `lock_cmd` is `pentad lock`. `pentad lock` reports why it fell back on standard error.
+- If Super+L does nothing while hypridle runs, check that its `lock_cmd` is `pentad lock` (`pentad doctor` says so). Without hypridle Pentad locks by itself, as long as `pentad` is on `PATH`. Settings → Shortcuts shows whether another bind holds Super+L. `pentad lock` reports why it fell back on standard error.
 - If a correct password keeps failing, read the message under the field: pam_faillock locks the account for a few minutes after repeated failures.
 - Restart and power off in the control center are offered only when logind reports `CanReboot` and `CanPowerOff`. Pentad has no suspend or hibernate action there; sleep goes through hypridle and logind.
 

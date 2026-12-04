@@ -13,10 +13,14 @@ QtObject {
     property bool settled: true
     readonly property bool writable: !preview && !safeMode
     readonly property string sessionId: Quickshell.env("XDG_SESSION_ID")
+    // The Quickshell root this shell runs from; `pentad lock` uses its lock.qml.
+    readonly property string shellRoot: decodeURIComponent(Qt.resolvedUrl("..").toString().replace(/^file:\/\//, "").replace(/\/$/, ""))
     readonly property string userName: Rules.cleanIdentity(Quickshell.env("USER") || Quickshell.env("LOGNAME"))
     property string displayName: userName
     property string hostName: ""
-    property var capabilities: ({ lock: "unavailable", logout: "unavailable", reboot: "unavailable", poweroff: "unavailable" })
+    // Lock needs no logind answer: without a session or a locker for it, Pentad locks by itself
+    // (Rules.lockCommand).
+    property var capabilities: ({ lock: "yes", logout: "unavailable", reboot: "unavailable", poweroff: "unavailable" })
     property var state: ({ action: "", confirmation: "", pending: "", error: "" })
     readonly property string confirmation: state.confirmation
     readonly property string pending: state.pending
@@ -127,13 +131,11 @@ QtObject {
             launch(base.concat(["GetSession", "s", sessionId]), function(ok, output) {
                 if (!root.preview) {
                     const valid = ok && /^o "\/org\/freedesktop\/login1\/session\/[A-Za-z0-9_]+"$/.test(output.trim());
-                    root.setCapability("lock", valid ? "yes" : "unavailable");
                     root.setCapability("logout", valid ? "yes" : "unavailable");
                 }
                 root.finishRead();
             });
         } else {
-            setCapability("lock", "unavailable");
             setCapability("logout", "unavailable");
         }
         for (const action of ["reboot", "poweroff"]) {
@@ -148,6 +150,7 @@ QtObject {
             writable: function() { return root.writable; },
             capabilities: function() { return root.capabilities; },
             sessionId: function() { return root.sessionId; },
+            root: function() { return root.shellRoot; },
             changed: function(next) { root.state = next; },
             finished: function(action, ok) { root.actionFinished(action, ok); },
             execute: function(argv, done) {

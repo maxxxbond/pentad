@@ -6,8 +6,36 @@ export function validSessionId(value) {
   return typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,128}$/.test(value);
 }
 
-export function actionCommand(action, sessionId) {
-  if (action === 'lock' && validSessionId(sessionId)) return ['loginctl', 'lock-session', sessionId];
+// logind hands a lock to the session's locker: hypridle, whose lock_cmd is `pentad lock`. When no
+// hypridle runs, nobody answers logind, loginctl still exits 0 and the screen stays open, so Pentad
+// starts its own lock screen instead. `pentad lock` runs until the unlock, so it gets a session of
+// its own and the command returns at once. $1 is the logind session id ('' for the caller's own),
+// $2 the Quickshell root, so a checkout locks with its own lock.qml.
+export const LOCK_SCRIPT = [
+  'if pgrep -x -u "$(id -u)" hypridle >/dev/null 2>&1; then',
+  '  if [ -n "$1" ]; then exec loginctl lock-session "$1"; fi',
+  '  exec loginctl lock-session',
+  'fi',
+  'bin=$(command -v pentad 2>/dev/null) || bin=',
+  'if [ -z "$bin" ] && [ -n "$2" ] && [ -f "$2/../scripts/pentad" ]; then bin=$2/../scripts/pentad; fi',
+  'if [ -z "$bin" ]; then echo "pentad is not on PATH" >&2; exit 127; fi',
+  'if [ -n "$2" ] && [ -f "$2/lock.qml" ]; then',
+  '  setsid -f sh "$bin" lock --path "$2" </dev/null >/dev/null 2>&1',
+  'else',
+  '  setsid -f sh "$bin" lock </dev/null >/dev/null 2>&1',
+  'fi',
+].join('\n');
+
+function cleanRoot(value) {
+  return typeof value === 'string' && value.startsWith('/') && !/[\x00-\x1f]/.test(value) ? value : '';
+}
+
+export function lockCommand(sessionId, root) {
+  return ['sh', '-c', LOCK_SCRIPT, 'pentad-lock', validSessionId(sessionId) ? sessionId : '', cleanRoot(root)];
+}
+
+export function actionCommand(action, sessionId, root) {
+  if (action === 'lock') return lockCommand(sessionId, root);
   if (action === 'logout' && validSessionId(sessionId)) return manager.concat(['TerminateSession', 's', sessionId]);
   if (action === 'reboot') return manager.concat(['Reboot', 'b', 'true']);
   if (action === 'poweroff') return manager.concat(['PowerOff', 'b', 'true']);
@@ -46,7 +74,7 @@ export function createSessionController(ports) {
   const run = (action) => {
     const reason = allowed(action);
     if (reason) { publish({ confirmation: '', error: reason }); return false; }
-    const argv = actionCommand(action, ports.sessionId());
+    const argv = actionCommand(action, ports.sessionId(), ports.root ? ports.root() : '');
     if (!argv) { publish({ confirmation: '', error: 'session-unavailable' }); return false; }
     const current = ++generation;
     publish({ action, confirmation: '', pending: action, error: '' });

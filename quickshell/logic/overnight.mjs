@@ -1,5 +1,5 @@
 import { overnightEnds } from './bar-tools.mjs';
-import { validSessionId } from './session-actions.mjs';
+import { lockCommand as sessionLockCommand } from './session-actions.mjs';
 import { parseDdcBus } from './brightness.mjs';
 
 export { overnightEnds, parseDdcBus };
@@ -74,9 +74,8 @@ export const openrgbCommand = profile => typeof profile === 'string' && /^[\w .-
 
 export const userCommand = text => typeof text === 'string' && text.trim() ? ['timeout', '10', 'sh', '-c', text] : null;
 
-// logind passes the lock to the session's locker (hypridle's lock_cmd), the same path as Super+L.
-// Without a valid id loginctl locks the caller's own session.
-export const lockCommand = sessionId => ['loginctl', 'lock-session'].concat(validSessionId(sessionId) ? [sessionId] : []);
+// The same lock as Super+L: logind and hypridle's lock_cmd, or Pentad's lock screen when no hypridle runs.
+export const lockCommand = (sessionId, root) => sessionLockCommand(sessionId, root);
 
 export const dpmsOffCommand = () => ['hyprctl', 'dispatch', 'hl.dsp.dpms({ action = "disable" })'];
 

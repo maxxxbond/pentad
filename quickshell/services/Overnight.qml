@@ -321,7 +321,7 @@ QtObject {
             stepDone(currentDnd() === step.value, "");
             return;
         } else if (name === "lock") {
-            run(Night.lockCommand(session ? session.sessionId : ""), "step", 5000);
+            run(Night.lockCommand(session ? session.sessionId : "", session ? session.shellRoot : ""), "step", 5000);
             return;
         } else if (name === "razer") {
             run(Night.razerSetCommand(step.value), "step", 5000);
