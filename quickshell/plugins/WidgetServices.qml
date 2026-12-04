@@ -59,6 +59,7 @@ QtObject {
     property var sessionRestore
     property var focusSessions
     property var gameMode
+    property var gamepad
     property var shelf
     property var stash
     property var cheatsheet

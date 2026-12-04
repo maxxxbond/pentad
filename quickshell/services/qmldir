@@ -67,3 +67,4 @@ SessionRestore 1.0 SessionRestore.qml
 FocusSessions 1.0 FocusSessions.qml
 GameMode 1.0 GameMode.qml
 DragMotion 1.0 DragMotion.qml
+Gamepad 1.0 Gamepad.qml

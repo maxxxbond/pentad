@@ -23,6 +23,7 @@ import { MODES as sessionRestoreModes } from './session-restore.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { careDefaults, validCareChoices } from './game-care.mjs';
+import { gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 
@@ -65,7 +66,7 @@ export const defaults = {
     gamePlayTime: gameDefaults.gamePlayTime, gameBreakAfter: careDefaults.gameBreakAfter, gameLateAt: careDefaults.gameLateAt,
     replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
     replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
-    dragMotion: false },
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -196,6 +197,7 @@ export function parseDocument(name, text) {
       if (!validCareChoices(value)) throw new Error('Invalid play time reminders');
       validateReplay(value);
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
+      if (typeof value.gamepadShell !== 'boolean') throw new Error('Invalid gamepad toggle');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

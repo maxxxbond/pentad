@@ -577,6 +577,13 @@ export const pages = [
           keywords: ['replay', 'audio', 'sound'], visibleWhen: { key: 'replayBuffer', equals: true },
           help: 'What you hear goes into the clip. Your microphone does not.' }),
       ] },
+      { id: 'gamepad', label: 'Gamepad', items: [
+        toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {
+          keywords: ['gamepad', 'controller', 'joystick', 'xbox', 'dualsense', 'playstation', 'big picture', 'couch', 'tv'],
+          help: 'Home opens your games: the guide button, or View and Menu held together while Steam is open. LB and RB move between windows, games and the island, A opens, B goes back. A game or a fullscreen window keeps every button.' }),
+        { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
+          visibleWhen: { key: 'gamepadShell', equals: true } },
+      ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
       ] },

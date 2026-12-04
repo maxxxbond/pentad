@@ -175,6 +175,14 @@ Item {
             if (!ids.includes(selected)) root.navigation.selectWorkspace(ids[0]);
         }
     }
+    // A gamepad moves and opens the selection the way the arrow keys and Enter do (services/Gamepad.qml).
+    Connections {
+        target: root.services.gamepad || null
+        function onOverviewCommand(command) {
+            if (command === 'accept') root.activateSelection();
+            else if (command === 'previous' || command === 'next') root.selectRelative(command === 'previous' ? -1 : 1);
+        }
+    }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
             navigation.dismissTop(); event.accepted = true;

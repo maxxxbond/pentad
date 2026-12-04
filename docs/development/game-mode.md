@@ -44,3 +44,20 @@ Wayland-native games stop drawing while they are hidden; a shell cannot cap anot
 ## Staying on
 
 `gameStayOn` (on) holds `systemd-inhibit --what=sleep` while a game is open or Steam is downloading. `gameHoldBackground` (on) holds update checks (`services.updates.held`, the check runs a minute after) and wallpaper rotation for the same reasons. Steam downloads come from `tools/pentad_game_downloads.py`, read every minute: it reads the libraries only while a `steam` or `steamwebhelper` process runs, and counts app manifests whose `StateFlags` show a running, unpaused update or download.
+
+## The shell from a gamepad
+
+Settings → Games → "Control the shell with a gamepad" (`gamepadShell` in `interface.json`, on by default) lets a gamepad reach the shell outside games (`quickshell/logic/gamepad.mjs`, `quickshell/services/Gamepad.qml`).
+
+`tools/pentad_gamepad.py` reads the evdev nodes of gamepads with plain reads, never a grab, so games, Steam and every other reader still get every event. It needs only Python's standard library; on a systemd system the seat's user may read gamepad nodes (the `uaccess` tag), and a pad it cannot open is reported in Settings. Pads made by programs (`/sys/devices/virtual`, such as Steam's virtual pads) are skipped, because they copy a real one. Pads are looked for again every two seconds.
+
+| Button | Outside a surface | In a surface |
+| --- | --- | --- |
+| Guide, or View + Menu held for half a second | Opens the game library (Spotlight with the `game` source) | Closes what is open |
+| LB / RB | Nothing | The previous or next surface: Windows (the Win+Tab board), Games, Island |
+| D-pad, left stick | Nothing | Moves the selection; held down it repeats |
+| A | Nothing | Opens or runs the selection; on the island, goes back to the waiting game |
+| B | Nothing | Back; closes the surface at its first page |
+| Menu | Nothing | The selected result's actions in Spotlight |
+
+Nothing answers while a game has the screen (game mode is playing) or any other window is fullscreen and no Pentad surface is open, nor while the screen is locked (`$XDG_RUNTIME_DIR/pentad-lock.state` reads `locked`, or hyprlock, swaylock, gtklock or waylock runs). Steam owns the guide button while it runs, so then only View + Menu opens the library.

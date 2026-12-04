@@ -75,6 +75,8 @@ QtObject {
     readonly property Shell.PopupManager popups: Shell.PopupManager {}
     readonly property WindowNavigation navigation: WindowNavigation { services: container }
     readonly property Spotlight spotlight: Spotlight { services: container }
+    // The shell driven by a gamepad outside games (logic/gamepad.mjs).
+    readonly property Gamepad gamepad: Gamepad { services: container }
     readonly property Screenshot screenshot: Screenshot { services: container }
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
     readonly property CapturePins capturePins: CapturePins { services: container }
