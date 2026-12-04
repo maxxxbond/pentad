@@ -58,14 +58,20 @@ export function formatBytes(bytes, text) {
 // MemTotal is what the kernel keeps after firmware, integrated graphics and its own page tables
 // take their share, so 32 GB of modules read as ~30.5 GB. Round up to the nearest size modules
 // add up to (powers of two and one and a half times them) and keep the available figure beside it.
-export function formatMemory(bytes, text) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return text('Unknown');
+export function installedMemory(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return 0;
   const gib = 1024 ** 3;
   let installed = gib;
   while (installed < bytes) {
     if (installed >= 2 * gib && installed * 1.5 >= bytes) installed *= 1.5;
     else installed *= 2;
   }
+  return installed;
+}
+
+export function formatMemory(bytes, text) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return text('Unknown');
+  const installed = installedMemory(bytes);
   const total = formatBytes(installed, text);
   const available = formatBytes(bytes, text);
   return total === available ? total : text('{total} ({available} available)', { total, available });

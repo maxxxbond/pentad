@@ -2424,7 +2424,11 @@
     "Could not read the area.": "Не вдалося прочитати область.",
     "Text recognition is not available. Install tesseract.": "Розпізнавання тексту недоступне. Встановіть tesseract.",
     "Recording starts in %1": "Запис почнеться за %1",
-    "Press again to cancel": "Натисніть ще раз, щоб скасувати"
+    "Press again to cancel": "Натисніть ще раз, щоб скасувати",
+    "Speed or memory": "Швидкість чи пам’ять",
+    "Speed builds every bar menu ahead of time, so even the first open is instant. Save memory builds a menu as the pointer reaches the bar.": "Швидкість заздалегідь будує всі меню бару, тож навіть перше відкриття миттєве. Економія пам’яті будує меню, коли вказівник наближається до бару.",
+    "Save memory is recommended for this computer: it has {memory} of memory.": "Для цього комп’ютера радимо економію пам’яті: у ньому {memory} оперативної пам’яті.",
+    "Speed is recommended for this computer: it has {memory} of memory.": "Для цього комп’ютера радимо швидкість: у ньому {memory} оперативної пам’яті."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

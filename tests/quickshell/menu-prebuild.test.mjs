@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { barMenuModes, nextPrebuild, prebuildEnabled, prebuildOrder } from '../../quickshell/logic/menu-prebuild.mjs';
+import { barMenuModes, nextPrebuild, prebuildEnabled, prebuildOrder, recommendedMode } from '../../quickshell/logic/menu-prebuild.mjs';
 
 const none = () => ({ right: false, left: false, activity: false });
 const bar = (due, prepared = none()) => ({ due, prepared });
@@ -35,4 +35,14 @@ test('an output waits until it has settled; missing or foreign bars are ignored'
   assert.deepEqual(nextPrebuild([null, { due: true }, bar(true)]), { index: 2, side: 'right' });
   assert.equal(nextPrebuild(undefined), null);
   assert.equal(nextPrebuild([]), null);
+});
+
+test('the welcome tour recommends saving memory on computers with 8 GB or less', () => {
+  const gib = 1024 ** 3;
+  assert.equal(recommendedMode(4 * gib), 'memory');
+  assert.equal(recommendedMode(8 * gib), 'memory');
+  assert.equal(recommendedMode(12 * gib), 'speed');
+  assert.equal(recommendedMode(32 * gib), 'speed');
+  assert.equal(recommendedMode(0), 'speed', 'an unknown size keeps the default');
+  assert.equal(recommendedMode(NaN), 'speed');
 });
