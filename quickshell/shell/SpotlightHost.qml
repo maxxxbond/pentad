@@ -43,8 +43,9 @@ PanelWindow {
             const path = candidate.startsWith('/') ? candidate : Quickshell.iconPath(candidate, true);
             if (path) return path;
         }
-        // Unchecked, a missing icon would load Qt's placeholder; an empty source leaves the tile blank instead.
-        return Quickshell.iconPath('application-x-executable', true);
+        // Unchecked, a missing icon would load Qt's placeholder. An icon theme without the generic one
+        // (or no theme at all) gets the bundled glyph, so a result never shows an empty tile.
+        return Quickshell.iconPath('application-x-executable', true) || Qt.resolvedUrl('../assets/icons/spotlight/apps.svg');
     }
     function handleKey(event) {
         const ctrl = !!(event.modifiers & Qt.ControlModifier);
