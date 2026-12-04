@@ -1,9 +1,12 @@
 """Bounded, revision-checked storage for Pentad JSON documents."""
 from __future__ import annotations
 
+import base64
+import binascii
 import fcntl
 import hashlib
 import os
+import re
 import secrets
 import stat
 import tempfile
@@ -23,6 +26,9 @@ ARTWORK_CACHE_MAX_COUNT = 12
 ARTWORK_PENDING_MAX_BYTES = 16 * 1024 * 1024
 ARTWORK_PENDING_MAX_COUNT = 4
 ARTWORK_PENDING_STALE_SECONDS = 120
+# Players such as mpv (mpv-mpris) hand embedded covers over as a data: URL instead of a file.
+ARTWORK_DATA_PATTERN = re.compile(r"data:image/(?:png|jpeg|webp|gif|bmp);base64,([A-Za-z0-9+/]+={0,2})", re.ASCII)
+ARTWORK_DATA_MAX_LENGTH = 64 + (ARTWORK_MAX_BYTES + 2) // 3 * 4
 
 class StoreError(Exception):
     reason = "io"
@@ -319,6 +325,41 @@ def artwork_copy_local(root: os.PathLike[str] | str, request_id: object, uri: ob
         os.close(source_fd)
         if target_fd >= 0:
             os.close(target_fd)
+
+def artwork_decode_data(root: os.PathLike[str] | str, request_id: object, uri: object) -> dict:
+    """Stage the image of a base64 data: URL, so it is cached and bounded like a downloaded cover."""
+    request_id = _artwork_id(request_id)
+    if not isinstance(uri, str) or len(uri) > ARTWORK_DATA_MAX_LENGTH:
+        raise InvalidDocument("invalid artwork data URL")
+    match = ARTWORK_DATA_PATTERN.fullmatch(uri)
+    if not match:
+        raise InvalidDocument("invalid artwork data URL")
+    try:
+        data = base64.b64decode(match.group(1), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise InvalidDocument("invalid artwork data URL") from exc
+    if not data or len(data) > ARTWORK_MAX_BYTES:
+        raise InvalidDocument("artwork exceeds 4 MiB or is empty")
+    root_path = _artwork_root(root, create=True)
+    artwork_prepare(root_path, request_id)
+    stage = _artwork_stage(root_path, request_id)
+    try:
+        target_fd = os.open(stage, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        try:
+            view = memoryview(data)
+            while view:
+                written = os.write(target_fd, view)
+                view = view[written:]
+            os.fsync(target_fd)
+        finally:
+            os.close(target_fd)
+        return {"ok": True, "path": str(stage), "url": stage.as_uri(), "size": len(data)}
+    except BaseException:
+        try:
+            stage.unlink()
+        except FileNotFoundError:
+            pass
+        raise
 
 def _artwork_entries(root: Path) -> list[Path]:
     entries = []

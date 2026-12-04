@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { artworkRequestIsCurrent, coverAccent, resolveArtwork } from '../../quickshell/logic/artwork.mjs';
+import { artworkRequestIsCurrent, coverAccent, isImageDataUrl, resolveArtwork } from '../../quickshell/logic/artwork.mjs';
 
 test('monochrome covers retain the neutral fallback instead of inventing a hue', () => {
   assert.equal(coverAccent([
@@ -47,11 +47,22 @@ test('rejects remote file authorities, credentials, and non-image URL schemes', 
     'file://user@localhost/home/cover.jpg',
     'file:relative/cover.jpg',
     'file:///home/user/cover.jpg?token=secret',
-    'data:image/png;base64,AAAA',
+    'data:text/html;base64,AAAA',
+    'data:image/svg+xml;base64,AAAA',
+    'data:image/png,raw-bytes',
+    'data:image/png;base64,AA AA',
     'javascript:alert(1)',
   ]) {
     assert.deepEqual(resolveArtwork(uri, '', 'vlc'), { urls: [], mark: '' }, uri);
   }
+});
+
+test('keeps an embedded cover handed over as a base64 image data URL, within the cache limit', () => {
+  const cover = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.deepEqual(resolveArtwork(cover, '', 'mpv'), { urls: [cover], mark: '' });
+  assert.equal(isImageDataUrl('data:image/jpeg;base64,/9j/4AAQ'), true);
+  assert.equal(isImageDataUrl('data:image/png;base64,' + 'A'.repeat(6 * 1024 * 1024)), false);
+  assert.equal(isImageDataUrl('data:image/png;base64,AAAA\n'), false);
 });
 
 test('artwork completion publishes only for the current generation and track key', () => {

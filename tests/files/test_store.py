@@ -18,6 +18,7 @@ from tools.pentad_files import (
     LockTimeout,
     artwork_commit,
     artwork_copy_local,
+    artwork_decode_data,
     artwork_prepare,
     artwork_remove,
     artwork_touch,
@@ -231,6 +232,17 @@ class ArtworkCacheTests(unittest.TestCase):
         source.write_bytes(b"x" * (ARTWORK_MAX_BYTES + 1))
         with self.assertRaises(InvalidDocument):
             artwork_copy_local(self.root, 22, source.as_uri())
+
+    def test_artwork_data_url_is_decoded_into_the_stage_and_bounded(self):
+        import base64
+        decoded = artwork_decode_data(self.root, 60, "data:image/png;base64," + base64.b64encode(b"cover-data").decode())
+        self.assertEqual(Path(decoded["path"]).read_bytes(), b"cover-data")
+        self.assertTrue(artwork_commit(self.root, 60)["ok"])
+        for uri in ("data:text/html;base64,PGI+", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,not base64",
+                    "data:image/png;base64,", "data:image/png;base64," + "A" * (ARTWORK_MAX_BYTES * 2), None):
+            with self.assertRaises(InvalidDocument, msg=str(uri)[:40]):
+                artwork_decode_data(self.root, 61, uri)
+        self.assertFalse((self.root / ".pending-61.part").exists())
 
     def test_pending_artwork_downloads_have_a_concurrent_count_bound(self):
         for request_id in range(30, 30 + ARTWORK_PENDING_MAX_COUNT):
