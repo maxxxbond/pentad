@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  advanceGame, enterEffects, gameDefaults, gameElapsedSeconds, gameKey, gameReason, gameSettings, heldSince,
+  advanceGame, enterEffects, gameDefaults, gamemodeCommand, parseSyncOptions, syncChanges, syncCommands,
+  syncReadCommand, tearingWindowCommand, gameElapsedSeconds, gameKey, gameReason, gameSettings, heldSince,
   idleGame, isPlayWorkspace, knownGames, playSpaceMove, playSpaceReturn, stepGame, trackGames, validGameRules, withGameRule,
 } from '../../quickshell/logic/game-mode.mjs';
 import { configureGameRules, isRecognizedGameClass } from '../../quickshell/logic/game-identification.mjs';
@@ -45,9 +46,9 @@ test('the overview and the switcher follow the same rules as the mode', () => {
   assert.equal(isRecognizedGameClass('my-emulator'), false);
 });
 
-test('settings default on and a damaged rules object is ignored', () => {
+test('settings default on (tearing off) and a damaged rules object is ignored', () => {
   assert.deepEqual(gameSettings({}), { enabled: true, playSpace: true, holdNotifications: true, keepAwake: true,
-    nightLightOff: true, performance: true, rules: {} });
+    nightLightOff: true, performance: true, gamemode: true, hideBar: true, adaptiveSync: true, tearing: false, rules: {} });
   assert.equal(gameSettings({ gameMode: false, gameRules: { A: 'x' } }).enabled, false);
   assert.deepEqual(gameSettings({ gameRules: { A: 'x' } }).rules, {});
   const parsed = parseDocument('interface', '{}');
@@ -86,16 +87,18 @@ test('a session plays while the game has the screen, waits while it is open, and
 test('the mode changes only what it can put back', () => {
   const settings = gameSettings({});
   assert.deepEqual(enterEffects(settings, { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'] }),
-    { notifications: true, awake: true, night: true, profile: 'balanced' });
+    { notifications: true, awake: true, night: true, profile: 'balanced', gamemode: 0, bar: '', adaptiveSync: true, tearing: '' });
   // Night light already off, no performance profile on this machine: nothing to change or restore.
   assert.deepEqual(enterEffects(settings, { night: false, nightAvailable: true, profile: 'balanced', profiles: ['balanced', 'power-saver'] }),
-    { notifications: true, awake: true, night: false, profile: '' });
+    { notifications: true, awake: true, night: false, profile: '', gamemode: 0, bar: '', adaptiveSync: true, tearing: '' });
   assert.equal(enterEffects(settings, { profile: 'performance', profiles: ['performance'] }).profile, '', 'already there');
-  assert.deepEqual(enterEffects(gameSettings({ gameHoldNotifications: false, gameKeepAwake: false, gameNightLightOff: false, gamePerformance: false }),
-    { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'] }),
-    { notifications: false, awake: false, night: false, profile: '' });
-  assert.deepEqual(enterEffects(gameSettings({ gameMode: false }), { night: true, nightAvailable: true }),
-    { notifications: false, awake: false, night: false, profile: '' });
+  const none = { notifications: false, awake: false, night: false, profile: '', gamemode: 0, bar: '', adaptiveSync: false, tearing: '' };
+  assert.deepEqual(enterEffects(gameSettings({ gameHoldNotifications: false, gameKeepAwake: false, gameNightLightOff: false,
+    gamePerformance: false, gameGamemode: false, gameHideBar: false, gameAdaptiveSync: false, gameTearing: true }),
+    { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'], pid: 4242, output: 'DP-1', address: 'evil' }),
+    none, 'tearing needs a real window address');
+  assert.deepEqual(enterEffects(gameSettings({ gameMode: false, gameTearing: true }), { night: true, nightAvailable: true, pid: 4242, output: 'DP-1', address: '0x1a2b' }),
+    none);
 });
 
 test('a game on an ordinary workspace moves to the first free Play space and returns from it', () => {
@@ -168,4 +171,52 @@ test('every open game waits for the island, the last played first, and the wheel
   assert.equal(stepGame([], '0xa', 1), '');
   const view = activityPresentation(islandActivity({ game: { title: 'Ember Run', elapsedSeconds: 61, position: 2, count: 3 } }));
   assert.equal(view.detail, '01:01 · 2/3');
+});
+
+test('GameMode, the bar and tearing name the game\'s own process, screen and window', () => {
+  const effects = enterEffects(gameSettings({ gameTearing: true }), { pid: 4242, output: 'DP-1', address: '0x1a2b' });
+  assert.equal(effects.gamemode, 4242);
+  assert.equal(effects.bar, 'DP-1');
+  assert.equal(effects.tearing, '0x1a2b');
+  assert.equal(gameDefaults.gameTearing, false, 'tearing is a choice, not a default');
+  assert.equal(enterEffects(gameSettings({}), { pid: 4242, address: '0x1a2b' }).tearing, '');
+  assert.equal(enterEffects(gameSettings({}), { pid: 1 }).gamemode, 0, 'never init');
+  assert.equal(enterEffects(gameSettings({}), { pid: 'x' }).gamemode, 0);
+
+  const command = gamemodeCommand(4242);
+  assert.deepEqual(command.slice(0, 2), ['sh', '-c']);
+  assert.deepEqual(command.slice(3), ['pentad-gamemode', '4242'], 'the pid is an argument, never part of the script');
+  assert.match(command[2], /RegisterGame i "\$1"/);
+  assert.match(command[2], /UnregisterGame i "\$1"/);
+  assert.match(command[2], /\[ -n "\$ok" \]/, 'only a registration it made is undone');
+  assert.deepEqual(gamemodeCommand(0), []);
+  assert.deepEqual(gamemodeCommand('1; reboot'), []);
+
+  assert.deepEqual(tearingWindowCommand('0x1a2b'), ['hyprctl', 'setprop', 'address:0x1a2b', 'immediate', '1']);
+  assert.deepEqual(tearingWindowCommand('address:0x1; exec'), []);
+});
+
+test('adaptive sync and tearing change only what is off and come back as they were', () => {
+  assert.equal(syncReadCommand[0], 'sh');
+  const text = '{"option":"misc:vrr","int":0,"set":false}\n\n--\n{"option":"general:allow_tearing","int":1,"set":true}\n';
+  assert.deepEqual(parseSyncOptions(text), { vrr: 0, tearing: 1 });
+  assert.deepEqual(parseSyncOptions('{"option":"misc:vrr","value":2}\n--\n{"value":false}'), { vrr: 2, tearing: 0 });
+  assert.deepEqual(parseSyncOptions('no such option\n--\n'), { vrr: undefined, tearing: undefined });
+
+  const on = { adaptiveSync: true, tearing: '0x1a2b' };
+  assert.deepEqual(syncChanges(on, { vrr: 0, tearing: 0 }), { vrr: { from: 0, to: 2 }, tearing: { from: 0, to: 1 } });
+  assert.deepEqual(syncChanges(on, { vrr: 1, tearing: 1 }), { vrr: null, tearing: null }, 'already on: the person\'s own setting');
+  assert.deepEqual(syncChanges(on, {}), { vrr: null, tearing: null }, 'unread options are left alone');
+  assert.deepEqual(syncChanges({ adaptiveSync: false, tearing: '' }, { vrr: 0, tearing: 0 }), { vrr: null, tearing: null });
+
+  const changes = { vrr: { from: 0, to: 2 }, tearing: { from: 0, to: 1 } };
+  assert.deepEqual(syncCommands(changes, false), [
+    ['hyprctl', 'keyword', 'misc:vrr', '2'], ['hyprctl', 'keyword', 'general:allow_tearing', 'true']]);
+  assert.deepEqual(syncCommands(changes, false, true), [
+    ['hyprctl', 'keyword', 'misc:vrr', '0'], ['hyprctl', 'keyword', 'general:allow_tearing', 'false']]);
+  assert.deepEqual(syncCommands(changes, true), [
+    ['hyprctl', 'eval', 'hl.config({ misc = { vrr = 2 }, general = { allow_tearing = true } })']]);
+  assert.deepEqual(syncCommands({ vrr: { from: 0, to: 2 }, tearing: null }, true, true), [
+    ['hyprctl', 'eval', 'hl.config({ misc = { vrr = 0 } })']]);
+  assert.deepEqual(syncCommands({ vrr: null, tearing: null }, true), []);
 });

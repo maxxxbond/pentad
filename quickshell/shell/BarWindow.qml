@@ -41,6 +41,10 @@ PanelWindow {
         }
     }
     readonly property alias barFace: bar
+    // Game mode's "Hide the bar": while a game has this screen the bar is not drawn and takes no
+    // input. The window and its reserved space stay, so nothing behind the game moves.
+    readonly property bool gameHidden: !!services.gameMode && services.gameMode.barHiddenOn !== ""
+        && services.gameMode.barHiddenOn === outputId
     readonly property var activityController: {
         var selectedId = services.popups.instanceFor('activity', outputId);
         if (!selectedId) {
@@ -73,6 +77,7 @@ PanelWindow {
         id: bar
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: services.config.documents.layout.barHeight
+        visible: !window.gameHidden
         services: window.services
         outputId: window.outputId
         // The layout editor reads the live bar of its screen through this.
@@ -111,7 +116,7 @@ PanelWindow {
         }
     }
     mask: Region {
-        regions: [barRegion].concat(bar.inputRegions)
+        regions: window.gameHidden ? [] : [barRegion].concat(bar.inputRegions)
     }
     property Region barRegion: Region { width: window.width; height: window.services.config.documents.layout.barHeight }
     DragIngress {

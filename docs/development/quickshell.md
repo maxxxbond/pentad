@@ -8,7 +8,7 @@ Reusable controls, interaction bindings, attached popovers and declarative menu 
 Pages by area:
 
 - Shared UI: [controls](controls.md), [widget and menu interaction](popups.md), [widget visual rules](widgets.md), [drag and drop](drag-and-drop.md), [menu pointer behavior](menu-pointer-verification.md), [menu motion profiling](menu-motion-profiling.md)
-- Features: [settings window](settings.md), [Spotlight](spotlight.md), [notifications](notifications.md), [displays](displays.md), [keyboard, mouse and touchpad](input.md), [calendars and reminders](calendars.md), [light and dark appearance](appearance.md), [screenshot editor](screenshots.md), [keybind cheatsheet](cheatsheet.md), [submap hint](submap-hint.md), [session actions and lock](session.md), [switching to Pentad](setup.md), [welcome tour](welcome.md), [fullscreen game workspaces](game-workspaces.md)
+- Features: [settings window](settings.md), [Spotlight](spotlight.md), [notifications](notifications.md), [displays](displays.md), [keyboard, mouse and touchpad](input.md), [calendars and reminders](calendars.md), [light and dark appearance](appearance.md), [screenshot editor](screenshots.md), [keybind cheatsheet](cheatsheet.md), [submap hint](submap-hint.md), [session actions and lock](session.md), [switching to Pentad](setup.md), [welcome tour](welcome.md), [game mode](game-mode.md)
 - Models and helpers: [models, providers and keys](models.md), [the resident worker](worker.md)
 
 ## Live development

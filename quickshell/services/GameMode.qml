@@ -20,7 +20,14 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 //   keep awake           the screen does not dim or lock (an idle inhibitor for the session);
 //   night light          switched off if it was on, and back on afterwards;
 //   performance          the "performance" power profile if the machine has one, the earlier profile
-//                        afterwards.
+//                        afterwards;
+//   GameMode             Feral's gamemoded is asked to tune the system for the game's process (CPU
+//                        governor, priority) for as long as the session plays;
+//   bar                  the bar on the game's screen is not drawn and takes no input (`barHiddenOn`);
+//   adaptive sync        Hyprland's VRR goes to "fullscreen only" if it was off;
+//   tearing              allow_tearing turns on and the game's window is marked "immediate".
+//
+// VRR and tearing are changed only when they were off, and put back afterwards.
 //
 // With the game still open but out of focus the session is "away": nothing is changed, and the island
 // names the game and leads back to it (resume()). Every game still open waits in `games`, the last one
@@ -56,6 +63,11 @@ QtObject {
     // What the mode changed for the game on screen, and so what to put back; null while it is off.
     property var applied: null
     readonly property bool holdingNotifications: !!applied && applied.notifications === true
+    // The screen whose bar steps aside for the game, or "".
+    readonly property string barHiddenOn: applied && applied.bar ? applied.bar : ""
+    // The Hyprland options the mode changed for this session ({ vrr, tearing }, see syncChanges), and
+    // so what to put back.
+    property var syncApplied: null
     // The Play workspace the current game was moved to: { address, workspaceId, sourceWorkspaceId }.
     property var route: null
     // Games met since the shell started and the apps open now, for the list in Settings → Games.
@@ -142,15 +154,26 @@ QtObject {
     function enter() {
         leaveTimer.stop();
         if (root.applied) return;
+        const top = Hyprland.activeToplevel;
+        const own = !!top && address(top) === root.session.address;
+        const monitor = Hyprland.focusedMonitor;
         const plan = Rules.enterEffects(root.settings, {
             night: !!root.quickSettings && root.quickSettings.night === true,
             nightAvailable: !!root.quickSettings && root.quickSettings.nightAvailable === true,
             profile: root.power ? root.power.actualProfile : "",
-            profiles: root.power ? root.power.profiles : []
+            profiles: root.power ? root.power.profiles : [],
+            pid: own ? Number(details(top).pid) || 0 : 0,
+            output: monitor ? String(monitor.name || "") : "",
+            address: root.session.address
         });
         root.applied = plan;
         if (plan.night) root.quickSettings.toggleNight();
         if (plan.profile) root.power.setProfile("performance");
+        if (plan.tearing) Quickshell.execDetached(Rules.tearingWindowCommand(plan.tearing));
+        if (plan.adaptiveSync || plan.tearing) {
+            syncReader.plan = plan;
+            syncReader.running = true;
+        }
     }
     function leave() {
         const plan = root.applied;
@@ -160,6 +183,15 @@ QtObject {
         // changed meanwhile is theirs.
         if (plan.night && root.quickSettings && root.quickSettings.night === false) root.quickSettings.toggleNight();
         if (plan.profile && root.power && root.power.actualProfile === "performance") root.power.setProfile(plan.profile);
+        restoreSync();
+    }
+    function restoreSync() {
+        const changes = root.syncApplied;
+        root.syncApplied = null;
+        if (!changes) return;
+        // Detached, so the options come back even when the shell is quitting.
+        const commands = Rules.syncCommands(changes, !!Hyprland.usingLua, true);
+        for (let i = 0; i < commands.length; i++) Quickshell.execDetached(commands[i]);
     }
     function moveToPlaySpace() {
         if (!root.settings.playSpace || !root.hyprland) return;
@@ -235,6 +267,31 @@ QtObject {
     property Process awake: Process {
         command: ["systemd-inhibit", "--what=idle", "--who=Pentad", "--why=Game mode", "--mode=block", "sleep", "infinity"]
         running: !!root.applied && root.applied.awake === true
+    }
+    // Reads VRR and allow_tearing, then changes what is off. A session that ended while it read
+    // changes nothing.
+    property Process syncReader: Process {
+        property var plan: null
+        command: Rules.syncReadCommand
+        stdout: StdioCollector {
+            id: syncOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            const plan = root.syncReader.plan;
+            root.syncReader.plan = null;
+            if (code !== 0 || !plan || root.applied !== plan || root.syncApplied) return;
+            const changes = Rules.syncChanges(plan, Rules.parseSyncOptions(syncOut.text));
+            if (!changes.vrr && !changes.tearing) return;
+            root.syncApplied = changes;
+            const commands = Rules.syncCommands(changes, !!Hyprland.usingLua);
+            for (let i = 0; i < commands.length; i++) Quickshell.execDetached(commands[i]);
+        }
+    }
+    // Holds GameMode for the game's process while the session plays (Rules.gamemodeCommand).
+    property Process boost: Process {
+        command: root.applied && root.applied.gamemode ? Rules.gamemodeCommand(root.applied.gamemode) : []
+        running: !!root.applied && root.applied.gamemode > 0
     }
     Component.onCompleted: {
         Identification.configureGameRules(root.settings.rules);

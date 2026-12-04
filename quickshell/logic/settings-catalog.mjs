@@ -515,6 +515,18 @@ export const pages = [
         toggle('gamePerformance', 'interface', 'gamePerformance', 'Use the performance power mode', true, {
           keywords: ['power', 'profile', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Only where the computer offers this mode. The mode you had returns afterwards.' }),
+        toggle('gameGamemode', 'interface', 'gameGamemode', 'Tune the system with GameMode', true, {
+          keywords: ['gamemode', 'feral', 'cpu', 'governor', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Feral GameMode sets the processor to full speed and raises the game\'s priority. Needs the gamemode package; without it nothing changes.' }),
+        toggle('gameHideBar', 'interface', 'gameHideBar', 'Hide the bar', true, {
+          keywords: ['bar', 'panel', 'top bar', 'hide', 'distraction'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Only on the game\'s screen. The bar is not drawn and takes no clicks until you leave the game.' }),
+        toggle('gameAdaptiveSync', 'interface', 'gameAdaptiveSync', 'Turn on adaptive sync', true, {
+          keywords: ['vrr', 'freesync', 'g-sync', 'gsync', 'adaptive sync', 'refresh', 'stutter'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Variable refresh rate for the game in fullscreen, on screens that support FreeSync or G-Sync. Your own setting returns afterwards.' }),
+        toggle('gameTearing', 'interface', 'gameTearing', 'Allow tearing for lower latency', false, {
+          keywords: ['tearing', 'latency', 'immediate', 'vsync', 'input lag'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Frames appear the moment they are ready, at the cost of visible tear lines. Only the game\'s window, only while it has the screen.' }),
       ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },

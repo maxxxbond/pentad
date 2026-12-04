@@ -18,11 +18,16 @@ export const gameDefaults = Object.freeze({
   gameKeepAwake: true,
   gameNightLightOff: true,
   gamePerformance: true,
+  gameGamemode: true,
+  gameHideBar: true,
+  gameAdaptiveSync: true,
+  gameTearing: false,
 });
 export const gameToggleKeys = Object.freeze(Object.keys(gameDefaults));
 export const gameRuleValues = Object.freeze(['auto', 'game', 'never']);
 export const maxGameRules = 200;
 const maxKeyLength = 128;
+const addressPattern = /^0x[\da-f]{1,16}$/i;
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -58,6 +63,10 @@ export function gameSettings(preferences) {
     keepAwake: flag('gameKeepAwake'),
     nightLightOff: flag('gameNightLightOff'),
     performance: flag('gamePerformance'),
+    gamemode: flag('gameGamemode'),
+    hideBar: flag('gameHideBar'),
+    adaptiveSync: flag('gameAdaptiveSync'),
+    tearing: flag('gameTearing'),
     rules: validGameRules(value.gameRules) ? value.gameRules : {},
   };
 }
@@ -147,17 +156,97 @@ export function gameElapsedSeconds(session, now) {
 // What the mode changes when a game takes the screen, given the switches and the machine as it is
 // now. Each entry says what to put back afterwards, so nothing the person set by hand is lost: night
 // light is switched off only when it was on, and the power profile changes only when "performance"
-// exists and is not already chosen.
-export function enterEffects(settings, { night = false, nightAvailable = false, profile = '', profiles = [] } = {}) {
+// exists and is not already chosen. `pid`, `output` and `address` name the game's process, its screen
+// and its window: GameMode is asked for that process, the bar is hidden on that screen only, and
+// tearing is allowed for that window only.
+export function enterEffects(settings, { night = false, nightAvailable = false, profile = '', profiles = [],
+  pid = 0, output = '', address = '' } = {}) {
   const options = settings || gameSettings({});
-  if (!options.enabled) return { notifications: false, awake: false, night: false, profile: '' };
+  const none = { notifications: false, awake: false, night: false, profile: '', gamemode: 0, bar: '',
+    adaptiveSync: false, tearing: '' };
+  if (!options.enabled) return none;
+  const process = Number(pid);
+  const window = String(address || '');
   return {
     notifications: options.holdNotifications,
     awake: options.keepAwake,
     night: options.nightLightOff && nightAvailable && night === true,
     profile: options.performance && Array.isArray(profiles) && profiles.includes('performance')
       && profile && profile !== 'performance' ? String(profile) : '',
+    gamemode: options.gamemode && Number.isInteger(process) && process > 1 ? process : 0,
+    bar: options.hideBar ? String(output || '') : '',
+    adaptiveSync: options.adaptiveSync,
+    tearing: options.tearing && addressPattern.test(window) ? window : '',
   };
+}
+
+// GameMode (Feral's gamemoded, the "gamemode" package) for the game's process, held for as long as the
+// command runs: it registers the process over D-Bus, waits, and unregisters it when stopped. A game
+// already started with gamemoderun is registered once only, so its own registration is left alone.
+// Without gamemoded the call fails and the command just waits.
+const gamemodeCall = 'busctl --user call com.feralinteractive.GameMode /com/feralinteractive/GameMode com.feralinteractive.GameMode';
+export function gamemodeCommand(pid) {
+  const process = Number(pid);
+  if (!Number.isInteger(process) || process <= 1) return [];
+  const script = 'ok=; [ "$(' + gamemodeCall + ' RegisterGame i "$1" 2>/dev/null)" = "i 0" ] && ok=1; '
+    + 'trap \'[ -n "$ok" ] && ' + gamemodeCall + ' UnregisterGame i "$1" >/dev/null 2>&1; kill $w 2>/dev/null; exit 0\' TERM INT HUP; '
+    + 'while :; do sleep 3600 & w=$!; wait $w; done';
+  return ['sh', '-c', script, 'pentad-gamemode', String(process)];
+}
+
+// Adaptive sync and tearing are Hyprland options. The mode reads both first (`syncReadCommand`, two
+// JSON answers split by a line "--") and changes only what is off: VRR goes to 2 (fullscreen only),
+// so it applies to the game's fullscreen and nothing else, and allow_tearing turns on so the game's
+// window, marked "immediate", may tear. Afterwards each option it changed gets its earlier value.
+export const syncReadCommand = Object.freeze(['sh', '-c',
+  'hyprctl getoption misc:vrr -j; echo; echo --; hyprctl getoption general:allow_tearing -j']);
+
+function optionValue(text) {
+  let data;
+  try {
+    data = JSON.parse(String(text || '').trim());
+  } catch (error) {
+    return undefined;
+  }
+  if (!isObject(data)) return undefined;
+  const raw = 'int' in data ? data.int : 'value' in data ? data.value : 'data' in data ? data.data
+    : 'str' in data ? data.str : undefined;
+  if (raw === true || raw === false) return raw ? 1 : 0;
+  const number = Number(raw);
+  return raw === undefined || raw === null || raw === '' || !Number.isFinite(number) ? undefined : Math.round(number);
+}
+
+// { vrr, tearing } as numbers, each undefined when it could not be read.
+export function parseSyncOptions(text) {
+  const parts = String(text || '').split(/\n--\n/);
+  return { vrr: optionValue(parts[0]), tearing: optionValue(parts[1]) };
+}
+
+// What to change: { vrr: { from, to } | null, tearing: { from, to } | null }. An option that could
+// not be read is left alone.
+export function syncChanges(effects, live) {
+  const now = isObject(live) ? live : {};
+  const plan = isObject(effects) ? effects : {};
+  return {
+    vrr: plan.adaptiveSync && now.vrr === 0 ? { from: 0, to: 2 } : null,
+    tearing: plan.tearing && now.tearing === 0 ? { from: 0, to: 1 } : null,
+  };
+}
+
+// hyprctl argument lists that set the options to `to` (forward) or back to `from`.
+export function syncCommands(changes, usingLua, back = false) {
+  const value = change => back ? change.from : change.to;
+  const entries = [];
+  if (isObject(changes) && isObject(changes.vrr)) entries.push(['misc', 'vrr', String(Math.trunc(value(changes.vrr)))]);
+  if (isObject(changes) && isObject(changes.tearing)) entries.push(['general', 'allow_tearing', value(changes.tearing) ? 'true' : 'false']);
+  if (!entries.length) return [];
+  if (!usingLua) return entries.map(([section, key, item]) => ['hyprctl', 'keyword', section + ':' + key, item]);
+  return [['hyprctl', 'eval', 'hl.config({ ' + entries.map(([section, key, item]) => section + ' = { ' + key + ' = ' + item + ' }').join(', ') + ' })']];
+}
+
+// Marks the game's window "immediate", the window property that lets it tear.
+export function tearingWindowCommand(address) {
+  return addressPattern.test(String(address)) ? ['hyprctl', 'setprop', 'address:' + address, 'immediate', '1'] : [];
 }
 
 // How many notifications arrived since the session began; the summary at its end counts them.
@@ -170,7 +259,6 @@ export function heldSince(history, since) {
 // own, numbered from 9000, so the work it covered stays where it was and the overview shows the game
 // in its Play column. A game already alone on a Play workspace stays.
 export const PLAY_SPACE_START = 9000;
-const addressPattern = /^0x[\da-f]{1,16}$/i;
 const workspacePattern = /^[1-9]\d{0,9}$/;
 
 export function isPlayWorkspace(workspaceId) {
