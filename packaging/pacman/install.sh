@@ -2,8 +2,9 @@
 # Installs Pentad on Arch Linux with one command:
 #   curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
 # It trusts the [pentad] signing key, adds the repository to /etc/pacman.conf, and installs Pentad with the
-# Quickshell build that the repository keeps in step with Arch's Qt. It shows the plan and asks first; pass
-# --yes (curl ... | sh -s -- --yes) to skip the question. Every step can be repeated safely.
+# Quickshell build that the repository keeps in step with Arch's Qt. It shows the plan (what it removes, installs
+# and updates, with versions) and asks first; pass --yes (curl ... | sh -s -- --yes) to skip the question.
+# Every step can be repeated safely. Set NO_COLOR to print without colours.
 # The release workflow publishes this file next to the repository; edit it in packaging/pacman/install.sh.
 
 # Everything runs inside main, so a download cut short runs nothing.
@@ -13,8 +14,17 @@ main() {
   fingerprint=17F12EB62F7BC091FE25022500326A8AA7050737
   conf=/etc/pacman.conf
 
+  # Colours only on a terminal that wants them.
+  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    esc=$(printf '\033')
+    bold="$esc[1m" dim="$esc[2m" red="$esc[31m" green="$esc[32m" yellow="$esc[33m" cyan="$esc[36m" reset="$esc[0m"
+  else
+    bold='' dim='' red='' green='' yellow='' cyan='' reset=''
+  fi
+
   say() { printf '%s\n' "$*"; }
-  fail() { printf 'Pentad installer: %s\n' "$*" >&2; exit 1; }
+  heading() { printf '\n%s%s%s\n' "$bold" "$*" "$reset"; }
+  fail() { printf '%sPentad installer:%s %s\n' "$red$bold" "$reset" "$*" >&2; exit 1; }
 
   assume_yes=
   for argument in "$@"; do
@@ -36,26 +46,102 @@ main() {
     fail 'run this as root, or install sudo first.'
   fi
 
-  # What is already in place, so a second run skips it.
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+
+  # What is already in place, so a second run skips it. The keyring is readable without root, so the plan
+  # is shown before sudo asks for a password; if it cannot be read, the key is simply added again.
   has_repository=
   grep -q '^[[:space:]]*\[pentad\][[:space:]]*$' "$conf" && has_repository=1
   trusts_key=
-  $as_root pacman-key --list-keys "$fingerprint" >/dev/null 2>&1 && trusts_key=1
+  if [ -z "$as_root" ]; then
+    pacman-key --list-keys "$fingerprint" >/dev/null 2>&1 && trusts_key=1
+  else
+    gpg --homedir /etc/pacman.d/gnupg --batch --list-keys "$fingerprint" >/dev/null 2>&1 && trusts_key=1
+  fi
   packages='pentad pentad-quickshell'
   # A bare system gets a compositor, a terminal for Hyprland's Super+Q and fonts for applications.
   pacman -Qq hyprland >/dev/null 2>&1 || packages="$packages hyprland kitty noto-fonts"
 
-  say 'This installs Pentad from its signed pacman repository:'
-  [ -n "$trusts_key" ] || say "  - trust the signing key $fingerprint"
-  [ -n "$has_repository" ] || say "  - add [pentad] to $conf"
-  say "  - pacman -Syu --needed $packages"
+  # The versions the repository offers now, as "name version conflict..." lines.
+  offered="$work/offered"
+  if curl -fsSL "$repository/$arch/pentad.db" -o "$work/pentad.db" 2>/dev/null; then
+    tar -xzOf "$work/pentad.db" --wildcards '*/desc' 2>/dev/null | awk '
+      /^%[A-Z]+%$/ { field = $0; next }
+      /^$/ { field = ""; next }
+      field == "%NAME%" { if (line != "") print line; line = $0 }
+      field == "%VERSION%" { line = line " " $0 }
+      field == "%CONFLICTS%" { sub(/[<>=].*/, ""); line = line " " $0 }
+      END { if (line != "") print line }
+    ' >"$offered" || : >"$offered"
+  else
+    : >"$offered"
+  fi
+  offered_version() {
+    awk -v name="$1" '$1 == name { print $2; exit }' "$offered"
+  }
+  # The installed packages a new one pushes out: whatever it conflicts with, and its own -git build.
+  pushed_out() {
+    for other in $(awk -v name="$1" '$1 == name { for (i = 3; i <= NF; i++) print $i; exit }' "$offered") "$1-git"; do
+      pacman -Q "$other" 2>/dev/null || :
+    done
+  }
+
+  installs='' updates='' replaces='' current=''
+  for package in $packages; do
+    new=$(offered_version "$package")
+    [ -n "$new" ] || new=$(pacman -Si "$package" 2>/dev/null | awk -F': ' '/^Version/ { print $2; exit }')
+    shown_new="${new:-latest}"
+    old=$(pacman -Q "$package" 2>/dev/null | awk '{ print $2 }')
+    if [ -n "$old" ]; then
+      if [ "$old" = "$new" ]; then
+        current="$current
+  ${dim}=${reset} $package $old"
+      else
+        updates="$updates
+  ${yellow}↑${reset} $package ${dim}$old${reset} → ${green}$shown_new${reset}"
+      fi
+      continue
+    fi
+    gone=$(pushed_out "$package")
+    if [ -n "$gone" ]; then
+      replaces="$replaces$(say "$gone" | while read -r name version; do
+        # Pads the old package to one column, so the arrows line up.
+        pad=$((36 - ${#name} - ${#version})); [ "$pad" -gt 1 ] || pad=1
+        printf '\n  %s−%s %s %s%s%s%*s→  %s+%s %s %s%s%s' "$red" "$reset" "$name" "$dim" "$version" "$reset" "$pad" '' \
+          "$green" "$reset" "$package" "$green" "$shown_new" "$reset"
+      done)"
+    else
+      installs="$installs
+  ${green}+${reset} $package ${green}$shown_new${reset}"
+    fi
+  done
+
+  pentad_version=$(offered_version pentad)
+  pentad_version=${pentad_version%-*}
+  say "${bold}${cyan}Pentad${reset}${bold} ${pentad_version:-installer}${reset} ${dim}from $repository${reset}"
+  if [ -n "$replaces" ]; then
+    heading "Replaces ${dim}(removed → installed in its place)${reset}"
+    say "${replaces#?}"
+  fi
+  [ -z "$installs" ] || { heading 'Installs'; say "${installs#?}"; }
+  [ -z "$updates" ] || { heading 'Updates'; say "${updates#?}"; }
+  [ -z "$current" ] || { heading "Already up to date"; say "${current#?}"; }
+  heading 'Also'
+  [ -n "$trusts_key" ] || say "  ${cyan}•${reset} trusts the signing key ${dim}$fingerprint${reset}"
+  [ -n "$has_repository" ] || say "  ${cyan}•${reset} adds [pentad] to $conf"
+  say "  ${cyan}•${reset} updates the rest of the system ${dim}(pacman -Syu --needed $packages)${reset}"
+  if say "$replaces" | grep -q 'pentad-quickshell'; then
+    say ''
+    say "${dim}pentad-quickshell is Quickshell rebuilt for the Qt in Arch right now, so a Qt update can no longer${reset}"
+    say "${dim}leave the shell on a build for the old Qt.${reset}"
+  fi
   say ''
-  say 'pentad-quickshell is Quickshell rebuilt for the Qt in Arch right now. It replaces Arch'"'"'s quickshell'
-  say 'package, so a Qt update can no longer leave the shell on a build for the old Qt.'
+
   if [ -z "$assume_yes" ]; then
     # Under curl | sh the script itself arrives on stdin, so the answer comes from the terminal.
     [ -r /dev/tty ] || fail 'no terminal to ask on; run it again with: sh -s -- --yes'
-    printf 'Continue? [Y/n] '
+    printf '%sContinue?%s [Y/n] ' "$bold" "$reset"
     read -r answer </dev/tty || answer=n
     case "$answer" in
       ''|y|Y|yes|Yes) ;;
@@ -64,8 +150,6 @@ main() {
   fi
 
   if [ -z "$trusts_key" ]; then
-    work=$(mktemp -d)
-    trap 'rm -rf "$work"' EXIT
     curl -fsSL "$repository/pentad.asc" -o "$work/pentad.asc" || fail "could not download $repository/pentad.asc"
     # The key is checked against the fingerprint in this script before pacman trusts it.
     found=$(GNUPGHOME="$work" gpg --batch --with-colons --show-keys "$work/pentad.asc" 2>/dev/null |
@@ -83,24 +167,26 @@ main() {
     printf '\n[pentad]\nServer = %s/$arch\n' "$repository" | $as_root tee -a "$conf" >/dev/null
   fi
 
-  # pentad-quickshell conflicts with Arch's quickshell. --noconfirm alone would answer "remove quickshell?" with
-  # no; --ask 4 answers that one question with yes and leaves every other default alone.
+  # The replacements were shown and agreed to above, so pacman is not left to ask "remove quickshell?" again
+  # with a default of no: --ask 4 answers that one question with yes and leaves every other default alone.
   if [ -n "$assume_yes" ]; then
     # shellcheck disable=SC2086
     $as_root pacman -Syu --needed --noconfirm --ask 4 $packages
   else
     # shellcheck disable=SC2086
-    $as_root pacman -Syu --needed $packages </dev/tty
+    $as_root pacman -Syu --needed --ask 4 $packages </dev/tty
   fi
 
+  installed=$(pacman -Q pentad 2>/dev/null | awk '{ print $2 }')
   say ''
+  say "${green}${bold}✓${reset} ${bold}Pentad ${installed}${reset} is installed."
   if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
-    say 'Pentad is installed. Run "pentad setup" to start it with Hyprland and switch to it now.'
+    say "  Run ${bold}pentad setup${reset} to start it with Hyprland and switch to it now."
   else
-    say 'Pentad is installed. Start Hyprland with "start-hyprland", open a terminal with Super+Q and run:'
-    say '  pentad setup'
+    say "  Start Hyprland with ${bold}start-hyprland${reset}, open a terminal with Super+Q and run:"
+    say "    ${bold}pentad setup${reset}"
   fi
-  say 'Updates arrive with every "sudo pacman -Syu".'
+  say "  ${dim}Updates arrive with every \"sudo pacman -Syu\".${reset}"
 }
 
 main "$@"
