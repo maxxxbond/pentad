@@ -58,9 +58,11 @@ Item {
             blur: 1
         }
 
+        // A plain dark veil keeps the wallpaper's own colour under the glass.
         Rectangle {
             anchors.fill: parent
-            color: Qt.alpha(Theme.tokens.surface, 0.45)
+            color: Theme.tokens.scrim
+            opacity: 0.8
         }
     }
 
@@ -80,13 +82,15 @@ Item {
 
         ContinuousSurface {
             id: card
-            width: Metrics.lockCardWidth
+            width: Metrics.lockGlassWidth
             height: content.implicitHeight + 2 * content.inset
             anchors.horizontalCenter: parent.horizontalCenter
-            y: clock.y + clock.implicitHeight + Metrics.attachedShoulder + slide.offset
-            extent: Metrics.radiusPopover
-            fill: Qt.alpha(Theme.tokens.surface, 0.72)
-            castsShadow: true
+            y: clock.y + clock.implicitHeight + Metrics.attachedShoulder + Metrics.statusGap + slide.offset
+            extent: Metrics.lockGlassRadius
+            // Glass: the blurred wallpaper shows through a thin tint and a one-pixel light edge.
+            fill: Qt.alpha(Theme.tokens.surface, 0.35)
+            edge: Theme.tokens.layerHandle
+            castsShadow: false
 
             QtObject {
                 id: slide
@@ -95,15 +99,15 @@ Item {
 
             Column {
                 id: content
-                readonly property int inset: Metrics.activityPadding * 2
+                readonly property int inset: Metrics.lockGlassInset
                 x: inset
                 y: inset
                 width: card.width - 2 * inset
-                spacing: Metrics.activityPadding
+                spacing: Metrics.lockStack
 
                 Item {
                     id: avatar
-                    width: Metrics.attachedRadius * 2 + Metrics.activityPadding
+                    width: Metrics.lockAvatar
                     height: width
                     anchors.horizontalCenter: parent.horizontalCenter
 
@@ -111,15 +115,16 @@ Item {
                         id: avatarBase
                         anchors.fill: parent
                         radius: width / 2
-                        color: Theme.tokens.surfaceOverlay
+                        color: Theme.tokens.accent
                         visible: face.status !== Image.Ready
 
                         PentadText {
                             anchors.centerIn: parent
-                            role: "title"
+                            role: "display"
+                            font.weight: Font.Medium
                             wrapMode: Text.NoWrap
                             textFormat: Text.PlainText
-                            color: Theme.tokens.accent
+                            color: Theme.tokens.surface
                             text: root.context.userName.length > 0 ? root.context.userName.charAt(0).toUpperCase() : "?"
                         }
                     }
@@ -150,12 +155,23 @@ Item {
                         layer.enabled: true
                         visible: false
                     }
+
+                    // A thin glass ring around the picture or the initial.
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.tokens.layerHandle
+                    }
                 }
 
                 PentadText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     role: "title"
+                    font.pixelSize: Metrics.lockName
+                    font.weight: Font.Medium
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
@@ -201,7 +217,9 @@ Item {
 
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: Metrics.attachedShoulder + Metrics.activityPadding
+                    topPadding: Metrics.capsulePadding
+                    bottomPadding: Metrics.lockFieldInset - Metrics.capsulePadding
+                    spacing: Metrics.lockPowerGap
                     visible: root.context.power.suspend || root.context.power.reboot || root.context.power.poweroff
 
                     LockPowerButton {
@@ -236,7 +254,7 @@ Item {
         anchors.margins: Metrics.attachedShoulder
         spacing: Metrics.statusGap
         visible: root.context.layout !== ""
-        opacity: stage.opacity * 0.7
+        opacity: stage.opacity * 0.6
 
         PentadIcon {
             anchors.verticalCenter: parent.verticalCenter
@@ -246,6 +264,7 @@ Item {
         }
         PentadText {
             anchors.verticalCenter: parent.verticalCenter
+            font.weight: Font.Medium
             wrapMode: Text.NoWrap
             textFormat: Text.PlainText
             text: root.context.layout
@@ -254,7 +273,7 @@ Item {
 
     ParallelAnimation {
         id: enter
-        NumberAnimation { target: backdrop; property: "scale"; from: 1; to: 1.06; duration: Motion.long * 4; easing.type: Motion.easeStandard }
+        NumberAnimation { target: backdrop; property: "scale"; from: 1; to: 1.08; duration: Motion.long * 4; easing.type: Motion.easeStandard }
         NumberAnimation { target: stage; property: "opacity"; from: 0; to: 1; duration: Motion.long * 2; easing.type: Motion.easeStandard }
         NumberAnimation { target: slide; property: "offset"; to: 0; duration: Motion.long * 2; easing.type: Motion.easeStandard }
     }

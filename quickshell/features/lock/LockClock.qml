@@ -12,7 +12,7 @@ Item {
     readonly property string time: Qt.formatTime(clock.date, "HH:mm")
 
     implicitWidth: Math.max(digits.width, date.implicitWidth)
-    implicitHeight: digits.height + date.implicitHeight
+    implicitHeight: digits.height + Metrics.statusGap + date.implicitHeight
 
     SystemClock {
         id: clock
@@ -24,6 +24,7 @@ Item {
         font.family: Theme.tokens.fontFamily
         font.pixelSize: Metrics.lockClock
         font.weight: Font.Light
+        font.variableAxes: ({ "wght": Metrics.lockClockWeight })
         text: "0"
     }
 
@@ -34,6 +35,7 @@ Item {
         font.family: Theme.tokens.fontFamily
         font.pixelSize: Metrics.lockClock
         font.weight: Font.Light
+        font.variableAxes: ({ "wght": Metrics.lockClockWeight })
     }
 
     // One clipped cell: the old glyph slides up and fades while the new one rises from below.
@@ -101,12 +103,15 @@ Item {
     PentadText {
         id: date
         anchors.top: digits.bottom
+        anchors.topMargin: Metrics.statusGap
         anchors.horizontalCenter: parent.horizontalCenter
         role: "title"
+        font.pixelSize: Metrics.lockDate
+        font.weight: Font.Light
         solid: true
         wrapMode: Text.NoWrap
         textFormat: Text.PlainText
-        color: Theme.tokens.textMuted
+        color: Theme.tokens.textStrong
         // The pattern is translatable: languages order the day and month differently.
         text: root.context.locale.toString(clock.date, root.context.text("dddd, MMMM d", { context: "date pattern" }))
     }

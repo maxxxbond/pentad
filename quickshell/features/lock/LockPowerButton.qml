@@ -2,7 +2,7 @@ import QtQuick
 import qs.components
 import qs.theme
 
-// A circle with a caption; the first press arms it, a second press within two seconds runs it.
+// A glass circle with a caption; the first press arms it, a second press within two seconds runs it.
 Item {
     id: root
 
@@ -13,8 +13,24 @@ Item {
 
     signal confirmed
 
-    implicitWidth: Math.max(button.implicitWidth, caption.implicitWidth)
-    implicitHeight: button.implicitHeight + Metrics.statusGap + caption.implicitHeight
+    // As wide as the circle; the caption may run past it, the row keeps the gap for that.
+    implicitWidth: Metrics.lockPowerButton
+    implicitHeight: Metrics.lockPowerButton + Metrics.statusGap + caption.implicitHeight
+
+    Accessible.role: Accessible.Button
+    Accessible.name: root.label
+    Accessible.onPressAction: root.press()
+
+    function press(): void {
+        if (root.armed) {
+            disarm.stop();
+            root.armed = false;
+            root.confirmed();
+        } else {
+            root.armed = true;
+            disarm.restart();
+        }
+    }
 
     Timer {
         id: disarm
@@ -22,29 +38,40 @@ Item {
         onTriggered: root.armed = false
     }
 
-    PentadButton {
-        id: button
+    ContinuousSurface {
+        id: disc
+        width: Metrics.lockPowerButton
+        height: Metrics.lockPowerButton
         anchors.horizontalCenter: parent.horizontalCenter
-        controlHeight: Metrics.controlLarge
-        iconSource: root.iconSource
-        focusPolicy: Qt.NoFocus
-        restFill: root.armed ? Theme.tokens.surfaceOverlay : Qt.alpha(Theme.tokens.surfaceRaised, 0.72)
-        accessibleName: root.label
-        onClicked: {
-            if (root.armed) {
-                disarm.stop();
-                root.armed = false;
-                root.confirmed();
-            } else {
-                root.armed = true;
-                disarm.restart();
-            }
+        capsule: true
+        fill: root.armed ? Theme.tokens.layerTrack : hover.hovered ? Theme.tokens.layerSelected : Theme.tokens.layerWash
+        edge: root.armed ? Theme.tokens.text : Theme.tokens.layerHandle
+        edgeWidth: Metrics.focusRing
+        scale: root.armed ? 1.08 : 1
+        Behavior on fill { ColorAnimation { duration: Motion.short } }
+        Behavior on edge { ColorAnimation { duration: Motion.short } }
+        Behavior on scale { PentadSpatialAnimation { speed: "fast" } }
+
+        PentadIcon {
+            anchors.centerIn: parent
+            source: root.iconSource
+            pixelSize: Metrics.lockPowerIcon
+            color: Theme.tokens.text
+        }
+
+        HoverHandler {
+            id: hover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            onTapped: root.press()
         }
     }
 
     PentadText {
         id: caption
-        anchors.top: button.bottom
+        anchors.top: disc.bottom
         anchors.topMargin: Metrics.statusGap
         anchors.horizontalCenter: parent.horizontalCenter
         role: "caption"
@@ -52,5 +79,6 @@ Item {
         textFormat: Text.PlainText
         color: root.armed ? Theme.tokens.text : Theme.tokens.textMuted
         text: root.armed ? root.context.text("Again") : root.label
+        Behavior on color { ColorAnimation { duration: Motion.short } }
     }
 }

@@ -17,8 +17,8 @@ Item {
     readonly property string placeholder: auth.asking && auth.state.prompt !== "" ? auth.state.prompt
         : context.text("Password")
 
-    implicitWidth: Metrics.lockCardWidth - 2 * Metrics.activityPadding * 2
-    implicitHeight: Metrics.controlLarge + Metrics.statusGap
+    implicitWidth: Metrics.lockGlassWidth - 2 * Metrics.lockGlassInset
+    implicitHeight: Metrics.lockField
 
     function submit(): void {
         if (input.text.length > 0 && !root.auth.busy)
@@ -51,6 +51,9 @@ Item {
     onLengthChanged: {
         if (length > shown)
             shown = length;
+        caretShown = true;
+        caretOn = true;
+        blink.restart();
         if (length === 0)
             settle.restart();
         else
@@ -62,8 +65,20 @@ Item {
         onTriggered: root.shown = root.length
     }
 
-    readonly property real dotSize: Metrics.space3 + 2
+    readonly property real dotSize: Metrics.lockDot
     readonly property real dotStep: dotSize + Metrics.statusGap
+
+    // A caret appears once the field is typed into or clicked, and blinks like a text field's.
+    property bool caretShown: false
+    property bool caretOn: true
+    Timer {
+        id: blink
+        interval: 530
+        repeat: true
+        running: root.caretShown && !root.auth.busy && !root.visibleAnswer
+        onTriggered: root.caretOn = !root.caretOn
+        onRunningChanged: root.caretOn = true
+    }
 
     opacity: auth.busy ? 0.6 : 1
     Behavior on opacity { NumberAnimation { duration: Motion.short } }
@@ -80,10 +95,12 @@ Item {
     ContinuousSurface {
         id: field
         anchors.fill: parent
-        extent: Metrics.radiusMedium
-        fill: Qt.alpha(Theme.tokens.surfaceRaised, 0.86)
-        // Borderless; only an error draws an edge, in the softened status red.
-        edge: root.failed ? Qt.alpha(Theme.tokens.error, 0.7) : "transparent"
+        capsule: true
+        fill: Theme.tokens.layerWash
+        // A quiet glass edge that turns the status red after a wrong password.
+        edge: root.failed ? Theme.tokens.error : Theme.tokens.layerHandle
+        edgeWidth: Metrics.focusRing
+        Behavior on edge { ColorAnimation { duration: Motion.short } }
 
         TextInput {
             id: input
@@ -118,15 +135,21 @@ Item {
             Component.onCompleted: forceActiveFocus()
         }
 
+        HoverHandler {
+            cursorShape: Qt.IBeamCursor
+        }
         TapHandler {
-            onTapped: input.forceActiveFocus()
+            onTapped: {
+                input.forceActiveFocus();
+                root.caretShown = true;
+            }
         }
 
         Item {
             id: dotArea
             anchors.left: parent.left
             anchors.right: send.left
-            anchors.leftMargin: Metrics.activityPadding + Metrics.statusGap
+            anchors.leftMargin: Metrics.lockFieldInset
             anchors.rightMargin: Metrics.statusGap
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -134,7 +157,7 @@ Item {
             visible: !root.visibleAnswer
 
             // Whole dots that fit; older ones scroll out to the left in whole steps.
-            readonly property int capacity: Math.max(1, Math.floor(width / root.dotStep))
+            readonly property int capacity: Math.max(1, Math.floor((width - Metrics.capsulePadding) / root.dotStep))
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
@@ -157,9 +180,8 @@ Item {
                         // Every character is the same plain dot, so the row says nothing about
                         // what was typed. A new dot grows in; a removed one shrinks away.
                         Rectangle {
-                            x: Math.round((root.dotSize - width) / 2)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.round(root.dotSize * 0.75)
+                            width: root.dotSize
                             height: width
                             radius: width / 2
                             color: Theme.tokens.text
@@ -170,6 +192,18 @@ Item {
                         }
                     }
                 }
+            }
+
+            Rectangle {
+                id: caret
+                width: Metrics.focusRing
+                height: Metrics.lockCaret
+                radius: width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                x: root.length === 0 ? 0 : Math.min(root.length, dotArea.capacity) * root.dotStep - Metrics.statusGap + Metrics.capsulePadding
+                Behavior on x { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
+                color: Theme.tokens.text
+                visible: root.caretShown && root.caretOn && !root.auth.busy
             }
         }
 
@@ -189,24 +223,25 @@ Item {
             anchors.left: dotArea.left
             anchors.right: dotArea.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Metrics.statusGap
             visible: root.length === 0
             role: "section"
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            color: Theme.tokens.textMuted
+            color: Theme.tokens.textFaint
             text: root.placeholder
         }
 
         PentadButton {
             id: send
             anchors.right: parent.right
-            anchors.rightMargin: Metrics.capsulePadding * 2
+            anchors.rightMargin: Metrics.statusGap
             anchors.verticalCenter: parent.verticalCenter
-            controlHeight: Metrics.controlMedium
+            controlHeight: Metrics.controlLarge - Metrics.capsulePadding
             chevron: "right"
             focusPolicy: Qt.NoFocus
-            restFill: Theme.tokens.surfaceOverlay
+            restFill: Theme.tokens.layerWell
             requestedEnabled: root.length > 0 && !root.auth.busy
             accessibleName: root.context.text("Unlock")
             onClicked: root.submit()

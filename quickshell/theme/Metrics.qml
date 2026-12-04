@@ -119,8 +119,24 @@ QtObject {
     readonly property real heldShadowOpacity: 0.4
     readonly property int heldShadowRoom: 28
     // The lock screen's clock is the one display-size text; everything else keeps the four roles.
-    readonly property int lockClock: 128
+    readonly property int lockClock: 140
     readonly property int lockCardWidth: 400
+    // The lock screen: a glass card over the blurred wallpaper, with a capsule password field.
+    readonly property int lockClockWeight: 260
+    readonly property int lockDate: 28
+    readonly property int lockName: 22
+    readonly property int lockGlassWidth: 480
+    readonly property int lockGlassRadius: attachedRadius - capsulePadding
+    readonly property int lockGlassInset: 32
+    readonly property int lockStack: 14
+    readonly property int lockAvatar: 80
+    readonly property int lockField: 56
+    readonly property int lockFieldInset: 24
+    readonly property int lockDot: 10
+    readonly property int lockCaret: 22
+    readonly property int lockPowerButton: 48
+    readonly property int lockPowerGap: 72
+    readonly property int lockPowerIcon: 24
     readonly property int welcomeCardWidth: 760
     readonly property int welcomeCardHeight: 720
     readonly property int activityPadding: 12
