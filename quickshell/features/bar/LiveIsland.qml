@@ -132,10 +132,20 @@ Item {
     }
     property var transientActivity: null
     property double activityNow: Date.now()
-    readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
+    readonly property var liveActivity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
-        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, fileJobs: fileJobs, jobs: jobsActivity })
-    readonly property bool timerVisible: !!activity && activity.kind === 'timer'
+        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity })
+    // While the pointer rests on the island, a new activity waits instead of reshaping the island under
+    // the click: the island keeps what it showed and swells as if pressed from inside, and the change
+    // lands once the pointer leaves. Ticking numbers (time, percent) still update.
+    property var heldActivity: null
+    property bool holding: false
+    onIslandHoveredChanged: {
+        holding = islandHovered;
+        heldActivity = islandHovered ? liveActivity : null;
+    }
+    readonly property bool changeWaiting: holding && IslandLogic.activityKey(liveActivity) !== IslandLogic.activityKey(heldActivity)
+    readonly property var activity: changeWaiting ? heldActivity : liveActivity
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
     readonly property bool pill: !!player || !!activity
@@ -150,6 +160,14 @@ Item {
         transientActivity = IslandLogic.transientFrom(event, activityNow);
         transientEnd.interval = IslandLogic.transientMs(event);
         transientEnd.restart();
+        if (!Motion.reducedMotion && !holding) arrival.restart();
+    }
+    // A passing event lands with a small nudge of the island, so the eye catches it.
+    property real arrivalScale: 1
+    SequentialAnimation {
+        id: arrival
+        NumberAnimation { target: root; property: 'arrivalScale'; to: 1.06; duration: Motion.fastEffects / 2; easing.type: Motion.easeEnter }
+        PentadSpatialAnimation { target: root; property: 'arrivalScale'; to: 1 }
     }
     Timer {
         id: transientEnd
@@ -191,11 +209,11 @@ Item {
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
-    readonly property bool pointerInside: hover.hovered || expandedHover.hovered
+    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropHover.hovered
     property bool islandHovered: false
     onPointerInsideChanged: {
         if (pointerInside) { hoverGrace.stop(); islandHovered = true; }
-        else if (expanded) hoverGrace.restart();
+        else if (expanded || dropProgress > 0) hoverGrace.restart();
         else islandHovered = false;
     }
     Timer { id: hoverGrace; interval: 120; onTriggered: root.islandHovered = root.pointerInside }
@@ -215,7 +233,44 @@ Item {
     readonly property real position: playbackClock.at(now) / 1000000
     readonly property int lineIndex: LyricsLogic.activeLyric(lines, position + services.lyrics.offsetMs / 1000)
     readonly property int gap: LyricsLogic.lyricGapSeconds(lines, position, services.lyrics.offsetMs)
+    // The card that drops below the bar: a passing event or result shows in it for its moment, and
+    // hovering the compact island shows the activity in it. Karaoke owns the overhang while it runs.
+    readonly property bool transientShown: !!activity && activity.until !== undefined
+    readonly property var dropView: !activityView || expanded ? null
+        : transientShown || islandHovered ? activityView : null
+    property var shownDrop: null
+    onDropViewChanged: {
+        if (dropView) {
+            const fresh = !shownDrop || IslandLogic.activityKey(activity) !== shownDropKey;
+            shownDrop = dropView;
+            shownDropKey = IslandLogic.activityKey(activity);
+            if (fresh && transientShown) dropCard.pop();
+        }
+    }
+    property string shownDropKey: ''
+    property real dropProgress: dropView ? 1 : 0
+    Behavior on dropProgress { PentadSpatialAnimation {} }
+    onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = '' }
+    readonly property real dropBodyHeight: dropCard.implicitHeight
+    readonly property real dropSurfaceWidth: dropCard.implicitWidth + 2 * Metrics.attachedShoulder
     signal activated()
+    // The island's own action, the same from the compact island and from its card's button.
+    function press(button) {
+        if (button === Qt.RightButton) { activated(); return; }
+        const kind = activity ? activity.kind : '';
+        if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
+        else if (kind === 'recording' && services.desktop) services.desktop.command('record');
+        else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
+        else if (kind === 'game' && gameMode) gameMode.resume();
+        else if (IslandLogic.opensNotifications(activity)) openMissed();
+        else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
+        else if (IslandLogic.openablePath(activity)) openFile(IslandLogic.openablePath(activity));
+        else if (IslandLogic.opensActivity(activity)) openActivity();
+        else activated();
+        // What was pressed is done with; what waited behind it may show now.
+        holding = false;
+        heldActivity = null;
+    }
     function cycleSource(offset) {
         var id = MediaLogic.adjacentPlayerId(players, player ? player.id : '', offset);
         if (!id) return;
@@ -237,8 +292,18 @@ Item {
         if (games) gameMode.cycle(delta < 0 ? 1 : -1);
         else cycleSource(delta < 0 ? 1 : -1);
     }
-    implicitWidth: !player ? (activity ? 240 : Metrics.logo) : 240 + (expandedWidth - 240) * expandProgress
-    implicitHeight: player ? 32 + (barHeight - 32) * expandProgress : activity ? 32 : Metrics.logo
+    // The island hugs what it shows: the idle logo, the player at its fixed width, or an activity at the
+    // width of its row. The resting size springs between states; the karaoke overhang grows from it.
+    readonly property real activityWidth: Math.min(activityRow.maximumWidth, activityRow.implicitWidth)
+    property real restWidth: player ? 240 : activity ? activityWidth : Metrics.logo
+    Behavior on restWidth { PentadSpatialAnimation {} }
+    property real restHeight: pill ? Metrics.space6 : Metrics.logo
+    Behavior on restHeight { PentadSpatialAnimation { speed: 'fast' } }
+    // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
+    property real pillShown: pill ? 1 : 0
+    Behavior on pillShown { PentadEffectsAnimation {} }
+    implicitWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    implicitHeight: player ? restHeight + (barHeight - restHeight) * expandProgress : restHeight
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
         if (acquiredServices.media) acquiredServices.media.release(acquiredConsumerId);
@@ -292,15 +357,6 @@ Item {
         repeat: true
         onTriggered: root.now = Date.now()
     }
-    Rectangle {
-        anchors.fill: parent
-        radius: Metrics.radiusPill
-        color: root.islandHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-        border.width: 0
-        opacity: 1 - root.expandProgress
-        visible: root.pill && opacity > 0
-        Behavior on color { ColorAnimation { duration: Motion.state } }
-    }
     MouseArea {
         anchors.fill: parent
         objectName: 'island-menu-trigger'
@@ -308,19 +364,7 @@ Item {
         // While recording or in a focus session, the island is the stop button, as its hover state says.
         // A right click always opens the island's menu (the music card and the sound mix), so a game
         // waiting in the background still reaches its levels.
-        onPressed: function(mouse) {
-            if (mouse.button === Qt.RightButton) { root.activated(); return; }
-            const kind = root.activity ? root.activity.kind : '';
-            if (kind === 'recording' && root.gameRecording && !root.areaRecording) root.gameCapture.toggleRecording();
-            else if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
-            else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
-            else if (kind === 'game' && root.gameMode) root.gameMode.resume();
-            else if (IslandLogic.opensNotifications(root.activity)) root.openMissed();
-            else if (IslandLogic.editablePath(root.activity) && root.gameCapture) root.editClip(IslandLogic.editablePath(root.activity));
-            else if (IslandLogic.openablePath(root.activity)) root.openFile(IslandLogic.openablePath(root.activity));
-            else if (IslandLogic.opensActivity(root.activity)) root.openActivity();
-            else root.activated();
-        }
+        onPressed: function(mouse) { root.press(mouse.button) }
         onWheel: function(wheel) { root.handleWheel(wheel) }
     }
     HoverHandler { id: hover; blocking: false }
@@ -330,188 +374,214 @@ Item {
         enabled: root.expanded
         blocking: false
     }
-    PentadLogo {
-        objectName: 'idle-logo'
-        anchors.centerIn: parent
-        width: Metrics.logo
-        height: Metrics.logo
-        pixelSize: Metrics.logo
-        accessibleName: root.unseen.count > 0
-            ? root.plural(root.unseen.count, '{count} new result', '{count} new results') : root.text('Pentad activity')
-        visible: !root.pill
-        // The unseen-results mark sits on the logo's upper trailing corner.
-        Rectangle {
-            objectName: 'island-unseen-mark'
-            readonly property bool failed: root.unseen.failed > 0
-            visible: root.unseen.count > 0
-            width: failed ? 12 : 8
-            height: width
-            radius: width / 2
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.rightMargin: failed ? -3 : -1
-            anchors.topMargin: failed ? -3 : -1
-            color: failed ? Theme.tokens.error : Theme.tokens.success
-            // "!" drawn as a stroke and a dot, so it stays crisp at this size.
-            Rectangle {
-                visible: parent.failed
-                x: (parent.width - width) / 2
-                y: 2
-                width: 2
-                height: 5
-                radius: width / 2
-                color: Theme.tokens.surface
-            }
-            Rectangle {
-                visible: parent.failed
-                x: (parent.width - width) / 2
-                y: parent.height - 4
-                width: 2
-                height: 2
-                radius: width / 2
-                color: Theme.tokens.surface
-            }
-        }
-    }
-    IslandActivity {
-        anchors.fill: parent
-        presentation: root.activityView
-        hovered: root.islandHovered
-        visible: !!root.activityView
-    }
-    Text {
-        textFormat: Text.PlainText
-        anchors.centerIn: parent
-        visible: root.timerVisible
-        text: root.timerState.status === 'finished' ? root.text('Finished')
-            : ClockLogic.formatTimer(root.timerState.remainingSeconds)
-                + (root.timerState.status === 'paused' ? ' · ' + root.text('paused') : '')
-        color: Theme.tokens.textStrong
-        font.family: Theme.tokens.fontFamily
-        renderType: Text.NativeRendering
-        font.pixelSize: Metrics.textCaption
-        elide: Text.ElideRight
-        width: parent.width - 24
-        horizontalAlignment: Text.AlignHCenter
+    // Everything the island draws in the bar. While a change waits under the pointer the face swells and
+    // trembles a little, like a bubble about to burst; it never changes size for the layout.
+    property real pressure: changeWaiting ? 1 : 0
+    Behavior on pressure { PentadSpatialAnimation { speed: 'fast' } }
+    property real trembling: 0
+    NumberAnimation on trembling {
+        running: root.changeWaiting && root.visible && !Motion.reducedMotion
+        loops: Animation.Infinite
+        from: 0
+        to: 2 * Math.PI
+        duration: Motion.slowSpatial / 2
+        onStopped: root.trembling = 0
     }
     Item {
-        objectName: 'left-channel-equalizer'
-        x: 8
-        width: 20
-        height: parent.height
-        opacity: 1 - root.expandProgress
-        visible: !!root.player && opacity > 0
+        id: face
+        objectName: 'island-face'
+        anchors.fill: parent
+        transform: Scale {
+            origin.x: face.width / 2
+            origin.y: face.height / 2
+            xScale: 1 + root.pressure * (0.05 + 0.012 * Math.sin(root.trembling))
+            yScale: 1 + root.pressure * (0.08 - 0.02 * Math.sin(root.trembling))
+        }
+        Rectangle {
+            objectName: 'island-capsule'
+            anchors.fill: parent
+            radius: Metrics.radiusPill
+            color: root.islandHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            border.width: 0
+            scale: root.arrivalScale
+            opacity: root.pillShown * (1 - root.expandProgress)
+            visible: opacity > 0
+            Behavior on color { ColorAnimation { duration: Motion.state } }
+        }
+        PentadLogo {
+            objectName: 'idle-logo'
+            anchors.centerIn: parent
+            width: Metrics.logo
+            height: Metrics.logo
+            pixelSize: Metrics.logo
+            accessibleName: root.unseen.count > 0
+                ? root.plural(root.unseen.count, '{count} new result', '{count} new results') : root.text('Pentad activity')
+            opacity: 1 - root.pillShown
+            scale: 0.6 + 0.4 * opacity
+            visible: opacity > 0
+            // The unseen-results mark sits on the logo's upper trailing corner.
+            Rectangle {
+                objectName: 'island-unseen-mark'
+                readonly property bool failed: root.unseen.failed > 0
+                visible: root.unseen.count > 0
+                width: failed ? 12 : 8
+                height: width
+                radius: width / 2
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.rightMargin: failed ? -3 : -1
+                anchors.topMargin: failed ? -3 : -1
+                color: failed ? Theme.tokens.error : Theme.tokens.success
+                // "!" drawn as a stroke and a dot, so it stays crisp at this size.
+                Rectangle {
+                    visible: parent.failed
+                    x: (parent.width - width) / 2
+                    y: 2
+                    width: 2
+                    height: 5
+                    radius: width / 2
+                    color: Theme.tokens.surface
+                }
+                Rectangle {
+                    visible: parent.failed
+                    x: (parent.width - width) / 2
+                    y: parent.height - 4
+                    width: 2
+                    height: 2
+                    radius: width / 2
+                    color: Theme.tokens.surface
+                }
+            }
+        }
+        IslandActivity {
+            id: activityRow
+            anchors.fill: parent
+            clip: true
+            presentation: root.activityView
+            hovered: root.islandHovered
+            maximumWidth: 320
+            scale: root.arrivalScale
+            visible: active
+        }
+        Item {
+            objectName: 'left-channel-equalizer'
+            x: 8
+            width: 20
+            height: parent.height
+            opacity: 1 - root.expandProgress
+            visible: !!root.player && opacity > 0
+            Row {
+                objectName: 'stereo-equalizer-left'
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                opacity: 1 - root.hoverProgress
+                visible: opacity > 0
+                transform: Translate { x: -6 * root.hoverProgress }
+                Repeater {
+                    model: 4
+                    Rectangle {
+                        required property int index
+                        readonly property var frame: root.services.visualizer.state
+                        readonly property var values: frame.kind === 'ready' ? frame.value.left || [] : []
+                        width: 3
+                        height: root.playing && values.length
+                            ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
+                            : [5, 9, 12, 7][index]
+                        radius: 1.5
+                        color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+        }
+        Item {
+            objectName: 'right-channel-equalizer'
+            anchors.right: parent.right
+            anchors.rightMargin: Metrics.space2
+            width: 20
+            height: parent.height
+            opacity: (1 - root.hoverProgress) * (1 - root.expandProgress)
+            visible: !!root.player && opacity > 0
+            Row {
+                objectName: 'stereo-equalizer-right'
+                anchors.centerIn: parent
+                spacing: 2
+                Repeater {
+                    model: 4
+                    Rectangle {
+                        required property int index
+                        readonly property var frame: root.services.visualizer.state
+                        readonly property var values: frame.kind === 'ready' ? frame.value.right || [] : []
+                        width: 3
+                        height: root.playing && values.length
+                            ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
+                            : [7, 12, 9, 5][index]
+                        radius: 1.5
+                        color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+        }
         Row {
-            objectName: 'stereo-equalizer-left'
-            anchors.left: parent.left
+            objectName: 'island-hover-controls'
+            anchors.right: parent.right
+            anchors.rightMargin: Metrics.space2
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            opacity: 1 - root.hoverProgress
-            visible: opacity > 0
-            transform: Translate { x: -6 * root.hoverProgress }
-            Repeater {
-                model: 4
-                Rectangle {
-                    required property int index
-                    readonly property var frame: root.services.visualizer.state
-                    readonly property var values: frame.kind === 'ready' ? frame.value.left || [] : []
-                    width: 3
-                    height: root.playing && values.length
-                        ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
-                        : [5, 9, 12, 7][index]
-                    radius: 1.5
-                    color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+            opacity: root.hoverProgress * (1 - root.expandProgress)
+            visible: !!root.player && !root.expanded && opacity > 0
+            transform: Translate { x: 8 * (1 - root.hoverProgress) }
+            MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Previous'; glyph: 'skip_previous'; enabled: !!root.player && root.player.canPrevious; onClicked: root.services.media.command(root.player.id, 'previous') }
+            MediaButton {
+                diameter: 26; glyphPixelSize: 18
+                prominent: true
+                text: root.playing ? 'Pause' : 'Play'
+                glyph: root.playing ? 'pause' : 'play_arrow'
+                enabled: !!root.player && root.player.canPlayPause
+                onClicked: root.services.media.command(root.player.id, 'play-pause')
             }
+            MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Next'; glyph: 'skip_next'; enabled: !!root.player && root.player.canNext; onClicked: root.services.media.command(root.player.id, 'next') }
         }
-    }
-    Item {
-        objectName: 'right-channel-equalizer'
-        anchors.right: parent.right
-        anchors.rightMargin: Metrics.space2
-        width: 20
-        height: parent.height
-        opacity: (1 - root.hoverProgress) * (1 - root.expandProgress)
-        visible: !!root.player && opacity > 0
-        Row {
-            objectName: 'stereo-equalizer-right'
-            anchors.centerIn: parent
-            spacing: 2
-            Repeater {
-                model: 4
-                Rectangle {
-                    required property int index
-                    readonly property var frame: root.services.visualizer.state
-                    readonly property var values: frame.kind === 'ready' ? frame.value.right || [] : []
-                    width: 3
-                    height: root.playing && values.length
-                        ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
-                        : [7, 12, 9, 5][index]
-                    radius: 1.5
-                    color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+        Column {
+            objectName: 'island-track-info'
+            anchors.verticalCenter: parent.verticalCenter
+            x: 36 - 22 * root.hoverProgress
+            width: Math.max(0, root.width - x - 36 - 54 * root.hoverProgress)
+            // The marquee clips, so its box keeps the full glyph height; overlap the boxes instead.
+            spacing: -3
+            opacity: root.switchProgress * (1 - root.expandProgress)
+            visible: !!root.player && opacity > 0
+            transform: Translate { x: 14 * root.switchDirection * (1 - root.switchProgress) }
+            PentadMarquee {
+                width: parent.width
+                height: 17
+                text: root.player ? root.player.title || root.player.name : ''
+                // A long title drifts by slowly while the track plays and rests on its start, ending in an
+                // ellipsis, between passes; hovering scrolls it at once.
+                marqueeEnabled: !root.menuOpen && (root.islandHovered || root.playing)
+                restDuration: root.islandHovered ? 600 : 4000
+                xAlign: 0.5 * (1 - root.hoverProgress)
+                fontSize: 13
+                color: Theme.tokens.text
             }
-        }
-    }
-    Row {
-        objectName: 'island-hover-controls'
-        anchors.right: parent.right
-        anchors.rightMargin: Metrics.space2
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 2
-        opacity: root.hoverProgress * (1 - root.expandProgress)
-        visible: !!root.player && !root.expanded && opacity > 0
-        transform: Translate { x: 8 * (1 - root.hoverProgress) }
-        MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Previous'; glyph: 'skip_previous'; enabled: !!root.player && root.player.canPrevious; onClicked: root.services.media.command(root.player.id, 'previous') }
-        MediaButton {
-            diameter: 26; glyphPixelSize: 18
-            prominent: true
-            text: root.playing ? 'Pause' : 'Play'
-            glyph: root.playing ? 'pause' : 'play_arrow'
-            enabled: !!root.player && root.player.canPlayPause
-            onClicked: root.services.media.command(root.player.id, 'play-pause')
-        }
-        MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Next'; glyph: 'skip_next'; enabled: !!root.player && root.player.canNext; onClicked: root.services.media.command(root.player.id, 'next') }
-    }
-    Column {
-        objectName: 'island-track-info'
-        anchors.verticalCenter: parent.verticalCenter
-        x: 36 - 22 * root.hoverProgress
-        width: Math.max(0, root.width - x - 36 - 54 * root.hoverProgress)
-        // The marquee clips, so its box keeps the full glyph height; overlap the boxes instead.
-        spacing: -3
-        opacity: root.switchProgress * (1 - root.expandProgress)
-        visible: !!root.player && opacity > 0
-        transform: Translate { x: 14 * root.switchDirection * (1 - root.switchProgress) }
-        PentadMarquee {
-            width: parent.width
-            height: 17
-            text: root.player ? root.player.title || root.player.name : ''
-            // A long title drifts by slowly while the track plays and rests on its start, ending in an
-            // ellipsis, between passes; hovering scrolls it at once.
-            marqueeEnabled: !root.menuOpen && (root.islandHovered || root.playing)
-            restDuration: root.islandHovered ? 600 : 4000
-            xAlign: 0.5 * (1 - root.hoverProgress)
-            fontSize: 13
-            color: Theme.tokens.text
-        }
-        Text {
-            textFormat: Text.PlainText
-            x: (parent.width - width) * 0.5 * (1 - root.hoverProgress)
-            width: Math.min(implicitWidth, parent.width)
-            height: 13
-            objectName: 'island-artist-or-source'
-            text: !root.player ? ''
-                : root.sourceHintVisible ? Artwork.formatPlayerName(root.player.name) + '  ' + (root.playerIndex + 1) + '/' + root.players.length
-                : root.player.artist || 'Unknown artist'
-            color: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: 10
-            renderType: Text.NativeRendering
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            Text {
+                textFormat: Text.PlainText
+                x: (parent.width - width) * 0.5 * (1 - root.hoverProgress)
+                width: Math.min(implicitWidth, parent.width)
+                height: 13
+                objectName: 'island-artist-or-source'
+                text: !root.player ? ''
+                    : root.sourceHintVisible ? Artwork.formatPlayerName(root.player.name) + '  ' + (root.playerIndex + 1) + '/' + root.players.length
+                    : root.player.artist || 'Unknown artist'
+                color: Theme.tokens.textMuted
+                font.family: Theme.tokens.fontFamily
+                font.pixelSize: 10
+                renderType: Text.NativeRendering
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
         }
     }
     PanelWindow {
@@ -635,6 +705,96 @@ Item {
                 services: root.services
                 player: root.player
                 consumerId: root.consumerId
+            }
+        }
+    }
+    PanelWindow {
+        id: drop
+        objectName: 'island-drop-window'
+        readonly property var hostWindow: root.QsWindow.window
+        screen: hostWindow ? hostWindow.screen : null
+        visible: root.dropProgress > 0 && root.visible
+        color: 'transparent'
+        // Like the karaoke overhang: one window over the bar strip and the card below it, at the card's
+        // full width, so only the shape grows inside it.
+        anchors { top: true; left: true }
+        exclusionMode: ExclusionMode.Ignore
+        exclusiveZone: 0
+        WlrLayershell.namespace: 'pentad-island-drop'
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        implicitWidth: Math.ceil(root.dropSurfaceWidth)
+        implicitHeight: Math.max(1, Math.ceil(root.barHeight + root.dropBodyHeight))
+        margins.left: Math.round(root.windowOrigin.x + (root.width - root.dropSurfaceWidth) / 2)
+        margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
+        // Only the island's own place in the bar and the card take the pointer; the shoulders and the
+        // bar beside the island stay the bar's.
+        mask: Region {
+            item: dropStripBox
+            regions: [ Region { item: dropBodyBox } ]
+        }
+        ContinuousSurface {
+            id: dropSurface
+            objectName: 'island-drop-surface'
+            readonly property real progress: Math.max(0, root.dropProgress)
+            x: (drop.width - width) / 2
+            y: 0
+            // Grows out of the island: as wide as the island at first, as wide as the card at the end.
+            width: root.width + (root.dropSurfaceWidth - root.width) * Math.min(1, progress)
+            height: root.barHeight + root.dropBodyHeight * progress
+            extent: Metrics.attachedRadius
+            concaveShoulder: Metrics.attachedShoulder
+            joinOffset: root.barHeight
+            fill: 'transparent'
+            clipContent: false
+            Item {
+                id: dropStripBox
+                x: (dropSurface.width - root.width) / 2
+                width: root.width
+                height: root.barHeight
+            }
+            Item {
+                id: dropBodyBox
+                x: dropSurface.cornerGeometry.shoulder
+                y: dropSurface.joinOffset
+                width: Math.max(0, dropSurface.width - 2 * x)
+                height: Math.max(0, dropSurface.height - y)
+            }
+            HoverHandler { id: dropHover; blocking: false }
+            MouseArea {
+                anchors.fill: parent
+                objectName: 'island-drop-trigger'
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onPressed: function(mouse) { root.press(mouse.button) }
+                onWheel: function(wheel) { root.handleWheel(wheel) }
+            }
+            Item {
+                objectName: 'island-drop-paint'
+                y: dropSurface.joinOffset
+                width: parent.width
+                height: Math.max(0, parent.height - y)
+                clip: true
+                Shape {
+                    y: -dropSurface.joinOffset
+                    width: dropSurface.width
+                    height: dropSurface.height
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: Theme.tokens.surface
+                        strokeColor: 'transparent'
+                        PathSvg { path: dropSurface.contour || 'M 0 0' }
+                    }
+                }
+                IslandCard {
+                    id: dropCard
+                    x: (parent.width - width) / 2
+                    y: root.dropBodyHeight * (dropSurface.progress - 1) * 0.35
+                    width: implicitWidth
+                    height: implicitHeight
+                    presentation: root.shownDrop
+                    opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
+                    onActionRequested: root.press(Qt.LeftButton)
+                }
             }
         }
     }

@@ -91,11 +91,11 @@ export function opensActivity(activity) {
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
-// (`missed`: { count, apps, played }), the timer, and running file jobs. `null`
+// (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), and running file jobs. `null`
 // leaves the island to the player or the idle logo. `jobs` (logic/jobs.mjs islandJobs) names the job
 // and how far it is; without it the island only counts `fileJobs`.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  screenShare = false, focus = null, game = null, missed = null, timerVisible = false, fileJobs = 0, jobs = null } = {}) {
+  screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
@@ -117,12 +117,24 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
   if (missed && missed.count > 0)
     return { kind: 'game-missed', count: Math.floor(missed.count), apps: Array.isArray(missed.apps) ? missed.apps.slice(0, 3).map(String) : [],
       played: Math.max(0, Math.floor(missed.played || 0)) };
-  if (timerVisible) return { kind: 'timer' };
+  if (timerVisible) {
+    const status = timer && ['running', 'paused', 'finished'].indexOf(timer.status) >= 0 ? timer.status : 'running';
+    return { kind: 'timer', status, remainingSeconds: Math.max(0, Math.floor((timer && timer.remainingSeconds) || 0)) };
+  }
   if (jobs && jobs.count > 0)
     return { kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
       progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null };
   if (fileJobs > 0) return { kind: 'file-jobs', count: Math.floor(fileJobs) };
   return null;
+}
+
+// What makes two activities different for the island's shape: their kind and what they name, not the
+// numbers that tick inside them (time, percent, count). While the pointer rests on the island a change
+// of this key waits, so the island never moves under a click.
+export function activityKey(activity) {
+  if (!activity) return '';
+  return [activity.kind, activity.title || '', activity.tool || '', activity.path || '', activity.status || '',
+    activity.reminder || '', activity.label || '', activity.tone || ''].join('|');
 }
 
 const deviceIcons = Object.freeze({
@@ -136,12 +148,38 @@ const englishPlural = (count, one, other, args) => english(count === 1 ? one : o
 
 // The row the island draws for an activity: a Material icon path under assets/icons/material/, a tone
 // for the icon (error, warning, success or plain text), a title and a quieter detail. `busy` swaps the
-// icon for a turning progress ring.
+// icon for a turning progress ring; `pulse` swaps it for a breathing dot (a recording).
+// In the bar the island shows only the icon and `value`, one short fact (a time, a percent, a count);
+// title and detail are for the card that drops below it, with `action` naming its button.
 export function activityPresentation(activity, text = english, plural = englishPlural) {
+  const view = describe(activity, text, plural);
+  if (!view) return null;
+  return Object.assign(view, { value: compactValue(activity), action: view.hoverTitle || '' });
+}
+
+// The one short fact the compact island shows beside its icon, or ''.
+export function compactValue(activity) {
+  if (!activity) return '';
+  switch (activity.kind) {
+    case 'recording': return formatTimer(activity.elapsedSeconds);
+    case 'focus':
+    case 'focus-break': return formatTimer(activity.remainingSeconds);
+    case 'timer': return activity.status === 'finished' ? '' : formatTimer(activity.remainingSeconds);
+    case 'game': return activity.count > 1 ? `${activity.position}/${activity.count}` : '';
+    case 'game-missed': return String(activity.count);
+    case 'charging': return activity.percent === null || activity.percent === undefined ? '' : `${activity.percent}%`;
+    case 'device': return activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`;
+    case 'file-jobs': return Number.isFinite(activity.progress) ? `${Math.round(activity.progress * 100)}%`
+      : activity.count > 1 ? String(activity.count) : '';
+    default: return '';
+  }
+}
+
+function describe(activity, text, plural) {
   if (!activity) return null;
   switch (activity.kind) {
     case 'recording':
-      return { icon: 'activity/radio-button-checked', tone: 'error', title: text('Recording'),
+      return { icon: 'activity/radio-button-checked', tone: 'error', pulse: true, title: text('Recording'),
         detail: formatTimer(activity.elapsedSeconds), hoverIcon: 'activity/stop-circle', hoverTitle: text('Stop recording') };
     case 'screen-share':
       return { icon: 'activity/screen-share', tone: 'warning', title: text('Sharing screen'), detail: '' };
@@ -175,6 +213,11 @@ export function activityPresentation(activity, text = english, plural = englishP
     case 'game-played':
       return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
         detail: text('Played {time}', { time: duration(activity.played, text) }) };
+    case 'timer':
+      return activity.status === 'finished'
+        ? { icon: 'activity/timer', tone: 'success', title: text('Finished'), detail: '' }
+        : { icon: 'activity/timer', tone: 'text', title: text('Timer'),
+          detail: formatTimer(activity.remainingSeconds) + (activity.status === 'paused' ? ' · ' + text('paused') : '') };
     case 'charging':
       return { icon: 'activity/bolt', tone: 'success', title: text('Charging'),
         detail: activity.percent === null ? '' : `${activity.percent}%` };
