@@ -15,11 +15,11 @@ FocusScope {
     property string outputId: ""
     property real now: Date.now()
     property bool replyOpen: false
-    // The lead card of a folded stack stands for its whole group: it carries the count, and its close
-    // button clears the group.
+    // The lead card of a folded stack stands for its whole group: it lists the next notifications as
+    // single lines, offers to show them all, and its close button clears the group.
     property int groupCount: 1
-    property int groupUnread: 0
     property string groupKey: ""
+    property var stackPreview: []
     readonly property bool hidden: !!services.notifications && services.notifications.privacy === true && !!record.body
     readonly property bool live: record && record.wireId !== null
     readonly property bool critical: record.urgency === "critical"
@@ -91,8 +91,6 @@ FocusScope {
     signal expandedChangedByUser(bool expanded)
     signal activated()
     signal groupExpandRequested()
-    // The card's corner, so sheets peeking out under a folded stack share its shape.
-    readonly property real cornerRadius: card.extent
     width: parent ? parent.width : 320
     implicitHeight: card.height
     height: implicitHeight
@@ -303,8 +301,7 @@ FocusScope {
                 // The time slot keeps one width at rest and on hover, so nothing beside it moves.
                 readonly property real slot: Math.max(timeLabel.implicitWidth + (unreadDot.visible ? unreadDot.width + 6 : 0),
                     clearButton.width)
-                readonly property real chipRoom: groupChip.visible ? groupChip.width + Metrics.space2
-                    : repeatChip.visible ? repeatChip.width + Metrics.space2 : 0
+                readonly property real chipRoom: repeatChip.visible ? repeatChip.width + Metrics.space2 : 0
                 // What the first text line may use, left of the count and the time slot.
                 readonly property real lineRoom: Math.max(0, lead.width - root.indent - lead.trailInset - slot - Metrics.space2 - chipRoom)
                 // A capsule's end is round, so its time keeps further from the edge than the icon does.
@@ -452,7 +449,7 @@ FocusScope {
                     width: Math.max(height, repeatLabel.implicitWidth + 12)
                     height: 20
                     radius: Math.min(width, height) / 2
-                    visible: root.record.repeat > 1 && root.groupCount <= 1
+                    visible: root.record.repeat > 1
                     color: Theme.tokens.layerWell
                     Accessible.role: Accessible.StaticText
                     Accessible.name: root.services.text("Repeats: ") + root.record.repeat
@@ -467,49 +464,6 @@ FocusScope {
                         wrapMode: Text.NoWrap
                     }
                 }
-                // A folded stack names how many notifications it holds, once, and unfolds from here.
-                PentadButton {
-                    id: groupChip
-                    objectName: "notification-group-chip"
-                    anchors.right: parent.right
-                    anchors.rightMargin: lead.trailInset + lead.slot + Metrics.space2
-                    anchors.verticalCenter: timeLabel.verticalCenter
-                    visible: root.groupCount > 1
-                    controlHeight: 20
-                    leftPadding: Metrics.space2
-                    rightPadding: Metrics.space1
-                    text: String(root.groupCount)
-                    accessibleName: root.services.plural(root.groupCount, "{count} notification", "{count} notifications",
-                        { count: root.groupCount }) + root.services.text(", expand")
-                    contentItem: Row {
-                        spacing: 2
-                        PentadText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: groupChip.text
-                            textFormat: Text.PlainText
-                            role: "caption"
-                            color: Theme.tokens.text
-                            font.weight: Font.Medium
-                            wrapMode: Text.NoWrap
-                            Accessible.ignored: true
-                        }
-                        PentadChevron {
-                            anchors.verticalCenter: parent.verticalCenter
-                            direction: "down"
-                            engaged: groupChip.hovered || groupChip.activeFocus
-                            pixelSize: Metrics.panelIcon - 2
-                        }
-                    }
-                    background: Rectangle {
-                        radius: Math.min(width, height) / 2
-                        color: groupChip.down || groupChip.hovered ? Theme.tokens.layerHover
-                            : root.groupUnread > 0 ? Qt.alpha(Theme.tokens.accent, 0.22) : Theme.tokens.layerWell
-                        border.width: groupChip.visualFocus ? Metrics.focusRing : 0
-                        border.color: Theme.tokens.accent
-                    }
-                    onClicked: root.groupExpandRequested()
-                }
-
                 // The detail sits under the title; a picture the app sent becomes a thumbnail beside it.
                 Item {
                     id: bodyRow
@@ -615,6 +569,88 @@ FocusScope {
                         accessibleName: root.services.text("Open {name}", { name: root.appName })
                         onClicked: root.activate()
                     }
+                }
+            }
+
+            // A folded stack shows what else it holds: the next notifications as one line each, under a
+            // separator, then a quiet link that unfolds the stack.
+            Column {
+                id: stackLines
+                objectName: "notification-stack-preview"
+                x: root.indent
+                width: content.width - root.indent
+                visible: root.stackPreview.length > 0 && !root.compact
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Theme.tokens.layerWell
+                }
+                Item {
+                    width: 1
+                    height: Metrics.space1
+                }
+                Repeater {
+                    model: root.stackPreview
+                    delegate: Item {
+                        id: stackLine
+                        required property var modelData
+                        readonly property var message: Policy.notificationText(modelData)
+                        // A title the card above already shows is left out, so the line starts with what differs.
+                        readonly property bool repeatsTitle: message.detail !== "" && message.headline === root.message.headline
+                        width: stackLines.width
+                        height: 24
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: message.headline + (message.detail ? ". " + message.detail : "")
+                        PentadText {
+                            id: stackTitle
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, stackLine.width - stackTime.width - Metrics.space2)
+                            visible: !stackLine.repeatsTitle
+                            text: stackLine.message.headline
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            font.weight: Font.DemiBold
+                            maximumLineCount: 1
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            Accessible.ignored: true
+                        }
+                        PentadText {
+                            x: stackTitle.visible ? stackTitle.width + Metrics.space2 : 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, stackLine.width - stackTime.width - Metrics.space2 - x)
+                            visible: stackLine.message.detail !== "" && width > 0
+                            text: stackLine.message.detail
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            color: Theme.tokens.textMuted
+                            maximumLineCount: 1
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            Accessible.ignored: true
+                        }
+                        PentadText {
+                            id: stackTime
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Policy.formatNotificationTime(stackLine.modelData.receivedAt, root.now, root.timeLabels)
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            color: Theme.tokens.textMuted
+                            wrapMode: Text.NoWrap
+                            Accessible.ignored: true
+                        }
+                    }
+                }
+                // The link's label, not its hover capsule, starts on the text column.
+                PentadButton {
+                    id: showAll
+                    objectName: "notification-show-all"
+                    x: -Metrics.space2
+                    variant: "quiet"
+                    controlHeight: Metrics.controlSmall
+                    text: root.services.text("Show all {count}", { count: root.groupCount })
+                    onClicked: root.groupExpandRequested()
                 }
             }
 

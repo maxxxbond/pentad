@@ -231,46 +231,17 @@ Item {
                 required property var modelData
                 readonly property bool expanded: root.expandedGroups[modelData.key] === true
                 readonly property bool stacked: modelData.records.length > 1
-                readonly property int peeks: stacked && !expanded ? Math.min(2, modelData.records.length - 1) : 0
-                readonly property Item leadCard: cards.count > 0 ? cards.itemAt(0) : null
                 width: list.width
-                height: groupColumn.height + peeks * 5
+                height: groupColumn.height
                 Accessible.role: Accessible.Grouping
                 Accessible.name: modelData.app
-
-                // Collapsed stacks peek out under the newest card, like sheets in a pile.
-                Repeater {
-                    model: group.peeks
-                    delegate: ContinuousSurface {
-                        required property int index
-                        readonly property int depth: index + 1
-                        x: depth * 8
-                        y: (group.leadCard ? group.leadCard.y + groupColumn.y : 0) + depth * 5
-                        z: -depth
-                        width: Math.max(0, group.width - depth * 16)
-                        height: group.leadCard ? group.leadCard.height : 0
-                        extent: group.leadCard ? Math.min(group.leadCard.cornerRadius, height / 2) : Metrics.radiusCard
-                        fill: Theme.tokens.surfaceRaised
-                        opacity: depth === 1 ? 0.7 : 0.4
-                    }
-                }
-                MouseArea {
-                    // The visible sheet edges unfold the stack.
-                    x: 0
-                    y: group.height - group.peeks * 5
-                    width: group.width
-                    height: group.peeks * 5
-                    enabled: group.peeks > 0
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.setGroupExpanded(group.modelData.key, true)
-                }
 
                 Column {
                     id: groupColumn
                     width: parent.width
                     spacing: Metrics.space2
-                    // A folded stack is one card that carries its own count; an unfolded one gets a slim
-                    // heading to fold it again or clear the app.
+                    // A folded stack is one card that lists the rest; an unfolded one gets a slim heading to
+                    // fold it again or clear the app.
                     Item {
                         width: parent.width
                         height: group.stacked && group.expanded ? 26 : 0
@@ -355,8 +326,8 @@ Item {
                             now: root.now
                             expanded: root.expandedCards[modelData.key] === true
                             groupCount: group.stacked && !group.expanded ? group.modelData.records.length : 1
-                            groupUnread: group.modelData.unread
                             groupKey: group.stacked && !group.expanded ? group.modelData.key : ""
+                            stackPreview: group.stacked && !group.expanded ? group.modelData.records.slice(1, 3) : []
                             onGroupExpandRequested: root.setGroupExpanded(group.modelData.key, true)
                             objectName: "notification-card-" + modelData.key
                             onExpandedChangedByUser: function(value) { root.setCardExpanded(modelData.key, value); }
