@@ -23,6 +23,10 @@ Item {
     property bool pendingClose: false
     property int hoverOpenMs: 180
     property bool keyboardFocusVisible: false
+    property bool openPending: false
+    // How long a first open may wait for a slow DBusMenu (Steam answers every
+    // call ~50 ms late) before the popover shows anyway.
+    property int entriesWaitMs: 400
     property var submenuComponent: null
     readonly property bool opened: popup.opened
     readonly property alias surface: popup.surface
@@ -30,7 +34,7 @@ Item {
     readonly property alias pointerIntent: popup.pointerIntent
     readonly property alias rowRepeater: rows
     readonly property var entries: entriesOverride !== null
-        ? entriesOverride : menuOpener.children.values
+        ? entriesOverride : menuKeepAlive.children.values
     readonly property real modelListHeight: TrayMenuLayout.modelListHeight(entries || [], 30, 9)
     readonly property var branchWindows: opened
         ? [popup.window].concat(activeChild ? activeChild.branchWindows : []) : []
@@ -69,10 +73,25 @@ Item {
     function open(viaKeyboard) {
         if (!anchorItem || (entriesOverride === null && !menuHandle)) return
         keyboardFocusVisible = viaKeyboard === true
+        if (entriesOverride === null && (!entries || entries.length === 0)) {
+            // Not loaded yet: show the popover with its rows instead of an
+            // empty bubble that jumps in size a few frames later.
+            openPending = true
+            entriesWait.restart()
+            return
+        }
+        showNow()
+    }
+
+    function showNow() {
+        openPending = false
+        entriesWait.stop()
         popup.open()
     }
 
     function close(reason) {
+        openPending = false
+        entriesWait.stop()
         cancelPendingHover()
         pendingRow = null
         pendingClose = false
@@ -286,6 +305,13 @@ Item {
     }
 
     Timer {
+        id: entriesWait
+        interval: level.entriesWaitMs
+        repeat: false
+        onTriggered: if (level.openPending) level.showNow()
+    }
+
+    Timer {
         id: hoverOpenDelay
         interval: level.hoverOpenMs
         repeat: false
@@ -436,6 +462,16 @@ Item {
                 }
             }
         }
+        // Holds the DBusMenu for as long as the tray item lives, so the
+        // layout is already loaded when the menu opens. Without it every
+        // open rebuilt the menu from scratch (GetAll + AboutToShow +
+        // GetLayout round-trips) before a single row could be drawn.
+        QsMenuOpener {
+            id: menuKeepAlive
+            menu: level.entriesOverride === null ? level.menuHandle : null
+        }
+        // A second reference while open makes Quickshell re-read the layout,
+        // so the rows shown at once still catch up with app-side changes.
         QsMenuOpener {
             id: menuOpener
             menu: popup.opened && level.entriesOverride === null ? level.menuHandle : null
@@ -455,6 +491,7 @@ Item {
     Connections {
         target: level
         function onEntriesChanged() {
+            if (level.openPending && level.entries && level.entries.length > 0) level.showNow()
             level.cancelPendingHover()
             if (level.activeChild && !level.rowIsCurrent(level.activeChild.anchorItem.parent)) level.closeChild()
             Qt.callLater(level.traceLayout)

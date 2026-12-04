@@ -25,7 +25,7 @@ function fixture({ mockOpen = true } = {}) {
     entriesOverride: [], grabFocus: false,
     popup: { opened: true, pointerIntent: {} },
     rows: { count: 2, itemAt(index) { return [submenu, leaf][index] || null; } },
-    hoverOpenDelay: timer(), submenu, leaf,
+    hoverOpenDelay: timer(), entriesWait: timer(), openPending: false, submenu, leaf,
   });
   c.root = c; c.level = c;
   vm.runInContext(functions, c, { timeout: 1000 });
@@ -108,4 +108,31 @@ test('first-row focus is painted only after keyboard open or navigation', () => 
   c.nextEntry = () => null;
   c.handleRowKey(0, c.Qt.Key_Down);
   assert.equal(c.keyboardFocusVisible, true);
+});
+
+test('a slow native menu opens once its rows arrive, not as an empty bubble', () => {
+  const { c } = fixture();
+  c.anchorItem = {};
+  c.entriesOverride = null;
+  c.menuHandle = {};
+  c.entries = [];
+  let opens = 0;
+  c.popup.open = () => { opens++; };
+  c.popup.close = () => {};
+  c.open();
+  assert.equal(opens, 0);
+  assert.equal(c.openPending, true);
+  assert.equal(c.entriesWait.running, true);
+  c.entries = [{ text: 'Store' }];
+  c.showNow();
+  assert.equal(opens, 1);
+  assert.equal(c.openPending, false);
+  assert.equal(c.entriesWait.running, false);
+  c.open();
+  assert.equal(opens, 2);
+  c.entries = [];
+  c.open();
+  c.close();
+  assert.equal(c.openPending, false);
+  assert.equal(c.entriesWait.running, false);
 });

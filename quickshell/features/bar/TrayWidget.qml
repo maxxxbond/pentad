@@ -34,7 +34,8 @@ Item {
     function closeMenusExcept(menu) {
         for (let i = 0; i < trayRepeater.count; i++) {
             const cell = trayRepeater.itemAt(i)
-            if (cell && cell.contextMenu !== menu && cell.contextMenu.opened)
+            if (cell && cell.contextMenu !== menu
+                && (cell.contextMenu.opened || cell.contextMenu.opening))
                 cell.contextMenu.close("tray-sibling-open")
         }
     }

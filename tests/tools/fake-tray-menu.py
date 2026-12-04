@@ -35,14 +35,21 @@ def layout():
         children.append(GLib.Variant("(ia{sv}av)", (index, props, [])))
     return (0, {"children-display": GLib.Variant("s", "submenu")}, children)
 
+# Steam answers every DBusMenu call about 50 ms late; mimic that so the
+# shell has to cope with a slow menu owner.
+REPLY_DELAY_MS = 50
+
+def later(action):
+    def run():
+        action()
+        return False
+    GLib.timeout_add(REPLY_DELAY_MS, run)
+
 def method(connection, sender, path, interface, name, parameters, invocation):
     if name == "GetLayout":
-        invocation.return_value(GLib.Variant("(u(ia{sv}av))", (1, layout())))
+        later(lambda: invocation.return_value(GLib.Variant("(u(ia{sv}av))", (1, layout()))))
     elif name == "AboutToShow":
-        def reply():
-            invocation.return_value(GLib.Variant("(b)", (False,)))
-            return False
-        GLib.timeout_add(1, reply)
+        later(lambda: invocation.return_value(GLib.Variant("(b)", (False,))))
     elif name == "Event":
         invocation.return_value(None)
     else:
