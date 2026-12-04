@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { LOCAL_FILE, shownOptions, requestedOption, actionsFor, availableActions, defaultOptions, dragSummary, findAction, formatBytes, sizeChange, resultFacts, guessItems, guessMime,
+import { LOCAL_FILE, outcome, actionSymbol, shownOptions, requestedOption, actionsFor, availableActions, defaultOptions, dragSummary, findAction, formatBytes, sizeChange, resultFacts, guessItems, guessMime,
   languageChoices, mergeFiles, outputItems, parentUri, pickAction, quickActions, requestFor, runLabel, validate } from '../../quickshell/logic/file-tools.mjs';
 
 const ALL_TOOLS = ['pentad.pdf', 'pentad.images', 'pentad.image-text', 'pentad.media', 'pentad.archive', 'pentad.checksum'];
@@ -128,4 +128,36 @@ test('an archive password field appears only once the archive asks for it', () =
   const unlock = findAction('pentad.pdf', 'pdf.unlock');
   assert.deepEqual(shownOptions(unlock, []).map(option => option.id), ['password']);
   assert.equal(requestedOption(findAction('pentad.pdf', 'pdf.merge'), 'Wrong password'), '');
+});
+
+test('the action preview states what an action will make of the files', () => {
+  const photo = [{ uri: 'file:///p/wall.jpeg', name: 'wall.jpeg', mimeType: 'image/jpeg', sizeBytes: 3_000_000 }];
+  const resize = findAction('pentad.images', 'image.resize');
+  const known = outcome(resize, { size: '1280' }, photo, [6016, 3384]);
+  assert.equal(known.before, '6016 × 3384');
+  assert.equal(known.after, '1280 × 720');
+  assert.ok(Math.abs(known.scale - 1280 / 6016) < 1e-9);
+  assert.equal(outcome(resize, { size: '3840' }, photo, [1000, 500]).after, '1000 × 500', 'never enlarges');
+  assert.equal(outcome(resize, { size: '50%' }, photo, null).after, 'Half size');
+  assert.equal(outcome(resize, { size: '640' }, photo, null).after, 'Longest side 640');
+  const convert = outcome(findAction('pentad.images', 'image.convert'), { format: 'webp' }, photo, null);
+  assert.deepEqual([convert.before, convert.after], ['JPG', 'WebP']);
+  const rotate = findAction('pentad.images', 'image.rotate');
+  assert.equal(outcome(rotate, { transform: '270' }, photo, null).turn, 270);
+  assert.equal(outcome(rotate, { transform: 'flip-h' }, photo, null).mirror, 'h');
+  assert.equal(outcome(findAction('pentad.images', 'image.strip'), {}, photo, null).after, 'Remove metadata');
+  const two = outcome(findAction('pentad.images', 'image.compress'), {}, photo.concat(photo), [10, 10]);
+  assert.equal(two.before, '2 files · 5.7 MB');
+  assert.equal(two.after, 'Balanced');
+  assert.equal(outcome(null, {}, photo, null).after, '');
+});
+
+test('every file action has its own dial icon in the bundled packs', async () => {
+  for (const toolId of ['pentad.pdf', 'pentad.images', 'pentad.image-text', 'pentad.media', 'pentad.archive', 'pentad.checksum']) {
+    for (const action of actionsFor(toolId)) {
+      const symbol = actionSymbol(action);
+      assert.notEqual(symbol, 'tools/pages', action.id);
+      await readFile(new URL('../../quickshell/assets/icons/material/' + symbol + '-symbolic.svg', import.meta.url));
+    }
+  }
 });

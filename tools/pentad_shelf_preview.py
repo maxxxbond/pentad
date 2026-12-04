@@ -39,6 +39,19 @@ def file_path(uri):
         raise ValueError('Invalid file URI')
     return path
 
+def pixel_size(path, mime):
+    """Width and height of a picture from its header, for the tool panel's preview of a resize."""
+    if not mime.startswith('image/'):
+        return {}
+    try:
+        import gi
+        gi.require_version('GdkPixbuf', '2.0')
+        from gi.repository import GdkPixbuf
+        found, width, height = GdkPixbuf.Pixbuf.get_file_info(path)
+        return {'pixels': [width, height]} if found and width > 0 and height > 0 else {}
+    except Exception:
+        return {}
+
 def metadata(uri):
     import gi
     gi.require_version('Gio', '2.0')
@@ -51,7 +64,7 @@ def metadata(uri):
         mime = info.get_content_type() or 'application/octet-stream'
         icon = info.get_icon()
         names = list(icon.get_names()) if isinstance(icon, Gio.ThemedIcon) else []
-        size = {} if folder else {'size': info.get_size()}
+        size = {} if folder else {'size': info.get_size(), **pixel_size(path, mime)}
         return {'uri': uri, 'available': True, 'folder': folder, 'mimeType': mime, **size,
                 'iconNames': names, 'mtime': info.get_attribute_uint64('time::modified'), 'thumbnail': '', **file_icon(names)}
     except Exception:
