@@ -18,7 +18,6 @@ FocusScope {
     // The lead card of a folded stack stands for its whole group: a badge on its icon counts the group,
     // its chevron unfolds it, and its close button clears it.
     property int groupCount: 1
-    property int groupUnread: 0
     property string groupKey: ""
     readonly property bool hidden: !!services.notifications && services.notifications.privacy === true && !!record.body
     readonly property bool live: record && record.wireId !== null
@@ -324,17 +323,18 @@ FocusScope {
                         radius: Math.min(width, height) / 2
                         color: root.critical ? Qt.alpha(Theme.tokens.error, 0.14) : Theme.tokens.layerWell
                     }
-                    // A folded stack counts itself on the icon, where an app's count is looked for.
+                    // A folded stack counts itself on the icon's lower edge. The badge is tonal, so the unread
+                    // dot stays the card's only accent.
                     Rectangle {
                         objectName: "notification-group-badge"
                         z: 1
                         visible: root.groupCount > 1
                         x: parent.width - width + 5
-                        y: -5
+                        y: parent.height - height + 5
                         width: Math.max(height, groupBadgeLabel.implicitWidth + 10)
-                        height: 20
+                        height: 18
                         radius: Math.min(width, height) / 2
-                        color: root.groupUnread > 0 ? Theme.tokens.accent : Theme.tokens.layerHover
+                        color: Qt.tint(card.fill, Qt.alpha(Theme.tokens.accent, 0.3))
                         // A ring of the card's own colour cuts the badge out of the icon well.
                         border.width: 2
                         border.color: card.fill
@@ -347,7 +347,7 @@ FocusScope {
                             text: root.groupCount
                             textFormat: Text.PlainText
                             role: "caption"
-                            color: root.groupUnread > 0 ? Theme.tokens.onAccent : Theme.tokens.text
+                            color: Theme.tokens.text
                             font.weight: Font.DemiBold
                             wrapMode: Text.NoWrap
                             Accessible.ignored: true

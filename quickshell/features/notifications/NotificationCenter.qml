@@ -357,7 +357,6 @@ Item {
                             now: root.now
                             expanded: root.expandedCards[modelData.key] === true
                             groupCount: group.stacked && !group.expanded ? group.modelData.records.length : 1
-                            groupUnread: group.modelData.unread
                             groupKey: group.stacked && !group.expanded ? group.modelData.key : ""
                             onGroupExpandRequested: root.setGroupExpanded(group.modelData.key, true)
                             objectName: "notification-card-" + modelData.key
