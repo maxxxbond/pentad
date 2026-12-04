@@ -59,3 +59,5 @@ PentadDial 1.0 PentadDial.qml
 PentadStage 1.0 PentadStage.qml
 PentadReadout 1.0 PentadReadout.qml
 PentadActionBar 1.0 PentadActionBar.qml
+PentadTextArea 1.0 PentadTextArea.qml
+PentadTextStage 1.0 PentadTextStage.qml

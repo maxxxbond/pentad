@@ -1,10 +1,11 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/text-tools.mjs' as TextTools
 
+// Transform tool: the text on top, the converted text on the stage, the cases on the dial.
+// It converts as you type and as the dial turns, so the action bar has no primary.
 Item {
     id: root
     required property string instanceId
@@ -12,16 +13,24 @@ Item {
     required property var settings
     required property var services
     property var controller: null
-    property string mode: ''
-    property string result: ''
+    property string mode: root.services.toolWorkspace.draftFor('pentad.text-case#mode') || 'camel'
     property string message: ''
     property bool canAppendInput: true
     readonly property var modes: [
-        { id: 'lower', label: 'lower' }, { id: 'upper', label: 'UPPER' }, { id: 'title', label: 'Title Case' },
-        { id: 'sentence', label: 'Sentence case' }, { id: 'camel', label: 'camelCase' }, { id: 'pascal', label: 'PascalCase' },
-        { id: 'snake', label: 'snake_case' }, { id: 'kebab', label: 'kebab-case' }, { id: 'constant', label: 'CONSTANT_CASE' },
-        { id: 'slug', label: 'slug' }
+        { id: 'lower', label: 'lower', symbol: 'tools/lowercase' },
+        { id: 'upper', label: 'UPPER', symbol: 'tools/uppercase' },
+        { id: 'title', label: 'Title Case', symbol: 'tools/title' },
+        { id: 'sentence', label: 'Sentence case', symbol: 'tools/short-text' },
+        { id: 'camel', label: 'camelCase', symbol: 'tools/data-object' },
+        { id: 'pascal', label: 'PascalCase', symbol: 'tools/code' },
+        { id: 'snake', label: 'snake_case', symbol: 'tools/space-bar' },
+        { id: 'kebab', label: 'kebab-case', symbol: 'tools/remove' },
+        { id: 'constant', label: 'CONSTANT_CASE', symbol: 'tools/keyboard-capslock' },
+        { id: 'slug', label: 'slug', symbol: 'tools/link' }
     ]
+    readonly property bool tooLarge: Tools.utf8Length(source.text) > 262144
+    readonly property var converted: !source.text || tooLarge ? null : TextTools.convertCase(mode, source.text)
+    readonly property string result: converted && converted.ok ? converted.value : ''
     readonly property var stats: TextTools.textStats(source.text)
     readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.result, compatibleTypes: ['text/plain'] })
     readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
@@ -37,56 +46,48 @@ Item {
         root.message = '';
         return true;
     }
-    function convert(id) {
-        if (Tools.utf8Length(source.text) > 262144) { message = 'Input is limited to 256 KiB.'; return; }
+    function pick(id) {
         mode = id;
-        const r = TextTools.convertCase(id, source.text);
-        result = r.ok ? r.value : '';
-        message = r.ok ? '' : r.reason;
+        root.services.toolWorkspace.setDraft('pentad.text-case#mode', id);
     }
+    function count(value, one, other) { return root.services.plural(value, one, other); }
     Column {
         id: content
-        width: root.width; spacing: Metrics.space2
-        TextArea {
-            id: source; objectName: 'text-case-tool-source'; width: parent.width; height: 96; wrapMode: TextEdit.Wrap
-            placeholderText: 'Text to convert'; text: root.services.toolWorkspace.draftFor('pentad.text-case')
-            color: Theme.tokens.text; placeholderTextColor: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.text-case', text); if (root.mode) root.convert(root.mode); }
-            background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
+        width: root.width; spacing: Metrics.space3
+        PentadTextArea {
+            id: source; objectName: 'text-case-tool-source'; width: parent.width
+            placeholderText: root.services.text('Text to convert')
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.text-case')
+            error: root.tooLarge
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.text-case', text); root.message = ''; }
         }
-        PentadText {
-            objectName: 'text-case-tool-stats'
-            width: parent.width; role: 'caption'; color: Theme.tokens.textMuted
-            function count(value, noun) { return value + ' ' + noun + (value === 1 ? '' : 's'); }
-            text: count(root.stats.characters, 'character') + ' · ' + count(root.stats.words, 'word') + ' · '
-                + count(root.stats.lines, 'line') + ' · ' + count(root.stats.bytes, 'byte')
+        PentadTextStage {
+            id: stage; objectName: 'text-case-tool-stage'; width: parent.width
+            sourceText: source.text
+            resultText: root.result
+            hint: root.services.text('Type or drop text, then turn the dial.')
+            problem: root.tooLarge ? root.services.text('Input is limited to 256 KiB.')
+                : root.message || (root.converted && !root.converted.ok ? root.converted.reason : '')
+            before: source.text ? root.count(root.stats.words, '{count} word', '{count} words') + ' · ' + root.count(root.stats.characters, '{count} character', '{count} characters') : ''
+            after: root.result ? (root.modes.find(item => item.id === root.mode) || {}).label || '' : ''
         }
-        Flow {
-            width: parent.width; spacing: Metrics.space2
-            Repeater {
-                model: root.modes
-                PentadButton {
-                    required property var modelData
-                    objectName: 'text-case-tool-mode-' + modelData.id
-                    controlHeight: Metrics.controlSmall
-                    text: modelData.label; checkable: true; checked: root.mode === modelData.id
-                    onPressed: root.convert(modelData.id)
-                }
+        PentadDial {
+            objectName: 'text-case-tool-dial'; width: parent.width
+            accessibleName: root.services.text('Case')
+            modes: root.modes
+            current: root.mode
+            onPicked: function(id) { root.pick(id); }
+        }
+        PentadActionBar {
+            objectName: 'text-case-tool-actions'; width: parent.width
+            actions: [
+                { id: 'copy', symbol: 'screenshot/content-copy', name: root.services.text('Copy'), enabled: !!root.result },
+                { id: 'handoff', symbol: 'tools/input', name: root.services.text('Use in another tool'), enabled: !!root.result && root.resultTargets.length > 0 }
+            ]
+            onActivated: function(id) {
+                if (id === 'copy') { stage.resultEdit.selectAll(); stage.resultEdit.copy(); stage.resultEdit.deselect(); }
+                else if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '');
             }
         }
-        Flow {
-            width: parent.width; spacing: Metrics.space2
-            PentadButton { objectName: 'text-case-tool-copy'; text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
-            PentadButton { objectName: 'text-case-tool-handoff'; text: 'Use in another tool'; requestedEnabled: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }
-        }
-        TextArea {
-            id: output; objectName: 'text-case-tool-output'
-            width: parent.width; height: 96; visible: !!root.result
-            readOnly: true; selectByMouse: true; text: root.result; wrapMode: TextEdit.Wrap
-            color: Theme.tokens.text; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            background: Rectangle { color: Theme.tokens.surface; radius: Metrics.radiusSmall }
-        }
-        PentadText { objectName: 'text-case-tool-message'; visible: !!root.message; text: root.message; role: 'caption'; color: Theme.tokens.error; wrapMode: Text.Wrap; width: parent.width }
     }
 }

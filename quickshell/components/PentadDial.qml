@@ -46,6 +46,11 @@ ListView {
     // A drag ends where it settles: that mode becomes the chosen one.
     onMovementEnded: if (currentIndex !== chosenIndex && modes[currentIndex]) picked(modes[currentIndex].id)
     onChosenIndexChanged: if (currentIndex !== chosenIndex) currentIndex = chosenIndex
+    // The range only moves the view when the current item changes, so a dial that gets its width
+    // after its modes (every first layout) would leave the chosen mode off centre.
+    function centre() { if (width > 0 && count > 0) positionViewAtIndex(chosenIndex, ListView.Center); }
+    onWidthChanged: Qt.callLater(centre)
+    onCountChanged: Qt.callLater(centre)
 
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

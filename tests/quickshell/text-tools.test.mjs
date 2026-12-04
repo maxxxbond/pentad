@@ -94,6 +94,17 @@ test('parses all color syntaxes', () => {
   assert.deepEqual(red, { r: 255, g: 0, b: 0, a: 1 });
 });
 
+test('names the notation a colour was written in', () => {
+  assert.equal(T.colorFormat('#a9d88f'), 'hex');
+  assert.equal(T.colorFormat('a9d88f'), 'hex');
+  assert.equal(T.colorFormat(' RGBA(1, 2, 3, 0.5) '), 'rgb');
+  assert.equal(T.colorFormat('hsl(10 20% 30%)'), 'hsl');
+  assert.equal(T.colorFormat('hsla(10, 20%, 30%, 1)'), 'hsl');
+  assert.equal(T.colorFormat('oklch(84% 0.11 136)'), 'oklch');
+  assert.equal(T.colorFormat('white'), '');
+  assert.equal(T.colorFormat(''), '');
+});
+
 test('formats colors with correct OKLCH math and gamut clamp', () => {
   const red = T.convertColor('#ff0000').value;
   assert.equal(red.hex, '#ff0000');

@@ -1,9 +1,13 @@
 import QtQuick
+import Quickshell.Io
 import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/text-tools.mjs' as TextTools
 
+// Transform tool: a colour on top, the swatch on the stage with the colour written in the chosen
+// notation, the notations on the dial. It converts as you type; the action bar copies the value
+// or picks a colour from the screen.
 Item {
     id: root
     required property string instanceId
@@ -11,12 +15,23 @@ Item {
     required property var settings
     required property var services
     property var controller: null
-    property var formats: null
+    property string mode: root.services.toolWorkspace.draftFor('pentad.color#mode') || 'oklch'
     property string message: ''
     property bool canAppendInput: false
-    readonly property var formatRows: [
-        { id: 'hex', label: 'Hex' }, { id: 'rgb', label: 'RGB' }, { id: 'hsl', label: 'HSL' }, { id: 'oklch', label: 'OKLCH' }
+    readonly property var modes: [
+        { id: 'hex', label: 'Hex', symbol: 'tools/tag' },
+        { id: 'rgb', label: 'RGB', symbol: 'tools/palette' },
+        { id: 'hsl', label: 'HSL', symbol: 'tools/tune' },
+        { id: 'oklch', label: 'OKLCH', symbol: 'colorize' }
     ]
+    readonly property string typed: source.text.trim()
+    readonly property var parsed: typed ? TextTools.parseColor(typed) : null
+    readonly property var formats: parsed && parsed.ok ? TextTools.formatColor(parsed.value) : null
+    readonly property string result: formats ? formats[mode] : ''
+    readonly property string fromLabel: (modes.find(item => item.id === TextTools.colorFormat(typed)) || {}).label || ''
+    readonly property string toLabel: (modes.find(item => item.id === mode) || {}).label || ''
+    // Of the palette's two inks, the one that reads on the swatch.
+    readonly property color ink: formats ? Theme.inkOn(formats.hex.substring(0, 7)) : Theme.tokens.text
     implicitWidth: 330
     implicitHeight: content.implicitHeight
     function acceptInput(items, choice) {
@@ -27,51 +42,96 @@ Item {
         source.text = next;
         return true;
     }
-    function convert() {
-        const value = source.text.trim();
-        if (!value) { formats = null; message = ''; return; }
-        const r = TextTools.convertColor(value);
-        formats = r.ok ? r.value : null;
-        message = r.ok ? '' : r.reason;
+    function pick(id) {
+        mode = id;
+        root.services.toolWorkspace.setDraft('pentad.color#mode', id);
     }
-    function copyRow(text) { clipboard.text = text; clipboard.selectAll(); clipboard.copy(); clipboard.deselect(); }
+    function copyResult() { clipboard.text = root.result; clipboard.selectAll(); clipboard.copy(); clipboard.deselect(); }
     TextInput { id: clipboard; visible: false; readOnly: true }
+    Process {
+        id: picker
+        command: ['hyprpicker', '-f', 'hex']
+        stdout: StdioCollector { }
+        onExited: function(code) {
+            const value = String(picker.stdout.text || '').trim();
+            if (code === 0 && value) source.text = value;
+            else if (code !== 0) root.message = root.services.text('The colour picker could not start (hyprpicker).');
+        }
+    }
     Column {
         id: content
-        width: root.width; spacing: Metrics.space2
+        width: root.width; spacing: Metrics.space3
         PentadTextField {
             id: source; objectName: 'color-tool-source'; width: parent.width
             placeholderText: '#12abef, rgb(), hsl() or oklch()'
-            text: root.services.toolWorkspace.draftFor('pentad.color')
-            error: !!root.message
-            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.color', text); root.convert(); }
-            Component.onCompleted: root.convert()
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.color')
+            error: !!root.parsed && !root.parsed.ok
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.color', text); root.message = ''; }
         }
-        Rectangle {
-            objectName: 'color-tool-swatch'
-            visible: root.formats !== null
-            width: parent.width; height: 48; radius: Metrics.radiusSmall
-            color: root.formats ? root.formats.css : 'transparent'
-        }
-        Repeater {
-            model: root.formats ? root.formatRows : []
-            Item {
-                required property var modelData
-                objectName: 'color-tool-row-' + modelData.id
-                width: content.width; height: 32
-                PentadText { id: rowLabel; text: modelData.label; role: 'caption'; color: Theme.tokens.textMuted; width: 52; anchors.verticalCenter: parent.verticalCenter }
+        PentadStage {
+            id: stage; objectName: 'color-tool-stage'; width: parent.width
+            before: root.formats ? root.fromLabel : ''
+            after: root.formats ? root.toLabel : ''
+            ContinuousSurface {
+                objectName: 'color-tool-swatch'
+                anchors.fill: parent
+                visible: root.formats !== null
+                extent: Metrics.radiusCard
+                fill: root.formats ? root.formats.css : 'transparent'
+            }
+            Column {
+                visible: root.formats !== null
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
+                spacing: Metrics.space1
                 PentadText {
-                    text: root.formats[modelData.id]; wrapMode: Text.NoWrap; elide: Text.ElideRight; color: Theme.tokens.text
-                    anchors { left: rowLabel.right; right: copyButton.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                    width: parent.width
+                    text: root.typed
+                    role: 'caption'; color: Qt.alpha(root.ink, 0.62)
+                    wrapMode: Text.NoWrap; elide: Text.ElideRight
                 }
-                PentadButton {
-                    id: copyButton; objectName: 'color-tool-copy-' + modelData.id
-                    text: 'Copy'; controlHeight: 28
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    onPressed: root.copyRow(root.formats[modelData.id])
+                TextEdit {
+                    id: value; objectName: 'color-tool-result'
+                    width: parent.width
+                    text: root.result
+                    readOnly: true; selectByMouse: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    color: root.ink
+                    selectionColor: Qt.alpha(root.ink, 0.3); selectedTextColor: root.ink
+                    font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textTitle
+                    font.features: ({ tnum: 1 })
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
             }
+            PentadText {
+                objectName: 'color-tool-message'
+                visible: root.formats === null
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Metrics.space4 }
+                horizontalAlignment: Text.AlignHCenter
+                text: root.message || (root.parsed && !root.parsed.ok ? root.services.text(root.parsed.reason)
+                    : root.services.text('Type a colour or pick one from the screen.'))
+                role: 'caption'
+                color: root.message || (root.parsed && !root.parsed.ok) ? Theme.tokens.error : Theme.tokens.textMuted
+                wrapMode: Text.Wrap
+            }
         }
-        PentadText { objectName: 'color-tool-message'; visible: !!root.message; text: root.message; role: 'caption'; color: Theme.tokens.error; wrapMode: Text.Wrap; width: parent.width }
+        PentadDial {
+            objectName: 'color-tool-dial'; width: parent.width
+            accessibleName: root.services.text('Notation')
+            modes: root.modes
+            current: root.mode
+            onPicked: function(id) { root.pick(id); }
+        }
+        PentadActionBar {
+            objectName: 'color-tool-actions'; width: parent.width
+            actions: [
+                { id: 'copy', symbol: 'screenshot/content-copy', name: root.services.text('Copy'), enabled: !!root.result },
+                { id: 'pick', symbol: 'colorize', name: root.services.text('Pick from screen'), enabled: !picker.running }
+            ]
+            onActivated: function(id) {
+                if (id === 'copy') root.copyResult();
+                else if (id === 'pick') picker.running = true;
+            }
+        }
     }
 }

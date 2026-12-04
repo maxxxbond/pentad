@@ -1,10 +1,12 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/text-tools.mjs' as TextTools
 
+// Transform tool: the text on top, the encoded or decoded text on the stage, the formats on the
+// dial and the direction as one segmented switch. Auto finds the format and turns the dial to it.
+// It works as you type, so the action bar has no primary.
 Item {
     id: root
     required property string instanceId
@@ -12,14 +14,28 @@ Item {
     required property var settings
     required property var services
     property var controller: null
-    property string mode: 'base64'
-    property string result: ''
+    property string mode: root.services.toolWorkspace.draftFor('pentad.codec#mode') || 'base64'
+    property string direction: root.services.toolWorkspace.draftFor('pentad.codec#direction') || 'encode'
     property string message: ''
     property bool canAppendInput: true
     readonly property var modes: [
-        { id: 'base64', label: 'Base64' }, { id: 'base64url', label: 'Base64URL' }, { id: 'url', label: 'URL' },
-        { id: 'html', label: 'HTML entities' }, { id: 'hex', label: 'Hex' }, { id: 'jwt', label: 'JWT' }
+        { id: 'url', label: 'URL', symbol: 'tools/link' },
+        { id: 'hex', label: 'Hex', symbol: 'tools/tag' },
+        { id: 'base64', label: 'Base64', symbol: 'tools/data-array' },
+        { id: 'base64url', label: 'Base64URL', symbol: 'tools/add-link' },
+        { id: 'jwt', label: 'JWT', symbol: 'tools/key' },
+        { id: 'html', label: 'HTML entities', symbol: 'tools/code' }
     ]
+    readonly property bool tooLarge: Tools.utf8Length(source.text) > 262144
+    readonly property var outcome: {
+        if (!source.text || tooLarge) return null;
+        if (direction === 'auto') return TextTools.autoDecode(source.text, Date.now());
+        return direction === 'decode' ? TextTools.decodeText(mode, source.text, Date.now()) : TextTools.encodeText(mode, source.text);
+    }
+    readonly property string result: outcome && outcome.ok ? outcome.value : ''
+    // Auto shows the format it found on the dial.
+    readonly property string shownMode: direction === 'auto' && outcome && outcome.ok ? outcome.mode : mode
+    readonly property string modeLabel: (modes.find(item => item.id === shownMode) || {}).label || ''
     readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.result, compatibleTypes: ['text/plain'] })
     readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
     implicitWidth: 330
@@ -34,61 +50,68 @@ Item {
         root.message = '';
         return true;
     }
-    function apply(r, label) {
-        if (r.ok) { result = r.value; message = ''; }
-        else { result = ''; message = r.reason; }
+    function setDirection(value) {
+        direction = value;
+        root.services.toolWorkspace.setDraft('pentad.codec#direction', value);
     }
-    function run(decode) {
-        if (Tools.utf8Length(source.text) > 262144) { message = 'Input is limited to 256 KiB.'; return; }
-        if (!source.text) { message = 'Enter text first.'; return; }
-        apply(decode ? TextTools.decodeText(mode, source.text, Date.now()) : TextTools.encodeText(mode, source.text));
-    }
-    function runAuto() {
-        if (Tools.utf8Length(source.text) > 262144) { message = 'Input is limited to 256 KiB.'; return; }
-        const r = TextTools.autoDecode(source.text, Date.now());
-        if (r.ok) { for (const m of modes) if (m.id === r.mode) mode = m.id; }
-        apply(r);
+    function pick(id) {
+        mode = id;
+        root.services.toolWorkspace.setDraft('pentad.codec#mode', id);
+        // Choosing a format by hand ends Auto; a JWT can only be read, never made.
+        if (direction === 'auto' || (id === 'jwt' && direction === 'encode')) setDirection('decode');
     }
     Column {
         id: content
-        width: root.width; spacing: Metrics.space2
-        TextArea {
-            id: source; objectName: 'codec-tool-source'; width: parent.width; height: 96; wrapMode: TextEdit.Wrap
-            placeholderText: 'Text to encode or decode'; text: root.services.toolWorkspace.draftFor('pentad.codec')
-            color: Theme.tokens.text; placeholderTextColor: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            onTextChanged: root.services.toolWorkspace.setDraft('pentad.codec', text)
-            background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
+        width: root.width; spacing: Metrics.space3
+        PentadTextArea {
+            id: source; objectName: 'codec-tool-source'; width: parent.width
+            placeholderText: root.services.text('Text to encode or decode')
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.codec')
+            error: root.tooLarge
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.codec', text); root.message = ''; }
         }
-        Flow {
-            objectName: 'codec-tool-modes'
+        PentadTextStage {
+            id: stage; objectName: 'codec-tool-stage'; width: parent.width
+            sourceText: source.text
+            resultText: root.result
+            hint: root.services.text('Type or drop text to encode or decode it.')
+            problem: root.tooLarge ? root.services.text('Input is limited to 256 KiB.')
+                : root.message || (root.outcome && !root.outcome.ok ? root.services.text(root.outcome.reason) : '')
+            before: !root.result ? '' : root.direction === 'encode' ? root.services.text('Text') : root.modeLabel
+            after: !root.result ? '' : root.direction === 'encode' ? root.modeLabel : root.services.text('Text')
+        }
+        PentadDial {
+            objectName: 'codec-tool-dial'; width: parent.width
+            accessibleName: root.services.text('Format')
+            modes: root.modes
+            current: root.shownMode
+            onPicked: function(id) { root.pick(id); }
+        }
+        Column {
             width: parent.width; spacing: Metrics.space2
-            Repeater {
-                model: root.modes
-                PentadButton {
-                    required property var modelData
-                    objectName: 'codec-tool-mode-' + modelData.id
-                    controlHeight: Metrics.controlSmall
-                    text: modelData.label; checkable: true; checked: root.mode === modelData.id
-                    onPressed: root.mode = modelData.id
-                }
+            PentadText { text: root.services.text('Direction'); role: 'caption'; color: Theme.tokens.textMuted }
+            PentadSegmented {
+                objectName: 'codec-tool-direction'; width: parent.width; fill: Theme.tokens.surfaceRaised
+                accessibleName: root.services.text('Direction')
+                options: [
+                    { value: 'auto', label: root.services.text('Auto') },
+                    { value: 'encode', label: root.services.text('Encode') },
+                    { value: 'decode', label: root.services.text('Decode') }
+                ]
+                value: root.direction
+                onActivated: function(value) { root.setDirection(value); }
             }
         }
-        Flow {
-            width: parent.width; spacing: Metrics.space2
-            PentadButton { objectName: 'codec-tool-encode'; text: 'Encode'; requestedEnabled: root.mode !== 'jwt'; onPressed: root.run(false) }
-            PentadButton { objectName: 'codec-tool-decode'; text: 'Decode'; onPressed: root.run(true) }
-            PentadButton { objectName: 'codec-tool-auto'; text: 'Auto'; onPressed: root.runAuto() }
-            PentadButton { objectName: 'codec-tool-copy'; text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
-            PentadButton { objectName: 'codec-tool-handoff'; text: 'Use in another tool'; requestedEnabled: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }
+        PentadActionBar {
+            objectName: 'codec-tool-actions'; width: parent.width
+            actions: [
+                { id: 'copy', symbol: 'screenshot/content-copy', name: root.services.text('Copy'), enabled: !!root.result },
+                { id: 'handoff', symbol: 'tools/input', name: root.services.text('Use in another tool'), enabled: !!root.result && root.resultTargets.length > 0 }
+            ]
+            onActivated: function(id) {
+                if (id === 'copy') { stage.resultEdit.selectAll(); stage.resultEdit.copy(); stage.resultEdit.deselect(); }
+                else if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '');
+            }
         }
-        TextArea {
-            id: output; objectName: 'codec-tool-output'
-            width: parent.width; height: 126; visible: !!root.result
-            readOnly: true; selectByMouse: true; text: root.result; wrapMode: TextEdit.Wrap
-            color: Theme.tokens.text; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            background: Rectangle { color: Theme.tokens.surface; radius: Metrics.radiusSmall }
-        }
-        PentadText { objectName: 'codec-tool-message'; visible: !!root.message; text: root.message; role: 'caption'; color: Theme.tokens.error; wrapMode: Text.Wrap; width: parent.width }
     }
 }
