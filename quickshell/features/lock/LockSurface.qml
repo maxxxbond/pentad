@@ -38,24 +38,38 @@ Item {
         id: backdrop
         anchors.fill: parent
 
-        Image {
-            id: picture
-            anchors.fill: parent
-            source: root.wallpaper !== "" ? "file://" + root.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            sourceSize: Qt.size(root.width, root.height)
-            visible: false
-        }
+        // The blur is drawn at a quarter of the screen size and scaled up: a blurred image has no
+        // detail a full-size copy would keep, and the decoded wallpaper, the effect's source copy
+        // and its blur passes then take a sixteenth of the video memory. The radius is scaled with
+        // it, so the look matches a full-size blur of 64 px.
+        Item {
+            id: blurStage
+            readonly property int factor: 4
+            width: Math.ceil(parent.width / factor)
+            height: Math.ceil(parent.height / factor)
+            scale: factor
+            transformOrigin: Item.TopLeft
 
-        MultiEffect {
-            anchors.fill: parent
-            source: picture
-            visible: picture.status === Image.Ready
-            blurEnabled: true
-            blurMax: 64
-            blur: 1
+            Image {
+                id: picture
+                anchors.fill: parent
+                source: root.wallpaper !== "" ? "file://" + root.wallpaper.split("/").map(encodeURIComponent).join("/") : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                // Unset until the surface has a size, so the file is never decoded at full size.
+                sourceSize: Qt.size(blurStage.width, blurStage.height)
+                visible: false
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                source: picture
+                visible: picture.status === Image.Ready
+                blurEnabled: true
+                blurMax: 64 / blurStage.factor
+                blur: 1
+            }
         }
 
         Rectangle {
