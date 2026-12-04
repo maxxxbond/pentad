@@ -10,8 +10,9 @@ when they need the user's eye, in the order `quickshell/logic/island-activities.
 3. A capture tool at work on an area that is already chosen (reading text, translating, preparing an image
    search, reading a QR code), with a turning ring in place of the icon.
 4. Screen sharing, from Hyprland's `screencast` event.
-5. The timer.
-6. Running file tasks from the left menu's tools.
+5. A Discord voice call, when Settings → Games → Voice chat is on (off by default). See below.
+6. The timer.
+7. Running file tasks from the left menu's tools.
 
 With none of these the island shows the player, or the logo when nothing plays.
 
@@ -33,3 +34,23 @@ a recorder the island simply never shows that activity.
 
 The view is `features/bar/IslandActivity.qml`, inside `LiveIsland.qml`. Icons come from the bundled
 Material pack `assets/icons/material/activity/` (hashes in its `sources.json`).
+
+## Discord voice
+
+`quickshell/logic/discord-voice.mjs` builds the call from two sources:
+
+- With nothing set up, a Discord client reading the microphone (`services.audio` microphone users: Discord,
+  Vesktop, Equibop, WebCord, Legcord and the like) shows "Discord · In a call", red when that microphone is
+  muted. There is no click action.
+- With the user's own Discord application connected, `tools/pentad_discord.py` talks to Discord's local RPC
+  socket (`$XDG_RUNTIME_DIR/discord-ipc-N`, also inside the Flatpak and Snap runtime folders). The island
+  names who is speaking (green waveform), else the channel and how many are in it. A left click mutes or
+  unmutes, a right click deafens; muted and deafened turn the icon red.
+
+Discord grants voice RPC (`rpc`, `rpc.voice.read`, `rpc.voice.write`) only to an application's owner and the
+testers the owner adds, so Pentad cannot ship one client id that works for everyone. Each user creates an
+application at discord.com/developers, adds `http://localhost` as an OAuth2 redirect, and enters its client
+id in Settings; Connect shows Discord's own permission prompt. The client secret (optional for a public
+client) and the token live in the keyring under `secret://pentad/discord/`. The Discord client itself is
+never modified. `services/DiscordVoice.qml` runs the helper only while voice chat is on and a client id is
+entered.

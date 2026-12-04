@@ -58,6 +58,7 @@ QtObject {
     property var sessionRestore
     property var focusSessions
     property var gameMode
+    property var discordVoice
     property var shelf
     property var stash
     property var cheatsheet

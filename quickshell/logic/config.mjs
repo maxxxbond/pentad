@@ -56,7 +56,7 @@ export const defaults = {
     gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
     gameHoldNotifications: gameDefaults.gameHoldNotifications, gameKeepAwake: gameDefaults.gameKeepAwake,
     gameNightLightOff: gameDefaults.gameNightLightOff, gamePerformance: gameDefaults.gamePerformance, gameRules: {},
-    dragMotion: false },
+    dragMotion: false, discordVoice: false, discordClientId: '' },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -185,6 +185,11 @@ export function parseDocument(name, text) {
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
+      if (typeof value.discordVoice !== 'boolean') throw new Error('Invalid Discord voice toggle');
+      // Discord application ids are snowflakes: digits only. Spaces around a pasted id are trimmed.
+      if (typeof value.discordClientId !== 'string' || !/^(\d{5,30})?$/.test(value.discordClientId.trim()))
+        throw new Error('Invalid Discord client ID');
+      value.discordClientId = value.discordClientId.trim();
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

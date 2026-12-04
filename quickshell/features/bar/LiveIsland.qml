@@ -14,6 +14,7 @@ import '../../logic/artwork.mjs' as Artwork
 import '../../logic/island-activities.mjs' as IslandLogic
 import '../../logic/tool-feedback.mjs' as Feedback
 import '../../logic/jobs.mjs' as JobsLogic
+import '../../logic/discord-voice.mjs' as VoiceLogic
 
 Item {
     id: root
@@ -67,6 +68,12 @@ Item {
     readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
         ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
             position: gameMode.pickedIndex + 1, count: gameMode.games.length } : null
+    // A Discord voice call (services.discordVoice), or Discord reading the microphone when the user's own
+    // Discord application is not connected (services.audio). Only while voice chat is on in Settings.
+    readonly property var discordVoice: services.discordVoice || null
+    readonly property var microphone: services.audio && services.audio.state && services.audio.state.kind === 'ready'
+        ? services.audio.state.value.microphone : null
+    readonly property var voiceActivity: discordVoice && discordVoice.enabled ? VoiceLogic.voiceActivity(discordVoice.state, microphone) : null
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
@@ -98,7 +105,7 @@ Item {
     property double activityNow: Date.now()
     readonly property var activity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
-        focus: focusActivity, game: gameActivity, timerVisible: timerRunning, fileJobs: fileJobs, jobs: jobsActivity })
+        voice: voiceActivity, focus: focusActivity, game: gameActivity, timerVisible: timerRunning, fileJobs: fileJobs, jobs: jobsActivity })
     readonly property bool timerVisible: !!activity && activity.kind === 'timer'
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
@@ -267,11 +274,17 @@ Item {
     MouseArea {
         anchors.fill: parent
         objectName: 'island-menu-trigger'
-        acceptedButtons: Qt.LeftButton
-        // While recording or in a focus session, the island is the stop button, as its hover state says.
-        onPressed: {
+        readonly property string voiceCommand: VoiceLogic.voiceCommand(root.activity, 'left')
+        // On a Discord call the right button deafens.
+        acceptedButtons: voiceCommand !== '' ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+        // While recording or in a focus session, the island is the stop button, as its hover state says;
+        // on a Discord call it is the mute switch.
+        onPressed: function(mouse) {
             const kind = root.activity ? root.activity.kind : '';
-            if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
+            const voiceCommand = VoiceLogic.voiceCommand(root.activity, mouse.button === Qt.RightButton ? 'right' : 'left');
+            if (voiceCommand !== '' && root.discordVoice) root.discordVoice.command(voiceCommand);
+            else if (mouse.button !== Qt.LeftButton) return;
+            else if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
             else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
             else if (kind === 'game' && root.gameMode) root.gameMode.resume();
             else if (IslandLogic.opensActivity(root.activity)) root.openActivity();

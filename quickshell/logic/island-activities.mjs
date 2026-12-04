@@ -47,12 +47,13 @@ export function opensActivity(activity) {
 }
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
-// screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
+// screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a voice
+// call (`voice`, logic/discord-voice.mjs voiceActivity), a focus
 // session or its break, a game waiting in the background, the timer, and running file jobs. `null`
 // leaves the island to the player or the idle logo. `jobs` (logic/jobs.mjs islandJobs) names the job
 // and how far it is; without it the island only counts `fileJobs`.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  screenShare = false, focus = null, game = null, timerVisible = false, fileJobs = 0, jobs = null } = {}) {
+  screenShare = false, voice = null, focus = null, game = null, timerVisible = false, fileJobs = 0, jobs = null } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
@@ -60,6 +61,7 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
   }
   if (tool) return { kind: 'tool', tool: String(tool) };
   if (screenShare) return { kind: 'screen-share' };
+  if (voice && voice.kind === 'voice') return voice;
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     return { kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) };
   // A game left in the background: its name, how long the session has run, and the way back.
@@ -97,6 +99,8 @@ export function activityPresentation(activity, text = english, plural = englishP
         detail: formatTimer(activity.elapsedSeconds), hoverIcon: 'activity/stop-circle', hoverTitle: text('Stop recording') };
     case 'screen-share':
       return { icon: 'activity/screen-share', tone: 'warning', title: text('Sharing screen'), detail: '' };
+    case 'voice':
+      return voicePresentation(activity, text, plural);
     case 'focus':
       return { icon: 'focus', tone: 'text', title: text('Focus'), detail: formatTimer(activity.remainingSeconds),
         hoverIcon: 'activity/stop-circle', hoverTitle: text('End focus session') };
@@ -127,4 +131,22 @@ export function activityPresentation(activity, text = english, plural = englishP
     default:
       return null;
   }
+}
+
+// A voice call: who is speaking when someone is, else the channel and how many are in it. Muted or
+// deafened turns the icon red. On a Discord call the island is the mute switch, as its hover says.
+function voicePresentation(activity, text, plural) {
+  const speakers = Array.isArray(activity.speakers) ? activity.speakers.filter(Boolean) : [];
+  const muted = activity.mute === true || activity.deaf === true;
+  const icon = activity.deaf ? 'volume-off' : activity.mute ? 'media/mic-off' : speakers.length > 0 ? 'media/graphic-eq' : 'devices/headset-mic';
+  const tone = muted ? 'error' : speakers.length > 0 ? 'success' : 'text';
+  if (activity.source !== 'discord')
+    return { icon, tone, title: activity.label || 'Discord', detail: muted ? text('Muted') : text('In a call') };
+  const view = speakers.length > 0
+    ? { icon, tone, title: speakers[0], detail: speakers.length > 1 ? `+${speakers.length - 1}` : '' }
+    : { icon, tone, title: activity.channel || text('Voice call'),
+      detail: activity.deaf ? text('Deafened') : plural(activity.count, '{count} person', '{count} people') };
+  if (activity.deaf) return Object.assign(view, { hoverIcon: 'devices/headphones', hoverTitle: text('Undeafen') });
+  return Object.assign(view, activity.mute ? { hoverIcon: 'media/mic', hoverTitle: text('Unmute') }
+    : { hoverIcon: 'media/mic-off', hoverTitle: text('Mute') });
 }

@@ -155,6 +155,12 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property DiscordVoice discordVoice: DiscordVoice {
+        config: container.config
+        settled: container.config.settled
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property FocusSessions focusSessions: FocusSessions {
         config: container.config
         i18n: container.i18n

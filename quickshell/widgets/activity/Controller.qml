@@ -109,7 +109,7 @@ QtObject {
         readonly property var config: root.services.config
         readonly property var popups: root.services.popups
         // The island's other activities (a recording, a capture tool at work, screen sharing, a focus
-        // session, a game left open, file jobs, charging and devices) and its translated text.
+        // session, a game left open, a voice call, file jobs, charging and devices) and its translated text.
         readonly property var desktop: root.services.desktop
         readonly property var screenshot: root.services.screenshot
         readonly property var hyprland: root.services.hyprland
@@ -117,6 +117,8 @@ QtObject {
         readonly property var quickSettings: root.services.quickSettings
         readonly property var focusSessions: root.services.focusSessions
         readonly property var gameMode: root.services.gameMode
+        readonly property var discordVoice: root.services.discordVoice
+        readonly property var audio: root.services.audio
         readonly property var toolWorkspace: root.services.toolWorkspace
         readonly property var fileTools: root.services.fileTools
         readonly property var jobs: root.services.jobs

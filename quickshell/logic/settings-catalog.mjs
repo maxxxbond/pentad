@@ -519,6 +519,17 @@ export const pages = [
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
       ] },
+      { id: 'voice', label: 'Voice chat', items: [
+        toggle('discordVoice', 'interface', 'discordVoice', 'Show Discord calls in the island', false, {
+          keywords: ['discord', 'voice', 'call', 'mute', 'deafen', 'speaking', 'island', 'vesktop'],
+          help: 'The island shows a call while Discord uses the microphone. Connect your own Discord application to see who is speaking and to mute or deafen from the island.' }),
+        { key: 'discordClientId', kind: 'text', control: 'text', document: 'interface', path: 'discordClientId', default: '',
+          label: 'Discord client ID', keywords: ['discord', 'application', 'client id', 'developer'],
+          visibleWhen: { key: 'discordVoice', equals: true },
+          help: 'Create an application at discord.com/developers, add http://localhost as a redirect on its OAuth2 page, and paste its client ID here. Discord lets only the application owner and its testers read voice calls.' },
+        { key: 'discordConnection', kind: 'text', control: 'panel', panel: 'discord-voice', label: 'Discord connection',
+          visibleWhen: { key: 'discordVoice', equals: true } },
+      ] },
     ],
   },
   {
