@@ -55,7 +55,15 @@ export const overnightEnds = Object.freeze(['07:00', '08:00', '09:00', 'none']);
 const targetLanguages = Object.freeze(['EN-US', 'EN-GB', 'CS', 'DE', 'ES', 'FR', 'IT', 'JA', 'PL', 'PT-PT', 'UK', 'ZH']);
 export const deeplTargets = targetLanguages;
 
+// The area tools that the Capture button stands for: its overlay modes and menu reach every one of them.
+export const captureFolded = Object.freeze(['record', 'ocr', 'picker', 'translate', 'imageSearch', 'qrScan']);
+
+// Version 2 folded the area tools into Capture. Configs saved before it carry every button that used to be
+// a default, so reading one turns those off once; whatever is chosen after that is kept.
+export const barToolsVersion = 2;
+
 export const barToolsDefaults = Object.freeze({
+  version: barToolsVersion,
   show: flagMap(barTools, tool => tool.visible),
   search: Object.freeze({
     mode: 'ask',
@@ -76,6 +84,8 @@ export function parseBarTools(input) {
   if (input === undefined || input === null) return clone(barToolsDefaults);
   if (!isObject(input)) throw new Error('Invalid bar tools');
   const value = clone(barToolsDefaults);
+  if (input.version !== undefined && (!Number.isInteger(input.version) || input.version < 1 || input.version > barToolsVersion))
+    throw new Error('Invalid bar tools version');
   if (input.show !== undefined) {
     if (!isObject(input.show)) throw new Error('Invalid bar tool visibility');
     for (const [key, shown] of Object.entries(input.show)) {
@@ -83,6 +93,7 @@ export function parseBarTools(input) {
       if (typeof shown !== 'boolean') throw new Error('Invalid bar tool visibility');
       value.show[key] = shown;
     }
+    if ((input.version || 1) < 2) for (const key of captureFolded) value.show[key] = false;
   }
   if (input.search !== undefined) {
     const search = input.search;

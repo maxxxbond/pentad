@@ -18,8 +18,8 @@ test('a fresh config shows one Capture button for the screen tools', () => {
   assert.equal(barTools.find(tool => tool.id === 'screenshot').label, 'Capture');
 });
 
-test('a saved choice to show a screen tool of its own still holds', () => {
-  const { actions } = visibleTools(parseBarTools({ show: { ocr: true, record: true } }));
+test('a choice made after the fold to show a screen tool of its own holds', () => {
+  const { actions } = visibleTools(parseBarTools({ version: 2, show: { ocr: true, record: true } }));
   assert.deepEqual(actions.map(tool => tool.id), ['screenshot', 'record', 'ocr']);
 });
 
@@ -47,6 +47,16 @@ test('parsing fills defaults, keeps valid values and rejects unknown ones', () =
     { search: { engine: 'altavista' } }, { search: { engines: { google: 1 } } }, { ocr: { languages: 'eng; rm' } },
     { picker: { format: 'lab' } }, { translate: { target: 'XX' } }, { translate: { keyFile: 'relative/key' } }, [], 'text',
   ]) assert.throws(() => parseBarTools(bad), undefined, JSON.stringify(bad));
+});
+
+test('a config saved before Capture folded the area tools shows only Capture once, then keeps later choices', () => {
+  const old = parseBarTools({ show: { screenshot: true, record: true, ocr: true, picker: true, translate: true, imageSearch: true, qrScan: true, ruler: true } });
+  assert.equal(old.version, 2);
+  assert.deepEqual(visibleTools(old).actions.map(tool => tool.id), ['screenshot', 'ruler']);
+  const chosen = parseBarTools({ version: 2, show: { record: true } });
+  assert.equal(chosen.show.record, true);
+  assert.deepEqual(parseBarTools(chosen), chosen);
+  for (const bad of [{ version: 3 }, { version: 0 }, { version: '2' }]) assert.throws(() => parseBarTools(bad), undefined, JSON.stringify(bad));
 });
 
 test('the API key file must be an absolute or home path', () => {
