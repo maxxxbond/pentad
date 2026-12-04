@@ -1,7 +1,17 @@
+// Players such as mpv (mpv-mpris) hand an embedded cover over as a base64 data: URL. Only raster
+// images, and no more text than a 4 MiB picture takes, the limit of the artwork cache.
+const imageDataMaxLength = 64 + Math.ceil(4 * 1024 * 1024 / 3) * 4;
+const imageDataPattern = /^data:image\/(?:png|jpeg|webp|gif|bmp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+export function isImageDataUrl(value) {
+    return typeof value === "string" && value.length <= imageDataMaxLength && imageDataPattern.test(value);
+}
+
 function safeArtworkUrl(value) {
     if (typeof value !== "string" || !value.trim()) return "";
     var text = value.trim();
     if (/^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(text) && !/^https?:\/\/[^/?#]*@/i.test(text)) return text;
+    if (isImageDataUrl(text)) return text;
     return /^file:\/\/(?:localhost)?\/(?!\/)(?:[^?#]*)$/i.test(text) ? text : "";
 }
 
