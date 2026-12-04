@@ -14,6 +14,7 @@ ShellRoot {
     property var activations: []
     property var tabActivations: []
     property int navClicks: 0
+    property var shortcutCommits: []
 
     function check(name, passed, detail) {
         checks.push({ name: name, passed: passed === true, detail: detail || "" });
@@ -41,7 +42,7 @@ ShellRoot {
         id: fixtureWindow
         visible: true
         implicitWidth: 720
-        implicitHeight: 520
+        implicitHeight: 720
         color: Theme.tokens.surface
 
         Column {
@@ -140,6 +141,13 @@ ShellRoot {
                 label: "Bar"
                 collapsed: true
             }
+            SettingsShortcutField {
+                id: shortcutField
+                accessibleName: "Spotlight"
+                compact: true
+                value: "Super+Space"
+                onCommitted: function(shortcut) { root.shortcutCommits = root.shortcutCommits.concat([shortcut]); }
+            }
         }
 
         TestCase {
@@ -223,6 +231,22 @@ ShellRoot {
 
                 root.pointer.mouseClick(navItem, navItem.width / 2, navItem.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 root.check("nav-item-click-emits-clicked", root.navClicks === 1);
+
+                // Recording a key asks the compositor to stop running its own binds, or Hyprland
+                // would eat every Super combo before the field sees it.
+                const inhibitor = shortcutField.shortcutInhibitor;
+                const caps = root.findNamed(shortcutField, "shortcutCaps");
+                root.check("shortcut-idle-leaves-compositor-binds", inhibitor !== null && inhibitor.enabled === false
+                    && inhibitor.window !== null);
+                root.pointer.mouseClick(caps, caps.width / 2, caps.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                wait(0);
+                root.check("shortcut-recording-inhibits-compositor-binds", shortcutField.recording && inhibitor.enabled === true,
+                    JSON.stringify({ recording: shortcutField.recording, y: caps.mapToItem(null, 0, 0).y, w: caps.width, h: caps.height, win: fixtureWindow.height }));
+                root.pointer.keyClick(Qt.Key_K, Qt.MetaModifier | Qt.ShiftModifier, 0);
+                wait(0);
+                root.check("shortcut-recording-captures-super-combo", root.shortcutCommits.length === 1
+                    && root.shortcutCommits[0].indexOf("K") >= 0 && !shortcutField.recording, JSON.stringify(root.shortcutCommits));
+                root.check("shortcut-recorded-restores-compositor-binds", inhibitor.enabled === false);
                 root.finish();
             }
         }
