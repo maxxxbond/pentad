@@ -93,6 +93,7 @@ QtObject {
             },
             recording: recording,
             recordPending: recordPending,
+            recordStarting: recordStarting,
             recordCountdown: recordCountdown,
             recordTarget: recordTarget,
             keyboardLayout: keyboardLayoutValue ? keyboardLayoutValue.label : null,
