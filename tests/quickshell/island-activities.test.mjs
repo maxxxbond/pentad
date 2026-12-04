@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation, toolResultEvent, opensActivity }
+import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -65,7 +65,7 @@ test('presentation goes through the text functions and names an icon from the bu
   assert.deepEqual([device.title, device.detail, device.icon], ['[Bluetooth device]', '[Connected]', 'devices/mouse']);
   assert.equal(activityPresentation({ kind: 'charging', percent: null }).detail, '');
   assert.equal(activityPresentation({ kind: 'charging', percent: 7 }).detail, '7%');
-  assert.equal(activityPresentation({ kind: 'timer' }), null);
+  assert.equal(activityPresentation({ kind: 'timer' }).icon, 'activity/timer');
   assert.equal(activityPresentation(null), null);
 });
 
@@ -91,7 +91,7 @@ test('a tool at work shows a ring after a recording, and its result passes like 
   const event = toolResultEvent({ tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.deepEqual(event, { kind: 'tool-result', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.equal(islandActivity({ now: 10, transient: transientFrom(event, 0), tool: 'ocr' }).kind, 'tool-result');
-  assert.deepEqual(activityPresentation(event), { icon: 'screenshot/error', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
+  assert.deepEqual(activityPresentation(event), { icon: 'screenshot/error', tone: 'error', title: 'No text found', detail: 'Try a larger area', value: '', action: '' });
   assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'screenshot/check');
   assert.equal(toolResultEvent(null), null);
 });
@@ -108,4 +108,43 @@ test('sidebar tool jobs name the job and how far it is, and open the Activity li
   assert.equal(opensActivity(toolResultEvent({ tone: 'success', title: 'Ready' }, 'jobs')), true);
   assert.equal(opensActivity(toolResultEvent({ tone: 'success', title: 'Text copied' })), false);
   assert.equal(opensActivity({ kind: 'recording' }), false);
+});
+
+test('the timer is an activity row like the others', () => {
+  const running = islandActivity({ timerVisible: true, timer: { status: 'running', remainingSeconds: 95.6 } });
+  assert.deepEqual(running, { kind: 'timer', status: 'running', remainingSeconds: 95 });
+  assert.equal(activityPresentation(running).title, 'Timer');
+  assert.equal(activityPresentation(running).detail, '01:35');
+  const paused = activityPresentation(islandActivity({ timerVisible: true, timer: { status: 'paused', remainingSeconds: 60 } }));
+  assert.equal(paused.detail, '01:00 · paused');
+  const finished = activityPresentation(islandActivity({ timerVisible: true, timer: { status: 'finished', remainingSeconds: 0 } }));
+  assert.equal(finished.tone, 'success');
+  assert.equal(finished.title, 'Finished');
+  assert.equal(islandActivity({ timerVisible: true }).status, 'running');
+  assert.equal(activityPresentation({ kind: 'recording', elapsedSeconds: 3 }).pulse, true);
+});
+
+test('the compact island shows one short fact, the card names the action', () => {
+  const recording = activityPresentation({ kind: 'recording', elapsedSeconds: 83 });
+  assert.deepEqual([recording.value, recording.action], ['01:23', 'Stop recording']);
+  assert.equal(compactValue({ kind: 'charging', percent: 64 }), '64%');
+  assert.equal(compactValue({ kind: 'charging', percent: null }), '');
+  assert.equal(compactValue({ kind: 'game', position: 2, count: 3 }), '2/3');
+  assert.equal(compactValue({ kind: 'game', position: 1, count: 1 }), '');
+  assert.equal(compactValue({ kind: 'game-missed', count: 4 }), '4');
+  assert.equal(compactValue({ kind: 'file-jobs', count: 1, progress: 0.416 }), '42%');
+  assert.equal(compactValue({ kind: 'file-jobs', count: 2, progress: null }), '2');
+  assert.equal(compactValue({ kind: 'timer', status: 'finished', remainingSeconds: 0 }), '');
+  assert.equal(compactValue({ kind: 'screen-share' }), '');
+  assert.equal(activityPresentation({ kind: 'screen-share' }).action, '');
+});
+
+test('ticking numbers do not change an activity, a new one does', () => {
+  assert.equal(activityKey(null), '');
+  assert.equal(activityKey({ kind: 'recording', elapsedSeconds: 1 }), activityKey({ kind: 'recording', elapsedSeconds: 9 }));
+  assert.equal(activityKey({ kind: 'file-jobs', count: 1, title: 'Compress', progress: 0.1 }),
+    activityKey({ kind: 'file-jobs', count: 1, title: 'Compress', progress: 0.5 }));
+  assert.notEqual(activityKey({ kind: 'recording', elapsedSeconds: 1 }), activityKey({ kind: 'charging', percent: 50 }));
+  assert.notEqual(activityKey({ kind: 'timer', status: 'running' }), activityKey({ kind: 'timer', status: 'finished' }));
+  assert.notEqual(activityKey({ kind: 'tool-result', tone: 'success', title: 'A' }), activityKey({ kind: 'tool-result', tone: 'success', title: 'B' }));
 });

@@ -36,6 +36,11 @@
       "file": "replay-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/replay/materialsymbolsrounded/replay_fill1_20px.svg",
       "sha256": "06071de45de2bf25c4dbc661fcb346478bb6fae14d3ca2a4cd89786a72dbe942"
+    },
+    {
+      "file": "timer-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/timer/materialsymbolsrounded/timer_fill1_20px.svg",
+      "sha256": "e2b1991f8feb34dbb6c9723530640c4cd8ca7bd79bd52f3adbd677814b198723"
     }
   ]
 }
