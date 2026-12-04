@@ -392,7 +392,7 @@ export const pages = [
     summary: 'What the search box finds and how it pastes',
     hero: 'spotlight',
     keywords: ['spotlight', 'search', 'emoji', 'languages', 'calculator', 'web', 'engine', 'clipboard', 'paste',
-      'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes', 'captures'],
+      'windows', 'files', 'index', 'commands', 'ssh', 'tmux', 'projects', 'notes', 'captures', 'games', 'steam'],
     sections: [
       { id: 'results', tiles: true, label: 'Results', items: [
         toggle('calculator', 'spotlight', 'calculator', 'Calculator', true,
@@ -419,6 +419,8 @@ export const pages = [
           { icon: 'material/stash/sticky-note-2-symbolic.svg', help: 'Notes from your Obsidian vaults. Type notes to list them all.' }),
         toggle('sourceCaptures', 'spotlight', 'sources.captures', 'Captures', true,
           { icon: 'material/screenshot-region-symbolic.svg', help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
+        toggle('sourceGames', 'spotlight', 'sources.games', 'Games', true,
+          { icon: 'spotlight/game.svg', help: 'Installed games from Steam, Heroic and Lutris, with their cover art. Type game to list them all.' }),
       ] },
       { id: 'clipboard', half: true, label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',

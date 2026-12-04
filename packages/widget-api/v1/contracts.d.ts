@@ -108,7 +108,10 @@ export interface SpotlightItem {
   id?: string;
   title: string;
   subtitle?: string;
+  /** An icon theme name, "./file.svg", or an absolute path to a PNG, JPEG or WebP shown in colour. */
   icon?: string;
+  /** An absolute path to a PNG, JPEG or WebP that fills the preview pane, such as a game's header art. */
+  image?: string;
   keywords?: string[];
   /** The first action is what Enter does; Tab lists the others. */
   actions: SpotlightItemAction[];

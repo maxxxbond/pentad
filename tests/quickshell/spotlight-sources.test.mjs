@@ -4,7 +4,8 @@ import { detectIntent } from '../../quickshell/logic/spotlight-intent.mjs';
 import { createSearchDispatcher, frecency, parseHistory, rankResults, recordLaunch, remembered } from '../../quickshell/logic/spotlight-dispatch.mjs';
 import {
   barAction, commandQuery, createCommandsProvider, createSourceProvider, createWindowsProvider, parseSourceAction,
-  parseSourceDeclaration, parseSourceItems, searchCommands, searchSource, searchWindows, shellCommands, sourceQueryText, windowIcon,
+  parseSourceDeclaration, parseSourceItems, pictureIcon, searchCommands, searchSource, searchWindows, shellCommands, sourceQueryText, windowIcon,
+  withoutSourceDuplicates,
 } from '../../quickshell/logic/spotlight-sources.mjs';
 
 const ssh = parseSourceDeclaration({ id: 'ssh', title: 'SSH hosts', keyword: 'ssh', list: ['python3', 'x.py', 'ssh'] });
@@ -157,4 +158,33 @@ test('a query source is asked with the text after its keyword and keeps the orde
   // A query source needs a keyword and is not a command source.
   assert.equal(parseSourceDeclaration({ id: 'a', title: 'A', query: true, list: ['./a'] }), null);
   assert.equal(parseSourceDeclaration({ id: 'a', title: 'A', keyword: 'a', commands: true, query: true, list: ['./a'] }), null);
+});
+
+test('game items bring a colour picture icon and preview art; their links replace launcher shortcuts', () => {
+  const games = parseSourceDeclaration({ id: 'games', title: 'Games', keyword: 'game', list: ['python3', 'x.py', 'games'] });
+  const items = parseSourceItems([
+    { id: 'steam-730', title: 'Counter-Strike 2', subtitle: 'Steam', icon: '/home/u/.steam/cache/730/a.jpg',
+      image: '/home/u/.steam/cache/730/header.jpg', actions: [{ label: 'Play game', open: 'steam://rungameid/730' }] },
+    { id: 'heroic', title: 'Alan Wake', image: 'relative/art.jpg', actions: [{ label: 'Play game', open: 'heroic://launch?appName=Quail&runner=legendary' }] },
+    { id: 'lutris', title: 'osu!', image: '/a/../etc/x.png', actions: [{ label: 'Play game', open: 'lutris:rungameid/3' }] },
+    { id: 'doc', title: 'A note', actions: [{ label: 'Open', open: '/home/u/notes.txt' }] },
+  ], games.id);
+  assert.equal(items.length, 4);
+  assert.deepEqual(items.map(item => item.image), ['/home/u/.steam/cache/730/header.jpg', '', '', '']);
+  const [result] = searchSource('game counter', games, items);
+  assert.equal(result.preview.image, '/home/u/.steam/cache/730/header.jpg');
+  assert.equal(result.actions[0].data.target, 'steam://rungameid/730');
+  assert.equal(pictureIcon(result.icon), true);
+  for (const icon of ['steam', '/usr/share/icons/x.svg', 'asset:spotlight/game.svg', '', undefined]) assert.equal(pictureIcon(icon), false, String(icon));
+
+  const apps = [
+    { id: 'Counter-Strike 2.desktop', exec: 'steam steam://rungameid/730' },
+    { id: 'Portal.desktop', exec: 'steam steam://rungameid/7300' },
+    { id: 'Alan Wake.desktop', exec: 'xdg-open "heroic://launch?appName=Quail&runner=legendary"' },
+    { id: 'osu.desktop', exec: 'env LUTRIS_SKIP_INIT=1 lutris lutris:rungameid/3' },
+    { id: 'gedit.desktop', exec: 'gedit /home/u/notes.txt' },
+  ];
+  assert.deepEqual(withoutSourceDuplicates(apps, [items]).map(app => app.id), ['Portal.desktop', 'gedit.desktop']);
+  assert.equal(withoutSourceDuplicates(apps, []), apps);
+  assert.equal(withoutSourceDuplicates(apps, [undefined]), apps);
 });

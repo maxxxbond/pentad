@@ -7,11 +7,15 @@ source protocol (see packages/widget-api/v1/README.md, "Spotlight sources"):
   tmux      running tmux sessions
   obsidian  notes in the Obsidian vaults the app knows
   captures  saved screenshots, found by the text recognised in them
+  games     games installed through Steam, Heroic (Epic, GOG, Amazon) and Lutris, with their art
 
 A source that finds nothing (the program is not installed, no config) prints an empty list.
 """
+import calendar
 import glob
+import hashlib
 import json
+import re
 import os
 import shutil
 import sqlite3
@@ -25,6 +29,8 @@ MAX_ITEMS = 500
 HOME = Path.home()
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or HOME / '.config')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or HOME / '.local/state')
+DATA = Path(os.environ.get('XDG_DATA_HOME') or HOME / '.local/share')
+CACHE = Path(os.environ.get('XDG_CACHE_HOME') or HOME / '.cache')
 
 
 def tilde(path):
@@ -213,7 +219,249 @@ def captures():
     return items
 
 
-SOURCES = dict(ssh=ssh, vscode=vscode, tmux=tmux, obsidian=obsidian, captures=captures)
+# Games. Each launcher keeps its own list of installed games; the art it already downloaded is used
+# as is and nothing is fetched. Every game opens through its launcher's link, so the launcher handles
+# Proton, Wine and sign-in exactly as it would from its own window.
+
+def read_json(path):
+    try:
+        with open(path, encoding='utf-8') as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return None
+
+
+def vdf(text):
+    """Steam's KeyValues text format (libraryfolders.vdf, appmanifest_*.acf) as nested dicts."""
+    tokens = re.findall(r'"((?:[^"\\]|\\.)*)"|([{}])', text)
+    root, stack, key = {}, [], None
+    current = root
+    for quoted, brace in tokens:
+        if brace == '{':
+            child = {}
+            if key is not None:
+                current[key] = child
+            stack.append(current)
+            current, key = child, None
+        elif brace == '}':
+            if not stack:
+                break
+            current, key = stack.pop(), None
+        elif key is None:
+            key = quoted.replace('\\\\', '\\')
+        else:
+            current[key] = quoted.replace('\\\\', '\\')
+            key = None
+    return root
+
+
+def first_file(*paths):
+    for path in paths:
+        if path and path.is_file():
+            return path
+    return None
+
+
+STEAM_ROOTS = ('.local/share/Steam', '.steam/steam', '.var/app/com.valvesoftware.Steam/.local/share/Steam')
+# Runtimes and compatibility tools Steam installs as apps; they are not games.
+STEAM_TOOLS = re.compile(r'^(?:Proton\b|Steam Linux Runtime|Steamworks Common Redistributables|Steam Runtime)', re.I)
+
+
+def steam_art(cache, appid):
+    """Wide art for the preview and the small square icon, from Steam's library cache."""
+    folders = [cache / appid]
+    try:
+        folders += sorted(path for path in (cache / appid).iterdir() if path.is_dir())[:16]
+    except OSError:
+        pass
+    def find(*names):
+        return first_file(*[folder / name for name in names for folder in folders],
+                          *[cache / f'{appid}_{name}' for name in names])
+    wide = find('header.jpg', 'library_header.jpg', 'library_hero.jpg', 'library_600x900.jpg')
+    icon = None
+    try:
+        icon = next((path for path in (cache / appid).iterdir()
+                     if re.fullmatch(r'[0-9a-f]{40}\.jpg', path.name) and path.is_file()), None)
+    except OSError:
+        pass
+    return wide, icon or first_file(cache / f'{appid}_icon.jpg')
+
+
+def steam():
+    games, seen_roots = [], set()
+    for name in STEAM_ROOTS:
+        root = HOME / name
+        try:
+            real = root.resolve(strict=True)
+        except OSError:
+            continue
+        if real in seen_roots:
+            continue
+        seen_roots.add(real)
+        libraries = [real]
+        folders = vdf(Path(real / 'steamapps' / 'libraryfolders.vdf').read_text(errors='replace')) \
+            if (real / 'steamapps' / 'libraryfolders.vdf').is_file() else {}
+        for entry in (folders.get('libraryfolders') or {}).values():
+            if isinstance(entry, dict) and isinstance(entry.get('path'), str) and entry['path'].startswith('/'):
+                libraries.append(Path(entry['path']))
+        cache = real / 'appcache' / 'librarycache'
+        seen_libraries = set()
+        for library in libraries[:32]:
+            try:
+                library = library.resolve(strict=True)
+                manifests = sorted((library / 'steamapps').glob('appmanifest_*.acf'))[:4096]
+            except OSError:
+                continue
+            if library in seen_libraries:
+                continue
+            seen_libraries.add(library)
+            for manifest in manifests:
+                try:
+                    state = vdf(manifest.read_text(errors='replace')).get('AppState') or {}
+                except OSError:
+                    continue
+                appid, title = state.get('appid', ''), state.get('name', '').strip()
+                flags = int(state['StateFlags']) if str(state.get('StateFlags', '')).isdigit() else 0
+                if not appid.isdigit() or not title or STEAM_TOOLS.match(title) or appid == '228980' or not flags & 4:
+                    continue
+                wide, icon = steam_art(cache, appid)
+                folder = library / 'steamapps' / 'common' / state.get('installdir', '') if state.get('installdir') else None
+                played = int(state['LastPlayed']) if str(state.get('LastPlayed', '')).isdigit() else 0
+                games.append(dict(key='steam-' + appid, title=title, store='Steam', played=played,
+                                  launch=dict(open='steam://rungameid/' + appid), image=wide, icon=icon,
+                                  folder=folder, extra=[dict(label='Show in Steam', open='steam://nav/games/details/' + appid)]))
+    return games
+
+
+HEROIC_LIBRARIES = (('store_cache/legendary_library.json', 'library'), ('store_cache/gog_library.json', 'games'),
+                    ('store_cache/nile_library.json', 'library'), ('sideload_apps/library.json', 'games'))
+HEROIC_STORES = dict(legendary='Epic Games', gog='GOG', nile='Amazon')
+
+
+def heroic_image(config, url):
+    """Heroic caches each picture it shows under the SHA-256 of its address."""
+    if not isinstance(url, str) or not url:
+        return None
+    if url.startswith('/'):
+        return first_file(Path(url))
+    if url.startswith('file://'):
+        return first_file(Path(unquote(urlparse(url).path)))
+    return first_file(config / 'images-cache' / hashlib.sha256(url.encode()).hexdigest())
+
+
+def heroic_played(value):
+    if not isinstance(value, str):
+        return 0
+    try:
+        return calendar.timegm(time.strptime(value[:19], '%Y-%m-%dT%H:%M:%S'))
+    except ValueError:
+        return 0
+
+
+def heroic():
+    games, seen = [], set()
+    for config in (CONFIG / 'heroic', HOME / '.var/app/com.heroicgameslauncher.hgl/config/heroic'):
+        config = config.resolve()
+        if config in seen or not config.is_dir():
+            continue
+        seen.add(config)
+        times = read_json(config / 'store' / 'timestamp.json')
+        times = times if isinstance(times, dict) else {}
+        for path, key in HEROIC_LIBRARIES:
+            library = read_json(config / path)
+            entries = library.get(key) if isinstance(library, dict) else None
+            for game in entries[:4096] if isinstance(entries, list) else []:
+                if not isinstance(game, dict) or game.get('is_installed') is not True:
+                    continue
+                app, title, runner = game.get('app_name'), game.get('title'), game.get('runner')
+                if not isinstance(app, str) or not app or not isinstance(title, str) or not title.strip() \
+                        or runner not in ('legendary', 'gog', 'nile', 'sideload'):
+                    continue
+                install = game.get('install') if isinstance(game.get('install'), dict) else {}
+                folder = install.get('install_path') or game.get('folder_name')
+                store = HEROIC_STORES.get(runner)
+                stamp = times.get(app) if isinstance(times.get(app), dict) else {}
+                games.append(dict(key=f'heroic-{runner}-{app}', title=title.strip(),
+                                  store=store + ' · Heroic' if store else 'Heroic',
+                                  played=heroic_played(stamp.get('lastPlayed')),
+                                  launch=dict(open='heroic://launch?appName=' + quote(app, safe='') + '&runner=' + runner),
+                                  image=heroic_image(config, game.get('art_cover')) or heroic_image(config, game.get('art_square')),
+                                  icon=heroic_image(config, game.get('art_square')),
+                                  folder=Path(folder) if isinstance(folder, str) and folder.startswith('/') else None, extra=[]))
+    return games
+
+
+def lutris_rows(database):
+    uri = 'file:' + quote(str(database)) + '?mode=ro&immutable=1'
+    try:
+        with sqlite3.connect(uri, uri=True, timeout=1) as connection:
+            columns = {row[1] for row in connection.execute('PRAGMA table_info(games)')}
+            hidden = ' AND (hidden IS NULL OR hidden = 0)' if 'hidden' in columns else ''
+            played = 'lastplayed' if 'lastplayed' in columns else '0'
+            rows = connection.execute(f'SELECT id, name, slug, runner, directory, {played} FROM games '
+                                      f'WHERE installed = 1{hidden} LIMIT 4096').fetchall()
+            try:
+                # Newer Lutris hides a game by putting it in the ".hidden" category.
+                hidden_ids = {row[0] for row in connection.execute(
+                    "SELECT gc.game_id FROM games_categories gc JOIN categories c ON c.id = gc.category_id WHERE c.name = '.hidden'")}
+            except sqlite3.Error:
+                hidden_ids = set()
+    except sqlite3.Error:
+        return []
+    return [row for row in rows if row[0] not in hidden_ids]
+
+
+def lutris():
+    games, seen = [], set()
+    for data, icons in ((DATA / 'lutris', DATA / 'icons'),
+                        (HOME / '.var/app/net.lutris.Lutris/data/lutris', HOME / '.var/app/net.lutris.Lutris/data/icons')):
+        database = data / 'pga.db'
+        if not database.is_file() or data.resolve() in seen:
+            continue
+        seen.add(data.resolve())
+        cache = CACHE / 'lutris' if data.parent == DATA else data.parent.parent / 'cache' / 'lutris'
+        for game_id, title, slug, runner, directory, played in lutris_rows(database):
+            if not isinstance(title, str) or not title.strip() or not isinstance(slug, str) or '/' in slug or runner == 'steam':
+                continue
+            pictures = [folder / f'{slug}.{suffix}' for folder in (data / 'coverart', cache / 'coverart', data / 'banners', cache / 'banners')
+                        for suffix in ('jpg', 'png')]
+            games.append(dict(key=f'lutris-{game_id}', title=title.strip(), store='Lutris',
+                              played=played if isinstance(played, int) else 0,
+                              launch=dict(open=f'lutris:rungameid/{game_id}'), image=first_file(*pictures),
+                              icon=first_file(icons / 'hicolor' / '128x128' / 'apps' / f'lutris_{slug}.png'),
+                              folder=Path(directory) if isinstance(directory, str) and directory.startswith('/') else None, extra=[]))
+    return games
+
+
+def games():
+    found = []
+    for listing in (steam, heroic, lutris):
+        try:
+            found += listing()
+        except Exception:  # one broken launcher must not hide the others' games
+            pass
+    found.sort(key=lambda game: (-game['played'], game['title'].lower()))
+    items, seen = [], set()
+    for game in found:
+        if game['key'] in seen:
+            continue
+        seen.add(game['key'])
+        actions = [dict(label='Play game', **game['launch'])] + game['extra']
+        if game['folder'] and game['folder'].is_dir():
+            actions.append(dict(label='Open folder', open=str(game['folder'])))
+        item = dict(id=game['key'], title=game['title'], subtitle=game['store'],
+                    keywords=['game', game['store'].split(' · ')[0]], actions=actions)
+        if game['icon']:
+            item['icon'] = str(game['icon'])
+        if game['image']:
+            item['image'] = str(game['image'])
+        items.append(item)
+        if len(items) >= MAX_ITEMS:
+            break
+    return items
+
+
+SOURCES = dict(ssh=ssh, vscode=vscode, tmux=tmux, obsidian=obsidian, captures=captures, games=games)
 
 
 def main():

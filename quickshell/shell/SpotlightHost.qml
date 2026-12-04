@@ -8,6 +8,7 @@ import qs.theme
 import qs.components
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-apps.mjs' as Apps
+import '../logic/spotlight-sources.mjs' as Sources
 
 PanelWindow {
     id: window
@@ -298,6 +299,8 @@ PanelWindow {
                                     readonly property bool pinned: window.spotlight.history.pinned.includes(modelData.id)
                                     readonly property string themedIcon: modelData.category === 'file' ? window.fileIcon(modelData.icon) : ''
                                     readonly property bool appIcon: modelData.category === 'app' || modelData.category === 'window' || themedIcon.length > 0
+                                    // Source items with a picture for an icon (game art) show it in colour, cropped to a tile.
+                                    readonly property bool picture: modelData.category === 'source' && Sources.pictureIcon(modelData.icon)
                                     // A copied colour shows itself instead of a glyph.
                                     readonly property bool swatch: modelData.category === 'clipboard' && modelData.preview?.kind === 'color'
                                     width: list.width; height: 48 + (section ? header.height : 0)
@@ -332,13 +335,21 @@ PanelWindow {
                                             ContinuousSurface {
                                                 id: glyph
                                                 width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
-                                                extent: height / 2; clipContent: false
+                                                extent: entry.picture ? Metrics.radiusMedium : height / 2; clipContent: entry.picture
                                                 fill: entry.swatch ? entry.modelData.preview.content.trim()
                                                     : entry.appIcon ? 'transparent' : Qt.alpha(Theme.tokens.text, entry.selected ? 0.1 : 0.06)
+                                                Image {
+                                                    anchors.fill: parent
+                                                    visible: entry.picture
+                                                    source: entry.picture ? window.fileUrl(entry.modelData.icon) : ''
+                                                    sourceSize: Qt.size(64, 64)
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    asynchronous: true
+                                                }
                                                 PentadIcon {
                                                     anchors.centerIn: parent
                                                     pixelSize: entry.appIcon ? 32 : 18
-                                                    visible: entry.modelData.category !== 'emoji' && entry.modelData.category !== 'calc' && !entry.swatch
+                                                    visible: entry.modelData.category !== 'emoji' && entry.modelData.category !== 'calc' && !entry.swatch && !entry.picture
                                                     source: entry.modelData.category === 'clipboard' ? window.clipGlyph(entry.modelData.preview?.kind)
                                                         : entry.modelData.category === 'web' ? Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
                                                         : entry.modelData.category === 'file' ? entry.themedIcon || window.kindGlyph(entry.modelData.preview?.kind)
@@ -436,7 +447,10 @@ PanelWindow {
                                 readonly property bool fileImage: category === 'file' && preview.kind === 'image' && preview.size >= 0 && preview.size < 64000000
                                 readonly property string themedIcon: category === 'file' ? window.fileIcon(result.icon) : ''
                                 readonly property bool fileIconShown: category === 'file' && (!fileImage || picture.status === Image.Error)
+                                // Art a source item brings (a game's header) fills the hero like a picture file does.
+                                readonly property bool sourceImage: category === 'source' && (preview.image || '').length > 0
                                 readonly property string imageSource: fileImage ? window.fileUrl(preview.path)
+                                    : sourceImage ? window.fileUrl(preview.image)
                                     : category === 'clipboard' ? window.spotlight.selectionImage : ''
                                 readonly property bool clipText: category === 'clipboard' && preview.type !== 'image'
                                 readonly property bool clipColor: category === 'clipboard' && preview.kind === 'color'
@@ -551,7 +565,8 @@ PanelWindow {
                                         }
                                         ContinuousSurface {
                                             anchors.centerIn: parent; width: 72; height: 72
-                                            visible: pane.category === 'web' || pane.category === 'command' || pane.category === 'source'
+                                            visible: pane.category === 'web' || pane.category === 'command'
+                                                || (pane.category === 'source' && (!pane.sourceImage || picture.status === Image.Error))
                                                 || (pane.fileIconShown && !pane.themedIcon)
                                                 || (pane.category === 'clipboard' && pane.preview.type === 'image' && picture.status !== Image.Ready)
                                             extent: height / 2

@@ -88,7 +88,8 @@ class BuiltinSourcesTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.home = Path(self.directory.name)
-        patches = [patch.object(sources, 'HOME', self.home), patch.object(sources, 'CONFIG', self.home / '.config')]
+        patches = [patch.object(sources, 'HOME', self.home), patch.object(sources, 'CONFIG', self.home / '.config'),
+                   patch.object(sources, 'DATA', self.home / '.local/share'), patch.object(sources, 'CACHE', self.home / '.cache')]
         for item in patches:
             item.start()
             self.addCleanup(item.stop)
@@ -150,6 +151,95 @@ class BuiltinSourcesTest(unittest.TestCase):
             self.assertEqual(sources.captures(), [])
         with patch.object(sources, 'STATE', self.home / 'missing'):
             self.assertEqual(sources.captures(), [])
+
+    def steam_library(self):
+        steam = self.home / '.local/share/Steam'
+        apps = steam / 'steamapps'
+        apps.mkdir(parents=True)
+        other = self.home / 'Disk' / 'SteamLibrary'
+        (other / 'steamapps' / 'common' / 'Hollow').mkdir(parents=True)
+        (apps / 'libraryfolders.vdf').write_text(
+            '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' % (steam, other))
+        def manifest(folder, appid, name, flags='4', played='0', installdir=''):
+            (folder / f'appmanifest_{appid}.acf').write_text(
+                '"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"%s"\n\t"installdir"\t\t"%s"\n'
+                '\t"LastPlayed"\t\t"%s"\n\t"UserConfig"\n\t{\n\t\t"language"\t\t"english"\n\t}\n}\n' % (appid, name, flags, installdir, played))
+        manifest(apps, '730', 'Counter-Strike 2', played='1700000000')
+        manifest(other / 'steamapps', '367520', 'Hollow Knight', played='1600000000', installdir='Hollow')
+        manifest(apps, '1493710', 'Proton Experimental')
+        manifest(apps, '1145360', 'Hades', flags='1026')  # still downloading
+        cache = steam / 'appcache' / 'librarycache'
+        (cache / '730').mkdir(parents=True)
+        (cache / '730' / 'header.jpg').write_bytes(b'\xff\xd8\xff')
+        (cache / '730' / ('a' * 40 + '.jpg')).write_bytes(b'\xff\xd8\xff')
+        (cache / '367520_library_600x900.jpg').write_bytes(b'\xff\xd8\xff')
+        # ~/.steam/steam is the same installation through a link; its games must not repeat.
+        (self.home / '.steam').mkdir()
+        (self.home / '.steam' / 'steam').symlink_to(steam)
+        return steam, other
+
+    def test_games_lists_installed_steam_games_with_art_and_skips_tools(self):
+        steam, other = self.steam_library()
+        items = sources.games()
+        self.assertEqual([item['title'] for item in items], ['Counter-Strike 2', 'Hollow Knight'])
+        cs, hollow = items
+        self.assertEqual(cs['subtitle'], 'Steam')
+        self.assertEqual(cs['actions'][0], {'label': 'Play game', 'open': 'steam://rungameid/730'})
+        self.assertEqual(cs['image'], str(steam / 'appcache/librarycache/730/header.jpg'))
+        self.assertEqual(cs['icon'], str(steam / 'appcache/librarycache/730' / ('a' * 40 + '.jpg')))
+        self.assertEqual(hollow['image'], str(steam / 'appcache/librarycache/367520_library_600x900.jpg'))
+        self.assertNotIn('icon', hollow)
+        self.assertEqual(hollow['actions'][-1], {'label': 'Open folder', 'open': str(other / 'steamapps/common/Hollow')})
+
+    def test_games_reads_heroic_libraries_and_its_image_cache(self):
+        heroic = self.home / '.config/heroic'
+        (heroic / 'store_cache').mkdir(parents=True)
+        (heroic / 'store').mkdir()
+        (heroic / 'images-cache').mkdir()
+        cover = 'https://cdn.example/fortnite-wide.jpg'
+        digest = __import__('hashlib').sha256(cover.encode()).hexdigest()
+        (heroic / 'images-cache' / digest).write_bytes(b'\xff\xd8\xff')
+        (heroic / 'store_cache' / 'legendary_library.json').write_text(json.dumps({'library': [
+            {'app_name': 'Quail', 'title': 'Alan Wake', 'runner': 'legendary', 'is_installed': True,
+             'art_cover': cover, 'art_square': 'https://cdn.example/missing.jpg', 'install': {'install_path': '/nowhere'}},
+            {'app_name': 'Owned', 'title': 'Not installed', 'runner': 'legendary', 'is_installed': False}]}))
+        (heroic / 'store_cache' / 'gog_library.json').write_text(json.dumps({'games': [
+            {'app_name': '1207658924', 'title': 'Witcher', 'runner': 'gog', 'is_installed': True}]}))
+        (heroic / 'store' / 'timestamp.json').write_text(json.dumps({'1207658924': {'lastPlayed': '2026-01-02T03:04:05.000Z'}}))
+        items = sources.games()
+        self.assertEqual([(item['title'], item['subtitle']) for item in items],
+                         [('Witcher', 'GOG · Heroic'), ('Alan Wake', 'Epic Games · Heroic')])
+        self.assertEqual(items[1]['actions'], [{'label': 'Play game', 'open': 'heroic://launch?appName=Quail&runner=legendary'}])
+        self.assertEqual(items[1]['image'], str(heroic / 'images-cache' / digest))
+        self.assertNotIn('icon', items[1])
+
+    def test_games_reads_lutris_without_hidden_or_steam_games(self):
+        data = self.home / '.local/share/lutris'
+        (data / 'coverart').mkdir(parents=True)
+        (data / 'coverart' / 'osu.jpg').write_bytes(b'\xff\xd8\xff')
+        icons = self.home / '.local/share/icons/hicolor/128x128/apps'
+        icons.mkdir(parents=True)
+        (icons / 'lutris_osu.png').write_bytes(b'\x89PNG\r\n\x1a\n')
+        with sqlite3.connect(data / 'pga.db') as connection:
+            connection.execute('CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, slug TEXT, runner TEXT, directory TEXT, '
+                               'lastplayed INTEGER, installed INTEGER, hidden INTEGER)')
+            connection.executemany('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+                (3, 'osu!', 'osu', 'wine', None, 5, 1, 0), (4, 'Secret', 'secret', 'linux', None, 9, 1, 1),
+                (5, 'Dota 2', 'dota-2', 'steam', None, 9, 1, 0), (6, 'Gone', 'gone', 'wine', None, 9, 0, 0)])
+        items = sources.games()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['actions'][0], {'label': 'Play game', 'open': 'lutris:rungameid/3'})
+        self.assertEqual(items[0]['image'], str(data / 'coverart' / 'osu.jpg'))
+        self.assertEqual(items[0]['icon'], str(icons / 'lutris_osu.png'))
+
+    def test_games_survive_broken_launcher_files(self):
+        (self.home / '.local/share/Steam/steamapps').mkdir(parents=True)
+        (self.home / '.local/share/Steam/steamapps/libraryfolders.vdf').write_text('"libraryfolders" { "0" { "path" ')
+        (self.home / '.config/heroic/store_cache').mkdir(parents=True)
+        (self.home / '.config/heroic/store_cache/legendary_library.json').write_text('{not json')
+        (self.home / '.local/share/lutris').mkdir(parents=True)
+        (self.home / '.local/share/lutris/pga.db').write_text('not a database')
+        self.assertEqual(sources.games(), [])
 
     def test_tmux_and_missing_programs_are_empty(self):
         with patch.object(sources.shutil, 'which', return_value=None):

@@ -42,7 +42,8 @@ QtObject {
         { id: 'vscode', title: 'Projects', keyword: 'code', icon: 'asset:material/tools/code-symbolic.svg', cacheSeconds: 120 },
         { id: 'tmux', title: 'Terminal sessions', keyword: 'tmux', icon: 'asset:tabler/device-desktop-symbolic.svg', cacheSeconds: 0 },
         { id: 'obsidian', title: 'Notes', keyword: 'notes', icon: 'asset:material/planner-review-symbolic.svg', cacheSeconds: 120 },
-        { id: 'captures', title: 'Captures', keyword: 'shot', icon: 'asset:material/screenshot-region-symbolic.svg', cacheSeconds: 0 }
+        { id: 'captures', title: 'Captures', keyword: 'shot', icon: 'asset:material/screenshot-region-symbolic.svg', cacheSeconds: 0 },
+        { id: 'games', title: 'Games', keyword: 'game', icon: 'asset:spotlight/game.svg', cacheSeconds: 120 }
     ].filter(source => (services.config.documents.spotlight?.sources || {})[source.id] !== false)
         .map(source => Object.assign(Sources.parseSourceDeclaration(Object.assign({}, source, {
             list: ['python3', helpersDir + '/pentad_sources.py', source.id] })), { title: tr(source.title), cwd: '' }))
@@ -360,7 +361,8 @@ QtObject {
         if (!session.current(token)) return;
         dispatcher.cancel();
         const providers = Search.createDefaultProviders({
-            apps: catalog, clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
+            // A game the games source lists replaces its launcher's desktop shortcut.
+            apps: Sources.withoutSourceDuplicates(catalog, sources.some(source => source.id === 'games') ? [sourceItems.games] : []), clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
             options: services.config.documents.spotlight || {}
         });
         providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
