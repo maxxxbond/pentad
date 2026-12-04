@@ -2435,7 +2435,12 @@
     "Speed or memory": "Швидкість чи пам’ять",
     "Speed builds every bar menu ahead of time, so even the first open is instant. Save memory builds a menu as the pointer reaches the bar.": "Швидкість заздалегідь будує всі меню бару, тож навіть перше відкриття миттєве. Економія пам’яті будує меню, коли вказівник наближається до бару.",
     "Save memory is recommended for this computer: it has {memory} of memory.": "Для цього комп’ютера радимо економію пам’яті: у ньому {memory} оперативної пам’яті.",
-    "Speed is recommended for this computer: it has {memory} of memory.": "Для цього комп’ютера радимо швидкість: у ньому {memory} оперативної пам’яті."
+    "Speed is recommended for this computer: it has {memory} of memory.": "Для цього комп’ютера радимо швидкість: у ньому {memory} оперативної пам’яті.",
+    "Tiled side by side, or floating like on most desktops": "Плиткою поруч або вільно, як на більшості стільниць",
+    "New windows": "Нові вікна",
+    "Tiled": "Плиткою",
+    "Floating": "Вільно",
+    "Tiled windows share the screen without overlapping. Floating windows open over each other, and the ones already open are lifted too. With Hyprland's usual mouse keys, hold Super and drag a window to move it, or drag with the right button to resize it. Pentad sets this in Hyprland while it runs; your Hyprland config is not changed.": "Вікна плиткою ділять екран і не перекривають одне одного. Вільні вікна відкриваються одне над одним, і вже відкриті теж стають вільними. Зі звичними клавішами миші Hyprland затисни Super і тягни вікно, щоб пересунути, або тягни правою кнопкою, щоб змінити розмір. Pentad вмикає це в Hyprland, поки працює; твій конфіг Hyprland не змінюється."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",
@@ -2464,6 +2469,7 @@
     "item:superKeyLogo": "логотип, пінгвін, шпаргалка, режим клавіш",
     "page:system": "система, відновлення, копія, швидкодія, пам’ять, меню",
     "page:games": "ігри, гра, ігровий режим, стім, steam, proton, gamescope, повний екран, продуктивність, fps",
-    "page:about": "про систему, пристрій, ядро, процесор, пам’ять, версія"
+    "page:about": "про систему, пристрій, ядро, процесор, пам’ять, версія",
+    "page:windows": "вікна, плитка, тайлінг, вільні, плаваючі, перекриття, kde, gnome"
   }
 }

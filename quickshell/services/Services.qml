@@ -125,6 +125,11 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property WindowMode windowMode: WindowMode {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Calendars calendars: Calendars {
         config: container.config
         i18n: container.i18n
