@@ -159,6 +159,8 @@ PentadActionBar {
 - `PentadStage`: a `layerWell` card whose content goes inside; `contentHeight` is the room above the pill. Leave `after` empty to hide the pill.
 - `PentadReadout`: `label` over a selectable `value`; `emphasized` sets the value in title size for the one main answer.
 - `PentadActionBar`: `primaryText` empty hides the primary; `actions` are `[{ id, symbol, name, enabled? }]` and report `activated(id)`.
+- `PentadTextArea`: the input of a text tool. It looks like `PentadTextField` (44 px for one line) and grows with the text up to `maximumHeight` (112 px), then scrolls; `text`, `placeholderText` and `error` work as on the field, `editor` is the inner `TextArea`.
+- `PentadTextStage`: the stage of a text tool. `sourceText` repeats the input small and struck through, `resultText` is the result, selectable, set in title size while it is one short line and scrolling inside the well when it is long; `resultEdit` is the `TextEdit` for Copy. With no result it shows `problem` in red, else `hint`. A text tool computes as you type, so its action bar has no primary, only Copy and Use in another tool.
 
 ## Segmented control
 

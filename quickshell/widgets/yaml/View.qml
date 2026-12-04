@@ -1,10 +1,11 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import Quickshell.Io
 import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 
+// Transform tool: YAML or JSON on top, the converted text on the stage, the target format on the
+// dial. It converts with yq a moment after you stop typing, so the action bar has no primary.
 Item {
     id: root
     required property string instanceId
@@ -12,14 +13,21 @@ Item {
     required property var settings
     required property var services
     property var controller: null
+    property string mode: root.services.toolWorkspace.draftFor('pentad.yaml#mode') || 'json'
     property string result: ''
     property string resultMime: 'application/json'
     property string pendingMime: 'application/json'
     property string message: ''
     property bool startedOnce: false
     property bool running: false
-    property bool cancelRequested: false
+    // Input changed while yq was still busy: convert once more when it is done.
+    property bool again: false
     property bool canAppendInput: true
+    readonly property var modes: [
+        { id: 'json', label: 'To JSON', symbol: 'tools/data-object' },
+        { id: 'yaml', label: 'To YAML', symbol: 'tools/format-list-bulleted' }
+    ]
+    readonly property bool tooLarge: Tools.utf8Length(source.text) > 262144
     readonly property var resultItem: ({ kind: 'text', mimeType: root.resultMime, value: root.result, compatibleTypes: [root.resultMime, 'text/plain'] })
     readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
     implicitWidth: 330
@@ -34,23 +42,28 @@ Item {
         root.message = '';
         return true;
     }
-    function convert(toJson) {
-        if (running) return;
-        if (!source.text.trim()) { message = 'Enter YAML or JSON first.'; return; }
-        if (Tools.utf8Length(source.text) > 262144) { message = 'Input is limited to 256 KiB.'; return; }
+    function pick(id) {
+        mode = id;
+        root.services.toolWorkspace.setDraft('pentad.yaml#mode', id);
+        settle.restart();
+    }
+    function convert() {
+        if (running) { again = true; return; }
+        result = ''; message = '';
+        if (!source.text.trim() || tooLarge) return;
+        const toJson = mode === 'json';
         process.command = toJson ? ['yq', '-p', 'yaml', '-o', 'json', '-'] : ['yq', '-p', 'json', '-o', 'yaml', '-'];
         pendingMime = toJson ? 'application/json' : 'text/yaml';
-        message = ''; result = ''; startedOnce = false; cancelRequested = false;
+        startedOnce = false; again = false;
         process.stdinEnabled = true; running = true; process.running = true;
-    }
-    function cancel() {
-        if (process.running) { cancelRequested = true; process.signal(15); message = 'Cancelling…'; }
     }
     function firstLine(text) {
         const line = String(text || '').split('\n').filter(l => l.trim())[0] || '';
         const trimmed = line.trim();
         return trimmed.length > 200 ? trimmed.substring(0, 200) : trimmed;
     }
+    Timer { id: settle; interval: 250; onTriggered: root.convert() }
+    Component.onCompleted: if (source.text) settle.restart()
     Process {
         id: process
         command: ['yq', '-p', 'yaml', '-o', 'json', '-']
@@ -61,7 +74,7 @@ Item {
         onRunningChanged: if (!running && !root.startedOnce) { root.running = false; root.message = 'Conversion is unavailable: yq could not start.'; }
         onExited: function(code, status) {
             root.running = false;
-            if (root.cancelRequested) { root.message = 'Conversion cancelled.'; return; }
+            if (root.again) { root.convert(); return; }
             if (code !== 0 || status !== 0) {
                 root.message = root.startedOnce ? (root.firstLine(process.stderr.text) || 'Conversion failed.') : 'Conversion is unavailable: yq could not start.';
                 return;
@@ -75,30 +88,40 @@ Item {
     }
     Column {
         id: content
-        width: root.width; spacing: Metrics.space2
-        TextArea {
-            id: source; objectName: 'yaml-tool-source'; width: parent.width; height: 112; wrapMode: TextEdit.Wrap
-            placeholderText: 'Paste or drop YAML or JSON'; text: root.services.toolWorkspace.draftFor('pentad.yaml')
-            color: Theme.tokens.text; placeholderTextColor: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            onTextChanged: root.services.toolWorkspace.setDraft('pentad.yaml', text)
-            background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
+        width: root.width; spacing: Metrics.space3
+        PentadTextArea {
+            id: source; objectName: 'yaml-tool-source'; width: parent.width
+            placeholderText: root.services.text('Paste or drop YAML or JSON')
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.yaml')
+            error: root.tooLarge || !!root.message
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.yaml', text); settle.restart(); }
         }
-        Flow {
-            width: parent.width; spacing: Metrics.space2
-            PentadButton { objectName: 'yaml-tool-to-json'; text: 'To JSON'; requestedEnabled: !root.running; onPressed: root.convert(true) }
-            PentadButton { objectName: 'yaml-tool-to-yaml'; text: 'To YAML'; requestedEnabled: !root.running; onPressed: root.convert(false) }
-            PentadButton { objectName: 'yaml-tool-cancel'; text: 'Cancel'; visible: root.running; onPressed: root.cancel() }
-            PentadButton { objectName: 'yaml-tool-copy'; text: 'Copy'; requestedEnabled: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
-            PentadButton { objectName: 'yaml-tool-handoff'; text: 'Use in another tool'; requestedEnabled: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }
+        PentadTextStage {
+            id: stage; objectName: 'yaml-tool-stage'; width: parent.width
+            sourceText: source.text
+            resultText: root.result
+            hint: root.running ? root.services.text('Converting…') : root.services.text('Paste YAML or JSON to convert it.')
+            problem: root.tooLarge ? root.services.text('Input is limited to 256 KiB.') : root.message
+            before: root.result ? (root.resultMime === 'application/json' ? 'YAML' : 'JSON') : ''
+            after: root.result ? (root.resultMime === 'application/json' ? 'JSON' : 'YAML') : ''
         }
-        TextArea {
-            id: output; objectName: 'yaml-tool-output'
-            width: parent.width; height: 126; visible: !!root.result
-            readOnly: true; selectByMouse: true; text: root.result; wrapMode: TextEdit.Wrap
-            color: Theme.tokens.text; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
-            background: Rectangle { color: Theme.tokens.surface; radius: Metrics.radiusSmall }
+        PentadDial {
+            objectName: 'yaml-tool-dial'; width: parent.width
+            accessibleName: root.services.text('Convert to')
+            modes: root.modes
+            current: root.mode
+            onPicked: function(id) { root.pick(id); }
         }
-        PentadText { objectName: 'yaml-tool-message'; visible: !!root.message; text: root.message; role: 'caption'; color: Theme.tokens.error; wrapMode: Text.Wrap; width: parent.width }
+        PentadActionBar {
+            objectName: 'yaml-tool-actions'; width: parent.width
+            actions: [
+                { id: 'copy', symbol: 'screenshot/content-copy', name: root.services.text('Copy'), enabled: !!root.result },
+                { id: 'handoff', symbol: 'tools/input', name: root.services.text('Use in another tool'), enabled: !!root.result && root.resultTargets.length > 0 }
+            ]
+            onActivated: function(id) {
+                if (id === 'copy') { stage.resultEdit.selectAll(); stage.resultEdit.copy(); stage.resultEdit.deselect(); }
+                else if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '');
+            }
+        }
     }
 }

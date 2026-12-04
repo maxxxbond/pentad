@@ -352,6 +352,14 @@ export function formatColor(c) {
   };
 }
 
+// Which notation a colour was written in: 'hex', 'rgb', 'hsl', 'oklch', or '' when it is none of them.
+export function colorFormat(input) {
+  const s = String(input).trim().toLowerCase();
+  const m = /^(rgba?|hsla?|oklch)\(/.exec(s);
+  if (m) return m[1].replace(/a$/, '');
+  return /^#?[0-9a-f]{3,8}$/.test(s) ? 'hex' : '';
+}
+
 export function convertColor(input) {
   const p = parseColor(input);
   return p.ok ? ok(formatColor(p.value)) : p;
