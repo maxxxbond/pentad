@@ -275,6 +275,15 @@ if [ "$command_name" = start ]; then
   if command -v python3 >/dev/null 2>&1 && emoji_helper=$(helper_path pentad_emoji.py "$install_root" 2>/dev/null); then
     python3 "$emoji_helper" --quiet || true
   fi
+  # Quickshell finds icons in QS_ICON_THEME or in the theme a Qt platform theme (qt6ct, KDE) names. With
+  # neither, it sees only hicolor and most apps show no icon, so the desktop's icon theme is passed on.
+  if [ -z "${QS_ICON_THEME-}" ] && [ -z "${QT_QPA_PLATFORMTHEME-}" ] && command -v gsettings >/dev/null 2>&1; then
+    icon_theme=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'") || icon_theme=
+    case "$icon_theme" in
+      ''|.*|*/*) ;;
+      *) export QS_ICON_THEME="$icon_theme" ;;
+    esac
+  fi
   if [ "$safe_mode" -eq 1 ]; then
     PENTAD_SAFE_MODE=1 exec "$qs_binary" --no-duplicate --path "$install_root"
   else
