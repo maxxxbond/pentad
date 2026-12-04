@@ -58,6 +58,7 @@ QtObject {
     property var sessionRestore
     property var focusSessions
     property var gameMode
+    property var islandActivities
     property var shelf
     property var stash
     property var cheatsheet
@@ -76,11 +77,14 @@ QtObject {
     property var i18n
     // Null when the host has no capability service, so `services.capabilities &&` still guards.
     property var capabilities: null
+    // Null when the host has no island service.
+    property var island: null
     property var text
     property var plural
     property var brightnessFor
     property var releaseBrightness
     readonly property CapabilityFacade capabilityFacade: CapabilityFacade {}
+    readonly property IslandFacade islandFacade: IslandFacade {}
 
     // source() returns the shared container (or a fixture's stand-in); builtin() says whether
     // the widget comes from the built-in registry. The host's entry can arrive or change after
@@ -106,6 +110,13 @@ QtObject {
             facade[name] = external(name) ? forward : Qt.binding(() => builtin() === true ? forward : undefined);
         });
         facade.capabilities = Qt.binding(() => member('capabilities') ? facade.capabilityFacade : null);
+        facade.island = Qt.binding(() => member('islandActivities') ? facade.islandFacade : null);
+        facade.islandFacade.quiet = Qt.binding(() => member('preview') === true || member('safeMode') === true);
+        facade.islandFacade.service = Qt.binding(() => member('islandActivities') || null);
+    }
+    // Host only: fixes the island facade to this widget's instance and folder (for its own icons).
+    function bindIsland(instanceId, baseUrl) {
+        islandFacade.bind(instanceId, baseUrl);
     }
     // Host only: binds the capability facade to the service and the instance id attached there.
     function bindCapabilities(service, instanceId) {

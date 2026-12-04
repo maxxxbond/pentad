@@ -58,6 +58,7 @@ Item {
     function unbindCapabilities() {
         detachCapabilities();
         widgetServices.bindCapabilities(null, '');
+        widgetServices.bindIsland('', '');
     }
     function loadView() {
         if (!componentReady) return;
@@ -83,6 +84,7 @@ Item {
         const reuse = loadedViewSource === source && loader.status !== Loader.Error;
         // A reused view keeps the instanceId it was created with, so that id stays bound.
         bindCapabilities(reuse && capabilityInstance ? capabilityInstance : instanceId, entry.manifest, entry.builtin);
+        if (!reuse) widgetServices.bindIsland(instanceId, entry.baseUrl);
         if (reuse) {
             syncView();
             return;

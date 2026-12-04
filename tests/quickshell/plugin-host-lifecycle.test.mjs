@@ -9,7 +9,7 @@ const methods = [...source.matchAll(/^    function \w+\([^\n]*\) \{.*?^    \}/gm
 function fixture() {
   const calls = [];
   // Stands for the WidgetServices facade: what the view receives instead of the container.
-  const widgetServices = { name: 'facade', bound: [], bindCapabilities(service, id) { this.bound.push([service, id]); } };
+  const widgetServices = { name: 'facade', bound: [], bindCapabilities(service, id) { this.bound.push([service, id]); }, islands: [], bindIsland(id, baseUrl) { this.islands.push([id, baseUrl]); } };
   const loader = { source: '', status: 0, item: null, setSource(url, properties) {
     this.source = url; this.status = 2; calls.push({ url, properties });
   } };

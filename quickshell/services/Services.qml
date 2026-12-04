@@ -246,6 +246,9 @@ QtObject {
         idleExitSeconds: settings.idleExitSeconds || 600
         cacheMiB: settings.cacheMiB || 64
     }
+    // Widgets' activities for the Live Island. The island (a built-in widget) reads it; every widget
+    // publishes through its own IslandFacade, `services.island`.
+    readonly property IslandExtensions islandActivities: IslandExtensions {}
     readonly property Capabilities capabilities: Capabilities {
         preview: container.preview
         safeMode: container.safeMode

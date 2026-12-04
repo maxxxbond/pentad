@@ -5,3 +5,4 @@ PlacementController 1.0 PlacementController.qml
 WidgetSurface 1.0 WidgetSurface.qml
 WidgetServices 1.0 WidgetServices.qml
 CapabilityFacade 1.0 CapabilityFacade.qml
+IslandFacade 1.0 IslandFacade.qml

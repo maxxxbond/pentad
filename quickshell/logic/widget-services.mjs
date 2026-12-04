@@ -15,7 +15,7 @@
 export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'state', 'calendarSources', 'hyprland',
   'audio', 'power', 'network', 'session', 'weather', 'tray', 'settings', 'media', 'artwork', 'lyrics', 'visualizer',
   'brightnessAdapters', 'desktop', 'popups', 'navigation', 'spotlight', 'screenshot', 'captureHistory', 'capturePins', 'workspaceHeld', 'activity',
-  'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'sessionRestore', 'focusSessions', 'gameMode',
+  'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'sessionRestore', 'focusSessions', 'gameMode', 'islandActivities',
   'shelf', 'stash', 'cheatsheet', 'submap', 'keybinds', 'hotkeys', 'instantText', 'toolWorkspace', 'fileInput', 'fileTools', 'jobs', 'filePicker',
   'wallpaper', 'toolPreviews', 'plugins', 'i18n']);
 // Container functions forwarded to built-in widgets.
@@ -26,10 +26,13 @@ export const builtinOnly = Object.freeze(['chat']);
 // Never forwarded, to any widget: the worker, the Models page's state (it stores keys) and the drag
 // motion plugin, which builds and loads code into Hyprland.
 export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion']);
-// Everything an external widget receives. `capabilities` is the per-instance facade
-// (plugins/CapabilityFacade.qml), never the container's service.
+// Members every widget receives as a per-instance facade, never as the container's service:
+// `capabilities` (plugins/CapabilityFacade.qml, over the container's `capabilities`) and `island`
+// (plugins/IslandFacade.qml, over the container's `islandActivities`).
+export const facades = Object.freeze(['capabilities', 'island']);
+// Everything an external widget receives. The facades are bound to the instance that received them.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',
-  'toolWorkspace', 'capabilities']);
+  'toolWorkspace', 'capabilities', 'island']);
 
 // Whether a widget sees `name`; `builtin` is true only for entries from the built-in registry.
 export function exposed(name, builtin) {

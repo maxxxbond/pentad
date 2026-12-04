@@ -15,6 +15,7 @@ Jobs 1.0 Jobs.qml
 FileToolRequest 1.0 FileToolRequest.qml
 Worker 1.0 Worker.qml
 Capabilities 1.0 Capabilities.qml
+IslandExtensions 1.0 IslandExtensions.qml
 ModelSettings 1.0 ModelSettings.qml
 ToolPreviews 1.0 ToolPreviews.qml
 FilePicker 1.0 FilePicker.qml

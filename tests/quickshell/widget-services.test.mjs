@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createCapabilityPort } from '../../quickshell/logic/capability-port.mjs';
-import { builtinOnly, exposed, externalServices, forwarded, forwardedFunctions, withheld } from '../../quickshell/logic/widget-services.mjs';
+import { builtinOnly, exposed, externalServices, facades, forwarded, forwardedFunctions, withheld } from '../../quickshell/logic/widget-services.mjs';
 
 const read = name => readFileSync(new URL(`../../quickshell/${name}`, import.meta.url), 'utf8');
 const repoFile = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
@@ -20,7 +20,7 @@ test('the widget services facade forwards every container member except the work
   assert.deepEqual([...forwarded, ...builtinOnly, ...withheld, 'capabilities'].sort(), [...properties].sort(),
     'a member added to Services.qml must be forwarded (or deliberately withheld) in logic/widget-services.mjs');
   assert.deepEqual([...forwardedFunctions].sort(), functions);
-  for (const list of [forwarded, forwardedFunctions, builtinOnly, withheld, externalServices]) assert.ok(Object.isFrozen(list));
+  for (const list of [forwarded, forwardedFunctions, builtinOnly, withheld, externalServices, facades]) assert.ok(Object.isFrozen(list));
 
   const facade = read('plugins/WidgetServices.qml');
   assert.match(facade, /^import "\.\.\/logic\/widget-services\.mjs" as Members$/m);
@@ -29,7 +29,7 @@ test('the widget services facade forwards every container member except the work
   for (const name of ['forwarded', 'builtinOnly', 'forwardedFunctions']) assert.match(facade, new RegExp(`Members\\.${name}\\.forEach`));
   assert.match(facade, /Members\.exposed\(name, false\)/);
   const declared = [...facade.matchAll(/^ {4}property var (\w+)\b/gm)].map(match => match[1]);
-  assert.deepEqual(declared.sort(), [...forwarded, ...builtinOnly, ...functions, 'capabilities'].sort(),
+  assert.deepEqual(declared.sort(), [...forwarded, ...builtinOnly, ...functions, ...facades].sort(),
     'every forwarded member is a declared property, and nothing else is');
   assert.ok(!declared.includes('worker') && !declared.includes('modelSettings') && !declared.includes('dragMotion'));
   // The container is reachable through closures only, never through a property of the facade.
@@ -39,6 +39,12 @@ test('the widget services facade forwards every container member except the work
   const methods = [...capabilities.matchAll(/^ {4}function (\w+)\(/gm)].map(match => match[1]).sort();
   assert.deepEqual(methods, ['available', 'bind', 'call', 'cancel', 'listModels', 'warm']);
   assert.doesNotMatch(capabilities, /\b(attach|detach)\(/);
+
+  const island = read('plugins/IslandFacade.qml');
+  const islandMethods = [...island.matchAll(/^ {4}function (\w+)\(/gm)].map(match => match[1]).sort();
+  assert.deepEqual(islandMethods, ['bind', 'clear', 'show']);
+  assert.match(island, /signal activated\(string button\)/);
+  assert.match(facade, /facade\.island = Qt\.binding\(\(\) => member\('islandActivities'\) \? facade\.islandFacade : null\)/);
 });
 
 test('external widgets get exactly the documented WidgetServices of widget API v1', () => {
@@ -48,11 +54,11 @@ test('external widgets get exactly the documented WidgetServices of widget API v
   const documented = [...body[1].matchAll(/^ {2}(?:readonly )?(\w+)(?:\(|:)/gm)].map(match => match[1]);
   assert.deepEqual([...externalServices].sort(), [...documented].sort(),
     'the external allowlist and the published WidgetServices interface must name the same members');
-  assert.deepEqual([...externalServices].sort(), ['apiVersion', 'audio', 'capabilities', 'media', 'plural', 'preview', 'safeMode', 'text', 'toolWorkspace']);
+  assert.deepEqual([...externalServices].sort(), ['apiVersion', 'audio', 'capabilities', 'island', 'media', 'plural', 'preview', 'safeMode', 'text', 'toolWorkspace']);
   // Every allowlisted member is actually delivered by the facade.
-  for (const name of externalServices) assert.ok(forwarded.includes(name) || forwardedFunctions.includes(name) || name === 'capabilities', name);
+  for (const name of externalServices) assert.ok(forwarded.includes(name) || forwardedFunctions.includes(name) || facades.includes(name), name);
 
-  const everything = [...forwarded, ...forwardedFunctions, ...builtinOnly, ...withheld, 'capabilities'];
+  const everything = [...forwarded, ...forwardedFunctions, ...builtinOnly, ...withheld, ...facades];
   const external = everything.filter(name => exposed(name, false));
   assert.deepEqual(external.sort(), [...externalServices].sort(), 'an external widget sees nothing else');
   for (const name of ['config', 'plugins', 'fileTools', 'desktop', 'chat', 'popups', 'settings', 'brightnessFor', 'releaseBrightness'])
@@ -101,7 +107,7 @@ test('the hosts decide built-in before the view or controller reads its services
 });
 
 test('every services member a built-in widget reads is forwarded', () => {
-  const known = new Set([...forwarded, ...builtinOnly, ...forwardedFunctions, 'capabilities']);
+  const known = new Set([...forwarded, ...builtinOnly, ...forwardedFunctions, ...facades]);
   const used = new Set();
   const root = new URL('../../quickshell/widgets/', import.meta.url);
   const files = readdirSync(root, { recursive: true }).filter(name => String(name).endsWith('.qml'));

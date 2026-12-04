@@ -10,8 +10,11 @@ when they need the user's eye, in the order `quickshell/logic/island-activities.
 3. A capture tool at work on an area that is already chosen (reading text, translating, preparing an image
    search, reading a QR code), with a turning ring in place of the icon.
 4. Screen sharing, from Hyprland's `screencast` event.
-5. The timer.
-6. Running file tasks from the left menu's tools.
+5. An activity a widget shows through `services.island` (a call, a build), the one shown most recently.
+   The widget chooses its icon, text and hover action and gets the clicks it asked for. See
+   [Live Island](../../packages/widget-api/v1/README.md#live-island) in the widget API.
+6. The timer.
+7. Running file tasks from the left menu's tools.
 
 With none of these the island shows the player, or the logo when nothing plays.
 
@@ -30,6 +33,11 @@ Sources: `services.desktop.state.value.recording`, `services.desktop.state.value
 `services.fileTools.activeCount`. The first reading of the battery and of the Bluetooth list is the
 state at start-up, so it never announces itself. Every source is optional: without UPower, Bluetooth or
 a recorder the island simply never shows that activity.
+
+Widgets' activities are kept by `services/IslandExtensions.qml` (the container's `islandActivities`) and
+cleaned by `logic/island-extensions.mjs`: plain text cut to size, a bundled icon path or an SVG inside the
+widget's folder, nothing else. Each view and controller publishes through its own
+`plugins/IslandFacade.qml`, and its activity goes when that object is destroyed.
 
 The view is `features/bar/IslandActivity.qml`, inside `LiveIsland.qml`. Icons come from the bundled
 Material pack `assets/icons/material/activity/` (hashes in its `sources.json`).

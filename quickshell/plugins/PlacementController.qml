@@ -26,6 +26,7 @@ QtObject {
             capabilityBound = true;
             widgetServices.bindCapabilities(services.capabilities, instanceId);
         }
+        widgetServices.bindIsland(instanceId, entry.baseUrl);
         item = component.createObject(wrapper, {
             instanceId: instanceId, settings: settings, services: widgetServices
         });

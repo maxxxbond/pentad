@@ -117,6 +117,7 @@ QtObject {
         readonly property var quickSettings: root.services.quickSettings
         readonly property var focusSessions: root.services.focusSessions
         readonly property var gameMode: root.services.gameMode
+        readonly property var islandActivities: root.services.islandActivities
         readonly property var toolWorkspace: root.services.toolWorkspace
         readonly property var fileTools: root.services.fileTools
         readonly property var jobs: root.services.jobs

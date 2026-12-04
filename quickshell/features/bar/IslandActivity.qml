@@ -4,14 +4,17 @@ import qs.theme
 
 // One activity row inside the island: a toned icon (a progress ring while work runs), a title and a
 // quieter detail, centred. On hover an
-// activity with a hover action (stopping a recording) swaps its icon and title for that action.
+// activity with a hover action (stopping a recording) swaps its icon and title for that action. A widget's
+// activity (services.island) may bring its own SVG as `iconUrl` / `hoverIconUrl`.
 Item {
     id: root
     objectName: 'island-activity'
     property var presentation: null
     property bool hovered: false
-    readonly property bool actionShown: hovered && !!presentation && !!presentation.hoverIcon
-    readonly property string iconPath: !presentation ? '' : actionShown ? presentation.hoverIcon : presentation.icon
+    readonly property bool actionShown: hovered && !!presentation && !!presentation.hoverTitle
+    readonly property bool hoverIconGiven: actionShown && (!!presentation.hoverIcon || !!presentation.hoverIconUrl)
+    readonly property string iconPath: !presentation ? '' : hoverIconGiven ? presentation.hoverIcon || '' : presentation.icon || ''
+    readonly property string iconUrl: !presentation ? '' : hoverIconGiven ? presentation.hoverIconUrl || '' : presentation.iconUrl || ''
     readonly property color toneColor: !presentation ? Theme.tokens.text
         : presentation.tone === 'error' ? Theme.tokens.error
         : presentation.tone === 'warning' ? Theme.tokens.warning
@@ -40,7 +43,8 @@ Item {
             pixelSize: Metrics.panelIcon
             color: root.toneColor
             accessibleName: title.text
-            source: root.iconPath ? Qt.resolvedUrl('../../assets/icons/material/' + root.iconPath + '-symbolic.svg') : ''
+            source: root.iconUrl !== '' ? root.iconUrl
+                : root.iconPath ? Qt.resolvedUrl('../../assets/icons/material/' + root.iconPath + '-symbolic.svg') : ''
         }
         PentadText {
             id: title

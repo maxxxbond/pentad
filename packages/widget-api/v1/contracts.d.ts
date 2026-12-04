@@ -263,6 +263,41 @@ export interface CapabilitiesService {
   warm(name: string, instanceId: string, options?: CapabilityOptions): { readonly ok: true; readonly warming: boolean } | Failure;
 }
 /**
+ * What a widget asks the Live Island to show. Strings are plain text in the widget's own (translated)
+ * words; the host trims `title` to 64 and `detail` to 32 characters. An icon is a bundled Material icon by
+ * its path (`'devices/headset-mic'`) or an SVG in the widget's folder (`'./icons/call.svg'`).
+ */
+export interface IslandActivity {
+  readonly title: string;
+  readonly detail?: string;
+  readonly icon?: string;
+  readonly tone?: 'text' | 'success' | 'warning' | 'error';
+  /** A turning ring in place of the icon; with `progress` (0..1) the ring fills. */
+  readonly busy?: boolean;
+  readonly progress?: number;
+  /** The mouse buttons the widget handles; the island reports them through `activated`. */
+  readonly buttons?: ReadonlyArray<'left' | 'right'>;
+  /** What a click does, shown while the pointer is over the island. Needs `buttons`. */
+  readonly hoverTitle?: string;
+  readonly hoverIcon?: string;
+}
+/**
+ * The Live Island in the middle of the bar. Each view and controller gets its own object, bound to its
+ * instance: `show` replaces what that object showed before, and the activity leaves the island with
+ * `clear` or when the object's view or controller is destroyed. The island shows the activity shown most
+ * recently; a recording, a capture tool at work and screen sharing go first. Preview and safe mode show nothing.
+ * Signal: `activated(button: 'left' | 'right')` for a click on this object's activity.
+ */
+export interface IslandService {
+  /** False in preview and safe mode, and before the host has bound the object. */
+  readonly available: boolean;
+  /** True while this object's activity is in the island's list (it may wait under a higher one). */
+  readonly shown: boolean;
+  /** False when the activity has no title or the island is not available. */
+  show(activity: IslandActivity): boolean;
+  clear(): void;
+}
+/**
  * The complete `services` object an external widget receives: the host gives it these members and nothing else.
  * Other members of the runtime's service container are host-internal and are `undefined` for external widgets
  * (built-in widgets also receive them). An API boundary, not a sandbox: see "Isolation (TODO)" in README.md.
@@ -287,6 +322,8 @@ export interface WidgetServices {
   readonly toolWorkspace: ToolWorkspaceService;
   /** Absent on hosts that predate capabilities; guard with `services.capabilities &&`. Bound to this instance. */
   readonly capabilities: CapabilitiesService;
+  /** Absent on hosts that predate it; guard with `services.island &&`. Bound to this instance. */
+  readonly island: IslandService;
 }
 export interface WidgetControllerProps {
   readonly instanceId: string;

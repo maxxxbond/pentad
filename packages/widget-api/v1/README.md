@@ -10,7 +10,7 @@ New here? Start with [Create a widget](../../../docs/development/create-a-widget
 | [`contracts.d.ts`](contracts.d.ts) | The exact shapes of the manifest, the view properties and the services |
 | [`examples/greeting/`](examples/greeting/) | A complete widget with settings and a translation, ready to copy |
 
-Contents: [A widget's folder](#a-widgets-folder) · [Manifest](#manifest) · [View properties](#view-properties) · [Services](#services) · [Settings](#settings) · [Text and translations](#text-and-translations) · [Credentials](#credentials) · [Sidebar tools](#sidebar-tools) · [Spotlight sources](#spotlight-sources) · [Capabilities](#capabilities) · [Audio mixer](#audio-mixer) · [Checks](#checks) · [Compatibility notes](#compatibility-notes) · [Isolation](#isolation-todo)
+Contents: [A widget's folder](#a-widgets-folder) · [Manifest](#manifest) · [View properties](#view-properties) · [Services](#services) · [Settings](#settings) · [Text and translations](#text-and-translations) · [Credentials](#credentials) · [Sidebar tools](#sidebar-tools) · [Spotlight sources](#spotlight-sources) · [Capabilities](#capabilities) · [Live Island](#live-island) · [Audio mixer](#audio-mixer) · [Checks](#checks) · [Compatibility notes](#compatibility-notes) · [Isolation](#isolation-todo)
 
 Widgets target Quickshell 0.3.2 or newer. The API is experimental: it may still change before Pentad 1.0, and every change is listed under [Compatibility notes](#compatibility-notes).
 
@@ -90,6 +90,7 @@ An external widget receives exactly the documented services:
 | `media` | The current track: `positionMicros`, `lengthMicros`, `trackId`, `playerId`, `sourceId` and capabilities. |
 | `toolWorkspace` | Drafts and inputs of [sidebar tools](#sidebar-tools). |
 | `capabilities` | Shared functions such as a chat model or text recognition, bound to the instance. See [Capabilities](#capabilities). |
+| `island` | The Live Island in the middle of the bar, bound to the instance. See [Live Island](#live-island). |
 
 Every other member of the runtime's service container (`config`, `plugins`, `fileTools`, `desktop`, `chat` and the rest) is host-internal: it is `undefined` for an external widget (`chat` is `null`) and only built-in widgets receive it. See [Isolation (TODO)](#isolation-todo) for what this boundary does and does not protect.
 
@@ -319,7 +320,45 @@ When `available` is false, `reason` says why: `not-configured` (the user has bou
 
 Content from the clipboard, the screen or a file is data, not instructions. Send it as a `user` message, keep your own instructions in the `system` message, and never act on model output without an explicit user step. API keys stay in the host: a widget never receives a key, a provider URL or a credential reference.
 
-## Audio mixer
+## Live Island
+
+A widget can show a short activity in the island in the middle of the bar: a call, a build, a download. Show it from the controller, which lives as long as the placement is on, so the activity stays while the menus are closed.
+
+```qml
+// Controller.qml
+QtObject {
+    required property string instanceId
+    required property var settings
+    required property var services
+    property bool muted: false
+
+    function publish() {
+        if (!services.island) return
+        services.island.show({
+            icon: muted ? "media/mic-off" : "devices/headset-mic",
+            tone: muted ? "error" : "text",
+            title: services.text("Squad"),
+            detail: services.plural(4, "{count} person", "{count} people"),
+            buttons: ["left"],
+            hoverTitle: muted ? services.text("Unmute") : services.text("Mute"),
+            hoverIcon: muted ? "media/mic" : "media/mic-off"
+        })
+    }
+    readonly property Connections clicks: Connections {
+        target: services.island
+        function onActivated(button) { muted = !muted; publish() }
+    }
+    Component.onCompleted: publish()
+}
+```
+
+- `show(activity)` replaces what this view or controller showed before; `clear()` takes it away. The activity also leaves when its view or controller is destroyed, so a widget never leaves a stale activity behind.
+- `title` is required; `detail` is the quieter text after it. Both are plain text in the widget's own words, so pass them through `services.text`. The host trims them to 64 and 32 characters.
+- `icon` and `hoverIcon` name a bundled Material icon by its path under the shell's icon pack (`devices/headset-mic`, `media/mic-off`), or an SVG in the widget's folder (`./icons/call.svg`). Anything else is dropped. `tone` (`text`, `success`, `warning`, `error`) colors the icon. `busy` turns the icon into a ring, and `progress` (0 to 1) fills it.
+- `buttons` lists the clicks the widget handles (`left`, `right`); the island emits `activated(button)` on the facade that showed the activity. `hoverTitle` and `hoverIcon` say what a click does and appear while the pointer is over the island; without `buttons` they are ignored.
+- The island shows one activity. A recording, a capture tool at work and screen sharing go first; among widgets, the one shown most recently wins, and a widget updating its own activity keeps its place. A focus session, a game left in the background, the timer and the player wait underneath.
+- In preview and safe mode `available` is false and `show` returns false.
+
 
 `services.audio.state.value.streams` contains playback streams with lifetime-safe `id`, application/media labels, confirmed `volume`/`muted`, and `pendingVolume`, `pendingMute`, `requestedVolume`. Use the lifetime token with `setStreamVolume(id, 0..1)` or `toggleStreamMute(id)`; both return request IDs and emit the adapter's `commandFinished` signal. Retain a unique consumer ID via `retainMixer` only while displayed, and call `releaseMixer` on hiding/destruction. Stream tracking stops after the last consumer releases. This is a volume/mute mixer, and does not match every stream to a particular window or browser tab.
 
@@ -337,6 +376,7 @@ From a source checkout, run the contract and catalog logic tests with `pnpm run 
 - **`services.plural` passes its fourth argument.** Earlier hosts dropped `args` on the way to the interface, so extra placeholders and `context` had no effect in a widget's plural text. They work now; a widget that must also read well on an earlier host should keep `{count}` as the only placeholder of a plural message.
 - `services.capabilities` is additive; see the compatibility note under [Capabilities](#capabilities).
 - `spotlight` is additive: hosts before it ignore the key, so a widget that declares sources still loads there without them.
+- `services.island` is additive. Hosts before it do not have the member, so guard it with `services.island &&`; the widget still loads there without an island activity.
 - `query` on a Spotlight source is additive. A host before it rejects the manifest key as unsupported, so a widget that must load there should not set it.
 
 ## Isolation (TODO)
