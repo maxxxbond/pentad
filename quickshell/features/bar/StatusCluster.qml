@@ -4,6 +4,7 @@ import qs.components
 import qs.features.system
 import qs.theme
 import "../../logic/audio.mjs" as AudioLogic
+import "../../logic/device-batteries.mjs" as DeviceBatteries
 import "../../logic/network.mjs" as NetworkLogic
 
 Row {
@@ -258,6 +259,53 @@ Row {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // A connected gamepad or headset: its kind and charge, so a controller never dies mid-match unseen.
+    Repeater {
+        id: deviceBatteries
+        readonly property var deviceState: root.services.deviceBatteries ? root.services.deviceBatteries.state : null
+        model: DeviceBatteries.barDevices(deviceState && deviceState.kind === "ready" ? deviceState.value.devices : [],
+            !root.services.config || root.services.config.documents.layout.showDeviceBattery !== false)
+        delegate: Item {
+            id: deviceBattery
+            required property var modelData
+            readonly property bool low: DeviceBatteries.isLow(modelData)
+            readonly property color ink: low ? root.problemColor : Theme.tokens.textStrong
+            objectName: "device-battery-" + modelData.kind
+            implicitWidth: Metrics.statusIcon + 2 + Math.ceil(devicePercent.implicitWidth)
+            implicitHeight: Metrics.statusIcon
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            PentadIcon {
+                id: deviceIcon
+                anchors.verticalCenter: parent.verticalCenter
+                width: Metrics.statusIcon
+                height: Metrics.statusIcon
+                pixelSize: Metrics.statusIcon
+                accessibleName: DeviceBatteries.summary(deviceBattery.modelData, root.text)
+                source: Qt.resolvedUrl("../../assets/icons/material/devices/" + DeviceBatteries.kindIcon(deviceBattery.modelData.kind))
+                color: deviceBattery.ink
+            }
+            PentadText {
+                id: devicePercent
+                objectName: "device-battery-percent"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: deviceBattery.modelData.percent + "%"
+                font.features: { "tnum": 1 }
+                wrapMode: Text.NoWrap
+                color: deviceBattery.ink
+            }
+            MouseArea { id: deviceMouse; anchors.fill: parent; hoverEnabled: true; onPressed: root.activate() }
+            PentadToolTip {
+                objectName: "device-battery-tooltip"
+                visible: deviceMouse.containsMouse
+                text: DeviceBatteries.displayName(deviceBattery.modelData, root.text)
+                detail: deviceBattery.modelData.charging
+                    ? root.text("{percent}, charging", { percent: deviceBattery.modelData.percent + "%" })
+                    : deviceBattery.modelData.percent + "%"
             }
         }
     }

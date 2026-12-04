@@ -46,6 +46,8 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockFormat: '36h' })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockDate: 'long' })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, showBatteryPercent: 'yes' })).ok, false);
+  assert.equal(layout.showDeviceBattery, true);
+  assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, showDeviceBattery: 1 })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, workspaceCount: 9 })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, workspaceCount: 1 })).ok, true);
 

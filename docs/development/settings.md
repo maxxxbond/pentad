@@ -126,6 +126,7 @@ Every key below is validated in `parseDocument` (`logic/config.mjs`), and older 
 | `layout.clockFormat` | `24h`, `12h` (`24h`) | `widgets/clock/Controller.qml` through `timePattern` in `logic/clock.mjs` |
 | `layout.clockDate` | `day-month`, `month-day`, `hidden` (`day-month`) | the same controller through `datePattern`; `hidden` leaves a one-line clock |
 | `layout.showBatteryPercent` | boolean (`false`) | `features/bar/StatusCluster.qml`, next to the battery icon |
+| `layout.showDeviceBattery` | boolean (`true`) | `features/bar/StatusCluster.qml`, gamepad and headset charge from `services.deviceBatteries` |
 | `layout.workspaceCount` | 1–8 (`5`) | empty numbered workspaces offered by `workspaceChoicesForOutput` (`logic/workspaces.mjs`) in the bar switcher and the workspaces widget |
 | `interface.firstDayOfWeek` | `auto`, `monday`, `sunday`, `saturday` (`auto`) | `services/Organizer.qml` through `weekStart` (`logic/organizer.mjs`); `auto` takes the locale's day |
 | `interface.levelOverlay` | boolean (`true`) | `features/system/LevelOverlay.qml`; the brief volume, brightness and keyboard-layout OSD; errors still show when it is off |

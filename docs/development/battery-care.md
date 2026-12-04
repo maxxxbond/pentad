@@ -14,3 +14,24 @@
   `ChargeThresholdSupported`, `ChargeThresholdEnabled`, `ChargeStartThreshold`, `ChargeEndThreshold`,
   `EnableChargeThreshold`) over `busctl --system`. polkit allows the active session to switch it without a password.
   Settings → Power shows the toggle only when the battery supports thresholds; the range is UPower's, not Pentad's.
+
+## Accessory batteries
+
+`services/DeviceBatteries.qml` (`services.deviceBatteries`) lists the batteries of connected accessories:
+gamepads, headsets, headphones, mice, keyboards. `logic/device-batteries.mjs` merges two sources: UPower's
+`devices` (wired and 2.4 GHz gamepads through their kernel HID driver, Logitech receivers, Bluetooth devices
+BlueZ reports) and the connected Bluetooth devices from `services.quickSettings` that UPower does not list.
+The same device in both is kept once, matched by the Bluetooth address in UPower's native path, and keeps
+the Bluetooth name. The laptop battery, line power and UPS are left out.
+
+- **Bar.** `features/bar/StatusCluster.qml` shows each connected gamepad, headset, headphones or earbuds as
+  its kind icon and charge, in the error ink from 20% down. `layout.showDeviceBattery` (default on) hides it.
+- **Control center.** `features/system/DeviceBatteryList.qml` sits under the quick settings grid while any
+  accessory is connected: one line per device with a charge capsule and the percentage.
+- **Warnings.** At 20% (normal) and 10% (critical), once each per device. Accessories report coarse steps and
+  often no charging state, so a device's warnings reset only when it charges or reads above 30%; a device
+  that disconnects keeps its state, so reconnecting does not warn again. They follow
+  `interface.batteryWarnings` like the laptop's warnings.
+
+Headsets on a USB dongle that only report their charge through a vendor protocol (not to the kernel) do not
+appear; nothing here talks to them directly.

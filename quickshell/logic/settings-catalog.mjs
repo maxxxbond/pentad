@@ -279,6 +279,8 @@ export const pages = [
           visibleWhen: { key: 'showWorkspaces', equals: true } },
         toggle('showBatteryPercent', 'layout', 'showBatteryPercent', 'Battery percentage', false,
           { help: 'Shows the charge next to the battery icon, when there is one.' }),
+        toggle('showDeviceBattery', 'layout', 'showDeviceBattery', 'Gamepad and headset battery', true,
+          { help: 'Shows the charge of a connected gamepad or headset next to the status icons.' }),
         { key: 'trayIcons', kind: 'select', control: 'segmented', document: 'layout', path: 'trayIcons', default: 'soft',
           label: 'Tray icons',
           options: [opt('soft', 'Soft'), opt('color', 'Color'), opt('monochrome', 'Monochrome')] },

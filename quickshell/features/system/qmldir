@@ -12,6 +12,7 @@ PanelCalendar 1.0 PanelCalendar.qml
 TodoList 1.0 TodoList.qml
 FocusPanel 1.0 FocusPanel.qml
 QuickSettingsGrid 1.0 QuickSettingsGrid.qml
+DeviceBatteryList 1.0 DeviceBatteryList.qml
 QuickSettingsDetails 1.0 QuickSettingsDetails.qml
 SelectorOption 1.0 SelectorOption.qml
 SignalBars 1.0 SignalBars.qml

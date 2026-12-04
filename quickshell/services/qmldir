@@ -61,6 +61,7 @@ I18n 1.0 I18n.qml
 Phone 1.0 Phone.qml
 Updates 1.0 Updates.qml
 BatteryCare 1.0 BatteryCare.qml
+DeviceBatteries 1.0 DeviceBatteries.qml
 SessionRestore 1.0 SessionRestore.qml
 FocusSessions 1.0 FocusSessions.qml
 GameMode 1.0 GameMode.qml
