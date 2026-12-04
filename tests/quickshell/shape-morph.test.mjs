@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circle, glyphPath, morph, outlineMass, morphPath, morphSprings, roundedPolygon, roundedRect, flowStretch } from "../../quickshell/logic/shape-morph.mjs";
-import { characterArea, characterShape, characterShapes, characterTilt, characterTiltRange, dot, pause, play } from "../../quickshell/logic/shapes.mjs";
+import { dot, pause, play } from "../../quickshell/logic/shapes.mjs";
 
 // The outlines of a path as lists of cubics [x0, y0, x1, y1, x2, y2, x3, y3].
 function outlines(path) {
@@ -83,7 +83,12 @@ test("a morph starts as the first glyph and ends as the second", function () {
 });
 
 test("every frame of a morph is one closed outline, also past the ends", function () {
-    const pair = morph(dot, characterShape(2));
+    // A rounded pentagon: corners the dot does not have.
+    const pentagon = [roundedPolygon(Array.from({ length: 5 }, function (_, k) {
+        const angle = 2 * Math.PI * k / 5;
+        return [0.5 + 0.4 * Math.sin(angle), 0.5 - 0.4 * Math.cos(angle)];
+    }), [0.1, 0.1, 0.1, 0.1, 0.1])];
+    const pair = morph(dot, pentagon);
     for (const mix of [-0.1, 0, 0.25, 0.5, 0.75, 1, 1.1]) {
         const [outline] = outlines(morphPath(pair, mix, 100));
         assert.ok(closed(outline), "open at " + mix);
@@ -143,40 +148,6 @@ test("play and pause morph half by half and stay mirrored top to bottom", functi
     assert.ok(Math.abs(Math.max(...bars.map(function (p) { return p[0]; })) - 732) < 0.5);
 });
 
-test("the character shapes are balanced by area and centred on it, not on their frame", function () {
-    assert.equal(characterShapes.length, 6);
-    for (const glyph of characterShapes) {
-        assert.equal(glyph.length, 1);
-        const mass = outlineMass(glyph[0]);
-        assert.ok(Math.abs(mass.area - characterArea) / characterArea < 0.01, String(mass.area));
-        assert.ok(Math.abs(mass.x - 0.5) < 0.005 && Math.abs(mass.y - 0.5) < 0.005, mass.x + " " + mass.y);
-        for (const p of sample(glyph[0].cubics)) assert.ok(p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1, String(p));
-    }
-    assert.equal(new Set(characterShapes.map(function (glyph) { return glyphPath(glyph, 100); })).size, 6);
-    // Equal weight means unequal frames: the triangle stands taller than the circle is wide.
-    const height = function (glyph) {
-        const ys = sample(glyph[0].cubics).map(function (p) { return p[1]; });
-        return Math.max(...ys) - Math.min(...ys);
-    };
-    assert.ok(height(characterShapes[5]) > height(characterShapes[0]));
-    assert.ok(height(characterShapes[1]) < height(characterShapes[0]));
-});
-
-test("every character shape grows out of the dot as one closed outline", function () {
-    for (const glyph of characterShapes) {
-        const [outline] = outlines(morphPath(morph(dot, glyph), 0.5, 100));
-        assert.ok(closed(outline));
-        assert.ok(area(sample(outline)) > 0);
-    }
-});
-
-test("the shape depends on the position only and repeats after the last", function () {
-    assert.equal(characterShape(0), characterShapes[0]);
-    assert.equal(characterShape(7), characterShapes[1]);
-    assert.equal(characterShape(-1), characterShapes[5]);
-    assert.equal(characterShape("x"), characterShapes[0]);
-});
-
 test("the springs follow Material's expressive spatial tokens and the leading edge is the quicker one", function () {
     assert.deepEqual([...morphSprings.shape], [800, 34]);
     assert.deepEqual([...morphSprings.calm], [380, 31]);
@@ -192,18 +163,4 @@ test("a marker's stretch is how much longer than itself it has become", function
     assert.equal(flowStretch(10, 38, 28), 0);
     assert.equal(flowStretch(10, 66, 28), 1);
     assert.equal(flowStretch(0, 10, 0), 0);
-});
-
-test("a shape's lean looks random, stays in range and changes with the seed", function () {
-    const leans = Array.from({ length: 200 }, function (_, index) { return characterTilt(index, 7); });
-    for (const lean of leans) assert.ok(Math.abs(lean) <= characterTiltRange, String(lean));
-    assert.equal(characterTilt(3, 7), characterTilt(3, 7));
-    assert.ok(new Set(leans.map(function (lean) { return Math.round(lean); })).size > 30);
-    // Both directions and both halves of the range are used, and neighbours do not lean alike.
-    assert.ok(leans.some(function (lean) { return lean > characterTiltRange / 2; }));
-    assert.ok(leans.some(function (lean) { return lean < -characterTiltRange / 2; }));
-    const mean = leans.reduce(function (sum, lean) { return sum + lean; }, 0) / leans.length;
-    assert.ok(Math.abs(mean) < 5, String(mean));
-    const other = Array.from({ length: 200 }, function (_, index) { return characterTilt(index, 8); });
-    assert.ok(leans.filter(function (lean, index) { return Math.abs(lean - other[index]) > 1; }).length > 150);
 });
