@@ -272,6 +272,24 @@ impl Folders {
         }
     }
 
+    /// A parent's listing says entry `id` is the folder `key` now. When the entry was bound to another
+    /// folder on the same device, that binding and its watch no longer speak for it: the folder it
+    /// named was moved or removed, and its inode may already belong to a new folder elsewhere.
+    fn unbind_other(&mut self, id: u32, key: Key) {
+        let Some(&old) = self.key_of.get(&id) else { return };
+        if old == key || old.0 != key.0 {
+            return;
+        }
+        self.key_of.remove(&id);
+        if self.by_key.get(&old).is_some_and(|known| known.0 == id) {
+            if let Some((_, watch)) = self.by_key.remove(&old) {
+                if self.by_watch.get(&watch) == Some(&id) {
+                    self.by_watch.remove(&watch);
+                }
+            }
+        }
+    }
+
     /// The entry got a new id (a rename).
     fn moved(&mut self, old: u32, new: u32) {
         let Some(key) = self.key_of.remove(&old) else { return };
@@ -486,6 +504,19 @@ impl Walk<'_> {
             index.sync(task.id, &found, &mut ids);
         }
         let mut below = Vec::new();
+        if device != 0 {
+            // The listing keeps an entry by name. If another folder now has that name, the entry
+            // stands for it, and the folder it was bound to must not be recognised by it any more.
+            // Otherwise a folder reusing the old inode would displace this entry, and with it the
+            // folder that really sits under the name.
+            let mut folders = self.folders.lock().unwrap();
+            for (((_, dir), &id), &inode) in found.iter().zip(&ids).zip(&inodes) {
+                if *dir {
+                    folders.unbind_other(id, (device, inode));
+                }
+            }
+            self.shared.watched.store(folders.by_watch.len(), Ordering::Relaxed);
+        }
         let folders = self.only_new.then(|| self.folders.lock().unwrap());
         for (((name, dir), id), inode) in found.into_iter().zip(ids).zip(inodes) {
             let known = folders
@@ -1116,6 +1147,23 @@ mod tests {
             alive,
             "every folder left is watched, and nothing else"
         );
+    }
+
+    #[test]
+    fn a_name_taken_by_another_folder_drops_the_old_binding() {
+        let mut folders = Folders::default();
+        folders.bind(7, (1, 100), 3);
+        // A mount point lists the inode underneath, on the parent's device: not a different folder.
+        folders.unbind_other(7, (2, 555));
+        assert_eq!(folders.by_key.get(&(1, 100)), Some(&(7, 3)));
+        folders.unbind_other(7, (1, 100));
+        assert_eq!(folders.by_key.get(&(1, 100)), Some(&(7, 3)));
+        // The parent now lists another folder under the entry's name; inode 100 may be reused.
+        folders.unbind_other(7, (1, 200));
+        assert!(folders.by_key.get(&(1, 100)).is_none());
+        assert!(folders.key_of.get(&7).is_none());
+        assert!(folders.by_watch.get(&3).is_none());
+        assert_eq!(folders.bind(9, (1, 100), 4), None, "a new folder with the old inode displaces nothing");
     }
 
     #[test]
