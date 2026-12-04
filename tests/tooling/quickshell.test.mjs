@@ -45,6 +45,28 @@ test('CLI passes the selected root literally and rejects unsupported commands', 
   assert.equal(await readFile(capture, 'utf8'), `\nipc\n--path\n${root}\ncall\npentad\nrequest\nping\n{}\n`);
 });
 
+test('CLI passes the desktop icon theme to Quickshell unless one is already set', async () => {
+  const bin = path.join(temporary, 'icon-bin');
+  const root = path.join(temporary, 'icon-root');
+  await mkdir(bin);
+  await mkdir(root);
+  const capture = path.join(temporary, 'icon-theme');
+  await executable(path.join(bin, 'qs'), 'if [ "$1" = "--version" ]; then echo "Quickshell 0.3.2"; exit 0; fi; printf "%s" "${QS_ICON_THEME-unset}" > "$CAPTURE"');
+  await executable(path.join(bin, 'gsettings'), 'printf "%s\\n" "$GSETTINGS_REPLY"');
+  const start = extra => spawnSync(path.join(repo, 'scripts/pentad'), ['start', '--path', root],
+    { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: temporary, CAPTURE: capture, ...extra } });
+  const theme = async extra => {
+    const result = start(extra);
+    assert.equal(result.status, 0, result.stderr);
+    return readFile(capture, 'utf8');
+  };
+  assert.equal(await theme({ GSETTINGS_REPLY: "'Papirus-Dark'" }), 'Papirus-Dark');
+  assert.equal(await theme({ GSETTINGS_REPLY: "'Papirus-Dark'", QS_ICON_THEME: 'breeze' }), 'breeze');
+  assert.equal(await theme({ GSETTINGS_REPLY: "'Papirus-Dark'", QT_QPA_PLATFORMTHEME: 'qt6ct' }), 'unset');
+  assert.equal(await theme({ GSETTINGS_REPLY: "'../etc'" }), 'unset');
+  assert.equal(await theme({ GSETTINGS_REPLY: '' }), 'unset');
+});
+
 test('CLI refuses to start an unsupported Quickshell before launch', async () => {
   const bin = path.join(temporary, 'old-cli-bin');
   const root = path.join(temporary, 'old-root');
