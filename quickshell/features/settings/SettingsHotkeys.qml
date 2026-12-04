@@ -39,7 +39,7 @@ Item {
                 name: t(movedFrom)
             });
         if (status.state === 'taken')
-            return t('{keys} is used by Hyprland for “{what}”. Choose another key, or record it to take it over.', {
+            return t('{keys} is used by Hyprland for “{what}”. Take it over, or choose another key.', {
                 keys: keysText(status.combo),
                 what: status.label
             });
@@ -53,6 +53,19 @@ Item {
                 what: status.label
             });
         return '';
+    }
+    // Hyprland has this action's default key: the user can claim it for Pentad, which unbinds
+    // Hyprland's bind (at runtime; its config file is left as it is).
+    function takenByHyprland(item) {
+        const status = hotkeys ? hotkeys.status[item.id] : null;
+        return !!status && status.state === 'taken';
+    }
+    function takeOver(item) {
+        const status = hotkeys ? hotkeys.status[item.id] : null;
+        if (!status || status.state !== 'taken' || !status.combo)
+            return;
+        movedId = '';
+        hotkeys.set(item.id, status.combo);
     }
     function problem(item) {
         const status = hotkeys ? hotkeys.status[item.id] : null;
@@ -97,24 +110,42 @@ Item {
                     root.movedId = '';
                     root.hotkeys.reset(modelData.id);
                 }
-                SettingsShortcutField {
-                    objectName: "settings-hotkey-field-" + row.modelData.id
-                    value: row.combo
-                    enabled: !row.modelData.fixed && !!root.hotkeys && root.hotkeys.enabled
-                    accessibleName: row.label
-                    recordLabel: root.t('Record')
-                    cancelLabel: root.t('Cancel')
-                    clearLabel: root.t('Clear')
-                    pressText: root.t('Press keys')
-                    disabledText: root.t('None')
-                    modifierText: root.t('Add a modifier, like Super or Alt.')
-                    invalidText: root.t('That key cannot be bound.')
-                    compact: true
-                    clearable: !row.modelData.fixed
-                    onCommitted: function (shortcut) {
-                        const from = root.hotkeys.set(row.modelData.id, shortcut);
-                        root.movedId = from ? row.modelData.id : '';
-                        root.movedFrom = from;
+                Row {
+                    spacing: Metrics.space2
+                    layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
+                    PentadButton {
+                        objectName: "settings-hotkey-take-over-" + row.modelData.id
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.takenByHyprland(row.modelData)
+                        restFill: Theme.tokens.surfaceOverlay
+                        text: root.t('Take over')
+                        accessibleName: root.t('Take over') + ' ' + row.label
+                        controlHeight: Metrics.controlSmall
+                        requestedEnabled: !!root.hotkeys && root.hotkeys.enabled
+                        onClicked: root.takeOver(row.modelData)
+                    }
+                    SettingsShortcutField {
+                        anchors.verticalCenter: parent.verticalCenter
+                        objectName: "settings-hotkey-field-" + row.modelData.id
+                        value: row.combo
+                        enabled: !row.modelData.fixed && !!root.hotkeys && root.hotkeys.enabled
+                        accessibleName: row.label
+                        recordLabel: root.t('Record')
+                        cancelLabel: root.t('Cancel')
+                        clearLabel: root.t('Clear')
+                        pressText: root.t('Press keys')
+                        disabledText: root.t('None')
+                        modifierText: root.t('Add a modifier, like Super or Alt.')
+                        invalidText: root.t('That key cannot be bound.')
+                        compact: true
+                        // Recording the key that is shown claims it: that is how a taken key is taken over.
+                        commitUnchanged: true
+                        clearable: !row.modelData.fixed
+                        onCommitted: function (shortcut) {
+                            const from = root.hotkeys.set(row.modelData.id, shortcut);
+                            root.movedId = from ? row.modelData.id : '';
+                            root.movedFrom = from;
+                        }
                     }
                 }
             }

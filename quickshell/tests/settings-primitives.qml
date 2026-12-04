@@ -15,6 +15,26 @@ ShellRoot {
     property var tabActivations: []
     property int navClicks: 0
     property var shortcutCommits: []
+    property var hotkeySets: []
+    QtObject {
+        id: fakeHotkeys
+        readonly property bool enabled: true
+        readonly property var actions: [{ id: "lock", group: "system", label: "Lock screen" }]
+        readonly property var status: ({ lock: { state: "taken", combo: "Super+L", label: "Session: Lock" } })
+        function keyFor(id) { return "Super+L"; }
+        function isExplicit(id) { return false; }
+        function set(id, combo) { root.hotkeySets = root.hotkeySets.concat([id + "=" + combo]); return ""; }
+        function reset(id) {}
+    }
+    QtObject {
+        id: fakeServices
+        readonly property var hotkeys: fakeHotkeys
+        function text(source, args) {
+            let out = source;
+            for (const key in (args || {})) out = out.split("{" + key + "}").join(args[key]);
+            return out;
+        }
+    }
 
     function check(name, passed, detail) {
         checks.push({ name: name, passed: passed === true, detail: detail || "" });
@@ -42,7 +62,7 @@ ShellRoot {
         id: fixtureWindow
         visible: true
         implicitWidth: 720
-        implicitHeight: 720
+        implicitHeight: 860
         color: Theme.tokens.surface
 
         Column {
@@ -140,6 +160,12 @@ ShellRoot {
                 id: collapsedNav
                 label: "Bar"
                 collapsed: true
+            }
+            SettingsHotkeys {
+                id: hotkeysCard
+                width: 680
+                services: fakeServices
+                group: "system"
             }
             SettingsShortcutField {
                 id: shortcutField
@@ -247,6 +273,23 @@ ShellRoot {
                 root.check("shortcut-recording-captures-super-combo", root.shortcutCommits.length === 1
                     && root.shortcutCommits[0].indexOf("K") >= 0 && !shortcutField.recording, JSON.stringify(root.shortcutCommits));
                 root.check("shortcut-recorded-restores-compositor-binds", inhibitor.enabled === false);
+
+                // A key Hyprland already has: the row offers to take it over, which claims the key.
+                const takeOver = root.findNamed(hotkeysCard, "settings-hotkey-take-over-lock");
+                root.check("hyprland-taken-key-offers-take-over", takeOver !== null && takeOver.visible);
+                if (takeOver) root.pointer.mouseClick(takeOver, takeOver.width / 2, takeOver.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                wait(0);
+                root.check("take-over-claims-the-shown-key", root.hotkeySets.length === 1 && root.hotkeySets[0] === "lock=Super+L",
+                    JSON.stringify(root.hotkeySets));
+                // Recording the same key it shows claims it too.
+                const lockField = root.findNamed(hotkeysCard, "settings-hotkey-field-lock");
+                const lockCaps = root.findNamed(lockField, "shortcutCaps");
+                root.pointer.mouseClick(lockCaps, lockCaps.width / 2, lockCaps.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                wait(0);
+                root.pointer.keyClick(Qt.Key_L, Qt.MetaModifier, 0);
+                wait(0);
+                root.check("recording-the-shown-key-claims-it", root.hotkeySets.length === 2 && root.hotkeySets[1] === "lock=Super+L",
+                    JSON.stringify(root.hotkeySets));
                 root.finish();
             }
         }

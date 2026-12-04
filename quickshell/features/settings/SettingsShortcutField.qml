@@ -27,6 +27,8 @@ FocusScope {
     property bool requireModifier: true
     property bool compact: false
     property bool clearable: false
+    // Commit a recorded key even when it is the one shown (a caller may treat that as a claim).
+    property bool commitUnchanged: false
     readonly property var parts: Shortcut.shortcutParts(value)
     readonly property bool empty: parts.length === 0
     readonly property alias shortcutInhibitor: inhibitor
@@ -52,7 +54,7 @@ FocusScope {
         if (reason !== "" && reason !== "modifier-required") { errorText = invalidText; return true; }
         recording = false;
         errorText = "";
-        if (text !== value) committed(text);
+        if (text !== value || commitUnchanged) committed(text);
         (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason);
         return true;
     }
