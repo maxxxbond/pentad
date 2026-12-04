@@ -21,6 +21,8 @@ Scope {
     readonly property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
     readonly property string facePath: home !== "" ? home + "/.face" : ""
     property bool hasFace: false
+    // Shown under the name, as in the control centre's session header.
+    property string hostName: ""
 
     property string language: "auto"
     // The interface language and its catalog, as in the main shell.
@@ -87,6 +89,13 @@ Scope {
             printErrors: false
             onLoaded: root.applyDocument(modelData, text())
         }
+    }
+
+    FileView {
+        path: root.preview ? "" : "/etc/hostname"
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.hostName = text().trim()
     }
 
     FileView {

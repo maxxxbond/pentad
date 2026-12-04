@@ -81,7 +81,7 @@ Item {
         id: field
         anchors.fill: parent
         extent: Metrics.radiusMedium
-        fill: Qt.alpha(Theme.tokens.surfaceRaised, 0.86)
+        fill: Theme.tokens.surfaceRaised
         // Borderless; only an error draws an edge, in the softened status red.
         edge: root.failed ? Qt.alpha(Theme.tokens.error, 0.7) : "transparent"
 
@@ -122,11 +122,23 @@ Item {
             onTapped: input.forceActiveFocus()
         }
 
+        // A leading glyph, as the Spotlight field leads with its search glyph.
+        PentadIcon {
+            id: lead
+            anchors.left: parent.left
+            anchors.leftMargin: Metrics.activityPadding + Metrics.capsulePadding
+            anchors.verticalCenter: parent.verticalCenter
+            source: Qt.resolvedUrl("../../assets/icons/material/controls/lock-symbolic.svg")
+            pixelSize: Metrics.statusIcon
+            color: root.failed ? Theme.tokens.error : Theme.tokens.textMuted
+            Behavior on color { ColorAnimation { duration: Motion.state } }
+        }
+
         Item {
             id: dotArea
-            anchors.left: parent.left
+            anchors.left: lead.right
             anchors.right: send.left
-            anchors.leftMargin: Metrics.activityPadding + Metrics.statusGap
+            anchors.leftMargin: Metrics.activityPadding
             anchors.rightMargin: Metrics.statusGap
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -201,12 +213,14 @@ Item {
         PentadButton {
             id: send
             anchors.right: parent.right
-            anchors.rightMargin: Metrics.capsulePadding * 2
+            // Centred in the field's height, so it sits as far from the end as from the edges.
+            anchors.rightMargin: Math.round((parent.height - height) / 2)
             anchors.verticalCenter: parent.verticalCenter
             controlHeight: Metrics.controlMedium
             chevron: "right"
             focusPolicy: Qt.NoFocus
-            restFill: Theme.tokens.surfaceOverlay
+            // The one primary button of the lock surface.
+            variant: "primary"
             requestedEnabled: root.length > 0 && !root.auth.busy
             accessibleName: root.context.text("Unlock")
             onClicked: root.submit()
