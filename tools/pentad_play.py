@@ -280,10 +280,16 @@ def play(arguments, env=None, settings_root=None):
 # ---- the launchers -------------------------------------------------------------------------------
 
 def hook_command():
-    """How launchers call Pentad: `pentad` when it is on the PATH, else this install's own script."""
+    """How launchers call Pentad: `pentad` when it is this install's own script on the PATH, else
+    that script's full path, so a launcher never reaches an older `pentad` that has no `play`."""
     here = Path(__file__).resolve().parent
     found = shutil.which('pentad')
-    for candidate in (here.parent / 'scripts' / 'pentad', here.parents[3] / 'bin' / 'pentad' if len(here.parents) > 3 else None):
+    # tools/ in a checkout, dist/quickshell/helpers/ in a checkout's build, share/pentad/quickshell/helpers/
+    # in an install.
+    candidates = (here.parent / 'scripts' / 'pentad',
+                  here.parents[2] / 'scripts' / 'pentad' if len(here.parents) > 2 else None,
+                  here.parents[3] / 'bin' / 'pentad' if len(here.parents) > 3 else None)
+    for candidate in candidates:
         if candidate and candidate.is_file():
             if found and Path(found).resolve() == candidate.resolve():
                 return 'pentad'
@@ -331,10 +337,11 @@ def write_atomic(path, text):
 
 
 def with_hook(options, command):
-    """Steam launch options with Pentad's in front of %command%; left alone when it is there."""
+    """Steam launch options with Pentad's in front of %command%; an existing hook gets this command."""
     options = options or ''
-    if HOOK_PATTERN.search(options):
-        return options
+    found = HOOK_PATTERN.search(options)
+    if found:  # a hook written by another install may call a `pentad` that cannot play
+        return options[:found.start()] + f'{command} play -- ' + options[found.end():]
     hook = f'{command} play -- %command%'
     if '%command%' in options:
         return options.replace('%command%', hook, 1)
