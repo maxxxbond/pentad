@@ -106,6 +106,14 @@ class PacmanRepositoryTest(unittest.TestCase):
         self.assertIn("secrets.PACMAN_GPG_PRIVATE_KEY", self.release)
         self.assertIn("actions/deploy-pages", self.release)
 
+    def test_a_relative_site_is_resolved_before_the_build_changes_directory(self):
+        # The workflows pass "site"; the packages are copied there from inside the build's temporary directory.
+        script = (PACMAN / "build-repo.sh").read_text(encoding="utf-8")
+        resolve = script.index('site=$(realpath -m -- "$site")')
+        self.assertLess(resolve, script.index('cd "$packages"'))
+        packaging = (ROOT / ".github/workflows/packaging.yml").read_text(encoding="utf-8")
+        self.assertRegex(packaging, r'build-repo\.sh" "\$version" \S+ site\n')
+
     @unittest.skipUnless((PACMAN / "pentad.asc").exists() and shutil.which("gpg"), "no published key yet")
     def test_readme_trusts_the_published_key(self):
         trusted = re.findall(r"pacman-key --lsign-key (\S+)", self.readme)

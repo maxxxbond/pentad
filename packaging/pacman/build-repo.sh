@@ -40,6 +40,8 @@ else
   [ -f "$pkgbuild" ] || fail "no PKGBUILD at $2"
 fi
 here=$(cd -- "$(dirname -- "$0")" && pwd)
+# The packages are put together inside $work, so a relative site has to be resolved before anything changes directory.
+site=$(realpath -m -- "$site")
 repo=pentad
 published=${PACMAN_REPO_URL:-https://maxxxbond.github.io/pentad}
 [ "$(id -u)" -eq 0 ] || fail 'run this as root in an Arch container; makepkg itself runs as an unprivileged user'
