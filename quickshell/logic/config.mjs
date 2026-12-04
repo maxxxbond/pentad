@@ -20,6 +20,7 @@ import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
+import { MODES as windowModes, DEFAULT_MODE as windowModeDefault } from './window-mode.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { careDefaults, validCareChoices } from './game-care.mjs';
@@ -75,7 +76,7 @@ export const defaults = {
     gameUpscale: graphicsDefaults.gameUpscale, gameUpscaleQuality: graphicsDefaults.gameUpscaleQuality,
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
     gameLowLatency: graphicsDefaults.gameLowLatency, gameProfiles: {},
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell },
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, windowMode: windowModeDefault },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -208,6 +209,7 @@ export function parseDocument(name, text) {
       validateGraphics(value);
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
       if (typeof value.gamepadShell !== 'boolean') throw new Error('Invalid gamepad toggle');
+      if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

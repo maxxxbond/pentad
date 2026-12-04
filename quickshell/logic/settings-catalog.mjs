@@ -445,6 +445,21 @@ export const pages = [
     ],
   },
   {
+    id: 'windows', group: 'behavior', icon: 'material/devices/desktop-windows-symbolic.svg', label: 'Windows',
+    summary: 'Tiled side by side, or floating like on most desktops',
+    keywords: ['windows', 'tiling', 'tiled', 'tile', 'floating', 'float', 'layout', 'dwindle', 'master', 'kde', 'gnome', 'overlap', 'stacking'],
+    sections: [
+      { id: 'arrangement', label: 'Arrangement', items: [
+        { key: 'windowMode', kind: 'select', control: 'segmented', document: 'interface', path: 'windowMode', default: 'tile',
+          label: 'New windows',
+          options: [opt('tile', 'Tiled'), opt('float', 'Floating')],
+          help: 'Tiled windows share the screen without overlapping. Floating windows open over each other, and the ones already open are lifted too. '
+            + 'With Hyprland\'s usual mouse keys, hold Super and drag a window to move it, or drag with the right button to resize it. '
+            + 'Pentad sets this in Hyprland while it runs; your Hyprland config is not changed.' },
+      ] },
+    ],
+  },
+  {
     id: 'notifications', group: 'behavior', icon: 'material/notifications-symbolic.svg', label: 'Notifications',
     summary: 'How alerts appear, and when they keep quiet',
     keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration', 'focus', 'quiet', 'mute', 'app', 'schedule', 'fullscreen', 'screen share'],
