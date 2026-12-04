@@ -76,12 +76,12 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
 
   assert.deepEqual(parseDocument('spotlight', '{"emoji":{"languages":["de"]}}').value,
     { emoji: { languages: ['de'] }, calculator: true, webSearch: true, webEngine: 'duckduckgo', clipboardEnter: 'paste', pasteShortcut: 'auto',
-      windows: true, fileIndex: true, sources: { ssh: true, vscode: true, tmux: true, obsidian: true, captures: true } });
+      windows: true, fileIndex: true, sources: { ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true } });
   assert.equal(parseDocument('spotlight', '{"webSearch":false,"webEngine":"brave"}').value.webEngine, 'brave');
   assert.equal(parseDocument('spotlight', '{"webEngine":"altavista"}').ok, false);
   assert.equal(parseDocument('spotlight', '{"calculator":"no"}').ok, false);
   assert.deepEqual(parseDocument('spotlight', '{"sources":{"ssh":false,"example.hosts":false},"windows":false}').value.sources,
-    { ssh: false, vscode: true, tmux: true, obsidian: true, captures: true, 'example.hosts': false });
+    { ssh: false, vscode: true, tmux: true, obsidian: true, captures: true, games: true, 'example.hosts': false });
   assert.equal(parseDocument('spotlight', '{"sources":{"ssh":"off"}}').ok, false);
   assert.equal(parseDocument('spotlight', '{"fileIndex":1}').ok, false);
 });

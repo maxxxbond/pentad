@@ -9,7 +9,7 @@ const MAX_SOURCE_ITEMS = 500;
 const MAX_WINDOWS = 200;
 export const COMMAND_PREFIX = '>';
 // Schemes a source may open; anything else (javascript:, data:, …) is refused.
-const OPEN_SCHEMES = /^(?:https?|mailto|file|obsidian|vscode|vscodium|cursor|zed|steam|spotify|tg|discord):/i;
+const OPEN_SCHEMES = /^(?:https?|mailto|file|obsidian|vscode|vscodium|cursor|zed|steam|heroic|lutris|spotify|tg|discord):/i;
 
 // English text with {name} placeholders, for callers that pass no translation function.
 const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) => args && key in args ? String(args[key]) : match);
@@ -53,6 +53,18 @@ export function parseSourceAction(input) {
   return null;
 }
 
+// A picture file on this machine (an absolute path to PNG, JPEG or WebP), or ''.
+const PICTURE = /\.(?:png|jpe?g|webp)$/i;
+function localPicture(value) {
+  const path = cleanText(value, 1024);
+  return path.startsWith('/') && !path.includes('/../') ? path : '';
+}
+// Item icons that are pictures (game art, avatars) keep their colours; icon names and SVG files are
+// drawn as symbols in the text colour.
+export function pictureIcon(icon) {
+  return typeof icon === 'string' && icon.startsWith('/') && PICTURE.test(icon);
+}
+
 // Validates the items a source printed. Items without a title or a usable first action are dropped;
 // ids are made unique within the source.
 export function parseSourceItems(input, sourceId) {
@@ -68,7 +80,7 @@ export function parseSourceItems(input, sourceId) {
     seen.add(key);
     items.push({
       id: `src-${sourceId}-${key}`, title, subtitle: cleanText(raw.subtitle, 512),
-      icon: cleanText(raw.icon, 512),
+      icon: cleanText(raw.icon, 512), image: localPicture(raw.image),
       keywords: (Array.isArray(raw.keywords) ? raw.keywords : []).slice(0, 16).map(word => cleanText(word, 64)).filter(Boolean),
       actions,
     });
@@ -115,7 +127,7 @@ function sourceResult(source, item, score) {
     id: item.id, category: 'source', source: source.id, group: source.title, title: item.title,
     subtitle: item.subtitle, icon: item.icon || source.icon, score,
     actions: item.actions.map((entry, index) => action(`source-${index}`, entry.label, index === 0 ? 'Enter' : '', entry)),
-    preview: { type: 'source', content: item.subtitle || item.title, metadata: { Source: source.title } },
+    preview: { type: 'source', content: item.subtitle || item.title, image: item.image || '', metadata: { Source: source.title } },
   };
 }
 
@@ -154,6 +166,30 @@ export function searchSource(query, source, items, answered = '') {
     if (score > 15) results.push(sourceResult(source, item, own ? score + 50 : score * 0.7));
   }
   return results.sort((a, b) => b.score - a.score).slice(0, own || source.commands ? 100 : 8);
+}
+
+// Launchers write desktop shortcuts for their games ("steam steam://rungameid/730"), and a game
+// source lists the same game with its art. Applications whose command opens a link that a source
+// item opens first are left out, so each game shows once.
+export function withoutSourceDuplicates(apps, itemLists) {
+  const links = [];
+  for (const items of Array.isArray(itemLists) ? itemLists : []) {
+    for (const item of Array.isArray(items) ? items : []) {
+      const first = item?.actions?.[0];
+      // Links only: a file path or file: link names a document, which an app may open too.
+      if (first?.kind === 'open' && !first.target.startsWith('/') && !/^file:/i.test(first.target)) links.push(first.target);
+    }
+  }
+  if (!links.length || !Array.isArray(apps)) return apps;
+  return apps.filter(app => {
+    const exec = String(app?.exec || '').replace(/["']/g, ' ');
+    for (const link of links) {
+      const at = exec.indexOf(link);
+      // The link must end where the argument ends: rungameid/73 is not rungameid/730.
+      if (at >= 0 && /^\s?$/.test(exec.charAt(at + link.length))) return false;
+    }
+    return true;
+  });
 }
 
 export function createSourceProvider(source, items, answered = '') {

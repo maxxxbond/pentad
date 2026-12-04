@@ -221,9 +221,10 @@ A widget can add results to Spotlight with a `spotlight` object. Each source nam
 - With `keyword`, typing it and a space lists the source alone. Items also join the general search, ranked below applications, unless `global` is `false`. With `commands: true` they answer only in the `>` command mode.
 - With `query: true` the source searches by itself, for lists too large or too remote to print at once (packages, issues, a dictionary). It needs a `keyword` and stays behind it: once the user types the keyword, a space and some text, Spotlight runs `list` with that text added as the last argument (`["./search.py"]` runs as `./search.py "fire fox"`), again after each pause in typing, and shows the items in the order printed. Nothing typed without the keyword reaches the program. An answer for text the user has already changed is dropped, and at most four sources run at a time, so a slow program delays only its own results. `cacheSeconds` and `global` do not apply; `commands` cannot be combined with it.
 - `icon` is an icon theme name or `./file.svg` in the widget's folder.
+- An item's `icon` can also be an absolute path to a PNG, JPEG or WebP picture (a cover, an avatar): Spotlight shows it in colour, cropped to a rounded tile, where icon names and SVG files are drawn as symbols in the text colour. `image`, an absolute path to such a picture, fills the top of the preview pane while the item is selected. Both are read from disk and never fetched.
 - Users can turn a widget's sources off in Settings > Spotlight (`sources.<widget id>: false` in `spotlight.json`).
 
-Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`), Obsidian notes (`notes`) and saved screenshots (`shot`).
+Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`), Obsidian notes (`notes`), saved screenshots (`shot`) and games installed through Steam, Heroic and Lutris (`game`).
 
 ## Capabilities
 
@@ -338,6 +339,7 @@ From a source checkout, run the contract and catalog logic tests with `pnpm run 
 - `services.capabilities` is additive; see the compatibility note under [Capabilities](#capabilities).
 - `spotlight` is additive: hosts before it ignore the key, so a widget that declares sources still loads there without them.
 - `query` on a Spotlight source is additive. A host before it rejects the manifest key as unsupported, so a widget that must load there should not set it.
+- `image` on a Spotlight item and picture paths in its `icon` are additive. A host before them ignores `image` and draws a picture icon as a tinted symbol.
 
 ## Isolation (TODO)
 
