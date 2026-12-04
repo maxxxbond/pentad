@@ -7,7 +7,7 @@ import "../../logic/instant-replay.mjs" as Rules
 // The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
 // trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
 // the island shows their progress and the result while the game goes on; the overlay closes once
-// one starts.
+// one starts. Copy puts the whole clip on the clipboard as a file.
 Item {
     id: root
     required property var services
@@ -225,7 +225,8 @@ Item {
         }
 
         // What to make of it.
-        Row {
+        Flow {
+            width: parent.width
             spacing: Metrics.space2
             PentadButton {
                 variant: 'primary'
@@ -245,6 +246,28 @@ Item {
                 text: root.t('Vertical video')
                 enabled: root.length > 0 && !!root.services.jobs
                 onClicked: root.exportAs('vertical')
+            }
+            PentadButton {
+                leadingIcon: root.icon('tools/compress')
+                text: root.t('10 MB for chat')
+                accessibleName: root.t('Fit in 10 MB for Discord and other chats')
+                enabled: root.length > 0 && !!root.services.jobs
+                onClicked: root.exportAs('share')
+            }
+            PentadButton {
+                id: copy
+                property bool copied: false
+                variant: 'quiet'
+                leadingIcon: root.icon('screenshot/content-copy')
+                text: copied ? root.t('Copied') : root.t('Copy')
+                accessibleName: root.t('Copy the whole clip')
+                enabled: !!root.capture && !!root.services.instantReplay
+                onClicked: copied = root.services.instantReplay.copyCapture(root.capture.path)
+                Timer {
+                    running: copy.copied
+                    interval: 2000
+                    onTriggered: copy.copied = false
+                }
             }
         }
         PentadText {

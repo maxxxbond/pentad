@@ -9,12 +9,22 @@
 //
 // Written for the QML JavaScript engine too: no object spread, no flat/flatMap, no `??`.
 
+import { familyOf } from './game-care.mjs';
+
 export const RECORDER = 'gpu-screen-recorder';
 export const LENGTHS = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
 export const WHEN = Object.freeze(['games', 'always']);
 export const QUALITIES = Object.freeze(['standard', 'high', 'ultra']);
 export const FRAME_RATES = Object.freeze([30, 60, 120]);
 export const CODECS = Object.freeze(['h264', 'hevc', 'av1']);
+// Which sound goes into clips: everything you hear, or the game alone (no chat, music or browser).
+export const AUDIO_SOURCES = Object.freeze(['everything', 'game']);
+// The clips folder's size limit in GB; 0 keeps everything.
+export const FOLDER_LIMITS = Object.freeze([0, 10, 25, 50, 100, 200]);
+// The short sound a saved capture makes (sound-theme-freedesktop), played with PipeWire.
+export const SAVE_SOUND = '/usr/share/sounds/freedesktop/stereo/camera-shutter.oga';
+// Discord's upload limit without Nitro, in MB.
+export const SHARE_LIMIT_MB = 10;
 // The folder under the person's Videos folder that clips, recordings and game screenshots go to.
 export const FOLDER = 'Clips';
 // How long saving may take before the island gives up waiting for the clip.
@@ -53,6 +63,12 @@ export const replayDefaults = Object.freeze({
   replayQuality: 'high',
   replayFps: 60,
   replayCodec: 'h264',
+  replayAudioSource: 'everything',
+  replayPerGame: true,
+  replayFolderLimit: 0,
+  replayCopy: false,
+  replaySound: true,
+  replayIndicator: true,
 });
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -67,6 +83,11 @@ export function validateReplay(value) {
   if (!QUALITIES.includes(value.replayQuality)) throw new Error('Invalid instant replay quality');
   if (!FRAME_RATES.includes(value.replayFps)) throw new Error('Invalid instant replay frame rate');
   if (!CODECS.includes(value.replayCodec)) throw new Error('Invalid instant replay codec');
+  if (!AUDIO_SOURCES.includes(value.replayAudioSource)) throw new Error('Invalid instant replay sound source');
+  if (!FOLDER_LIMITS.includes(value.replayFolderLimit)) throw new Error('Invalid clips folder limit');
+  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator']) {
+    if (typeof value[key] !== 'boolean') throw new Error('Invalid instant replay toggle ' + key);
+  }
 }
 
 function pick(value, list, fallback) { return list.includes(value) ? value : fallback; }
@@ -83,6 +104,12 @@ export function replaySettings(preferences) {
     quality: pick(value.replayQuality, QUALITIES, replayDefaults.replayQuality),
     fps: pick(value.replayFps, FRAME_RATES, replayDefaults.replayFps),
     codec: pick(value.replayCodec, CODECS, replayDefaults.replayCodec),
+    audioSource: pick(value.replayAudioSource, AUDIO_SOURCES, replayDefaults.replayAudioSource),
+    perGame: flag(value.replayPerGame, replayDefaults.replayPerGame),
+    folderLimit: pick(value.replayFolderLimit, FOLDER_LIMITS, replayDefaults.replayFolderLimit),
+    copy: flag(value.replayCopy, replayDefaults.replayCopy),
+    sound: flag(value.replaySound, replayDefaults.replaySound),
+    indicator: flag(value.replayIndicator, replayDefaults.replayIndicator),
   };
 }
 
@@ -157,12 +184,21 @@ function screenName(output) {
   return screen && !/\s/.test(screen) ? screen : '';
 }
 
+// The sound source for the recorder's first track. `apps`: undefined for everything you hear, a list
+// of application names for those alone ('app:a|app:b' merges them into one track), [] for none.
+export function soundSource(apps) {
+  if (!Array.isArray(apps)) return 'default_output';
+  const names = apps.map(name => String(name || '').trim()).filter(name => name && !/[|:]/.test(name));
+  return names.length ? names.map(name => 'app:' + name).join('|') : '';
+}
+
 // The capture and encoding arguments the buffer and a lone recording share.
-function encodeArguments(settings, width, height) {
+function encodeArguments(settings, width, height, apps) {
   const kbps = videoKbps({ width, height, fps: settings.fps, quality: settings.quality, codec: settings.codec });
   const command = ['-f', String(settings.fps), '-k', settings.codec, '-bm', 'cbr', '-q', String(kbps)];
   // Each source is its own track, so the microphone can be turned down or cut in an editor.
-  if (settings.audio) command.push('-a', 'default_output');
+  const source = settings.audio ? soundSource(apps) : '';
+  if (source) command.push('-a', source);
   if (settings.mic) command.push('-a', 'default_input');
   return command;
 }
@@ -175,22 +211,22 @@ function validSettings(settings) {
 // The recorder's arguments for the replay buffer, or null when something is missing. `output` is the
 // screen to keep (a connector name such as DP-1), `directory` where saved clips and recordings go,
 // `width` × `height` its size in pixels for the bitrate.
-export function replayCommand({ output = '', directory = '', settings = null, width = 0, height = 0 } = {}) {
+export function replayCommand({ output = '', directory = '', settings = null, width = 0, height = 0, apps = undefined } = {}) {
   const screen = screenName(output);
   const folder = String(directory || '');
   if (!screen || !folder.startsWith('/') || !validSettings(settings)) return null;
   return [RECORDER, '-w', screen, '-c', 'mp4', '-r', String(settings.seconds),
     '-replay-storage', bufferStorage(settings, width, height)]
-    .concat(encodeArguments(settings, width, height))
+    .concat(encodeArguments(settings, width, height, apps))
     .concat(['-ro', folder, '-o', folder]);
 }
 
 // A session recording while no buffer runs: the same encoder settings, written straight to `path`.
-export function recordingCommand({ output = '', path = '', settings = null, width = 0, height = 0 } = {}) {
+export function recordingCommand({ output = '', path = '', settings = null, width = 0, height = 0, apps = undefined } = {}) {
   const screen = screenName(output);
   const file = String(path || '');
   if (!screen || !file.startsWith('/') || !/\.mp4$/.test(file) || !validSettings(settings)) return null;
-  return [RECORDER, '-w', screen, '-c', 'mp4'].concat(encodeArguments(settings, width, height)).concat(['-o', file]);
+  return [RECORDER, '-w', screen, '-c', 'mp4'].concat(encodeArguments(settings, width, height, apps)).concat(['-o', file]);
 }
 
 // A screenshot of one screen, as the compositor composes it (grim converts an HDR screen to the
@@ -260,15 +296,109 @@ export function parseCaptures(text, directory, limit) {
     if (parts.length < 3) continue;
     const path = parts.slice(2).join('\t');
     const kind = captureKind(path);
-    if (!kind || !path.startsWith(folder + '/') || path.slice(folder.length + 1).indexOf('/') >= 0) continue;
-    if (path.split('/').pop().startsWith('.')) continue;
+    if (!kind || !path.startsWith(folder + '/')) continue;
+    // The clips folder itself and one folder per game inside it.
+    const inside = path.slice(folder.length + 1).split('/');
+    if (inside.length > 2 || inside.some(part => !part || part.startsWith('.'))) continue;
     const modified = Math.round(parseFloat(parts[0]) * 1000);
     const bytes = parseInt(parts[1], 10);
     if (!Number.isFinite(modified)) continue;
-    out.push({ path, kind, modified, bytes: Number.isFinite(bytes) ? bytes : 0 });
+    out.push({ path, kind, modified, bytes: Number.isFinite(bytes) ? bytes : 0, game: inside.length === 2 ? inside[0] : '' });
   }
   out.sort((a, b) => b.modified - a.modified);
-  return out.slice(0, Math.max(0, limit || 0));
+  return limit === Infinity ? out : out.slice(0, Math.max(0, limit || 0));
+}
+
+// The command that lists the clips folder for parseCaptures.
+export function listCommand(directory) {
+  return ['find', String(directory), '-mindepth', '1', '-maxdepth', '2', '-type', 'f', '-printf', '%T@\t%s\t%p\n'];
+}
+
+// ---- after a save ----
+
+// A game's folder name inside the clips folder: its title without slashes, control characters or a
+// leading dot, at most 80 characters. '' when nothing usable is left.
+export function gameFolderName(title) {
+  const name = String(title || '').replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^\.+/, '').trim().slice(0, 80).trim();
+  return name === '..' ? '' : name;
+}
+
+// Where a capture goes when it is sorted by game: { folder, path }, or null when it stays put.
+export function sortedPlace(path, directory, title) {
+  const name = gameFolderName(title);
+  const folder = String(directory || '').replace(/\/+$/, '');
+  const file = String(path || '');
+  if (!name || !folder || !file.startsWith(folder + '/') || file.slice(folder.length + 1).indexOf('/') >= 0) return null;
+  const target = folder + '/' + name;
+  return { folder: target, path: target + '/' + file.split('/').pop() };
+}
+
+// Moves a capture into its game's folder; never replaces a file that is already there.
+export function moveCommand(path, folder) {
+  return ['sh', '-c', 'mkdir -p -- "$1" && mv -n -- "$2" "$1"/', 'pentad-clips', String(folder), String(path)];
+}
+
+// A capture exactly as Pentad or the recorder named it; an edit (…-trimmed.mp4) or a renamed file is not.
+const OWN_NAME = /^(Replay|Video|Recording|Screenshot)_[0-9_-]+\.(mp4|mkv|webm|flv|mov|png)$/;
+
+// The files to delete so the clips folder fits in `limitGb`: Pentad's own captures (Replay_,
+// Video_, Recording_, Screenshot_ with a time stamp), oldest first. The newest capture always stays. `captures` from
+// parseCaptures with every file.
+export function pruneList(captures, limitGb) {
+  if (!(limitGb > 0) || !Array.isArray(captures)) return [];
+  const limit = limitGb * 1e9;
+  let total = captures.reduce((sum, item) => sum + (item.bytes || 0), 0);
+  const ours = captures.filter(item => OWN_NAME.test(String(item.path).split('/').pop()))
+    .slice().sort((a, b) => a.modified - b.modified);
+  const newest = captures.reduce((best, item) => !best || item.modified > best.modified ? item : best, null);
+  const out = [];
+  for (const item of ours) {
+    if (total <= limit) break;
+    if (item === newest) continue;
+    out.push(item.path);
+    total -= item.bytes || 0;
+  }
+  return out;
+}
+
+// A file as the clipboard offers it to chat apps and file managers: one file URI.
+export function fileUri(path) {
+  return 'file://' + encodeURI(String(path)).replace(/#/g, '%23').replace(/\?/g, '%3F');
+}
+export function copyCommand(path) {
+  return ['wl-copy', '--type', 'text/uri-list', fileUri(path) + '\r\n'];
+}
+export function soundCommand() {
+  return ['pw-play', SAVE_SOUND];
+}
+
+// The application names of a game's sound streams, for 'app:' sources, from game-care's
+// audioReadCommand output (pactl -f json list sink-inputs, then `ps -eo pid=,ppid=` after "--").
+// `pids` are the games' processes; their children count too (Proton runs the game under wine).
+export function gameAudioApps(text, pids) {
+  const parts = String(text || '').split(/\n--\n/);
+  let inputs;
+  try {
+    inputs = JSON.parse(String(parts[0] || '').trim());
+  } catch (error) {
+    return [];
+  }
+  if (!Array.isArray(inputs)) return [];
+  const family = new Set();
+  for (const pid of Array.isArray(pids) ? pids : []) {
+    for (const member of familyOf(pid, parts[1])) family.add(member);
+  }
+  const names = [];
+  for (const input of inputs) {
+    const properties = isObject(input) && isObject(input.properties) ? input.properties : null;
+    if (!properties || !family.has(String(properties['application.process.id'] || ''))) continue;
+    for (const key of ['application.name', 'application.process.binary']) {
+      const name = String(properties[key] || '').trim();
+      if (name && !/[|:]/.test(name) && names.indexOf(name) < 0) names.push(name);
+    }
+  }
+  return names;
 }
 
 // A small picture of a capture for the overlay, kept in the cache under a name that changes with
@@ -289,9 +419,9 @@ export function thumbnailCommand(source, target) {
 
 // ---- the clip editor ----
 
-export const EXPORTS = Object.freeze(['trim', 'gif', 'vertical']);
-const ACTIONS = Object.freeze({ trim: 'media.trim', gif: 'media.gif', vertical: 'media.vertical' });
-const LABELS = Object.freeze({ trim: 'Trim', gif: 'To GIF', vertical: 'Vertical video' });
+export const EXPORTS = Object.freeze(['trim', 'gif', 'vertical', 'share']);
+const ACTIONS = Object.freeze({ trim: 'media.trim', gif: 'media.gif', vertical: 'media.vertical', share: 'media.fit' });
+const LABELS = Object.freeze({ trim: 'Trim', gif: 'To GIF', vertical: 'Vertical video', share: 'Fit in 10 MB' });
 // A GIF of a whole long clip is tens of megabytes; past this the editor suggests trimming first.
 export const GIF_MAX_SECONDS = 30;
 
@@ -326,9 +456,10 @@ export function exportJob(kind, capture, range, duration) {
   if (kind === 'gif') { options.width = '480'; options.fps = '15'; }
   // A clip is cut to the frame the person chose, not to the nearest keyframe two seconds away.
   if (kind === 'trim') options.precise = 'yes';
+  if (kind === 'share') options.size = String(SHARE_LIMIT_MB);
   return {
     toolId: 'pentad.media', actionId: ACTIONS[kind], label: LABELS[kind], options: options, source: 'clip',
-    inputs: [{ uri: 'file://' + encodeURI(String(capture.path)).replace(/#/g, '%23').replace(/\?/g, '%3F'), name: name,
+    inputs: [{ uri: fileUri(capture.path), name: name,
       mimeType: 'video/mp4', sizeBytes: capture.bytes || 0, kind: 'file' }],
     timeoutMs: 30 * 60 * 1000,
   };

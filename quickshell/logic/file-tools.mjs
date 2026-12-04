@@ -47,6 +47,7 @@ const toolActions = {
     { id: 'media.audio', label: 'Audio', verb: 'Convert', options: [choice('format', 'Format', [['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'Opus'], ['flac', 'FLAC'], ['wav', 'WAV']], 'mp3')], timeoutMs: 60 * MINUTE },
     { id: 'media.trim', label: 'Trim', verb: 'Trim', max: 1, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 30 * MINUTE },
     { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
+    { id: 'media.fit', label: 'Fit for chat', verb: 'Fit', accepts: ['video/*'], max: 10, options: [choice('size', 'Size', [['8', '8 MB'], ['10', '10 MB'], ['25', '25 MB'], ['50', '50 MB']], '10'), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
   ],
   'pentad.archive': [
     { id: 'archive.extract', label: 'Extract', verb: 'Extract', accepts: ARCHIVES, max: 20, options: [askedPassword()], timeoutMs: 20 * MINUTE },
@@ -202,7 +203,7 @@ const ACTION_SYMBOLS = {
   'image.convert': 'tools/swap-horiz', 'image.resize': 'tools/aspect-ratio', 'image.compress': 'tools/compress',
   'image.strip': 'tools/location-off', 'image.rotate': 'tools/rotate-right', 'image.pdf': 'tools/picture-as-pdf',
   'image.ocr': 'ocr', 'image.barcode': 'tools/qr-code-2',
-  'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut', 'media.vertical': 'tools/aspect-ratio',
+  'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut', 'media.vertical': 'tools/aspect-ratio', 'media.fit': 'tools/compress',
   'archive.extract': 'tools/unarchive', 'archive.create': 'tools/folder-zip', checksum: 'tools/fingerprint',
 };
 export function actionSymbol(action) { return action && ACTION_SYMBOLS[action.id] || 'tools/pages'; }

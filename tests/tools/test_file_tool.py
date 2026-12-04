@@ -201,6 +201,11 @@ class FileOperationTests(unittest.TestCase):
         self.assertEqual(gif['name'], 'Replay_1.gif')
         with self.assertRaises(ToolError):
             self.run_op('media.vertical', [clip], start='2', end='1')
+        fitted = self.run_op('media.fit', [clip], size='8', start='0', end='2')['outputs'][0]
+        self.assertEqual(fitted['name'], 'Replay_1-8mb.mp4')
+        self.assertLessEqual((self.root / fitted['name']).stat().st_size, 8_000_000)
+        self.assertEqual(len(probe(self.root / fitted['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 1)
+        self.assertAlmostEqual(float(probe(self.root / fitted['name'], '-show_entries', 'format=duration')[0]), 2.0, delta=0.2)
 
     @unittest.skipUnless(have('7z') and have('tar'), '7-Zip and tar are required')
     def test_archive_round_trips_and_encrypted_archives(self):

@@ -594,7 +594,10 @@ export const pages = [
         { key: 'replayWhen', kind: 'select', control: 'segmented', document: 'interface', path: 'replayWhen', default: 'games',
           label: 'Runs', keywords: ['replay', 'game', 'always'], visibleWhen: { key: 'replayBuffer', equals: true },
           options: [opt('games', 'In games'), opt('always', 'Always')],
-          help: 'A game counts while it is open, also in the background. Game mode finds the games.' },
+          help: 'In games: only while a game is open, also in the background. Always: also while you browse or work, so any moment can become a clip.' },
+        toggle('replayIndicator', 'interface', 'replayIndicator', 'Show in the bar', true, {
+          keywords: ['replay', 'indicator', 'bar', 'icon', 'privacy', 'recording'], visibleWhen: { key: 'replayBuffer', equals: true },
+          help: 'A replay mark next to the status icons while the buffer keeps the screen, so you always know. Click it for the overlay.' }),
         { key: 'replayLength', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayLength', default: 30,
           label: 'Clip length', keywords: ['replay', 'seconds', 'minutes', 'length', 'duration', 'buffer'], visibleWhen: { key: 'replayBuffer', equals: true },
           options: [opt(15, '15 s'), opt(30, '30 s'), opt(60, '1 min'), opt(120, '2 min'), opt(300, '5 min'),
@@ -617,6 +620,24 @@ export const pages = [
         toggle('replayMic', 'interface', 'replayMic', 'Record the microphone', false, {
           keywords: ['replay', 'microphone', 'mic', 'voice', 'track'],
           help: 'On its own audio track, so a video editor can turn your voice down or remove it.' }),
+        { key: 'replayAudioSource', kind: 'select', control: 'segmented', document: 'interface', path: 'replayAudioSource', default: 'everything',
+          label: 'Sound in clips', keywords: ['replay', 'audio', 'game sound', 'discord', 'music', 'app audio'],
+          visibleWhen: { key: 'replayAudio', equals: true },
+          options: [opt('everything', 'Everything'), opt('game', 'Game only')],
+          help: 'Game only leaves out voice chat, music and the browser. Outside games the clip then has no sound except the microphone.' },
+        toggle('replayPerGame', 'interface', 'replayPerGame', 'A folder for each game', true, {
+          keywords: ['replay', 'folder', 'game', 'sort', 'organize'],
+          help: 'Clips, recordings and screenshots made while a game is open go to a folder named after it.' }),
+        { key: 'replayFolderLimit', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayFolderLimit', default: 0,
+          label: 'Clips folder limit', keywords: ['replay', 'size', 'disk', 'space', 'limit', 'delete', 'cleanup'],
+          options: [opt(0, 'No limit'), opt(10, '10 GB'), opt(25, '25 GB'), opt(50, '50 GB'), opt(100, '100 GB'), opt(200, '200 GB')],
+          help: 'Above the limit the oldest clips, recordings and screenshots are deleted. Files you made or renamed yourself stay.' },
+        toggle('replaySound', 'interface', 'replaySound', 'Sound when saved', true, {
+          keywords: ['replay', 'sound', 'click', 'shutter', 'feedback'],
+          help: 'A short shutter sound when a clip, recording or screenshot is saved, also while the bar is hidden.' }),
+        toggle('replayCopy', 'interface', 'replayCopy', 'Copy new clips', false, {
+          keywords: ['replay', 'clipboard', 'copy', 'paste', 'discord', 'share'],
+          help: 'Every new clip and recording goes on the clipboard as a file, ready to paste into a chat.' }),
       ] },
       { id: 'gamepad', label: 'Gamepad', items: [
         toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {

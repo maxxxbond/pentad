@@ -31,6 +31,11 @@
       "file": "sports-esports-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/sports_esports/materialsymbolsrounded/sports_esports_fill1_20px.svg",
       "sha256": "7a0e9ade36135b6feb65490f8fec39f19b9ad5de25e1d010a79c5f971b52832e"
+    },
+    {
+      "file": "replay-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/replay/materialsymbolsrounded/replay_fill1_20px.svg",
+      "sha256": "06071de45de2bf25c4dbc661fcb346478bb6fae14d3ca2a4cd89786a72dbe942"
     }
   ]
 }

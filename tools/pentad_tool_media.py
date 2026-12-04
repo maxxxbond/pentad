@@ -85,6 +85,47 @@ def media_vertical(job, options):
     return {}
 
 
+def media_fit(job, options):
+    """A copy that fits in a chat app's upload limit (Discord's 10 MB without Nitro): two-pass H.264
+    at the bitrate the length allows, smaller and at 30 fps when that bitrate is low, with every audio
+    track mixed into one."""
+    size = choice(options, 'size', ('8', '10', '25', '50'), '10')
+    limit = int(size) * 1_000_000
+    window = _window(options)
+    start = parse_time(options.get('start'), 'Start') or 0.0
+    end = parse_time(options.get('end'), 'End')
+    for path in each(job.inputs):
+        name = job.link(path)
+        whole = _duration(job, name)
+        seconds = (min(end, whole) if end is not None and whole > 0 else end if end is not None else whole) - start
+        if seconds <= 0:
+            raise ToolError('Could not read the length of the video')
+        tracks = _audio_tracks(job, name)
+        audio_kbps = 96 if tracks else 0
+        audio = ([] if tracks == 0 else ['-map', '0:a:0'] if tracks == 1 else
+                 ['-filter_complex', f"amix=inputs={tracks}:normalize=0[a]", '-map', '[a]'])
+        out = job.scratch(name + '.fit.mp4')
+        share = 0.94
+        for _ in range(2):
+            video_kbps = int(limit * 8 * share / seconds / 1000) - audio_kbps
+            if video_kbps < 150:
+                raise ToolError(f'Too long to fit in {size} MB; trim it first')
+            height = 480 if video_kbps < 900 else 720 if video_kbps < 2500 else 1080
+            fps = ['-r', '30'] if video_kbps < 2500 else []
+            video = [*window, '-i', name, '-map', '0:v:0', '-vf', f"scale=-2:'min(ih\\,{height})'", *fps,
+                     '-c:v', 'libx264', '-preset', 'medium', '-b:v', f'{video_kbps}k', '-pix_fmt', 'yuv420p', '-passlogfile', 'fit']
+            _ffmpeg(job, [*video, '-pass', '1', '-an', '-f', 'null', '-y', '/dev/null'])
+            _ffmpeg(job, [*video, '-pass', '2', *audio, '-c:a', 'aac', '-b:a', f'{audio_kbps or 96}k', '-movflags', '+faststart',
+                          '-y', out.name], source=None if window else name)
+            if out.stat().st_size <= limit:
+                break
+            share *= 0.85
+        else:
+            raise ToolError(f'Could not fit it in {size} MB; trim it first')
+        job.publish(out, split_name(path.name)[0] + f'-{size}mb', '.mp4')
+    return {}
+
+
 def _audio_tracks(job, name):
     """How many audio tracks a file has: game sound and the microphone are recorded apart."""
     try:

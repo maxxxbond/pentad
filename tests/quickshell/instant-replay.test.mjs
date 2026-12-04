@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   bufferBytes, bufferStorage, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
+  copyCommand, gameAudioApps, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailPath, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
@@ -15,7 +16,8 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
   assert.equal(replayDefaults.replayBuffer, false);
   assert.equal(defaults.interface.replayBuffer, false);
   const settings = replaySettings({});
-  assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264' });
+  assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true });
   assert.equal(shouldRecord(settings, true), false);
   const on = replaySettings({ replayBuffer: true });
   assert.equal(shouldRecord(on, false), false, 'no game open, nothing kept');
@@ -25,8 +27,10 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
 
 test('wrong replay values fall back for the service and are refused in the document', () => {
   assert.deepEqual(replaySettings({ replayBuffer: 'yes', replayWhen: 'never', replayLength: 45, replayAudio: 1,
-    replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9' }),
-    { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264' });
+    replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9', replayAudioSource: 'chat', replayPerGame: 'yes',
+    replayFolderLimit: 7, replayCopy: 1, replaySound: 'on', replayIndicator: null }),
+    { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true });
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 1200, replayMic: true,
     replayQuality: 'ultra', replayFps: 120, replayCodec: 'av1' })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ replayFps: 144 })).ok, false);
@@ -35,6 +39,11 @@ test('wrong replay values fall back for the service and are refused in the docum
   assert.equal(parseDocument('interface', JSON.stringify({ replayLength: 45 })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayWhen: 'sometimes' })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: 1 })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayAudioSource: 'chat' })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayFolderLimit: 7 })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayIndicator: 'yes' })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayAudioSource: 'game', replayFolderLimit: 50,
+    replayPerGame: false, replayCopy: true, replaySound: false, replayIndicator: false })).ok, true);
   // An older document without the keys gets the defaults.
   const old = parseDocument('interface', JSON.stringify({ gameMode: true }));
   assert.equal(old.ok, true);
@@ -228,4 +237,64 @@ test('game capture keys are capture hotkeys where gamers expect them', () => {
   }
   const used = ACTIONS.map(item => item.defaultKeys).filter(Boolean);
   assert.equal(new Set(used).size, used.length, 'no two defaults share a key');
+});
+
+test('game-only sound records the game\'s own streams and nothing else', () => {
+  assert.equal(soundSource(undefined), 'default_output');
+  assert.equal(soundSource([]), '');
+  assert.equal(soundSource(['wine64-preloader', 'Cyberpunk2077.exe']), 'app:wine64-preloader|app:Cyberpunk2077.exe');
+  assert.equal(soundSource(['bad|name', 'ok']), 'app:ok');
+  const settings = replaySettings({ replayBuffer: true, replayAudioSource: 'game', replayMic: true });
+  const game = replayCommand({ output: 'DP-1', directory: '/home/a/Videos/Clips', settings, width: 1920, height: 1080, apps: ['game.exe'] });
+  assert.deepEqual(game.filter((part, index) => game[index - 1] === '-a'), ['app:game.exe', 'default_input']);
+  const none = replayCommand({ output: 'DP-1', directory: '/home/a/Videos/Clips', settings, width: 1920, height: 1080, apps: [] });
+  assert.deepEqual(none.filter((part, index) => none[index - 1] === '-a'), ['default_input'], 'no game: only the microphone');
+  // Streams of the game and its children (Proton), not of Discord.
+  const inputs = [
+    { index: 1, properties: { 'application.process.id': '200', 'application.name': 'wine64-preloader', 'application.process.binary': 'game.exe' } },
+    { index: 2, properties: { 'application.process.id': '300', 'application.name': 'Discord' } },
+    { index: 3, properties: { 'application.process.id': '100', 'application.name': 'steam' } },
+  ];
+  const text = JSON.stringify(inputs) + '\n--\n100 1\n200 100\n300 1\n';
+  assert.deepEqual(gameAudioApps(text, [100]), ['wine64-preloader', 'game.exe', 'steam']);
+  assert.deepEqual(gameAudioApps(text, [200]), ['wine64-preloader', 'game.exe']);
+  assert.deepEqual(gameAudioApps('not json', [200]), []);
+});
+
+test('captures sort into one folder per game, and the overlay lists them', () => {
+  assert.equal(gameFolderName('Half-Life 2'), 'Half-Life 2');
+  assert.equal(gameFolderName('AC/DC: Live\n'), 'AC DC: Live');
+  assert.equal(gameFolderName('..'), '');
+  assert.equal(gameFolderName('.hidden'), 'hidden');
+  assert.equal(gameFolderName('x'.repeat(200)).length, 80);
+  assert.deepEqual(sortedPlace('/v/Clips/Replay_1.mp4', '/v/Clips', 'Dota 2'), { folder: '/v/Clips/Dota 2', path: '/v/Clips/Dota 2/Replay_1.mp4' });
+  assert.equal(sortedPlace('/v/Clips/Replay_1.mp4', '/v/Clips', ''), null, 'no game: stays');
+  assert.equal(sortedPlace('/v/Clips/Dota 2/Replay_1.mp4', '/v/Clips', 'Dota 2'), null, 'already sorted');
+  assert.deepEqual(moveCommand('/v/Clips/Replay_1.mp4', '/v/Clips/Dota 2').slice(-2), ['/v/Clips/Dota 2', '/v/Clips/Replay_1.mp4']);
+  assert.ok(moveCommand('a', 'b')[2].includes('mv -n'), 'never replaces a file');
+  assert.deepEqual(listCommand('/v/Clips').slice(0, 6), ['find', '/v/Clips', '-mindepth', '1', '-maxdepth', '2']);
+  const listed = parseCaptures('3\t10\t/v/Clips/Dota 2/Replay_a.mp4\n2\t10\t/v/Clips/Replay_b.mp4\n1\t10\t/v/Clips/a/b/Replay_c.mp4\n', '/v/Clips', 10);
+  assert.deepEqual(listed.map(item => item.game), ['Dota 2', '']);
+});
+
+test('the clips folder keeps to its size limit by deleting the oldest of Pentad\'s own captures', () => {
+  const GB = 1e9;
+  const captures = [
+    { path: '/c/Replay_1.mp4', modified: 1, bytes: 4 * GB },
+    { path: '/c/my-edit.mp4', modified: 2, bytes: 4 * GB },
+    { path: '/c/Replay_0-trimmed.mp4', modified: 0, bytes: 0 },
+    { path: '/c/Game/Video_2.mp4', modified: 3, bytes: 4 * GB },
+    { path: '/c/Replay_4.mp4', modified: 4, bytes: 4 * GB },
+  ];
+  assert.deepEqual(pruneList(captures, 0), [], 'no limit');
+  assert.deepEqual(pruneList(captures, 10), ['/c/Replay_1.mp4', '/c/Game/Video_2.mp4']);
+  assert.deepEqual(pruneList(captures, 1), ['/c/Replay_1.mp4', '/c/Game/Video_2.mp4'], 'the newest and the person\'s own files stay');
+});
+
+test('a clip copies as a file, fits in 10 MB for chat, and a save can make a sound', () => {
+  assert.deepEqual(copyCommand('/v/Clips/My clip #1.mp4'), ['wl-copy', '--type', 'text/uri-list', 'file:///v/Clips/My%20clip%20%231.mp4\r\n']);
+  const job = exportJob('share', { path: '/v/Clips/Replay_1.mp4', kind: 'clip', bytes: 5 }, { start: 2, end: 12 }, 30);
+  assert.equal(job.actionId, 'media.fit');
+  assert.deepEqual(job.options, { start: '2.0', end: '12.0', size: '10' });
+  assert.equal(exportJob('share', { path: '/v/Clips/Shot.png', kind: 'screenshot' }, null, 0), null);
 });

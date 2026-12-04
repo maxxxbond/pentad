@@ -287,7 +287,7 @@ Item {
                             role: 'caption'
                             solid: true
                             color: Theme.tokens.textMuted
-                            text: root.kindLabel(tile.modelData.kind) + '  ·  ' + root.timeLabel(tile.modelData.modified)
+                            text: (tile.modelData.game ? tile.modelData.game : root.kindLabel(tile.modelData.kind)) + '  ·  ' + root.timeLabel(tile.modelData.modified)
                             elide: Text.ElideRight
                             wrapMode: Text.NoWrap
                         }

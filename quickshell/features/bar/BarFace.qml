@@ -55,8 +55,9 @@ Item {
     // an item's own width or the recording state, never the outer Row's laid-out width, so planning
     // never sees a state between the icon's change and the Row's next relayout.
     readonly property bool recordingShown: desktopState.kind === 'ready' && !!desktopState.value.recording
-    readonly property real rightPlannedWidth: Density.rowWidth([microphone.width, recordingShown ? recording.width : 0,
-        steadyRight.width], right.spacing)
+    // The replay mark counts while it shows: it changes when replay starts or stops, not mid-game.
+    readonly property real rightPlannedWidth: Density.rowWidth([replay.visible ? replay.width : 0, microphone.width,
+        recordingShown ? recording.width : 0, steadyRight.width], right.spacing)
     readonly property var wingInputs: ({ width: width, inset: horizontalInset, gap: Metrics.centerGap,
         spacing: Metrics.statusGap, island: activity.width, left: leftRestingWidth, right: rightPlannedWidth,
         telemetry: telemetry.implicitWidth, tools: tools.implicitWidth })
@@ -257,6 +258,7 @@ Item {
         anchors.rightMargin: root.horizontalInset
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.statusGap
+        ReplayIndicator { id: replay; services: root.services; anchors.verticalCenter: parent.verticalCenter }
         MicrophoneIndicator { id: microphone; services: root.services; anchors.verticalCenter: parent.verticalCenter }
         PentadIcon {
             id: recording

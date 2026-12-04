@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/instant-replay.mjs" as Rules
+import "../logic/game-care.mjs" as Care
 
 // Game capture (logic/instant-replay.mjs): instant replay, session recordings, game screenshots and
 // the captures the game overlay lists.
@@ -17,6 +18,11 @@ import "../logic/instant-replay.mjs" as Rules
 // grim. Every result reaches the island through Desktop.toolFinished('replay' | 'game-record' |
 // 'game-shot', ...). The recorder is optional: without it the keys say which program is missing.
 // Nothing runs while replay is off and nothing is recorded, in preview or in safe mode.
+//
+// After a save, a capture made while a game is open moves into a folder named after the game, the
+// folder is kept under its size limit, and the capture can make a sound and land on the clipboard;
+// each of those is a setting. With game-only sound the buffer waits for the game's own sound streams
+// (pactl) and records those alone; when none show up in time it records everything you hear.
 QtObject {
     id: root
     property var config
@@ -74,6 +80,30 @@ QtObject {
     property var durations: ({})
     property bool cacheReady: false
 
+    // Game-only sound: the application names of the open games' sound streams.
+    property var gameApps: []
+    property bool gameAppsSettled: false
+    property int gameAppsTries: 0
+    readonly property int gameAppsMaxTries: 10
+    readonly property bool needsGameApps: settings.audio && settings.audioSource === "game" && gameOpen
+    onGameOpenChanged: { gameApps = []; gameAppsSettled = false; gameAppsTries = 0; }
+    // What the recorder's sound track takes (Rules.soundSource): undefined for everything you hear.
+    function audioApps() {
+        if (!settings.audio || settings.audioSource !== "game") return undefined;
+        if (!gameOpen) return [];
+        return gameApps.length ? gameApps : undefined;
+    }
+    function gamePids() {
+        const pids = gameMode && gameMode.pids ? gameMode.pids : ({});
+        return Object.keys(pids).map(key => pids[key]);
+    }
+    // The game a capture belongs to: the one on screen, else the one the island shows.
+    function gameTitle() {
+        if (!gameMode) return "";
+        if (gameMode.playing === true && gameMode.title) return String(gameMode.title);
+        return gameMode.pickedGame ? String(gameMode.pickedGame.title || "") : "";
+    }
+
     function t(source, args) { return i18n && typeof i18n.text === "function" ? i18n.text(source, args) : source; }
 
     onWantedChanged: { failed = false; Qt.callLater(reconcile); }
@@ -98,7 +128,7 @@ QtObject {
         screenWidth = screen.width;
         screenHeight = screen.height;
         return Rules.replayCommand({ output: screen.name, directory: directory, settings: settings,
-            width: screen.width, height: screen.height });
+            width: screen.width, height: screen.height, apps: audioApps() });
     }
 
     // Finds the clips folder once; the action that waited for it runs afterwards.
@@ -118,6 +148,12 @@ QtObject {
         }
         if (failed || !available) return;
         if (!ensureDirectory()) return;
+        if (needsGameApps && !gameAppsSettled) {
+            // Until the game's streams are known: a running buffer stays as it is, a new one starts
+            // with everything you hear and restarts once (the first seconds of a game are loading).
+            if (!appsProbe.running && !appsRetry.running) appsProbe.running = true;
+            if (recorder.running) return;
+        }
         const next = command();
         if (!next) return;
         const key = JSON.stringify(next);
@@ -152,7 +188,39 @@ QtObject {
         }
         if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
         if (desktop) desktop.toolFinished(kind, result);
-        if (result && result.ok) refreshCaptures();
+        if (result && result.ok) {
+            afterSave(kind, result.path || "");
+            refreshCaptures();
+        }
+    }
+
+    // A saved capture: into its game's folder first (when sorted by game), then finish().
+    function deliver(kind, result, title) {
+        const place = result && result.ok && settings.perGame ? Rules.sortedPlace(result.path, directory, title) : null;
+        if (!place) {
+            finish(kind, result);
+            return;
+        }
+        const mover = moverComponent.createObject(root, { kind: kind, result: result, place: place });
+        if (mover) mover.running = true;
+        else finish(kind, result);
+    }
+
+    // The sound, the clipboard and the folder limit, as the settings say.
+    function afterSave(kind, path) {
+        if (!path) return;
+        if (settings.sound) Quickshell.execDetached(Rules.soundCommand());
+        if (settings.copy && kind !== "game-shot") copyCapture(path);
+        if (settings.folderLimit > 0 && directory && !pruner.running) {
+            pruner.command = Rules.listCommand(directory);
+            pruner.running = true;
+        }
+    }
+    // Puts a capture on the clipboard as a file, ready to paste into a chat or a file manager.
+    function copyCapture(path) {
+        if (!live || !path) return false;
+        Quickshell.execDetached(Rules.copyCommand(path));
+        return true;
     }
 
     // The save key: writes the whole buffer to a clip, or says why it cannot.
@@ -199,7 +267,7 @@ QtObject {
         const screen = focusedScreen();
         const path = directory + "/" + Rules.stampedName("Recording", new Date(), "mp4");
         const next = screen ? Rules.recordingCommand({ output: screen.name, path: path, settings: settings,
-            width: screen.width, height: screen.height }) : null;
+            width: screen.width, height: screen.height, apps: audioApps() }) : null;
         if (!next) {
             finish("game-record", { ok: false, reason: "no-screen", message: "" });
             return false;
@@ -235,8 +303,8 @@ QtObject {
         recordingStopping = false;
         recordingDeadline.stop();
         recordingSince = 0;
-        finish("game-record", path ? { ok: true, reason: "ok", message: "", path: path }
-            : { ok: false, reason: "record-failed", message: "" });
+        deliver("game-record", path ? { ok: true, reason: "ok", message: "", path: path }
+            : { ok: false, reason: "record-failed", message: "" }, gameTitle());
         Qt.callLater(reconcile);
     }
 
@@ -303,7 +371,7 @@ QtObject {
 
     function refreshCaptures() {
         if (!directory || lister.running) return;
-        lister.command = ["find", directory, "-maxdepth", "1", "-type", "f", "-printf", "%T@\t%s\t%p\n"];
+        lister.command = Rules.listCommand(directory);
         lister.running = true;
     }
 
@@ -402,8 +470,10 @@ QtObject {
                 }
                 if (!root.saving) return;
                 const whole = Rules.clipSeconds(root.settings.seconds, root.startedAt, Date.now());
-                root.finish("replay", { ok: true, reason: "ok", message: "", path: path,
-                    seconds: root.savingSeconds > 0 ? Math.min(root.savingSeconds, whole) : whole });
+                // Still "saving" until it has moved, so a second press waits.
+                root.saveDeadline.stop();
+                root.deliver("replay", { ok: true, reason: "ok", message: "", path: path,
+                    seconds: root.savingSeconds > 0 ? Math.min(root.savingSeconds, whole) : whole }, root.gameTitle());
             }
         }
         stderr: SplitParser {
@@ -452,8 +522,8 @@ QtObject {
             began = false;
             since = 0;
             root.recordingSince = 0;
-            root.finish("game-record", ok ? { ok: true, reason: "ok", message: "", path: root.soloPath }
-                : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" });
+            root.deliver("game-record", ok ? { ok: true, reason: "ok", message: "", path: root.soloPath }
+                : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" }, root.gameTitle());
             if (!ok && root.available) root.failure(root.lastError);
             root.soloPath = "";
             Qt.callLater(root.reconcile);
@@ -469,14 +539,65 @@ QtObject {
             const saved = path;
             path = "";
             began = false;
-            root.finish("game-shot", code === 0 ? { ok: true, reason: "ok", message: "", path: saved }
-                : { ok: false, reason: "failed", message: "" });
+            root.deliver("game-shot", code === 0 ? { ok: true, reason: "ok", message: "", path: saved }
+                : { ok: false, reason: "failed", message: "" }, root.gameTitle());
         }
         onRunningChanged: if (!running && !began && path) {
             // grim never started.
             root.finish("game-shot", { ok: false, reason: "missing-grim", message: "" });
             path = "";
         }
+    }
+
+    // Moves one capture into its game's folder; a capture that cannot move is reported where it is.
+    property Component moverComponent: Component {
+        Process {
+            id: mover
+            property string kind: ""
+            property var result: null
+            property var place: null
+            command: Rules.moveCommand(result.path, place.folder)
+            stderr: StdioCollector {}
+            onExited: function(code) {
+                const moved = Object.assign({}, mover.result);
+                if (code === 0) moved.path = mover.place.path;
+                root.finish(mover.kind, moved);
+                mover.destroy();
+            }
+        }
+    }
+
+    // Keeps the clips folder under its size limit: lists it, then deletes the oldest captures.
+    property Process pruner: Process {
+        stdout: StdioCollector { id: pruneOut }
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            if (code !== 0) return;
+            const doomed = Rules.pruneList(Rules.parseCaptures(String(pruneOut.text || ""), root.directory, Infinity), root.settings.folderLimit);
+            if (doomed.length) Quickshell.execDetached(["rm", "-f", "--"].concat(doomed));
+            if (doomed.length && root.overlayOpen) Qt.callLater(root.refreshCaptures);
+        }
+    }
+
+    // Game-only sound: reads the sound streams until the game has one, a few seconds apart.
+    property Process appsProbe: Process {
+        command: Care.audioReadCommand
+        stdout: StdioCollector { id: appsOut }
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            if (!root.needsGameApps) return;
+            const apps = code === 0 ? Rules.gameAudioApps(String(appsOut.text || ""), root.gamePids()) : [];
+            root.gameAppsTries = root.gameAppsTries + 1;
+            if (apps.length || root.gameAppsTries >= root.gameAppsMaxTries) {
+                root.gameApps = apps;
+                root.gameAppsSettled = true;
+                Qt.callLater(root.reconcile);
+            } else root.appsRetry.restart();
+        }
+    }
+    property Timer appsRetry: Timer {
+        interval: 3000
+        onTriggered: if (root.needsGameApps && !root.gameAppsSettled) root.appsProbe.running = true
     }
 
     property Process prober: Process {
