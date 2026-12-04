@@ -81,9 +81,13 @@ Item {
     // Games left in the background (services.gameMode): the island names one and leads back to it; with
     // several, the mouse wheel goes through them.
     readonly property var gameMode: services.gameMode || null
+    // A game played on another screen shows here too, so a second monitor says a game is on.
+    readonly property bool gameElsewhere: !!gameMode && gameMode.phase === 'playing' && !!gameMode.playingOn
+        && gameMode.playingOn !== outputId
     readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
         ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
-            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting } : null
+            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting }
+        : gameElsewhere ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed, position: 1, count: 1, waiting: 0 } : null
     // What waited while the game had the screen, until the notification center is opened.
     readonly property var missedActivity: gameMode && gameMode.missed
         ? Object.assign({ played: gameMode.missedPlayed }, gameMode.missed) : null

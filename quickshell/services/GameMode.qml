@@ -76,6 +76,9 @@ QtObject {
     property var applied: null
     readonly property bool holdingNotifications: playing && !!applied && applied.notifications === true
     // The screen whose bar steps aside for the game, or "". A reminder brings the bar back for a moment.
+    // The screen the game is played on, while it has the focus; other screens' islands name the game.
+    readonly property string playingOn: playing && applied ? appliedOutput : ""
+    property string appliedOutput: ""
     readonly property string barHiddenOn: playing && !reminding && applied && applied.bar ? applied.bar : ""
     // The window the mode's effects were planned for.
     property string appliedFor: ""
@@ -330,6 +333,7 @@ QtObject {
         });
         root.applied = plan;
         root.appliedFor = root.session.address;
+        root.appliedOutput = monitor ? String(monitor.name || "") : "";
         if (plan.night) root.quickSettings.toggleNight();
         if (plan.profile) root.power.setProfile("performance");
         if (plan.tearing) Quickshell.execDetached(Rules.tearingWindowCommand(plan.tearing));
@@ -343,6 +347,7 @@ QtObject {
         if (!plan) return;
         root.applied = null;
         root.appliedFor = "";
+        root.appliedOutput = "";
         // Only what is still as the mode left it goes back: a profile or night light the person
         // changed meanwhile is theirs.
         if (plan.night && root.quickSettings && root.quickSettings.night === false) root.quickSettings.toggleNight();
