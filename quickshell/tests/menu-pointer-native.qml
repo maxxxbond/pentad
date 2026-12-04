@@ -356,6 +356,13 @@ ShellRoot {
                 root.check("private-dbus-tray-fixture-registers", !!root.fixtureTray)
                 root.move(icon, 12, 14)
             } else if ([115, 123, 131].includes(root.step)) driver.write("click 273\n")
+            else if (root.step === 116) {
+                root.check("dbus-menu-never-shows-empty-bubble", !menu.opened || menu.rowRepeater.count > 0,
+                    JSON.stringify({ open: menu.opened, rows: menu.rowRepeater.count }))
+            } else if (root.step === 122) {
+                root.check("dbus-menu-stays-loaded-while-closed", !menu.opened && menu.entries.length === 11,
+                    JSON.stringify({ open: menu.opened, entries: menu.entries.length }))
+            }
             else if ([117, 125, 133].includes(root.step)) {
                 root.check("dbus-menu-resizes-before-any-pointer-motion-" + root.step,
                     menu.opened && menu.rowRepeater.count === 11 && menu.surface.height >= Math.min(278, bar.screen.height - bar.height),
