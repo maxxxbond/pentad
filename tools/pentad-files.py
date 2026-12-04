@@ -7,7 +7,7 @@ import sys
 
 from pentad_files import (
     CONFIG_NAMES, STATE_NAMES, Conflict, InvalidDocument, ReadOnly, StoreError,
-    artwork_commit, artwork_copy_local, artwork_prepare, artwork_remove, artwork_touch,
+    artwork_commit, artwork_copy_local, artwork_decode_data, artwork_prepare, artwork_remove, artwork_touch,
     checkpoint_document, read_document, restore_document, write_document,
 )
 from pentad_lyrics_cache import read_lyrics_cache, write_lyrics_cache
@@ -59,7 +59,7 @@ def main() -> int:
                 result = write_lyrics_cache(args.cache_root, request.get("entries"))
             sys.stdout.write(json.dumps(result, separators=(",", ":"), ensure_ascii=False) + "\n")
             return 0
-        if operation in {"artwork-prepare", "artwork-copy-local", "artwork-commit", "artwork-touch", "artwork-remove"}:
+        if operation in {"artwork-prepare", "artwork-copy-local", "artwork-decode-data", "artwork-commit", "artwork-touch", "artwork-remove"}:
             if not args.cache_root:
                 raise InvalidDocument("artwork cache root is required")
             request_id = request.get("requestId")
@@ -67,6 +67,8 @@ def main() -> int:
                 result = artwork_prepare(os.path.join(args.cache_root, "pentad", "artwork"), request_id)
             elif operation == "artwork-copy-local":
                 result = artwork_copy_local(os.path.join(args.cache_root, "pentad", "artwork"), request_id, request.get("uri"))
+            elif operation == "artwork-decode-data":
+                result = artwork_decode_data(os.path.join(args.cache_root, "pentad", "artwork"), request_id, request.get("uri"))
             elif operation == "artwork-commit":
                 result = artwork_commit(os.path.join(args.cache_root, "pentad", "artwork"), request_id)
             elif operation == "artwork-touch":

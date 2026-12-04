@@ -100,7 +100,8 @@ QtObject {
     function safeSource(url) {
         if (typeof url !== 'string') return false;
         return /^https?:\/\/[^/?#]+(?:[/?#]|$)/i.test(url) && !/^https?:\/\/[^/?#]*@/i.test(url)
-            || /^file:\/\/(?:localhost)?\/(?!\/)(?:[^?#]*)$/i.test(url);
+            || /^file:\/\/(?:localhost)?\/(?!\/)(?:[^?#]*)$/i.test(url)
+            || ArtworkLogic.isImageDataUrl(url);
     }
 
     function request(consumerId, urls, trackKey) {
@@ -153,9 +154,13 @@ QtObject {
 
         var requestId = ++serial;
         task.requestId = requestId;
-        var local = url.slice(0, 5).toLowerCase() === 'file:';
-        task.process = helper(local
+        // A local file or a data: URL (mpv's embedded covers) is copied into the cache by the helper;
+        // only http(s) is downloaded.
+        var scheme = url.slice(0, 5).toLowerCase();
+        var local = scheme === 'file:' || scheme === 'data:';
+        task.process = helper(scheme === 'file:'
             ? { operation: 'artwork-copy-local', requestId: requestId, uri: url }
+            : scheme === 'data:' ? { operation: 'artwork-decode-data', requestId: requestId, uri: url }
             : { operation: 'artwork-prepare', requestId: requestId }, function(prepared) {
                 if (!isCurrent(consumerId, task)) { cleanup(requestId); return; }
                 task.process = null;
