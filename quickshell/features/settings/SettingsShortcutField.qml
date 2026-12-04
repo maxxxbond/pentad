@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
 import qs.components
 import qs.theme
 import "../../logic/settings-shortcut.mjs" as Shortcut
@@ -27,6 +29,7 @@ FocusScope {
     property bool clearable: false
     readonly property var parts: Shortcut.shortcutParts(value)
     readonly property bool empty: parts.length === 0
+    readonly property alias shortcutInhibitor: inhibitor
     signal committed(string shortcut)
 
     // As wide as the keycaps and the buttons need, so the field ends on its row's trailing line.
@@ -52,6 +55,15 @@ FocusScope {
         if (text !== value) committed(text);
         (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason);
         return true;
+    }
+
+    // While recording, ask the compositor to hand every key to this window. Without it Hyprland
+    // runs its own binds first, so Super combos (and any key already bound) never reach the field.
+    ShortcutInhibitor {
+        id: inhibitor
+        objectName: "shortcutInhibitor"
+        window: root.QsWindow.window
+        enabled: root.recording
     }
 
     FocusScope {
