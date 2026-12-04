@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/tool-catalog.mjs" as Tools
@@ -189,84 +188,23 @@ Item {
         id: content
         width: root.width
         spacing: Metrics.space3
-        TextArea {
+        PentadTextArea {
             id: source
             objectName: 'translate-tool-source'
             width: parent.width
-            height: 88
-            wrapMode: TextEdit.Wrap
             placeholderText: root.services.text('Text to translate')
-            text: root.services.toolWorkspace.draftFor('pentad.translate')
-            color: Theme.tokens.text
-            placeholderTextColor: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Metrics.textBody
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.translate')
             onTextChanged: root.services.toolWorkspace.setDraft('pentad.translate', text)
-            background: Rectangle {
-                color: Theme.tokens.surfaceRaised
-                radius: Metrics.radiusSmall
-            }
         }
         // The stage: the translation itself, under the line it came from.
-        PentadStage {
+        PentadTextStage {
             id: stage
             objectName: 'translate-tool-stage'
             width: parent.width
+            sourceText: root.translatedFrom
+            resultText: root.result
+            hint: root.jobId ? root.services.text('Translating…') : root.services.text('The translation appears here.')
             after: root.result ? root.languageLabel(root.resultTarget) : ''
-            Flickable {
-                id: page
-                visible: !!root.result
-                x: Metrics.space4
-                y: Metrics.space3
-                width: stage.width - 2 * Metrics.space4
-                height: stage.contentHeight - Metrics.space3
-                contentHeight: output.y + output.height + Metrics.space2
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                PentadText {
-                    id: original
-                    width: page.width
-                    text: root.translatedFrom
-                    role: 'caption'
-                    color: Theme.tokens.textMuted
-                    font.strikeout: true
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    wrapMode: Text.Wrap
-                }
-                TextEdit {
-                    id: output
-                    objectName: 'translate-tool-output'
-                    y: original.height + Metrics.space2
-                    width: page.width
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
-                    text: root.result
-                    color: Theme.tokens.text
-                    selectionColor: Qt.alpha(Theme.tokens.accent, 0.35)
-                    selectedTextColor: Theme.tokens.textStrong
-                    font.family: Theme.tokens.fontFamily
-                    font.pixelSize: Metrics.textSection
-                }
-            }
-            Column {
-                visible: !root.result
-                anchors.centerIn: parent
-                spacing: Metrics.space2
-                PentadIcon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    source: Qt.resolvedUrl('../../assets/icons/material/translate-symbolic.svg')
-                    pixelSize: Metrics.menuIcon
-                    color: Theme.tokens.textMuted
-                }
-                PentadText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.jobId ? root.services.text('Translating…') : root.services.text('The translation appears here')
-                    role: 'caption'
-                    color: Theme.tokens.textMuted
-                }
-            }
         }
         Column {
             width: parent.width

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import Quickshell.Io
 import qs.components
@@ -182,24 +181,15 @@ Item {
         id: content
         width: root.width
         spacing: Metrics.space3
-        TextArea {
+        PentadTextArea {
             id: source
+            objectName: 'qr-source'
             width: parent.width
-            height: 88
-            wrapMode: TextEdit.Wrap
             placeholderText: root.services.text('Text or a link')
-            text: root.services.toolWorkspace.draftFor('pentad.qr')
-            color: Theme.tokens.text
-            placeholderTextColor: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Metrics.textBody
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.qr')
             onTextChanged: {
                 root.services.toolWorkspace.setDraft('pentad.qr', text);
                 settle.restart();
-            }
-            background: Rectangle {
-                color: Theme.tokens.surfaceRaised
-                radius: Metrics.radiusSmall
             }
         }
         // The stage: the code itself, on its own white quiet zone so any camera reads it.
@@ -234,22 +224,20 @@ Item {
                     cache: false
                 }
             }
-            Column {
+            PentadText {
+                objectName: 'qr-empty'
                 visible: !root.shownSvg
-                anchors.centerIn: parent
-                spacing: Metrics.space2
-                PentadIcon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    source: Qt.resolvedUrl('../../assets/icons/material/tools/qr-code-2-symbolic.svg')
-                    pixelSize: Metrics.menuIcon
-                    color: Theme.tokens.textMuted
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    verticalCenter: parent.verticalCenter
+                    margins: Metrics.space4
                 }
-                PentadText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.running ? root.services.text('Making the code…') : root.services.text('The code appears as you type')
-                    role: 'caption'
-                    color: Theme.tokens.textMuted
-                }
+                horizontalAlignment: Text.AlignHCenter
+                text: root.running ? root.services.text('Making the code…') : root.services.text('The code appears as you type.')
+                role: 'caption'
+                color: Theme.tokens.textMuted
+                wrapMode: Text.Wrap
             }
         }
         PentadText {
@@ -299,8 +287,6 @@ Item {
             }
         }
     }
-    Component.onCompleted: if (source.text.trim())
-        settle.restart()
     readonly property int modules: Tools.qrModules(root.shownSvg)
     readonly property var resultItem: ({
             kind: 'image',
