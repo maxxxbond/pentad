@@ -4,7 +4,7 @@ import Quickshell
 import qs.services
 import qs.shell
 
-// Bar menus built ahead of time per output. "speed" (set at the start here) builds every drawer once a bar has
+// Bar menus built ahead of time per output. "speed" (the default) builds every drawer once a bar has
 // settled, one surface per step, control centers first; "memory" builds only what is hovered or
 // opened. Real bars check the hidden-content guarantees (no window shown, no focus, no input-region
 // change, no service consumers) and live mode switches; light stand-in bars check removal mid-way.
@@ -139,8 +139,6 @@ ShellRoot {
             root.sample();
             const t = root.elapsed() - root.mark;
             if (root.phase === 0) {
-                // "memory" is the shipped default; this fixture starts from "speed".
-                if (root.services.config.documents.interface.barMenus !== 'speed') root.setMode('speed');
                 if (!root.screenA || !root.screenB) {
                     root.check('two-outputs-available', false, String(Quickshell.screens.length));
                     root.finish();

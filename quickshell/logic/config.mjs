@@ -52,7 +52,7 @@ export const defaults = {
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults,
     clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [] },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
-    stashWindow: 'overlay', barMenus: 'memory', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
+    stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
     batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask',

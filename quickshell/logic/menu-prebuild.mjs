@@ -1,12 +1,11 @@
-// Bar menus built ahead of time. In the "speed" mode every output builds its drawers once the shell
-// has settled, one surface per step, control centers first; in the "memory" mode (the default) they
-// are built only when hovered or opened. Measured with two screens, building everything ahead of time
-// held about 100 MB more.
+// Bar menus built ahead of time. In the "speed" mode (the default) every output builds its drawers
+// once the shell has settled, one surface per step, control centers first; in the "memory" mode they
+// are built only when hovered or opened.
 export const barMenuModes = Object.freeze(['speed', 'memory']);
 export const prebuildOrder = Object.freeze(['right', 'left', 'activity']);
 
 export function prebuildEnabled(interfaceDocument) {
-  return !!interfaceDocument && interfaceDocument.barMenus === 'speed';
+  return !interfaceDocument || interfaceDocument.barMenus !== 'memory';
 }
 
 // outputs: one entry per bar, in output order: { due: boolean, prepared: { right, left, activity } },
