@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { catalogRows, classifyText, cleanText, compatibleTools, convertUnit, formatJson, mergeDraft, mergeTextInput, mimeMatches, orderedCategories, parseUriList, pinnedTools, searchTools, toolEntries, utf8Length } from '../../quickshell/logic/tool-catalog.mjs';
+import { catalogRows, classifyText, cleanText, compatibleTools, convertAll, convertUnit, formatJson, jsonReadout, parseAmount, mergeDraft, mergeTextInput, mimeMatches, orderedCategories, parseUriList, pinnedTools, searchTools, toolEntries, utf8Length } from '../../quickshell/logic/tool-catalog.mjs';
 
 const tool = (id, name, category) => ({ manifest: { id, name, tool: { category } } });
 
@@ -138,4 +138,31 @@ test('catalog search ranks name matches ahead of favorites and matches words acr
   assert.deepEqual(ids('json', { favorites: ['chat'], view: 'favorites', category: 'Data' }), []);
   assert.deepEqual(ids('', { favorites: ['chat'], recent: ['json', 'chat'], view: 'recent' }), ['json', 'chat']);
   assert.deepEqual(ids('', { category: 'Data' }), ['exact', 'json']);
+});
+
+test('unit readout shows the amount in every other unit and reads a typed unit', () => {
+  assert.deepEqual(parseAmount('42 km'), { ok: true, number: 42, unit: 'km', category: 'length' });
+  assert.deepEqual(parseAmount('-3.5°F'), { ok: true, number: -3.5, unit: 'F', category: 'temperature' });
+  assert.deepEqual(parseAmount('12'), { ok: true, number: 12, unit: '', category: '' });
+  assert.equal(parseAmount('12 parsecs').ok, false);
+  assert.equal(parseAmount('nope').ok, false);
+  const typed = convertAll('42 km', 'kg', 'mass');
+  assert.equal(typed.category, 'length');
+  assert.equal(typed.from, 'km');
+  assert.deepEqual(typed.value.map(row => row.id), ['m', 'cm', 'mm', 'mi', 'ft']);
+  assert.equal(typed.value.find(row => row.id === 'mi').value, '26.097590074 mi');
+  const plain = convertAll('100', 'C', 'temperature');
+  assert.deepEqual(plain.value.map(row => row.value), ['212 °F', '373.15 K']);
+  assert.equal(convertAll('1e308', 'km', 'length').ok, false);
+});
+
+test('JSON readout names the shape and gives formatted and minified text', () => {
+  assert.deepEqual(jsonReadout('{"a":1,"b":[true,null]}').value, {
+    summary: 'Valid, object with 2 keys',
+    formatted: '{\n  "a": 1,\n  "b": [\n    true,\n    null\n  ]\n}',
+    minified: '{"a":1,"b":[true,null]}',
+  });
+  assert.equal(jsonReadout('[1]').value.summary, 'Valid, array of 1 item');
+  assert.equal(jsonReadout('"x"').value.summary, 'Valid, string');
+  assert.equal(jsonReadout('{').ok, false);
 });
