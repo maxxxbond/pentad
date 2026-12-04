@@ -171,6 +171,17 @@ export function cleanText(input) {
     .map(line => line.replace(/[\t ]+$/g, '')).join('\n').replace(/^\n+|\n+$/g, '');
 }
 
+// The side of a QR code in modules, read from qrencode's SVG (the viewBox less the quiet zone
+// on both sides); 0 when the SVG is not one qrencode wrote.
+export function qrModules(svg) {
+  const text = String(svg ?? '');
+  const box = /viewBox="0 0 (\d+) \1"/.exec(text);
+  if (!box) return 0;
+  const margin = /translate\((\d+),\1\)/.exec(text);
+  const side = Number(box[1]) - 2 * (margin ? Number(margin[1]) : 0);
+  return side > 0 ? side : 0;
+}
+
 export function formatJson(input) {
   try { return { ok: true, value: JSON.stringify(JSON.parse(String(input)), null, 2), mimeType: 'application/json' }; }
   catch (error) { return { ok: false, reason: error.message || 'Invalid JSON' }; }
