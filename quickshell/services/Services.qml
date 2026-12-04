@@ -155,6 +155,15 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    // The last moments of the screen, saved as a clip by a hotkey (logic/instant-replay.mjs).
+    readonly property InstantReplay instantReplay: InstantReplay {
+        config: container.config
+        gameMode: container.gameMode
+        desktop: container.desktop
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property FocusSessions focusSessions: FocusSessions {
         config: container.config
         i18n: container.i18n

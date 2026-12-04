@@ -17,6 +17,7 @@ optdepends=(
   'python-cairo: screenshot editor'
   'python-numpy: faster screenshot region detection'
   'wf-recorder: screen recording'
+  'gpu-screen-recorder: instant replay clips'
   'cliphist: clipboard history'
   'gtk3: launching apps from Spotlight'
   'xdg-utils: opening links'

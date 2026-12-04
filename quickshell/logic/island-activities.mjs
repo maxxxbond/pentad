@@ -28,8 +28,15 @@ export function deviceEvent(previousDevices, nextDevices) {
     deviceKind: String(device.kind || 'other'), battery: percentOf(device.battery) };
 }
 
+// A result with a file to open (a saved clip or recording) stays longer, so there is time to press it.
+export const FILE_RESULT_MS = 6000;
+
+export function transientMs(event) {
+  return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
+}
+
 export function transientFrom(event, now) {
-  return event ? Object.assign({}, event, { until: now + TRANSIENT_MS }) : null;
+  return event ? Object.assign({}, event, { until: now + transientMs(event) }) : null;
 }
 
 // A desktop tool's result (logic/tool-feedback.mjs feedbackFor or exportFeedback) as a passing event.
@@ -38,7 +45,13 @@ export function toolResultEvent(feedback, source = '') {
   if (!feedback || !feedback.title) return null;
   const event = { kind: 'tool-result', tone: feedback.tone === 'error' ? 'error' : 'success',
     title: String(feedback.title), detail: String(feedback.detail || '') };
+  if (feedback.path && event.tone === 'success') event.path = String(feedback.path);
   return source ? Object.assign(event, { source: String(source) }) : event;
+}
+
+// A result the island opens when pressed: the saved file's path, or ''.
+export function openablePath(activity) {
+  return !!activity && activity.kind === 'tool-result' && typeof activity.path === 'string' ? activity.path : '';
 }
 
 // Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity list.
@@ -117,8 +130,11 @@ export function activityPresentation(activity, text = english, plural = englishP
     case 'tool':
       return { icon: 'activity/sync', tone: 'text', busy: true, title: workingTitle(activity.tool, text), detail: '' };
     case 'tool-result':
-      return { icon: activity.tone === 'error' ? 'screenshot/error' : 'screenshot/check', tone: activity.tone,
-        title: activity.title, detail: activity.detail };
+      return activity.path
+        ? { icon: 'screenshot/check', tone: activity.tone, title: activity.title, detail: activity.detail,
+          hoverIcon: 'media/play-arrow', hoverTitle: text('Play') }
+        : { icon: activity.tone === 'error' ? 'screenshot/error' : 'screenshot/check', tone: activity.tone,
+          title: activity.title, detail: activity.detail };
     case 'file-jobs':
       return { icon: 'activity/sync', tone: 'text', busy: true,
         progress: Number.isFinite(activity.progress) ? activity.progress : null,

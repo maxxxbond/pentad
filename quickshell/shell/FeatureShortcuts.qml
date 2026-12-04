@@ -64,6 +64,9 @@ Scope {
         case 'stash':
             services.stash.toggle();
             break;
+        case 'capture-replay':
+            services.instantReplay.save();
+            break;
         case 'tools':
             togglePopup('left');
             break;

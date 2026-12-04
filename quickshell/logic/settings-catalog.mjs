@@ -532,6 +532,22 @@ export const pages = [
           keywords: ['tearing', 'latency', 'immediate', 'vsync', 'input lag'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Frames appear the moment they are ready, at the cost of visible tear lines. Only the game\'s window, only while it has the screen.' }),
       ] },
+      { id: 'replay', label: 'Instant replay', items: [
+        toggle('replayBuffer', 'interface', 'replayBuffer', 'Instant replay', false, {
+          keywords: ['replay', 'clip', 'highlight', 'record', 'recording', 'video', 'last seconds', 'buffer', 'gpu-screen-recorder'],
+          help: 'Keeps the last moments of the screen in memory. Alt+F10, or the key set in Shortcuts, saves them as a clip in Videos, Clips. Needs gpu-screen-recorder.' }),
+        { key: 'replayWhen', kind: 'select', control: 'segmented', document: 'interface', path: 'replayWhen', default: 'games',
+          label: 'Runs', keywords: ['replay', 'game', 'always'], visibleWhen: { key: 'replayBuffer', equals: true },
+          options: [opt('games', 'In games'), opt('always', 'Always')],
+          help: 'A game counts while it is open, also in the background. Game mode finds the games.' },
+        { key: 'replayLength', kind: 'select', control: 'segmented', document: 'interface', path: 'replayLength', default: 30,
+          label: 'Clip length', keywords: ['replay', 'seconds', 'length', 'duration'], visibleWhen: { key: 'replayBuffer', equals: true },
+          options: [opt(15, '15 s'), opt(30, '30 s'), opt(60, '1 min'), opt(120, '2 min')],
+          help: 'A longer clip keeps more memory busy.' },
+        toggle('replayAudio', 'interface', 'replayAudio', 'Record sound', true, {
+          keywords: ['replay', 'audio', 'sound'], visibleWhen: { key: 'replayBuffer', equals: true },
+          help: 'What you hear goes into the clip. Your microphone does not.' }),
+      ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
       ] },

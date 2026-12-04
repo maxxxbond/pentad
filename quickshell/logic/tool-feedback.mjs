@@ -45,6 +45,7 @@ export function workingTitle(kind, text = english) {
     case 'qr-scan': return text('Reading the code…');
     case 'ruler': return text('Measuring…');
     case 'record': return text('Starting the recording…');
+    case 'replay': return text('Saving the clip…');
     default: return text('Working…');
   }
 }
@@ -55,7 +56,7 @@ export function wordCount(value) {
 
 const basename = path => String(path || '').split('/').pop();
 
-// A tool's result ({ ok, reason, message, path?, words? }) as { tone, title, detail }, or null when
+// A tool's result ({ ok, reason, message, path?, words? }) as { tone, title, detail, path? }, or null when
 // there is nothing to say: a cancelled selection, a recording that has only started, an engine
 // list that is about to open.
 export function feedbackFor(kind, result, text = english, plural = englishPlural) {
@@ -74,12 +75,22 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
         detail: typeof result.detail === 'string' ? result.detail : '' };
       case 'record':
         return result.message === 'Recording stopped'
-          ? { tone: 'success', title: text('Recording saved'), detail: basename(result.path) } : null;
+          ? { tone: 'success', title: text('Recording saved'), detail: basename(result.path), path: String(result.path || '') } : null;
+      // An instant replay clip (services/InstantReplay.qml): how much it holds, and the file to play.
+      case 'replay': return { tone: 'success', title: text('Clip saved'),
+        detail: Number.isInteger(result.seconds) && result.seconds > 0 ? text('Last {count} s', { count: result.seconds }) : '',
+        path: String(result.path || '') };
       default: return null;
     }
   }
   switch (result.reason) {
     case 'cancelled': case 'denied': return null;
+    // Short enough for the island's 240 px: what stops the save, and where to fix it when that fits.
+    case 'replay-off': return { tone: 'error', title: text('Replay is off'), detail: text('See Settings') };
+    case 'replay-waiting': return { tone: 'error', title: text('No game is open'), detail: '' };
+    case 'replay-starting': return { tone: 'error', title: text('Replay is starting'), detail: '' };
+    case 'replay-failed': return { tone: 'error', title: text('Replay stopped'), detail: text('See the notification') };
+    case 'missing-recorder': return { tone: 'error', title: text('Needs gpu-screen-recorder'), detail: '' };
     case 'instant': return { tone: 'error', title: text(result.message || 'The tool failed'), detail: '' };
     case 'no-text': return { tone: 'error', title: kind === 'qr-scan' ? text('No code found') : text('No text found'),
       detail: text('Try a larger area') };

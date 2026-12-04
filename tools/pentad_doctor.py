@@ -50,6 +50,7 @@ FEATURES = (
     Feature("Screenshots",
             (program("grim"), program("wl-copy", "wl-clipboard"), python_module("cairo", "python-cairo"))),
     Feature("Screen recording", (program("wf-recorder"),)),
+    Feature("Instant replay", (program("gpu-screen-recorder"),)),
     Feature("Clipboard history", (program("cliphist"), program("wl-copy", "wl-clipboard"))),
     Feature("Opening apps and links",
             (program("gtk-launch", "gtk3"), program("xdg-open", "xdg-utils"))),

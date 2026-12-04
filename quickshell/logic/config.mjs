@@ -23,6 +23,7 @@ import { MODES as sessionRestoreModes } from './session-restore.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
+import { replayDefaults, validateReplay } from './instant-replay.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -58,6 +59,8 @@ export const defaults = {
     gameNightLightOff: gameDefaults.gameNightLightOff, gamePerformance: gameDefaults.gamePerformance,
     gameGamemode: gameDefaults.gameGamemode, gameHideBar: gameDefaults.gameHideBar,
     gameAdaptiveSync: gameDefaults.gameAdaptiveSync, gameTearing: gameDefaults.gameTearing, gameRules: {},
+    replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
+    replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
     dragMotion: false },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
@@ -186,6 +189,7 @@ export function parseDocument(name, text) {
       for (const key of gameToggleKeys)
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
+      validateReplay(value);
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {

@@ -61,6 +61,8 @@ export const ACTIONS = Object.freeze([
   action('capture-search', 'capture', 'Search by image', '', { command: 'image-search' }),
   action('capture-qr', 'capture', 'Scan QR code', '', { command: 'qr-scan' }),
   action('capture-color', 'capture', 'Pick color', '', { command: 'color-picker' }),
+  // Saves the instant replay buffer (services/InstantReplay.qml); Alt+F10 is where gamers expect it.
+  action('capture-replay', 'capture', 'Save replay clip', 'Alt+F10'),
 
   action('text-translate', 'text', 'Translate', 'Super+Alt+T', { instant: 'translate' }),
   action('text-clean', 'text', 'Clean up', '', { instant: 'clean' }),

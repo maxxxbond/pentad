@@ -21,7 +21,7 @@ test('a successful tool says what it did, with the word count for text', () => {
 test('a recording says so when it stops, not when it starts', () => {
   assert.equal(feedbackFor('record', { ok: true, reason: 'ok', message: 'Recording started' }), null);
   assert.deepEqual(feedbackFor('record', { ok: true, reason: 'ok', message: 'Recording stopped', path: '/home/u/Pictures/Pentad/a.mp4' }),
-    { tone: 'success', title: 'Recording saved', detail: 'a.mp4' });
+    { tone: 'success', title: 'Recording saved', detail: 'a.mp4', path: '/home/u/Pictures/Pentad/a.mp4' });
 });
 
 test('failures explain themselves; a cancel or an engine choice stays quiet', () => {

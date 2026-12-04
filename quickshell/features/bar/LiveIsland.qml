@@ -46,6 +46,12 @@ Item {
             root.showTransient(IslandLogic.toolResultEvent(JobsLogic.finishedNotice(root.jobs.find(jobId), root.text, root.plural), 'jobs'));
         }
     }
+    // A saved clip or recording opens in the person's video player.
+    function openFile(path) {
+        transientActivity = null;
+        activityNow = Date.now();
+        Quickshell.execDetached(['xdg-open', path]);
+    }
     function openActivity() {
         if (services.toolWorkspace) services.toolWorkspace.showActivity();
         if (services.popups) services.popups.open('left', outputId);
@@ -112,6 +118,7 @@ Item {
         if (!event) return;
         activityNow = Date.now();
         transientActivity = IslandLogic.transientFrom(event, activityNow);
+        transientEnd.interval = IslandLogic.transientMs(event);
         transientEnd.restart();
     }
     Timer {
@@ -274,6 +281,7 @@ Item {
             if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
             else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
             else if (kind === 'game' && root.gameMode) root.gameMode.resume();
+            else if (IslandLogic.openablePath(root.activity)) root.openFile(IslandLogic.openablePath(root.activity));
             else if (IslandLogic.opensActivity(root.activity)) root.openActivity();
             else root.activated();
         }
