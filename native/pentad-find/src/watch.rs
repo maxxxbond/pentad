@@ -482,6 +482,11 @@ impl Walk<'_> {
             if let Some(stale) = displaced {
                 // This folder was known under another entry; the disk says it is here now.
                 if stale != task.id && index.is_alive(stale) && index.parent(stale) != NONE {
+                    // The stale entry's name may already stand for another folder that has just
+                    // moved in: its parent's listing gave that entry back for it, and its visit may
+                    // be queued or running on another thread. Removing the entry drops that folder
+                    // too, and no event will bring it back, so the parent is listed again.
+                    self.missed.lock().unwrap().push(index.parent(stale));
                     index.remove(stale);
                 }
             }
