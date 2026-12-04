@@ -3,7 +3,6 @@ import QtQuick
 import qs.components
 import qs.theme
 import '../../logic/lock-screen.mjs' as LockLogic
-import '../../logic/shapes.mjs' as Shapes
 
 // The password field: typed characters show as dots, never as text, unless PAM asks a question
 // whose answer it marks visible. The text lives in one TextInput per screen and in auth.draft.
@@ -64,8 +63,6 @@ Item {
     }
 
     readonly property real dotSize: Metrics.space3 + 2
-    // A new number every time the field appears, so the shapes lean differently each time.
-    readonly property int tiltSeed: Math.floor(Math.random() * 0x7fffffff)
     readonly property real dotStep: dotSize + Metrics.statusGap
 
     opacity: auth.busy ? 0.6 : 1
@@ -157,19 +154,17 @@ Item {
                         width: root.dotStep
                         height: root.dotSize
 
-                        // Each character lands as a dot and settles into a shape of its own, turning
-                        // to a lean of its own as it does. Shape and lean depend on the position and
-                        // a per-screen random number only, so the row says nothing about what was typed.
-                        PentadMorph {
-                            width: root.dotSize
-                            height: root.dotSize
-                            enterFrom: Shapes.dot
-                            glyph: slot.lit ? Shapes.characterShape(slot.index) : Shapes.dot
+                        // Every character is the same plain dot, so the row says nothing about
+                        // what was typed. A new dot grows in; a removed one shrinks away.
+                        Rectangle {
+                            x: Math.round((root.dotSize - width) / 2)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.round(root.dotSize * 0.75)
+                            height: width
+                            radius: width / 2
                             color: Theme.tokens.text
                             opacity: slot.lit ? 1 : 0
                             scale: slot.lit ? 1 : 0.5
-                            rotation: slot.lit ? Shapes.characterTilt(slot.index, root.tiltSeed) : 0
-                            Behavior on rotation { PentadSpatialAnimation { speed: "fast" } }
                             Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
                             Behavior on scale { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
                         }

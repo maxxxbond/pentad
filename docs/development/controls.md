@@ -360,7 +360,6 @@ Where it is used:
 
 - **Play and pause** in every `MediaButton`: the triangle is cut down the middle and each half becomes a bar. The player card's button also rounds from a square into a circle while music plays.
 - **The active workspace** in `WorkspaceSwitcher`: the circle flows to the next workspace. Its leading edge runs ahead on a quick spring (`lead`), the trailing edge lets go late (`trail`), and the capsule in between thins a little.
-- **Password characters** on the lock screen: each lands as a dot and settles into one of six clean shapes (`characterShape(index)`): circle, rounded square, pentagon, pill, hexagon, triangle. They are balanced by eye: every shape has the same area and its centre of area in the middle of its box, so the triangle stands taller than the square. Each also turns to a lean of its own (`characterTilt(index, seed)`, up to 28° either way, a new seed every time the lock screen appears). Shape and lean depend on the position and the seed only, never on the character.
 
 Add a glyph to `shapes.mjs` on the grid of the icon it stands in for, so it sits where the icon sat, and cover it in `tests/quickshell/shape-morph.test.mjs`.
 
