@@ -55,7 +55,8 @@ Item {
             visible: picture.status === Image.Ready
             blurEnabled: true
             blurMax: 64
-            blur: 1
+            // Softened, not erased: the wallpaper's shapes stay readable behind the clock.
+            blur: 0.6
         }
 
         Rectangle {
@@ -64,222 +65,132 @@ Item {
         }
     }
 
-    // Clock and card scale down together on short screens.
+    // The clock and the capsule scale down together on short screens.
     Item {
         id: stage
         anchors.fill: parent
         scale: Math.min(1, root.height / 900)
         opacity: 0
 
+        // Two groups, one above the other: what time it is, and who may come back in.
         LockClock {
             id: clock
             context: root.context
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.round(parent.height * 0.28 - implicitHeight / 2)
+            y: Math.round(parent.height * 0.42 - implicitHeight - Metrics.space6 / 2 + slide.offset / 2)
         }
 
-        ContinuousSurface {
-            id: card
-            width: Metrics.lockCardWidth
-            height: content.implicitHeight + 2 * content.inset
+        Column {
+            id: entry
             anchors.horizontalCenter: parent.horizontalCenter
-            y: clock.y + clock.implicitHeight + Metrics.attachedShoulder + slide.offset
-            extent: Metrics.radiusPopover
-            fill: Theme.tokens.surface
-            castsShadow: true
+            y: clock.y + clock.implicitHeight + Metrics.space6 * 2 + slide.offset
+            width: password.implicitWidth
+            spacing: Metrics.space2
 
             QtObject {
                 id: slide
-                property real offset: Metrics.activityPadding * 2
+                property real offset: Metrics.space4
             }
 
-            Column {
-                id: content
-                readonly property int inset: Metrics.activityPadding + Metrics.capsulePadding
-                x: inset
-                y: inset
-                width: card.width - 2 * inset
-                spacing: Metrics.activityPadding
+            LockPasswordField {
+                id: password
+                objectName: "lockPasswordField"
+                width: parent.width
+                context: root.context
+                auth: root.auth
+            }
 
-                // The session header of the control centre: a disc, the name over the host, and
-                // the session actions in one capsule.
-                Item {
-                    width: parent.width
-                    height: Metrics.controlLarge + Metrics.capsulePadding
-
-                    Item {
-                        id: avatar
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Metrics.controlLarge - Metrics.capsulePadding
-                        height: width
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: Theme.tokens.surfaceRaised
-                            visible: face.status !== Image.Ready
-
-                            PentadLogo {
-                                anchors.centerIn: parent
-                                pixelSize: Metrics.logo - Metrics.capsulePadding
-                                color: Theme.tokens.textStrong
-                                Accessible.ignored: true
-                            }
-                        }
-
-                        Image {
-                            id: face
-                            anchors.fill: parent
-                            source: root.context.hasFace ? "file://" + root.context.facePath.split("/").map(encodeURIComponent).join("/") : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: false
-                            visible: false
-                            sourceSize: Qt.size(width * 2, height * 2)
-                        }
-
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: face
-                            visible: face.status === Image.Ready
-                            maskEnabled: true
-                            maskSource: faceMask
-                        }
-
-                        Rectangle {
-                            id: faceMask
-                            anchors.fill: parent
-                            radius: width / 2
-                            layer.enabled: true
-                            visible: false
-                        }
-                    }
-
-                    Column {
-                        anchors.left: avatar.right
-                        anchors.leftMargin: Metrics.space3
-                        anchors.right: sessionGroup.left
-                        anchors.rightMargin: Metrics.space3
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        PentadText {
-                            width: parent.width
-                            role: "section"
-                            solid: true
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: root.context.userName
-                        }
-                        PentadText {
-                            width: parent.width
-                            visible: text !== ""
-                            role: "caption"
-                            solid: true
-                            color: Theme.tokens.textMuted
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: root.context.hostName
-                        }
-                    }
-
-                    Rectangle {
-                        id: sessionGroup
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: sessionRow.width + 2 * Metrics.capsulePadding
-                        height: Metrics.controlLarge - Metrics.capsulePadding
-                        radius: height / 2
-                        color: Theme.tokens.surfaceRaised
-                        visible: root.context.power.suspend || root.context.power.reboot || root.context.power.poweroff
-
-                        Row {
-                            id: sessionRow
-                            x: Metrics.capsulePadding
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            LockPowerButton {
-                                context: root.context
-                                visible: root.context.power.suspend
-                                implicitWidth: sessionGroup.height - 2 * Metrics.capsulePadding
-                                iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/bedtime-symbolic.svg")
-                                label: root.context.text("Sleep")
-                                onConfirmed: root.context.runPower("suspend")
-                            }
-                            LockPowerButton {
-                                context: root.context
-                                visible: root.context.power.reboot
-                                implicitWidth: sessionGroup.height - 2 * Metrics.capsulePadding
-                                iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/restart-alt-symbolic.svg")
-                                label: root.context.text("Restart")
-                                onConfirmed: root.context.runPower("reboot")
-                            }
-                            LockPowerButton {
-                                context: root.context
-                                visible: root.context.power.poweroff
-                                implicitWidth: sessionGroup.height - 2 * Metrics.capsulePadding
-                                iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/power-settings-new-symbolic.svg")
-                                label: root.context.text("Shut down")
-                                onConfirmed: root.context.runPower("poweroff")
-                            }
-                        }
-                    }
-                }
-
-                LockPasswordField {
-                    objectName: "lockPasswordField"
-                    width: parent.width
-                    context: root.context
-                    auth: root.auth
-                }
-
-                // One line for the PAM question, a notice or Caps Lock; it takes room only when shown.
-                Item {
-                    width: parent.width
-                    height: root.showNotice || root.context.capsLock ? noticeText.implicitHeight : 0
-                    Behavior on height { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
-                    clip: true
-
-                    PentadText {
-                        id: noticeText
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        role: "caption"
-                        color: root.showNotice
-                            ? (root.auth.state.notice === "pam" && !root.auth.state.pamError ? Theme.tokens.textMuted : Theme.tokens.error)
-                            : Theme.tokens.warning
-                        text: root.showNotice ? root.notice : root.context.text("Caps Lock is on")
-                        Accessible.role: Accessible.AlertMessage
-                        Accessible.name: text
-                    }
-                }
+            // One line for the PAM question, a notice or Caps Lock, right under the capsule.
+            PentadText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                role: "caption"
+                opacity: root.showNotice || root.context.capsLock ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard } }
+                color: root.showNotice
+                    ? (root.auth.state.notice === "pam" && !root.auth.state.pamError ? Theme.tokens.textMuted : Theme.tokens.error)
+                    : Theme.tokens.warning
+                text: root.showNotice ? root.notice : root.context.text("Caps Lock is on")
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
             }
         }
     }
 
-    Row {
-        anchors.right: parent.right
+    // The session dock: the keyboard layout and the power actions in one floating capsule, the
+    // way the bar groups its status items.
+    ContinuousSurface {
+        id: dock
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.margins: Metrics.attachedShoulder
-        spacing: Metrics.statusGap
-        visible: root.context.layout !== ""
+        anchors.bottomMargin: Metrics.space6
+        width: dockRow.width + 2 * Metrics.capsulePadding
+        height: Metrics.controlLarge
+        capsule: true
+        fill: Theme.tokens.surface
+        castsShadow: true
         opacity: stage.opacity
+        visible: layoutLabel.visible || sessionRow.visible
 
-        // The layout as the bar shows it: the code alone, no glyph.
-        PentadText {
+        Row {
+            id: dockRow
+            x: Metrics.capsulePadding
             anchors.verticalCenter: parent.verticalCenter
-            role: "section"
-            color: Theme.tokens.textStrong
-            Accessible.name: root.context.text("Keyboard layout") + ": " + text
-            wrapMode: Text.NoWrap
-            textFormat: Text.PlainText
-            text: root.context.layout
+            spacing: Metrics.capsulePadding
+
+            PentadText {
+                id: layoutLabel
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.context.layout !== ""
+                width: Math.max(implicitWidth + Metrics.space4, dock.height - 2 * Metrics.capsulePadding)
+                horizontalAlignment: Text.AlignHCenter
+                role: "body"
+                font.weight: Font.DemiBold
+                color: Theme.tokens.textStrong
+                wrapMode: Text.NoWrap
+                textFormat: Text.PlainText
+                text: root.context.layout
+                Accessible.name: root.context.text("Keyboard layout") + ": " + text
+            }
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: layoutLabel.visible && sessionRow.visible
+                width: 1
+                height: Metrics.space4
+                color: Theme.tokens.outline
+            }
+
+            Row {
+                id: sessionRow
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.context.power.suspend || root.context.power.reboot || root.context.power.poweroff
+
+                LockPowerButton {
+                    context: root.context
+                    visible: root.context.power.suspend
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/bedtime-symbolic.svg")
+                    label: root.context.text("Sleep")
+                    onConfirmed: root.context.runPower("suspend")
+                }
+                LockPowerButton {
+                    context: root.context
+                    visible: root.context.power.reboot
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/restart-alt-symbolic.svg")
+                    label: root.context.text("Restart")
+                    onConfirmed: root.context.runPower("reboot")
+                }
+                LockPowerButton {
+                    context: root.context
+                    visible: root.context.power.poweroff
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/power-settings-new-symbolic.svg")
+                    label: root.context.text("Shut down")
+                    onConfirmed: root.context.runPower("poweroff")
+                }
+            }
         }
     }
 

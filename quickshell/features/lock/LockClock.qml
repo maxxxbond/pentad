@@ -12,11 +12,18 @@ Item {
     readonly property string time: Qt.formatTime(clock.date, "HH:mm")
 
     implicitWidth: Math.max(digits.width, date.implicitWidth)
-    implicitHeight: digits.height + date.implicitHeight
+    implicitHeight: date.y + date.implicitHeight
 
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
+    }
+
+    // The digits' baseline: the date hangs from it, not from the bottom of the line box, so time
+    // and date read as one block.
+    FontMetrics {
+        id: clockFont
+        font: digitMetrics.font
     }
 
     TextMetrics {
@@ -100,9 +107,9 @@ Item {
 
     PentadText {
         id: date
-        anchors.top: digits.bottom
+        y: Math.round(clockFont.ascent + Metrics.space3)
         anchors.horizontalCenter: parent.horizontalCenter
-        role: "title"
+        role: "section"
         solid: true
         wrapMode: Text.NoWrap
         textFormat: Text.PlainText
