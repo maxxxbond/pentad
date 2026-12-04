@@ -490,6 +490,11 @@ impl Walk<'_> {
                     if there.is_some_and(|info| (info.dev(), info.ino()) != key) {
                         self.missed.lock().unwrap().push(stale);
                     } else {
+                        // A folder may move in under that name right after the look: its parent's
+                        // listing gives the entry back for it, and its visit may already be queued.
+                        // Removing the entry drops that folder too, and no event brings it back, so
+                        // the parent is listed again.
+                        self.missed.lock().unwrap().push(index.parent(stale));
                         index.remove(stale);
                     }
                 }
