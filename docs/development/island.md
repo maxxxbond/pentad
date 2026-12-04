@@ -33,3 +33,28 @@ a recorder the island simply never shows that activity.
 
 The view is `features/bar/IslandActivity.qml`, inside `LiveIsland.qml`. Icons come from the bundled
 Material pack `assets/icons/material/activity/` (hashes in its `sources.json`).
+
+## Sound mix
+
+A right click on the island opens its menu even while a game waits there (a left click resumes the
+game). The menu's Media page carries the sound mix, `features/system/SoundMix.qml`: one level for each
+kind of sound that plays, in this order, and only for the kinds that play now:
+
+- **Game**: the streams of a game that game mode knows (`services.gameMode.audioGames`), matched by the
+  window's process id, or by the stream's program or application name against the game's class or
+  title, or a stream with `media.role` Game.
+- **Voice chat**: `media.role` Communication or Phone, or a known voice chat program (Discord and its
+  clients, TeamSpeak, Mumble and others).
+- **Music**: `media.role` Music, or a known music player (Spotify, Rhythmbox, Amberol and others).
+
+Anything else (a browser, a notification sound) keeps its own level in the sound popup's app list. The
+rules are in `quickshell/logic/sound-mix.mjs`. A role's level is its loudest stream; moving it sets every
+stream of the role, and its icon mutes them all.
+
+With more than one output device, the end of each level shows the device the role plays on. Pressing it
+(or the wheel over it) sends every stream of the role to the next device through
+`services.audio.setStreamOutput`, which writes `target.object` for the stream into PipeWire's default
+metadata with `pw-metadata`; WirePlumber moves the stream and remembers the device for that application.
+Sending a stream to the default device clears the target, so it follows the default again. A stream
+marked `node.dont-move` stays where it is and the menu reports that the device did not answer in time.
+Without `pw-metadata` (package `pipewire`) the move fails with a message and nothing else changes.

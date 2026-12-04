@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.components
 import qs.features.shelf
+import qs.features.system
 import qs.theme
 import '../../logic/drag-drop.mjs' as DropLogic
 import '../../logic/shelf.mjs' as ShelfLogic
@@ -209,9 +210,17 @@ Column {
                 karaokeEnabled: root.services.activity.karaoke
                 onKaraokeChanged: function(enabled) { root.services.activity.karaoke = enabled; }
             }
+            // The game, voice chat and music, one level each, and where each plays.
+            SoundMix {
+                id: soundMix
+                width: parent.width
+                services: root.services
+                consumerId: "activity-sound-mix:" + root.outputId
+                presented: root.visible && root.currentIndex === 0 && !root.readOnly
+            }
             Item {
                 width: parent.width; height: 156
-                visible: !card.player
+                visible: !card.player && !soundMix.visible
                 Column {
                     anchors.centerIn: parent
                     spacing: Metrics.space3

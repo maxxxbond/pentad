@@ -300,9 +300,12 @@ Item {
     MouseArea {
         anchors.fill: parent
         objectName: 'island-menu-trigger'
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         // While recording or in a focus session, the island is the stop button, as its hover state says.
-        onPressed: {
+        // A right click always opens the island's menu (the music card and the sound mix), so a game
+        // waiting in the background still reaches its levels.
+        onPressed: function(mouse) {
+            if (mouse.button === Qt.RightButton) { root.activated(); return; }
             const kind = root.activity ? root.activity.kind : '';
             if (kind === 'recording' && root.gameRecording && !root.areaRecording) root.gameCapture.toggleRecording();
             else if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');

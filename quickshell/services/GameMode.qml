@@ -66,6 +66,8 @@ QtObject {
     // The games still open, last played first ({ address, key, title, since }), and the one the island
     // shows: the last played unless the mouse wheel picked another.
     property var games: []
+    // The open games with their process, so the island's sound mix finds their audio: { key, title, pid }.
+    readonly property var audioGames: games.map(game => ({ key: game.key, title: game.title, pid: Number(pids[game.address]) || 0 }))
     property string picked: ""
     readonly property var pickedGame: games.find(game => game.address === picked) || games[0] || null
     readonly property int pickedIndex: pickedGame ? games.indexOf(pickedGame) : -1

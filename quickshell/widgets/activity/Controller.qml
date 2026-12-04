@@ -117,6 +117,8 @@ QtObject {
         readonly property var quickSettings: root.services.quickSettings
         readonly property var focusSessions: root.services.focusSessions
         readonly property var gameMode: root.services.gameMode
+        // The island menu's sound mix: the game, voice chat and music levels and their devices.
+        readonly property var audio: root.services.audio
         readonly property var toolWorkspace: root.services.toolWorkspace
         readonly property var fileTools: root.services.fileTools
         readonly property var jobs: root.services.jobs

@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../logic/audio.mjs" as AudioLogic
 import "../logic/microphone-use.mjs" as MicrophoneUse
+import "../logic/sound-mix.mjs" as SoundMix
 
 QtObject {
     id: root
@@ -19,6 +20,8 @@ QtObject {
     property var probes: ({})
     property var probeGenerations: ({})
     property var mixerConsumers: ({})
+    // Output moves in flight, by stream identity: { requestId, targetId, worker }.
+    property var routes: ({})
     property var nodeIdentities: []
     property var knownNodes: []
     property int nextNodeIdentity: 1
@@ -274,8 +277,21 @@ QtObject {
             muted: confirmed ? confirmed.muted : node.audio.muted
         });
     }
+    // The output device each playback stream plays on, by node id: the device end of its links.
+    function streamOutputs() {
+        const outputs = {};
+        const groups = backend.linkGroups ? backend.linkGroups.values : [];
+        for (let i = 0; i < groups.length; ++i) {
+            const group = groups[i];
+            if (!group || !group.source || !group.target) continue;
+            if (!group.source.isStream || group.source.isSink || group.target.isStream || !group.target.isSink) continue;
+            outputs[nodeId(group.source)] = nodeId(group.target);
+        }
+        return outputs;
+    }
     function playbackStreams() {
         if (!active || !mixerConsumersCount || !backend.nodes) return [];
+        const outputs = streamOutputs();
         return backend.nodes.values.filter(function(node) {
             return node && node.ready && node.isStream && !node.isSink && node.audio;
         }).map(function(node) {
@@ -287,8 +303,14 @@ QtObject {
                 || node.description || node.nickname || node.name || "Unknown application";
             const mediaName = props["media.name"] || "";
             const confirmed = confirmedAudio[id];
+            const route = routes[id];
             return {
                 id: id, nodeId: nodeId(node), appName: String(appName),
+                binary: String(props["application.process.binary"] || ""),
+                processId: Number(props["application.process.id"]) || 0,
+                mediaRole: String(props["media.role"] || ""),
+                outputId: route ? route.targetId : (outputs[nodeId(node)] || ""),
+                pendingOutput: !!route,
                 label: String(mediaName || appName), mediaName: String(mediaName),
                 icon: String(props["application.icon-name"] || props["application.icon"] || ""),
                 volume: AudioLogic.roundVolume(confirmed ? confirmed.volume : node.audio.volume),
@@ -525,6 +547,8 @@ QtObject {
     function cancelForBackend(reason) {
         const keys = Object.keys(operations);
         for (let i = 0; i < keys.length; ++i) finishOperation(keys[i], false, reason);
+        const moves = Object.keys(routes);
+        for (let i = 0; i < moves.length; ++i) finishRoute(moves[i], false, reason);
     }
     function validateWrite(kind) {
         if (safeMode) return "safe-mode";
@@ -590,6 +614,84 @@ QtObject {
             operation.worker.running = true;
         }
         return id;
+    }
+    // Sends one playback stream to an output device; the default device clears the choice, so the
+    // stream follows the default again. WirePlumber remembers the choice for that application.
+    function setStreamOutput(streamId, outputId) {
+        const id = requestId();
+        if (safeMode || !active) {
+            finishLater(id, { ok: false, reason: safeMode ? "safe-mode" : (preview ? "preview" : "unavailable") });
+            return id;
+        }
+        const node = streamNode(streamId);
+        if (!node) { finishLater(id, { ok: false, reason: "device-removed" }); return id; }
+        const device = typeof outputId === "string" ? findNode("output", outputId) : null;
+        if (!device) { finishLater(id, { ok: false, reason: "unavailable" }); return id; }
+        const toDefault = !!backend.defaultAudioSink && nodeId(backend.defaultAudioSink) === outputId;
+        const command = SoundMix.routeCommand(nodeId(node), String(device.name || ""), toDefault);
+        if (!command) { finishLater(id, { ok: false, reason: "unsupported" }); return id; }
+        finishRoute(streamId, false, "superseded");
+        if (backendOverride) {
+            const ok = typeof backend.moveStream === "function" && backend.moveStream(node, device) !== false;
+            finishLater(id, { ok: ok, reason: ok ? "ok" : "unavailable" });
+            return id;
+        }
+        const worker = routeWorker.createObject(root, { streamId: streamId, command: command });
+        if (!worker) { finishLater(id, { ok: false, reason: "unavailable" }); return id; }
+        routes = Object.assign({}, routes, { [streamId]: { requestId: id, targetId: outputId, worker: worker } });
+        worker.running = true;
+        return id;
+    }
+    function finishRoute(streamId, ok, reason) {
+        const route = routes[streamId];
+        if (!route) return;
+        const next = Object.assign({}, routes);
+        delete next[streamId];
+        routes = next;
+        if (route.worker) {
+            route.worker.settled = true;
+            route.worker.deadline.stop();
+            if (route.worker.running) route.worker.signal(9);
+            route.worker.destroy();
+        }
+        finishLater(route.requestId, ok ? { ok: true, id: route.targetId } : { ok: false, reason: reason });
+    }
+    // A move is done once the stream's link reaches the device it was sent to.
+    function checkRoutes() {
+        const ids = Object.keys(routes);
+        if (!ids.length) return;
+        const outputs = active ? streamOutputs() : {};
+        for (let i = 0; i < ids.length; ++i) {
+            const route = routes[ids[i]], node = streamNode(ids[i]);
+            if (!node) finishRoute(ids[i], false, "device-removed");
+            else if (route.worker && route.worker.written && outputs[nodeId(node)] === route.targetId) finishRoute(ids[i], true, "ok");
+        }
+    }
+    property Component routeWorker: Component {
+        Process {
+            id: mover
+            required property string streamId
+            property bool settled: false
+            property bool written: false
+            stdout: SplitParser { splitMarker: "" }
+            stderr: SplitParser { splitMarker: "" }
+            property Timer deadline: Timer {
+                interval: 3000
+                running: true
+                onTriggered: root.finishRoute(mover.streamId, false, "timeout")
+            }
+            onExited: function(code, exitStatus) {
+                if (settled) return;
+                if (code !== 0 || exitStatus !== 0) { root.finishRoute(streamId, false, "io"); return; }
+                written = true;
+                root.checkRoutes();
+            }
+        }
+    }
+    property Connections linkChanges: Connections {
+        target: root.backend && root.backend.linkGroups ? root.backend.linkGroups : null
+        ignoreUnknownSignals: true
+        function onValuesChanged() { root.checkRoutes(); }
     }
     function adjustVolume(kind, steps) {
         const node = audioNode(kind);
