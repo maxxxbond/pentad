@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/tool-catalog.mjs" as Tools
@@ -59,76 +58,26 @@ Item {
         id: content
         width: root.width
         spacing: Metrics.space3
-        TextArea {
+        PentadTextArea {
             id: source
             objectName: 'text-cleaner-source'
             width: parent.width
-            height: 88
-            wrapMode: TextEdit.Wrap
             placeholderText: root.services.text('Paste or drop text')
-            text: root.services.toolWorkspace.draftFor('pentad.text-cleaner')
-            color: Theme.tokens.text
-            placeholderTextColor: Theme.tokens.textMuted
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Metrics.textBody
+            Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.text-cleaner')
             onTextChanged: {
                 root.services.toolWorkspace.setDraft('pentad.text-cleaner', text);
                 root.clean();
             }
-            background: Rectangle {
-                color: Theme.tokens.surfaceRaised
-                radius: Metrics.radiusSmall
-            }
         }
         // The stage: the text already cleaned, and how much was cut.
-        PentadStage {
+        PentadTextStage {
             id: stage
             objectName: 'text-cleaner-stage'
             width: parent.width
+            resultText: root.result
+            hint: root.services.text('The clean text appears as you type.')
             before: root.result ? root.characters(source.text) : ''
             after: !root.result ? '' : root.result === source.text ? root.services.text('Already clean') : root.characters(root.result)
-            Flickable {
-                id: page
-                visible: !!root.result
-                x: Metrics.space4
-                y: Metrics.space3
-                width: stage.width - 2 * Metrics.space4
-                height: stage.contentHeight - Metrics.space3
-                contentHeight: output.height + Metrics.space2
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                TextEdit {
-                    id: output
-                    objectName: 'text-cleaner-output'
-                    width: page.width
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
-                    text: root.result
-                    color: Theme.tokens.text
-                    selectionColor: Qt.alpha(Theme.tokens.accent, 0.35)
-                    selectedTextColor: Theme.tokens.textStrong
-                    font.family: Theme.tokens.fontFamily
-                    font.pixelSize: Metrics.textBody
-                }
-            }
-            Column {
-                visible: !root.result
-                anchors.centerIn: parent
-                spacing: Metrics.space2
-                PentadIcon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    source: Qt.resolvedUrl('../../assets/icons/material/media/format-align-left-symbolic.svg')
-                    pixelSize: Metrics.menuIcon
-                    color: Theme.tokens.textMuted
-                }
-                PentadText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.services.text('The clean text appears as you type')
-                    role: 'caption'
-                    color: Theme.tokens.textMuted
-                }
-            }
         }
         PentadText {
             visible: !!root.message
