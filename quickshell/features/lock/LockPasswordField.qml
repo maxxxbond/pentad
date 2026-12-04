@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.components
+import QtQuick.Effects
 import qs.theme
 import '../../logic/lock-screen.mjs' as LockLogic
 
@@ -17,8 +18,17 @@ Item {
     readonly property string placeholder: auth.asking && auth.state.prompt !== "" ? auth.state.prompt
         : context.text("Password")
 
-    implicitWidth: Metrics.lockCardWidth - 2 * Metrics.activityPadding * 2
-    implicitHeight: Metrics.controlLarge + Metrics.statusGap
+    // At rest the capsule hugs the name, like the bar's island; it opens to a field once there is
+    // something to show, and stays open through a check and its answer.
+    readonly property bool open: length > 0 || auth.busy || failed || auth.asking
+    readonly property real restWidth: inset + disc + Metrics.activityPadding + nameText.implicitWidth
+        + Metrics.space4 + disc + inset
+    implicitWidth: open ? Metrics.lockCardWidth - Metrics.space6 : restWidth
+    Behavior on implicitWidth { PentadSpatialAnimation { speed: "fast" } }
+    implicitHeight: Metrics.controlLarge + Metrics.space2
+    // The avatar and the unlock circle sit this far inside the capsule, concentric with it.
+    readonly property int disc: Metrics.controlLarge - Metrics.capsulePadding
+    readonly property int inset: Math.round((implicitHeight - disc) / 2)
 
     function submit(): void {
         if (input.text.length > 0 && !root.auth.busy)
@@ -80,8 +90,9 @@ Item {
     ContinuousSurface {
         id: field
         anchors.fill: parent
-        extent: Metrics.radiusMedium
-        fill: Theme.tokens.surfaceRaised
+        capsule: true
+        fill: Theme.tokens.surface
+        castsShadow: true
         // Borderless; only an error draws an edge, in the softened status red.
         edge: root.failed ? Qt.alpha(Theme.tokens.error, 0.7) : "transparent"
 
@@ -122,16 +133,55 @@ Item {
             onTapped: input.forceActiveFocus()
         }
 
-        // A leading glyph, as the Spotlight field leads with its search glyph.
-        PentadIcon {
+        // Who is locked: the Pentad mark, or ~/.face, at the start of the capsule.
+        Item {
             id: lead
             anchors.left: parent.left
-            anchors.leftMargin: Metrics.activityPadding + Metrics.capsulePadding
+            anchors.leftMargin: root.inset
             anchors.verticalCenter: parent.verticalCenter
-            source: Qt.resolvedUrl("../../assets/icons/material/controls/lock-symbolic.svg")
-            pixelSize: Metrics.statusIcon
-            color: root.failed ? Theme.tokens.error : Theme.tokens.textMuted
-            Behavior on color { ColorAnimation { duration: Motion.state } }
+            width: root.disc
+            height: root.disc
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: Theme.tokens.surfaceRaised
+                visible: face.status !== Image.Ready
+
+                PentadLogo {
+                    anchors.centerIn: parent
+                    pixelSize: Metrics.logo - Metrics.capsulePadding
+                    color: Theme.tokens.textStrong
+                    Accessible.ignored: true
+                }
+            }
+
+            Image {
+                id: face
+                anchors.fill: parent
+                source: root.context.hasFace ? "file://" + root.context.facePath.split("/").map(encodeURIComponent).join("/") : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                visible: false
+                sourceSize: Qt.size(width * 2, height * 2)
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                source: face
+                visible: face.status === Image.Ready
+                maskEnabled: true
+                maskSource: faceMask
+            }
+
+            Rectangle {
+                id: faceMask
+                anchors.fill: parent
+                radius: width / 2
+                layer.enabled: true
+                visible: false
+            }
         }
 
         Item {
@@ -198,29 +248,31 @@ Item {
         }
 
         PentadText {
+            id: nameText
             anchors.left: dotArea.left
             anchors.right: dotArea.right
             anchors.verticalCenter: parent.verticalCenter
             visible: root.length === 0
             role: "section"
+            // At rest the capsule names whose session this is; a PAM question takes its place.
+            readonly property bool named: !(root.auth.asking && root.auth.state.prompt !== "") && root.context.userName !== ""
+            font.weight: named ? Font.DemiBold : Font.Normal
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            color: Theme.tokens.textMuted
-            text: root.placeholder
+            color: named ? Theme.tokens.text : Theme.tokens.textMuted
+            text: named ? root.context.userName : root.placeholder
         }
 
         PentadButton {
             id: send
             anchors.right: parent.right
-            // Centred in the field's height, so it sits as far from the end as from the edges.
-            anchors.rightMargin: Math.round((parent.height - height) / 2)
+            anchors.rightMargin: root.inset
             anchors.verticalCenter: parent.verticalCenter
-            controlHeight: Metrics.controlMedium
+            controlHeight: root.disc
             chevron: "right"
             focusPolicy: Qt.NoFocus
-            // The one primary button of the lock surface.
-            variant: "primary"
+            restFill: Theme.tokens.surfaceRaised
             requestedEnabled: root.length > 0 && !root.auth.busy
             accessibleName: root.context.text("Unlock")
             onClicked: root.submit()
