@@ -46,6 +46,7 @@ const toolActions = {
     { id: 'media.gif', label: 'To GIF', verb: 'Make GIF', accepts: ['video/*'], max: 10, options: [choice('width', 'Width', [['320', '320'], ['480', '480'], ['640', '640'], ['800', '800']], '480'), choice('fps', 'Frame rate', [['10', '10 fps'], ['15', '15 fps'], ['24', '24 fps']], '15')], timeoutMs: 30 * MINUTE },
     { id: 'media.audio', label: 'Audio', verb: 'Convert', options: [choice('format', 'Format', [['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'Opus'], ['flac', 'FLAC'], ['wav', 'WAV']], 'mp3')], timeoutMs: 60 * MINUTE },
     { id: 'media.trim', label: 'Trim', verb: 'Trim', max: 1, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 30 * MINUTE },
+    { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
   ],
   'pentad.archive': [
     { id: 'archive.extract', label: 'Extract', verb: 'Extract', accepts: ARCHIVES, max: 20, options: [askedPassword()], timeoutMs: 20 * MINUTE },
@@ -201,7 +202,7 @@ const ACTION_SYMBOLS = {
   'image.convert': 'tools/swap-horiz', 'image.resize': 'tools/aspect-ratio', 'image.compress': 'tools/compress',
   'image.strip': 'tools/location-off', 'image.rotate': 'tools/rotate-right', 'image.pdf': 'tools/picture-as-pdf',
   'image.ocr': 'ocr', 'image.barcode': 'tools/qr-code-2',
-  'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut',
+  'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut', 'media.vertical': 'tools/aspect-ratio',
   'archive.extract': 'tools/unarchive', 'archive.create': 'tools/folder-zip', checksum: 'tools/fingerprint',
 };
 export function actionSymbol(action) { return action && ACTION_SYMBOLS[action.id] || 'tools/pages'; }

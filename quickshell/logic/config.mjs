@@ -66,6 +66,8 @@ export const defaults = {
     gamePlayTime: gameDefaults.gamePlayTime, gameBreakAfter: careDefaults.gameBreakAfter, gameLateAt: careDefaults.gameLateAt,
     replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
     replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
+    replayMic: replayDefaults.replayMic, replayQuality: replayDefaults.replayQuality,
+    replayFps: replayDefaults.replayFps, replayCodec: replayDefaults.replayCodec,
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,

@@ -176,6 +176,32 @@ class FileOperationTests(unittest.TestCase):
             self.run_op('media.audio', [silent])
         self.assertIn('no audio', str(error.exception))
 
+    @unittest.skipUnless(have('ffmpeg') and have('ffprobe'), 'ffmpeg is required')
+    def test_game_clip_exports_keep_tracks_and_windows(self):
+        # A replay clip as the recorder writes it: game sound and the microphone as two tracks.
+        clip = self.root / 'Replay_1.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=3:size=320x180:rate=10',
+                        '-f', 'lavfi', '-i', 'sine=duration=3', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=3',
+                        '-map', '0', '-map', '1', '-map', '2', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', str(clip)], check=True)
+
+        def probe(path, *entries):
+            return subprocess.run(['ffprobe', '-v', 'error', *entries, '-of', 'csv=p=0', str(path)],
+                                  capture_output=True, text=True, check=True).stdout.split()
+
+        trimmed = self.run_op('media.trim', [clip], start='0.5', end='1.5', precise='yes')['outputs'][0]
+        self.assertEqual(trimmed['name'], 'Replay_1-trimmed.mp4')
+        self.assertEqual(len(probe(self.root / trimmed['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 2)
+        self.assertAlmostEqual(float(probe(self.root / trimmed['name'], '-show_entries', 'format=duration')[0]), 1.0, delta=0.15)
+        vertical = self.run_op('media.vertical', [clip], start='1', end='2')['outputs'][0]
+        self.assertEqual(vertical['name'], 'Replay_1-vertical.mp4')
+        self.assertEqual(probe(self.root / vertical['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
+                         ['1080,1920'])
+        self.assertEqual(len(probe(self.root / vertical['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 1)
+        gif = self.run_op('media.gif', [clip], start='0', end='1', width='320', fps='10')['outputs'][0]
+        self.assertEqual(gif['name'], 'Replay_1.gif')
+        with self.assertRaises(ToolError):
+            self.run_op('media.vertical', [clip], start='2', end='1')
+
     @unittest.skipUnless(have('7z') and have('tar'), '7-Zip and tar are required')
     def test_archive_round_trips_and_encrypted_archives(self):
         (self.root / 'one').mkdir()

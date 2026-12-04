@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  clipSeconds, clipsDirectory, replayCommand, replayDefaults, replaySettings, saveState, savedClip, shouldRecord,
+  bufferBytes, bufferStorage, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
+  parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
+  screenshotCommand, shouldRecord, stampedName, thumbnailPath, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
 import { parseDocument, defaults } from '../../quickshell/logic/config.mjs';
 import { feedbackFor } from '../../quickshell/logic/tool-feedback.mjs';
-import { activityPresentation, openablePath, toolResultEvent, transientFrom, transientMs, TRANSIENT_MS, FILE_RESULT_MS }
+import { activityPresentation, editablePath, openablePath, toolResultEvent, transientFrom, transientMs, TRANSIENT_MS, FILE_RESULT_MS }
   from '../../quickshell/logic/island-activities.mjs';
 import { ACTIONS, findAction } from '../../quickshell/logic/hotkeys.mjs';
 
@@ -13,7 +15,7 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
   assert.equal(replayDefaults.replayBuffer, false);
   assert.equal(defaults.interface.replayBuffer, false);
   const settings = replaySettings({});
-  assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true });
+  assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264' });
   assert.equal(shouldRecord(settings, true), false);
   const on = replaySettings({ replayBuffer: true });
   assert.equal(shouldRecord(on, false), false, 'no game open, nothing kept');
@@ -22,9 +24,14 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
 });
 
 test('wrong replay values fall back for the service and are refused in the document', () => {
-  assert.deepEqual(replaySettings({ replayBuffer: 'yes', replayWhen: 'never', replayLength: 45, replayAudio: 1 }),
-    { enabled: false, when: 'games', seconds: 30, audio: true });
-  assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 60 })).ok, true);
+  assert.deepEqual(replaySettings({ replayBuffer: 'yes', replayWhen: 'never', replayLength: 45, replayAudio: 1,
+    replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9' }),
+    { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264' });
+  assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 1200, replayMic: true,
+    replayQuality: 'ultra', replayFps: 120, replayCodec: 'av1' })).ok, true);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayFps: 144 })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayCodec: 'vp9' })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayMic: 'yes' })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayLength: 45 })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayWhen: 'sometimes' })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: 1 })).ok, false);
@@ -34,15 +41,111 @@ test('wrong replay values fall back for the service and are refused in the docum
   assert.equal(old.value.replayBuffer, false);
 });
 
-test('the recorder command keeps one screen in memory and writes clips to the folder', () => {
-  assert.deepEqual(replayCommand({ output: 'DP-1', directory: '/home/a/Videos/Clips', seconds: 30, audio: true }),
-    ['gpu-screen-recorder', '-w', 'DP-1', '-c', 'mp4', '-f', '60', '-r', '30', '-a', 'default_output', '-o', '/home/a/Videos/Clips']);
-  assert.deepEqual(replayCommand({ output: 'HDMI-A-1', directory: '/v', seconds: 120, audio: false }),
-    ['gpu-screen-recorder', '-w', 'HDMI-A-1', '-c', 'mp4', '-f', '60', '-r', '120', '-o', '/v']);
-  assert.equal(replayCommand({ output: '', directory: '/v' }), null);
-  assert.equal(replayCommand({ output: 'DP-1', directory: 'relative' }), null);
-  assert.equal(replayCommand({ output: 'DP-1', directory: '/v', seconds: 45 }), null);
-  assert.equal(replayCommand({ output: 'DP 1', directory: '/v' }), null);
+test('the buffer encodes on the graphics card at a constant bitrate and records the session on the same recorder', () => {
+  const settings = replaySettings({ replayBuffer: true });
+  assert.deepEqual(replayCommand({ output: 'DP-1', directory: '/home/a/Videos/Clips', settings, width: 2560, height: 1440 }),
+    ['gpu-screen-recorder', '-w', 'DP-1', '-c', 'mp4', '-r', '30', '-replay-storage', 'ram',
+      '-f', '60', '-k', 'h264', '-bm', 'cbr', '-q', '17500', '-a', 'default_output',
+      '-ro', '/home/a/Videos/Clips', '-o', '/home/a/Videos/Clips']);
+  const quiet = replaySettings({ replayBuffer: true, replayAudio: false, replayLength: 120 });
+  assert.equal(replayCommand({ output: 'HDMI-A-1', directory: '/v', settings: quiet }).includes('-a'), false);
+  assert.equal(replayCommand({ output: '', directory: '/v', settings }), null);
+  assert.equal(replayCommand({ output: 'DP-1', directory: 'relative', settings }), null);
+  assert.equal(replayCommand({ output: 'DP 1', directory: '/v', settings }), null);
+  assert.equal(replayCommand({ output: 'DP-1', directory: '/v', settings: Object.assign({}, settings, { seconds: 45 }) }), null);
+});
+
+test('the microphone is its own audio track', () => {
+  const both = replaySettings({ replayBuffer: true, replayMic: true });
+  const command = replayCommand({ output: 'DP-1', directory: '/v', settings: both });
+  assert.deepEqual(command.slice(command.indexOf('-a'), command.indexOf('-ro')), ['-a', 'default_output', '-a', 'default_input']);
+  const micOnly = replaySettings({ replayAudio: false, replayMic: true });
+  const solo = recordingCommand({ output: 'DP-1', path: '/v/Recording_1.mp4', settings: micOnly });
+  assert.deepEqual(solo.slice(solo.indexOf('-a')), ['-a', 'default_input', '-o', '/v/Recording_1.mp4']);
+  // Never merged into one track with |.
+  assert.equal(command.some(part => part.includes('|')), false);
+});
+
+test('bitrate follows screen, frame rate, quality and format; long buffers move to the disk', () => {
+  assert.equal(videoKbps({ width: 1920, height: 1080, fps: 60, quality: 'high' }), 10000);
+  assert.equal(videoKbps({ width: 1920, height: 1080, fps: 60, quality: 'high', codec: 'hevc' }), 6500);
+  assert.equal(videoKbps({ width: 3840, height: 2160, fps: 120, quality: 'ultra' }), 100000, 'capped');
+  assert.equal(videoKbps({ width: 1280, height: 720, fps: 30, quality: 'standard' }), 4000, 'floor');
+  assert.equal(videoKbps({}), videoKbps({ width: 1920, height: 1080 }), 'unknown size counts as 1080p');
+  const short = replaySettings({ replayBuffer: true, replayLength: 120 });
+  assert.equal(bufferStorage(short, 2560, 1440), 'ram');
+  assert.ok(bufferBytes(short, 2560, 1440) < RAM_LIMIT_BYTES);
+  const long = replaySettings({ replayBuffer: true, replayLength: 1200 });
+  assert.equal(bufferStorage(long, 2560, 1440), 'disk');
+  assert.equal(replayCommand({ output: 'DP-1', directory: '/v', settings: long, width: 2560, height: 1440 })[8], 'disk');
+  assert.equal(formatBytes(bufferBytes(short, 2560, 1440)), '264 MB');
+  assert.equal(formatBytes(2.62e9), '2.6 GB');
+  assert.equal(formatLength(30), '30 s');
+  assert.equal(formatLength(1200), '20 min');
+  assert.equal(formatLength(90), '1:30 min');
+});
+
+test('a lone recording and a game screenshot write to stamped files', () => {
+  const settings = replaySettings({});
+  const date = new Date(2026, 11, 4, 1, 2, 3);
+  assert.equal(stampedName('Recording', date, 'mp4'), 'Recording_2026-12-04_01-02-03.mp4');
+  assert.deepEqual(recordingCommand({ output: 'DP-1', path: '/v/Recording_x.mp4', settings, width: 1920, height: 1080 }),
+    ['gpu-screen-recorder', '-w', 'DP-1', '-c', 'mp4', '-f', '60', '-k', 'h264', '-bm', 'cbr', '-q', '10000',
+      '-a', 'default_output', '-o', '/v/Recording_x.mp4']);
+  assert.equal(recordingCommand({ output: 'DP-1', path: 'x.mp4', settings }), null);
+  assert.deepEqual(screenshotCommand({ output: 'DP-1', path: '/v/Screenshot_x.png' }), ['grim', '-t', 'png', '-o', 'DP-1', '/v/Screenshot_x.png']);
+  assert.equal(screenshotCommand({ output: '', path: '/v/a.png' }), null);
+  assert.equal(screenshotCommand({ output: 'DP-1', path: '/v/a.jpg' }), null);
+});
+
+test('quick saves offer the recorder\'s fixed stretches shorter than the buffer', () => {
+  assert.deepEqual(quickSaves(30).map(item => item.seconds), [10]);
+  assert.deepEqual(quickSaves(120).map(item => item.seconds), [10, 30, 60]);
+  assert.deepEqual(quickSaves(1200).map(item => item.seconds), [60, 300, 600]);
+  assert.equal(saveSignal(30), SIGRTMIN + 2);
+  assert.equal(saveSignal(600), SIGRTMIN + 5);
+  assert.equal(saveSignal(0), SIGUSR1, 'the whole buffer');
+});
+
+test('the overlay lists the newest captures of the clips folder', () => {
+  const text = [
+    '1700000010.5\t1000\t/v/Clips/Replay_2026-12-04_01-00-00.mp4',
+    '1700000030.0\t2000\t/v/Clips/Video_2026-12-04_01-05-00.mp4',
+    '1700000020.0\t300\t/v/Clips/Screenshot_2026-12-04_01-02-00.png',
+    '1700000040.0\t5\t/v/Clips/notes.txt',
+    '1700000050.0\t5\t/v/Clips/.partial.mp4',
+    '1700000060.0\t5\t/v/Other/Replay.mp4',
+    'garbage',
+  ].join('\n');
+  const list = parseCaptures(text, '/v/Clips', 10);
+  assert.deepEqual(list.map(item => item.kind), ['recording', 'screenshot', 'clip']);
+  assert.equal(list[0].modified, 1700000030000);
+  assert.equal(list[0].bytes, 2000);
+  assert.equal(parseCaptures(text, '/v/Clips', 1).length, 1);
+  assert.equal(captureKind('/v/Recording_1.mp4'), 'recording');
+  assert.equal(captureKind('/v/Replay_1.mkv'), 'clip');
+  assert.equal(captureKind('/v/a.txt'), '');
+  const thumb = thumbnailPath('/c/pentad/clips', list[2]);
+  assert.match(thumb, /^\/c\/pentad\/clips\/[0-9a-f]+\.jpg$/);
+  assert.notEqual(thumbnailPath('/c', Object.assign({}, list[2], { modified: 1 })), thumb, 'a changed file gets a new picture');
+  assert.equal(thumbnailPath('/c', list[1]), '/v/Clips/Screenshot_2026-12-04_01-02-00.png');
+});
+
+test('the clip editor hands trims, GIFs and vertical videos to the file tools', () => {
+  const capture = { path: '/v/Clips/Replay #1.mp4', kind: 'clip', modified: 1, bytes: 42 };
+  assert.deepEqual(clampRange(-3, 50, 30, 1), { start: 0, end: 30 });
+  assert.deepEqual(clampRange(29.8, 30, 30, 1), { start: 29, end: 30 });
+  assert.deepEqual(clampRange(5, 5.2, 30, 1), { start: 5, end: 6 });
+  const trim = exportJob('trim', capture, { start: 2, end: 12.34 }, 30);
+  assert.equal(trim.actionId, 'media.trim');
+  assert.deepEqual(trim.options, { start: '2.0', end: '12.3', precise: 'yes' });
+  assert.equal(trim.inputs[0].uri, 'file:///v/Clips/Replay%20%231.mp4');
+  assert.equal(trim.source, 'clip');
+  const gif = exportJob('gif', capture, { start: 0, end: 30 }, 30);
+  assert.deepEqual(gif.options, { width: '480', fps: '15' }, 'the whole clip needs no window');
+  assert.equal(exportJob('vertical', capture, { start: 1, end: 9 }, 30).actionId, 'media.vertical');
+  assert.equal(exportJob('blur', capture, null, 30), null);
+  assert.equal(exportJob('gif', { path: '/v/a.png', kind: 'screenshot' }, null, 0), null);
 });
 
 test('clips go to Clips in the Videos folder, or ~/Videos/Clips', () => {
@@ -81,17 +184,31 @@ test('the hotkey says why it cannot save', () => {
   }
 });
 
-test('a saved clip shows in the island, stays longer and plays on press', () => {
+test('a saved clip shows in the island, stays longer and opens the clip editor on press', () => {
   const feedback = feedbackFor('replay', { ok: true, reason: 'ok', path: '/v/Clips/a.mp4', seconds: 30 });
-  assert.deepEqual(feedback, { tone: 'success', title: 'Clip saved', detail: 'Last 30 s', path: '/v/Clips/a.mp4' });
+  assert.deepEqual(feedback, { tone: 'success', title: 'Clip saved', detail: 'Last 30 s', path: '/v/Clips/a.mp4', edit: true });
+  assert.equal(feedbackFor('replay', { ok: true, path: '/v/a.mp4', seconds: 300 }).detail, 'Last 5 min');
   const event = toolResultEvent(feedback);
   assert.equal(event.path, '/v/Clips/a.mp4');
   assert.equal(openablePath(event), '/v/Clips/a.mp4');
+  assert.equal(editablePath(event), '/v/Clips/a.mp4');
   assert.equal(transientMs(event), FILE_RESULT_MS);
   assert.equal(transientFrom(event, 100).until, 100 + FILE_RESULT_MS);
   const view = activityPresentation(event);
-  assert.equal(view.hoverTitle, 'Play');
-  assert.equal(view.hoverIcon, 'media/play-arrow');
+  assert.equal(view.hoverTitle, 'Edit');
+  assert.equal(view.hoverIcon, 'tools/content-cut');
+  // A session recording edits too; a screenshot opens; a screen recording of an area plays.
+  const recording = toolResultEvent(feedbackFor('game-record', { ok: true, path: '/v/Clips/Video_1.mp4' }));
+  assert.equal(editablePath(recording), '/v/Clips/Video_1.mp4');
+  assert.equal(feedbackFor('game-record', { ok: true }), null, 'a start is shown as the recording itself');
+  const shot = toolResultEvent(feedbackFor('game-shot', { ok: true, path: '/v/Clips/Screenshot_1.png' }));
+  assert.equal(shot.title, 'Screenshot saved');
+  assert.equal(editablePath(shot), '');
+  assert.equal(activityPresentation(shot).hoverTitle, 'Open');
+  const area = toolResultEvent(feedbackFor('record', { ok: true, message: 'Recording stopped', path: '/v/r.mp4' }));
+  assert.equal(activityPresentation(area).hoverTitle, 'Play');
+  for (const reason of ['missing-grim', 'record-failed', 'no-screen'])
+    assert.equal(feedbackFor('game-shot', { ok: false, reason }).tone, 'error', reason);
   // A result without a file keeps the short hold and opens nothing.
   const plain = toolResultEvent(feedbackFor('ocr', { ok: true, words: 2 }));
   assert.equal(openablePath(plain), '');
@@ -101,9 +218,14 @@ test('a saved clip shows in the island, stays longer and plays on press', () => 
   assert.equal(toolResultEvent({ tone: 'error', title: 'x', path: '/v/a.mp4' }).path, undefined);
 });
 
-test('the save key is a capture hotkey on Alt+F10', () => {
-  const item = findAction(ACTIONS, 'capture-replay');
-  assert.equal(item.group, 'capture');
-  assert.equal(item.defaultKeys, 'Alt+F10');
-  assert.equal(item.command, undefined, 'handled by FeatureShortcuts, not Desktop.command');
+test('game capture keys are capture hotkeys where gamers expect them', () => {
+  const keys = { 'capture-replay': 'Alt+F10', 'capture-game-record': 'Alt+F9', 'capture-game-screenshot': 'Alt+F1', 'game-overlay': 'Alt+Z' };
+  for (const id of Object.keys(keys)) {
+    const item = findAction(ACTIONS, id);
+    assert.equal(item.group, 'capture', id);
+    assert.equal(item.defaultKeys, keys[id], id);
+    assert.equal(item.command, undefined, 'handled by FeatureShortcuts, not Desktop.command');
+  }
+  const used = ACTIONS.map(item => item.defaultKeys).filter(Boolean);
+  assert.equal(new Set(used).size, used.length, 'no two defaults share a key');
 });

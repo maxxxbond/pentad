@@ -63,6 +63,11 @@ export const ACTIONS = Object.freeze([
   action('capture-color', 'capture', 'Pick color', '', { command: 'color-picker' }),
   // Saves the instant replay buffer (services/InstantReplay.qml); Alt+F10 is where gamers expect it.
   action('capture-replay', 'capture', 'Save replay clip', 'Alt+F10'),
+  // A recording of the whole game session, riding on the replay recorder when it runs (Alt+F9, as gamers know it).
+  action('capture-game-record', 'capture', 'Record the game', 'Alt+F9'),
+  action('capture-game-screenshot', 'capture', 'Game screenshot', 'Alt+F1'),
+  // The game overlay (shell/GameOverlayHost.qml): replay state, quick saves and the latest captures.
+  action('game-overlay', 'capture', 'Game overlay', 'Alt+Z'),
 
   action('text-translate', 'text', 'Translate', 'Super+Alt+T', { instant: 'translate' }),
   action('text-clean', 'text', 'Clean up', '', { instant: 'clean' }),

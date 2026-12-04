@@ -27,3 +27,5 @@ AppAppearance 1.0 AppAppearance.qml
 PolkitAgentSurface 1.0 PolkitAgentSurface.qml
 WelcomeWindow 1.0 WelcomeWindow.qml
 WelcomeHost 1.0 WelcomeHost.qml
+GameOverlayHost 1.0 GameOverlayHost.qml
+GameToastHost 1.0 GameToastHost.qml

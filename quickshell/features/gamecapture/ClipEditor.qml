@@ -1,0 +1,260 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs.theme
+import qs.components
+import "../../logic/instant-replay.mjs" as Rules
+
+// The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
+// trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
+// the island shows their progress and the result while the game goes on; the overlay closes once
+// one starts.
+Item {
+    id: root
+    required property var services
+    // { path, kind, modified, bytes } from services.instantReplay.captures, or a path alone.
+    property var capture: null
+    signal backRequested
+    signal exportStarted(string kind)
+
+    readonly property var player: playerLoader.item
+    // The player is optional (QtMultimedia): without it the length comes from ffprobe.
+    readonly property bool playable: playerLoader.status === Loader.Ready && !!player && !player.broken
+    readonly property var probed: services.instantReplay && services.instantReplay.durations ? services.instantReplay.durations : ({})
+    readonly property real duration: player && player.duration > 0 ? player.duration : capture && probed[capture.path] > 0 ? probed[capture.path] : previewDuration
+    property real start: 0
+    property real end: 0
+    readonly property real length: Math.max(0, end - start)
+    readonly property bool hasRange: duration > 0
+    readonly property string fileName: capture ? String(capture.path).split('/').pop() : ''
+    // Set for a picture of the editor with no clip to play.
+    property real previewDuration: 0
+
+    function t(source, args) {
+        return typeof services.text === 'function' ? services.text(source, args) : source;
+    }
+    function icon(symbol) {
+        return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
+    }
+
+    onDurationChanged: if (duration > 0 && end <= 0) {
+        start = 0;
+        end = duration;
+    }
+    onCaptureChanged: {
+        start = 0;
+        end = duration > 0 ? duration : 0;
+    }
+
+    function togglePlay() {
+        if (!player)
+            return;
+        if (player.playing) {
+            player.pause();
+            return;
+        }
+        if (player.position < start || player.position >= end - 0.05)
+            player.seek(start);
+        player.play();
+    }
+    function exportAs(kind) {
+        const jobs = services.jobs;
+        const job = Rules.exportJob(kind, capture, {
+            start: start,
+            end: end
+        }, duration);
+        if (!jobs || !job)
+            return;
+        if (player)
+            player.pause();
+        job.label = t(job.label);
+        jobs.start(job);
+        exportStarted(kind);
+    }
+
+    implicitHeight: column.implicitHeight
+    Keys.onSpacePressed: togglePlay()
+
+    Column {
+        id: column
+        width: parent.width
+        spacing: Metrics.space3
+
+        // Back, the file and its length.
+        Item {
+            width: parent.width
+            height: Metrics.controlMedium
+            PentadButton {
+                id: back
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Metrics.controlMedium
+                iconSource: root.icon('media/arrow-back')
+                iconSize: Metrics.statusIcon
+                accessibleName: root.t('Back to captures')
+                onClicked: root.backRequested()
+            }
+            Column {
+                anchors.left: back.right
+                anchors.leftMargin: Metrics.space3
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space1
+                PentadText {
+                    width: parent.width
+                    role: 'section'
+                    solid: true
+                    text: root.t('Edit clip')
+                    color: Theme.tokens.textStrong
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
+                }
+                PentadText {
+                    width: parent.width
+                    role: 'caption'
+                    solid: true
+                    text: root.fileName + (root.hasRange ? '  ·  ' + Rules.formatClock(root.duration) : '')
+                    color: Theme.tokens.textMuted
+                    elide: Text.ElideMiddle
+                    wrapMode: Text.NoWrap
+                }
+            }
+        }
+
+        // The clip itself.
+        // Rounded like the cards around it; the picture is clipped to the same corners.
+        ContinuousSurface {
+            id: screen
+            width: parent.width
+            height: Math.round(width * 9 / 16)
+            extent: Metrics.radiusMedium
+            fill: Theme.tokens.layerWell
+            Loader {
+                id: playerLoader
+                anchors.fill: parent
+                active: !!root.capture && root.previewDuration <= 0
+                source: Qt.resolvedUrl('ClipPlayer.qml')
+                onLoaded: {
+                    item.source = 'file://' + root.capture.path;
+                    item.stopAt = Qt.binding(() => root.end);
+                }
+            }
+            Image {
+                // Until the first frame plays, and for a picture of the editor.
+                anchors.fill: parent
+                visible: !root.player || !root.player.ready
+                source: root.capture ? root.services.instantReplay.thumbnailFor(root.capture) : ''
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+            }
+            PentadText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Metrics.space3
+                visible: !root.playable && root.previewDuration <= 0
+                role: 'caption'
+                color: Theme.tokens.onGlass
+                text: root.t('No preview here; trimming still works')
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.togglePlay()
+            }
+            // Play or pause, in the middle while the clip is paused.
+            Rectangle {
+                anchors.centerIn: parent
+                visible: (root.playable || root.previewDuration > 0) && (!root.player || !root.player.playing)
+                width: Metrics.controlLarge + Metrics.space3
+                height: width
+                radius: width / 2
+                color: Theme.tokens.glass
+                PentadIcon {
+                    anchors.centerIn: parent
+                    source: root.icon('media/play-arrow')
+                    pixelSize: Metrics.statusIcon + 4
+                    color: Theme.tokens.onGlass
+                }
+            }
+        }
+
+        TrimBar {
+            width: parent.width
+            total: root.duration
+            start: root.start
+            end: root.end
+            position: root.player ? root.player.position : root.start
+            startName: root.t('Start of the clip')
+            endName: root.t('End of the clip')
+            onRangeMoved: function (from, to) {
+                root.start = from;
+                root.end = to;
+            }
+            onSeekRequested: function (seconds) {
+                if (root.player)
+                    root.player.seek(seconds);
+            }
+        }
+
+        // From, length, to.
+        Item {
+            width: parent.width
+            height: Metrics.textCaption + 2
+            PentadText {
+                anchors.left: parent.left
+                role: 'caption'
+                solid: true
+                color: Theme.tokens.textMuted
+                text: Rules.formatClock(root.start, true)
+            }
+            PentadText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                role: 'caption'
+                solid: true
+                color: Theme.tokens.text
+                text: root.t('{length} kept', {
+                    length: Rules.formatClock(root.length, true)
+                })
+            }
+            PentadText {
+                anchors.right: parent.right
+                role: 'caption'
+                solid: true
+                color: Theme.tokens.textMuted
+                text: Rules.formatClock(root.end, true)
+            }
+        }
+
+        // What to make of it.
+        Row {
+            spacing: Metrics.space2
+            PentadButton {
+                variant: 'primary'
+                leadingIcon: root.icon('tools/content-cut')
+                text: root.t('Save trimmed')
+                enabled: root.length > 0 && !!root.services.jobs
+                onClicked: root.exportAs('trim')
+            }
+            PentadButton {
+                leadingIcon: root.icon('tools/gif-box')
+                text: root.t('GIF')
+                enabled: root.length > 0 && !!root.services.jobs
+                onClicked: root.exportAs('gif')
+            }
+            PentadButton {
+                leadingIcon: root.icon('tools/aspect-ratio')
+                text: root.t('Vertical video')
+                enabled: root.length > 0 && !!root.services.jobs
+                onClicked: root.exportAs('vertical')
+            }
+        }
+        PentadText {
+            width: parent.width
+            visible: root.length > Rules.GIF_MAX_SECONDS
+            role: 'caption'
+            color: Theme.tokens.textMuted
+            text: root.t('A GIF is best under {count} s; longer ones get large.', {
+                count: Rules.GIF_MAX_SECONDS
+            })
+        }
+    }
+}

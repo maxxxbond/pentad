@@ -44,17 +44,55 @@ def _ffmpeg(job, argv, timeout=3600, source=None):
         raise
 
 
+def _window(options):
+    """The optional From/To stretch of the input as ffmpeg input options (before -i)."""
+    start = parse_time(options.get('start'), 'Start') or 0.0
+    end = parse_time(options.get('end'), 'End')
+    if end is not None and end <= start:
+        raise ToolError('End must be after start')
+    return (['-ss', f'{start:.3f}'] if start > 0 else []) + (['-to', f'{end:.3f}'] if end is not None else [])
+
+
 def media_gif(job, options):
     width = choice(options, 'width', ('320', '480', '640', '800'), '480')
     fps = choice(options, 'fps', ('10', '15', '24'), '15')
+    window = _window(options)
     graph = (f"fps={fps},scale='min(iw\\,{width})':-1:flags=lanczos,split[a][b];"
              '[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4')
     for path in each(job.inputs):
         name = job.link(path)
         out = job.scratch(name + '.gif')
-        _ffmpeg(job, ['-i', name, '-vf', graph, '-loop', '0', out.name], source=name)
+        _ffmpeg(job, [*window, '-i', name, '-vf', graph, '-loop', '0', out.name], source=None if window else name)
         job.publish(out, split_name(path.name)[0], '.gif')
     return {}
+
+
+def media_vertical(job, options):
+    """A 9:16 video for phones and short-video apps: the middle of a wide picture, 1080 × 1920,
+    with every audio track mixed into one, since those apps play only the first."""
+    window = _window(options)
+    graph = "crop='min(iw\\,ih*9/16)':ih,scale=1080:1920:flags=lanczos,setsar=1"
+    for path in each(job.inputs):
+        name = job.link(path)
+        out = job.scratch(name + '.vertical.mp4')
+        tracks = _audio_tracks(job, name)
+        audio = ([] if tracks == 0 else ['-map', '0:a:0'] if tracks == 1 else
+                 ['-filter_complex', f"amix=inputs={tracks}:normalize=0[a]", '-map', '[a]'])
+        _ffmpeg(job, [*window, '-i', name, '-map', '0:v:0', *audio, '-vf', graph, '-c:v', 'libx264', '-preset', 'veryfast',
+                      '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out.name],
+                source=None if window else name)
+        job.publish(out, split_name(path.name)[0] + '-vertical', '.mp4')
+    return {}
+
+
+def _audio_tracks(job, name):
+    """How many audio tracks a file has: game sound and the microphone are recorded apart."""
+    try:
+        _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', name],
+                        job.work, 30)
+        return len([line for line in out.decode('utf-8', 'replace').splitlines() if line.strip()])
+    except ToolError:
+        return 1
 
 
 def media_video(job, options):
@@ -101,6 +139,12 @@ def media_trim(job, options):
     suffix = split_name(path.name)[1].lower() or '.mp4'
     out = job.scratch(name + '.trim' + suffix)
     window = ['-ss', f'{start:.3f}'] + (['-to', f'{end:.3f}'] if end is not None else [])
+    if choice(options, 'precise', ('no', 'yes'), 'no') == 'yes':
+        # To the frame: the picture is encoded again, every audio track is kept as it is.
+        _ffmpeg(job, [*window, '-i', name, '-map', '0:v:0', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast',
+                      '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', out.name])
+        job.publish(out, split_name(path.name)[0] + '-trimmed', suffix)
+        return {}
     _ffmpeg(job, [*window, '-i', name, '-map', '0', '-c', 'copy', out.name])
     job.publish(out, split_name(path.name)[0] + '-trimmed', suffix)
     return {'summary': 'Cut at the nearest keyframes, without re-encoding'}

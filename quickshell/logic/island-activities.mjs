@@ -66,13 +66,21 @@ export function toolResultEvent(feedback, source = '') {
   if (!feedback || !feedback.title) return null;
   const event = { kind: 'tool-result', tone: feedback.tone === 'error' ? 'error' : 'success',
     title: String(feedback.title), detail: String(feedback.detail || '') };
-  if (feedback.path && event.tone === 'success') event.path = String(feedback.path);
+  if (feedback.path && event.tone === 'success') {
+    event.path = String(feedback.path);
+    if (feedback.edit === true) event.edit = true;
+  }
   return source ? Object.assign(event, { source: String(source) }) : event;
 }
 
 // A result the island opens when pressed: the saved file's path, or ''.
 export function openablePath(activity) {
   return !!activity && activity.kind === 'tool-result' && typeof activity.path === 'string' ? activity.path : '';
+}
+
+// A saved clip or game recording, which the island opens in the clip editor rather than a player.
+export function editablePath(activity) {
+  return openablePath(activity) && activity.edit === true ? activity.path : '';
 }
 
 // Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity list.
@@ -179,7 +187,7 @@ export function activityPresentation(activity, text = english, plural = englishP
     case 'tool-result':
       return activity.path
         ? { icon: 'screenshot/check', tone: activity.tone, title: activity.title, detail: activity.detail,
-          hoverIcon: 'media/play-arrow', hoverTitle: text('Play') }
+          hoverIcon: activity.edit ? 'tools/content-cut' : 'media/play-arrow', hoverTitle: activity.edit ? text('Edit') : /\.(png|jpe?g|webp)$/i.test(activity.path) ? text('Open') : text('Play') }
         : { icon: activity.tone === 'error' ? 'screenshot/error' : 'screenshot/check', tone: activity.tone,
           title: activity.title, detail: activity.detail };
     case 'file-jobs':

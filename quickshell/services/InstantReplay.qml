@@ -6,14 +6,17 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/instant-replay.mjs" as Rules
 
-// Instant replay (logic/instant-replay.mjs).
+// Game capture (logic/instant-replay.mjs): instant replay, session recordings, game screenshots and
+// the captures the game overlay lists.
 //
-// While it is on (Settings → Games, off by default) gpu-screen-recorder keeps the last 15 s to 2 min
-// of the focused screen in memory: only while a game is open, or always. save() asks the recorder to
-// write that memory to a clip in Videos/Clips; the recorder prints the clip's path and the island
-// shows it, ready to play (Desktop.toolFinished('replay', ...)). The recorder is optional: without
-// it the hotkey says which program is missing. Nothing runs while the setting is off, in preview or
-// in safe mode.
+// While replay is on (Settings → Games, off by default) gpu-screen-recorder keeps the last 15 s to
+// 20 min of the focused screen, encoded on the graphics card at a constant bitrate: only while a game
+// is open, or always. save() writes the buffer to a clip in Videos/Clips, saveLast() a fixed stretch
+// of it. toggleRecording() records the whole session: on the replay recorder when it runs (one
+// encoder for both), else with a recorder of its own. screenshot() keeps the focused screen with
+// grim. Every result reaches the island through Desktop.toolFinished('replay' | 'game-record' |
+// 'game-shot', ...). The recorder is optional: without it the keys say which program is missing.
+// Nothing runs while replay is off and nothing is recorded, in preview or in safe mode.
 QtObject {
     id: root
     property var config
@@ -25,10 +28,12 @@ QtObject {
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var settings: Rules.replaySettings(documentValue)
-    readonly property bool enabled: settings.enabled && !preview && !safeMode
+    readonly property bool live: !preview && !safeMode
+    readonly property bool enabled: settings.enabled && live
     // A game counts while it is open, on screen or waiting in the background.
     readonly property bool gameOpen: !!gameMode && (gameMode.playing === true || (gameMode.games || []).length > 0)
-    readonly property bool wanted: enabled && Rules.shouldRecord(settings, gameOpen)
+    // A recording of its own holds the screen; the buffer waits until it ends.
+    readonly property bool wanted: enabled && Rules.shouldRecord(settings, gameOpen) && !soloRecorder.running
     // Whether the buffer is filling now.
     readonly property bool active: recorder.running && started && !stopping
     property string directory: ""
@@ -37,40 +42,87 @@ QtObject {
     property bool started: false
     property bool stopping: false
     property bool saving: false
+    property int savingSeconds: 0
     property double startedAt: 0
     property string lastError: ""
     property string runningKey: ""
+    // The size of the screen the buffer keeps, for the bitrate and the memory it takes.
+    property int screenWidth: 0
+    property int screenHeight: 0
+    readonly property double bufferBytes: Rules.bufferBytes(settings, screenWidth, screenHeight)
+    readonly property string bufferStorage: Rules.bufferStorage(settings, screenWidth, screenHeight)
+
+    // A session recording: on the buffer's recorder, or on one of its own.
+    readonly property bool recording: bufferRecording || soloRecorder.running
+    property bool bufferRecording: false
+    property bool recordingStopping: false
+    property double recordingSince: 0
+    property string soloPath: ""
+    // Waiting for the folder before a key can do its work: 'record' or 'screenshot'.
+    property string pendingAction: ""
+
+    // The game overlay (shell/GameOverlayHost.qml) and the capture its editor shows.
+    property bool overlayOpen: false
+    property string editing: ""
+    // The newest captures in the clips folder ({ path, kind, modified, bytes }), newest first.
+    property var captures: []
+    // Made thumbnails by capture path.
+    property var thumbnails: ({})
+    readonly property string thumbnailDirectory: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/pentad/clips"
+    property var thumbnailQueue: []
+    // Clip lengths in seconds by path, for the editor's range when no player can tell (ffprobe).
+    property var durations: ({})
+    property bool cacheReady: false
 
     function t(source, args) { return i18n && typeof i18n.text === "function" ? i18n.text(source, args) : source; }
 
     onWantedChanged: { failed = false; Qt.callLater(reconcile); }
     onSettingsChanged: { failed = false; available = true; Qt.callLater(reconcile); }
     Component.onCompleted: Qt.callLater(reconcile)
-    Component.onDestruction: if (recorder.running) recorder.signal(2)
+    Component.onDestruction: {
+        if (recorder.running) recorder.signal(Rules.SIGINT);
+        if (soloRecorder.running) soloRecorder.signal(Rules.SIGINT);
+    }
+
+    function focusedScreen() {
+        const monitor = Hyprland.focusedMonitor;
+        if (!monitor) return null;
+        const details = monitor.lastIpcObject || ({});
+        return { name: String(monitor.name || ""), width: Number(monitor.width || details.width || 0),
+            height: Number(monitor.height || details.height || 0) };
+    }
 
     function command() {
-        const monitor = Hyprland.focusedMonitor;
-        return Rules.replayCommand({ output: monitor ? String(monitor.name) : "", directory: directory,
-            seconds: settings.seconds, audio: settings.audio });
+        const screen = focusedScreen();
+        if (!screen) return null;
+        screenWidth = screen.width;
+        screenHeight = screen.height;
+        return Rules.replayCommand({ output: screen.name, directory: directory, settings: settings,
+            width: screen.width, height: screen.height });
+    }
+
+    // Finds the clips folder once; the action that waited for it runs afterwards.
+    function ensureDirectory() {
+        if (directory) return true;
+        if (!folderProbe.running && !folderMaker.running) folderProbe.running = true;
+        return false;
     }
 
     // Brings the recorder in line with the settings: starts it, stops it, or restarts it when the
-    // length or the sound changed.
+    // length, quality or sound changed. A session recording on the buffer is never cut short by a
+    // settings change; it is saved first when the buffer has to stop.
     function reconcile() {
         if (!wanted) {
             stop();
             return;
         }
-        if (failed || !available || folderProbe.running || folderMaker.running) return;
-        if (!directory) {
-            folderProbe.running = true;
-            return;
-        }
+        if (failed || !available) return;
+        if (!ensureDirectory()) return;
         const next = command();
         if (!next) return;
         const key = JSON.stringify(next);
         if (recorder.running) {
-            if (key !== runningKey) stop();
+            if (key !== runningKey && !bufferRecording) stop();
             return;
         }
         runningKey = key;
@@ -83,34 +135,210 @@ QtObject {
 
     function stop() {
         if (!recorder.running || stopping) return;
+        if (bufferRecording) {
+            // Saves the recording; the buffer stops once its path arrives (or the deadline passes).
+            stopRecording();
+            return;
+        }
         stopping = true;
-        if (saving) finish({ ok: false, reason: "replay-off", message: "" });
-        recorder.signal(2);
+        if (saving) finish("replay", { ok: false, reason: "replay-off", message: "" });
+        recorder.signal(Rules.SIGINT);
     }
 
-    function finish(result) {
-        saving = false;
-        saveDeadline.stop();
-        if (desktop && desktop.toolWorking === "replay") desktop.toolWorking = "";
-        if (desktop) desktop.toolFinished("replay", result);
+    function finish(kind, result) {
+        if (kind === "replay") {
+            saving = false;
+            saveDeadline.stop();
+        }
+        if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
+        if (desktop) desktop.toolFinished(kind, result);
+        if (result && result.ok) refreshCaptures();
     }
 
-    // The hotkey: writes the buffer to a clip, or says why it cannot.
-    function save() {
+    // The save key: writes the whole buffer to a clip, or says why it cannot.
+    function save() { return saveLast(0); }
+
+    // Writes the last `seconds` of the buffer (one of Rules.SAVE_WINDOWS), or all of it for 0.
+    function saveLast(seconds) {
         if (saving) return false;
         const state = Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
             available: available, running: active, failed: failed });
         if (state !== "save") {
             const reasons = { off: "replay-off", waiting: "replay-waiting", missing: "missing-recorder",
                 starting: "replay-starting", failed: "replay-failed" };
-            finish({ ok: false, reason: reasons[state] || "replay-failed", message: "" });
+            finish("replay", { ok: false, reason: reasons[state] || "replay-failed", message: "" });
             return false;
         }
         saving = true;
+        savingSeconds = seconds > 0 && seconds < settings.seconds ? seconds : 0;
         if (desktop) desktop.toolWorking = "replay";
         saveDeadline.restart();
-        recorder.signal(10);
+        recorder.signal(savingSeconds > 0 ? Rules.saveSignal(savingSeconds) : Rules.SIGUSR1);
         return true;
+    }
+
+    // The record key: starts or stops a recording of the whole game.
+    function toggleRecording() {
+        if (!live) return false;
+        if (recording) return stopRecording();
+        if (!available) {
+            finish("game-record", { ok: false, reason: "missing-recorder", message: "" });
+            return false;
+        }
+        if (!ensureDirectory()) {
+            pendingAction = "record";
+            return true;
+        }
+        if (active) {
+            bufferRecording = true;
+            recordingStopping = false;
+            recordingSince = Date.now();
+            recorder.signal(Rules.SIGRTMIN);
+            return true;
+        }
+        const screen = focusedScreen();
+        const path = directory + "/" + Rules.stampedName("Recording", new Date(), "mp4");
+        const next = screen ? Rules.recordingCommand({ output: screen.name, path: path, settings: settings,
+            width: screen.width, height: screen.height }) : null;
+        if (!next) {
+            finish("game-record", { ok: false, reason: "no-screen", message: "" });
+            return false;
+        }
+        // The buffer gives the screen to the recording; it starts again when the recording ends.
+        if (recorder.running) {
+            stopping = true;
+            recorder.signal(Rules.SIGINT);
+        }
+        soloPath = path;
+        soloRecorder.command = next;
+        soloRecorder.running = true;
+        return true;
+    }
+
+    function stopRecording() {
+        if (bufferRecording) {
+            if (recordingStopping) return true;
+            recordingStopping = true;
+            recordingDeadline.restart();
+            recorder.signal(Rules.SIGRTMIN);
+            return true;
+        }
+        if (soloRecorder.running) {
+            soloRecorder.signal(Rules.SIGINT);
+            return true;
+        }
+        return false;
+    }
+
+    function recordingSaved(path) {
+        bufferRecording = false;
+        recordingStopping = false;
+        recordingDeadline.stop();
+        recordingSince = 0;
+        finish("game-record", path ? { ok: true, reason: "ok", message: "", path: path }
+            : { ok: false, reason: "record-failed", message: "" });
+        Qt.callLater(reconcile);
+    }
+
+    // The screenshot key: the focused screen as the compositor shows it, into the clips folder.
+    function screenshot() {
+        if (!live || shooter.running) return false;
+        if (!ensureDirectory()) {
+            pendingAction = "screenshot";
+            return true;
+        }
+        const screen = focusedScreen();
+        const path = directory + "/" + Rules.stampedName("Screenshot", new Date(), "png");
+        const next = screen ? Rules.screenshotCommand({ output: screen.name, path: path }) : null;
+        if (!next) {
+            finish("game-shot", { ok: false, reason: "no-screen", message: "" });
+            return false;
+        }
+        shooter.path = path;
+        shooter.command = next;
+        shooter.running = true;
+        return true;
+    }
+
+    // From the overlay: it closes first, so the screenshot shows the game alone.
+    function screenshotAfterOverlay() {
+        closeOverlay();
+        shotDelay.restart();
+    }
+    property Timer shotDelay: Timer {
+        interval: 250
+        onTriggered: root.screenshot()
+    }
+
+    function runPending() {
+        const action = pendingAction;
+        pendingAction = "";
+        if (action === "record") toggleRecording();
+        else if (action === "screenshot") screenshot();
+    }
+
+    // ---- the overlay ----
+
+    function toggleOverlay() {
+        if (overlayOpen) closeOverlay();
+        else openOverlay("");
+    }
+    onEditingChanged: if (editing && !(durations[editing] > 0) && !prober.running) {
+        prober.path = editing;
+        prober.command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", editing];
+        prober.running = true;
+    }
+    function openOverlay(path) {
+        if (!live) return;
+        editing = path || "";
+        overlayOpen = true;
+        if (ensureDirectory()) refreshCaptures();
+    }
+    // The island's way into the editor for a clip it just showed.
+    function openEditor(path) { openOverlay(path); }
+    function closeOverlay() {
+        overlayOpen = false;
+        editing = "";
+    }
+
+    function refreshCaptures() {
+        if (!directory || lister.running) return;
+        lister.command = ["find", directory, "-maxdepth", "1", "-type", "f", "-printf", "%T@\t%s\t%p\n"];
+        lister.running = true;
+    }
+
+    function queueThumbnails() {
+        const queue = thumbnailQueue.slice();
+        for (const capture of captures) {
+            if (capture.kind === "screenshot" || thumbnails[capture.path] || queue.some(item => item.path === capture.path)) continue;
+            queue.push(capture);
+        }
+        thumbnailQueue = queue;
+        nextThumbnail();
+    }
+    function nextThumbnail() {
+        if (!cacheReady) {
+            if (!cacheMaker.running) cacheMaker.running = true;
+            return;
+        }
+        if (thumbnailMaker.running || thumbnailQueue.length === 0) return;
+        const capture = thumbnailQueue[0];
+        thumbnailMaker.capture = capture;
+        thumbnailMaker.target = Rules.thumbnailPath(thumbnailDirectory, capture);
+        thumbnailMaker.command = Rules.thumbnailCommand(capture.path, thumbnailMaker.target);
+        thumbnailMaker.running = true;
+    }
+    function thumbnailFor(capture) {
+        if (!capture) return "";
+        if (capture.kind === "screenshot") return capture.path;
+        return thumbnails[capture.path] || "";
+    }
+
+    function showFolder() {
+        if (directory) Quickshell.execDetached(["xdg-open", directory]);
+    }
+    function openCapture(path) {
+        if (path) Quickshell.execDetached(["xdg-open", path]);
     }
 
     function failure(message) {
@@ -121,7 +349,11 @@ QtObject {
 
     property Timer saveDeadline: Timer {
         interval: Rules.SAVE_TIMEOUT_MS
-        onTriggered: if (root.saving) root.finish({ ok: false, reason: "timeout", message: "" })
+        onTriggered: if (root.saving) root.finish("replay", { ok: false, reason: "timeout", message: "" })
+    }
+    property Timer recordingDeadline: Timer {
+        interval: Rules.SAVE_TIMEOUT_MS
+        onTriggered: if (root.bufferRecording) root.recordingSaved("")
     }
 
     // The Videos folder (xdg-user-dir), then Clips inside it.
@@ -152,6 +384,10 @@ QtObject {
             if (code === 0) root.directory = folder;
             else root.failure(root.t("Could not create the folder {path}.", { path: folder }));
             Qt.callLater(root.reconcile);
+            if (code === 0) {
+                Qt.callLater(root.runPending);
+                if (root.overlayOpen) Qt.callLater(root.refreshCaptures);
+            }
         }
     }
 
@@ -160,8 +396,14 @@ QtObject {
             onRead: function(line) {
                 const path = Rules.savedClip(line, root.directory);
                 if (!path) return;
-                root.finish({ ok: true, reason: "ok", message: "", path: path,
-                    seconds: Rules.clipSeconds(root.settings.seconds, root.startedAt, Date.now()) });
+                if (root.bufferRecording && root.recordingStopping && Rules.captureKind(path) === "recording") {
+                    root.recordingSaved(path);
+                    return;
+                }
+                if (!root.saving) return;
+                const whole = Rules.clipSeconds(root.settings.seconds, root.startedAt, Date.now());
+                root.finish("replay", { ok: true, reason: "ok", message: "", path: path,
+                    seconds: root.savingSeconds > 0 ? Math.min(root.savingSeconds, whole) : whole });
             }
         }
         stderr: SplitParser {
@@ -179,7 +421,8 @@ QtObject {
             root.stopping = false;
             root.startedAt = 0;
             root.runningKey = "";
-            if (root.saving) root.finish({ ok: false, reason: "replay-failed", message: "" });
+            if (root.saving) root.finish("replay", { ok: false, reason: "replay-failed", message: "" });
+            if (root.bufferRecording) root.recordingSaved("");
             if (!wasStarted) {
                 root.available = false;
                 if (root.wanted) Quickshell.execDetached(["notify-send", "-a", "Pentad", "--", root.t("Instant replay needs gpu-screen-recorder"),
@@ -187,6 +430,91 @@ QtObject {
             }
             else if (!wasStopping && root.wanted && uptime < Rules.MIN_UPTIME_MS) root.failure(root.lastError);
             Qt.callLater(root.reconcile);
+        }
+    }
+
+    // A session recording while no buffer runs.
+    property Process soloRecorder: Process {
+        property bool began: false
+        property double since: 0
+        stdout: SplitParser {}
+        stderr: SplitParser {
+            onRead: function(line) {
+                const text = String(line || "").trim();
+                if (text) root.lastError = text.slice(0, 300);
+            }
+        }
+        onStarted: { began = true; since = Date.now(); root.recordingSince = since; }
+        onRunningChanged: {
+            if (running) return;
+            const ok = began && Date.now() - since > 1000;
+            if (!began) root.available = false;
+            began = false;
+            since = 0;
+            root.recordingSince = 0;
+            root.finish("game-record", ok ? { ok: true, reason: "ok", message: "", path: root.soloPath }
+                : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" });
+            if (!ok && root.available) root.failure(root.lastError);
+            root.soloPath = "";
+            Qt.callLater(root.reconcile);
+        }
+    }
+
+    property Process shooter: Process {
+        property string path: ""
+        property bool began: false
+        stderr: StdioCollector {}
+        onStarted: began = true
+        onExited: function(code) {
+            const saved = path;
+            path = "";
+            began = false;
+            root.finish("game-shot", code === 0 ? { ok: true, reason: "ok", message: "", path: saved }
+                : { ok: false, reason: "failed", message: "" });
+        }
+        onRunningChanged: if (!running && !began && path) {
+            // grim never started.
+            root.finish("game-shot", { ok: false, reason: "missing-grim", message: "" });
+            path = "";
+        }
+    }
+
+    property Process prober: Process {
+        property string path: ""
+        stdout: StdioCollector { id: probeOut }
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            const seconds = parseFloat(String(probeOut.text || "").trim());
+            if (code === 0 && seconds > 0) root.durations = Object.assign({}, root.durations, { [path]: seconds });
+        }
+    }
+    property Process lister: Process {
+        stdout: StdioCollector { id: listOut }
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            root.captures = code === 0 ? Rules.parseCaptures(String(listOut.text || ""), root.directory, 12) : [];
+            root.queueThumbnails();
+        }
+    }
+
+    property Process thumbnailMaker: Process {
+        property var capture: null
+        property string target: ""
+        property bool madeDirectory: false
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            const done = capture;
+            root.thumbnailQueue = root.thumbnailQueue.slice(1);
+            // ffmpeg refuses to overwrite (-n) and exits with 1: an existing thumbnail counts as made.
+            if (done && code <= 1) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: "file://" + target });
+            Qt.callLater(root.nextThumbnail);
+        }
+    }
+    property Process cacheMaker: Process {
+        command: ["mkdir", "-p", "--", root.thumbnailDirectory]
+        onExited: function(code) {
+            root.cacheReady = code === 0;
+            if (root.cacheReady) Qt.callLater(root.nextThumbnail);
         }
     }
 }

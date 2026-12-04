@@ -43,6 +43,7 @@ export function resultName(actionId, options, item) {
   case 'media.gif': return `${stem}.gif`;
   case 'media.audio': return `${stem}.${opts.format || 'mp3'}`;
   case 'media.trim': return `${stem}-trimmed${ext}`;
+  case 'media.vertical': return `${stem}-vertical.mp4`;
   case 'archive.extract': return stem;
   case 'archive.create': return `${stem}.${opts.format || 'zip'}`;
   default: return '';

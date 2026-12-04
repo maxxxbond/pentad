@@ -67,6 +67,15 @@ Scope {
         case 'capture-replay':
             services.instantReplay.save();
             break;
+        case 'capture-game-record':
+            services.instantReplay.toggleRecording();
+            break;
+        case 'capture-game-screenshot':
+            services.instantReplay.screenshot();
+            break;
+        case 'game-overlay':
+            services.instantReplay.toggleOverlay();
+            break;
         case 'tools':
             togglePopup('left');
             break;

@@ -30,9 +30,15 @@ Item {
     // Activities besides music (a recording, screen sharing, the timer, file jobs and passing events such
     // as a charger or a headset connecting) take the island in the order logic/island-activities.mjs sets.
     readonly property var desktopState: services.desktop ? services.desktop.state : null
-    readonly property bool recording: !!desktopState && desktopState.kind === 'ready' && desktopState.value.recording === true
-    property double recordingSince: 0
-    onRecordingChanged: { recordingSince = recording ? Date.now() : 0; activityNow = Date.now() }
+    readonly property bool areaRecording: !!desktopState && desktopState.kind === 'ready' && desktopState.value.recording === true
+    // A recording of the whole game (services.instantReplay), shown and stopped like a screen recording.
+    readonly property var gameCapture: services.instantReplay || null
+    readonly property bool gameRecording: !!gameCapture && gameCapture.recording === true
+    readonly property bool recording: areaRecording || gameRecording
+    property double areaRecordingSince: 0
+    readonly property double recordingSince: gameRecording && !areaRecording ? (gameCapture.recordingSince || Date.now()) : areaRecordingSince
+    onAreaRecordingChanged: { areaRecordingSince = areaRecording ? Date.now() : 0; activityNow = Date.now() }
+    onGameRecordingChanged: activityNow = Date.now()
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
     // Sidebar tool jobs (services.jobs): the island names the job and fills its ring, and shows the
@@ -46,11 +52,16 @@ Item {
             root.showTransient(IslandLogic.toolResultEvent(JobsLogic.finishedNotice(root.jobs.find(jobId), root.text, root.plural), 'jobs'));
         }
     }
-    // A saved clip or recording opens in the person's video player.
+    // A saved recording opens in the person's video player; a game clip opens in the clip editor.
     function openFile(path) {
         transientActivity = null;
         activityNow = Date.now();
         Quickshell.execDetached(['xdg-open', path]);
+    }
+    function editClip(path) {
+        transientActivity = null;
+        activityNow = Date.now();
+        gameCapture.openEditor(path);
     }
     function openActivity() {
         if (services.toolWorkspace) services.toolWorkspace.showActivity();
@@ -293,10 +304,12 @@ Item {
         // While recording or in a focus session, the island is the stop button, as its hover state says.
         onPressed: {
             const kind = root.activity ? root.activity.kind : '';
-            if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
+            if (kind === 'recording' && root.gameRecording && !root.areaRecording) root.gameCapture.toggleRecording();
+            else if (kind === 'recording' && root.services.desktop) root.services.desktop.command('record');
             else if ((kind === 'focus' || kind === 'focus-break') && root.focusSessions) root.focusSessions.stop();
             else if (kind === 'game' && root.gameMode) root.gameMode.resume();
             else if (IslandLogic.opensNotifications(root.activity)) root.openMissed();
+            else if (IslandLogic.editablePath(root.activity) && root.gameCapture) root.editClip(IslandLogic.editablePath(root.activity));
             else if (IslandLogic.openablePath(root.activity)) root.openFile(IslandLogic.openablePath(root.activity));
             else if (IslandLogic.opensActivity(root.activity)) root.openActivity();
             else root.activated();
