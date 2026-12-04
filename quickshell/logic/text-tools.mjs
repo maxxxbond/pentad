@@ -222,6 +222,21 @@ export function convertTimestamp(input, now = Date.now()) {
   return p.ok ? formatTimestamp(p.value, now) : p;
 }
 
+// The timestamp tool's readout: the moment in local time first, as the one main answer, then
+// how long ago it is and the machine formats.
+const readoutOrder = ['local', 'relative', 'iso', 'seconds', 'milliseconds'];
+export function timestampReadout(input, now = Date.now()) {
+  const r = convertTimestamp(input, now);
+  if (!r.ok) return r;
+  const rows = r.value.slice().sort((a, b) => readoutOrder.indexOf(a.id) - readoutOrder.indexOf(b.id));
+  return ok(rows.map(row => {
+    if (row.id !== 'local') return row;
+    // The offset goes to the label, so the main answer stays one line: "2024-12-04 02:06:00".
+    const m = /^(.*) \((UTC[^)]*)\)$/.exec(row.value);
+    return Object.assign({}, row, { emphasized: true, label: m ? 'Local, ' + m[2] : row.label, value: m ? m[1] : row.value });
+  }));
+}
+
 // ---------- Colors ----------
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const toLinear = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));

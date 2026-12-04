@@ -157,7 +157,8 @@ PentadActionBar {
 
 - `PentadDial`: `modes` is `[{ id, label, symbol }]`, with `symbol` a path under `assets/icons/material/` without `-symbolic.svg`. The host owns the state: `current` names the chosen mode and `picked(id)` asks for another. Click, drag, the mouse wheel and the arrow keys turn it; it reports `PageTabList` with `PageTab` cells and follows reduced motion.
 - `PentadStage`: a `layerWell` card whose content goes inside; `contentHeight` is the room above the pill. Leave `after` empty to hide the pill.
-- `PentadReadout`: `label` over a selectable `value`; `emphasized` sets the value in title size for the one main answer.
+- `PentadReadout`: `label` over a selectable `value`; `emphasized` sets the value in title size for the one main answer; `valueMaxHeight` lets a long value (formatted JSON) scroll inside its row.
+- `PentadReadoutGroup`: the result zone of a readout tool, a `layerWell` card holding one `PentadReadout` per entry of `rows` (`[{ id, label, value, emphasized?, maxHeight? }]`). Timestamp, Units and JSON use it: the input on top, the group, then the settings as segments, then a `PentadActionBar` with no primary.
 - `PentadActionBar`: `primaryText` empty hides the primary; `actions` are `[{ id, symbol, name, enabled? }]` and report `activated(id)`.
 
 ## Segmented control

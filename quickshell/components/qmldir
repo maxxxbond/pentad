@@ -58,4 +58,5 @@ PentadProgressRing 1.0 PentadProgressRing.qml
 PentadDial 1.0 PentadDial.qml
 PentadStage 1.0 PentadStage.qml
 PentadReadout 1.0 PentadReadout.qml
+PentadReadoutGroup 1.0 PentadReadoutGroup.qml
 PentadActionBar 1.0 PentadActionBar.qml

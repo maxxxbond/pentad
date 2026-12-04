@@ -161,3 +161,14 @@ test('utf8 decode rejects invalid sequences', () => {
   assert.equal(T.utf8Decode([0xED, 0xA0, 0x80]).ok, false);
   assert.equal(T.utf8Decode(T.utf8Encode('Grüße 😀')).value, 'Grüße 😀');
 });
+
+test('timestamp readout leads with local time and keeps every format', () => {
+  const r = T.timestampReadout('1705320000', NOW);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.value.map(row => row.id), ['local', 'relative', 'iso', 'seconds', 'milliseconds']);
+  assert.deepEqual(r.value.filter(row => row.emphasized).map(row => row.id), ['local']);
+  assert.equal(r.value.find(row => row.id === 'iso').value, '2024-01-15T12:00:00.000Z');
+  assert.match(r.value[0].label, /^Local, UTC[+-]\d\d:\d\d$/);
+  assert.match(r.value[0].value, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+  assert.equal(T.timestampReadout('soon', NOW).ok, false);
+});

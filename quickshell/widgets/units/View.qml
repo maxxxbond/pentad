@@ -1,9 +1,11 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 
+// A readout tool: one amount on top and that amount in every other unit of its kind below, all
+// at once, each row with its own copy button. A unit typed after the number ("42 km") picks the
+// kind and the unit by itself; otherwise the segments under the readout choose them.
 Item {
     id: root
     required property string instanceId
@@ -12,45 +14,101 @@ Item {
     required property var services
     property var controller: null
     property string message: ''
-    property string result: ''
-    readonly property var unitList: category.currentText === 'mass' ? ['kg','g','mg','lb','oz']
-        : category.currentText === 'time' ? ['s','min','h','day']
-            : category.currentText === 'temperature' ? ['C','F','K'] : ['km','m','cm','mm','mi','ft']
-    readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.result, compatibleTypes: ['text/plain'] })
+    property var rows: []
+    property string categoryId: 'length'
+    property string fromId: 'km'
+    // What the readout is converting from now: a unit typed in the field wins over the segments.
+    property string shownCategory: categoryId
+    property string shownFrom: fromId
+    readonly property var category: Tools.unitCategory(shownCategory)
+    readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.rows.map(row => row.value).join('\n'), compatibleTypes: ['text/plain'] })
     readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
     implicitWidth: 330
     implicitHeight: content.implicitHeight
+    function t(source) { return root.services && typeof root.services.text === 'function' ? root.services.text(source) : source; }
     function acceptInput(items, choice) {
         if ((choice !== 'replace' && !(choice === '' && !amount.text)) || !Array.isArray(items) || items.length !== 1 || typeof items[0].value !== 'string') return false;
-        if (Tools.utf8Length(items[0].value) > 4096) { message = 'Input is limited to 4 KiB.'; return false; }
+        if (Tools.utf8Length(items[0].value) > 4096) { message = t('Input is limited to 4 KiB.'); return false; }
         amount.text = items[0].value;
         return true;
     }
-    // Converted as it is typed or a unit changes; there is no run button.
+    // Converted as it is typed or a segment changes; there is no run button.
     function convert() {
-        if (!amount.text.trim()) { root.result = ''; root.message = ''; return; }
-        if (Tools.utf8Length(amount.text) > 4096) { root.result = ''; root.message = 'Input is limited to 4 KiB.'; return; }
-        var r = Tools.convertUnit(amount.text, from.currentText, to.currentText, category.currentText);
-        root.result = r.ok ? String(r.value) + ' ' + to.currentText : '';
-        root.message = r.ok ? '' : r.reason;
+        const text = amount.text.trim();
+        if (!text) { rows = []; message = ''; shownCategory = categoryId; shownFrom = fromId; return; }
+        if (Tools.utf8Length(text) > 4096) { rows = []; message = t('Input is limited to 4 KiB.'); return; }
+        const r = Tools.convertAll(text, fromId, categoryId);
+        if (r.ok) { shownCategory = r.category; shownFrom = r.from; }
+        rows = r.ok ? r.value.map(row => Object.assign({}, row, { label: t(row.label) })) : [];
+        message = r.ok ? '' : t(r.reason);
+    }
+    // Picking a segment while a unit is typed drops the typed unit, so the segment is obeyed.
+    function dropTypedUnit() {
+        const parsed = Tools.parseAmount(amount.text);
+        if (parsed.ok && parsed.unit) amount.text = String(parsed.number);
+    }
+    function pickCategory(id) {
+        dropTypedUnit();
+        categoryId = id;
+        fromId = Tools.unitCategory(id).units[0].id;
+        convert();
+    }
+    function pickFrom(id) {
+        dropTypedUnit();
+        categoryId = shownCategory;
+        fromId = id;
+        convert();
     }
     Column {
         id: content
         width: root.width
-        spacing: Metrics.space2
-        PentadTextField { id: amount; width: parent.width; placeholderText: 'Value'; text: root.services.toolWorkspace.draftFor('pentad.units'); onTextChanged: { root.services.toolWorkspace.setDraft('pentad.units', text); root.convert(); } }
-        PentadComboBox { id: category; width: parent.width; model: ['length','mass','time','temperature']; onCurrentTextChanged: root.convert() }
-        Row {
-            width: parent.width; spacing: Metrics.space2
-            PentadComboBox { id: from; width: (parent.width - 8) / 2; model: root.unitList; onCurrentTextChanged: root.convert() }
-            PentadComboBox { id: to; width: (parent.width - 8) / 2; model: root.unitList; currentIndex: Math.min(1, count - 1); onCurrentTextChanged: root.convert() }
+        spacing: Metrics.space3
+        PentadTextField {
+            id: amount; objectName: 'units-tool-source'; width: parent.width
+            placeholderText: root.t('Amount, like 42 or 42 km')
+            error: !!root.message
+            text: root.services.toolWorkspace.draftFor('pentad.units')
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.units', text); root.convert(); }
+            Component.onCompleted: root.convert()
         }
-        Row {
-            spacing: Metrics.space2
-            TextArea { id: output; visible: !!root.result; readOnly: true; selectByMouse: true; text: root.result; width: 190; height: 42 }
-            PentadButton { text: 'Copy'; visible: !!root.result; onPressed: { output.selectAll(); output.copy(); output.deselect(); } }
-            PentadButton { text: 'Use in another tool'; visible: !!root.result && root.resultTargets.length > 0; onPressed: root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '') }
+        PentadReadoutGroup {
+            objectName: 'units-tool-readout'
+            visible: root.rows.length > 0
+            width: parent.width
+            rows: root.rows
+            rowObjectPrefix: 'units-tool-row'
         }
-        PentadText { visible: !!root.message; text: root.message; role: 'caption'; color: Theme.tokens.error }
+        PentadText { visible: !!root.message; text: root.message; role: 'caption'; color: Theme.tokens.error; wrapMode: Text.Wrap; width: parent.width }
+        Column {
+            width: parent.width
+            spacing: Metrics.space1
+            PentadText { text: root.t('Kind'); role: 'caption'; color: Theme.tokens.textMuted }
+            PentadSegmented {
+                objectName: 'units-tool-category'
+                width: parent.width
+                accessibleName: root.t('Kind')
+                options: Tools.unitCategories.map(item => ({ value: item.id, label: root.t(item.label), description: root.t(item.name || item.label) }))
+                value: root.shownCategory
+                onActivated: function(value) { root.pickCategory(value); }
+            }
+        }
+        Column {
+            width: parent.width
+            spacing: Metrics.space1
+            PentadText { text: root.t('From'); role: 'caption'; color: Theme.tokens.textMuted }
+            PentadSegmented {
+                objectName: 'units-tool-from'
+                width: parent.width
+                accessibleName: root.t('From')
+                options: root.category.units.map(item => ({ value: item.id, label: item.symbol }))
+                value: root.shownFrom
+                onActivated: function(value) { root.pickFrom(value); }
+            }
+        }
+        PentadActionBar {
+            width: parent.width
+            actions: [{ id: 'handoff', symbol: 'tools/input', name: root.t('Use in another tool'), enabled: root.rows.length > 0 && root.resultTargets.length > 0 }]
+            onActivated: function(id) { if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, ''); }
+        }
     }
 }
