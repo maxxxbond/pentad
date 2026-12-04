@@ -157,6 +157,24 @@ class DoctorTests(unittest.TestCase):
         output, _ = self.run_doctor()
         self.assertIn("missing  Polkit agent", output)
 
+    def test_nvidia_without_modeset_gets_a_note(self):
+        with tempfile.TemporaryDirectory() as root:
+            system = Path(root)
+            card = system / "sys/class/drm/card1/device"
+            card.mkdir(parents=True)
+            (card / "vendor").write_text("0x10de\n")
+            text = lambda source, **values: source.format(**values)
+            self.assertEqual(doctor.nvidia_notes(system, text), [], "no nvidia_drm module: nothing to say")
+            modeset = system / "sys/module/nvidia_drm/parameters/modeset"
+            modeset.parent.mkdir(parents=True)
+            modeset.write_text("N\n")
+            self.assertIn("nvidia-drm.modeset=1", doctor.nvidia_notes(system, text)[0])
+            modeset.write_text("Y\n")
+            self.assertEqual(doctor.nvidia_notes(system, text), [])
+            (card / "vendor").write_text("0x1002\n")
+            modeset.write_text("N\n")
+            self.assertEqual(doctor.nvidia_notes(system, text), [], "an AMD card")
+
     def test_lock_notes_name_a_missing_pam_service_and_lock_cmd(self):
         (self.system / "etc/pam.d/login").unlink()
         hypr = self.hypr_config()

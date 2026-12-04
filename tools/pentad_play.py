@@ -3,7 +3,8 @@
 
   pentad_play.py play [--dry-run] -- COMMAND...   start COMMAND (a launcher's game command) with the
                                                   game's profile: FSR upscaling through Gamescope, a
-                                                  frame limit, low latency. Anything that cannot be
+                                                  frame limit, low latency; on NVIDIA also DLSS and
+                                                  Reflex through Proton's NVAPI. Anything that cannot be
                                                   worked out leaves the command as it is: the game
                                                   always starts.
   pentad_play.py hook apply|remove|status         add Pentad's launch option to the games of Steam,
@@ -41,6 +42,11 @@ FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
 DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False)
 GAME_KEY = re.compile(r'^(?:steam-\d{1,12}|lutris-\d{1,12}|heroic-(?:legendary|gog|nile|sideload)-[^\s/]{1,200})$')
 LOW_LATENCY_DXVK = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
+# PCI vendor ids of the graphics cards in /sys/class/drm, strongest claim first: a computer with an
+# NVIDIA card plays on it, an AMD card beats a built-in Intel one.
+VENDORS = (('0x10de', 'nvidia'), ('0x1002', 'amd'), ('0x8086', 'intel'))
+DRM = Path('/sys/class/drm')
+NVIDIA_MODESET = Path('/sys/module/nvidia_drm/parameters/modeset')
 
 STEAM_NATIVE = ('.local/share/Steam', '.steam/steam')
 STEAM_FLATPAK = '.var/app/com.valvesoftware.Steam'
@@ -160,15 +166,43 @@ def render_size(width, height, quality):
     return min(width, even(width)), min(height, even(height))
 
 
+def gpu_vendor(drm=DRM):
+    """'nvidia', 'amd', 'intel', or '' when no card says."""
+    found = set()
+    try:
+        for card in drm.iterdir():
+            if re.fullmatch(r'card\d+', card.name):
+                try:
+                    found.add((card / 'device' / 'vendor').read_text().strip().lower())
+                except OSError:
+                    pass
+    except OSError:
+        return ''
+    return next((name for vendor, name in VENDORS if vendor in found), '')
+
+
+def nvidia_modeset(path=NVIDIA_MODESET):
+    """Whether nvidia-drm runs with modeset=1, which Gamescope needs on NVIDIA; None without the module."""
+    try:
+        return path.read_text().strip().upper() in ('Y', '1')
+    except OSError:
+        return None
+
+
 def inside_gamescope(command, env):
     """The game already runs in Gamescope: the person's own launch option or a Gamescope session."""
     return bool(env.get('GAMESCOPE_WAYLAND_DISPLAY')) or any(
         os.path.basename(part) in ('gamescope', '.gamescope-wrapped') for part in command)
 
 
-def plan(command, env, profile, size=None, gamescope=None):
-    """The command to run and the variables to add. `size` is the screen, `gamescope` its path."""
+def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=None):
+    """The command to run and the variables to add. `size` is the screen, `gamescope` its path,
+    `vendor` the graphics card's maker ('' when unknown: every vendor's variables are added, each
+    ignored where it does not apply), `modeset` whether nvidia-drm has modeset on."""
     command, extra, notes = list(command), {}, []
+    # On NVIDIA, Proton hands the game DLSS and Reflex only with its NVAPI library switched on.
+    if vendor == 'nvidia' and not env.get('PROTON_ENABLE_NVAPI') and not env.get('PROTON_DISABLE_NVAPI'):
+        extra['PROTON_ENABLE_NVAPI'] = '1'
     scaled = False
     if profile['upscale'] != 'off':
         if inside_gamescope(command, env):
@@ -177,6 +211,8 @@ def plan(command, env, profile, size=None, gamescope=None):
             notes.append('gamescope is not installed; the game starts without upscaling')
         elif not size:
             notes.append('the screen size is unknown; the game starts without upscaling')
+        elif vendor == 'nvidia' and modeset is False:
+            notes.append('nvidia-drm runs without modeset=1, which Gamescope needs; the game starts without upscaling')
         else:
             width, height = size
             game_width, game_height = render_size(width, height, profile['upscale'])
@@ -192,10 +228,15 @@ def plan(command, env, profile, size=None, gamescope=None):
             if not env.get(name):
                 extra[name] = str(profile['fpsLimit'])
     if profile['lowLatency']:
-        if not env.get('ENABLE_LAYER_MESA_ANTI_LAG'):
+        # AMD and Intel: Mesa's Anti-Lag layer. NVIDIA: one queued frame in OpenGL, and Reflex in
+        # Vulkan games through DXVK-NVAPI's layer (Direct3D games get Reflex from NVAPI itself); the
+        # game's own Reflex switch still has to be on.
+        if vendor != 'nvidia' and not env.get('ENABLE_LAYER_MESA_ANTI_LAG'):
             extra['ENABLE_LAYER_MESA_ANTI_LAG'] = '1'
-        if not env.get('__GL_MaxFramesAllowed'):
+        if vendor not in ('amd', 'intel') and not env.get('__GL_MaxFramesAllowed'):
             extra['__GL_MaxFramesAllowed'] = '1'
+        if vendor == 'nvidia' and not env.get('DXVK_NVAPI_VKREFLEX'):
+            extra['DXVK_NVAPI_VKREFLEX'] = '1'
         own = env.get('DXVK_CONFIG', '').strip().rstrip(';')
         if 'maxFrameLatency' not in own:
             extra['DXVK_CONFIG'] = f'{own}; {LOW_LATENCY_DXVK}' if own else LOW_LATENCY_DXVK
@@ -217,7 +258,9 @@ def play(arguments, env=None, settings_root=None):
         key = game_key(env)
         profile = effective_profile(load_settings(settings_root), key)
         size = output_size() if profile['upscale'] != 'off' else None
-        command, extra, notes = plan(arguments, env, profile, size, shutil.which('gamescope', path=env.get('PATH')))
+        vendor = gpu_vendor()
+        command, extra, notes = plan(arguments, env, profile, size, shutil.which('gamescope', path=env.get('PATH')),
+                                     vendor, nvidia_modeset() if vendor == 'nvidia' else None)
     except Exception as error:  # the game must start even when Pentad's part fails
         notes = [f'profile not applied: {error}']
         command, extra = arguments, {}

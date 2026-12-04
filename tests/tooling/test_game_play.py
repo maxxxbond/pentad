@@ -141,6 +141,42 @@ class PlanTest(unittest.TestCase):
         _, extra, _ = play.plan(['game'], {'DXVK_CONFIG': 'dxgi.maxFrameLatency = 2'}, profile)
         self.assertNotIn('DXVK_CONFIG', extra)
 
+    def test_each_card_maker_gets_its_own_low_latency_and_nvidia_gets_dlss(self):
+        profile = dict(self.profile, upscale='off', lowLatency=True)
+        dxvk = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
+        _, amd, _ = play.plan(['game'], {}, profile, vendor='amd')
+        self.assertEqual(amd, {'ENABLE_LAYER_MESA_ANTI_LAG': '1', 'DXVK_CONFIG': dxvk})
+        _, nvidia, _ = play.plan(['game'], {}, profile, vendor='nvidia')
+        self.assertEqual(nvidia, {'PROTON_ENABLE_NVAPI': '1', '__GL_MaxFramesAllowed': '1', 'DXVK_NVAPI_VKREFLEX': '1',
+                                  'DXVK_CONFIG': dxvk})
+        # NVAPI comes with every NVIDIA launch, unless the person set it either way.
+        _, plain, _ = play.plan(['game'], {}, dict(profile, lowLatency=False), vendor='nvidia')
+        self.assertEqual(plain, {'PROTON_ENABLE_NVAPI': '1'})
+        _, own, _ = play.plan(['game'], {'PROTON_DISABLE_NVAPI': '1'}, dict(profile, lowLatency=False), vendor='nvidia')
+        self.assertEqual(own, {})
+
+    def test_gamescope_on_nvidia_waits_for_modeset(self):
+        command, _, notes = play.plan(['game'], {}, self.profile, (1920, 1080), 'gamescope', 'nvidia', False)
+        self.assertEqual(command, ['game'])
+        self.assertIn('modeset', notes[0])
+        command, _, _ = play.plan(['game'], {}, self.profile, (1920, 1080), 'gamescope', 'nvidia', True)
+        self.assertEqual(command[0], 'gamescope')
+
+    def test_the_card_maker_comes_from_drm(self):
+        with tempfile.TemporaryDirectory() as root:
+            drm = Path(root)
+            for name, vendor in (('card0', '0x8086'), ('card1', '0x10de'), ('card1-DP-1', '0x1002')):
+                (drm / name / 'device').mkdir(parents=True)
+                (drm / name / 'device' / 'vendor').write_text(vendor + '\n')
+            self.assertEqual(play.gpu_vendor(drm), 'nvidia')
+            (drm / 'card1' / 'device' / 'vendor').write_text('0x1002\n')
+            self.assertEqual(play.gpu_vendor(drm), 'amd')
+            self.assertEqual(play.gpu_vendor(drm / 'missing'), '')
+            modeset = drm / 'modeset'
+            self.assertIsNone(play.nvidia_modeset(modeset))
+            modeset.write_text('Y\n')
+            self.assertTrue(play.nvidia_modeset(modeset))
+
     def test_the_screen_comes_from_the_focused_hyprland_monitor(self):
         monitors = [{'width': 1920, 'height': 1080, 'focused': False}, {'width': 3840, 'height': 2160, 'transform': 1, 'focused': True}]
         run = lambda *a, **k: type('R', (), {'returncode': 0, 'stdout': json.dumps(monitors)})()

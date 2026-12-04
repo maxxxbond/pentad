@@ -966,6 +966,29 @@ def lock_notes(env, system_root: Path, text: Text) -> list[str]:
             notes.append(text("{value} has no lock_cmd, so Super+L, idle and sleep do not lock the screen. Add lock_cmd = pentad lock.", value=shown_path(config, env)))
     return notes
 
+def nvidia_notes(system_root: Path, text: Text) -> list[str]:
+    """NVIDIA's own driver without modeset: Gamescope (FSR upscaling for games) does not start."""
+    drm = system_root / "sys/class/drm"
+    try:
+        cards = [card for card in drm.iterdir() if re.fullmatch(r"card\d+", card.name)]
+    except OSError:
+        return []
+    def vendor(card: Path) -> str:
+        try:
+            return (card / "device/vendor").read_text().strip().lower()
+        except OSError:
+            return ""
+    if not any(vendor(card) == "0x10de" for card in cards):
+        return []
+    try:
+        modeset = (system_root / "sys/module/nvidia_drm/parameters/modeset").read_text().strip().upper()
+    except OSError:
+        return []  # not NVIDIA's own driver (nouveau), or no module loaded
+    if modeset in ("Y", "1"):
+        return []
+    return [text("The NVIDIA driver runs without modeset, so games cannot be upscaled with FSR through Gamescope. "
+                 "Add nvidia-drm.modeset=1 to the kernel command line and restart.")]
+
 # Polkit asks for a password through an agent in the session; without one, a prompt has nowhere to appear.
 # polkitd is the system daemon and polkit-agent-helper-1 runs only while an agent checks a password.
 POLKIT_AGENT = re.compile(r"(?:hypr)?polkit.*agent.*|polkit-(?:gnome|kde|mate)-au.*|lxpolkit|lxqt-policykit-agent|xfce-polkit|"
@@ -1121,6 +1144,7 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         warnings.append(text("This is not a Hyprland session right now; Pentad runs inside Hyprland."))
     warnings.extend(shell_conflicts(survey(root, env, system_root), env, text))
     warnings.extend(lock_notes(env, system_root, text))
+    warnings.extend(nvidia_notes(system_root, text))
     if emoji.needs_fonttools(env):
         warnings.append(text("Google's 3D emoji are installed, but Qt shows them blank until python-fonttools is installed; Pentad then converts them when it starts."))
         optional_packages.append("python-fonttools")

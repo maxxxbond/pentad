@@ -34,6 +34,12 @@ QtObject {
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var settings: Rules.replaySettings(documentValue)
+    // What the recorder can do on this computer (gpu-screen-recorder --info), once at start: a codec the
+    // card cannot encode becomes H.264, and game-only sound needs application audio.
+    property var recorderInfo: null
+    readonly property var encoding: Object.assign({}, settings, {
+        codec: Rules.usableCodec(settings.codec, recorderInfo ? recorderInfo.codecs : null)
+    })
     readonly property bool live: !preview && !safeMode
     readonly property bool enabled: settings.enabled && live
     // A game counts while it is open, on screen or waiting in the background.
@@ -55,8 +61,8 @@ QtObject {
     // The size of the screen the buffer keeps, for the bitrate and the memory it takes.
     property int screenWidth: 0
     property int screenHeight: 0
-    readonly property double bufferBytes: Rules.bufferBytes(settings, screenWidth, screenHeight)
-    readonly property string bufferStorage: Rules.bufferStorage(settings, screenWidth, screenHeight)
+    readonly property double bufferBytes: Rules.bufferBytes(encoding, screenWidth, screenHeight)
+    readonly property string bufferStorage: Rules.bufferStorage(encoding, screenWidth, screenHeight)
 
     // A session recording: on the buffer's recorder, or on one of its own.
     readonly property bool recording: bufferRecording || soloRecorder.running
@@ -86,10 +92,12 @@ QtObject {
     property int gameAppsTries: 0
     readonly property int gameAppsMaxTries: 10
     readonly property bool needsGameApps: settings.audio && settings.audioSource === "game" && gameOpen
+        && !(recorderInfo && recorderInfo.appAudio === false)
     onGameOpenChanged: { gameApps = []; gameAppsSettled = false; gameAppsTries = 0; }
     // What the recorder's sound track takes (Rules.soundSource): undefined for everything you hear.
     function audioApps() {
         if (!settings.audio || settings.audioSource !== "game") return undefined;
+        if (recorderInfo && recorderInfo.appAudio === false) return undefined;
         if (!gameOpen) return [];
         return gameApps.length ? gameApps : undefined;
     }
@@ -108,7 +116,10 @@ QtObject {
 
     onWantedChanged: { failed = false; Qt.callLater(reconcile); }
     onSettingsChanged: { failed = false; available = true; Qt.callLater(reconcile); }
-    Component.onCompleted: Qt.callLater(reconcile)
+    Component.onCompleted: {
+        if (live) infoProbe.running = true;
+        Qt.callLater(reconcile);
+    }
     Component.onDestruction: {
         if (recorder.running) recorder.signal(Rules.SIGINT);
         if (soloRecorder.running) soloRecorder.signal(Rules.SIGINT);
@@ -127,7 +138,7 @@ QtObject {
         if (!screen) return null;
         screenWidth = screen.width;
         screenHeight = screen.height;
-        return Rules.replayCommand({ output: screen.name, directory: directory, settings: settings,
+        return Rules.replayCommand({ output: screen.name, directory: directory, settings: encoding,
             width: screen.width, height: screen.height, apps: audioApps() });
     }
 
@@ -147,6 +158,8 @@ QtObject {
             return;
         }
         if (failed || !available) return;
+        // The first start waits for what the card can encode.
+        if (infoProbe.running) return;
         if (!ensureDirectory()) return;
         if (needsGameApps && !gameAppsSettled) {
             // Until the game's streams are known: a running buffer stays as it is, a new one starts
@@ -266,7 +279,7 @@ QtObject {
         }
         const screen = focusedScreen();
         const path = directory + "/" + Rules.stampedName("Recording", new Date(), "mp4");
-        const next = screen ? Rules.recordingCommand({ output: screen.name, path: path, settings: settings,
+        const next = screen ? Rules.recordingCommand({ output: screen.name, path: path, settings: encoding,
             width: screen.width, height: screen.height, apps: audioApps() }) : null;
         if (!next) {
             finish("game-record", { ok: false, reason: "no-screen", message: "" });
@@ -598,6 +611,17 @@ QtObject {
     property Timer appsRetry: Timer {
         interval: 3000
         onTriggered: if (root.needsGameApps && !root.gameAppsSettled) root.appsProbe.running = true
+    }
+
+    property Process infoProbe: Process {
+        command: [Rules.RECORDER, "--info"]
+        stdout: StdioCollector { id: infoOut }
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            if (code === 0) root.recorderInfo = Rules.parseRecorderInfo(String(infoOut.text || ""));
+        }
+        // Also when the recorder is missing and never started.
+        onRunningChanged: if (!running) Qt.callLater(root.reconcile)
     }
 
     property Process prober: Process {

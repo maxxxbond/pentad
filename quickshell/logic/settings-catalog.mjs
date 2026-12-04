@@ -579,7 +579,7 @@ export const pages = [
       { id: 'graphics', label: 'Graphics', items: [
         toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {
           keywords: ['fsr', 'upscale', 'upscaling', 'super resolution', 'rsr', 'gamescope', 'resolution', 'fps', 'amd', 'adrenalin'],
-          help: 'Games render below your screen\'s resolution and AMD FSR sharpens them up to it, through Gamescope. More frames for a little detail. Starts with the next game. Needs gamescope.' }),
+          help: 'Games render below your screen\'s resolution and FSR sharpens them up to it, through Gamescope, on any graphics card. More frames for a little detail. Starts with the next game. Needs gamescope; on NVIDIA also nvidia-drm with modeset=1. NVIDIA cards get DLSS in the game\'s own settings, which Pentad switches on for Proton games.' }),
         { key: 'gameUpscaleQuality', kind: 'select', control: 'segmented', document: 'interface', path: 'gameUpscaleQuality', default: 'quality',
           label: 'Upscaling quality', keywords: ['fsr', 'quality', 'balanced', 'performance', 'resolution'],
           visibleWhen: { key: 'gameUpscale', equals: true },
@@ -595,7 +595,7 @@ export const pages = [
           help: 'Fewer frames, less heat and fan noise. Works for Windows games through Proton, and for every game while it is upscaled.' },
         toggle('gameLowLatency', 'interface', 'gameLowLatency', 'Low latency', false, {
           keywords: ['latency', 'input lag', 'anti-lag', 'antilag', 'reflex', 'responsive'],
-          help: 'Fewer frames wait in line before the screen, so your input shows sooner. Uses AMD Anti-Lag where the graphics driver has it.' }),
+          help: 'Fewer frames wait in line before the screen, so your input shows sooner. AMD and Intel: Anti-Lag where the driver has it. NVIDIA: Reflex, which you also turn on in the game.' }),
         { key: 'gameLaunch', kind: 'text', control: 'panel', panel: 'game-launch', label: 'Game launchers' },
       ] },
       { id: 'profiles', label: 'Each game', items: [
@@ -628,7 +628,7 @@ export const pages = [
         { key: 'replayCodec', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayCodec', default: 'h264',
           label: 'Video format', keywords: ['replay', 'codec', 'h264', 'hevc', 'h265', 'av1', 'format'],
           options: [opt('h264', 'H.264'), opt('hevc', 'HEVC'), opt('av1', 'AV1')],
-          help: 'H.264 plays everywhere, also in browsers and chat apps. HEVC and AV1 make smaller files where the graphics card can encode them.' },
+          help: 'H.264 plays everywhere, also in browsers and chat apps. HEVC and AV1 make smaller files; a card that cannot encode the one you pick records H.264 instead (AV1 needs an NVIDIA RTX 40, a Radeon RX 7000 or newer).' },
         toggle('replayAudio', 'interface', 'replayAudio', 'Record sound', true, {
           keywords: ['replay', 'audio', 'sound'],
           help: 'What you hear goes into clips and recordings. Alt+F9 records the whole game, Alt+F1 takes a screenshot of it.' }),

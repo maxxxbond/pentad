@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   bufferBytes, bufferStorage, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
-  copyCommand, gameAudioApps, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
+  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailPath, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
@@ -297,4 +297,21 @@ test('a clip copies as a file, fits in 10 MB for chat, and a save can make a sou
   assert.equal(job.actionId, 'media.fit');
   assert.deepEqual(job.options, { start: '2.0', end: '12.0', size: '10' });
   assert.equal(exportJob('share', { path: '/v/Clips/Shot.png', kind: 'screenshot' }, null, 0), null);
+});
+
+test('the recorder says what the card can encode, and an unsupported codec falls back to H.264', () => {
+  const amd = parseRecorderInfo('WARNING: radv is not a conformant Vulkan implementation\nsection=system_info\ndisplay_server|wayland\nsupports_app_audio|yes\n'
+    + 'section=gpu_info\nvendor|amd\ncard_path|/dev/dri/card1\nsection=video_codecs\nh264\nh264_software\nhevc\nhevc_hdr\nav1\nav1_vulkan\n'
+    + 'section=video_yuv444\nh264_software\nsection=capture_options\nDP-1|2560x1440\nportal\n');
+  assert.equal(amd.vendor, 'amd');
+  assert.equal(amd.appAudio, true);
+  assert.deepEqual(amd.codecs, ['h264', 'h264_software', 'hevc', 'hevc_hdr', 'av1', 'av1_vulkan']);
+  const gtx = parseRecorderInfo('section=system_info\nsupports_app_audio|no\nsection=gpu_info\nvendor|nvidia\nsection=video_codecs\nh264\nhevc\n');
+  assert.equal(gtx.vendor, 'nvidia');
+  assert.equal(gtx.appAudio, false);
+  assert.equal(usableCodec('av1', gtx.codecs), 'h264');
+  assert.equal(usableCodec('hevc', gtx.codecs), 'hevc');
+  assert.equal(usableCodec('av1', null), 'av1', 'nothing known: the choice stands');
+  assert.equal(usableCodec('h264', ['hevc']), 'hevc');
+  assert.deepEqual(parseRecorderInfo('').codecs, null);
 });

@@ -192,6 +192,36 @@ export function soundSource(apps) {
   return names.length ? names.map(name => 'app:' + name).join('|') : '';
 }
 
+// What `gpu-screen-recorder --info` says about this computer: { vendor ('amd', 'nvidia', 'intel'
+// or ''), codecs (the video codecs it can encode, or null when the output said nothing about them),
+// appAudio (whether it can record one application's sound) }.
+export function parseRecorderInfo(text) {
+  const info = { vendor: '', codecs: null, appAudio: true };
+  let section = '';
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('section=')) {
+      section = line.slice(8);
+      if (section === 'video_codecs' && !info.codecs) info.codecs = [];
+      continue;
+    }
+    const parts = line.split('|');
+    if (section === 'gpu_info' && parts[0] === 'vendor') info.vendor = String(parts[1] || '').toLowerCase();
+    else if (section === 'system_info' && parts[0] === 'supports_app_audio') info.appAudio = parts[1] !== 'no';
+    else if (section === 'video_codecs' && parts.length === 1 && /^[a-z0-9_]+$/.test(line)) info.codecs.push(line);
+  }
+  return info;
+}
+
+// The codec to record with: the chosen one when the card can encode it (or nobody said), else H.264,
+// else the first of CODECS it can. An NVIDIA card before RTX 40 has no AV1 encoder, for one.
+export function usableCodec(chosen, codecs) {
+  if (!Array.isArray(codecs) || codecs.includes(chosen)) return chosen;
+  if (codecs.includes('h264')) return 'h264';
+  return CODECS.find(codec => codecs.includes(codec)) || chosen;
+}
+
 // The capture and encoding arguments the buffer and a lone recording share.
 function encodeArguments(settings, width, height, apps) {
   const kbps = videoKbps({ width, height, fps: settings.fps, quality: settings.quality, codec: settings.codec });
