@@ -193,6 +193,59 @@ export function formatBytes(bytes) {
   return unit ? `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}` : `${bytes} B`;
 }
 
+// The icon of each action on the action dial, relative to assets/icons/material/.
+const ACTION_SYMBOLS = {
+  'pdf.compress': 'tools/compress', 'pdf.extract': 'tools/content-cut', 'pdf.delete': 'tools/delete', 'pdf.merge': 'tools/call-merge',
+  'pdf.split': 'tools/call-split', 'pdf.rotate': 'tools/rotate-right', 'pdf.images': 'tools/image', 'pdf.text': 'tools/text-snippet',
+  'pdf.unlock': 'tools/lock-open', 'pdf.lock': 'tools/lock',
+  'image.convert': 'tools/swap-horiz', 'image.resize': 'tools/aspect-ratio', 'image.compress': 'tools/compress',
+  'image.strip': 'tools/location-off', 'image.rotate': 'tools/rotate-right', 'image.pdf': 'tools/picture-as-pdf',
+  'image.ocr': 'ocr', 'image.barcode': 'tools/qr-code-2',
+  'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut',
+  'archive.extract': 'tools/unarchive', 'archive.create': 'tools/folder-zip', checksum: 'tools/fingerprint',
+};
+export function actionSymbol(action) { return action && ACTION_SYMBOLS[action.id] || 'tools/pages'; }
+
+function choiceText(action, options) {
+  return (action.options || []).filter(option => option.type === 'choice' && !option.source).map(option => {
+    const value = options && options[option.id] !== undefined ? options[option.id] : option.default;
+    const found = option.choices.find(item => item.id === value);
+    return found ? found.text : '';
+  }).filter(Boolean).join(' · ');
+}
+
+// What the chosen action will make of the files, for the preview above the action dial: a short
+// before and after line, and how a picture's frame changes (scale, quarter turns, mirror).
+// `pixels` is [width, height] of the first file when known. Only facts, never a guessed size.
+export function outcome(action, options, items, pixels) {
+  const result = { before: '', after: '', scale: 1, turn: 0, mirror: '' };
+  const list = items || [];
+  if (!action || !list.length) return result;
+  const first = list[0];
+  const chosen = options || {};
+  const size = Array.isArray(pixels) && pixels[0] > 0 && pixels[1] > 0 && list.length === 1 ? pixels : null;
+  const extension = /\.([a-z0-9]{1,5})$/i.exec(first.name || '');
+  result.before = list.length > 1
+    ? list.length + ' files · ' + formatBytes(list.reduce((sum, item) => sum + Math.max(0, item.sizeBytes || 0), 0))
+    : size ? size[0] + ' × ' + size[1] : formatBytes(first.sizeBytes);
+  result.after = choiceText(action, chosen) || action.label;
+  if (action.id === 'image.resize') {
+    const value = String(chosen.size || '1920');
+    if (value.endsWith('%')) result.scale = 0.5;
+    else if (size) result.scale = Math.min(1, Number(value) / Math.max(size[0], size[1]));
+    else result.scale = 0.6;
+    result.after = size ? Math.round(size[0] * result.scale) + ' × ' + Math.round(size[1] * result.scale)
+      : value.endsWith('%') ? 'Half size' : 'Longest side ' + value;
+  } else if (action.id === 'image.convert' && extension && list.length === 1) {
+    result.before = extension[1].toUpperCase().replace('JPEG', 'JPG');
+  } else if (action.id === 'image.rotate' || action.id === 'pdf.rotate') {
+    const value = String(chosen.transform || chosen.angle || '90');
+    if (value === 'flip-h' || value === 'flip-v') result.mirror = value === 'flip-h' ? 'h' : 'v';
+    else result.turn = Number(value) || 0;
+  }
+  return result;
+}
+
 export function runLabel(action, count) {
   if (!action) return 'Run';
   return count > 1 && (action.max || 100) > 1 && action.id !== 'pdf.merge' && action.id !== 'image.pdf'

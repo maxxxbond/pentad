@@ -12,3 +12,4 @@ DropPlanView 1.0 DropPlanView.qml
 DragChip 1.0 DragChip.qml
 DragFollower 1.0 DragFollower.qml
 ResultCard 1.0 ResultCard.qml
+ActionStage 1.0 ActionStage.qml
