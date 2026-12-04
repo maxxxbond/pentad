@@ -221,6 +221,8 @@ SettingsRow {
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : field.item.panel === "game-apps" ? gameAppsComponent
+                : field.item.panel === "game-launch" ? gameLaunchComponent
+                : field.item.panel === "game-profiles" ? gameProfilesComponent
                 : field.item.panel === "drag-motion" ? dragMotionComponent
                 : field.item.panel === "gamepad" ? gamepadComponent
                 : field.item.panel === "displays" ? displaysComponent
@@ -269,6 +271,14 @@ SettingsRow {
     Component {
         id: gameAppsComponent
         SettingsGameApps { services: field.services }
+    }
+    Component {
+        id: gameLaunchComponent
+        SettingsGameLaunch { services: field.services }
+    }
+    Component {
+        id: gameProfilesComponent
+        SettingsGameProfiles { services: field.services }
     }
     Component {
         id: hotkeysComponent

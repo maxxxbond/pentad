@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""Starts a game with the graphics chosen in Settings → Games, and keeps the launchers pointed at it.
+
+  pentad_play.py play [--dry-run] -- COMMAND...   start COMMAND (a launcher's game command) with the
+                                                  game's profile: FSR upscaling through Gamescope, a
+                                                  frame limit, low latency. Anything that cannot be
+                                                  worked out leaves the command as it is: the game
+                                                  always starts.
+  pentad_play.py hook apply|remove|status         add Pentad's launch option to the games of Steam,
+                                                  Heroic and Lutris (apply), take it out (remove), or
+                                                  report where it is (status), as one JSON object.
+
+Gamescope has to start the game, so the launch option `pentad play -- %command%` is the only way in:
+game mode sees a game only after it has started. A launcher is changed only while it is closed,
+because Steam and Heroic write their own settings back when they quit; the file is backed up first.
+Flatpak launchers cannot run programs outside their sandbox and are left alone.
+
+The values are read from interface.json in Pentad's config folder; quickshell/logic/game-graphics.mjs
+owns the same rules for the shell.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pentad_sources as sources  # noqa: E402
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or HOME / '.config')
+DATA = Path(os.environ.get('XDG_DATA_HOME') or HOME / '.local/share')
+
+QUALITIES = ('ultra', 'quality', 'balanced', 'performance')
+RATIOS = dict(ultra=1.3, quality=1.5, balanced=1.7, performance=2.0)
+FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
+DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False)
+GAME_KEY = re.compile(r'^(?:steam-\d{1,12}|lutris-\d{1,12}|heroic-(?:legendary|gog|nile|sideload)-[^\s/]{1,200})$')
+LOW_LATENCY_DXVK = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
+
+STEAM_NATIVE = ('.local/share/Steam', '.steam/steam')
+STEAM_FLATPAK = '.var/app/com.valvesoftware.Steam'
+HEROIC_FLATPAK = '.var/app/com.heroicgameslauncher.hgl'
+LUTRIS_FLATPAK = '.var/app/net.lutris.Lutris'
+
+
+# ---- settings ---------------------------------------------------------------------------------------
+
+def is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def valid_profile(profile):
+    if not isinstance(profile, dict):
+        return False
+    for field, value in profile.items():
+        if field == 'upscale' and (value == 'off' or value in QUALITIES):
+            continue
+        if field == 'fpsLimit' and is_int(value) and value in FPS_LIMITS:
+            continue
+        if field == 'lowLatency' and isinstance(value, bool):
+            continue
+        return False
+    return True
+
+
+def load_settings(root=None):
+    """The graphics keys of interface.json; a missing or wrong value falls back to its default."""
+    root = Path(root) if root else CONFIG / 'pentad'
+    try:
+        document = json.loads((root / 'interface.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        document = {}
+    document = document if isinstance(document, dict) else {}
+    value = lambda key, ok: document[key] if key in document and ok(document[key]) else DEFAULTS[key]
+    profiles = document.get('gameProfiles')
+    if not isinstance(profiles, dict) or len(profiles) > 500 or not all(
+            isinstance(key, str) and GAME_KEY.match(key) and valid_profile(profile) for key, profile in profiles.items()):
+        profiles = {}
+    return dict(
+        upscale=value('gameUpscale', lambda v: isinstance(v, bool)),
+        quality=value('gameUpscaleQuality', lambda v: v in QUALITIES),
+        sharpness=value('gameUpscaleSharpness', lambda v: is_int(v) and 0 <= v <= 100),
+        fpsLimit=value('gameFpsLimit', lambda v: is_int(v) and v in FPS_LIMITS),
+        lowLatency=value('gameLowLatency', lambda v: isinstance(v, bool)),
+        profiles=profiles)
+
+
+def effective_profile(settings, key):
+    own = settings['profiles'].get(key) if key else None
+    own = own if isinstance(own, dict) else {}
+    return dict(upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
+                sharpness=settings['sharpness'], fpsLimit=own.get('fpsLimit', settings['fpsLimit']),
+                lowLatency=own.get('lowLatency', settings['lowLatency']))
+
+
+def hook_wanted(settings):
+    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency']:
+        return True
+    return any(profile.get('upscale', 'off') != 'off' or profile.get('fpsLimit', 0) or profile.get('lowLatency') is True
+               for profile in settings['profiles'].values())
+
+
+# ---- which game is starting -----------------------------------------------------------------------
+
+def lutris_game(name, directory):
+    """Lutris names the game in GAME_NAME (and GAME_DIRECTORY); its id comes from Lutris' database."""
+    for database in (DATA / 'lutris' / 'pga.db', HOME / LUTRIS_FLATPAK / 'data/lutris/pga.db'):
+        if not database.is_file():
+            continue
+        rows = [row for row in sources.lutris_rows(database) if row[1] == name]
+        if directory and len(rows) > 1:
+            rows = [row for row in rows if row[4] == directory] or rows
+        if rows:
+            return f'lutris-{rows[0][0]}'
+    return ''
+
+
+def game_key(env):
+    """The game's id in Spotlight's games source, from what its launcher puts in the environment."""
+    for name in ('SteamAppId', 'SteamGameId'):
+        value = env.get(name, '')
+        if value.isdigit() and value != '0' and len(value) <= 12:
+            return f'steam-{value}'
+    runner, app = env.get('HEROIC_APP_RUNNER', ''), env.get('HEROIC_APP_NAME', '')
+    if runner in ('legendary', 'gog', 'nile', 'sideload') and app:
+        key = f'heroic-{runner}-{app}'
+        return key if GAME_KEY.match(key) else ''
+    if env.get('GAME_NAME'):
+        return lutris_game(env['GAME_NAME'], env.get('GAME_DIRECTORY', ''))
+    return ''
+
+
+# ---- the command --------------------------------------------------------------------------------
+
+def output_size(run=subprocess.run):
+    """The focused screen in physical pixels, from Hyprland; None when it cannot be asked."""
+    try:
+        result = run(['hyprctl', '-j', 'monitors'], capture_output=True, text=True, timeout=2)
+        monitors = json.loads(result.stdout) if result.returncode == 0 else []
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    monitors = [monitor for monitor in monitors if isinstance(monitor, dict)] if isinstance(monitors, list) else []
+    monitor = next((m for m in monitors if m.get('focused') is True), monitors[0] if monitors else None)
+    if not monitor or not is_int(monitor.get('width')) or not is_int(monitor.get('height')):
+        return None
+    width, height = monitor['width'], monitor['height']
+    if is_int(monitor.get('transform')) and monitor['transform'] % 2 == 1:
+        width, height = height, width
+    return (width, height) if width > 0 and height > 0 else None
+
+
+def render_size(width, height, quality):
+    ratio = RATIOS[quality]
+    even = lambda value: max(2, round(value / ratio / 2) * 2)
+    return min(width, even(width)), min(height, even(height))
+
+
+def inside_gamescope(command, env):
+    """The game already runs in Gamescope: the person's own launch option or a Gamescope session."""
+    return bool(env.get('GAMESCOPE_WAYLAND_DISPLAY')) or any(
+        os.path.basename(part) in ('gamescope', '.gamescope-wrapped') for part in command)
+
+
+def plan(command, env, profile, size=None, gamescope=None):
+    """The command to run and the variables to add. `size` is the screen, `gamescope` its path."""
+    command, extra, notes = list(command), {}, []
+    scaled = False
+    if profile['upscale'] != 'off':
+        if inside_gamescope(command, env):
+            notes.append('already in Gamescope; upscaling left to it')
+        elif not gamescope:
+            notes.append('gamescope is not installed; the game starts without upscaling')
+        elif not size:
+            notes.append('the screen size is unknown; the game starts without upscaling')
+        else:
+            width, height = size
+            game_width, game_height = render_size(width, height, profile['upscale'])
+            wrapper = [gamescope, '-W', str(width), '-H', str(height), '-w', str(game_width), '-h', str(game_height),
+                       '-F', 'fsr', '--fsr-sharpness', str(round((100 - profile['sharpness']) / 5)), '-f']
+            if profile['fpsLimit']:
+                wrapper += ['-r', str(profile['fpsLimit'])]
+            command = wrapper + ['--'] + command
+            scaled = True
+    if profile['fpsLimit'] and not scaled:
+        # DXVK (Direct3D 8-11) and VKD3D-Proton (Direct3D 12) limit the frames of games under Proton.
+        for name in ('DXVK_FRAME_RATE', 'VKD3D_FRAME_RATE'):
+            if not env.get(name):
+                extra[name] = str(profile['fpsLimit'])
+    if profile['lowLatency']:
+        if not env.get('ENABLE_LAYER_MESA_ANTI_LAG'):
+            extra['ENABLE_LAYER_MESA_ANTI_LAG'] = '1'
+        if not env.get('__GL_MaxFramesAllowed'):
+            extra['__GL_MaxFramesAllowed'] = '1'
+        own = env.get('DXVK_CONFIG', '').strip().rstrip(';')
+        if 'maxFrameLatency' not in own:
+            extra['DXVK_CONFIG'] = f'{own}; {LOW_LATENCY_DXVK}' if own else LOW_LATENCY_DXVK
+    return command, extra, notes
+
+
+def play(arguments, env=None, settings_root=None):
+    env = dict(os.environ if env is None else env)
+    dry = False
+    if arguments[:1] == ['--dry-run']:
+        dry, arguments = True, arguments[1:]
+    if arguments[:1] == ['--']:
+        arguments = arguments[1:]
+    if not arguments:
+        print('Usage: pentad play [--dry-run] -- COMMAND...', file=sys.stderr)
+        return 2
+    command, extra, notes, key = arguments, {}, [], ''
+    try:
+        key = game_key(env)
+        profile = effective_profile(load_settings(settings_root), key)
+        size = output_size() if profile['upscale'] != 'off' else None
+        command, extra, notes = plan(arguments, env, profile, size, shutil.which('gamescope', path=env.get('PATH')))
+    except Exception as error:  # the game must start even when Pentad's part fails
+        notes = [f'profile not applied: {error}']
+        command, extra = arguments, {}
+    if dry:
+        print(json.dumps(dict(game=key, command=command, environment=extra, notes=notes)))
+        return 0
+    for note in notes:
+        print(f'pentad play: {note}', file=sys.stderr)
+    env.update(extra)
+    try:
+        os.execvpe(command[0], command, env)
+    except OSError as error:
+        print(f'pentad play: cannot start {command[0]}: {error}', file=sys.stderr)
+        return 127
+
+
+# ---- the launchers -------------------------------------------------------------------------------
+
+def hook_command():
+    """How launchers call Pentad: `pentad` when it is on the PATH, else this install's own script."""
+    here = Path(__file__).resolve().parent
+    found = shutil.which('pentad')
+    for candidate in (here.parent / 'scripts' / 'pentad', here.parents[3] / 'bin' / 'pentad' if len(here.parents) > 3 else None):
+        if candidate and candidate.is_file():
+            if found and Path(found).resolve() == candidate.resolve():
+                return 'pentad'
+            return str(candidate)
+    return 'pentad' if found else ''
+
+
+HOOK_PATTERN = re.compile(r"(?:'[^']*pentad'|\S*pentad) play --\s*")
+
+
+def running(name, proc='/proc'):
+    try:
+        entries = os.listdir(proc)
+    except OSError:
+        return False
+    for entry in entries:
+        if entry.isdigit():
+            try:
+                with open(os.path.join(proc, entry, 'comm'), encoding='utf-8', errors='replace') as handle:
+                    if handle.read().strip() == name:
+                        return True
+            except OSError:
+                continue
+    return False
+
+
+def write_atomic(path, text):
+    path = Path(path)
+    existed = path.is_file()
+    if existed:
+        shutil.copy2(path, path.with_name(path.name + '.pentad-backup'))
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix='.' + path.name + '.')
+    try:
+        with os.fdopen(handle, 'w', encoding='utf-8') as stream:
+            stream.write(text)
+        if existed:
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def with_hook(options, command):
+    """Steam launch options with Pentad's in front of %command%; left alone when it is there."""
+    options = options or ''
+    if HOOK_PATTERN.search(options):
+        return options
+    hook = f'{command} play -- %command%'
+    if '%command%' in options:
+        return options.replace('%command%', hook, 1)
+    return f'{hook} {options}'.strip()
+
+
+def without_hook(options):
+    options = HOOK_PATTERN.sub('', options or '', count=1)
+    return '' if options.strip() == '%command%' else options
+
+
+# Steam's KeyValues text, kept in order with the strings as written (escapes included), so a file
+# Pentad rewrites differs only where a launch option changed.
+KV_TOKEN = re.compile(r'\s+|//[^\n]*|"((?:[^"\\]|\\.)*)"|([{}])|(\S+)')
+
+
+def kv_parse(text):
+    root, stack, key = [], [], None
+    current = root
+    position = 0
+    while position < len(text):
+        match = KV_TOKEN.match(text, position)
+        if not match:
+            raise ValueError('unreadable file')
+        position = match.end()
+        quoted, brace, bare = match.group(1), match.group(2), match.group(3)
+        if brace == '{':
+            if key is None:
+                raise ValueError('a block without a name')
+            child = []
+            current.append([key, child])
+            stack.append(current)
+            current, key = child, None
+        elif brace == '}':
+            if not stack or key is not None:
+                raise ValueError('unbalanced block')
+            current = stack.pop()
+        elif bare is not None:
+            raise ValueError('unquoted text')  # conditions such as [$WIN32] are not written by Steam here
+        elif quoted is not None:
+            if key is None:
+                key = quoted
+            else:
+                current.append([key, quoted])
+                key = None
+    if stack or key is not None:
+        raise ValueError('unfinished file')
+    return root
+
+
+def kv_dump(entries, depth=0):
+    lines = []
+    indent = '\t' * depth
+    for key, value in entries:
+        if isinstance(value, list):
+            lines += [f'{indent}"{key}"', f'{indent}{{', kv_dump(value, depth + 1), f'{indent}}}'] if value else \
+                [f'{indent}"{key}"', f'{indent}{{', f'{indent}}}']
+        else:
+            lines.append(f'{indent}"{key}"\t\t"{value}"')
+    return '\n'.join(line for line in lines if line != '')
+
+
+def kv_child(entries, name, create=False):
+    for entry in entries:
+        if entry[0].lower() == name.lower() and isinstance(entry[1], list):
+            return entry[1]
+    if not create:
+        return None
+    child = []
+    entries.append([name, child])
+    return child
+
+
+def kv_escape(text):
+    return text.replace('\\', '\\\\').replace('"', '\\"')
+
+
+def steam_update(text, appids, change):
+    """localconfig.vdf with `change(options)` applied to the launch options of every app in `appids`."""
+    tree = kv_parse(text)
+    store = kv_child(tree, 'UserLocalConfigStore', create=True)
+    apps = store
+    for name in ('Software', 'Valve', 'Steam', 'apps'):
+        apps = kv_child(apps, name, create=True)
+    changed = 0
+    for appid in appids:
+        app = kv_child(apps, appid, create=change is not without_hook)
+        if app is None:
+            continue
+        entry = next((item for item in app if item[0].lower() == 'launchoptions' and isinstance(item[1], str)), None)
+        before = entry[1] if entry else ''
+        after = kv_escape(change(before.replace('\\"', '"').replace('\\\\', '\\')))
+        if after == before:
+            continue
+        if entry:
+            entry[1] = after
+        else:
+            app.append(['LaunchOptions', after])
+        changed += 1
+    return kv_dump(tree) + '\n', changed
+
+
+def steam_hook(want, command, home=HOME, write=None):
+    roots, seen = [], set()
+    for name in STEAM_NATIVE:
+        try:
+            real = (home / name).resolve(strict=True)
+        except OSError:
+            continue
+        if real not in seen:
+            seen.add(real)
+            roots.append(real)
+    if not roots:
+        return dict(id='steam', state='flatpak' if (home / STEAM_FLATPAK).is_dir() else 'absent')
+    configs = [path for root in roots for path in sorted((root / 'userdata').glob('*/config/localconfig.vdf'))]
+    if not configs:
+        return dict(id='steam', state='absent')
+    appids = sorted({game['key'][6:] for game in sources.steam(roots=[str(root) for root in roots])})
+    change = (lambda options: with_hook(options, command)) if want else without_hook
+    updates = []
+    for path in configs:
+        text, changed = steam_update(path.read_text(errors='replace'), appids, change)
+        if changed:
+            updates.append((path, text))
+    return finish('steam', want, updates, write, games=len(appids))
+
+
+def finish(launcher, want, updates, write, **extra):
+    """Writes the changed files unless the launcher is open, and says where it stands."""
+    if updates and running(launcher):
+        return dict(id=launcher, state='waiting', **extra)
+    for path, text in updates:
+        (write or write_atomic)(path, text)
+    state = ('pending' if updates else 'hooked' if want else 'clear') if write is DRY else ('hooked' if want else 'clear')
+    return dict(id=launcher, state=state, **extra)
+
+
+def DRY(path, text):  # noqa: N802 - a marker: status reads what apply would write
+    pass
+
+
+def heroic_entry(command):
+    return dict(exe=command if command.startswith('/') else shutil.which(command) or command, args='play --')
+
+
+def is_heroic_hook(entry):
+    return isinstance(entry, dict) and os.path.basename(str(entry.get('exe', ''))) == 'pentad' \
+        and str(entry.get('args', '')).strip() == 'play --'
+
+
+def heroic_settings(document, games_config):
+    """The settings objects that hold wrapperOptions: the defaults, or one per game."""
+    if not isinstance(document, dict):
+        return []
+    if not games_config:
+        return [document['defaultSettings']] if isinstance(document.get('defaultSettings'), dict) else []
+    return [value for key, value in document.items() if key not in ('version', 'explicit') and isinstance(value, dict)]
+
+
+def heroic_change(document, games_config, want, command):
+    changed = False
+    for settings in heroic_settings(document, games_config):
+        wrappers = settings.get('wrapperOptions') if isinstance(settings.get('wrapperOptions'), list) else []
+        kept = [entry for entry in wrappers if not is_heroic_hook(entry)]
+        after = [heroic_entry(command)] + kept if want else kept
+        if after != wrappers:
+            settings['wrapperOptions'] = after
+            changed = True
+    return changed
+
+
+def json_indent(text):
+    match = re.search(r'\n([ \t]+)"', text)
+    return match.group(1) if match else 2
+
+
+def heroic_hook(want, command, home=HOME, config=None, write=None):
+    root = Path(config) if config else CONFIG / 'heroic'
+    if not (root / 'config.json').is_file():
+        return dict(id='heroic', state='flatpak' if (home / HEROIC_FLATPAK).is_dir() else 'absent')
+    files = [(root / 'config.json', False)] + [(path, True) for path in sorted((root / 'GamesConfig').glob('*.json'))[:4096]]
+    updates = []
+    for path, games_config in files:
+        try:
+            text = path.read_text(encoding='utf-8')
+            document = json.loads(text)
+        except (OSError, ValueError):
+            continue
+        if heroic_change(document, games_config, want, command):
+            updates.append((path, json.dumps(document, indent=json_indent(text), ensure_ascii=False) + '\n'))
+    return finish('heroic', want, updates, write)
+
+
+def lutris_prefix(value, want, command):
+    value = value if isinstance(value, str) else ''
+    if want:
+        return value if HOOK_PATTERN.search(value) else f'{command} play -- {value}'.strip()
+    return HOOK_PATTERN.sub('', value, count=1).strip()
+
+
+def lutris_hook(want, command, home=HOME, config=None, write=None):
+    root = Path(config) if config else (CONFIG / 'lutris' if (CONFIG / 'lutris').is_dir() else DATA / 'lutris')
+    if not (root / 'games').is_dir() and not (root / 'system.yml').is_file():
+        return dict(id='lutris', state='flatpak' if (home / LUTRIS_FLATPAK).is_dir() else 'absent')
+    try:
+        import yaml  # Lutris itself needs PyYAML, so it is there wherever Lutris is installed natively
+    except ImportError:
+        return dict(id='lutris', state='error', reason='python-yaml is missing')
+    updates = []
+    for path in [root / 'system.yml'] + sorted((root / 'games').glob('*.yml'))[:4096]:
+        system_file = path.name == 'system.yml'
+        try:
+            document = yaml.safe_load(path.read_text(encoding='utf-8')) if path.is_file() else {}
+        except (OSError, yaml.YAMLError):
+            continue
+        document = document if isinstance(document, dict) else {}
+        system = document.get('system') if isinstance(document.get('system'), dict) else {}
+        before = system.get('prefix_command')
+        if not system_file and not before:
+            continue  # a game without its own prefix gets the one in system.yml
+        after = lutris_prefix(before, want, command)
+        if after == (before or ''):
+            continue
+        if after:
+            system['prefix_command'] = after
+        else:
+            system.pop('prefix_command', None)
+        document['system'] = system
+        updates.append((path, yaml.safe_dump(document, default_flow_style=False, allow_unicode=True)))
+    return finish('lutris', want, updates, write)
+
+
+def hook(action, settings_root=None, home=HOME):
+    command = hook_command()
+    want = hook_wanted(load_settings(settings_root)) if action == 'status' else action == 'apply'
+    if '"' in command or '\\' in command:
+        return dict(wanted=want, command='', launchers=[], reason='the path to pentad cannot be written into launchers')
+    if not command:
+        if want:
+            return dict(wanted=want, command='', launchers=[], reason='pentad is not installed')
+        command = 'pentad'  # removing needs no path: any `… pentad play --` is Pentad's
+    quoted = shlex.quote(command)
+    write = DRY if action == 'status' else None
+    launchers = []
+    for step in (steam_hook, heroic_hook, lutris_hook):
+        try:
+            launchers.append(step(want, command if step is heroic_hook else quoted, home=home, write=write))
+        except Exception as error:  # one broken launcher must not stop the others
+            launchers.append(dict(id=step.__name__.split('_')[0], state='error', reason=str(error)[:200]))
+    return dict(wanted=want, command=f'{quoted} play -- %command%', launchers=launchers)
+
+
+def main(argv):
+    if argv[:1] == ['play']:
+        return play(argv[1:])
+    if len(argv) == 2 and argv[0] == 'hook' and argv[1] in ('apply', 'remove', 'status'):
+        print(json.dumps(hook(argv[1])))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

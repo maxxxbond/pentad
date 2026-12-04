@@ -497,7 +497,7 @@ export const pages = [
   {
     id: 'games', group: 'behavior', icon: 'material/activity/sports-esports-symbolic.svg', label: 'Games',
     summary: 'What changes while a game has the screen',
-    keywords: ['game', 'games', 'game mode', 'gaming', 'play', 'steam', 'proton', 'gamescope', 'lutris', 'heroic', 'fullscreen', 'performance', 'fps'],
+    keywords: ['game', 'games', 'game mode', 'gaming', 'play', 'steam', 'proton', 'gamescope', 'lutris', 'heroic', 'fullscreen', 'performance', 'fps', 'fsr', 'upscaling'],
     sections: [
       { id: 'mode', label: 'Game mode', items: [
         toggle('gameMode', 'interface', 'gameMode', 'Game mode', true, {
@@ -560,6 +560,32 @@ export const pages = [
         toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, {
           keywords: ['updates', 'wallpaper', 'background', 'stutter', 'download', 'steam'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Update checks and wallpaper changes wait while a game is open or Steam is downloading.' }),
+      ] },
+      { id: 'graphics', label: 'Graphics', items: [
+        toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {
+          keywords: ['fsr', 'upscale', 'upscaling', 'super resolution', 'rsr', 'gamescope', 'resolution', 'fps', 'amd', 'adrenalin'],
+          help: 'Games render below your screen\'s resolution and AMD FSR sharpens them up to it, through Gamescope. More frames for a little detail. Starts with the next game. Needs gamescope.' }),
+        { key: 'gameUpscaleQuality', kind: 'select', control: 'segmented', document: 'interface', path: 'gameUpscaleQuality', default: 'quality',
+          label: 'Upscaling quality', keywords: ['fsr', 'quality', 'balanced', 'performance', 'resolution'],
+          visibleWhen: { key: 'gameUpscale', equals: true },
+          options: [opt('ultra', 'Ultra quality'), opt('quality', 'Quality'), opt('balanced', 'Balanced'), opt('performance', 'Performance')],
+          help: 'Quality renders at two thirds of your resolution, Performance at half for the most frames.' },
+        { key: 'gameUpscaleSharpness', kind: 'integer', control: 'slider', document: 'interface', path: 'gameUpscaleSharpness', default: 50,
+          min: 0, max: 100, step: 10, unit: '%', label: 'Sharpness', keywords: ['fsr', 'sharpen', 'sharpness', 'rcas'],
+          visibleWhen: { key: 'gameUpscale', equals: true } },
+        { key: 'gameFpsLimit', kind: 'select', control: 'dropdown', document: 'interface', path: 'gameFpsLimit', default: 0,
+          label: 'Frame limit', keywords: ['fps', 'frame rate', 'limit', 'cap', 'chill', 'power', 'heat', 'fan'],
+          options: [opt(0, 'Off'), opt(30, '30 FPS'), opt(40, '40 FPS'), opt(45, '45 FPS'), opt(60, '60 FPS'), opt(72, '72 FPS'),
+            opt(90, '90 FPS'), opt(120, '120 FPS'), opt(144, '144 FPS'), opt(165, '165 FPS'), opt(240, '240 FPS')],
+          help: 'Fewer frames, less heat and fan noise. Works for Windows games through Proton, and for every game while it is upscaled.' },
+        toggle('gameLowLatency', 'interface', 'gameLowLatency', 'Low latency', false, {
+          keywords: ['latency', 'input lag', 'anti-lag', 'antilag', 'reflex', 'responsive'],
+          help: 'Fewer frames wait in line before the screen, so your input shows sooner. Uses AMD Anti-Lag where the graphics driver has it.' }),
+        { key: 'gameLaunch', kind: 'text', control: 'panel', panel: 'game-launch', label: 'Game launchers' },
+      ] },
+      { id: 'profiles', label: 'Each game', items: [
+        { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',
+          keywords: ['profile', 'per game', 'fsr', 'fps', 'latency', 'steam', 'heroic', 'lutris'] },
       ] },
       { id: 'replay', label: 'Clips and recordings', items: [
         toggle('replayBuffer', 'interface', 'replayBuffer', 'Instant replay', false, {

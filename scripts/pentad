@@ -10,6 +10,8 @@ usage() {
     '  pentad doctor [--install] [--development | --path INSTALL_ROOT]' \
     '  pentad setup [--undo] [--development | --path INSTALL_ROOT]' \
     '  pentad recolor-wallpaper <input> [output] [--stops 0:#RRGGBB,...,1:#RRGGBB]' \
+    '  pentad play [--dry-run] -- COMMAND...   (Steam launch option: pentad play -- %command%)' \
+    '  pentad game-hook <apply|remove|status>' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
     '  pentad ping [--development | --path INSTALL_ROOT]' \
     '  pentad screenshot <capture|edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
@@ -51,6 +53,25 @@ lock_fallback() {
 }
 if [ "$command_name" = dev ]; then
   exec node "$script_dir/dev-quickshell.mjs" "$@"
+fi
+# A launcher's launch option: the game starts with its graphics profile, and always starts, even when
+# Pentad's part cannot run.
+if [ "$command_name" = play ]; then
+  play_helper=$(helper_path pentad_play.py "$default_root" 2>/dev/null) || play_helper=
+  if [ -n "$play_helper" ] && command -v python3 >/dev/null 2>&1; then
+    exec python3 "$play_helper" play "$@"
+  fi
+  dry_run=
+  [ "${1-}" = --dry-run ] && { dry_run=1; shift; }
+  [ "${1-}" = -- ] && shift
+  [ "$#" -gt 0 ] || { usage >&2; exit 2; }
+  [ -z "$dry_run" ] || { printf '%s\n' "$*"; exit 0; }
+  exec "$@"
+fi
+if [ "$command_name" = game-hook ]; then
+  command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for game launch options." >&2; exit 127; }
+  play_helper=$(helper_path pentad_play.py "$default_root") || exit 1
+  exec python3 "$play_helper" hook "$@"
 fi
 if [ "$command_name" = recolor-wallpaper ]; then
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for wallpaper recoloring." >&2; exit 127; }

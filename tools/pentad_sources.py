@@ -287,9 +287,9 @@ def steam_art(cache, appid):
     return wide, icon or first_file(cache / f'{appid}_icon.jpg')
 
 
-def steam():
+def steam(roots=STEAM_ROOTS):
     games, seen_roots = [], set()
-    for name in STEAM_ROOTS:
+    for name in roots:
         root = HOME / name
         try:
             real = root.resolve(strict=True)

@@ -1,0 +1,279 @@
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+import pentad_play as play
+
+LOCALCONFIG = '''"UserLocalConfigStore"
+{
+\t"Software"
+\t{
+\t\t"Valve"
+\t\t{
+\t\t\t"Steam"
+\t\t\t{
+\t\t\t\t"apps"
+\t\t\t\t{
+\t\t\t\t\t"570"
+\t\t\t\t\t{
+\t\t\t\t\t\t"LastPlayed"\t\t"1700000000"
+\t\t\t\t\t\t"LaunchOptions"\t\t"-novid"
+\t\t\t\t\t}
+\t\t\t\t\t"730"
+\t\t\t\t\t{
+\t\t\t\t\t\t"LaunchOptions"\t\t"MANGOHUD=1 %command% -console \\"quoted\\""
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+\t"friends"
+\t{
+\t}
+}
+'''
+
+
+def settings(**values):
+    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, profiles={})
+    base.update(values)
+    return base
+
+
+class SettingsTest(unittest.TestCase):
+    def test_reads_the_interface_document_and_drops_wrong_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, 'interface.json').write_text(json.dumps({
+                'gameUpscale': True, 'gameUpscaleQuality': 'turbo', 'gameUpscaleSharpness': 80, 'gameFpsLimit': 61,
+                'gameLowLatency': 'yes', 'gameProfiles': {'steam-570': {'upscale': 'off', 'fpsLimit': 60}}}))
+            value = play.load_settings(directory)
+        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False,
+                                     profiles={'steam-570': {'upscale': 'off', 'fpsLimit': 60}}))
+
+    def test_one_wrong_profile_drops_them_all_like_the_shell_does(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, 'interface.json').write_text(json.dumps({'gameProfiles': {'steam-1': {'upscale': 'huge'}}}))
+            self.assertEqual(play.load_settings(directory)['profiles'], {})
+
+    def test_a_missing_document_gives_the_defaults(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(play.load_settings(directory), settings())
+
+    def test_a_profile_overrides_only_its_own_fields(self):
+        value = settings(upscale=True, fpsLimit=120, lowLatency=True, profiles={'steam-570': {'upscale': 'off'}})
+        self.assertEqual(play.effective_profile(value, 'steam-570'),
+                         dict(upscale='off', sharpness=50, fpsLimit=120, lowLatency=True))
+        self.assertEqual(play.effective_profile(value, 'steam-730')['upscale'], 'quality')
+        self.assertEqual(play.effective_profile(value, '')['upscale'], 'quality')
+
+    def test_the_hook_is_wanted_only_when_a_game_would_change(self):
+        self.assertFalse(play.hook_wanted(settings()))
+        self.assertFalse(play.hook_wanted(settings(profiles={'steam-1': {'upscale': 'off'}})))
+        self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'fpsLimit': 60}})))
+        self.assertTrue(play.hook_wanted(settings(lowLatency=True)))
+
+
+class GameKeyTest(unittest.TestCase):
+    def test_steam_and_heroic_name_their_game_in_the_environment(self):
+        self.assertEqual(play.game_key({'SteamAppId': '570'}), 'steam-570')
+        self.assertEqual(play.game_key({'SteamAppId': '0', 'SteamGameId': '730'}), 'steam-730')
+        self.assertEqual(play.game_key({'HEROIC_APP_RUNNER': 'gog', 'HEROIC_APP_NAME': '1207658924'}), 'heroic-gog-1207658924')
+        self.assertEqual(play.game_key({'HEROIC_APP_RUNNER': 'gog', 'HEROIC_APP_NAME': 'a b'}), '')
+        self.assertEqual(play.game_key({}), '')
+
+    def test_lutris_games_are_found_by_name_and_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory) / 'lutris'
+            data.mkdir()
+            connection = sqlite3.connect(data / 'pga.db')
+            with connection:
+                connection.execute('CREATE TABLE games (id INTEGER, name TEXT, slug TEXT, runner TEXT, directory TEXT, installed INTEGER)')
+                connection.executemany('INSERT INTO games VALUES (?, ?, ?, ?, ?, 1)',
+                                       [(4, 'Quake', 'quake', 'wine', '/g/a'), (9, 'Quake', 'quake-2', 'wine', '/g/b')])
+            connection.close()
+            with patch.object(play, 'DATA', Path(directory)):
+                self.assertEqual(play.game_key({'GAME_NAME': 'Quake', 'GAME_DIRECTORY': '/g/b'}), 'lutris-9')
+                self.assertEqual(play.game_key({'GAME_NAME': 'Doom'}), '')
+
+
+class PlanTest(unittest.TestCase):
+    profile = dict(upscale='quality', sharpness=50, fpsLimit=0, lowLatency=False)
+
+    def test_upscaling_starts_the_game_in_gamescope_at_the_lower_resolution(self):
+        command, extra, notes = play.plan(['/s/run', 'game'], {}, self.profile, (2560, 1440), '/usr/bin/gamescope')
+        self.assertEqual(command, ['/usr/bin/gamescope', '-W', '2560', '-H', '1440', '-w', '1706', '-h', '960', '-F', 'fsr',
+                                   '--fsr-sharpness', '10', '-f', '--', '/s/run', 'game'])
+        self.assertEqual((extra, notes), ({}, []))
+
+    def test_gamescope_limits_frames_when_it_upscales(self):
+        profile = dict(self.profile, upscale='performance', sharpness=100, fpsLimit=60)
+        command, extra, _ = play.plan(['game'], {}, profile, (1920, 1080), 'gamescope')
+        self.assertEqual(command[:9], ['gamescope', '-W', '1920', '-H', '1080', '-w', '960', '-h', '540'])
+        self.assertEqual(command[command.index('--fsr-sharpness') + 1], '0')
+        self.assertEqual(command[command.index('-r') + 1], '60')
+        self.assertNotIn('DXVK_FRAME_RATE', extra)
+
+    def test_the_game_starts_unchanged_when_upscaling_cannot_happen(self):
+        for env, size, gamescope, note in (({}, (1920, 1080), None, 'not installed'), ({}, None, 'gamescope', 'screen size'),
+                                           ({'GAMESCOPE_WAYLAND_DISPLAY': 'gamescope-0'}, (1920, 1080), 'gamescope', 'already')):
+            command, _, notes = play.plan(['game'], env, self.profile, size, gamescope)
+            self.assertEqual(command, ['game'])
+            self.assertIn(note, notes[0])
+        command, _, _ = play.plan(['/usr/bin/gamescope', '-f', '--', 'game'], {}, self.profile, (1920, 1080), 'gamescope')
+        self.assertEqual(command, ['/usr/bin/gamescope', '-f', '--', 'game'])
+
+    def test_frame_limit_without_upscaling_goes_to_dxvk_and_vkd3d_unless_set(self):
+        profile = dict(self.profile, upscale='off', fpsLimit=144)
+        command, extra, _ = play.plan(['game'], {'VKD3D_FRAME_RATE': '90'}, profile)
+        self.assertEqual((command, extra), (['game'], {'DXVK_FRAME_RATE': '144'}))
+
+    def test_low_latency_adds_to_the_persons_own_dxvk_config(self):
+        profile = dict(self.profile, upscale='off', lowLatency=True)
+        _, extra, _ = play.plan(['game'], {'DXVK_CONFIG': 'dxgi.syncInterval = 0;'}, profile)
+        self.assertEqual(extra, {'ENABLE_LAYER_MESA_ANTI_LAG': '1', '__GL_MaxFramesAllowed': '1',
+                                 'DXVK_CONFIG': 'dxgi.syncInterval = 0; dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'})
+        _, extra, _ = play.plan(['game'], {'DXVK_CONFIG': 'dxgi.maxFrameLatency = 2'}, profile)
+        self.assertNotIn('DXVK_CONFIG', extra)
+
+    def test_the_screen_comes_from_the_focused_hyprland_monitor(self):
+        monitors = [{'width': 1920, 'height': 1080, 'focused': False}, {'width': 3840, 'height': 2160, 'transform': 1, 'focused': True}]
+        run = lambda *a, **k: type('R', (), {'returncode': 0, 'stdout': json.dumps(monitors)})()
+        self.assertEqual(play.output_size(run), (2160, 3840))
+        failing = lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError())
+        self.assertIsNone(play.output_size(failing))
+
+    def test_dry_run_prints_the_plan_and_a_broken_setting_never_stops_the_game(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, 'interface.json').write_text(json.dumps({'gameFpsLimit': 60}))
+            with patch('sys.stdout') as out:
+                self.assertEqual(play.play(['--dry-run', '--', 'game'], {'SteamAppId': '570'}, directory), 0)
+            printed = json.loads(''.join(call.args[0] for call in out.write.call_args_list))
+            self.assertEqual(printed['game'], 'steam-570')
+            self.assertEqual(printed['environment'], {'DXVK_FRAME_RATE': '60', 'VKD3D_FRAME_RATE': '60'})
+            with patch.object(play, 'load_settings', side_effect=RuntimeError('boom')), patch('sys.stdout') as out:
+                play.play(['--dry-run', 'game'], {}, directory)
+            printed = json.loads(''.join(call.args[0] for call in out.write.call_args_list))
+            self.assertEqual(printed['command'], ['game'])
+        self.assertEqual(play.play([], {}), 2)
+
+
+class SteamHookTest(unittest.TestCase):
+    def test_launch_options_gain_and_lose_the_hook_around_command(self):
+        cases = [('', "pentad play -- %command%"), ('-novid', 'pentad play -- %command% -novid'),
+                 ('VAR=1 %command% -x', 'VAR=1 pentad play -- %command% -x'),
+                 ('gamescope -f -- %command%', 'gamescope -f -- pentad play -- %command%')]
+        for before, after in cases:
+            self.assertEqual(play.with_hook(before, 'pentad'), after)
+            self.assertEqual(play.with_hook(after, '/other/pentad'), after)
+        self.assertEqual(play.without_hook('pentad play -- %command%'), '')
+        self.assertEqual(play.without_hook("VAR=1 '/opt/my games/pentad' play -- %command% -x"), 'VAR=1 %command% -x')
+
+    def test_keyvalues_round_trip_unchanged(self):
+        self.assertEqual(play.kv_dump(play.kv_parse(LOCALCONFIG)) + '\n', LOCALCONFIG)
+        with self.assertRaises(ValueError):
+            play.kv_parse('"a"\n{\n"b" "c"\n')
+        with self.assertRaises(ValueError):
+            play.kv_parse('"a" [$WIN32]')
+
+    def test_only_launch_options_change_and_quotes_survive(self):
+        text, changed = play.steam_update(LOCALCONFIG, ['570', '730', '440'], lambda value: play.with_hook(value, 'pentad'))
+        self.assertEqual(changed, 3)
+        self.assertIn('"LaunchOptions"\t\t"pentad play -- %command% -novid"', text)
+        self.assertIn('"LaunchOptions"\t\t"MANGOHUD=1 pentad play -- %command% -console \\"quoted\\""', text)
+        self.assertIn('"440"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LaunchOptions"\t\t"pentad play -- %command%"', text)
+        back, changed = play.steam_update(text, ['570', '730', '440', '999'], play.without_hook)
+        self.assertEqual(changed, 3)
+        self.assertIn('"LaunchOptions"\t\t"%command% -novid"', back)
+        self.assertIn('"LaunchOptions"\t\t"MANGOHUD=1 %command% -console \\"quoted\\""', back)
+        self.assertNotIn('"999"', back)
+
+    def make_steam(self, home):
+        root = home / '.local/share/Steam'
+        (root / 'steamapps').mkdir(parents=True)
+        (root / 'steamapps' / 'appmanifest_570.acf').write_text('"AppState"\n{\n"appid" "570"\n"name" "Dota 2"\n"StateFlags" "4"\n}\n')
+        (root / 'steamapps' / 'appmanifest_1493710.acf').write_text('"AppState"\n{\n"appid" "1493710"\n"name" "Proton Experimental"\n"StateFlags" "4"\n}\n')
+        config = root / 'userdata' / '42' / 'config'
+        config.mkdir(parents=True)
+        (config / 'localconfig.vdf').write_text(LOCALCONFIG)
+        return config / 'localconfig.vdf'
+
+    def test_steam_is_changed_only_while_it_is_closed_and_backed_up(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            path = self.make_steam(home)
+            with patch.object(play, 'running', return_value=True):
+                self.assertEqual(play.steam_hook(True, 'pentad', home=home)['state'], 'waiting')
+            self.assertEqual(path.read_text(), LOCALCONFIG)
+            with patch.object(play, 'running', return_value=False):
+                self.assertEqual(play.steam_hook(True, 'pentad', home=home, write=play.DRY)['state'], 'pending')
+                self.assertEqual(play.steam_hook(True, 'pentad', home=home), dict(id='steam', state='hooked', games=1))
+                self.assertIn('pentad play -- %command% -novid', path.read_text())
+                self.assertNotIn('1493710', path.read_text())
+                self.assertEqual(path.with_name('localconfig.vdf.pentad-backup').read_text(), LOCALCONFIG)
+                self.assertEqual(play.steam_hook(True, 'pentad', home=home, write=play.DRY)['state'], 'hooked')
+                self.assertEqual(play.steam_hook(False, 'pentad', home=home)['state'], 'clear')
+                self.assertIn('"LaunchOptions"\t\t"%command% -novid"', path.read_text())
+
+    def test_flatpak_steam_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / '.var/app/com.valvesoftware.Steam').mkdir(parents=True)
+            self.assertEqual(play.steam_hook(True, 'pentad', home=home), dict(id='steam', state='flatpak'))
+            self.assertEqual(play.steam_hook(True, 'pentad', home=Path(directory) / 'none'), dict(id='steam', state='absent'))
+
+
+class HeroicHookTest(unittest.TestCase):
+    def test_the_wrapper_goes_first_in_the_defaults_and_every_game(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'heroic'
+            (root / 'GamesConfig').mkdir(parents=True)
+            (root / 'config.json').write_text(json.dumps({'defaultSettings': {'wrapperOptions': []}, 'version': 'v0'}, indent='\t'))
+            other = {'exe': '/usr/bin/obs-gamecapture', 'args': ''}
+            (root / 'GamesConfig' / 'Fortnite.json').write_text(json.dumps(
+                {'Fortnite': {'wrapperOptions': [other]}, 'version': 'v0', 'explicit': True}, indent=2))
+            with patch.object(play, 'running', return_value=False):
+                self.assertEqual(play.heroic_hook(True, '/usr/bin/pentad', home=Path(directory), config=root)['state'], 'hooked')
+                game = json.loads((root / 'GamesConfig' / 'Fortnite.json').read_text())
+                self.assertEqual(game['Fortnite']['wrapperOptions'], [{'exe': '/usr/bin/pentad', 'args': 'play --'}, other])
+                self.assertTrue((root / 'config.json').read_text().startswith('{\n\t"defaultSettings"'))
+                play.heroic_hook(True, '/usr/bin/pentad', home=Path(directory), config=root)
+                game = json.loads((root / 'GamesConfig' / 'Fortnite.json').read_text())
+                self.assertEqual(len(game['Fortnite']['wrapperOptions']), 2)
+                play.heroic_hook(False, '/usr/bin/pentad', home=Path(directory), config=root)
+                game = json.loads((root / 'GamesConfig' / 'Fortnite.json').read_text())
+                self.assertEqual(game['Fortnite']['wrapperOptions'], [other])
+            with patch.object(play, 'running', return_value=True):
+                self.assertEqual(play.heroic_hook(True, '/usr/bin/pentad', home=Path(directory), config=root)['state'], 'waiting')
+
+
+class LutrisHookTest(unittest.TestCase):
+    def test_the_prefix_goes_into_system_and_games_with_their_own(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest('PyYAML is not installed')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'lutris'
+            (root / 'games').mkdir(parents=True)
+            (root / 'games' / 'quake-1.yml').write_text(yaml.safe_dump({'game': {'exe': '/g/q.exe'}, 'system': {'prefix_command': 'obs-gamecapture'}}))
+            (root / 'games' / 'doom-2.yml').write_text(yaml.safe_dump({'game': {'exe': '/g/d.exe'}}))
+            with patch.object(play, 'running', return_value=False):
+                play.lutris_hook(True, 'pentad', home=Path(directory), config=root)
+                self.assertEqual(yaml.safe_load((root / 'system.yml').read_text()), {'system': {'prefix_command': 'pentad play --'}})
+                quake = yaml.safe_load((root / 'games' / 'quake-1.yml').read_text())
+                self.assertEqual(quake['system']['prefix_command'], 'pentad play -- obs-gamecapture')
+                self.assertNotIn('system', yaml.safe_load((root / 'games' / 'doom-2.yml').read_text()))
+                play.lutris_hook(False, 'pentad', home=Path(directory), config=root)
+                self.assertEqual(yaml.safe_load((root / 'system.yml').read_text()), {'system': {}})
+                quake = yaml.safe_load((root / 'games' / 'quake-1.yml').read_text())
+                self.assertEqual(quake['system']['prefix_command'], 'obs-gamecapture')
+
+
+if __name__ == '__main__':
+    unittest.main()

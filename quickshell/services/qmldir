@@ -65,6 +65,7 @@ BatteryCare 1.0 BatteryCare.qml
 DeviceBatteries 1.0 DeviceBatteries.qml
 SessionRestore 1.0 SessionRestore.qml
 FocusSessions 1.0 FocusSessions.qml
+GameLaunch 1.0 GameLaunch.qml
 GameMode 1.0 GameMode.qml
 DragMotion 1.0 DragMotion.qml
 Gamepad 1.0 Gamepad.qml

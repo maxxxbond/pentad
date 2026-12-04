@@ -148,6 +148,13 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property GameLaunch gameLaunch: GameLaunch {
+        config: container.config
+        settled: container.config.settled
+        helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_play.py')
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property GameMode gameMode: GameMode {
         config: container.config
         hyprland: container.hyprland

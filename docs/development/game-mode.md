@@ -61,3 +61,19 @@ Settings → Games → "Control the shell with a gamepad" (`gamepadShell` in `in
 | Menu | Nothing | The selected result's actions in Spotlight |
 
 Nothing answers while a game has the screen (game mode is playing) or any other window is fullscreen and no Pentad surface is open, nor while the screen is locked (`$XDG_RUNTIME_DIR/pentad-lock.state` reads `locked`, or hyprlock, swaylock, gtklock or waylock runs). Steam owns the guide button while it runs, so then only View + Menu opens the library.
+
+## Graphics when a game starts
+
+Settings → Games → Graphics changes how a game is started, not what happens while it plays, so it lives outside game mode: FSR upscaling through Gamescope for every game (with a quality and a sharpness), a frame limit and low latency. Each game can override any of the three under Each game, field by field; a field left at Default follows the switches above. The values are in `interface.json` (`gameUpscale`, `gameUpscaleQuality`, `gameUpscaleSharpness`, `gameFpsLimit`, `gameLowLatency`, `gameProfiles`); `quickshell/logic/game-graphics.mjs` checks them.
+
+Gamescope has to start the game itself, and game mode sees a game only once its window exists, so the settings reach a game through a launch option: `pentad play -- %command%` (`tools/pentad_play.py`). It finds the game from what the launcher puts in the environment (`SteamAppId`; `HEROIC_APP_RUNNER` and `HEROIC_APP_NAME`; Lutris' `GAME_NAME` looked up in its database), takes the game's profile and starts:
+
+| Setting | How |
+| --- | --- |
+| Upscaling | `gamescope -W <screen> -H <screen> -w <game> -h <game> -F fsr --fsr-sharpness <0–20> -f -- <command>`; the game size is the focused screen divided by AMD's FSR factor (1.3, 1.5, 1.7, 2). Skipped when the game already runs in Gamescope, when `gamescope` is missing or when Hyprland cannot tell the screen size |
+| Frame limit | `gamescope -r <fps>` while upscaling; otherwise `DXVK_FRAME_RATE` and `VKD3D_FRAME_RATE`, which reach Windows games under Proton |
+| Low latency | `ENABLE_LAYER_MESA_ANTI_LAG=1`, `__GL_MaxFramesAllowed=1` and `dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1` added to `DXVK_CONFIG` |
+
+Variables the person set themselves are kept. If anything goes wrong the command runs unchanged: a game always starts. `pentad play --dry-run -- <command>` prints the plan instead.
+
+While any setting would change a game, `services/GameLaunch.qml` runs `pentad_play.py hook apply`, which puts the launch option in front of `%command%` for every installed Steam game (`userdata/*/config/localconfig.vdf`), first among Heroic's wrappers (`config.json` defaults and every `GamesConfig/*.json`) and in front of Lutris' command prefix (`system.yml`, and games with a prefix of their own). When nothing would change any more it runs `hook remove`. A launcher is changed only while it is closed, because Steam and Heroic write their settings back when they quit; until then Settings says "Quit Steam to finish" and the service asks again every minute. Every file is backed up next to itself (`*.pentad-backup`) before it is written. Flatpak launchers cannot start programs outside their sandbox and are left alone. `pentad game-hook status` reports where the option stands without writing.

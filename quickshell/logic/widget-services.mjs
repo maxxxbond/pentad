@@ -23,9 +23,10 @@ export const forwardedFunctions = Object.freeze(['text', 'plural', 'brightnessFo
 // Forwarded to built-in widgets only, and null for every other widget: `chat` spends provider
 // keys on behalf of an instance id it is told.
 export const builtinOnly = Object.freeze(['chat']);
-// Never forwarded, to any widget: the worker, the Models page's state (it stores keys) and the drag
-// motion plugin, which builds and loads code into Hyprland.
-export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion']);
+// Never forwarded, to any widget: the worker, the Models page's state (it stores keys), the drag
+// motion plugin, which builds and loads code into Hyprland, and the game launch option, which
+// rewrites the settings of game launchers.
+export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',

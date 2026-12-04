@@ -45,6 +45,8 @@ SettingsModelGrants 1.0 SettingsModelGrants.qml
 SettingsModelWorker 1.0 SettingsModelWorker.qml
 SettingsNotificationApps 1.0 SettingsNotificationApps.qml
 SettingsGameApps 1.0 SettingsGameApps.qml
+SettingsGameLaunch 1.0 SettingsGameLaunch.qml
+SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
 SettingsGamepad 1.0 SettingsGamepad.qml
 SettingsDisplays 1.0 SettingsDisplays.qml
