@@ -10,6 +10,10 @@ Item {
     property real offset: 0
     property real fontSize: Metrics.panelFont
     property color color: Theme.tokens.text
+    // How long the text rests at its start before each pass; a resting long text ends in an ellipsis.
+    property int restDuration: 1200
+    property real speed: 0.028
+    property bool moving: false
 
     implicitHeight: 22
     clip: true
@@ -18,6 +22,7 @@ Item {
 
     onTextChanged: {
         offset = 0
+        moving = false
         if (marquee.running) marquee.restart()
     }
 
@@ -33,7 +38,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         renderType: Text.NativeRendering
         x: root.overflow > 0 ? root.offset : Math.max(0, (root.width - textMetrics.width) * root.xAlign)
-        width: textMetrics.width
+        width: root.overflow > 0 && !root.moving ? root.width : textMetrics.width
         text: root.text
         color: root.color
         font.family: Theme.tokens.fontFamily
@@ -41,7 +46,7 @@ Item {
         font.weight: Font.Normal
         horizontalAlignment: Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideNone
+        elide: root.overflow > 0 && !root.moving ? Text.ElideRight : Text.ElideNone
     }
 
     SequentialAnimation {
@@ -49,12 +54,13 @@ Item {
         running: root.visible && root.marqueeEnabled && !Motion.reducedMotion && root.overflow > 0
         loops: Animation.Infinite
 
-        PauseAnimation { duration: 1200 }
+        PauseAnimation { duration: root.restDuration }
+        ScriptAction { script: root.moving = true }
         NumberAnimation {
             target: root
             property: "offset"
             to: -root.overflow
-            duration: Math.max(1, root.overflow / 0.028)
+            duration: Math.max(1, root.overflow / root.speed)
             easing.type: Easing.Linear
         }
         PauseAnimation { duration: 1200 }
@@ -62,10 +68,11 @@ Item {
             target: root
             property: "offset"
             to: 0
-            duration: Math.max(1, root.overflow / 0.028)
+            duration: Math.max(1, root.overflow / root.speed)
             easing.type: Easing.Linear
         }
+        ScriptAction { script: root.moving = false }
 
-        onRunningChanged: if (!running) root.offset = 0
+        onRunningChanged: if (!running) { root.offset = 0; root.moving = false; }
     }
 }

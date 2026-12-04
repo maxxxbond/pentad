@@ -489,7 +489,10 @@ Item {
             width: parent.width
             height: 17
             text: root.player ? root.player.title || root.player.name : ''
-            marqueeEnabled: root.islandHovered && !root.menuOpen
+            // A long title drifts by slowly while the track plays and rests on its start, ending in an
+            // ellipsis, between passes; hovering scrolls it at once.
+            marqueeEnabled: !root.menuOpen && (root.islandHovered || root.playing)
+            restDuration: root.islandHovered ? 600 : 4000
             xAlign: 0.5 * (1 - root.hoverProgress)
             fontSize: 13
             color: Theme.tokens.text
