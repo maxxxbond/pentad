@@ -9,6 +9,8 @@ Item {
     property string label: ''
     property string value: ''
     property bool emphasized: false
+    // Above this height a long value (formatted JSON, a list) scrolls inside the row; 0 = no limit.
+    property real valueMaxHeight: 0
     signal copied()
 
     function copy() {
@@ -34,19 +36,29 @@ Item {
             role: 'caption'; color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap; elide: Text.ElideRight
         }
-        TextEdit {
-            id: valueText
+        Flickable {
+            id: valueView
             width: parent.width
-            text: root.value
-            readOnly: true
-            selectByMouse: true
-            wrapMode: TextEdit.WrapAnywhere
-            color: root.emphasized ? Theme.tokens.textStrong : Theme.tokens.text
-            selectionColor: Qt.alpha(Theme.tokens.accent, 0.35)
-            selectedTextColor: Theme.tokens.textStrong
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: root.emphasized ? Metrics.textTitle : Metrics.textBody
-            font.features: ({ tnum: 1 })
+            height: root.valueMaxHeight > 0 ? Math.min(valueText.implicitHeight, root.valueMaxHeight) : valueText.implicitHeight
+            contentWidth: width
+            contentHeight: valueText.implicitHeight
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: interactive
+            TextEdit {
+                id: valueText
+                width: valueView.width
+                text: root.value
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
+                color: root.emphasized ? Theme.tokens.textStrong : Theme.tokens.text
+                selectionColor: Qt.alpha(Theme.tokens.accent, 0.35)
+                selectedTextColor: Theme.tokens.textStrong
+                font.family: Theme.tokens.fontFamily
+                font.pixelSize: root.emphasized ? Metrics.textTitle : Metrics.textBody
+                font.features: ({ tnum: 1 })
+            }
         }
     }
     PentadButton {

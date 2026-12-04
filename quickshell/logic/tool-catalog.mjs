@@ -199,3 +199,77 @@ export function convertUnit(input, from, to, category = 'length') {
   if (!Number.isFinite(result)) return { ok: false, reason: 'Conversion is outside the supported range' };
   return { ok: true, value: Number(result.toPrecision(12)), mimeType: 'text/plain' };
 }
+
+// The unit converter is a readout: one amount, shown in every unit of its kind at once.
+export const unitCategories = Object.freeze([
+  { id: 'length', label: 'Length', units: [
+    { id: 'km', label: 'Kilometres', symbol: 'km' }, { id: 'm', label: 'Metres', symbol: 'm' },
+    { id: 'cm', label: 'Centimetres', symbol: 'cm' }, { id: 'mm', label: 'Millimetres', symbol: 'mm' },
+    { id: 'mi', label: 'Miles', symbol: 'mi' }, { id: 'ft', label: 'Feet', symbol: 'ft' }] },
+  { id: 'mass', label: 'Mass', units: [
+    { id: 'kg', label: 'Kilograms', symbol: 'kg' }, { id: 'g', label: 'Grams', symbol: 'g' },
+    { id: 'mg', label: 'Milligrams', symbol: 'mg' }, { id: 'lb', label: 'Pounds', symbol: 'lb' },
+    { id: 'oz', label: 'Ounces', symbol: 'oz' }] },
+  { id: 'time', label: 'Time', units: [
+    { id: 's', label: 'Seconds', symbol: 's' }, { id: 'min', label: 'Minutes', symbol: 'min' },
+    { id: 'h', label: 'Hours', symbol: 'h' }, { id: 'day', label: 'Days', symbol: 'day' }] },
+  { id: 'temperature', label: 'Temp', name: 'Temperature', units: [
+    { id: 'C', label: 'Celsius', symbol: '°C' }, { id: 'F', label: 'Fahrenheit', symbol: '°F' },
+    { id: 'K', label: 'Kelvin', symbol: 'K' }] },
+]);
+const unitAliases = Object.freeze({ '°c': 'C', 'c': 'C', '°f': 'F', 'f': 'F', 'k': 'K', 'sec': 's', 'hr': 'h', 'hrs': 'h', 'days': 'day', 'd': 'day', 'lbs': 'lb', 'feet': 'ft', 'foot': 'ft' });
+export function unitCategory(id) {
+  return unitCategories.find(category => category.id === id) || unitCategories[0];
+}
+// Finds the unit typed after the number ("42 km", "-3.5°F"): { number, unit, category } or a reason.
+export function parseAmount(input) {
+  const match = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*([^\d\s][^\s]*)?\s*$/i.exec(String(input));
+  if (!match) return { ok: false, reason: 'Enter a finite number' };
+  const number = Number(match[1]);
+  if (!Number.isFinite(number)) return { ok: false, reason: 'Enter a finite number' };
+  if (!match[2]) return { ok: true, number, unit: '', category: '' };
+  const typed = match[2];
+  const key = own(unitAliases, typed.toLowerCase()) ? unitAliases[typed.toLowerCase()] : typed;
+  for (const category of unitCategories) {
+    const unit = category.units.find(item => item.id === key || item.id.toLowerCase() === key.toLowerCase() || item.symbol === typed);
+    if (unit) return { ok: true, number, unit: unit.id, category: category.id };
+  }
+  return { ok: false, reason: 'Unknown unit: ' + typed };
+}
+// Every other unit of the category for the amount: { ok, value: [{ id, label, value }] }.
+export function convertAll(input, from, categoryId) {
+  const parsed = parseAmount(input);
+  if (!parsed.ok) return parsed;
+  const category = unitCategory(parsed.category || categoryId);
+  const source = parsed.unit || from;
+  if (!category.units.some(unit => unit.id === source)) return { ok: false, reason: 'Unsupported unit pair' };
+  const rows = [];
+  for (const unit of category.units) {
+    if (unit.id === source) continue;
+    const r = convertUnit(String(parsed.number), source, unit.id, category.id);
+    if (!r.ok) return r;
+    rows.push({ id: unit.id, label: unit.label, value: String(r.value) + ' ' + unit.symbol });
+  }
+  return { ok: true, value: rows, from: source, category: category.id };
+}
+
+// The JSON check as a readout: what the text is, then the same data formatted and minified.
+function jsonShape(data) {
+  if (Array.isArray(data)) return data.length === 1 ? 'array of 1 item' : 'array of ' + data.length + ' items';
+  if (data === null) return 'null';
+  if (typeof data === 'object') {
+    const keys = Object.keys(data).length;
+    return keys === 1 ? 'object with 1 key' : 'object with ' + keys + ' keys';
+  }
+  return typeof data;
+}
+export function jsonReadout(input) {
+  let data;
+  try { data = JSON.parse(String(input)); }
+  catch (error) { return { ok: false, reason: error.message || 'Invalid JSON' }; }
+  return { ok: true, value: {
+    summary: 'Valid, ' + jsonShape(data),
+    formatted: JSON.stringify(data, null, 2),
+    minified: JSON.stringify(data),
+  } };
+}
