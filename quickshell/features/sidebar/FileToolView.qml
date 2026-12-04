@@ -317,25 +317,21 @@ Item {
             }
         }
 
-        // Action and its options. One dropdown names what the tool will do and each choice is
-        // one segmented control, so the panel holds a single accent action instead of a cloud of
-        // equal chips.
-        Column {
-            visible: root.actions.length > 1
+        // Action: the file on a stage that already shows the outcome, the actions on a dial
+        // under it. Each choice of the action is then one segmented control, so the panel holds
+        // a single accent action instead of a cloud of equal chips.
+        ActionStage {
+            objectName: root.toolId + '-actions'
+            visible: root.files.length > 0 || root.actions.length > 1
             width: parent.width
-            spacing: Metrics.space1
-            Caption { text: 'Action' }
-            PentadComboBox {
-                objectName: root.toolId + '-actions'
-                width: parent.width
-                implicitHeight: Metrics.controlMedium
-                fill: Theme.tokens.surfaceRaised
-                enabled: !root.running
-                textRole: 'label'
-                model: root.actions
-                currentIndex: Math.max(0, root.actions.findIndex(item => item.id === root.actionId))
-                onActivated: function(index) { if (root.actions[index]) root.selectAction(root.actions[index].id); }
-            }
+            services: root.services
+            files: root.files
+            actions: root.actions
+            actionId: root.actionId
+            options: root.options
+            interactive: !root.running
+            staged: root.outputs.length === 0
+            onPicked: function(id) { root.selectAction(id); }
         }
         Repeater {
             // Not bound to the values: a field typed into must not be rebuilt under the cursor.

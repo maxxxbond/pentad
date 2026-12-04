@@ -3,6 +3,26 @@
   "revision": "737e3324305806514d7909874fa1818ae1808232",
   "icons": [
     {
+      "file": "aspect-ratio-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/aspect_ratio/materialsymbolsrounded/aspect_ratio_fill1_20px.svg",
+      "sha256": "f9f724486efdd122f3fbdead7ae2993d059a9fdcb7c25a14e72dcc74cb32652e"
+    },
+    {
+      "file": "audio-file-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/audio_file/materialsymbolsrounded/audio_file_fill1_20px.svg",
+      "sha256": "db8ead65aeb521ea7ce5aebbc3c10a0fb95e4aee665952ec6a16c3686b1dcb84"
+    },
+    {
+      "file": "call-merge-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/call_merge/materialsymbolsrounded/call_merge_fill1_20px.svg",
+      "sha256": "1785f0b415aefa0b1fe4d7c98baeb4f96c5aaf031b4df94d54d14c8c6a16a286"
+    },
+    {
+      "file": "call-split-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/call_split/materialsymbolsrounded/call_split_fill1_20px.svg",
+      "sha256": "d9e852530c00b7ee782968200e5c23242accb31c555acfbd2d1b8d3a161e4bd9"
+    },
+    {
       "file": "chat-bubble-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/chat_bubble/materialsymbolsrounded/chat_bubble_fill1_20px.svg",
       "sha256": "7f68053bef9300aa2045af499eb1d3ca28c745bcdc215dccbe629c74bed43e3a"
@@ -13,6 +33,16 @@
       "sha256": "30f4be57d2f18b6c296695a857b2bad95ef62d65085c764550588bef5cf6cce7"
     },
     {
+      "file": "compress-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/compress/materialsymbolsrounded/compress_fill1_20px.svg",
+      "sha256": "38fb40172562839a6681b74bc42b8f40abf2f1bf8a83d99f86ce271c26c21a4d"
+    },
+    {
+      "file": "content-cut-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/content_cut/materialsymbolsrounded/content_cut_fill1_20px.svg",
+      "sha256": "4112674e55c70e55d73f7dee04965f9622801ff2472aa3556b9d134ad545fb99"
+    },
+    {
       "file": "data-array-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/data_array/materialsymbolsrounded/data_array_fill1_20px.svg",
       "sha256": "b47a97e19b7b92fc741c837015d0bc0167b888adc0a8b10854089454e2d6d428"
@@ -21,6 +51,11 @@
       "file": "data-object-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/data_object/materialsymbolsrounded/data_object_fill1_20px.svg",
       "sha256": "fd422b762ffe04cd54eab9880ab45ba1a586ee618d0717d947fb0b27e7914333"
+    },
+    {
+      "file": "delete-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/delete/materialsymbolsrounded/delete_fill1_20px.svg",
+      "sha256": "2ebb6befb42b059258dba773838ae5c519f129d9e089f9092c14eb95ea68071e"
     },
     {
       "file": "extension-symbolic.svg",
@@ -43,6 +78,11 @@
       "sha256": "e017081e87527c995d00456030ce16134ac9e678370db09295cce6193d7f634f"
     },
     {
+      "file": "gif-box-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/gif_box/materialsymbolsrounded/gif_box_fill1_20px.svg",
+      "sha256": "5a2bf012cdb4b7fc341fe9b94f941527a2611ad24f81d09c04c31f9202f587ba"
+    },
+    {
       "file": "image-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/image/materialsymbolsrounded/image_fill1_20px.svg",
       "sha256": "23c62fa4c678e08e1abd060afd84749bdb3f1a4d74959e61dec90c8a035c9ee5"
@@ -53,6 +93,21 @@
       "sha256": "074e1212f585f24d6fdf179e44fac4bd7caa4d06e1a7793e494c9c5fd3a6d1fa"
     },
     {
+      "file": "location-off-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/location_off/materialsymbolsrounded/location_off_fill1_20px.svg",
+      "sha256": "923ff62dcd91ad116939f362992314db6e043da90b64fb47069e3c9dd0e237cc"
+    },
+    {
+      "file": "lock-open-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/lock_open/materialsymbolsrounded/lock_open_fill1_20px.svg",
+      "sha256": "55ae07841ba23f32d3fdf492c39c121159baa82f4b4f5a5820eba27cdbc21db0"
+    },
+    {
+      "file": "lock-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/lock/materialsymbolsrounded/lock_fill1_20px.svg",
+      "sha256": "491821b1ebc1db11296ca87e8094e7414149f04e749b7572a03a0e0e2b2de4e7"
+    },
+    {
       "file": "match-case-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/match_case/materialsymbolsrounded/match_case_fill1_20px.svg",
       "sha256": "481431b0f48e36f76ef5abf68c898753b7ec2816bfb73c05d80a35715bbaf5ca"
@@ -61,6 +116,11 @@
       "file": "movie-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/movie/materialsymbolsrounded/movie_fill1_20px.svg",
       "sha256": "dc545b60daeb51ac12f638b87fc23bae8938e271f8688ae39ceb8823434c3508"
+    },
+    {
+      "file": "pages-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/pages/materialsymbolsrounded/pages_fill1_20px.svg",
+      "sha256": "bd19f9b792932febf172e135e3be2dc054f9f19684fae979a8616eb3d3bcfaa2"
     },
     {
       "file": "palette-symbolic.svg",
@@ -78,6 +138,11 @@
       "sha256": "2142a826fb08e72da6c2bfd96b68f8dbd59637b3c94e2b9c30447bfa045ff4a6"
     },
     {
+      "file": "rotate-right-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/rotate_right/materialsymbolsrounded/rotate_right_fill1_20px.svg",
+      "sha256": "8d5369c9b79c98217ebcc052beadac192536e8682a421a45d61147d3ebc106f6"
+    },
+    {
       "file": "schedule-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/schedule/materialsymbolsrounded/schedule_fill1_20px.svg",
       "sha256": "9ee39a9c2dc05274d5789b2e032dbd0ca5d9b078abe0b0b3db428c826c1c3271"
@@ -91,6 +156,21 @@
       "file": "straighten-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/straighten/materialsymbolsrounded/straighten_fill1_20px.svg",
       "sha256": "cdb68d7a92037dab02ceb2a55ad6f6aabdf7b10383d8913f789cf7b147cadc7e"
+    },
+    {
+      "file": "swap-horiz-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/swap_horiz/materialsymbolsrounded/swap_horiz_fill1_20px.svg",
+      "sha256": "58697eb78d1d9a1b694d8e603ceeb4870f85667c6117ba8271ca3f74ef633d0f"
+    },
+    {
+      "file": "text-snippet-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/text_snippet/materialsymbolsrounded/text_snippet_fill1_20px.svg",
+      "sha256": "1b3b4900687b9fbcf38ed34c76347f42b5bebb047e1aab35d80211ac9cb9f87b"
+    },
+    {
+      "file": "unarchive-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/unarchive/materialsymbolsrounded/unarchive_fill1_20px.svg",
+      "sha256": "f1abef7443a48ecb854946c5bb30dde32e89a65309db3bcbaa53d9c395c4ecb8"
     }
   ]
 }
