@@ -15,7 +15,7 @@ PanelWindow {
     readonly property var desktopState: services.desktop ? services.desktop.state : null
     readonly property var value: !!desktopState && desktopState.kind === 'ready' ? desktopState.value : null
     readonly property int countdown: value ? value.recordCountdown || 0 : 0
-    readonly property bool live: !!value && (value.recording || value.recordStarting)
+    readonly property bool live: !!value && !!(value.recording || value.recordStarting)
     // Desktop clears recordTarget once the countdown ends; the frame keeps the last area while recording.
     property var target: null
     readonly property var liveTarget: value ? value.recordTarget || null : null
