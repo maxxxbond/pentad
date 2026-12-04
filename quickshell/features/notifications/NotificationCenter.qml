@@ -249,7 +249,7 @@ Item {
                         z: -depth
                         width: Math.max(0, group.width - depth * 16)
                         height: group.leadCard ? group.leadCard.height : 0
-                        extent: Metrics.radiusCard
+                        extent: group.leadCard ? Math.min(group.leadCard.cornerRadius, height / 2) : Metrics.radiusCard
                         fill: Theme.tokens.surfaceRaised
                         opacity: depth === 1 ? 0.7 : 0.4
                     }
@@ -277,7 +277,8 @@ Item {
                         visible: height > 0
                         PentadText {
                             anchors.left: parent.left
-                            anchors.leftMargin: Metrics.space2
+                            // Level with the cards' icons.
+                            anchors.leftMargin: Metrics.space3
                             anchors.right: foldGroup.left
                             anchors.rightMargin: Metrics.space2
                             anchors.verticalCenter: parent.verticalCenter

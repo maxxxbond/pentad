@@ -45,12 +45,16 @@ FocusScope {
         && (Policy.hasDefaultAction(record) || !(services.preview || services.safeMode))
     // The close button and the expand chevron appear on hover or focus; at rest the card shows its time.
     readonly property bool showControls: engaged
-    readonly property int pad: bold ? 20 : notice ? 8 : 12
+    readonly property int pad: notice ? 8 : bold ? 20 : 12
     // The app icon holds the left column in every look, so the sender reads first.
-    readonly property int iconSize: bold ? 44 : notice ? 24 : variant === "line" ? 32 : 36
-    readonly property int indent: iconSize + (bold ? 16 : notice ? 10 : 12)
-    // Height of the first line (title or source header), matched to the buttons beside it.
-    readonly property int band: compact ? iconSize : bold ? Metrics.controlSmall - 4 : Metrics.controlSmall - 6
+    readonly property int iconSize: notice ? 24 : bold ? 44 : variant === "line" ? 32 : 36
+    readonly property int indent: iconSize + (notice ? 10 : bold ? 16 : 12)
+    // A one-line card is exactly as tall as its icon.
+    readonly property int band: iconSize
+    // Fixed line boxes: the app name, the title, and the detail (caption in the compact look, body elsewhere).
+    readonly property int metaLine: 16
+    readonly property int titleLine: bold && !notice ? 24 : 20
+    readonly property int detailLine: variant === "toast" ? 16 : 20
     readonly property int thumbSize: 40
     readonly property string appName: record.app || services.text("Unknown app")
     readonly property var message: hidden
@@ -87,6 +91,8 @@ FocusScope {
     signal expandedChangedByUser(bool expanded)
     signal activated()
     signal groupExpandRequested()
+    // The card's corner, so sheets peeking out under a folded stack share its shape.
+    readonly property real cornerRadius: card.extent
     width: parent ? parent.width : 320
     implicitHeight: card.height
     height: implicitHeight
@@ -285,22 +291,32 @@ FocusScope {
             x: root.pad
             y: root.pad
             width: card.width - root.pad * 2
-            spacing: root.bold ? 14 : 12
+            spacing: root.bold ? Metrics.space3 : Metrics.space2
 
-            // The app icon holds the left column; the title, detail and actions line up beside it.
+            // The grid: one inset (root.pad) on every side; a round icon well, then the text column at
+            // root.indent. Text sits on fixed line boxes (meta 16, title 20, detail 16 or 20), so the icon
+            // spans exactly the first two lines: app name + title in the source look, title + first detail
+            // line in the others. Time, count and the hover close button share the first line's baseline.
             Item {
                 id: lead
-                // Room for the title on its first line, left of the repeat count and the buttons.
-                readonly property real chipRoom: groupChip.visible ? groupChip.width + 6
-                    : repeatChip.visible ? repeatChip.width + 6 : 0
-                readonly property real titleRoom: Math.max(0, lead.width - root.indent
-                    - (root.source ? 0 : trailing.width + chipRoom + 8))
+                readonly property Item topLine: root.source && !root.compact ? appLabel : headlineLabel
+                // The time slot keeps one width at rest and on hover, so nothing beside it moves.
+                readonly property real slot: Math.max(timeLabel.implicitWidth + (unreadDot.visible ? unreadDot.width + 6 : 0),
+                    clearButton.width)
+                readonly property real chipRoom: groupChip.visible ? groupChip.width + Metrics.space2
+                    : repeatChip.visible ? repeatChip.width + Metrics.space2 : 0
+                // What the first text line may use, left of the count and the time slot.
+                readonly property real lineRoom: Math.max(0, lead.width - root.indent - lead.trailInset - slot - Metrics.space2 - chipRoom)
+                // A capsule's end is round, so its time keeps further from the edge than the icon does.
+                readonly property real trailInset: root.notice ? Metrics.space1 : 0
                 width: content.width
-                height: Math.max(root.iconSize, root.compact ? root.band
-                    : root.hasBody ? bodyRow.y + bodyRow.height : headlineLabel.y + headlineLabel.height)
+                height: root.compact ? root.band
+                    : Math.max(root.iconSize, root.hasBody ? bodyRow.y + bodyRow.height : headlineLabel.y + headlineLabel.height)
 
                 Item {
                     id: appIconBox
+                    // Centred on a one-line capsule; otherwise level with the first text line.
+                    y: root.compact ? Math.round((root.band - root.iconSize) / 2) : 0
                     width: root.iconSize
                     height: root.iconSize
                     // Every sender sits in the same round well, whatever shape its own icon has.
@@ -321,55 +337,48 @@ FocusScope {
                     }
                 }
 
-                // The source look names the app and the time above the title.
-                Row {
-                    id: sourceLine
+                // The source look names the app on its own line above the title.
+                PentadText {
+                    id: appLabel
                     objectName: "notification-source-line"
                     x: root.indent
-                    height: root.band
-                    spacing: Metrics.space2
+                    width: Math.min(implicitWidth, lead.lineRoom)
                     visible: root.source && !root.compact
-                    // The time and unread dot stand at the right edge, as in every look.
-                    PentadText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, Math.max(0, lead.width - root.indent - trailing.width - lead.chipRoom - 8))
-                        text: root.appName
-                        textFormat: Text.PlainText
-                        role: "caption"
-                        color: Theme.tokens.textMuted
-                        font.weight: Font.Medium
-                        maximumLineCount: 1
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                    }
+                    text: root.appName
+                    textFormat: Text.PlainText
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    font.weight: Font.Medium
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: root.metaLine
+                    maximumLineCount: 1
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
                 }
 
-                FontMetrics {
-                    id: headlineMetrics
-                    font: headlineLabel.font
-                }
                 // The title's natural width, measured apart from the label so sizing it never loops through wrapping.
                 TextMetrics {
                     id: headlineNatural
                     font: headlineLabel.font
                     text: root.message.headline
                 }
-                // The title's first line centres on the buttons beside it; the source look puts it under its header.
                 PentadText {
                     id: headlineLabel
                     objectName: "notification-headline"
                     x: root.indent
-                    y: root.source && !root.compact ? root.band + 4 : Math.round((root.band - headlineMetrics.height) / 2)
+                    y: root.compact ? Math.round((root.band - root.titleLine) / 2)
+                        : root.source ? root.metaLine : 0
                     // On one line the title keeps its natural width while the detail still gets a readable share.
                     width: root.compact && root.message.detail !== ""
-                        ? Math.min(Math.ceil(headlineNatural.advanceWidth), Math.max(lead.titleRoom * 0.5, lead.titleRoom - 96))
-                        : root.source && !root.compact ? lead.width - root.indent : lead.titleRoom
+                        ? Math.min(Math.ceil(headlineNatural.advanceWidth), Math.max(lead.lineRoom * 0.5, lead.lineRoom - 96))
+                        : root.source && !root.compact ? lead.width - root.indent : lead.lineRoom
                     text: root.message.headline
                     textFormat: Text.PlainText
-                    role: root.bold ? "section" : "body"
+                    role: root.bold && !root.notice ? "section" : "body"
                     color: root.critical ? Theme.tokens.error : Theme.tokens.text
                     font.weight: root.notice ? Font.Medium : Font.DemiBold
-                    lineHeight: 1.2
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: root.titleLine
                     wrapMode: root.compact ? Text.NoWrap : Text.Wrap
                     maximumLineCount: root.compact ? 1 : root.expanded ? 4 : 2
                     elide: Text.ElideRight
@@ -378,27 +387,70 @@ FocusScope {
                 PentadText {
                     id: inlineDetail
                     objectName: "notification-inline-detail"
-                    x: headlineLabel.x + headlineLabel.width + 8
-                    y: headlineLabel.y
-                    width: Math.max(0, lead.titleRoom - headlineLabel.width - 8)
+                    x: headlineLabel.x + headlineLabel.width + Metrics.space2
+                    anchors.baseline: headlineLabel.baseline
+                    width: Math.max(0, lead.lineRoom - headlineLabel.width - Metrics.space2)
                     visible: root.compact && root.message.detail !== ""
                     text: root.message.detail
                     textFormat: Text.PlainText
                     color: Theme.tokens.textMuted
-                    lineHeight: 1.2
                     maximumLineCount: 1
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
+
+                // Time and the unread dot at rest; the close button takes their place on hover or focus.
+                Rectangle {
+                    id: unreadDot
+                    anchors.right: parent.right
+                    anchors.rightMargin: lead.trailInset
+                    anchors.verticalCenter: timeLabel.verticalCenter
+                    width: 6
+                    height: 6
+                    radius: Math.min(width, height) / 2
+                    // A popup is new by definition; the dot marks what is still unread in the center.
+                    visible: !root.popup && !root.record.read
+                    opacity: root.showControls ? 0 : 1
+                    color: root.critical ? Theme.tokens.error : Theme.tokens.accent
+                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
+                }
+                PentadText {
+                    id: timeLabel
+                    objectName: "notification-time"
+                    anchors.right: unreadDot.visible ? unreadDot.left : parent.right
+                    anchors.rightMargin: unreadDot.visible ? 6 : lead.trailInset
+                    anchors.baseline: lead.topLine.baseline
+                    text: root.timeText
+                    textFormat: Text.PlainText
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.NoWrap
+                    opacity: root.showControls ? 0 : 1
+                    Accessible.name: new Date(root.record.receivedAt).toLocaleString(Qt.locale(), Locale.ShortFormat)
+                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
+                }
+                HeaderButton {
+                    id: clearButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: timeLabel.verticalCenter
+                    opacity: root.showControls ? 1 : 0
+                    visible: opacity > 0
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/notifications/close-symbolic.svg")
+                    accessibleName: root.groupKey !== "" ? root.services.text("Clear ") + root.appName
+                        : root.services.text("Dismiss notification")
+                    onClicked: root.dismiss()
+                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
+                }
+
                 // The same notification sent again folds into this card and counts here.
                 Rectangle {
                     id: repeatChip
                     objectName: "notification-repeat-chip"
-                    anchors.right: trailing.left
-                    anchors.rightMargin: Metrics.space2
-                    y: Math.round((root.band - height) / 2)
+                    anchors.right: parent.right
+                    anchors.rightMargin: lead.trailInset + lead.slot + Metrics.space2
+                    anchors.verticalCenter: timeLabel.verticalCenter
                     width: Math.max(height, repeatLabel.implicitWidth + 12)
-                    height: 18
+                    height: 20
                     radius: Math.min(width, height) / 2
                     visible: root.record.repeat > 1 && root.groupCount <= 1
                     color: Theme.tokens.layerWell
@@ -419,9 +471,9 @@ FocusScope {
                 PentadButton {
                     id: groupChip
                     objectName: "notification-group-chip"
-                    anchors.right: trailing.left
-                    anchors.rightMargin: Metrics.space2
-                    y: Math.round((root.band - height) / 2)
+                    anchors.right: parent.right
+                    anchors.rightMargin: lead.trailInset + lead.slot + Metrics.space2
+                    anchors.verticalCenter: timeLabel.verticalCenter
                     visible: root.groupCount > 1
                     controlHeight: 20
                     leftPadding: Metrics.space2
@@ -457,73 +509,12 @@ FocusScope {
                     }
                     onClicked: root.groupExpandRequested()
                 }
-                // Time and the unread dot at rest, the expand and close buttons on hover or focus. The slot keeps
-                // the buttons' width either way, so the title never rewraps and the count never moves.
-                Item {
-                    id: trailing
-                    anchors.right: parent.right
-                    width: Math.max(meta.width, root.compact ? clearButton.width : clearButton.width * 2 + controls.spacing)
-                    height: root.band
-                    Row {
-                        id: meta
-                        anchors.right: parent.right
-                        height: root.band
-                        spacing: Metrics.space2
-                        opacity: root.showControls ? 0 : 1
-                        visible: opacity > 0
-                        Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
-                        PentadText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.timeText
-                            textFormat: Text.PlainText
-                            role: "caption"
-                            color: Theme.tokens.textMuted
-                            wrapMode: Text.NoWrap
-                            Accessible.name: new Date(root.record.receivedAt).toLocaleString(Qt.locale(), Locale.ShortFormat)
-                        }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 6
-                            height: 6
-                            radius: Math.min(width, height) / 2
-                            // A popup is new by definition; the dot marks what is still unread in the center.
-                            visible: !root.popup && !root.record.read
-                            color: root.critical ? Theme.tokens.error : Theme.tokens.accent
-                        }
-                    }
-                    Row {
-                        id: controls
-                        anchors.right: parent.right
-                        height: root.band
-                        spacing: Metrics.space1
-                        opacity: root.showControls ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
-                        HeaderButton {
-                            id: expandButton
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: root.engaged && (root.expanded || headlineLabel.truncated || detailLabel.truncated)
-                            chevron: root.expanded ? "up" : "down"
-                            accessibleName: root.expanded ? root.services.text("Collapse")
-                                : root.services.text("Expand")
-                            onClicked: root.toggleExpanded()
-                        }
-                        HeaderButton {
-                            id: clearButton
-                            anchors.verticalCenter: parent.verticalCenter
-                            iconSource: Qt.resolvedUrl("../../assets/icons/material/notifications/close-symbolic.svg")
-                            accessibleName: root.groupKey !== "" ? root.services.text("Clear ") + root.appName
-                                : root.services.text("Dismiss notification")
-                            onClicked: root.dismiss()
-                        }
-                    }
-                }
 
                 // The detail sits under the title; a picture the app sent becomes a thumbnail beside it.
                 Item {
                     id: bodyRow
                     x: root.indent
-                    y: headlineLabel.y + headlineLabel.height + (root.bold ? 4 : 2)
+                    y: headlineLabel.y + headlineLabel.height
                     width: lead.width - root.indent
                     height: Math.max(root.message.detail !== "" ? detailLabel.height : 0, root.hasImage ? thumbnail.height : 0)
                     visible: root.hasBody && !root.compact
@@ -535,8 +526,9 @@ FocusScope {
                         text: root.message.detail
                         textFormat: Text.PlainText
                         role: root.variant === "toast" ? "caption" : "body"
-                        color: root.source ? Theme.tokens.textMuted : Theme.tokens.textMuted
-                        lineHeight: 1.2
+                        color: Theme.tokens.textMuted
+                        lineHeightMode: Text.FixedHeight
+                        lineHeight: root.detailLine
                         wrapMode: Text.Wrap
                         maximumLineCount: root.expanded ? 12 : 2
                         elide: Text.ElideRight
@@ -564,47 +556,65 @@ FocusScope {
                 }
             }
 
-            // Actions keep their own width and line up with the text; the large look's quiet ones line up
-            // their labels, not their hover capsules.
-            Flow {
-                id: actions
-                objectName: "notification-actions-flow"
+            // Actions start on the text column; a text cut short gets a quiet chevron at the row's far end.
+            Item {
+                id: actionRow
+                readonly property bool canExpand: !root.compact
+                    && (root.expanded || headlineLabel.truncated || detailLabel.truncated)
                 x: root.indent - (root.bold ? 10 : 0)
                 width: content.width - x
-                spacing: root.bold ? 4 : 8
-                visible: root.hasActions && !root.compact
-                Repeater {
-                    model: root.buttons
-                    delegate: ActionPill {
-                        required property var modelData
-                        required property int index
-                        width: Math.min(implicitWidth, actions.width)
-                        text: modelData.label
-                        primary: index === 0
-                        quiet: root.bold
-                        accessibleName: modelData.label
-                        onClicked: root.services.notifications.invoke(root.record.key, modelData.key)
+                height: Math.max(actions.height, canExpand ? expandButton.height : 0)
+                visible: !root.compact && (root.hasActions || canExpand)
+                HeaderButton {
+                    id: expandButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.controlSmall
+                    controlHeight: Metrics.controlSmall
+                    visible: actionRow.canExpand
+                    chevron: root.expanded ? "up" : "down"
+                    accessibleName: root.expanded ? root.services.text("Collapse") : root.services.text("Expand")
+                    onClicked: root.toggleExpanded()
+                }
+                Flow {
+                    id: actions
+                    objectName: "notification-actions-flow"
+                    width: parent.width - (actionRow.canExpand ? expandButton.width + Metrics.space2 : 0)
+                    spacing: root.bold ? 4 : 8
+                    visible: root.hasActions
+                    Repeater {
+                        model: root.buttons
+                        delegate: ActionPill {
+                            required property var modelData
+                            required property int index
+                            width: Math.min(implicitWidth, actions.width)
+                            text: modelData.label
+                            primary: index === 0
+                            quiet: root.bold
+                            accessibleName: modelData.label
+                            onClicked: root.services.notifications.invoke(root.record.key, modelData.key)
+                        }
                     }
-                }
-                ActionPill {
-                    width: Math.min(implicitWidth, actions.width)
-                    visible: root.canReply && !root.replyOpen
-                    primary: root.buttons.length === 0
-                    quiet: root.bold
-                    glyph: Qt.resolvedUrl("../../assets/icons/material/notifications/reply-symbolic.svg")
-                    text: root.services.text("Reply")
-                    onClicked: root.openReply()
-                }
-                ActionPill {
-                    objectName: "notification-open-action"
-                    width: Math.min(implicitWidth, actions.width)
-                    visible: root.offersOpen
-                    // Reply leads when the app takes an answer in place.
-                    primary: !root.canReply
-                    quiet: root.bold
-                    text: root.services.text("Open")
-                    accessibleName: root.services.text("Open {name}", { name: root.appName })
-                    onClicked: root.activate()
+                    ActionPill {
+                        width: Math.min(implicitWidth, actions.width)
+                        visible: root.canReply && !root.replyOpen
+                        primary: root.buttons.length === 0
+                        quiet: root.bold
+                        glyph: Qt.resolvedUrl("../../assets/icons/material/notifications/reply-symbolic.svg")
+                        text: root.services.text("Reply")
+                        onClicked: root.openReply()
+                    }
+                    ActionPill {
+                        objectName: "notification-open-action"
+                        width: Math.min(implicitWidth, actions.width)
+                        visible: root.offersOpen
+                        // Reply leads when the app takes an answer in place.
+                        primary: !root.canReply
+                        quiet: root.bold
+                        text: root.services.text("Open")
+                        accessibleName: root.services.text("Open {name}", { name: root.appName })
+                        onClicked: root.activate()
+                    }
                 }
             }
 
