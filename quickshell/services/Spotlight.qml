@@ -360,6 +360,15 @@ QtObject {
     function accept(token) {
         if (!session.current(token)) return;
         dispatcher.cancel();
+        // "game …" lists games only: the games source and the desktop entries that are games.
+        if (Sources.gamesQueryText(query) !== null && sources.some(source => source.id === 'games')) {
+            const games = sources.find(source => source.id === 'games');
+            const gameProviders = [Sources.createGameAppsProvider(Sources.gameApps(catalog, sourceItems.games || []), tr('Games'))];
+            if (sourceItems.games?.length) gameProviders.push(Sources.createSourceProvider(games, sourceItems.games, sourceAnswered.games || ''));
+            dispatcher = Dispatch.createSearchDispatcher(gameProviders);
+            settleQuery(token);
+            return;
+        }
         const providers = Search.createDefaultProviders({
             // A game the games source lists replaces its launcher's desktop shortcut.
             apps: Sources.withoutSourceDuplicates(catalog, sources.some(source => source.id === 'games') ? [sourceItems.games] : []), clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
@@ -370,6 +379,9 @@ QtObject {
         for (const source of sources) if (sourceItems[source.id]?.length)
             providers.push(Sources.createSourceProvider(source, sourceItems[source.id], sourceAnswered[source.id] || ''));
         dispatcher = Dispatch.createSearchDispatcher(providers);
+        settleQuery(token);
+    }
+    function settleQuery(token) {
         dispatcher.query(query, true).then(items => {
             if (!session.accept(token, items)) return;
             const previous = results[selectedIndex]?.id;

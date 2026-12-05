@@ -60,3 +60,13 @@ test('a Steam game uses its cached icon between the theme icon and the Steam ico
   assert.deepEqual(iconCandidates('steam_icon_constructor', steamIcons), ['steam_icon_constructor', 'application-x-executable']);
   assert.deepEqual(iconCandidates('firefox', steamIcons), ['firefox', 'application-x-executable']);
 });
+
+test('apps keep their categories and the command Quickshell reports as a list', async () => {
+  const { indexApplications } = await import('../../quickshell/logic/spotlight-apps.mjs');
+  const [app] = indexApplications([{ id: 'astro', name: 'ASTRONEER', command: ['steam', 'steam://rungameid/361420'], categories: ['Game'] }]);
+  assert.equal(app.exec, 'steam steam://rungameid/361420');
+  assert.deepEqual(app.categories, ['Game']);
+  const [older] = indexApplications([{ id: 'x', name: 'X', execString: 'x --a' }]);
+  assert.equal(older.exec, 'x --a');
+  assert.deepEqual(older.categories, []);
+});

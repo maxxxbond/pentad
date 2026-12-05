@@ -27,8 +27,15 @@ export function indexApplications(entries, preferredIds = []) {
       if (typeof entry.keywords[k] === 'string') keywords.push(entry.keywords[k]);
     }
     if (entry.genericName) keywords.push(String(entry.genericName));
+    const categories = [];
+    for (let k = 0; entry.categories && k < Math.min(entry.categories.length, 32); k++) {
+      if (typeof entry.categories[k] === 'string') categories.push(entry.categories[k]);
+    }
+    // Quickshell 0.3 reports the command as an argument list; execString is empty there.
+    const command = Array.isArray(entry.command) || (entry.command && typeof entry.command.length === 'number')
+      ? Array.from(entry.command).map(String).join(' ') : '';
     apps.push({ id: entry.id + '.desktop', name: entry.name, comment: String(entry.comment || ''),
-      iconName: String(entry.icon || ''), exec: String(entry.execString || ''), keywords });
+      iconName: String(entry.icon || ''), exec: String(entry.execString || command), keywords, categories });
   }
   const unique = new Map();
   for (const app of apps) {

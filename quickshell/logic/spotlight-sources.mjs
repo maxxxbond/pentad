@@ -2,7 +2,7 @@
 // result sources, lists of items that widgets and the built-in sources (SSH hosts, editor projects,
 // terminal sessions, notes) hand to Spotlight. Everything a source sends is untrusted: it is
 // validated here before it can become a result or an action.
-import { fuzzyScore } from './spotlight-providers.mjs';
+import { fuzzyScore, searchIndexedApps } from './spotlight-providers.mjs';
 
 const MAX_QUERY = 256;
 const MAX_SOURCE_ITEMS = 500;
@@ -190,6 +190,51 @@ export function withoutSourceDuplicates(apps, itemLists) {
     }
     return true;
   });
+}
+
+// The games mode ("game", "game astro"): only games answer, not every app, command or window
+// whose name or keywords happen to say "game". The text after the keyword, or null outside it.
+export const GAMES_KEYWORD = 'game';
+export function gamesQueryText(query) {
+  const raw = typeof query === 'string' ? query.trim().toLocaleLowerCase() : '';
+  if (raw === GAMES_KEYWORD) return '';
+  return raw.startsWith(GAMES_KEYWORD + ' ') ? raw.slice(GAMES_KEYWORD.length).trim() : null;
+}
+
+// Launchers and settings that carry the Game category but are not a game themselves.
+const GAME_TOOLS = /^(?:steam|com\.valvesoftware\.steam|steam-native|steam-runtime|heroic|com\.heroicgameslauncher\.hgl|lutris|net\.lutris\.lutris|com\.usebottles\.bottles|bottles|itch|io\.itch\.itch|org\.prismlauncher\.prismlauncher|minigalaxy|io\.github\.sharkwouter\.minigalaxy|gamehub|com\.github\.tkashkin\.gamehub|org\.pentad\.multibox|kcm_gamecontroller|.*gamecontroller.*|.*joystick.*|protonup-qt|net\.davidotek\.pupgui2|piper|org\.freedesktop\.piper|oversteer|io\.github\.berarma\.oversteer)\.desktop$/i;
+const normalTitle = title => String(title || '').toLocaleLowerCase().replace(/[\s\-_:.,;'"’!?™®©()[\]]+/g, '');
+
+// The desktop entries that are games: the Game category, not a launcher or a settings panel, and
+// not a game a game source already lists (by the link it opens or by its title).
+export function gameApps(apps, gameItems = []) {
+  if (!Array.isArray(apps)) return [];
+  const items = Array.isArray(gameItems) ? gameItems : [];
+  const titles = new Set(items.map(item => normalTitle(item?.title)).filter(Boolean));
+  const own = withoutSourceDuplicates(apps, [items]);
+  return own.filter(app => {
+    const categories = Array.isArray(app?.categories) ? app.categories : [];
+    if (!categories.some(category => String(category).toLocaleLowerCase() === 'game')) return false;
+    if (categories.some(category => String(category).toLocaleLowerCase() === 'settings')) return false;
+    if (GAME_TOOLS.test(String(app.id || ''))) return false;
+    return !titles.has(normalTitle(app.name));
+  });
+}
+
+// Game apps in the games mode, ranked with the games source's own items (60 at rest, the match
+// score plus 50 once a name is typed) and shown under the same heading.
+export function createGameAppsProvider(apps, heading = 'Games') {
+  const list = Array.isArray(apps) ? apps : [];
+  return {
+    id: 'game-apps', category: 'app',
+    matches: query => gamesQueryText(query) !== null,
+    search(query, signal) {
+      const text = gamesQueryText(query);
+      if (signal?.aborted || text === null) return Promise.resolve([]);
+      return Promise.resolve(searchIndexedApps(text, list).map((result, index) =>
+        Object.assign(result, { group: heading, score: text ? result.score + 50 : 60 - index * 0.01 })));
+    },
+  };
 }
 
 export function createSourceProvider(source, items, answered = '') {

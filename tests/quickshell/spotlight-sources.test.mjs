@@ -188,3 +188,34 @@ test('game items bring a colour picture icon and preview art; their links replac
   assert.equal(withoutSourceDuplicates(apps, []), apps);
   assert.equal(withoutSourceDuplicates(apps, [undefined]), apps);
 });
+
+test('the games mode lists games only: no launchers, settings panels or second copies', async () => {
+  const { gamesQueryText, gameApps, createGameAppsProvider } = await import('../../quickshell/logic/spotlight-sources.mjs');
+  assert.equal(gamesQueryText('game'), '');
+  assert.equal(gamesQueryText('  Game  Astro '), 'astro');
+  assert.equal(gamesQueryText('gamer'), null);
+  assert.equal(gamesQueryText('cb game'), null);
+  const apps = [
+    { id: 'steam.desktop', name: 'Steam', exec: '/usr/bin/steam %U', categories: ['Network', 'FileTransfer', 'Game'] },
+    { id: 'tool.desktop', name: 'Box', exec: 'box gui', categories: ['Game', 'Settings', 'Utility'] },
+    { id: 'tank-main.desktop', name: 'Tanks (Main)', exec: 'box run tanks main', categories: ['Game'] },
+    { id: 'Counter-Strike 2.desktop', name: 'Counter-Strike 2', exec: 'steam steam://rungameid/730', categories: ['Game'] },
+    { id: 'Astro.desktop', name: 'ASTRONEER', exec: 'other-launcher astro', categories: ['Game'] },
+    { id: 'editor.desktop', name: 'Game Editor Notes', exec: 'notes', categories: ['Office'] },
+    { id: 'old.desktop', name: 'Old', exec: 'old' },
+  ];
+  const items = [
+    { title: 'Counter-Strike 2', actions: [{ kind: 'open', target: 'steam://rungameid/730' }] },
+    { title: 'Astroneer', actions: [{ kind: 'open', target: 'steam://rungameid/361420' }] },
+  ];
+  assert.deepEqual(gameApps(apps, items).map(app => app.id), ['tank-main.desktop'],
+    'Steam is a launcher, a Game+Settings entry is a tool, the link and the title find the copies');
+  assert.deepEqual(gameApps(apps, []).map(app => app.id), ['tank-main.desktop', 'Counter-Strike 2.desktop', 'Astro.desktop']);
+  const provider = createGameAppsProvider(gameApps(apps, items), 'Games');
+  assert.equal(provider.matches('game'), true);
+  assert.equal(provider.matches('steam'), false);
+  const all = await provider.search('game');
+  assert.deepEqual(all.map(result => [result.title, result.group, result.score]), [['Tanks (Main)', 'Games', 60]]);
+  assert.equal((await provider.search('game tan'))[0].score > 60, true, 'a typed name ranks like the source items');
+  assert.deepEqual(await provider.search('game zzzz'), []);
+});
