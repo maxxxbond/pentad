@@ -5,6 +5,8 @@ usage() {
   printf '%s\n' 'Usage:' \
     '  pentad start [--development | --path INSTALL_ROOT] [--safe-mode]' \
     '  pentad dev [--safe-mode]' \
+    '  pentad channel [stable|dev [--manual]]   (dev: a test build of the dev branch for this user)' \
+    '  pentad update [--force]                  (dev channel: fetch, rebuild and restart)' \
     '  pentad stop|restart|status|logs [--development | --path INSTALL_ROOT]' \
     '  pentad lock [--development | --path INSTALL_ROOT]' \
     '  pentad doctor [--install] [--development | --path INSTALL_ROOT]' \
@@ -54,6 +56,32 @@ lock_fallback() {
 }
 if [ "$command_name" = dev ]; then
   exec node "$script_dir/dev-quickshell.mjs" "$@"
+fi
+# Channels: `pentad channel dev` builds the dev branch into the user's data folder and records the choice;
+# from then on this launcher hands every command to that build's launcher, so the session's start line and
+# key bindings follow the channel. Commands that name an install (--path, --development) stay here, and so
+# do `channel` and `update`, which must work even when the dev build is broken.
+channel_launcher=${XDG_DATA_HOME:-${HOME:-}/.local/share}/pentad/channels/dev/prefix/bin/pentad
+if [ "$command_name" = channel ] || [ "$command_name" = update ]; then
+  command -v python3 >/dev/null 2>&1 || { echo 'Python 3 is required for channels.' >&2; exit 127; }
+  channel_helper=$(helper_path pentad_channel.py "$default_root") || exit 1
+  [ "$command_name" = channel ] || set -- update "$@"
+  PENTAD_LAUNCHER=$script_path exec python3 "$channel_helper" "$@"
+fi
+channel_choice=
+[ -r "${XDG_STATE_HOME:-${HOME:-}/.local/state}/pentad/channel" ] \
+  && read -r channel_choice < "${XDG_STATE_HOME:-${HOME:-}/.local/state}/pentad/channel" || true
+channel_target=$(realpath -- "$channel_launcher" 2>/dev/null) || channel_target=$channel_launcher
+if [ "$channel_choice" = dev ] && [ "$script_path" != "$channel_target" ]; then
+  case " $* " in
+    *' --path '*|*' --development '*) ;;
+    *)
+      if [ -x "$channel_target" ]; then
+        exec "$channel_target" "$command_name" "$@"
+      fi
+      echo "The dev channel is selected but not built; running the installed Pentad. Rebuild with: pentad channel dev" >&2
+      ;;
+  esac
 fi
 # A launcher's launch option: the game starts with its graphics profile, and always starts, even when
 # Pentad's part cannot run.

@@ -1,0 +1,74 @@
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def write(path: Path, text: str = "", mode: int = 0o644) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    path.chmod(mode)
+
+
+class ChannelLauncherTests(unittest.TestCase):
+    """The installed launcher hands commands to the dev build only when the dev channel is chosen."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="pentad-channel-test-")
+        self.addCleanup(temp.cleanup)
+        self.temp = Path(temp.name)
+        self.home = self.temp / "home"
+        prefix = self.temp / "usr"
+        self.launcher = prefix / "bin/pentad"
+        self.launcher.parent.mkdir(parents=True)
+        shutil.copy(ROOT / "scripts/pentad", self.launcher)
+        self.launcher.chmod(0o755)
+        shutil.copytree(ROOT / "tools", prefix / "share/pentad/quickshell/helpers")
+        self.dev = self.home / ".local/share/pentad/channels/dev/prefix/bin/pentad"
+        self.state = self.home / ".local/state/pentad/channel"
+        self.env = {"HOME": str(self.home), "PATH": os.environ.get("PATH", "/usr/bin"),
+                    "XDG_RUNTIME_DIR": str(self.temp / "run")}
+
+    def pentad(self, *arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["sh", str(self.launcher), *arguments], capture_output=True, text=True,
+                              env=self.env, timeout=30, check=False)
+
+    def test_status_defaults_to_stable(self):
+        done = self.pentad("channel")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "Channel: stable")
+
+    def test_dev_choice_hands_commands_to_the_dev_launcher(self):
+        write(self.state, "dev\n")
+        write(self.dev, '#!/bin/sh\necho "dev launcher: $*"\n', 0o755)
+        done = self.pentad("panel", "left", "toggle")
+        self.assertEqual(done.stdout.strip(), "dev launcher: panel left toggle")
+
+    def test_named_install_and_channel_commands_stay_installed(self):
+        write(self.state, "dev\n")
+        write(self.dev, '#!/bin/sh\necho "dev launcher: $*"\n', 0o755)
+        self.assertNotIn("dev launcher", self.pentad("status", "--path", str(self.temp / "none")).stdout)
+        status = self.pentad("channel")
+        self.assertIn("Channel: dev", status.stdout)
+        self.assertNotIn("dev launcher", status.stdout)
+
+    def test_missing_dev_build_falls_back_with_a_note(self):
+        write(self.state, "dev\n")
+        done = self.pentad("status", "--path", str(self.temp / "none"))
+        self.assertNotIn("not built", done.stderr)  # a named install never consults the channel
+        done = self.pentad("ping")
+        self.assertIn("pentad channel dev", done.stderr)
+
+    def test_update_on_stable_points_to_the_package(self):
+        done = self.pentad("update")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("system package", done.stdout)
+        self.assertEqual(self.pentad("update", "--auto").stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

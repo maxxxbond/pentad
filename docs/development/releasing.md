@@ -1,6 +1,6 @@
 # Releasing
 
-Pentad uses [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`. Work lands on `main` as often as it is ready; a release is a separate, deliberate step that bundles everything merged since the last one. Nothing is published per commit.
+Pentad uses [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`. Work lands on `dev` first and moves to `main` once it has been tried on a real desktop with the [dev channel](channels.md); a release is a separate, deliberate step that bundles everything merged since the last one. Nothing is published per commit.
 
 ## How a release happens
 
