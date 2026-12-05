@@ -4,7 +4,7 @@ Pentad plays a few short sounds of its own: a screenshot, copied text, a saved c
 
 ## The files
 
-`quickshell/assets/sounds/*.oga` are original sounds, made by `scripts/generate-sounds.py` and licensed with Pentad (GPL-3.0-only). There are no recordings or sample packs in them. Each one is a soft synth voice (a sine with a brief FM edge, a quiet sub octave, a breath of filtered noise) in a small dark room, and every pitch comes from E major pentatonic, so the set sounds like one instrument.
+`quickshell/assets/sounds/*.oga` are original sounds, made by `scripts/generate-sounds.py` and licensed with Pentad (GPL-3.0-only). There are no recordings or sample packs in them. Each one is short (under half a second) and quiet, with its own shape: sine taps with a brief FM edge, pops whose pitch falls, swipes, felted shutter clicks, a breath of noise for devices and muted knocks for errors. Every pitch comes from E major pentatonic, so the set sounds like one instrument.
 
 To change a sound, edit its function in the script and run it again:
 

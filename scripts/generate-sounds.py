@@ -2,9 +2,9 @@
 """Synthesize Pentad's interface sounds into quickshell/assets/sounds/.
 
 Original sounds, generated here and licensed with Pentad (GPL-3.0-only): no recordings or sample
-packs. Each one is a soft synth: sine voices with a brief FM edge at the start, a quiet sub octave
-and a breath of filtered noise, rounded off at the top and placed in a dark room. Every pitch comes
-from one five-note scale,
+packs. Each one is short (under half a second) and quiet: clean sine taps with a brief FM edge,
+round pops whose pitch falls, short swipes, felted noise clicks and muted knocks, rounded off at the
+top and placed in a very small room. Every pitch comes from one five-note scale,
 E major pentatonic, so the set sounds like one instrument. The noise is seeded, so a run is
 reproducible. logic/sounds.mjs lists the names and when each one plays.
 
@@ -142,115 +142,93 @@ def normalize(stereo, peak_db):
     return stereo * (10 ** (peak_db / 20) / (np.max(np.abs(stereo)) + 1e-9))
 
 
-# --- the set ---------------------------------------------------------------
+# --- the set: one short, quiet family, each sound with its own shape -------
 
-def screenshot():
-    # A soft synthetic shutter: two felted clicks with weight under them, then a short bright note.
-    parts = [(0.0, puff(level=0.9)), (0.0, thump(level=0.55)),
-             (0.07, puff(level=0.65, low=800)), (0.07, thump(freq=120, level=0.35)),
-             (0.09, voice(NOTE['B5'], 0.6, 0.16, attack=0.006, fm=0.6, sub=0.1, level=0.35)),
-             (0.09, air(0.4, decay=0.1, level=0.05))]
-    return finish(place(parts, 0.9), -2, cutoff=7000, mix=0.12, size=0.6)
+N = NOTE
 
 
-def notification():
-    # Two notes, a rising fourth, the second held longer: friendly and over in about a second.
-    parts = [(0.0, voice(NOTE['B5'], 1.0, 0.32)),
-             (0.12, voice(NOTE['E6'], 1.6, 0.6, level=0.85)),
-             (0.0, air(1.2, decay=0.35, level=0.05))]
-    return finish(place(parts, 1.9), -5)
+def tap(note, length=0.25, decay=0.06, level=1.0, fm=0.6, attack=0.003):
+    """A clean digital tap (sine with a brief FM edge): the voice of 'copied' and 'volume'."""
+    return voice(N[note] if isinstance(note, str) else note, length, decay, attack=attack, fm=fm,
+                 sub=0.0, cents=0.0, glide=0.0, level=level)
 
 
-def alert():
-    # Critical notices and low battery: three notes, firmer, with a low root under them.
-    parts = [(0.0, voice(NOTE['E6'], 0.8, 0.22, fm=1.1)),
-             (0.13, voice(NOTE['B5'], 0.8, 0.22, fm=1.1, level=0.8)),
-             (0.26, voice(NOTE['E6'], 1.4, 0.5, fm=1.1)),
-             (0.0, voice(NOTE['E4'], 1.6, 0.6, fm=0.2, sub=0.0, attack=0.03, level=0.3)),
-             (0.0, air(1.2, decay=0.4, level=0.05))]
-    return finish(place(parts, 1.9), -4)
+def pop(freq, length=0.12, decay=0.028, drop=0.45, level=1.0):
+    """A round pop: a sine whose pitch falls fast."""
+    t = t_axis(length)
+    f = freq * (1 + drop * np.exp(-t / 0.010))
+    x = np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-t / decay) * (1 - np.exp(-t / 0.0012))
+    return np.stack([x, x], axis=1) * level
 
 
-def record_start():
-    # Something began: a low knock and two notes upward.
-    parts = [(0.0, thump(freq=80, level=0.6)),
-             (0.0, voice(NOTE['E5'], 0.7, 0.2, sub=0.3, level=0.85)),
-             (0.1, voice(NOTE['B5'], 1.2, 0.42)),
-             (0.05, air(0.9, decay=0.25, level=0.05))]
-    return finish(place(parts, 1.5), -5)
+def sweep(f0, f1, length=0.16, level=1.0, curve=3.0, tail=0.05):
+    """A short gliding tone: rises or falls from f0 to f1, a swipe you can hear."""
+    t = t_axis(length + tail)
+    k = np.clip(t / length, 0, 1)
+    f = f0 * (f1 / f0) ** (1 - (1 - k) ** curve)
+    env = np.sin(np.pi * np.clip(t / (length + tail), 0, 1)) ** 1.5
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    x = (np.sin(phase) + 0.12 * np.sin(2 * phase)) * env
+    return np.stack([x, x], axis=1) * level
 
 
-def record_stop():
-    # The mirror of start, coming home to the low note.
-    parts = [(0.0, voice(NOTE['B5'], 0.7, 0.2, level=0.85)),
-             (0.1, voice(NOTE['E5'], 1.2, 0.42, sub=0.3)),
-             (0.1, thump(freq=80, level=0.5)),
-             (0.05, air(0.9, decay=0.25, level=0.05))]
-    return finish(place(parts, 1.5), -5)
+def whoosh(length=0.18, rising=True, level=0.5):
+    """Filtered noise that opens up (or closes): the breath of a plug going in or out."""
+    t = t_axis(length)
+    n = RNG.standard_normal(len(t))
+    lo, hi = (500, 4000) if rising else (4000, 500)
+    out = np.zeros_like(n)
+    step = 480
+    for i in range(0, len(n), step):
+        c = lo * (hi / lo) ** (i / len(n))
+        seg = bandpass(n[max(0, i - 2000):i + step], c * 0.7, min(c * 1.4, RATE / 2.2))
+        out[i:i + step] = seg[-len(out[i:i + step]):]
+    env = np.sin(np.pi * t / length) ** 2
+    out = out / (np.max(np.abs(out)) + 1e-9) * env
+    return np.stack([out, out], axis=1) * level
 
 
-def clip_saved():
-    # Something kept: a round pop, then a quick rising flourish that settles on the home note.
-    parts = [(0.0, thump(freq=180, decay=0.03, level=0.7)),
-             (0.05, voice(NOTE['G#5'], 0.5, 0.12, fm=0.7, level=0.45)),
-             (0.10, voice(NOTE['B5'], 0.5, 0.12, fm=0.7, level=0.5)),
-             (0.15, voice(NOTE['E6'], 1.3, 0.48, level=0.75)),
-             (0.05, air(1.0, decay=0.3, level=0.05))]
-    return finish(place(parts, 1.7), -7)
+def knock(freq, length=0.16, decay=0.045, level=1.0):
+    """A muted wooden knock: a soft triangle-like tone, no ring."""
+    t = t_axis(length)
+    f = freq * (1 + 0.15 * np.exp(-t / 0.008))
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    x = (np.sin(phase) + np.sin(3 * phase) / 9 + np.sin(5 * phase) / 25) * np.exp(-t / decay)
+    x *= 1 - np.exp(-t / 0.002)
+    return np.stack([x, x], axis=1) * level
 
 
-def volume():
-    # The volume tick: tiny and dry, gone before the next press.
-    parts = [(0.0, voice(NOTE['E6'], 0.12, 0.03, attack=0.003, fm=0.5, sub=0.15, glide=0.0))]
-    return finish(place(parts, 0.15), -8, mix=0.04, size=0.2)
-
-
-def device_connected():
-    # A device joined: three notes up the scale, the last one held.
-    parts = [(0.0, voice(NOTE['E5'], 0.7, 0.22, level=0.75)),
-             (0.09, voice(NOTE['G#5'], 0.7, 0.24, level=0.85)),
-             (0.18, voice(NOTE['B5'], 1.3, 0.5)),
-             (0.0, air(1.1, decay=0.35, level=0.05))]
-    return finish(place(parts, 1.8), -5)
-
-
-def device_disconnected():
-    # The same three notes down, quieter.
-    parts = [(0.0, voice(NOTE['B5'], 0.7, 0.22, level=0.85)),
-             (0.09, voice(NOTE['G#5'], 0.7, 0.24, level=0.8)),
-             (0.18, voice(NOTE['E5'], 1.2, 0.42, sub=0.3, level=0.75)),
-             (0.0, air(1.0, decay=0.3, level=0.04))]
-    return finish(place(parts, 1.7), -6)
-
-
-def error():
-    # Something did not work: two low rounded notes falling, darker, no buzz.
-    parts = [(0.0, voice(NOTE['G#4'], 0.6, 0.16, fm=0.5, sub=0.35, level=0.9)),
-             (0.13, voice(NOTE['E4'], 1.0, 0.32, fm=0.5, sub=0.35)),
-             (0.0, air(0.8, low=900, high=4000, decay=0.25, level=0.04))]
-    return finish(place(parts, 1.4), -5, cutoff=3200)
-
-
-def copied():
-    # Text copied, a code read: one quick light double tap.
-    parts = [(0.0, voice(NOTE['C#6'], 0.35, 0.07, attack=0.004, fm=0.7, sub=0.1)),
-             (0.045, voice(NOTE['F#6'], 0.6, 0.16, attack=0.004, fm=0.7, sub=0.1, level=0.75)),
-             (0.0, air(0.4, decay=0.1, level=0.04))]
-    return finish(place(parts, 0.8), -7, mix=0.12, size=0.6)
+def short(parts, length, peak=-12, cutoff=6000):
+    return finish(place(parts, length), peak, cutoff=cutoff, mix=0.05, size=0.22)
 
 
 SOUNDS = {
-    'screenshot': screenshot,
-    'notification': notification,
-    'notification-urgent': alert,
-    'record-start': record_start,
-    'record-stop': record_stop,
-    'clip-saved': clip_saved,
-    'copied': copied,
-    'volume': volume,
-    'device-connected': device_connected,
-    'device-disconnected': device_disconnected,
-    'error': error,
+    # A camera, not a note: two felted clicks of a shutter, nothing pitched.
+    'screenshot': lambda: short([(0.0, puff(0.05, 900, 5500, 0.007, 0.9)), (0.0, thump(0.06, 140, 0.012, 0.35)),
+                                 (0.055, puff(0.05, 1300, 6500, 0.006, 0.7)), (0.055, thump(0.06, 180, 0.01, 0.25))], 0.2, -11, 7500),
+    # Two clean taps up a fourth: the friendliest one.
+    'notification': lambda: short([(0.0, tap('B5', 0.25, 0.07)), (0.08, tap('E6', 0.35, 0.10, 0.9))], 0.45),
+    # Three fast high pops: asks for attention without alarm.
+    'notification-urgent': lambda: short([(0.0, pop(N['E6'], drop=0.3)), (0.065, pop(N['E6'], drop=0.3)),
+                                          (0.13, pop(N['B6'], 0.16, 0.04, 0.3))], 0.32, -10),
+    # A swipe up with a soft dot at the top: something began.
+    'record-start': lambda: short([(0.0, sweep(N['E5'] / 2, N['B5'], 0.13, 0.8)), (0.14, pop(N['B5'], 0.12, 0.03, 0.2, 0.7))], 0.3),
+    # The same swipe down: it ended.
+    'record-stop': lambda: short([(0.0, pop(N['B5'], 0.12, 0.03, 0.2, 0.7)), (0.05, sweep(N['B5'], N['E5'] / 2, 0.13, 0.8))], 0.3),
+    # A pop and a quick glitter of four tiny taps: something was kept.
+    'clip-saved': lambda: short([(0.0, pop(520, 0.1, 0.03, 0.8, 0.8))]
+                                + [(0.05 + 0.03 * i, tap(n, 0.12, 0.025, 0.45 + 0.1 * i, 0.4))
+                                   for i, n in enumerate(['B5', 'E6', 'G#6', 'B6'])], 0.35),
+    'copied': lambda: short([(0.0, tap('C#6', 0.2, 0.05)), (0.045, tap('F#6', 0.28, 0.08, 0.75))], 0.36, -13),
+    'volume': lambda: short([(0.0, tap('E6', 0.1, 0.025, 1.0, 0.5))], 0.12, -14),
+    # A breath opening and a click home: plugged in.
+    'device-connected': lambda: short([(0.0, whoosh(0.16, True, 0.45)), (0.12, pop(N['G#5'], 0.12, 0.03, 0.4)),
+                                       (0.17, pop(N['B5'], 0.14, 0.035, 0.4, 0.9))], 0.34, -12),
+    # The reverse: a click, then the breath closing.
+    'device-disconnected': lambda: short([(0.0, pop(N['B5'], 0.12, 0.03, 0.4, 0.9)), (0.05, pop(N['G#5'], 0.12, 0.03, 0.4, 0.8)),
+                                          (0.08, whoosh(0.16, False, 0.4))], 0.3, -13),
+    # Two low wooden knocks: no, gently.
+    'error': lambda: short([(0.0, knock(N['G#4'] / 2 * 2, 0.14, 0.04)), (0.1, knock(N['E4'], 0.18, 0.055))], 0.32, -11, 3500),
 }
 
 
