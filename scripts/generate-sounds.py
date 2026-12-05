@@ -3,7 +3,7 @@
 
 Original sounds, generated here and licensed with Pentad (GPL-3.0-only): no recordings or sample
 packs. Each one is short (under half a second) and quiet: clean sine taps with a brief FM edge,
-round pops whose pitch falls, short swipes, felted noise clicks and muted knocks, rounded off at the
+round pops whose pitch falls, short swipes, a bright noise tick and muted knocks, rounded off at the
 top and placed in a very small room. Every pitch comes from one five-note scale,
 E major pentatonic, so the set sounds like one instrument. The noise is seeded, so a run is
 reproducible. logic/sounds.mjs lists the names and when each one plays.
@@ -65,33 +65,10 @@ def voice(freq, length=1.0, decay=0.45, attack=0.010, fm=0.9, fm_ratio=2.0, fm_d
     return np.stack(sides, axis=1)
 
 
-def air(length, low=1800, high=9000, attack=0.02, decay=0.18, level=0.06):
-    """A breath of filtered noise under a note: the soft hiss that makes it feel analogue."""
-    t = t_axis(length)
-    env = (1 - np.exp(-t / attack)) * np.exp(-t / decay)
-    sides = []
-    for _ in range(2):
-        n = bandpass(RNG.standard_normal(len(t)), low, high)
-        n /= np.max(np.abs(n)) + 1e-9
-        sides.append(n * env * level)
-    return np.stack(sides, axis=1)
 
 
-def thump(length=0.12, freq=95, decay=0.035, level=0.5):
-    """A round low knock: a sine that drops in pitch, for weight under a click."""
-    t = t_axis(length)
-    f = freq * (1 + 1.2 * np.exp(-t / 0.012))
-    x = np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-t / decay) * (1 - np.exp(-t / 0.0015))
-    return np.stack([x, x], axis=1) * level
 
 
-def puff(length=0.07, low=600, high=5000, decay=0.012, level=0.5):
-    """A short felted click: band-limited noise with a fast fall, no hard edge."""
-    t = t_axis(length)
-    n = bandpass(RNG.standard_normal(len(t)), low, high)
-    n /= np.max(np.abs(n)) + 1e-9
-    x = n * np.exp(-t / decay) * (1 - np.exp(-t / 0.001))
-    return np.stack([x, x * 0.9], axis=1) * level
 
 
 def place(parts, length):
@@ -172,20 +149,6 @@ def sweep(f0, f1, length=0.16, level=1.0, curve=3.0, tail=0.05):
     return np.stack([x, x], axis=1) * level
 
 
-def whoosh(length=0.18, rising=True, level=0.5):
-    """Filtered noise that opens up (or closes): the breath of a plug going in or out."""
-    t = t_axis(length)
-    n = RNG.standard_normal(len(t))
-    lo, hi = (500, 4000) if rising else (4000, 500)
-    out = np.zeros_like(n)
-    step = 480
-    for i in range(0, len(n), step):
-        c = lo * (hi / lo) ** (i / len(n))
-        seg = bandpass(n[max(0, i - 2000):i + step], c * 0.7, min(c * 1.4, RATE / 2.2))
-        out[i:i + step] = seg[-len(out[i:i + step]):]
-    env = np.sin(np.pi * t / length) ** 2
-    out = out / (np.max(np.abs(out)) + 1e-9) * env
-    return np.stack([out, out], axis=1) * level
 
 
 def knock(freq, length=0.16, decay=0.045, level=1.0):
@@ -220,6 +183,11 @@ def short(parts, length, peak=-12, cutoff=6000):
     return finish(place(parts, length), peak, cutoff=cutoff, mix=0.05, size=0.22)
 
 
+def two(a, b, peak, gap=0.07, first=0.9):
+    """Two taps: a short one, then the longer one it lands on."""
+    return short([(0.0, tap(a, 0.16, 0.04, first)), (gap, tap(b, 0.3, 0.085))], 0.42, peak)
+
+
 SOUNDS = {
     # A digital camera: a bright tick and two quick taps up a fifth.
     'screenshot': lambda: short([(0.0, tick(level=0.5)), (0.005, tap('E6', 0.1, 0.022, 0.8, 0.9)),
@@ -239,12 +207,10 @@ SOUNDS = {
                                    for i, n in enumerate(['B5', 'E6', 'G#6', 'B6'])], 0.35),
     'copied': lambda: short([(0.0, tap('C#6', 0.2, 0.05)), (0.045, tap('F#6', 0.28, 0.08, 0.75))], 0.36, -13),
     'volume': lambda: short([(0.0, tap('E6', 0.1, 0.025, 1.0, 0.5))], 0.12, -14),
-    # A breath opening and a click home: plugged in.
-    'device-connected': lambda: short([(0.0, whoosh(0.16, True, 0.45)), (0.12, pop(N['G#5'], 0.12, 0.03, 0.4)),
-                                       (0.17, pop(N['B5'], 0.14, 0.035, 0.4, 0.9))], 0.34, -12),
-    # The reverse: a click, then the breath closing.
-    'device-disconnected': lambda: short([(0.0, pop(N['B5'], 0.12, 0.03, 0.4, 0.9)), (0.05, pop(N['G#5'], 0.12, 0.03, 0.4, 0.8)),
-                                          (0.08, whoosh(0.16, False, 0.4))], 0.3, -13),
+    # Two syllables up a sixth to the home note: a device joined.
+    'device-connected': lambda: two('G#5', 'E6', -12),
+    # The same two down, quieter: a device left.
+    'device-disconnected': lambda: two('E6', 'G#5', -14),
     # Two low wooden knocks, the second sinking lower as it fades: no, gently.
     'error': lambda: short([(0.0, knock(N['G#4'], 0.14, 0.04)), (0.1, falling_knock(N['E4'], N['B4'] / 2, 0.24, 0.07))], 0.38, -11, 3500),
 }
