@@ -124,6 +124,14 @@ Item {
         showTransient(IslandLogic.deviceEvent(lastBluetoothDevices, bluetoothDevices));
         lastBluetoothDevices = bluetoothDevices;
     }
+    // Gamepads, over USB too (services.gamepad reads them for the shell's own controls).
+    readonly property var gamepads: services.gamepad && services.gamepad.listed
+        ? IslandLogic.gamepadDevices(services.gamepad.connected, bluetoothDevices) : null
+    property var lastGamepads: null
+    onGamepadsChanged: {
+        showTransient(IslandLogic.deviceEvent(lastGamepads, gamepads));
+        lastGamepads = gamepads;
+    }
     // A capture tool at work after its area was chosen, then its result for a moment (logic/tool-feedback.mjs).
     readonly property string toolWorking: !!desktopState && desktopState.kind === 'ready' ? desktopState.value.toolWorking || '' : ''
     // New colours on their way: a wallpaper sampled for its accent, the theme being saved, a recoloured

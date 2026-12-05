@@ -29,6 +29,26 @@ export function deviceEvent(previousDevices, nextDevices) {
     deviceKind: String(device.kind || 'other'), battery: percentOf(device.battery) };
 }
 
+// The gamepads the shell reads (services/Gamepad.qml `connected`, one name per pad) as devices for
+// deviceEvent, so a pad plugged in over USB is announced like a Bluetooth one. A pad that is also a
+// connected Bluetooth device is left to the Bluetooth list, so it is not announced twice. `null`
+// while the helper has not listed the pads yet.
+export function gamepadDevices(names, bluetoothDevices) {
+  if (!Array.isArray(names)) return null;
+  const paired = new Set((Array.isArray(bluetoothDevices) ? bluetoothDevices : [])
+    .filter(device => device && device.connected === true).map(device => String(device.label || '').trim().toLowerCase()));
+  const counts = new Map();
+  const devices = [];
+  for (const raw of names) {
+    const label = String(raw || '').trim();
+    if (!label || paired.has(label.toLowerCase())) continue;
+    const index = (counts.get(label) || 0) + 1;
+    counts.set(label, index);
+    devices.push({ id: `gamepad:${label}:${index}`, label, kind: 'gamepad', connected: true, battery: null });
+  }
+  return devices;
+}
+
 // A result with a file to open (a saved clip or recording) stays longer, so there is time to press it.
 export const FILE_RESULT_MS = 6000;
 
@@ -190,6 +210,7 @@ export function activityKey(activity) {
 const deviceIcons = Object.freeze({
   headphones: 'devices/headphones', headset: 'devices/headset-mic', speaker: 'volume-up',
   keyboard: 'devices/keyboard', mouse: 'devices/mouse', phone: 'devices/smartphone',
+  gamepad: 'devices/sports-esports',
 });
 
 // "1.2 GB" for a download's size.

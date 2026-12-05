@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { TRANSIENT_MS, chargingEvent, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -17,6 +17,20 @@ test('a newly connected Bluetooth device is an event; devices already up at star
   assert.equal(deviceEvent(null, [buds]), null);
   assert.deepEqual(deviceEvent([{ ...buds, connected: false }], [buds]),
     { kind: 'device', id: 'AA', label: 'Buds', deviceKind: 'headphones', battery: 80 });
+});
+
+test('a gamepad plugged in over USB is announced; pads at start-up and Bluetooth pads are not', () => {
+  assert.equal(gamepadDevices(null, []), null);
+  const before = gamepadDevices([], []);
+  const after = gamepadDevices(['Xbox Series X Controller'], []);
+  assert.equal(deviceEvent(null, after), null);
+  assert.deepEqual(deviceEvent(before, after),
+    { kind: 'device', id: 'gamepad:Xbox Series X Controller:1', label: 'Xbox Series X Controller', deviceKind: 'gamepad', battery: null });
+  assert.equal(deviceEvent(after, after), null);
+  const bluetooth = [{ id: 'BB', label: 'Xbox Wireless Controller', connected: true }];
+  assert.deepEqual(gamepadDevices(['Xbox Wireless Controller'], bluetooth), []);
+  assert.equal(deviceEvent(after, gamepadDevices(['Xbox Series X Controller', 'Xbox Series X Controller'], [])).id,
+    'gamepad:Xbox Series X Controller:2');
 });
 
 test('an unchanged connection and a disconnect are not events', () => {

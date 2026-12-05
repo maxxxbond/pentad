@@ -21,6 +21,9 @@ QtObject {
     readonly property bool enabled: Rules.gamepadEnabled(documentValue) && !services.preview && !services.safeMode
     readonly property string helperPath: services.config.helperPath.replace(/pentad-files\.py$/, "pentad_gamepad.py")
     property var connected: []
+    // Whether the helper has listed the pads since it started: the first list is what was already
+    // plugged in, so the island announces only pads that come after it.
+    property bool listed: false
     property int denied: 0
     property var held: []
     property string repeating: ""
@@ -102,6 +105,7 @@ QtObject {
         if (event.event === "devices") {
             root.connected = event.names;
             root.denied = event.denied;
+            root.listed = true;
             if (!event.names.length) release();
             return;
         }
@@ -163,6 +167,7 @@ QtObject {
         stderr: SplitParser { onRead: () => {} }
         onRunningChanged: {
             if (running) return;
+            root.listed = false;
             root.connected = [];
             root.denied = 0;
             root.release();
