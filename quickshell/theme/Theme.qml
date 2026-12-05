@@ -64,34 +64,68 @@ QtObject {
             root.config = config;
             return;
         }
-        // A capture is already on its way: the newest colours replace the ones it waits for.
+        // A change is already on its way: the newest colours replace the ones it waits for.
         if (root.pendingConfig) {
             root.pendingConfig = config;
             return;
         }
         root.finishRecolor();
+        root.recolorWaits = 0;
+        root.capturing = false;
+        root.recolorTicket += 1;
+        // Set first: what waits for the new colours (the wallpaper's recoloured copy) reads
+        // upcomingConfig and asks for time with waitRecolor() before the next turn.
         root.pendingConfig = config;
-        root.recolorHolds = 0;
-        // Every open surface takes a still picture of itself in the old colours now (holdRecolor);
-        // the colours change once all of them have one, or after captureTimeout at the latest.
-        root.recolorSerial += 1;
-        if (root.recolorHolds === 0)
-            Qt.callLater(root.applyRecolor);
-        else
-            captureTimer.restart();
+        waitTimer.restart();
+        Qt.callLater(root.beginCapture);
     }
 
     // Recolouring (logic/theme.mjs recolorTransition): a palette change is drawn as a cross-fade
     // through a blur by every PentadRecolorVeil, instead of every binding snapping in one frame.
-    // recolorSerial asks the veils for a still picture; recolorProgress runs 0..1 after the swap.
+    // Three steps: what has to be ready in the new colours first (the wallpaper) waits with
+    // waitRecolor(), at most waitTimeout; then recolorSerial asks the veils for a still picture of the
+    // old colours (holdRecolor); then the colours change and recolorProgress runs 0..1.
     property bool started: false
     property var pendingConfig: null
+    readonly property var upcomingConfig: pendingConfig !== null ? pendingConfig : config
+    property bool capturing: false
+    property int recolorWaits: 0
     property int recolorSerial: 0
     property int recolorHolds: 0
     property real recolorProgress: 1
     readonly property bool recoloring: pendingConfig !== null || recolorProgress < 1
     readonly property var recolorTransition: ThemeLogic.recolorTransition
 
+    // Asks the change to wait. Returns a ticket for endWait(), or 0 when nothing waits; a ticket of an
+    // earlier change (one that timed out or was replaced) ends nothing.
+    property int recolorTicket: 0
+    function waitRecolor() {
+        if (pendingConfig === null || capturing)
+            return 0;
+        recolorWaits += 1;
+        return recolorTicket;
+    }
+    function endWait(ticket) {
+        if (ticket !== recolorTicket || recolorWaits <= 0)
+            return;
+        recolorWaits -= 1;
+        if (recolorWaits === 0)
+            Qt.callLater(beginCapture);
+    }
+    function beginCapture() {
+        if (pendingConfig === null || capturing || recolorWaits > 0)
+            return;
+        waitTimer.stop();
+        capturing = true;
+        recolorHolds = 0;
+        // Every open surface takes a still picture of itself in the old colours now (holdRecolor);
+        // the colours change once all of them have one, or after captureTimeout at the latest.
+        recolorSerial += 1;
+        if (recolorHolds === 0)
+            Qt.callLater(applyRecolor);
+        else
+            captureTimer.restart();
+    }
     function holdRecolor() {
         if (pendingConfig !== null)
             recolorHolds += 1;
@@ -104,9 +138,10 @@ QtObject {
             Qt.callLater(applyRecolor);
     }
     function applyRecolor() {
-        if (pendingConfig === null)
+        if (pendingConfig === null || !capturing)
             return;
         captureTimer.stop();
+        capturing = false;
         const config = pendingConfig;
         recolorProgress = 0;
         pendingConfig = null;
@@ -117,6 +152,9 @@ QtObject {
     }
     function finishRecolor() {
         captureTimer.stop();
+        waitTimer.stop();
+        capturing = false;
+        recolorWaits = 0;
         recolorAnimation.stop();
         if (pendingConfig !== null) {
             root.config = pendingConfig;
@@ -125,6 +163,14 @@ QtObject {
         recolorProgress = 1;
     }
 
+    property Timer waitTimer: Timer {
+        interval: root.recolorTransition.waitTimeout
+        onTriggered: {
+            root.recolorWaits = 0;
+            root.recolorTicket += 1;
+            root.beginCapture();
+        }
+    }
     property Timer captureTimer: Timer {
         interval: root.recolorTransition.captureTimeout
         onTriggered: root.applyRecolor()

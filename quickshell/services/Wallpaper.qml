@@ -25,8 +25,10 @@ QtObject {
     readonly property string cacheRoot: (Quickshell.env('XDG_CACHE_HOME') || home + '/.cache') + '/pentad/wallpapers'
     readonly property var document: config.documents.wallpaper || Rules.wallpaperDefaults
     readonly property var theme: config.documents.theme
-    // The theme as it looks now: an automatic appearance resolved to light or dark.
-    readonly property var look: Theme.config
+    // The theme as it will look: an automatic appearance resolved to light or dark, and a palette change
+    // that is still on its way already counted, so the recoloured copy is made while the shell waits
+    // for it and both change together (Theme.qml waitRecolor, shell/WallpaperWindow.qml).
+    readonly property var look: Theme.upcomingConfig
     readonly property string directory: Rules.expandHome(document.directory, home)
     // The wallpapers that ship with Pentad: what a clean install draws and offers until the user picks their own.
     readonly property string builtinDirectory: Rules.fileUrlToPath(String(Qt.resolvedUrl('../assets/wallpapers')))
@@ -192,6 +194,16 @@ QtObject {
         interval: 10000
         onTriggered: root.pendingAccent = ''
     }
+    // True while a recoloured copy of `original` in the colours to come is still being made.
+    function tintComing(original) {
+        if (document.tint !== 'theme' || !original) return false;
+        if (tintProcess.running && tintProcess.job && tintProcess.job.original === original) return true;
+        return tintQueue.some(function(job) { return job.original === original; });
+    }
+    // True while the colours a recoloured wallpaper needs are not known yet: a new image is being
+    // sampled for its accent, or that accent is being saved. A screen keeps its picture meanwhile.
+    readonly property bool colorsComing: document.tint === 'theme' && !preview && !safeMode
+        && ((sampling && accentFromWallpaper) || pendingAccent !== '')
     // True while the colours are still on their way after a change: a new image being sampled for its
     // accent, the accent being saved, or a recoloured copy of the wallpaper being made. The island says so
     // when this lasts (features/bar/LiveIsland.qml).
@@ -222,8 +234,10 @@ QtObject {
         const queue = [];
         wantedTints.forEach(function(original) {
             const target = tintTarget(original);
-            if (tinted[original] === target) keep[original] = target;
-            else queue.push({ original: original, target: target });
+            // A copy in the old colours stays on screen until the new one is made, so the wallpaper
+            // never drops back to the untinted image in between.
+            if (tinted[original]) keep[original] = tinted[original];
+            if (tinted[original] !== target) queue.push({ original: original, target: target });
         });
         tinted = keep;
         tintQueue = queue;

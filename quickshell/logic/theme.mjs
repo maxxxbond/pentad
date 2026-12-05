@@ -325,8 +325,10 @@ export function paletteChanged(before, after) {
 // A palette change is drawn as one cross-fade through a blur on every open surface (Theme.qml,
 // components/PentadRecolorVeil.qml): the old colours blur away while the new ones come into focus.
 // `duration` is the whole fade; `blur` is the share of MultiEffect's blur at the middle of it.
+// `waitTimeout` is the longest the change waits for what has to be ready in the new colours first
+// (a recoloured wallpaper); `captureTimeout` the longest it waits for the surfaces' pictures.
 // Reduced motion swaps the colours at once.
-export const recolorTransition = Object.freeze({ duration: 520, blur: 0.6, blurMax: 40, captureTimeout: 160 });
+export const recolorTransition = Object.freeze({ duration: 520, blur: 0.6, blurMax: 40, captureTimeout: 160, waitTimeout: 6000 });
 
 // How far the old picture (`from`) and the new one (`to`) are at `progress` 0..1: their opacity and
 // their blur. The new picture comes in over the old one, so the old one fades only in the second half;

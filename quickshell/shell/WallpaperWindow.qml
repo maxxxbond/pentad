@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
@@ -15,12 +16,25 @@ PanelWindow {
     required property var services
     readonly property var wallpaper: services.wallpaper
     readonly property string outputId: screen ? screen.name : ""
-    readonly property string source: wallpaper.displayPathFor(outputId)
+    // The image the screen is set to, before any recoloured copy.
+    readonly property string original: wallpaper.pathFor(outputId)
+    // New colours on their way for this screen: the accent of a new image, or a recoloured copy. The
+    // screen keeps what it shows until the copy is made (at most holdTimeout), so the wallpaper changes
+    // once, in its final colours, and together with the shell instead of after it.
+    readonly property bool colorsComing: wallpaper.colorsComing || wallpaper.tintComing(original)
+    property bool holdExpired: false
+    readonly property int holdTimeout: 8000
+    readonly property bool holding: colorsComing && !holdExpired && !!front && front.path !== ""
+    readonly property string source: holding ? front.path : wallpaper.displayPathFor(outputId)
     readonly property string fill: wallpaper.document.fill
-    // How the latest change is drawn: "fade", "none" or a shader transition. "random" is
-    // resolved once per change; reduced motion makes every change "none".
+    // How the latest change is drawn: "fade", "none", "recolor" (the same image in new colours: a fade
+    // through a blur) or a shader transition. "random" is resolved once per change; reduced motion
+    // makes every change "none".
     property string change: "none"
-    readonly property bool animate: change === "fade"
+    readonly property bool animate: change === "fade" || change === "recolor"
+    // The blur of a recolour, 0..1..0 over the fade; the layers render through it only meanwhile.
+    property real recolorBlur: 0
+    readonly property bool blurring: change === "recolor" && recolorPulse.running
     readonly property bool reducedMotion: Theme.tokens.reducedMotion
     // Longer than UI motion: a whole-screen change reads as a cut below ~half a second.
     readonly property int fadeDuration: 600
@@ -58,6 +72,7 @@ PanelWindow {
     function load() {
         if (!source || (front && front.path === source)) return;
         const back = front === first ? second : first;
+        back.original = original;
         if (back.path === source && back.status === Image.Ready) { reveal(back); return; }
         back.path = source;
     }
@@ -70,6 +85,8 @@ PanelWindow {
         let kind = reducedMotion ? "none" : WallpaperLogic.pickTransition(wallpaper.document, Math.random);
         // The first image has nothing to sweep away, so any animated choice fades it in.
         if (!previous && kind !== "none") kind = "fade";
+        // The same picture in new colours: no sweep, the colours change through a blur like the shell's.
+        if (previous && kind !== "none" && previous.original === layer.original) kind = "recolor";
         if (previous && WallpaperLogic.shaderTransitions.indexOf(kind) >= 0 && !startSweep(kind, previous, layer)) kind = "fade";
         change = kind;
         layer.z = 1;
@@ -77,7 +94,8 @@ PanelWindow {
         front = layer;
         layer.shown = true;
         if (!previous) return;
-        if (kind === "fade") retire.restart();
+        if (kind === "recolor") recolorPulse.restart();
+        if (kind === "fade" || kind === "recolor") retire.restart();
         else if (kind === "none") retireBack();
         else {
             retire.stop();
@@ -127,6 +145,44 @@ PanelWindow {
     onSourceChanged: load()
     Component.onCompleted: load()
 
+    onColorsComingChanged: {
+        if (colorsComing) {
+            holdExpired = false;
+            holdTimer.restart();
+        } else holdTimer.stop();
+    }
+    Timer {
+        id: holdTimer
+        interval: window.holdTimeout
+        onTriggered: window.holdExpired = true
+    }
+    // While new colours are on their way to this screen (the copy being made, then decoded), the
+    // shell's own change waits for it, so the panels and the wallpaper change in the same moment.
+    readonly property bool loadingNext: source !== "" && !!front && front.path !== source
+        && ((first.path === source && first.status === Image.Loading) || (second.path === source && second.status === Image.Loading))
+    readonly property bool settling: holding || loadingNext
+    property int themeTicket: 0
+    function syncThemeWait() {
+        if (Theme.pendingConfig === null) themeTicket = 0;
+        if (settling && themeTicket === 0 && Theme.pendingConfig !== null) themeTicket = Theme.waitRecolor();
+        else if (!settling && themeTicket !== 0) {
+            const ticket = themeTicket;
+            themeTicket = 0;
+            Theme.endWait(ticket);
+        }
+    }
+    onSettlingChanged: syncThemeWait()
+    Connections {
+        target: Theme
+        function onPendingConfigChanged() { window.syncThemeWait(); }
+    }
+    Component.onDestruction: if (themeTicket !== 0) Theme.endWait(themeTicket)
+    SequentialAnimation {
+        id: recolorPulse
+        NumberAnimation { target: window; property: "recolorBlur"; from: 0; to: 1; duration: window.fadeDuration / 2; easing.type: Motion.easeEnter }
+        NumberAnimation { target: window; property: "recolorBlur"; to: 0; duration: window.fadeDuration / 2; easing.type: Motion.easeStandard }
+    }
+
     // The outgoing image stays under the incoming one until the fade has covered it.
     Timer {
         id: retire
@@ -147,7 +203,16 @@ PanelWindow {
     component Layer: Image {
         id: layer
         property string path: ""
+        property string original: ""
         property bool shown: false
+        layer.enabled: window.blurring
+        layer.effect: MultiEffect {
+            blurEnabled: true
+            blur: window.recolorBlur * 0.7
+            blurMax: 48
+            // The image fills the screen: its edges blur against themselves, not against transparency.
+            autoPaddingEnabled: false
+        }
         anchors.fill: parent
         source: window.fileUrl(path)
         asynchronous: true
