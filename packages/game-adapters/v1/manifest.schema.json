@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/maxxxbond/pentad/main/packages/game-adapters/v1/manifest.schema.json",
+  "title": "Pentad game adapter manifest, version 1",
+  "description": "A game adapter has no code. Pentad checks the manifest again with tools/pentad_adapter_rules.py, which is the final word; this schema helps editors.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["adapterApi", "id", "name", "version", "games", "docs", "sources", "rules"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "adapterApi": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,38}\\.[a-z0-9][a-z0-9-]{0,63}$", "description": "<owner>.<name>, like maxxxbond.cs2" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "description": { "type": "string", "maxLength": 200 },
+    "author": { "type": "string", "maxLength": 60 },
+    "version": { "type": "string", "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$" },
+    "minPentad": { "type": "string", "pattern": "^\\d{1,3}\\.\\d{1,3}(\\.\\d{1,3})?$" },
+    "docs": { "type": "string", "pattern": "^https://\\S{4,300}$", "description": "The game's own description of the interface the adapter reads." },
+    "games": {
+      "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(steam/\\d{1,10}|heroic/(legendary|gog|nile)/[A-Za-z0-9_.-]{1,80}|window/[a-z0-9][a-z0-9 ._-]{2,63})$" }
+    },
+    "sources": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/definitions/source" } },
+    "own": { "$ref": "#/definitions/condition", "description": "True for data about the person playing; everything else is ignored." },
+    "remember": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["set"],
+        "properties": {
+          "source": { "$ref": "#/definitions/name" },
+          "match": { "$ref": "#/definitions/pattern" },
+          "when": { "$ref": "#/definitions/condition" },
+          "set": { "type": "object", "minProperties": 1, "maxProperties": 4, "propertyNames": { "$ref": "#/definitions/name" },
+                   "additionalProperties": { "$ref": "#/definitions/condition" } }
+        }
+      }
+    },
+    "scopes": {
+      "type": "object", "maxProperties": 4, "propertyNames": { "$ref": "#/definitions/name" },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["key"],
+        "properties": {
+          "source": { "$ref": "#/definitions/name" },
+          "key": { "$ref": "#/definitions/condition" },
+          "start": { "$ref": "#/definitions/condition" },
+          "ends": { "$ref": "#/definitions/condition" },
+          "quietSeconds": { "type": "integer", "minimum": 1, "maximum": 120 }
+        }
+      }
+    },
+    "rules": {
+      "type": "array", "minItems": 1, "maxItems": 60,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "emit"],
+        "anyOf": [{ "required": ["when"] }, { "required": ["match"] }],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+          "source": { "$ref": "#/definitions/name" },
+          "scope": { "$ref": "#/definitions/name" },
+          "match": { "$ref": "#/definitions/pattern" },
+          "when": { "$ref": "#/definitions/condition" },
+          "emit": {
+            "type": "object", "additionalProperties": false, "required": ["kind", "label", "weight"],
+            "properties": {
+              "kind": { "enum": ["multikill", "ace", "mvp", "clutch", "boss", "win", "death", "achievement", "custom"] },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Up to 40 characters are shown; {m.<group>} and {vars.<name>} are filled in." },
+              "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+              "seconds": { "type": "integer", "minimum": 5, "maximum": 120, "description": "Clip length for a rule without a scope." }
+            }
+          }
+        }
+      }
+    },
+    "fixtures": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}/?$" }
+  },
+  "definitions": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "condition": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "pattern": { "type": "string", "minLength": 1, "maxLength": 300, "description": "A regular expression without back-references, look-around or a repeat inside a repeat." },
+    "path": { "type": "string", "maxLength": 300, "pattern": "^\\$\\{(install|prefix|home|data|state)\\}/.+\\.(log|txt|json|jsonl)$" },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["id", "type", "folder", "data"],
+          "properties": {
+            "id": { "$ref": "#/definitions/name" },
+            "type": { "const": "valve-gsi" },
+            "folder": { "type": "string", "description": "The game's cfg folder inside its install folder, like game/csgo/cfg." },
+            "data": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["id", "type", "path"],
+          "properties": {
+            "id": { "$ref": "#/definitions/name" },
+            "type": { "const": "log" },
+            "path": { "oneOf": [{ "$ref": "#/definitions/path" }, { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/definitions/path" } }] },
+            "encoding": { "enum": ["utf-8", "utf-16", "latin-1"] }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["id", "type", "path"],
+          "properties": {
+            "id": { "$ref": "#/definitions/name" },
+            "type": { "const": "json-file" },
+            "path": { "oneOf": [{ "$ref": "#/definitions/path" }, { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/definitions/path" } }] }
+          }
+        }
+      ]
+    }
+  }
+}

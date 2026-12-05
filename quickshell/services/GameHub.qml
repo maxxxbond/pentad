@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/game-hub.mjs" as Hub
+import "../logic/game-adapters.mjs" as Adapters
 import "../logic/game-graphics.mjs" as Graphics
 import "../logic/display-layout.mjs" as Layout
 import "../logic/sound-mix.mjs" as Mix
@@ -15,8 +16,9 @@ import "../logic/instant-replay.mjs" as Replay
 //   each game     the open game's own profile (Settings → Games → Each game): its instant replay
 //                 length (InstantReplay.gameLength), the screen's refresh rate while it plays (put
 //                 back when it closes), and the levels of voice chat and music, set once per stream;
-//   highlights    Counter-Strike 2 posts the round to tools/pentad_gsi.py; a 3K, 4K, ace or MVP round
-//                 is saved from the replay buffer by itself (instant replay has to be on);
+//   highlights    a game adapter (services/GameAdapters.qml) reports a moment; one at or above the
+//                 person's threshold is saved from the replay buffer by itself, within the limits every
+//                 adapter has (logic/game-adapters.mjs decideMoment; instant replay has to be on);
 //   summary       when a game closes the island shows how long it ran, its frame rate and 1 % lows
 //                 (MangoHud's hidden log through `pentad play`), the card's temperature and the
 //                 captures made meanwhile (`summaryReady`);
@@ -32,6 +34,7 @@ QtObject {
     property var config
     property var gameMode
     property var instantReplay
+    property var adapters
     property var audio
     property var desktop
     property var jobs
@@ -145,67 +148,34 @@ QtObject {
         mixDone = mixDone.concat(changes.map(change => change.id));
     }
 
-    // ---- Counter-Strike 2 highlights ----
+    // ---- highlights from game adapters ----
 
     readonly property bool highlightsWanted: live && settings.highlights !== "off" && !!instantReplay && instantReplay.baseSettings.enabled === true
-    property string gsiToken: ""
-    property string gsiState: ""
-    property var tracker: Hub.idleTracker()
-    property var lastFacts: null
-    onHighlightsWantedChanged: Qt.callLater(syncGsi)
-    function syncGsi() {
-        if (!live || !helpersDir || gsiInstaller.running) return;
-        if (highlightsWanted && gsiState !== "installed") gsiInstaller.command = ["python3", helpersDir + "/pentad_gsi.py", "install", String(Hub.GSI_PORT)];
-        else if (!highlightsWanted && gsiState !== "removed") gsiInstaller.command = ["python3", helpersDir + "/pentad_gsi.py", "remove"];
-        else return;
-        gsiInstaller.running = true;
-    }
-    property Process gsiInstaller: Process {
-        stdout: StdioCollector { id: gsiOut }
-        stderr: StdioCollector {}
-        onExited: function(code) {
-            let answer = null;
+    // The open games as game adapters know them (GameAdapters.openGames).
+    readonly property var adapterGames: games.map(game => ({ key: keyOf(game), windowClass: game.key }))
+    property var limiter: Adapters.idleLimiter()
+    property Connections adapterMoments: Connections {
+        target: root.adapters || null
+        ignoreUnknownSignals: true
+        function onMoment(text) {
+            let event = null;
             try {
-                answer = JSON.parse(String(gsiOut.text || ""));
+                event = JSON.parse(text);
             } catch (error) {
-                answer = null;
+                return;
             }
-            root.gsiState = answer && typeof answer.state === "string" ? answer.state : "error";
-            root.gsiToken = answer && answer.state === "installed" ? String(answer.token || "") : "";
-            if ((root.highlightsWanted && root.gsiState === "removed") || (!root.highlightsWanted && root.gsiState === "installed"))
-                Qt.callLater(root.syncGsi);
+            root.takeMoment(event);
         }
     }
-    // Listens only while a game is open: CS2 posts again a moment later when nobody answered.
-    property Process gsiServer: Process {
-        running: root.highlightsWanted && root.gsiToken !== "" && root.games.length > 0
-        command: ["python3", root.helpersDir + "/pentad_gsi.py", "serve", String(Hub.GSI_PORT), root.gsiToken]
-        stdout: SplitParser {
-            onRead: function(line) {
-                let payload = null;
-                try {
-                    payload = JSON.parse(String(line || ""));
-                } catch (error) {
-                    return;
-                }
-                root.lastFacts = Hub.parseGsi(payload, root.gsiToken);
-                root.advanceHighlights();
-            }
-        }
-        stderr: SplitParser {}
-    }
-    // A multi-kill settles without another post from the game; the check runs again a moment later.
-    property Timer settle: Timer {
-        interval: Hub.SETTLE_MS + 300
-        onTriggered: root.advanceHighlights()
-    }
-    function advanceHighlights() {
-        const step = Hub.advanceHighlights(tracker, lastFacts, Date.now(), settings);
-        tracker = step.tracker;
-        if (tracker.kills > 0 && !tracker.saved) settle.restart();
-        if (!step.save || !instantReplay) return;
-        const seconds = Hub.highlightSeconds(step.save.seconds, Replay.SAVE_WINDOWS, instantReplay.settings.seconds);
-        if (instantReplay.saveLast(seconds, step.save.label)) addToSession(currentGame, "highlights");
+    function takeMoment(event) {
+        if (!highlightsWanted || !instantReplay) return false;
+        const step = Adapters.decideMoment(limiter, event, Date.now(), settings.highlightWeight);
+        limiter = step.limiter;
+        if (!step.save) return false;
+        const seconds = Hub.highlightSeconds(event.seconds, Replay.SAVE_WINDOWS, instantReplay.settings.seconds);
+        if (!instantReplay.saveLast(seconds, event.label)) return false;
+        addToSession(currentGame, "highlights");
+        return true;
     }
 
     // ---- summary ----
@@ -419,10 +389,7 @@ QtObject {
         return live && settings.privacy && output ? Hub.redactions(spans, output, start, end) : [];
     }
 
-    Component.onCompleted: {
-        Qt.callLater(syncGsi);
-        Qt.callLater(resolveKeys);
-    }
+    Component.onCompleted: Qt.callLater(resolveKeys)
     Component.onDestruction: {
         restoreRefresh();
         flushPlayTime();

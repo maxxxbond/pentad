@@ -44,6 +44,7 @@ SettingsInstalledModels 1.0 SettingsInstalledModels.qml
 SettingsModelGrants 1.0 SettingsModelGrants.qml
 SettingsModelWorker 1.0 SettingsModelWorker.qml
 SettingsNotificationApps 1.0 SettingsNotificationApps.qml
+SettingsGameAdapters 1.0 SettingsGameAdapters.qml
 SettingsGameApps 1.0 SettingsGameApps.qml
 SettingsGameLaunch 1.0 SettingsGameLaunch.qml
 SettingsGameProfiles 1.0 SettingsGameProfiles.qml

@@ -181,15 +181,25 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
-    // Each game's own settings, CS2 highlights, the summary after a game, play time, Steam downloads,
-    // the highlights of the day and the privacy blur (logic/game-hub.mjs).
+    // Each game's own settings, automatic highlights, the summary after a game, play time, Steam
+    // downloads, the highlights of the day and the privacy blur (logic/game-hub.mjs).
     readonly property GameHub gameHub: GameHub {
         config: container.config
         gameMode: container.gameMode
         instantReplay: container.instantReplay
+        adapters: container.gameAdapters
         audio: container.audio
         desktop: container.desktop
         jobs: container.jobs
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Game adapters installed from a link: what a game tells Pentad about its moments
+    // (logic/game-adapters.mjs).
+    readonly property GameAdapters gameAdapters: GameAdapters {
+        config: container.config
+        openGames: container.gameHub.adapterGames
+        wanted: container.gameHub.highlightsWanted
         preview: container.preview
         safeMode: container.safeMode
     }

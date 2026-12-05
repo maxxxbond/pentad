@@ -12,6 +12,7 @@ usage() {
     '  pentad recolor-wallpaper <input> [output] [--stops 0:#RRGGBB,...,1:#RRGGBB]' \
     '  pentad play [--dry-run] -- COMMAND...   (Steam launch option: pentad play -- %command%)' \
     '  pentad game-hook <apply|remove|status>' \
+    '  pentad adapter <check DIR|test DIR|run ID [--record FILE]>   (game adapters, see packages/game-adapters/v1)' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
     '  pentad ping [--development | --path INSTALL_ROOT]' \
     '  pentad screenshot <capture|edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
@@ -72,6 +73,14 @@ if [ "$command_name" = game-hook ]; then
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for game launch options." >&2; exit 127; }
   play_helper=$(helper_path pentad_play.py "$default_root") || exit 1
   exec python3 "$play_helper" hook "$@"
+fi
+if [ "$command_name" = adapter ]; then
+  command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for game adapters." >&2; exit 127; }
+  adapter_helper=$(helper_path pentad_game_adapters.py "$default_root") || exit 1
+  case "${1-}" in
+    check|test|run) exec python3 "$adapter_helper" "$@" ;;
+    *) usage >&2; exit 2 ;;
+  esac
 fi
 if [ "$command_name" = recolor-wallpaper ]; then
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for wallpaper recoloring." >&2; exit 127; }

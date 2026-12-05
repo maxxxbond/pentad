@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addPlayTime, advanceHighlights, dayOf, downloadActivity, highlightSeconds, hubDefaults, hubSettings,
-  idleTracker, keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseGsi, parseKeys, parsePlayTime,
+  addPlayTime, dayOf, downloadActivity, highlightSeconds, hubDefaults, hubSettings,
+  keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseKeys, parsePlayTime,
   playTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
 } from '../../quickshell/logic/game-hub.mjs';
 import { LENGTHS, SAVE_WINDOWS } from '../../quickshell/logic/instant-replay.mjs';
@@ -16,8 +16,14 @@ test('the hub settings have defaults and refuse wrong values', () => {
   assert.doesNotThrow(() => validateHub(Object.assign({}, hubDefaults)));
   assert.throws(() => validateHub(Object.assign({}, hubDefaults, { gameHighlights: '2k' })));
   assert.throws(() => validateHub(Object.assign({}, hubDefaults, { replayPrivacy: 'yes' })));
-  assert.equal(hubSettings({}).highlights, '3k');
-  assert.equal(hubSettings({ gameHighlights: 'ace', gameSummary: false }).summary, false);
+  assert.equal(hubSettings({}).highlights, 'big');
+  assert.equal(hubSettings({}).highlightWeight, 0.6);
+  assert.equal(hubSettings({ gameHighlights: 'off' }).highlightWeight, Infinity);
+  assert.equal(hubSettings({ gameHighlights: 'best', gameSummary: false }).summary, false);
+  // Settings from before game adapters keep working.
+  assert.doesNotThrow(() => validateHub(Object.assign({}, hubDefaults, { gameHighlights: 'ace' })));
+  assert.equal(hubSettings({ gameHighlights: 'ace' }).highlights, 'best');
+  assert.equal(hubSettings({ gameHighlights: '3k' }).highlights, 'big');
   assert.equal(parseDocument('interface', JSON.stringify({ gameHighlights: 'nope' })).ok, false);
 });
 
@@ -71,53 +77,6 @@ test('voice chat and music are set to the game\'s levels once each', () => {
   const roleOf = stream => ({ discord: 'voice', spotify: 'music' })[stream.app] || '';
   assert.deepEqual(mixChanges(streams, { voiceLevel: 50, musicLevel: 0 }, [], roleOf), [{ id: '1', volume: 0.5 }, { id: '2', volume: 0 }]);
   assert.deepEqual(mixChanges(streams, { voiceLevel: 50, musicLevel: -1 }, ['1'], roleOf), []);
-});
-
-const payload = (round, kills, extra = {}) => ({
-  auth: { token: 'abc' }, provider: { appid: 730, steamid: '7' },
-  map: { phase: 'live', round }, round: { phase: extra.phase || 'live' },
-  player: { steamid: extra.spectating ? '8' : '7', state: { round_kills: kills, health: extra.health === undefined ? 100 : extra.health },
-    match_stats: { mvps: extra.mvps || 0 } },
-});
-
-test('only the playing person\'s CS2 state with the token counts', () => {
-  assert.equal(parseGsi(payload(3, 1), 'other'), null);
-  assert.equal(parseGsi(Object.assign(payload(3, 1), { provider: { appid: 570 } }), 'abc'), null);
-  assert.equal(parseGsi(payload(3, 1, { spectating: true }), 'abc').own, false);
-  assert.deepEqual(parseGsi(payload(3, 2), 'abc'), { own: true, live: true, roundNumber: 3, roundPhase: 'live', roundKills: 2, mvps: 0, health: 100 });
-});
-
-test('a multi-kill is saved once it settles, the round ends, or the player dies', () => {
-  const settings = hubSettings({ gameHighlights: '3k' });
-  let tracker = idleTracker();
-  const step = (facts, now) => {
-    const result = advanceHighlights(tracker, parseGsi(facts, 'abc'), now, settings);
-    tracker = result.tracker;
-    return result.save;
-  };
-  assert.equal(step(payload(4, 1), 10000), null);
-  assert.equal(step(payload(4, 2), 14000), null);
-  assert.equal(step(payload(4, 3), 20000), null);
-  assert.equal(step(payload(4, 3), 23000), null);
-  const save = step(payload(4, 3), 26000);
-  assert.deepEqual(save, { label: '3k', kills: 3, seconds: 22 });
-  assert.equal(step(payload(4, 4), 27000), null, 'one clip per round');
-  // A new round starts over; dying ends the wait.
-  assert.equal(step(payload(5, 3), 40000), null);
-  assert.equal(step(payload(5, 3, { health: 0 }), 41000).label, '3k');
-  // Spectating never saves.
-  tracker = idleTracker();
-  assert.equal(step(payload(6, 5, { spectating: true, phase: 'over' }), 50000), null);
-});
-
-test('an ace and an MVP round', () => {
-  let result = advanceHighlights(idleTracker(), parseGsi(payload(1, 5, { phase: 'over' }), 'abc'), 1000, hubSettings({ gameHighlights: 'ace' }));
-  assert.equal(result.save.label, 'ace');
-  const mvp = hubSettings({ gameHighlights: 'ace', gameHighlightMvp: true });
-  result = advanceHighlights(idleTracker(), parseGsi(payload(2, 0), 'abc'), 1000, mvp);
-  result = advanceHighlights(result.tracker, parseGsi(payload(2, 1), 'abc'), 2000, mvp);
-  result = advanceHighlights(result.tracker, parseGsi(payload(2, 1, { mvps: 1, phase: 'over' }), 'abc'), 9000, mvp);
-  assert.equal(result.save.label, 'mvp');
 });
 
 test('a highlight is saved with the shortest fixed stretch that covers it', () => {

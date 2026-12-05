@@ -3,8 +3,8 @@
 //   settings      the hub's switches in Settings → Games;
 //   game keys     which Spotlight game a window is (steam-730, heroic-gog-…), so its own profile applies;
 //   sound mix     voice chat and music set to the game's levels when its streams show up;
-//   highlights    Counter-Strike 2 tells Pentad about kills and rounds (Game State Integration), and a
-//                 3K, 4K, ace or MVP round is saved as a clip without a key press;
+//   highlights    a game adapter (logic/game-adapters.mjs) tells Pentad about a moment, and one big
+//                 enough is saved as a clip without a key press;
 //   summary       when a game closes: how long it ran, its frame rate and 1 % lows (MangoHud's log,
 //                 read by tools/pentad_game_stats.py), the graphics card's temperature, and the
 //                 captures made meanwhile;
@@ -20,32 +20,38 @@ const whole = value => Math.max(0, Math.floor(Number(value) || 0));
 
 // --- Settings ------------------------------------------------------------------------------------
 
-export const highlightChoices = Object.freeze(['off', '3k', '4k', 'ace']);
+// How big a moment from a game adapter has to be for a clip of its own (its weight, 0 to 1).
+export const highlightChoices = Object.freeze(['off', 'all', 'big', 'best']);
+export const highlightThresholds = Object.freeze({ all: 0.25, big: 0.6, best: 0.9 });
+// Values from before game adapters, when only Counter-Strike 2 was known.
+const legacyHighlights = Object.freeze({ '3k': 'big', '4k': 'big', ace: 'best' });
 export const hubDefaults = Object.freeze({
   gameCallsThrough: true,
-  gameHighlights: '3k',
-  gameHighlightMvp: false,
+  gameHighlights: 'big',
   gameSummary: true,
   gameFrameStats: true,
   gameDownloads: true,
   replayPrivacy: true,
 });
-const hubToggles = ['gameCallsThrough', 'gameHighlightMvp', 'gameSummary', 'gameFrameStats', 'gameDownloads', 'replayPrivacy'];
+const hubToggles = ['gameCallsThrough', 'gameSummary', 'gameFrameStats', 'gameDownloads', 'replayPrivacy'];
 
 // The interface document's hub keys, checked; throws on a wrong value (logic/config.mjs).
 export function validateHub(value) {
   for (const key of hubToggles)
     if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
-  if (!highlightChoices.includes(value.gameHighlights)) throw new Error('Invalid automatic highlights');
+  if (!highlightChoices.includes(value.gameHighlights) && !legacyHighlights[value.gameHighlights])
+    throw new Error('Invalid automatic highlights');
 }
 
 export function hubSettings(preferences) {
   const value = isObject(preferences) ? preferences : {};
   const flag = key => typeof value[key] === 'boolean' ? value[key] : hubDefaults[key];
+  const highlights = highlightChoices.includes(value.gameHighlights) ? value.gameHighlights
+    : legacyHighlights[value.gameHighlights] || hubDefaults.gameHighlights;
   return {
     callsThrough: flag('gameCallsThrough'),
-    highlights: highlightChoices.includes(value.gameHighlights) ? value.gameHighlights : hubDefaults.gameHighlights,
-    highlightMvp: flag('gameHighlightMvp'),
+    highlights,
+    highlightWeight: highlightThresholds[highlights] === undefined ? Infinity : highlightThresholds[highlights],
     summary: flag('gameSummary'),
     frameStats: flag('gameFrameStats'),
     downloads: flag('gameDownloads'),
@@ -94,75 +100,7 @@ export function mixChanges(streams, profile, done, roleOf) {
   return changes;
 }
 
-// --- Counter-Strike 2 highlights ------------------------------------------------------------------
-
-export const CS2_APPID = '730';
-// tools/pentad_gsi.py writes CS2's config for this port and listens on it.
-export const GSI_PORT = 31377;
-// A multi-kill counts as finished this long after its last kill, unless the round ends first.
-export const SETTLE_MS = 6000;
-// Kept before the first kill.
-export const LEAD_MS = 6000;
-const thresholds = { '3k': 3, '4k': 4, ace: 5 };
-
-// One payload from CS2 → the facts the highlights need, or null when it is not about the person
-// playing (spectating, the main menu) or not from Pentad's config.
-export function parseGsi(payload, token) {
-  if (!isObject(payload)) return null;
-  if (token && (!isObject(payload.auth) || payload.auth.token !== token)) return null;
-  const provider = isObject(payload.provider) ? payload.provider : {};
-  const player = isObject(payload.player) ? payload.player : {};
-  if (String(provider.appid || '') !== CS2_APPID) return null;
-  const own = provider.steamid && player.steamid && String(provider.steamid) === String(player.steamid);
-  const round = isObject(payload.round) ? payload.round : {};
-  const map = isObject(payload.map) ? payload.map : {};
-  const state = isObject(player.state) ? player.state : {};
-  const stats = isObject(player.match_stats) ? player.match_stats : {};
-  return {
-    own: !!own,
-    live: map.phase === 'live' || map.phase === 'overtime',
-    roundNumber: whole(map.round),
-    roundPhase: String(round.phase || ''),
-    roundKills: whole(state.round_kills),
-    mvps: whole(stats.mvps),
-    health: whole(state.health),
-  };
-}
-
-export function idleTracker() {
-  return { round: -1, kills: 0, firstAt: 0, lastAt: 0, saved: false, mvps: -1, mvpAt: 0 };
-}
-
-// The tracker after one payload at `now`, and the clip to save now, if any:
-// { tracker, save: null | { label, kills, seconds } }. `seconds` covers the whole multi-kill with a
-// little before and after; the service picks the save stretch from it.
-export function advanceHighlights(tracker, facts, now, settings) {
-  let next = Object.assign(idleTracker(), isObject(tracker) ? tracker : {});
-  const options = isObject(settings) ? settings : hubSettings({});
-  if (!facts || !facts.own || !facts.live) return { tracker: next, save: null };
-  if (facts.roundNumber !== next.round) next = Object.assign(idleTracker(), { round: facts.roundNumber, mvps: next.mvps });
-  if (facts.roundKills > next.kills) {
-    next.kills = facts.roundKills;
-    next.lastAt = now;
-    if (!next.firstAt) next.firstAt = now;
-  }
-  let save = null;
-  const needed = thresholds[options.highlights] || 0;
-  const roundOver = facts.roundPhase === 'over';
-  if (needed && !next.saved && next.kills >= needed && (roundOver || facts.health === 0 || now - next.lastAt >= SETTLE_MS)) {
-    next.saved = true;
-    // The clip ends now, so it reaches back to a little before the first kill.
-    save = { label: next.kills >= 5 ? 'ace' : `${next.kills}k`, kills: next.kills,
-      seconds: Math.ceil((now - next.firstAt + LEAD_MS) / 1000) };
-  }
-  // MVP of the round: counted once the stats rise (they arrive after the round ends).
-  if (next.mvps >= 0 && facts.mvps > next.mvps && options.highlightMvp && !save && !next.saved && next.kills > 0) {
-    next.saved = true;
-    save = { label: 'mvp', kills: next.kills, seconds: Math.ceil((now - next.firstAt + LEAD_MS) / 1000) };
-  }
-  next.mvps = facts.mvps;
-  return { tracker: next, save };
-}
+// --- Highlights ---------------------------------------------------------------------------------
 
 // The stretch to save for a highlight: the shortest fixed save that covers it, or 0 for the whole
 // buffer when none does. `windows` is logic/instant-replay.mjs SAVE_WINDOWS, `buffer` its length.
@@ -171,8 +109,6 @@ export function highlightSeconds(seconds, windows, buffer) {
     .filter(length => length >= seconds && length < buffer).sort((a, b) => a - b);
   return fits.length ? fits[0] : 0;
 }
-
-export const highlightTitles = Object.freeze({ '3k': '3 kills', '4k': '4 kills', ace: 'Ace', mvp: 'Round MVP' });
 
 // --- Summary --------------------------------------------------------------------------------------
 

@@ -78,7 +78,7 @@ export const defaults = {
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
     gameLowLatency: graphicsDefaults.gameLowLatency, gameProfiles: {},
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
-    gameHighlightMvp: hubDefaults.gameHighlightMvp, gameSummary: hubDefaults.gameSummary,
+    gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy,
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, windowMode: windowModeDefault },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),

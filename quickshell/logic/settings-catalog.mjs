@@ -672,14 +672,13 @@ export const pages = [
           help: 'A notification or password prompt that appeared while a clip or recording was made is blurred out of it before you see it. Takes a few seconds longer to save.' }),
       ] },
       { id: 'highlights', label: 'Automatic highlights', items: [
-        { key: 'gameHighlights', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHighlights', default: '3k',
-          label: 'Save by itself', keywords: ['highlight', 'auto clip', 'automatic', 'cs2', 'counter-strike', 'ace', 'multikill', 'kills', 'gsi'],
+        { key: 'gameHighlights', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHighlights', default: 'big',
+          label: 'Save by itself', keywords: ['highlight', 'auto clip', 'automatic', 'moment', 'ace', 'multikill', 'kills', 'adapter', 'cs2', 'minecraft'],
           visibleWhen: { key: 'replayBuffer', equals: true },
-          options: [opt('off', 'Off'), opt('3k', '3 kills'), opt('4k', '4 kills'), opt('ace', 'Ace')],
-          help: 'Counter-Strike 2 tells Pentad about your kills, and a round with this many is saved as a clip without a key. Pentad puts a small Game State Integration file into the game\'s cfg folder for it, the one tournament overlays use; restart the game once after turning it on.' },
-        toggle('gameHighlightMvp', 'interface', 'gameHighlightMvp', 'Also save MVP rounds', false, {
-          keywords: ['mvp', 'highlight', 'clutch', 'round', 'cs2'], visibleWhen: { key: 'replayBuffer', equals: true },
-          help: 'A round where you were MVP is kept too, also with fewer kills. That covers most clutches: CS2 does not tell a player how many teammates are alive.' }),
+          options: [opt('off', 'Off'), opt('all', 'Every moment'), opt('big', 'Big moments'), opt('best', 'Only the best')],
+          help: 'A game adapter tells Pentad about moments in its game, like an ace or a beaten boss, and a big enough one is saved as a clip without a key. At most one clip every 20 seconds and 20 an hour from each adapter.' },
+        { key: 'gameAdapters', kind: 'text', control: 'panel', panel: 'game-adapters', label: 'Game adapters',
+          keywords: ['adapter', 'game adapter', 'extension', 'install', 'link', 'cs2', 'counter-strike', 'minecraft', 'gsi', 'highlight'] },
       ] },
       { id: 'gamepad', label: 'Gamepad', items: [
         toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {

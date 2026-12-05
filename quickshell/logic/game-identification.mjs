@@ -12,10 +12,18 @@ export function configureGameRules(rules) {
     personRules = rules !== null && typeof rules === 'object' && !Array.isArray(rules) ? rules : {};
 }
 
+// Window class beginnings that installed game adapters claim (logic/game-adapters.mjs
+// windowPrefixes), set by services/GameAdapters.qml: Minecraft's class carries its version.
+let adapterPrefixes = [];
+export function configureAdapterGames(prefixes) {
+    adapterPrefixes = Array.isArray(prefixes) ? prefixes.filter(item => typeof item === 'string' && item.length >= 3) : [];
+}
+
 export function isRecognizedGameClass(appClass) {
     const normalized = String(appClass || '').trim().toLocaleLowerCase();
     const rule = personRules[normalized];
     if (rule === 'never') return false;
     if (rule === 'game') return true;
-    return /^steam_app_\d+$/.test(normalized) || normalized === 'gamescope' || gameClasses.has(normalized);
+    return /^steam_app_\d+$/.test(normalized) || normalized === 'gamescope' || gameClasses.has(normalized)
+        || adapterPrefixes.some(prefix => normalized.indexOf(prefix) === 0);
 }
