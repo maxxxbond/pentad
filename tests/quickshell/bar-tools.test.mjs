@@ -49,6 +49,16 @@ test('parsing fills defaults, keeps valid values and rejects unknown ones', () =
   ]) assert.throws(() => parseBarTools(bad), undefined, JSON.stringify(bad));
 });
 
+test('recording preferences round-trip without changing existing tool choices', () => {
+  const legacy = parseBarTools({ show: { record: true, screenshot: false }, picker: { format: 'rgb' } });
+  assert.deepEqual(legacy.recording, { audio: 'system', microphone: '' });
+  const saved = parseBarTools({ ...legacy, recording: { audio: 'both', microphone: 'usb-input' } });
+  assert.deepEqual(parseBarTools(JSON.parse(JSON.stringify(saved))), saved);
+  assert.deepEqual(saved.show, legacy.show);
+  assert.deepEqual(saved.picker, legacy.picker);
+  assert.throws(() => parseBarTools({ recording: { audio: 'unknown' } }));
+});
+
 test('a config saved before Capture folded the area tools shows only Capture once, then keeps later choices', () => {
   const old = parseBarTools({ show: { screenshot: true, record: true, ocr: true, picker: true, translate: true, imageSearch: true, qrScan: true, ruler: true } });
   assert.equal(old.version, 2);

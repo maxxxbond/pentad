@@ -203,8 +203,29 @@ The bar has one Capture button for all of this (bar tool `screenshot`); the othe
 on a fresh config and can still be shown in Settings, and a saved choice to show one stays. Its menu
 (`captureMenu`) starts area recording, full-screen recording, copy text, translate, search by image,
 pick color and quick copy directly. Area recording uses the chosen rectangle; full-screen recording
-uses the focused monitor (or the first available monitor if focus is unavailable). Both include audio
-from the default audio source and save MP4 files in the user's Pictures directory under `Pentad`.
+uses the focused monitor (or the first available monitor if focus is unavailable). Right-clicking the
+separate Record button offers both targets too. Both menus have a Recording audio selector: No audio,
+System audio, Microphone, or System + microphone. The microphone selector includes the system
+default and the available input devices; a removed selection stays visible as disconnected. Choices
+are saved in `layout.barTools.recording` (`audio`, default `system`; `microphone`, default empty for the
+system default), so old configurations keep system audio. Settings and recording starts are disabled
+while a recording is starting, active, or finishing. Both menus scroll when the output is too small.
+
+`tools/pentad_recording.py` owns the recorder processes. Audio sources are resolved through read-only
+`pactl` queries at the start; audio capture never changes the default device, creates a virtual sink,
+or reroutes application streams. System audio captures the current output's monitor. Microphone mode
+uses the selected source, or resolves the system default input at the start. The choice is fixed for
+that recording; a removed device stops the recording and reports an error instead of silently switching
+to another microphone. Device discovery runs only while the menu is open. Without `pactl` (from
+`libpulse`) audio selection reports an error; recording without audio still works.
+
+Mixed mode also needs FFmpeg: wf-recorder captures video and system audio, while FFmpeg captures the
+microphone into a private temporary directory beside the video. On stop, both processes receive SIGINT,
+then FFmpeg trims the microphone's startup lead, mixes the audio and copies the video without re-encoding.
+The final MP4 replaces the original only after mixing succeeds. If recording or mixing fails, the
+original video stays and any microphone audio is recovered beside it as a separate `.microphone.wav`
+file. Child processes have deadlines on shutdown and mixing, are reaped, and stop if their supervisor
+dies. Recording files are saved in the user's Pictures directory under `Pentad`.
 While a capture tool works the button turns a progress ring,
 while recording it is a red stop button, and when a tool ends it flashes its result
 ([island](island.md) has the feedback rules). Every bar tool button gives under the pointer on press

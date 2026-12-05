@@ -50,6 +50,8 @@ FEATURES = (
     Feature("Screenshots",
             (program("grim"), program("wl-copy", "wl-clipboard"), python_module("cairo", "python-cairo"))),
     Feature("Screen recording", (program("wf-recorder"),)),
+    Feature("Recording audio sources", (program("pactl", "libpulse"),)),
+    Feature("Mixed recording audio", (program("ffmpeg"),)),
     Feature("Instant replay", (program("gpu-screen-recorder"),)),
     Feature("Clip editor and previews", (program("ffmpeg"), program("ffprobe", "ffmpeg"))),
     Feature("Clipboard history", (program("cliphist"), program("wl-copy", "wl-clipboard"))),

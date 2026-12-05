@@ -58,7 +58,7 @@ QtObject {
             stop();
             const pending = root.pendingRecording;
             root.pendingRecording = null;
-            if (pending) root.run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify(Object.assign({ record: true }, pending.target)), pending.requestId);
+            if (pending) root.run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify(Object.assign({ record: true, settings: root.recordSettings }, pending.target)), pending.requestId);
         }
     }
     property var keyboardLayoutValue: null
@@ -75,6 +75,11 @@ QtObject {
     property bool recordStopping: false
     property bool recordStarting: false
     property string recordRequest: ""
+    property var recordSettings: Capture.recordingDefaults
+    property var recordResult: null
+    property string recordingHelper: decodeURIComponent(Qt.resolvedUrl('../helpers/pentad_recording.py').toString().replace(/^file:\/\//, ''))
+    property var recordingDevices: ({ ok: false, microphones: [], mixing: false, message: "Loading audio devices…" })
+    readonly property bool recordingDevicesLoading: recordingDeviceReader.running
     readonly property bool recordPending: recordRequest !== "" || recordStarting || recordStopping
         || (recorderProcess.running && !recording)
     readonly property bool inhibitPending: inhibitRequest !== "" || inhibitStopping
@@ -262,35 +267,74 @@ QtObject {
             }
         }
     }
-    property Process recorderProcess: Process {
-        onStarted: {
-            root.recordStarting = false;
-            root.recording = true;
-            if (root.recordRequest) {
-                const requestId = root.recordRequest;
-                root.recordRequest = "";
-                root.commandFinished(requestId, { ok: true, reason: "ok", message: "Recording started", path: root.recordingPath });
-            } else recorderProcess.signal(9);
-        }
+    property Process recordingDeviceReader: Process {
+        command: ["python3", "-I", root.recordingHelper, "devices"]
+        stdout: StdioCollector { id: recordingDeviceOutput }
+        stderr: StdioCollector {}
         onExited: function(code, status) {
-            root.recording = false;
-            root.recordStarting = false;
-            if (root.recordRequest) {
-                const requestId = root.recordRequest;
-                const wasStopping = root.recordStopping;
-                root.recordRequest = "";
-                root.recordStopping = false;
-                root.commandFinished(requestId, wasStopping
-                    ? { ok: true, reason: "ok", message: "Recording stopped", path: root.recordingPath }
-                    : { ok: false, reason: "unavailable", message: "wf-recorder exited before recording started" });
+            try {
+                const value = JSON.parse(recordingDeviceOutput.text);
+                if (code !== 0 || !Array.isArray(value.microphones)) throw new Error('Invalid audio device list');
+                root.recordingDevices = value;
+            } catch (error) {
+                root.recordingDevices = { ok: false, microphones: [], mixing: false,
+                    message: "Audio devices are unavailable. Check the audio service and pactl." };
             }
         }
+    }
+    property Timer recordingDeviceDeadline: Timer {
+        interval: 3000
+        running: recordingDeviceReader.running
+        onTriggered: recordingDeviceReader.signal(9)
+    }
+    function refreshRecordingDevices() {
+        if (!preview && !safeMode && !recordingDeviceReader.running) recordingDeviceReader.running = true;
+    }
+    function cancelRecordingDevices() {
+        if (recordingDeviceReader.running) recordingDeviceReader.signal(9);
+    }
+    function recordingEvent(line) {
+        let event;
+        try { event = JSON.parse(line); } catch (error) { return; }
+        if (event.event === "started") {
+            if (!recordRequest || recordStopping) { recorderProcess.signal(15); return; }
+            recordStarting = false;
+            recording = true;
+            if (recordRequest && !recordStopping) {
+                const requestId = recordRequest;
+                recordRequest = "";
+                commandFinished(requestId, { ok: true, reason: "ok", message: "Recording started", path: recordingPath });
+            }
+        } else if (event.event === "finished") {
+            recordResult = { ok: true, reason: "ok", message: "Recording stopped", path: recordingPath };
+        } else if (event.event === "error") {
+            recordResult = { ok: false, reason: "unavailable", message: event.message || "Recording failed", path: recordingPath };
+        }
+    }
+    property Process recorderProcess: Process {
+        property bool launched: false
+        stdout: SplitParser { onRead: function(line) { root.recordingEvent(line); } }
+        stderr: StdioCollector {}
+        onStarted: {
+            launched = true;
+        }
+        onExited: function(code, status) {
+            const result = root.recordResult || { ok: false, reason: "unavailable", message: "The recording helper could not finish", path: root.recordingPath };
+            root.recording = false;
+            root.recordStarting = false;
+            root.recordStopping = false;
+            if (root.recordRequest) {
+                const requestId = root.recordRequest;
+                root.recordRequest = "";
+                root.commandFinished(requestId, result);
+            } else if (!result.ok) root.toolFinished("record", result);
+        }
         onRunningChanged: {
-            if (!running && root.recordStarting && root.recordRequest) {
+            if (!running && !launched && root.recordStarting && root.recordRequest) {
                 const requestId = root.recordRequest;
                 root.recordStarting = false;
                 root.recordRequest = "";
-                root.commandFinished(requestId, { ok: false, reason: "unavailable", message: "wf-recorder could not start" });
+                root.commandFinished(requestId, { ok: false, reason: "unavailable", message: "The recording helper could not start" });
             }
         }
     }
@@ -308,13 +352,18 @@ QtObject {
         onTriggered: {
             if (!root.recordRequest) return;
             const requestId = root.recordRequest;
-            root.recordRequest = ""; root.recordStarting = false; root.recorderProcess.signal(9); root.recording = false;
-            root.commandFinished(requestId, { ok: false, reason: "timeout", message: "wf-recorder start timed out" });
+            root.recordRequest = ""; root.recordStarting = false; root.recorderProcess.signal(15); root.recording = false;
+            root.commandFinished(requestId, { ok: false, reason: "timeout", message: "Recording start timed out" });
         }
     }
     property Timer recordStopDeadline: Timer {
-        interval: 5000; running: root.recordStopping
-        onTriggered: if (root.recorderProcess.running) root.recorderProcess.signal(9)
+        interval: 100000; running: root.recordStopping
+        onTriggered: if (root.recorderProcess.running) root.recorderProcess.signal(15)
+    }
+    property Timer recordCleanupDeadline: Timer {
+        interval: 7000
+        running: root.recorderProcess.running && !root.recordStarting && !root.recording && !root.recordStopping
+        onTriggered: root.recorderProcess.signal(9)
     }
     property Timer inhibitStopDeadline: Timer {
         interval: 5000; running: root.inhibitStopping
@@ -532,7 +581,7 @@ QtObject {
             const path = directory + "/" + filename;
             if (capture.record) recordingPath = path;
             run(["mkdir", "-p", directory], (capture.record ? "record-dir:" : "screenshot-dir:")
-                + JSON.stringify({ geometry: capture.geometry, output: capture.output, path: path }), requestId);
+                + JSON.stringify(Object.assign({}, capture, { path: path })), requestId);
             return;
         }
         if (purpose.startsWith("script:")) {
@@ -585,13 +634,15 @@ QtObject {
             const record = purpose.startsWith("record-dir:");
             const payload = JSON.parse(purpose.slice(record ? "record-dir:".length : "screenshot-dir:".length));
             if (record) {
-                const command = Capture.recordingCommand(payload.path, payload);
+                const command = Capture.recordingCommand(recordingHelper, payload.path, payload, payload.settings);
                 if (!command) {
                     recordRequest = "";
                     commandFinished(requestId, { ok: false, reason: "unavailable", message: "The recording target is unavailable" });
                     return;
                 }
                 recordStarting = true;
+                recordResult = null;
+                recorderProcess.launched = false;
                 recorderProcess.command = command; recorderProcess.running = true;
             } else run(["grim", "-g", payload.geometry, payload.path], "screenshot:" + payload.path, requestId);
         } else if (purpose.startsWith("screenshot:")) {
@@ -614,7 +665,7 @@ QtObject {
             const path = directory + "/" + filename;
             if (capture.record) recordingPath = path;
             run(["mkdir", "-p", directory], (capture.record ? "record-dir:" : "screenshot-dir:")
-                + JSON.stringify({ geometry: capture.geometry, output: capture.output, path: path }), requestId);
+                + JSON.stringify(Object.assign({}, capture, { path: path })), requestId);
             return;
         }
         if (purpose.startsWith("record-dir:") || purpose.startsWith("pictures:")) {
@@ -905,11 +956,13 @@ QtObject {
             recordRequest = requestId; recordStopping = true; recorderProcess.signal(2);
         }
         else if (name === "record-screen") {
+            recordSettings = Capture.parseRecordingSettings(barTools ? barTools.recording : undefined);
             trackTool(requestId, "record");
             recordRequest = requestId;
             recordFullScreen(requestId);
         }
         else if (name === "record") {
+            recordSettings = Capture.parseRecordingSettings(barTools ? barTools.recording : undefined);
             trackTool(requestId, "record");
             recordRequest = requestId;
             startPick("record", requestId, "");
@@ -948,6 +1001,11 @@ QtObject {
             Qt.callLater(function() { root.commandFinished(requestId, { ok: false, reason: "unavailable", message: "No notification service is available to control DND" }); });
         else Qt.callLater(function() { root.commandFinished(requestId, { ok: false, reason: "unavailable", message: "Unknown desktop action" }); });
         return requestId;
+    }
+
+    Component.onDestruction: {
+        if (recorderProcess.running) recorderProcess.signal(15);
+        if (recordingDeviceReader.running) recordingDeviceReader.signal(9);
     }
 
 }

@@ -15,6 +15,7 @@ ShellRoot {
     property int step: 0
     property bool finished: false
     property var fakeServices: QtObject {
+        function text(source) { return source; }
         readonly property bool preview: true
         readonly property bool safeMode: true
         readonly property var config: root.fakeConfig
@@ -32,7 +33,7 @@ ShellRoot {
         ] : [] } })
     }
     property Plugins registry: Plugins { safeMode: true; services: root.fakeServices }
-    property var names: ['units', 'text-cleaner', 'json', 'qr', 'chat']
+    property var names: ['units', 'text-cleaner', 'json', 'qr', 'chat', 'color']
     property var manifests: ({})
     property bool testDraftSurvived: false
     property bool testUnsupportedReported: false
@@ -261,6 +262,9 @@ ShellRoot {
                 catalog.openCurrent();
                 break;
             case 5:
+                const viewport = root.findNamed(sidebar, 'sidebar-tool-scroll');
+                root.checkCatalog('open-tool-uses-drawer-height-without-widgets', viewport.height > sidebar.height / 2
+                    && viewport.y + viewport.height <= sidebar.height);
                 root.checkCatalog('keyboard-selection-opens-result', state.selectedTool === 'pentad.json');
                 root.checkCatalog('catalog-open-preserves-draft', state.draftFor('pentad.json') !== '');
                 root.findNamed(sidebar, 'sidebar-back-to-tools').click();
@@ -345,6 +349,17 @@ ShellRoot {
                 catalog.collapse();
                 root.checkCatalog('tools-fill-the-drawer-without-widgets', !sidebar.hasGlance && catalog.open
                     && !root.findNamed(sidebar, 'sidebar-sheet-grip').visible);
+                state.selectTool('pentad.color');
+                break;
+            }
+            case 21: {
+                const field = root.findNamed(sidebar, 'color-tool-source');
+                const viewport = root.findNamed(sidebar, 'sidebar-tool-scroll');
+                const point = field ? field.mapToItem(viewport, field.width / 2, field.height / 2) : Qt.point(-1, -1);
+                root.checkCatalog('color-input-is-inside-viewport', field && field.visible && viewport.contains(point));
+                if (field) field.text = '#12abef';
+                const swatch = root.findNamed(sidebar, 'color-tool-swatch');
+                root.checkCatalog('color-input-updates-swatch', swatch && swatch.visible && String(swatch.color) === '#12abef');
                 break;
             }
             default:

@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
 import qs.components
 import qs.theme
 import "../../logic/settings-shortcut.mjs" as Shortcut
@@ -27,6 +29,9 @@ FocusScope {
     property bool clearable: false
     readonly property var parts: Shortcut.shortcutParts(value)
     readonly property bool empty: parts.length === 0
+    readonly property alias shortcutInhibitor: inhibitor
+    // Modifiers held while recording, shown at once as keycaps ("Super" + "…") before the key lands.
+    property var held: []
     signal committed(string shortcut)
 
     // As wide as the keycaps and the buttons need, so the field ends on its row's trailing line.
@@ -36,22 +41,32 @@ FocusScope {
     Accessible.role: Accessible.Button
 
     // Focus returns from the recorder by keyboard, so the ring is shown (TabFocusReason).
-    function start() { errorText = ""; recording = true; capture.forceActiveFocus(); }
-    function stop() { recording = false; errorText = ""; (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason); }
+    function start() { errorText = ""; held = []; recording = true; capture.forceActiveFocus(); }
+    function stop() { recording = false; held = []; errorText = ""; (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason); }
     function clear() { errorText = ""; recording = false; if (value !== "") committed(""); }
-    function handleKey(qtKey, modifiers) {
+    function handleKey(qtKey, modifiers, scanCode) {
         if (qtKey === Qt.Key_Escape) { stop(); return true; }
-        if (Shortcut.isModifierKey(qtKey)) return true;
-        const text = Shortcut.fromQtEvent(qtKey, modifiers);
+        if (Shortcut.isModifierKey(qtKey)) { held = Shortcut.heldModifiers(qtKey, modifiers, true); return true; }
+        const text = Shortcut.fromQtEvent(qtKey, modifiers, scanCode);
         if (text === "") return true;
         const reason = Shortcut.shortcutError(text);
         if (reason === "modifier-required" && requireModifier) { errorText = modifierText; return true; }
         if (reason !== "" && reason !== "modifier-required") { errorText = invalidText; return true; }
         recording = false;
+        held = [];
         errorText = "";
         if (text !== value) committed(text);
         (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason);
         return true;
+    }
+
+    // While recording, ask the compositor to hand every key to this window. Without it Hyprland
+    // runs its own binds first, so Super combos (and any key already bound) never reach the field.
+    ShortcutInhibitor {
+        id: inhibitor
+        objectName: "shortcutInhibitor"
+        window: root.QsWindow.window
+        enabled: root.recording
     }
 
     FocusScope {
@@ -60,7 +75,13 @@ FocusScope {
         anchors.fill: parent
         focus: root.recording
         Keys.onPressed: function(event) {
-            if (root.recording) event.accepted = root.handleKey(event.key, event.modifiers);
+            if (root.recording) event.accepted = root.handleKey(event.key, event.modifiers, event.nativeScanCode);
+        }
+        Keys.onReleased: function(event) {
+            if (root.recording && Shortcut.isModifierKey(event.key)) {
+                root.held = Shortcut.heldModifiers(event.key, event.modifiers, false);
+                event.accepted = true;
+            }
         }
     }
 
@@ -92,7 +113,7 @@ FocusScope {
             id: capsRow
             spacing: Metrics.space1
             Repeater {
-                model: root.recording ? [root.pressText] : root.empty ? [root.disabledText] : root.parts
+                model: root.recording ? (root.held.length ? root.held.concat(["…"]) : [root.pressText]) : root.empty ? [root.disabledText] : root.parts
                 delegate: Item {
                     id: cap
                     required property string modelData

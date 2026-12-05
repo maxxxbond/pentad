@@ -114,10 +114,10 @@ QtObject {
     readonly property int overlayShadowRoom: 32
     // A held item (the drag chip) floats higher than a surface: a deeper, darker shadow, and the
     // room its card keeps free for that shadow and its lean.
-    readonly property int heldShadowOffset: 10
-    readonly property int heldShadowBlur: 24
-    readonly property real heldShadowOpacity: 0.4
-    readonly property int heldShadowRoom: 28
+    readonly property int heldShadowOffset: 5
+    readonly property int heldShadowBlur: 10
+    readonly property real heldShadowOpacity: 0.26
+    readonly property int heldShadowRoom: 36
     // The lock screen's clock is the one display-size text; everything else keeps the four roles.
     readonly property int lockClock: textDisplay * 3
     readonly property int lockCardWidth: 400

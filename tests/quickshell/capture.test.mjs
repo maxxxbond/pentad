@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes, recordingCommand, recordingOutput } from '../../quickshell/logic/capture.mjs';
+import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes, parseRecordingSettings, recordingAudioModes, recordingCommand, recordingOutput, recordingMenu } from '../../quickshell/logic/capture.mjs';
 import { regionActions, scriptActions } from '../../quickshell/logic/bar-tools.mjs';
 
 test('capture actions have unique ids, an icon on disk and a label', () => {
@@ -49,12 +49,24 @@ test('every Capture menu entry names a desktop action the bar can send', () => {
   }
 });
 
-test('recording includes audio and targets either an area or one complete output', () => {
-  assert.deepEqual(recordingCommand('/tmp/area.mp4', { geometry: '10,20 300x200' }),
-    ['wf-recorder', '-a', '-g', '10,20 300x200', '-f', '/tmp/area.mp4']);
-  assert.deepEqual(recordingCommand('/tmp/screen.mp4', { output: 'DP-1' }),
-    ['wf-recorder', '-a', '-o', 'DP-1', '-f', '/tmp/screen.mp4']);
-  assert.equal(recordingCommand('/tmp/bad.mp4', {}), null);
+test('recording passes the selected audio and target to its owned helper as arguments', () => {
+  for (const mode of recordingAudioModes) {
+    assert.deepEqual(recordingCommand('/helpers/record.py', '/tmp/area.mp4', { geometry: '10,20 300x200' },
+      { audio: mode.value, microphone: 'usb microphone; literal' }),
+    ['python3', '-I', '/helpers/record.py', 'record', '--path', '/tmp/area.mp4', '--audio', mode.value,
+      '--microphone=usb microphone; literal', '--geometry=10,20 300x200']);
+  }
+  assert.equal(recordingCommand('/helpers/record.py', '/tmp/screen.mp4', { output: 'DP-1' }).at(-1), '--output=DP-1');
+  assert.equal(recordingCommand('/helpers/record.py', '/tmp/screen.mp4', { geometry: '-1920,-200 800x600' }).at(-1), '--geometry=-1920,-200 800x600');
+  assert.equal(recordingCommand('/helpers/record.py', '/tmp/bad.mp4', {}), null);
+  assert.equal(recordingCommand('/helpers/record.py', '/tmp/bad.mp4', { output: 'DP-1', geometry: '0,0 20x20' }), null);
+  assert.deepEqual(recordingMenu.map(item => item.command), ['record', 'record-screen']);
+});
+
+test('old configs keep system audio and recording settings reject invalid devices and modes', () => {
+  assert.deepEqual(parseRecordingSettings(undefined), { audio: 'system', microphone: '' });
+  for (const input of [null, [], { audio: 'all' }, { microphone: 2 }, { microphone: 'a\nb' }, { microphone: 'a'.repeat(1025) }])
+    assert.throws(() => parseRecordingSettings(input));
 });
 
 test('full-screen recording uses the focused output and falls back to an available one', () => {

@@ -37,8 +37,37 @@ export function normalizeShortcut(data) {
   return parts.join('+');
 }
 
-export function fromQtEvent(qtKey, modifierMask) {
-  return normalizeShortcut(Object.assign({ key: keyName(qtKey) }, modifiersFromQt(modifierMask)));
+// Physical keys by evdev code (nativeScanCode - 8) on a US layout. Used when the active layout gives
+// no Latin key (Ukrainian, Greek, ...): Super+K typed in Cyrillic still records "Super+K".
+const scanKeys = new Map([
+  [2, '1'], [3, '2'], [4, '3'], [5, '4'], [6, '5'], [7, '6'], [8, '7'], [9, '8'], [10, '9'], [11, '0'], [12, '-'], [13, '='],
+  [16, 'Q'], [17, 'W'], [18, 'E'], [19, 'R'], [20, 'T'], [21, 'Y'], [22, 'U'], [23, 'I'], [24, 'O'], [25, 'P'], [26, '['], [27, ']'],
+  [30, 'A'], [31, 'S'], [32, 'D'], [33, 'F'], [34, 'G'], [35, 'H'], [36, 'J'], [37, 'K'], [38, 'L'], [39, ';'], [40, '\''], [41, '`'],
+  [43, '\\'], [44, 'Z'], [45, 'X'], [46, 'C'], [47, 'V'], [48, 'B'], [49, 'N'], [50, 'M'], [51, ','], [52, '.'], [53, '/'],
+]);
+
+export function keyFromScanCode(nativeScanCode) {
+  return scanKeys.get((Number(nativeScanCode) || 0) - 8) || '';
+}
+
+export function fromQtEvent(qtKey, modifierMask, nativeScanCode) {
+  const key = keyName(qtKey) || keyFromScanCode(nativeScanCode);
+  return normalizeShortcut(Object.assign({ key: key }, modifiersFromQt(modifierMask)));
+}
+
+// Modifier key codes and the modifier each one is.
+const modifierOfKey = new Map([
+  [0x01000020, 'Shift'], [0x01000021, 'Ctrl'], [0x01000022, 'Super'], [0x01000023, 'Alt'],
+  [0x01000053, 'Super'], [0x01000054, 'Super'], [0x01001103, 'Alt'],
+]);
+
+// The modifiers held right after a key event, in display order: ["Super", "Shift"]. Qt's mask on a
+// modifier's own press or release can still show the state before it, so that key is applied on top.
+export function heldModifiers(qtKey, modifierMask, pressed) {
+  const held = modifiersFromQt(modifierMask);
+  const own = modifierOfKey.get(qtKey);
+  if (own) held[own.toLowerCase()] = Boolean(pressed);
+  return order.filter(name => held[name.toLowerCase()]);
 }
 
 export function parseShortcut(text) {

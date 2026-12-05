@@ -51,23 +51,47 @@ export function recordingOutput(screenNames, focusedName) {
   return screens.includes(focusedName) ? focusedName : screens[0] || '';
 }
 
-export function recordingCommand(path, target) {
+export const recordingAudioModes = Object.freeze([
+  Object.freeze({ value: 'none', label: 'No audio' }),
+  Object.freeze({ value: 'system', label: 'System audio' }),
+  Object.freeze({ value: 'microphone', label: 'Microphone' }),
+  Object.freeze({ value: 'both', label: 'System + microphone' }),
+]);
+
+export const recordingDefaults = Object.freeze({ audio: 'system', microphone: '' });
+
+export function parseRecordingSettings(input) {
+  if (input === undefined) return Object.assign({}, recordingDefaults);
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid recording settings');
+  const value = Object.assign({}, recordingDefaults, input);
+  if (!recordingAudioModes.some(mode => mode.value === value.audio)) throw new Error('Invalid recording audio mode');
+  if (typeof value.microphone !== 'string' || value.microphone.length > 1024 || /[\x00-\x1f\x7f]/.test(value.microphone))
+    throw new Error('Invalid recording microphone');
+  return { audio: value.audio, microphone: value.microphone };
+}
+
+export function recordingCommand(helperPath, path, target, settings) {
   if (typeof path !== 'string' || !path || !target || typeof target !== 'object') return null;
   const geometry = typeof target.geometry === 'string' ? target.geometry.trim() : '';
   const output = typeof target.output === 'string' ? target.output.trim() : '';
   if (!!geometry === !!output) return null;
-  const command = ['wf-recorder', '-a'];
-  if (geometry) command.push('-g', geometry);
-  else command.push('-o', output);
-  command.push('-f', path);
+  const options = parseRecordingSettings(settings);
+  const command = ['python3', '-I', helperPath, 'record', '--path', path, '--audio', options.audio,
+    '--microphone=' + options.microphone];
+  if (geometry) command.push('--geometry=' + geometry);
+  else command.push('--output=' + output);
   return command;
 }
+
+export const recordingMenu = Object.freeze([
+  Object.freeze({ id: 'record', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
+  Object.freeze({ id: 'record-screen', command: 'record-screen', icon: 'videocam-symbolic.svg', label: 'Record full screen' }),
+]);
 
 // The Capture button's menu: each entry starts a tool straight away.
 // `command` is the desktop action the bar sends.
 export const captureMenu = Object.freeze([
-  Object.freeze({ id: 'record', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
-  Object.freeze({ id: 'record-screen', command: 'record-screen', icon: 'videocam-symbolic.svg', label: 'Record full screen' }),
+  ...recordingMenu,
   Object.freeze({ id: 'text', command: 'ocr', icon: 'ocr-symbolic.svg', label: 'Copy text' }),
   Object.freeze({ id: 'translate', command: 'translate', icon: 'translate-symbolic.svg', label: 'Translate text' }),
   Object.freeze({ id: 'search', command: 'image-search', icon: 'image-search-symbolic.svg', label: 'Search by image' }),

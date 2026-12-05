@@ -13,6 +13,15 @@ ShellRoot {
     property var checks: []
     property var actions: []
     property bool finishing: false
+    property bool translatedRecording: false
+    property var recordResponses: []
+    property Desktop recordingDesktop: Desktop { preview: false; safeMode: false; telemetryEnabled: false }
+    Connections {
+        target: root.recordingDesktop
+        function onCommandFinished(requestId, result) {
+            root.recordResponses = root.recordResponses.concat([{ id: requestId, result: result }]);
+        }
+    }
     property var desktopValue: ({ recording: false, recordPending: true, inhibited: false, inhibitPending: true })
     property Services nativeServices: Services { preview: true; safeMode: true }
 
@@ -21,6 +30,10 @@ ShellRoot {
         property bool preview: false
         property bool safeMode: false
         property var state: ({ kind: "ready", value: root.desktopValue })
+        property var recordingDevices: ({ ok: true, mixing: true,
+            microphones: [{ id: 'fixture-mic', label: 'Fixture USB microphone' }] })
+        function refreshRecordingDevices() {}
+        function cancelRecordingDevices() {}
         function command(action) {
             root.actions = root.actions.concat([action]);
             return "fixture-command-" + root.actions.length;
@@ -31,16 +44,29 @@ ShellRoot {
         property var state: ({ status: "available", dnd: false })
     }
     QtObject {
+        id: fakeConfig
+        property bool failSave: false
+        property int serial: 0
+        property var documents: {
+            const native = root.nativeServices.config;
+            const layout = native.documents.layout;
+            const tools = Object.assign({}, layout.barTools, { show: Object.assign({}, layout.barTools.show, { record: true }) });
+            return { layout: Object.assign({}, layout, { barTools: tools }) };
+        }
+        signal commandFinished(string requestId, var result)
+        function save(name, value) {
+            const request = 'fixture-save-' + (++serial);
+            if (!failSave) documents = Object.assign({}, documents, { [name]: value });
+            Qt.callLater(function() { fakeConfig.commandFinished(request, { ok: !fakeConfig.failSave, reason: 'io' }); });
+            return request;
+        }
+    }
+    QtObject {
         id: fakeServices
         readonly property bool preview: false
         readonly property bool safeMode: false
         // Capture is the only screen tool on a fresh config; the fixture also shows Record to test its guards.
-        readonly property var config: {
-            const native = root.nativeServices.config;
-            const layout = native.documents.layout;
-            const tools = Object.assign({}, layout.barTools, { show: Object.assign({}, layout.barTools.show, { record: true }) });
-            return { documents: Object.assign({}, native.documents, { layout: Object.assign({}, layout, { barTools: tools }) }) };
-        }
+        readonly property var config: fakeConfig
         readonly property var plugins: root.nativeServices.plugins
         readonly property var hyprland: root.nativeServices.hyprland
         readonly property var audio: root.nativeServices.audio
@@ -59,12 +85,45 @@ ShellRoot {
         readonly property var popups: null
         function brightnessFor(outputId) { return root.nativeServices.brightnessFor(outputId); }
         function releaseBrightness(outputId) { root.nativeServices.releaseBrightness(outputId); }
-        function text(source, args) { return I18nLogic.english.text(source, args); }
+        function text(source, args) {
+            const translated = { 'Recording audio': '[Recording audio extended]', 'System + microphone': '[System + microphone extended]',
+                'Microphone': '[Microphone extended]', 'Recording microphone': '[Recording microphone extended]' };
+            return root.translatedRecording && translated[source] ? translated[source] : I18nLogic.english.text(source, args);
+        }
         function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
 
     function check(name, passed, detail) {
         checks.push({ name: name, passed: passed === true, detail: detail || "" });
+    }
+
+    function recorderReply(request) {
+        for (let attempt = 0; attempt < 160; ++attempt) {
+            const response = recordResponses.find(function(value) { return value.id === request; });
+            if (response) return response.result;
+            testCase.wait(25);
+        }
+        return { ok: false, message: 'No recorder reply' };
+    }
+
+    function testRecorderLifecycle() {
+        for (const mode of ['none', 'system', 'microphone', 'both']) {
+            recordingDesktop.barTools = { recording: { audio: mode, microphone: 'mic ; $(literal)' } };
+            const started = recorderReply(recordingDesktop.command('record-screen'));
+            check('desktop-starts-' + mode + '-recording', started.ok && recordingDesktop.recording
+                && !recordingDesktop.recordPending, JSON.stringify(started));
+            const stopped = recorderReply(recordingDesktop.command('record'));
+            check('desktop-finishes-' + mode + '-recording', stopped.ok && !recordingDesktop.recording
+                && !recordingDesktop.recordPending, JSON.stringify(stopped));
+        }
+        recordingDesktop.barTools = { recording: { audio: 'microphone', microphone: 'removed-microphone' } };
+        const missing = recorderReply(recordingDesktop.command('record-screen'));
+        check('desktop-reports-a-missing-microphone-and-clears-pending', !missing.ok
+            && !recordingDesktop.recording && !recordingDesktop.recordPending, JSON.stringify(missing));
+        recordingDesktop.safeMode = true;
+        const denied = recorderReply(recordingDesktop.command('record-screen'));
+        check('safe-mode-never-starts-a-recorder', !denied.ok && denied.reason === 'denied'
+            && !recordingDesktop.recorderProcess.running);
     }
 
     function findText(item, value) {
@@ -203,9 +262,10 @@ ShellRoot {
             const recordStatus = root.findText(popup.contentItem, "In progress…");
             const recordAction = root.findButton(popup.contentItem, "Record area");
             root.check("record-context-open-and-compact", popup.opened && popup.anchorItem === record
-                && popup.window.width > 0 && popup.window.width >= 240 && popup.window.width < 360 && popup.window.height > 0,
+                && popup.window.width > 0 && popup.window.surfaceWidth >= Metrics.settingsFieldWidth
+                && popup.contentItem.width <= Metrics.settingsFieldWidth && popup.window.height > 0,
                 JSON.stringify({ opened: popup.opened, width: popup.window.width, height: popup.window.height }));
-            root.check("pending-record-context-is-readable-without-primary-action", !!recordStatus && !recordAction
+            root.check("pending-record-context-is-readable-and-actions-disabled", !!recordStatus && !!recordAction && !recordAction.requestedEnabled
                 && recordStatus.lineCount === 1, JSON.stringify({ status: !!recordStatus, action: !!recordAction }));
             root.check("inhibit-context-right-click-dispatched", pointer.mouseClick(inhibit,
                 inhibit.width / 2, inhibit.height / 2, Qt.RightButton, Qt.NoModifier, 0));
@@ -230,8 +290,10 @@ ShellRoot {
             root.desktopValue = { recording: true, recordPending: false, inhibited: true, inhibitPending: false };
             pointer.mouseClick(record, record.width / 2, record.height / 2, Qt.RightButton, Qt.NoModifier, 0);
             wait(40);
-            root.check("active-record-context-shows-audio-source", !!root.findText(popup.contentItem, "Audio: default source")
-                && !root.findButton(popup.contentItem, "Stop recording"));
+            const audioMode = root.findNamed(popup.contentItem, 'recording-audio-mode');
+            const fullScreen = root.findButton(popup.contentItem, 'Record full screen');
+            root.check("active-record-context-locks-settings-and-start-actions", !!audioMode && !audioMode.enabled
+                && !!fullScreen && !fullScreen.requestedEnabled && !root.findButton(popup.contentItem, "Stop recording"));
             popup.close();
             pointer.mouseClick(inhibit, inhibit.width / 2, inhibit.height / 2, Qt.RightButton, Qt.NoModifier, 0);
             wait(40);
@@ -245,6 +307,7 @@ ShellRoot {
                 && !root.findButton(popup.contentItem, "Turn on"));
             popup.close();
 
+            root.desktopValue = { recording: false, recordPending: false, inhibited: false, inhibitPending: false };
             root.check("screenshot-context-right-click-dispatched", pointer.mouseClick(screenshot,
                 screenshot.width / 2, screenshot.height / 2, Qt.RightButton, Qt.NoModifier, 0));
             wait(40);
@@ -254,10 +317,73 @@ ShellRoot {
                 && toolWidget.barItem === barFace && barFace.objectName === "pentad-bar-face"
                 && !!pickColor && pickColor.enabled);
             root.check("screenshot-context-offers-full-screen-recording", !!recordScreen && recordScreen.enabled);
+            if (pickColor) {
+                const viewport = popup.contentItem.contentItem;
+                viewport.contentY = Math.max(0, pickColor.mapToItem(viewport.contentItem, 0, 0).y - viewport.height / 2);
+                wait(40);
+            }
             if (pickColor) pointer.mouseClick(pickColor, pickColor.width / 2, pickColor.height / 2,
                 Qt.LeftButton, Qt.NoModifier, 0);
             root.check("secondary-color-picker-action-forwarded", root.actions.length === 1
                 && root.actions[0] === "color-picker", JSON.stringify(root.actions));
+
+            popup.close();
+            root.desktopValue = { recording: false, recordPending: false, inhibited: false, inhibitPending: false };
+            pointer.mouseClick(record, record.width / 2, record.height / 2, Qt.RightButton, Qt.NoModifier, 0);
+            wait(40);
+            const mode = root.findNamed(popup.contentItem, 'recording-audio-mode');
+            const mic = root.findNamed(popup.contentItem, 'recording-microphone');
+            root.check('record-button-has-full-screen-and-four-audio-modes', !!root.findButton(popup.contentItem, 'Record full screen')
+                && mode && mode.count === 4 && mode.enabled);
+            if (mode) {
+                pointer.mouseClick(mode, mode.width / 2, mode.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                wait(40);
+                root.check('audio-mode-dropdown-opens', mode.popup.visible && mode.listOpen);
+                const choice = mode.popup.contentItem.itemAtIndex(3);
+                if (choice) pointer.mouseClick(choice, choice.width / 2, choice.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            }
+            wait(40);
+            root.check('audio-choice-is-saved-and-microphone-picker-shown', fakeConfig.documents.layout.barTools.recording.audio === 'both'
+                && mic && mic.visible && mic.count === 2);
+            if (mic) {
+                pointer.mouseClick(mic, mic.width / 2, mic.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                wait(40);
+                const choice = mic.popup.contentItem.itemAtIndex(1);
+                if (choice) pointer.mouseClick(choice, choice.width / 2, choice.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            }
+            wait(40);
+            root.check('microphone-choice-is-saved', fakeConfig.documents.layout.barTools.recording.microphone === 'fixture-mic');
+            fakeConfig.failSave = true;
+            if (mode) { mode.currentIndex = 0; mode.activated(0); }
+            wait(40);
+            root.check('failed-save-keeps-the-previous-mode-and-shows-an-error', mode.currentIndex === 3
+                && !!root.findText(popup.contentItem, 'Could not save recording settings. Try again.'));
+            fakeConfig.failSave = false;
+            fakeDesktop.recordingDevices = { ok: true, mixing: false, microphones: [] };
+            wait(40);
+            root.check('removed-microphone-is-kept-visible', mic.currentText === 'Disconnected microphone',
+                JSON.stringify({ text: mic.currentText, index: mic.currentIndex }));
+            root.translatedRecording = true;
+            wait(40);
+            root.check('translated-audio-mode-fits-the-menu', mode.currentText === '[System + microphone extended]'
+                && mode.width > 0 && mode.width <= popup.contentItem.availableWidth,
+                JSON.stringify({ text: mode.currentText, index: mode.currentIndex, width: mode.width, available: popup.contentItem.availableWidth }));
+            root.translatedRecording = false;
+            fakeDesktop.recordingDevices = { ok: true, mixing: true, microphones: [{ id: 'fixture-mic', label: 'Fixture USB microphone' }] };
+            const controls = root.findNamed(popup.contentItem, 'recording-controls');
+            controls.message = Array(60).join('Long audio device error for an overflow check. ');
+            wait(40);
+            const scroll = popup.contentItem.contentItem;
+            root.check('long-recording-errors-scroll-within-the-output', popup.contentItem.contentHeight > popup.availableContentHeight
+                && popup.window.surfaceHeight <= popup.window.sourceScreen.height);
+            root.actions = [];
+            const screenAction = root.findButton(popup.contentItem, 'Record full screen');
+            if (screenAction) {
+                scroll.contentY = Math.max(0, screenAction.mapToItem(scroll.contentItem, 0, 0).y - scroll.height / 2);
+                wait(40);
+                pointer.mouseClick(screenAction, screenAction.width / 2, screenAction.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            }
+            root.check('full-screen-action-from-record-button-is-forwarded', root.actions.length === 1 && root.actions[0] === 'record-screen');
 
             popup.close();
             wait(120);
@@ -288,7 +414,7 @@ ShellRoot {
                 && popup.window.geometry.radius === Metrics.attachedRadius
                 && popup.window.geometry.contentLeft >= 0
                 && popup.window.geometry.contentRight <= popup.window.width
-                && popup.window.surfaceHeight <= 320,
+                && popup.window.surfaceHeight <= popup.window.sourceScreen.height / Number(Quickshell.env('PENTAD_GALLERY_SCALE') || '1'),
                 JSON.stringify({ opened: popup.opened, width: popup.window.width, height: popup.window.surfaceHeight,
                     bodyTop: popup.window.geometry.bodyTop, contentLeft: popup.window.geometry.contentLeft,
                     contentRight: popup.window.geometry.contentRight, captureButton: !!screenshotAction,
@@ -296,6 +422,7 @@ ShellRoot {
             root.check("bar-screenshot-menu-only-offers-secondary-action", !!screenshotHeader
                 && screenshotHeader.lineCount === 1 && !screenshotAction
                 && !!root.findButton(popup.contentItem, "Pick color"));
+            root.testRecorderLifecycle();
             finish();
         }
     }

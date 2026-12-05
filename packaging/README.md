@@ -47,7 +47,7 @@ Optional. A missing program only turns off the feature that uses it:
 | --- | --- |
 | Screenshots | `grim`, `wl-copy` (`wl-clipboard`), Pycairo (`python-cairo`); NumPy (`python-numpy`) speeds up region detection |
 | Stash paste and copy | `wl-copy`, `wl-paste` (`wl-clipboard`) |
-| Screen recording | `wf-recorder` |
+| Screen recording | `wf-recorder`; `pactl` (`libpulse`) for audio sources, `ffmpeg` to combine system audio and a microphone |
 | Instant replay (off until turned on in Settings → Games) | `gpu-screen-recorder` |
 | FPS and 1% lows after a game | `mangohud` |
 | Clipboard history | `cliphist`, `wl-copy` |

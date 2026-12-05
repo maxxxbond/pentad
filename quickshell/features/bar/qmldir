@@ -12,6 +12,7 @@ TelemetryWidget 1.0 TelemetryWidget.qml
 TelemetryDetails 1.0 TelemetryDetails.qml
 TelemetryDisc 1.0 TelemetryDisc.qml
 ToolsWidget 1.0 ToolsWidget.qml
+RecordingControls 1.0 RecordingControls.qml
 KaraokeLine 1.0 KaraokeLine.qml
 KaraokeFocusCard 1.0 KaraokeFocusCard.qml
 TrayContextMenu 1.0 TrayContextMenu.qml

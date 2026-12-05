@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.theme
 import qs.components
@@ -18,6 +19,8 @@ Item {
     readonly property int actionCount: shown.actions.length
     property var contextControl: null
     property var contextAction: null
+    readonly property bool recordingContext: !!contextAction && (contextAction.action === 'record' || contextAction.action === 'screenshot')
+    readonly property bool recordingLocked: stateOf('record').active || stateOf('record').pending
     // Set while this bar waits for the area capture of an image search that asks for an engine.
     property bool awaitingSearch: false
     property string busyAction: ""
@@ -62,6 +65,9 @@ Item {
         contextAction = action;
         if (contextMenu.opened && !sameTrigger) contextMenu.open();
         else contextMenu.toggle();
+        Qt.callLater(function() {
+            if (contextScroll.scrollViewport) contextScroll.scrollViewport.contentY = 0;
+        });
     }
     // A bar wing without room stays laid out but disabled, so leaving the bar arrives here.
     onEnabledChanged: if (!enabled) { contextMenu.close(); searchMenu.close(); }
@@ -328,13 +334,21 @@ Item {
         anchorItem: root.contextControl
         barItem: root.barItem
         manager: root.services.popups || null
-        contentItem: Item {
-            implicitHeight: contextContent.height
-            implicitWidth: Math.max(192, contextLabel.implicitWidth, contextStatus.implicitWidth)
-            width: implicitWidth
+        pointerDismissEnabled: false
+        contentHeightFollowsPopover: true
+        contentItem: PentadScrollView {
+            id: contextScroll
+            readonly property var scrollViewport: contentItem
+            implicitHeight: contextContent.implicitHeight
+            implicitWidth: Math.max(root.recordingContext ? Metrics.settingsFieldWidth : 192,
+                contextLabel.implicitWidth, contextStatus.implicitWidth)
+            contentWidth: availableWidth
+            contentHeight: contextContent.implicitHeight
+            clip: true
             Column {
                 id: contextContent
-                width: parent.width
+                width: contextScroll.availableWidth
+                height: implicitHeight
                 spacing: Metrics.space1
                 Column {
                     width: parent.width
@@ -358,8 +372,8 @@ Item {
                         text: !root.contextControl || !root.contextControl.actionAvailable
                             ? root.text("Unavailable")
                             : root.contextControl.pending ? root.text("In progress…")
-                            : root.contextAction && root.contextAction.action === "record"
-                                ? root.text("Audio: default source")
+                            : root.contextAction && root.contextAction.action === "record" && root.stateOf('record').active
+                                ? root.text("Recording")
                             : root.contextAction && root.contextAction.action === "image-search"
                                 ? root.text("Search with…")
                             : root.contextAction && root.contextAction.action === "overnight" && root.contextControl.active
@@ -368,9 +382,19 @@ Item {
                         visible: text !== ""
                     }
                 }
+                RecordingControls {
+                    id: recordingControls
+                    objectName: 'recording-controls'
+                    width: contextContent.width
+                    services: root.services
+                    visible: root.recordingContext
+                    active: visible && contextMenu.opened
+                    locked: root.recordingLocked
+                }
                 // Capture's menu starts each screen tool straight away (logic/capture.mjs captureMenu).
                 Repeater {
-                    model: root.contextAction && root.contextAction.action === "screenshot" ? Capture.captureMenu : []
+                    model: !root.contextAction ? [] : root.contextAction.action === 'screenshot' ? Capture.captureMenu
+                        : root.contextAction.action === 'record' ? Capture.recordingMenu : []
                     delegate: PentadButton {
                         id: menuEntry
                         required property var modelData
@@ -378,6 +402,8 @@ Item {
                         width: contextContent.width
                         controlHeight: 28
                         requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable
+                            && ((modelData.command !== 'record' && modelData.command !== 'record-screen')
+                                || (!root.recordingLocked && !recordingControls.saveRequest))
                         text: root.text(menuEntry.modelData.label)
                         onClicked: { contextMenu.close(); root.activate(menuEntry.modelData.command); }
                     }

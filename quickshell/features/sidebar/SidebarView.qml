@@ -461,6 +461,7 @@ Item {
     }
     PentadScrollView {
         id: mainScroll
+        objectName: 'sidebar-tool-scroll'
         visible: !!root.toolState.selectedTool
         anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: Metrics.space4 }
         contentWidth: availableWidth
@@ -516,9 +517,8 @@ Item {
         readonly property bool covered: !toolMode && catalog.covering
         objectName: 'sidebar-glance'
         visible: root.hasGlance && opacity > 0
-        anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space4; rightMargin: Metrics.space4
-            top: toolMode ? undefined : parent.top; topMargin: Metrics.space4
-            bottom: toolMode ? parent.bottom : undefined; bottomMargin: visible ? 16 : 0 }
+        anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space4; rightMargin: Metrics.space4 }
+        y: toolMode ? root.height - height - (visible ? 16 : 0) : Metrics.space4
         height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
             : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12)
         spacing: Metrics.space3

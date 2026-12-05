@@ -116,6 +116,18 @@ export async function main(args = process.argv.slice(2)) {
           await cp(path.join(repo, 'tests', 'quickshell', 'fake-stash-clipboard.py'), path.join(helpers, 'pentad_stash_clipboard.py'));
       }
       let fakeBin;
+      if (scenario === 'tool-context') {
+        const helpers = path.join(stagedConfig, 'helpers');
+        await mkdir(helpers, { recursive: true, mode: 0o700 });
+        await cp(path.join(repo, 'tools/pentad_recording.py'), path.join(helpers, 'pentad_recording.py'));
+        fakeBin = path.join(scratch, 'fake-bin');
+        await mkdir(fakeBin, { recursive: true, mode: 0o700 });
+        for (const program of ['pactl', 'wf-recorder', 'ffmpeg']) {
+          const file = path.join(fakeBin, program);
+          await cp(path.join(repo, 'tests/fixtures/recording-program.py'), file);
+          await chmod(file, 0o700);
+        }
+      }
       if (scenario === 'artwork') {
         fakeBin = path.join(scratch, 'fake-bin');
         await mkdir(fakeBin, { recursive: true, mode: 0o700 });
@@ -284,6 +296,7 @@ export async function main(args = process.argv.slice(2)) {
         ? process.env.WAYLAND_DISPLAY
         : path.join(process.env.XDG_RUNTIME_DIR, process.env.WAYLAND_DISPLAY);
       const env = {
+        ...(scenario === 'tool-context' ? { FAKE_RECORDING_ROOT: scratch } : {}),
         PATH: scenario === 'overnight' ? fakeBin : fakeBin
           ? `${fakeBin}:${process.env.PATH || '/usr/bin:/bin'}`
           : process.env.PATH || '/usr/bin:/bin', HOME: scratch,
@@ -451,7 +464,7 @@ export async function main(args = process.argv.slice(2)) {
             await chmod(capture, 0o600);
             report.artifacts.push(capture);
             if (scenario === 'sidebar-tools') {
-              for (const suffix of ['.empty.png', '.large.png', '.choices.png']) {
+              for (const suffix of ['.empty.png', '.large.png', '.chips.png']) {
                 const catalogCapture = capture + suffix;
                 if ((await stat(catalogCapture)).size < 8) throw new Error('Empty catalog capture');
                 await chmod(catalogCapture, 0o600);

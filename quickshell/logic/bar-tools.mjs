@@ -1,3 +1,5 @@
+import { parseRecordingSettings, recordingDefaults } from './capture.mjs';
+
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const clone = value => JSON.parse(JSON.stringify(value));
 const flagMap = (items, pick) => { const result = {}; for (const item of items) result[item.id] = pick(item); return Object.freeze(result); };
@@ -73,6 +75,7 @@ export const barToolsDefaults = Object.freeze({
   ocr: Object.freeze({ languages: 'eng' }),
   picker: Object.freeze({ format: 'hex' }),
   magnifier: Object.freeze({ zoom: 3 }),
+  recording: recordingDefaults,
   translate: Object.freeze({ target: 'EN-US', provider: 'deepl', keyFile: '' }),
   overnight: Object.freeze({ end: '08:00', openrgb: Object.freeze({ start: 'Night', end: 'Day' }), commands: Object.freeze({ start: '', end: '' }) }),
 });
@@ -84,6 +87,7 @@ export function parseBarTools(input) {
   if (input === undefined || input === null) return clone(barToolsDefaults);
   if (!isObject(input)) throw new Error('Invalid bar tools');
   const value = clone(barToolsDefaults);
+  value.recording = parseRecordingSettings(input.recording);
   if (input.version !== undefined && (!Number.isInteger(input.version) || input.version < 1 || input.version > barToolsVersion))
     throw new Error('Invalid bar tools version');
   if (input.show !== undefined) {
