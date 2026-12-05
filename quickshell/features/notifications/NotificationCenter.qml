@@ -231,29 +231,30 @@ Item {
                 required property var modelData
                 readonly property bool expanded: root.expandedGroups[modelData.key] === true
                 readonly property bool stacked: modelData.records.length > 1
-                readonly property int peeks: stacked && !expanded ? Math.min(2, modelData.records.length - 1) : 0
+                readonly property int peeks: stacked && !expanded ? Math.min(3, modelData.records.length - 1) : 0
                 // How much of each sheet shows under the card above it.
-                readonly property int step: 10
+                readonly property int step: 6
                 readonly property Item leadCard: cards.count > 0 ? cards.itemAt(0) : null
                 width: list.width
                 height: groupColumn.height + peeks * step
                 Accessible.role: Accessible.Grouping
                 Accessible.name: modelData.app
 
-                // A folded stack is a deck: two narrower cards show under the newest one. They are a touch
-                // lighter than the card, not darker, so they stay visible against the dark panel.
+                // A folded stack is a deck: up to three narrower cards show under the newest one, one per
+                // further notification. Each is a touch lighter than the card, fading with depth, so the
+                // deck stays visible against the dark panel.
                 Repeater {
                     model: group.peeks
                     delegate: ContinuousSurface {
                         required property int index
                         readonly property int depth: index + 1
-                        x: depth * Metrics.space3
+                        x: depth * 10
                         y: (group.leadCard ? group.leadCard.y + groupColumn.y : 0) + depth * group.step
                         z: -depth
-                        width: Math.max(0, group.width - depth * Metrics.space3 * 2)
+                        width: Math.max(0, group.width - depth * 20)
                         height: group.leadCard ? group.leadCard.height : 0
                         extent: group.leadCard ? Math.min(group.leadCard.cornerRadius, height / 2) : Metrics.radiusCard
-                        fill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, depth === 1 ? Metrics.stateHover : Metrics.stateHover / 2))
+                        fill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, Metrics.stateHover * [1, 0.6, 0.25][index]))
                     }
                 }
                 MouseArea {
