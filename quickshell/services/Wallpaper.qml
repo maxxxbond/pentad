@@ -147,12 +147,23 @@ QtObject {
         const first = sampledPath === '';
         const changedImage = sampledPath !== path;
         sampledPath = path;
+        sampling = false;
         lastPixels = pixels;
         candidates = Palette.accentCandidates(pixels, { appearance: look.appearance });
         // Deferred: the theme write must not run inside the binding update that got us here.
         if (changedImage && !first) Qt.callLater(applyAutoAccent);
     }
-    onSamplePathChanged: if (samplePath === '') { sampledPath = ''; candidates = []; }
+    onSamplePathChanged: {
+        if (samplePath === '') { sampledPath = ''; candidates = []; }
+        // A new image after the first: its colours are on their way (or never come, for a broken file).
+        sampling = sampledPath !== '' && samplePath !== '' && sampledPath !== samplePath;
+        if (sampling) samplingTimer.restart();
+    }
+    property bool sampling: false
+    property Timer samplingTimer: Timer {
+        interval: 8000
+        onTriggered: root.sampling = false
+    }
     // Candidates depend on the appearance; recolored copies on the whole palette. Both follow the
     // resolved theme, so an automatic switch at dusk recolours the wallpaper too.
     onLookChanged: {
@@ -169,8 +180,24 @@ QtObject {
     }
     function useAccent(hex) {
         if (preview || safeMode || !ThemeRules.isHexColor(hex) || String(theme.accent).toUpperCase() === hex.toUpperCase()) return '';
+        pendingAccent = hex.toUpperCase();
+        pendingAccentTimer.restart();
         return config.save('theme', Object.assign({}, theme, { accent: hex.toUpperCase() }));
     }
+    // An accent on its way to theme.json: written by a helper, then read back, which takes a moment on a
+    // slow machine. Cleared when the theme shows it, or after a while if the write never lands.
+    property string pendingAccent: ''
+    onThemeChanged: if (pendingAccent && theme && String(theme.accent).toUpperCase() === pendingAccent) pendingAccent = ''
+    property Timer pendingAccentTimer: Timer {
+        interval: 10000
+        onTriggered: root.pendingAccent = ''
+    }
+    // True while the colours are still on their way after a change: a new image being sampled for its
+    // accent, the accent being saved, or a recoloured copy of the wallpaper being made. The island says so
+    // when this lasts (features/bar/LiveIsland.qml).
+    readonly property bool recoloring: !preview && !safeMode && (pendingAccent !== ''
+        || (sampling && accentFromWallpaper)
+        || tintProcess.running || tintQueue.length > 0)
 
     // Recolored copies, keyed by original path. Jobs run one at a time.
     property var tinted: ({})

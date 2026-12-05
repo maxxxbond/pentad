@@ -108,14 +108,15 @@ export function opensActivity(activity) {
 }
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
-// screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
+// screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), new colours still on their
+// way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
 // (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
 // without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
 // leaves the island to the player or the idle logo.
 export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
+  recoloring = false, screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
   downloads = null } = {}) {
   const list = [];
   if (transient && transient.until > now) list.push(transient);
@@ -124,6 +125,7 @@ export function islandActivities({ now = 0, transient = null, recording = false,
     list.push({ kind: 'recording', elapsedSeconds: elapsed });
   }
   if (tool) list.push({ kind: 'tool', tool: String(tool) });
+  if (recoloring) list.push({ kind: 'recolor' });
   if (screenShare) list.push({ kind: 'screen-share' });
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     list.push({ kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) });
@@ -304,6 +306,8 @@ function describe(activity, text, plural) {
         detail: activity.battery === null ? text('Connected') : `${activity.battery}%` };
     case 'tool':
       return { icon: 'activity/sync', tone: 'text', busy: true, title: workingTitle(activity.tool, text), detail: '' };
+    case 'recolor':
+      return { icon: 'tools/palette', tone: 'text', busy: true, title: text('Applying colors'), detail: '' };
     case 'tool-result':
       return activity.path
         ? { icon: 'screenshot/check', tone: activity.tone, title: activity.title, detail: activity.detail,

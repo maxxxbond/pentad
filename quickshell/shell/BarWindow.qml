@@ -117,6 +117,8 @@ PanelWindow {
             else window.services.desktop.command(action);
         }
     }
+    // A palette change fades through a blur instead of snapping (components/PentadRecolorVeil.qml).
+    PentadRecolorVeil { source: bar }
     mask: Region {
         regions: window.gameHidden ? [] : [barRegion].concat(bar.inputRegions)
     }

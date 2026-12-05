@@ -306,3 +306,38 @@ export function resolveTheme(config) {
   }
   return build(palettes[appearance], chosen);
 }
+
+// Whether two resolved themes draw in different colours: any colour token (an accent, a grown palette,
+// a light or dark switch). The font, the motion settings and the palette source alone are not.
+export function paletteChanged(before, after) {
+  if (!before || !after) return false;
+  const keys = new Set(Object.keys(before).concat(Object.keys(after)));
+  for (const key of keys) {
+    const a = before[key];
+    const b = after[key];
+    if ((typeof a === "string" && a.startsWith("#")) || (typeof b === "string" && b.startsWith("#"))) {
+      if (String(a).toUpperCase() !== String(b).toUpperCase()) return true;
+    }
+  }
+  return false;
+}
+
+// A palette change is drawn as one cross-fade through a blur on every open surface (Theme.qml,
+// components/PentadRecolorVeil.qml): the old colours blur away while the new ones come into focus.
+// `duration` is the whole fade; `blur` is the share of MultiEffect's blur at the middle of it.
+// Reduced motion swaps the colours at once.
+export const recolorTransition = Object.freeze({ duration: 520, blur: 0.6, blurMax: 40, captureTimeout: 160 });
+
+// How far the old picture (`from`) and the new one (`to`) are at `progress` 0..1: their opacity and
+// their blur. The new picture comes in over the old one, so the old one fades only in the second half;
+// the new one arrives blurred and comes into focus after the middle, where both are most blurred.
+export function recolorFrame(progress) {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  return {
+    toOpacity: ease(Math.min(1, p / 0.7)),
+    fromOpacity: 1 - ease(Math.max(0, (p - 0.45) / 0.55)),
+    fromBlur: Math.min(1, ease(Math.min(1, p / 0.5))),
+    toBlur: 1 - ease(Math.max(0, (p - 0.5) / 0.5)),
+  };
+}

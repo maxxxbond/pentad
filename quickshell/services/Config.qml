@@ -30,6 +30,14 @@ QtObject {
         onTriggered: store.settled = true
     }
     readonly property var names: ['theme', 'layout', 'interface', 'session', 'spotlight', 'plugin-state', 'screenshots', 'wallpaper', 'models', 'displays', 'input', 'calendars', 'hotkeys', 'notifications', 'shelf', 'activity', 'organizer']
+    // Writes on their way per document name (a count), so a view can say a change is still being saved.
+    property var writing: ({})
+    function countWrite(name, step) {
+        var next = Object.assign({}, writing);
+        next[name] = Math.max(0, (next[name] || 0) + step);
+        if (!next[name]) delete next[name];
+        writing = next;
+    }
     signal documentChanged(string name)
     signal commandFinished(string requestId, var result)
     function request(payload) {
@@ -57,7 +65,10 @@ QtObject {
             Qt.callLater(function() { store.commandFinished(requestId, { ok: false, reason: 'io', message: 'Cannot create file helper request' }); });
             return requestId;
         }
+        var writes = payload.operation === 'write';
+        if (writes) countWrite(payload.name, 1);
         worker.finished.connect(function(result) {
+            if (writes) store.countWrite(payload.name, -1);
             if (generations[payload.name] !== generation) {
                 if (result.ok && payload.operation !== 'read' && payload.operation !== 'checkpoint')
                     store.reload(payload.name);

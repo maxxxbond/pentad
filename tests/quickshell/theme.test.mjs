@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composite, contrastLc, contrastLevels, contrastProblems, deepenedOn, inkOn, layers, lightnessContrast, palettes, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
+import { composite, contrastLc, contrastLevels, contrastProblems, deepenedOn, inkOn, layers, lightnessContrast, palettes, paletteChanged, recolorFrame, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
 import { hexToOklch, oklchToHex } from "../../quickshell/logic/oklab.mjs";
 
 const base = { appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: false };
@@ -189,4 +189,30 @@ test("the light theme deepens an accent to the content level without turning it 
   // An accent that already reads is left alone, and the dark theme never deepens.
   assert.equal(deepenedOn("#3E4A37", palettes.light.surfaceOverlay, contrastLevels.content), "#3E4A37");
   assert.equal(resolveTheme(base).accent, "#869677");
+});
+
+test("a palette change is a change of any colour token, not of the font or motion settings", () => {
+  const dark = resolveTheme(base);
+  assert.equal(paletteChanged(dark, resolveTheme({ ...base })), false);
+  assert.equal(paletteChanged(dark, resolveTheme({ ...base, fontFamily: "Inter" })), false);
+  assert.equal(paletteChanged(dark, resolveTheme({ ...base, reducedMotion: true })), false);
+  assert.equal(paletteChanged(dark, resolveTheme({ ...base, accent: "#4A90D9" })), true);
+  assert.equal(paletteChanged(dark, resolveTheme({ ...base, appearance: "light" })), true);
+  assert.equal(paletteChanged(dark, resolveTheme({ ...base, palette: "wallpaper", accent: "#C04BD8" })), true);
+  assert.equal(paletteChanged(null, dark), false);
+});
+
+test("the recolour fade starts on the old picture, ends on the new one and is most blurred in the middle", () => {
+  assert.deepEqual(recolorFrame(0), { toOpacity: 0, fromOpacity: 1, fromBlur: 0, toBlur: 1 });
+  assert.deepEqual(recolorFrame(1), { toOpacity: 1, fromOpacity: 0, fromBlur: 1, toBlur: 0 });
+  const middle = recolorFrame(0.5);
+  assert.equal(middle.fromBlur, 1);
+  assert.equal(middle.toBlur, 1);
+  // The new picture covers the old one before the old one fades, so the surface never thins out.
+  for (let step = 0; step <= 20; step++) {
+    const frame = recolorFrame(step / 20);
+    assert.ok(frame.toOpacity + frame.fromOpacity * (1 - frame.toOpacity) >= 0.99, String(step));
+  }
+  assert.deepEqual(recolorFrame(-1), recolorFrame(0));
+  assert.deepEqual(recolorFrame(Number.NaN), recolorFrame(0));
 });

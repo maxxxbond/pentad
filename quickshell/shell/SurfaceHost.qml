@@ -288,6 +288,8 @@ PanelWindow {
             }
         }
     }
+    // A palette change fades through a blur instead of snapping (components/PentadRecolorVeil.qml).
+    PentadRecolorVeil { source: keyOwner }
     mask: SurfaceRegion {
         id: outlineRegion
         // A parked surface takes no input at all.

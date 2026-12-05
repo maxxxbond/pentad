@@ -126,6 +126,21 @@ Item {
     }
     // A capture tool at work after its area was chosen, then its result for a moment (logic/tool-feedback.mjs).
     readonly property string toolWorking: !!desktopState && desktopState.kind === 'ready' ? desktopState.value.toolWorking || '' : ''
+    // New colours on their way: a wallpaper sampled for its accent, the theme being saved, a recoloured
+    // wallpaper being made, the surfaces taking their pictures before the fade. A fast machine is done
+    // before the island would move, so only a change that lasts shows.
+    readonly property bool recolorBusy: (!!services.wallpaper && services.wallpaper.recoloring === true)
+        || (!!services.config && !!services.config.writing && services.config.writing.theme > 0) || Theme.pendingConfig !== null
+    property bool recoloring: false
+    onRecolorBusyChanged: {
+        if (recolorBusy) recolorDelay.restart();
+        else { recolorDelay.stop(); recoloring = false; }
+    }
+    Timer {
+        id: recolorDelay
+        interval: 600
+        onTriggered: root.recoloring = root.recolorBusy
+    }
     Connections {
         target: root.services.desktop || null
         ignoreUnknownSignals: true
@@ -143,7 +158,7 @@ Item {
     property var transientActivity: null
     property double activityNow: Date.now()
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
+        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null })
     // The island has two places: the main island and a small bubble beside it. Music keeps the main

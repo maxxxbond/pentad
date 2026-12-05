@@ -126,6 +126,11 @@ PanelWindow {
             sourceComponent: SettingsProviderSheet { services: window.services }
         }
     }
+    // A palette change, such as an accent picked here, fades through a blur instead of snapping.
+    PentadRecolorVeil {
+        source: card
+        margin: Metrics.overlayShadowRoom
+    }
     // Opening: the scrim fades in while the card settles from a slightly smaller scale. Opacity and
     // scale only, and the resting values are the defaults, so nothing depends on the animation running.
     ParallelAnimation {

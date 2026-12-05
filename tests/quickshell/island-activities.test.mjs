@@ -172,3 +172,14 @@ test('the slots key ignores ticking numbers', () => {
   assert.notEqual(slotsKey(at(1)), slotsKey(islandSlots([{ kind: 'recording', elapsedSeconds: 1 }], false)));
   assert.equal(slotsKey(null), '#');
 });
+
+test('colours still on their way show as a busy activity after a tool and before screen sharing', () => {
+  assert.deepEqual(islandActivity({ recoloring: true }), { kind: 'recolor' });
+  assert.deepEqual(islandActivities({ tool: 'ocr', recoloring: true, screenShare: true }).map(item => item.kind),
+    ['tool', 'recolor', 'screen-share']);
+  const view = activityPresentation({ kind: 'recolor' });
+  assert.equal(view.busy, true);
+  assert.equal(view.title, 'Applying colors');
+  assert.equal(view.value, '');
+  assert.equal(islandActivity({}), null);
+});

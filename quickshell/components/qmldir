@@ -40,6 +40,7 @@ PentadFileDrop 1.0 PentadFileDrop.qml
 PentadSpring 1.0 PentadSpring.qml
 PentadJelly 1.0 PentadJelly.qml
 PentadMorph 1.0 PentadMorph.qml
+PentadRecolorVeil 1.0 PentadRecolorVeil.qml
 PentadTravel 1.0 PentadTravel.qml
 PentadHoldButton 1.0 PentadHoldButton.qml
 PentadSectionHeader 1.0 PentadSectionHeader.qml
