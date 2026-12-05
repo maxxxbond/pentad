@@ -6,7 +6,9 @@ import "../../logic/game-graphics.mjs" as Graphics
 
 // Settings → Games → Each game: one row per installed game (Spotlight's games source: Steam, Heroic,
 // Lutris) and per profile of a game that is gone. A row names what differs from the defaults above;
-// its chevron opens Upscaling, Frame limit and Latency for that game, each starting at "Default".
+// its chevron opens Upscaling, Frame limit, Latency, Replay length, Refresh rate and the voice chat and
+// music levels for that game, each starting at "Default". The last four the shell applies itself
+// while the game is open (services/GameHub.qml).
 // Choices are stored in interface.gameProfiles through the settings controller, so they are validated
 // and can be undone. The list of games is read when the panel is shown (services/GameLaunch.qml).
 Item {
@@ -34,6 +36,26 @@ Item {
             field: "lowLatency",
             label: t("Latency"),
             choices: latencyChoices
+        },
+        {
+            field: "replayLength",
+            label: t("Replay length"),
+            choices: replayChoices
+        },
+        {
+            field: "refresh",
+            label: t("Refresh rate"),
+            choices: refreshChoices
+        },
+        {
+            field: "voiceLevel",
+            label: t("Voice chat"),
+            choices: levelChoices
+        },
+        {
+            field: "musicLevel",
+            label: t("Music"),
+            choices: levelChoices
         }
     ]
     readonly property var entries: rows.reduce((list, game) => list.concat([
@@ -109,6 +131,44 @@ Item {
             label: t("Normal")
         }
     ]
+    readonly property int replayDefault: (documents.interface && documents.interface.replayLength) || 30
+    readonly property var replayChoices: [
+        {
+            value: "default",
+            label: t("Default ({value})", {
+                value: Graphics.lengthText(replayDefault)
+            })
+        }
+    ].concat(Graphics.replayLengths.map(length => ({
+                value: length,
+                label: Graphics.lengthText(length)
+            })))
+    readonly property var refreshChoices: [
+        {
+            value: "default",
+            label: t("Default (unchanged)")
+        },
+        {
+            value: "max",
+            label: t("Fastest")
+        }
+    ].concat(Graphics.refreshChoices.filter(rate => rate !== "max").map(rate => ({
+                value: rate,
+                label: t("{hz} Hz", {
+                    hz: rate
+                })
+            })))
+    readonly property var levelChoices: [
+        {
+            value: "default",
+            label: t("Default (unchanged)")
+        }
+    ].concat(Graphics.mixLevels.map(level => ({
+                value: level,
+                label: level === 0 ? t("Muted") : t("{percent}%", {
+                    percent: level
+                })
+            })))
     objectName: "settings-panel-game-profiles"
     implicitHeight: column.implicitHeight
 
@@ -192,7 +252,7 @@ Item {
                         controlHeight: Metrics.controlSmall
                         restFill: Theme.tokens.surfaceOverlay
                         chevron: entry.open ? "up" : "down"
-                        accessibleName: root.t("Graphics for {game}", {
+                        accessibleName: root.t("Settings for {game}", {
                             game: entry.game.title
                         })
                         onClicked: root.expanded = entry.open ? "" : entry.game.key

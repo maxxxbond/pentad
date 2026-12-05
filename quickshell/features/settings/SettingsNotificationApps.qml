@@ -5,7 +5,8 @@ import qs.theme
 import "../../logic/notification-focus.mjs" as Focus
 
 // Settings → Notifications → Applications: one row per app that has sent a notification (or has a
-// rule), each with Show, Quiet (center only, no popup) or Off (dropped). A choice is stored in
+// rule), each with Show, Always show (also during games and automatic Do not disturb), Quiet (center
+// only, no popup) or Off (dropped). A choice is stored in
 // interface.notificationRules through the settings controller, so it is validated and can be undone
 // like any other setting.
 Item {
@@ -19,6 +20,10 @@ Item {
         {
             value: "show",
             label: t("Show")
+        },
+        {
+            value: "through",
+            label: t("Always show")
         },
         {
             value: "quiet",
@@ -70,7 +75,7 @@ Item {
                 required property var modelData
                 width: rows.width
                 label: modelData.name
-                helpText: modelData.rule === "quiet" ? root.t("Kept in the notification center without a popup.") : modelData.rule === "off" ? root.t("Notifications from this app are dropped.") : ""
+                helpText: modelData.rule === "quiet" ? root.t("Kept in the notification center without a popup.") : modelData.rule === "off" ? root.t("Notifications from this app are dropped.") : modelData.rule === "through" ? root.t("Shows its popups also during games and other automatic Do not disturb.") : ""
                 modified: modelData.rule !== "show"
                 PentadComboBox {
                     id: ruleBox

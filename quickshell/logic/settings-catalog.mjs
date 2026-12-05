@@ -524,7 +524,10 @@ export const pages = [
           help: 'The game moves to a Play space, so the windows it covered stay on their workspace. Closing the game brings that workspace back.' }),
         toggle('gameHoldNotifications', 'interface', 'gameHoldNotifications', 'Hold notifications', true, {
           keywords: ['do not disturb', 'dnd', 'popup', 'quiet'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear.' }),
+          help: 'Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear, and so do apps set to Always show in Notifications.' }),
+        toggle('gameCallsThrough', 'interface', 'gameCallsThrough', 'Let calls through', true, {
+          keywords: ['call', 'phone', 'ring', 'do not disturb', 'dnd', 'popup'], visibleWhen: { key: 'gameHoldNotifications', equals: true },
+          help: 'A notification that says it is a call shows at once, also during automatic Do not disturb. Apps that do not mark their calls can be set to Always show in Notifications.' }),
         toggle('gameKeepAwake', 'interface', 'gameKeepAwake', 'Keep the screen awake', true, {
           keywords: ['idle', 'sleep', 'lock', 'dim', 'gamepad'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The screen does not dim or lock while you play with a gamepad.' }),
@@ -575,6 +578,17 @@ export const pages = [
         toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, {
           keywords: ['updates', 'wallpaper', 'background', 'stutter', 'download', 'steam'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Update checks and wallpaper changes wait while a game is open or Steam is downloading.' }),
+        toggle('gameDownloads', 'interface', 'gameDownloads', 'Steam downloads on the island', true, {
+          keywords: ['steam', 'download', 'update', 'shader', 'progress', 'island'],
+          help: 'How far Steam is with downloads and updates, and when it processes shaders, without opening Steam.' }),
+      ] },
+      { id: 'summary', label: 'After a game', items: [
+        toggle('gameSummary', 'interface', 'gameSummary', 'Summary on the island', true, {
+          keywords: ['summary', 'stats', 'statistics', 'fps', 'temperature', 'session', 'island', 'clips'],
+          help: 'When a game closes: how long you played, the frame rate, the graphics card\'s temperature and how many clips you made. Press it to see the clips.' }),
+        toggle('gameFrameStats', 'interface', 'gameFrameStats', 'Measure the frame rate', true, {
+          keywords: ['fps', 'frame rate', '1% low', 'lows', 'mangohud', 'benchmark', 'stutter'], visibleWhen: { key: 'gameSummary', equals: true },
+          help: 'MangoHud logs every game in the background, without its overlay, so the summary shows the average frame rate and the 1% lows. Pentad adds its launch option to your games for it. Needs mangohud; settings of your own for MangoHud are left alone.' }),
       ] },
       { id: 'graphics', label: 'Graphics', items: [
         toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {
@@ -653,6 +667,19 @@ export const pages = [
         toggle('replayCopy', 'interface', 'replayCopy', 'Copy new clips', false, {
           keywords: ['replay', 'clipboard', 'copy', 'paste', 'discord', 'share'],
           help: 'Every new clip and recording goes on the clipboard as a file, ready to paste into a chat.' }),
+        toggle('replayPrivacy', 'interface', 'replayPrivacy', 'Blur notifications in clips', true, {
+          keywords: ['privacy', 'private', 'blur', 'notification', 'password', 'popup', 'hide', 'stream'],
+          help: 'A notification or password prompt that appeared while a clip or recording was made is blurred out of it before you see it. Takes a few seconds longer to save.' }),
+      ] },
+      { id: 'highlights', label: 'Automatic highlights', items: [
+        { key: 'gameHighlights', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHighlights', default: '3k',
+          label: 'Save by itself', keywords: ['highlight', 'auto clip', 'automatic', 'cs2', 'counter-strike', 'ace', 'multikill', 'kills', 'gsi'],
+          visibleWhen: { key: 'replayBuffer', equals: true },
+          options: [opt('off', 'Off'), opt('3k', '3 kills'), opt('4k', '4 kills'), opt('ace', 'Ace')],
+          help: 'Counter-Strike 2 tells Pentad about your kills, and a round with this many is saved as a clip without a key. Pentad puts a small Game State Integration file into the game\'s cfg folder for it, the one tournament overlays use; restart the game once after turning it on.' },
+        toggle('gameHighlightMvp', 'interface', 'gameHighlightMvp', 'Also save MVP rounds', false, {
+          keywords: ['mvp', 'highlight', 'clutch', 'round', 'cs2'], visibleWhen: { key: 'replayBuffer', equals: true },
+          help: 'A round where you were MVP is kept too, also with fewer kills. That covers most clutches: CS2 does not tell a player how many teammates are alive.' }),
       ] },
       { id: 'gamepad', label: 'Gamepad', items: [
         toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {

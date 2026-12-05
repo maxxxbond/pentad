@@ -178,6 +178,16 @@ Item {
                 // The overlay steps aside first, so the picture shows the game alone.
                 onClicked: root.capture.screenshotAfterOverlay()
             }
+            // Today's clips joined into one video (services/GameHub.qml); it lands in the clips
+            // folder as Highlights_<date>.mp4 and the island shows the job.
+            PentadButton {
+                objectName: 'game-overlay-highlights'
+                visible: !!root.services.gameHub
+                leadingIcon: root.icon('activity/movie-edit')
+                text: root.services.gameHub && root.services.gameHub.reelState === 'working' ? root.t('Making highlights') : root.services.gameHub && root.services.gameHub.reelState === 'few' ? root.t('Not enough clips today') : root.t('Highlights of the day')
+                enabled: !!root.services.gameHub && root.services.gameHub.reelState !== 'working'
+                onClicked: root.services.gameHub.makeReel()
+            }
             PentadButton {
                 visible: !root.capture.enabled && !!root.services.settings
                 variant: 'quiet'

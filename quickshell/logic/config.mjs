@@ -28,6 +28,7 @@ import { gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
+import { hubDefaults, validateHub } from './game-hub.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -76,6 +77,9 @@ export const defaults = {
     gameUpscale: graphicsDefaults.gameUpscale, gameUpscaleQuality: graphicsDefaults.gameUpscaleQuality,
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
     gameLowLatency: graphicsDefaults.gameLowLatency, gameProfiles: {},
+    gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
+    gameHighlightMvp: hubDefaults.gameHighlightMvp, gameSummary: hubDefaults.gameSummary,
+    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy,
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, windowMode: windowModeDefault },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
@@ -207,6 +211,7 @@ export function parseDocument(name, text) {
       if (!validCareChoices(value)) throw new Error('Invalid play time reminders');
       validateReplay(value);
       validateGraphics(value);
+      validateHub(value);
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
       if (typeof value.gamepadShell !== 'boolean') throw new Error('Invalid gamepad toggle');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');

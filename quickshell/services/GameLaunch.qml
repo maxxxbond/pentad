@@ -7,7 +7,8 @@ import "../logic/game-graphics.mjs" as Graphics
 // Keeps Pentad's launch option in the game launchers (tools/pentad_play.py hook).
 //
 // FSR upscaling, the frame limit and low latency take effect when a game starts through
-// `pentad play -- %command%`, because Gamescope has to start the game. While Settings → Games asks for
+// `pentad play -- %command%`, because Gamescope has to start the game; so does MangoHud's hidden log
+// of frame times for the summary after a game. While Settings → Games asks for
 // any of them the option is added to every game of Steam, Heroic and Lutris; when nothing does, it is
 // taken out. A launcher that is open is changed later: the helper reports it as "waiting" and this
 // service asks again every minute until it is closed. `launchers` holds the last report for Settings.
@@ -27,7 +28,10 @@ QtObject {
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var settings: Graphics.graphicsSettings(documentValue)
-    readonly property bool wanted: Graphics.launchHookWanted(settings)
+    // The frame rate in the summary after a game also needs the option, but only where MangoHud is
+    // installed; the helper decides that part ("sync").
+    readonly property bool frameStats: documentValue.gameFrameStats !== false
+    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats
     readonly property bool active: !preview && !safeMode && settled && helperPath !== ""
     property var launchers: []
     property string launchOption: ""
@@ -44,7 +48,7 @@ QtObject {
             runner.again = true;
             return;
         }
-        runner.command = ["python3", root.helperPath, "hook", root.wanted ? "apply" : "remove"];
+        runner.command = ["python3", root.helperPath, "hook", !root.wanted ? "remove" : Graphics.launchHookWanted(root.settings) ? "apply" : "sync"];
         runner.running = true;
         root.asked = true;
     }

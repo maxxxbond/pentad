@@ -1,5 +1,7 @@
 """Video and audio operations of the sidebar file tools.
 """
+import re
+
 from pentad_tool_core import ToolError, _savings, choice, each, parse_time, reporter, reports_progress, run, split_name
 
 
@@ -124,6 +126,84 @@ def media_fit(job, options):
             raise ToolError(f'Could not fit it in {size} MB; trim it first')
         job.publish(out, split_name(path.name)[0] + f'-{size}mb', '.mp4')
     return {}
+
+
+REEL_FADE = 0.5
+
+
+def _video_size(job, name):
+    try:
+        _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                         '-of', 'csv=p=0', name], job.work, 30)
+        width, height = (int(value) for value in out.decode('utf-8', 'replace').strip().split(',')[:2])
+        return width, height
+    except (ToolError, ValueError):
+        return 0, 0
+
+
+def media_reel(job, options):
+    """The highlights of the day: clips joined in order with a short crossfade, at the first clip's
+    size (at most 1080p) and 60 fps, every audio track of each clip mixed into one."""
+    name = str(options.get('name') or 'Highlights').strip()
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', name):
+        raise ToolError('Invalid name')
+    links = [job.link(path) for path in job.inputs]
+    lengths = [_duration(job, link) for link in links]
+    clips = [(link, length) for link, length in zip(links, lengths) if length > REEL_FADE * 3]
+    if len(clips) < 2:
+        raise ToolError('Needs at least two clips')
+    width, height = _video_size(job, clips[0][0])
+    if not width or not height:
+        raise ToolError('No usable stream found')
+    scale = min(1.0, 1920 / width, 1080 / height)
+    width, height = max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
+    inputs, graph = [], []
+    for index, (link, length) in enumerate(clips):
+        inputs += ['-i', link]
+        graph.append(f'[{index}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,'
+                     f'pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps=60,format=yuv420p,setsar=1,settb=AVTB[v{index}]')
+        tracks = _audio_tracks(job, link)
+        if tracks:
+            mixed = ''.join(f'[{index}:a:{track}]' for track in range(tracks))
+            mix = f'amix=inputs={tracks}:normalize=0:duration=longest,' if tracks > 1 else ''
+            graph.append(f'{mixed}{mix}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,'
+                         f'apad,atrim=duration={length:.3f}[a{index}]')
+        else:
+            graph.append(f'anullsrc=r=48000:cl=stereo,atrim=duration={length:.3f},aformat=sample_fmts=fltp[a{index}]')
+    video, audio, offset = 'v0', 'a0', 0.0
+    for index in range(1, len(clips)):
+        offset += clips[index - 1][1] - REEL_FADE
+        graph.append(f'[{video}][v{index}]xfade=transition=fade:duration={REEL_FADE}:offset={offset:.3f}[vx{index}]')
+        graph.append(f'[{audio}][a{index}]acrossfade=d={REEL_FADE}[ax{index}]')
+        video, audio = f'vx{index}', f'ax{index}'
+    out = job.scratch('reel.mp4')
+    _ffmpeg(job, [*inputs, '-filter_complex', ';'.join(graph), '-map', f'[{video}]', '-map', f'[{audio}]',
+                  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k',
+                  '-movflags', '+faststart', out.name], timeout=3 * 3600)
+    job.publish(out, name, '.mp4')
+    return {}
+
+
+def redact_graph(boxes, width, height):
+    """An ffmpeg filter graph that blurs private boxes for a while, and the name of its output, or
+    (None, None) when no box is usable. `boxes` is a list of { from, to, x, y, width, height } in
+    seconds and the video's pixels (tools/pentad_redact.py)."""
+    if not isinstance(boxes, list) or len(boxes) > 64:
+        return None, None
+    graph, last = [], '0:v:0'
+    for index, box in enumerate(boxes):
+        try:
+            start, end = float(box['from']), float(box['to'])
+            x, y = max(0, int(box['x'])), max(0, int(box['y']))
+            w, h = min(width - x, int(box['width'])), min(height - y, int(box['height']))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if w < 8 or h < 8 or end <= start:
+            continue
+        graph.append(f'[{last}]split[base{index}][cut{index}];[cut{index}]crop={w}:{h}:{x}:{y},boxblur=20:4[blur{index}];'
+                     f"[base{index}][blur{index}]overlay={x}:{y}:enable='between(t,{start:.2f},{end:.2f})'[v{index}]")
+        last = f'v{index}'
+    return (';'.join(graph), f'[{last}]') if graph else (None, None)
 
 
 def _audio_tracks(job, name):

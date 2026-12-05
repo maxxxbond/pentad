@@ -101,7 +101,17 @@ Item {
         target: root.gameMode
         ignoreUnknownSignals: true
         function onReminded(kind, played) { root.showTransient(IslandLogic.gameReminderEvent(kind, played)); }
-        function onSessionEnded(title, played) { root.showTransient(IslandLogic.gamePlayedEvent(title, played)); }
+        // The summary after a game says the same and more, when it is on.
+        function onSessionEnded(title, played) {
+            if (!root.gameHub || !root.gameHub.settings.summary) root.showTransient(IslandLogic.gamePlayedEvent(title, played));
+        }
+    }
+    // Each game's summary when it closes, and Steam's downloads (services.gameHub).
+    readonly property var gameHub: services.gameHub || null
+    Connections {
+        target: root.gameHub
+        ignoreUnknownSignals: true
+        function onSummaryReady(summary) { root.showTransient(IslandLogic.gameSummaryEvent(summary)); }
     }
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
@@ -134,7 +144,8 @@ Item {
     property double activityNow: Date.now()
     readonly property var liveActivity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
-        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity })
+        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
+        downloads: gameHub ? gameHub.downloadActivity : null })
     // While the pointer rests on the island, a new activity waits instead of reshaping the island under
     // the click: the island keeps what it showed and swells as if pressed from inside, and the change
     // lands once the pointer leaves. Ticking numbers (time, percent) still update.
@@ -263,6 +274,7 @@ Item {
         else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
         else if (kind === 'game' && gameMode) gameMode.resume();
         else if (IslandLogic.opensNotifications(activity)) openMissed();
+        else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
         else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
         else if (IslandLogic.openablePath(activity)) openFile(IslandLogic.openablePath(activity));
         else if (IslandLogic.opensActivity(activity)) openActivity();

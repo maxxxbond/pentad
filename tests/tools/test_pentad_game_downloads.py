@@ -56,7 +56,26 @@ class GameDownloadsTest(unittest.TestCase):
         with patch.object(downloads, 'steam_running', return_value=False), \
                 patch('sys.stdout', new_callable=io.StringIO) as out:
             downloads.main()
-        self.assertEqual(json.loads(out.getvalue()), {'steam': False, 'downloading': []})
+        self.assertEqual(json.loads(out.getvalue()), {'steam': False, 'downloading': [], 'shaders': []})
+
+    def test_reports_how_far_a_download_and_its_install_are(self):
+        state = {'BytesDownloaded': '25', 'BytesToDownload': '100', 'BytesStaged': '0', 'BytesToStage': '100'}
+        self.assertEqual(downloads.progress(state, 1048576 | 1024), {'done': 25, 'total': 100, 'phase': 'download'})
+        state = {'BytesDownloaded': '100', 'BytesToDownload': '100', 'BytesStaged': '40', 'BytesToStage': '100'}
+        self.assertEqual(downloads.progress(state, 2097152), {'done': 40, 'total': 100, 'phase': 'install'})
+        self.assertEqual(downloads.progress({}, 256), {'done': 0, 'total': 0, 'phase': 'update'})
+
+    def test_finds_the_games_whose_shaders_steam_processes(self):
+        proc = self.home / 'proc'
+        for pid, comm, command in (('5', 'fossilize_repla', '/steam/fossilize_replay --foo /lib/steamapps/shadercache/730/fozpipelinesv6/x.foz'),
+                                   ('6', 'fossilize_repla', '/steam/fossilize_replay /lib/steamapps/shadercache/730/y.foz'),
+                                   ('7', 'bash', '/steamapps/shadercache/570/')):
+            (proc / pid).mkdir(parents=True)
+            (proc / pid / 'comm').write_text(comm + '\n')
+            (proc / pid / 'cmdline').write_bytes(command.replace(' ', '\0').encode())
+        apps = self.home / '.local/share/Steam/steamapps'
+        self.assertEqual(downloads.shaders(proc, {'730': apps / 'appmanifest_730.acf'}), [{'appid': '730', 'title': 'Counter-Strike 2'}])
+        self.assertEqual(downloads.shaders(self.home / 'missing'), [])
 
 
 if __name__ == '__main__':

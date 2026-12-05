@@ -119,7 +119,8 @@ QtObject {
             reply: notification.hasInlineReply ? { placeholder: notification.inlineReplyPlaceholder || "" } : null,
             title: notification.summary || "", body: notification.body || "", actions: actions,
             hints: hints, expireTimeout: expireTimeout, sender: null,
-            rule: Focus.ruleFor(root.rules, { desktopEntry: notification.desktopEntry || "", app: notification.appName || "" }) });
+            rule: Focus.effectiveRule(root.rules, { desktopEntry: notification.desktopEntry || "", app: notification.appName || "",
+                category: String(hints.category || "") }, root.callsThrough) });
         let record = stateRecord(policyId);
         if (!record) record = controller.read().popups.find(function(item) { return item.wireId === policyId; });
         if (!record) { clearMappings(notification.id); notification.dismiss(); return; }
@@ -370,6 +371,8 @@ QtObject {
     // Per-app rules and automatic Do not disturb (logic/notification-focus.mjs).
     readonly property var rules: config.documents.interface.notificationRules || ({})
     readonly property var focusSettings: Focus.focusSettings(config.documents.interface)
+    // Calls ring through automatic Do not disturb (Settings → Games → Let calls through).
+    readonly property bool callsThrough: config.documents.interface.gameCallsThrough !== false
     // True while a focus session runs (services.focusSessions); Services.qml binds it.
     property bool focusSession: false
     // True while game mode holds popups for a game that has the screen (services.gameMode).

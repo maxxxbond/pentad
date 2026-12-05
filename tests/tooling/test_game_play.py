@@ -41,9 +41,38 @@ LOCALCONFIG = '''"UserLocalConfigStore"
 
 
 def settings(**values):
-    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, profiles={})
+    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, frameStats=True, profiles={})
     base.update(values)
     return base
+
+
+class FrameLogTest(unittest.TestCase):
+    def test_logs_frames_with_mangohud_hidden_unless_the_person_set_it_up(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory, 'frames')
+            extra, note = play.frame_log({}, True, False, folder)
+            self.assertEqual(extra['MANGOHUD'], '1')
+            self.assertIn('no_display', extra['MANGOHUD_CONFIG'])
+            self.assertIn(f'output_folder={folder}', extra['MANGOHUD_CONFIG'])
+            self.assertTrue(folder.is_dir())
+            self.assertIsNone(note)
+            self.assertEqual(play.frame_log({}, False, False, folder), ({}, None))
+            self.assertEqual(play.frame_log({'MANGOHUD': '1'}, True, False, folder)[0], {})
+            self.assertIsNotNone(play.frame_log({}, True, True, folder)[1])
+
+    def test_a_gamescope_started_by_pentad_gets_no_frame_log(self):
+        profile = dict(upscale='quality', sharpness=50, fpsLimit=0, lowLatency=False, frameStats=True)
+        frames = {'MANGOHUD': '1'}
+        _, extra, _ = play.plan(['game'], {}, profile, (2560, 1440), '/usr/bin/gamescope', frames=frames)
+        self.assertNotIn('MANGOHUD', extra)
+        _, extra, _ = play.plan(['game'], {}, dict(profile, upscale='off'), frames=frames)
+        self.assertEqual(extra['MANGOHUD'], '1')
+
+    def test_finds_mangohud_by_its_vulkan_layer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertFalse(play.mangohud_available((Path(directory),)))
+            Path(directory, 'MangoHud.x86_64.json').write_text('{}')
+            self.assertTrue(play.mangohud_available((Path(directory), Path(directory, 'missing'))))
 
 
 class SettingsTest(unittest.TestCase):
@@ -53,7 +82,7 @@ class SettingsTest(unittest.TestCase):
                 'gameUpscale': True, 'gameUpscaleQuality': 'turbo', 'gameUpscaleSharpness': 80, 'gameFpsLimit': 61,
                 'gameLowLatency': 'yes', 'gameProfiles': {'steam-570': {'upscale': 'off', 'fpsLimit': 60}}}))
             value = play.load_settings(directory)
-        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False,
+        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, frameStats=True,
                                      profiles={'steam-570': {'upscale': 'off', 'fpsLimit': 60}}))
 
     def test_one_wrong_profile_drops_them_all_like_the_shell_does(self):
@@ -68,13 +97,18 @@ class SettingsTest(unittest.TestCase):
     def test_a_profile_overrides_only_its_own_fields(self):
         value = settings(upscale=True, fpsLimit=120, lowLatency=True, profiles={'steam-570': {'upscale': 'off'}})
         self.assertEqual(play.effective_profile(value, 'steam-570'),
-                         dict(upscale='off', sharpness=50, fpsLimit=120, lowLatency=True))
+                         dict(upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, frameStats=True))
         self.assertEqual(play.effective_profile(value, 'steam-730')['upscale'], 'quality')
         self.assertEqual(play.effective_profile(value, '')['upscale'], 'quality')
 
     def test_the_hook_is_wanted_only_when_a_game_would_change(self):
-        self.assertFalse(play.hook_wanted(settings()))
-        self.assertFalse(play.hook_wanted(settings(profiles={'steam-1': {'upscale': 'off'}})))
+        self.assertFalse(play.hook_wanted(settings(), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(profiles={'steam-1': {'upscale': 'off'}}), mangohud=False))
+        # Frame rates for the summary after a game need the launch option, but only with MangoHud.
+        self.assertTrue(play.hook_wanted(settings(), mangohud=True))
+        self.assertFalse(play.hook_wanted(settings(frameStats=False), mangohud=True))
+        self.assertTrue(play.valid_profile({'replayLength': 60, 'refresh': 'max', 'voiceLevel': 50, 'musicLevel': 0}))
+        self.assertFalse(play.valid_profile({'refresh': 59}))
         self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'fpsLimit': 60}})))
         self.assertTrue(play.hook_wanted(settings(lowLatency=True)))
 

@@ -18,6 +18,7 @@ optdepends=(
   'python-numpy: faster screenshot region detection'
   'wf-recorder: screen recording'
   'gpu-screen-recorder: instant replay clips'
+  'mangohud: FPS and 1% lows in the after-game summary'
   'sound-theme-freedesktop: the sound when a clip is saved'
   'cliphist: clipboard history'
   'gtk3: launching apps from Spotlight'

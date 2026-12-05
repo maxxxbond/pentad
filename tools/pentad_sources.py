@@ -433,8 +433,40 @@ def lutris():
     return games
 
 
+PLAY_TIME = STATE / 'pentad' / 'play-time.json'
+
+
+def play_time(path=None, today=None):
+    """Hours played per game from the shell's record (quickshell/logic/game-hub.mjs):
+    {key: (today, week)} in seconds, the week being the last seven days."""
+    import datetime
+    try:
+        data = json.loads((path or PLAY_TIME).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    day = today or datetime.date.today()
+    first = (day - datetime.timedelta(days=6)).isoformat()
+    totals = {}
+    for key, game in (data.get('games') or {}).items() if isinstance(data, dict) else ():
+        days = game.get('days') if isinstance(game, dict) else None
+        if not isinstance(days, dict):
+            continue
+        week = sum(value for stamp, value in days.items() if isinstance(value, (int, float)) and first <= stamp <= day.isoformat())
+        today_value = days.get(day.isoformat(), 0)
+        totals[key] = (int(today_value) if isinstance(today_value, (int, float)) else 0, int(week))
+    return totals
+
+
+def hours(seconds):
+    minutes = seconds // 60
+    if minutes < 60:
+        return f'{minutes} min'
+    return f'{minutes // 60} h {minutes % 60} min' if minutes % 60 else f'{minutes // 60} h'
+
+
 def games():
     found = []
+    played = play_time()
     for listing in (steam, heroic, lutris):
         try:
             found += listing()
@@ -449,7 +481,9 @@ def games():
         actions = [dict(label='Play game', **game['launch'])] + game['extra']
         if game['folder'] and game['folder'].is_dir():
             actions.append(dict(label='Open folder', open=str(game['folder'])))
-        item = dict(id=game['key'], title=game['title'], subtitle=game['store'],
+        today, week = played.get(game['key'], (0, 0))
+        times = ([f'{hours(today)} today'] if today >= 60 else []) + ([f'{hours(week)} this week'] if week >= 60 else [])
+        item = dict(id=game['key'], title=game['title'], subtitle=' · '.join([game['store']] + times),
                     keywords=['game', game['store'].split(' · ')[0]], actions=actions)
         if game['icon']:
             item['icon'] = str(game['icon'])

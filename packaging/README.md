@@ -49,6 +49,7 @@ Optional. A missing program only turns off the feature that uses it:
 | Stash paste and copy | `wl-copy`, `wl-paste` (`wl-clipboard`) |
 | Screen recording | `wf-recorder` |
 | Instant replay (off until turned on in Settings → Games) | `gpu-screen-recorder` |
+| FPS and 1% lows after a game | `mangohud` |
 | Clipboard history | `cliphist`, `wl-copy` |
 | Opening apps and links | `gtk-launch` (`gtk3`), `xdg-open` (`xdg-utils`) |
 | Emoji | Noto Color Emoji (`noto-fonts-emoji`); for the 3D style `noto-fonts-emoji-3d` with fontTools (`python-fonttools`), see below |

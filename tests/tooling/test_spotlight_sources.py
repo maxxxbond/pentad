@@ -191,6 +191,21 @@ class BuiltinSourcesTest(unittest.TestCase):
         self.assertNotIn('icon', hollow)
         self.assertEqual(hollow['actions'][-1], {'label': 'Open folder', 'open': str(other / 'steamapps/common/Hollow')})
 
+    def test_games_show_how_long_they_were_played_today_and_this_week(self):
+        import datetime
+        self.steam_library()
+        today = datetime.date(2026, 12, 5)
+        record = Path(tempfile.mkdtemp()) / 'play-time.json'
+        self.addCleanup(lambda: record.unlink(missing_ok=True))
+        record.write_text(json.dumps({'games': {'steam-730': {'title': 'CS2', 'days': {
+            '2026-12-05': 4500, '2026-12-01': 7200, '2026-11-20': 9999}}, 'steam-1': 'broken'}}))
+        self.assertEqual(sources.play_time(record, today), {'steam-730': (4500, 11700)})
+        with patch.object(sources, 'play_time', return_value={'steam-730': (4500, 11700)}):
+            items = sources.games()
+        self.assertEqual(items[0]['subtitle'], 'Steam · 1 h 15 min today · 3 h 15 min this week')
+        self.assertEqual(sources.hours(2700), '45 min')
+        self.assertEqual(sources.hours(7200), '2 h')
+
     def test_games_reads_heroic_libraries_and_its_image_cache(self):
         heroic = self.home / '.config/heroic'
         (heroic / 'store_cache').mkdir(parents=True)

@@ -1,8 +1,9 @@
 // Per-app notification rules and automatic Do not disturb. Both live in the interface document:
 //
-//   notificationRules   { "<app key>": "quiet" | "off" }. An app that is not listed shows popups.
-//                       "quiet" keeps its notifications in the center without a popup; "off" drops
-//                       them, so they never reach the center either.
+//   notificationRules   { "<app key>": "quiet" | "off" | "through" }. An app that is not listed shows
+//                       popups. "quiet" keeps its notifications in the center without a popup; "off"
+//                       drops them, so they never reach the center either; "through" shows its popups
+//                       also while Do not disturb is on by itself (a game, fullscreen, a schedule).
 //   focusFullscreen     Do not disturb while the focused window is fullscreen (a game, a film, slides).
 //   focusScreenShare    Do not disturb while the screen or a window is being shared.
 //   focusSchedule       Do not disturb every day between focusFrom and focusTo ("HH:MM", local time;
@@ -16,6 +17,7 @@
 export const maxRules = 200;
 const maxKeyLength = 128;
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const ruleValues = ['quiet', 'off', 'through'];
 
 export const focusDefaults = Object.freeze({
   focusFullscreen: true,
@@ -49,20 +51,20 @@ export function validRules(value) {
   if (!isObject(value)) return false;
   const entries = Object.entries(value);
   return entries.length <= maxRules && entries.every(([key, rule]) =>
-    key !== '' && key.length <= maxKeyLength && (rule === 'quiet' || rule === 'off'));
+    key !== '' && key.length <= maxKeyLength && ruleValues.includes(rule));
 }
 
 export function ruleFor(rules, record) {
   if (!isObject(rules)) return 'show';
   const rule = rules[appKey(record)];
-  return rule === 'quiet' || rule === 'off' ? rule : 'show';
+  return ruleValues.includes(rule) ? rule : 'show';
 }
 
 // The rules after one change; "show" removes the entry.
 export function withRule(rules, key, rule) {
   const next = Object.assign({}, isObject(rules) ? rules : {});
   if (!key) return next;
-  if (rule === 'quiet' || rule === 'off') next[key] = rule;
+  if (ruleValues.includes(rule)) next[key] = rule;
   else delete next[key];
   return next;
 }
@@ -77,12 +79,20 @@ export function knownApps(history, rules) {
   }
   if (isObject(rules)) {
     for (const [key, rule] of Object.entries(rules)) {
-      if (!rows.has(key) && (rule === 'quiet' || rule === 'off'))
+      if (!rows.has(key) && ruleValues.includes(rule))
         rows.set(key, { key, name: key, icon: '', rule });
     }
   }
   return Array.from(rows.values()).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
     || a.key.localeCompare(b.key));
+}
+
+// Calls ring through automatic Do not disturb when `calls` is on: a notification whose category is a
+// call ("call", "call.incoming", "x-gnome.call"…). An app rule of its own always wins.
+export function effectiveRule(rules, record, calls) {
+  const rule = ruleFor(rules, record);
+  if (rule !== 'show' || !calls || !record) return rule;
+  return /(^|[.-])call([.-]|$)/i.test(String(record.category || '')) ? 'through' : rule;
 }
 
 // Whether a window from `hyprctl clients` covers the screen. Hyprland's fullscreen state is 0 for none,

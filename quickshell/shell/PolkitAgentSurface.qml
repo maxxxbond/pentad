@@ -172,8 +172,26 @@ Item {
                 // The compositor closed the surface (its output went away): decline rather than
                 // leave the app waiting for a dialog nobody can see.
                 onClosed: root.cancel()
+                // A password dialog never ends up in a saved clip: the whole output is blurred
+                // while it is open (services/GameHub.qml).
+                function reportPrivacy(open: bool): void {
+                    const hub = root.services ? root.services.gameHub : null;
+                    if (!hub || typeof hub.report !== "function")
+                        return;
+                    const screen = panel.screen;
+                    const scale = screen ? (screen.devicePixelRatio || 1) : 1;
+                    hub.report("polkit", open && screen ? {
+                        output: screen.name,
+                        x: 0,
+                        y: 0,
+                        width: screen.width * scale,
+                        height: screen.height * scale
+                    } : null);
+                }
+                Component.onDestruction: panel.reportPrivacy(false)
                 Component.onCompleted: {
                     panel.screen = panel.focusedScreen();
+                    panel.reportPrivacy(true);
                     const popups = root.services ? root.services.popups : null;
                     if (popups && typeof popups.close === "function")
                         popups.close();

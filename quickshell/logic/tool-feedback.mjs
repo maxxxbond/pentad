@@ -2,6 +2,8 @@
 // and the island read the same answers, so a tool never ends in silence: the button flashes the
 // tone, the island shows the title and detail. Pure functions, English source text through `text`.
 
+import { highlightTitles } from './game-hub.mjs';
+
 // How long a finished tool keeps its success or failure mark on the bar button.
 export const FLASH_MS = 1500;
 
@@ -83,7 +85,8 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
           ? { tone: 'success', title: text('Recording saved'), detail: basename(result.path), path: String(result.path || '') } : null;
       // An instant replay clip (services/InstantReplay.qml): how much it holds, and the file to play.
       // `edit`: the island opens the clip editor instead of the player.
-      case 'replay': return { tone: 'success', title: text('Clip saved'),
+      // An automatic highlight names what it caught (logic/game-hub.mjs highlightTitles).
+      case 'replay': return { tone: 'success', title: result.highlight ? text('{moment} saved', { moment: text(highlightTitle(result.highlight)) }) : text('Clip saved'),
         detail: Number.isInteger(result.seconds) && result.seconds > 0 ? lastSeconds(result.seconds, text) : '',
         path: String(result.path || ''), edit: true };
       // A recording of the whole game: only its end is news, its start shows as the island's recording.
@@ -123,4 +126,8 @@ export function exportFeedback(lastExport, text = english) {
   if (lastExport.saved && lastExport.path) return { tone: 'success', title: text('Screenshot saved'), detail: basename(lastExport.path) };
   if (lastExport.copied) return { tone: 'success', title: text('Screenshot copied'), detail: '' };
   return null;
+}
+
+function highlightTitle(label) {
+  return highlightTitles[label] || 'Highlight';
 }

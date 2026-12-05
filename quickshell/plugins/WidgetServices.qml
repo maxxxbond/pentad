@@ -68,6 +68,7 @@ QtObject {
     property var hotkeys
     property var instantText
     property var instantReplay
+    property var gameHub
     property var toolWorkspace
     property var fileInput
     property var fileTools

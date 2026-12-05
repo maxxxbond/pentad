@@ -3,7 +3,13 @@
 // helper (tools/pentad_play.py, `pentad play -- <command>`) reads them when a game starts, because
 // Gamescope has to start the game itself. A profile keeps only the fields that differ from the defaults.
 //
-//   interface.gameProfiles { "<game>": { upscale?: "off" | <quality>, fpsLimit?: <limit>, lowLatency?: bool } }
+//   interface.gameProfiles { "<game>": { upscale?: "off" | <quality>, fpsLimit?: <limit>, lowLatency?: bool,
+//                                        replayLength?: <seconds>, refresh?: "max" | <Hz>,
+//                                        voiceLevel?: <percent>, musicLevel?: <percent> } }
+//
+// The first three reach the game through `pentad play`; the rest the shell applies itself while the
+// game is open (services/GameHub.qml): its own instant replay length, the screen's refresh rate, and
+// how loud voice chat and music play next to it.
 //
 // Game keys are the ids of Spotlight's games source: steam-<appid>, heroic-<runner>-<app>, lutris-<id>.
 
@@ -12,6 +18,13 @@ export const upscaleQualities = Object.freeze(['ultra', 'quality', 'balanced', '
 export const upscaleRatios = Object.freeze({ ultra: 1.3, quality: 1.5, balanced: 1.7, performance: 2 });
 export const fpsLimits = Object.freeze([0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240]);
 export const maxGameProfiles = 500;
+// Per game only: the instant replay lengths (logic/instant-replay.mjs LENGTHS), the refresh rates a
+// game can ask its screen for ("max" is the fastest the screen has at its resolution), and the levels
+// of voice chat and music while the game plays.
+export const replayLengths = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
+export const refreshChoices = Object.freeze(['max', 60, 75, 100, 120, 144, 165, 180, 240, 280, 360]);
+export const mixLevels = Object.freeze([0, 10, 25, 50, 75, 100]);
+export const profileFields = Object.freeze(['upscale', 'fpsLimit', 'lowLatency', 'replayLength', 'refresh', 'voiceLevel', 'musicLevel']);
 export const qualityLabels = Object.freeze({ ultra: 'FSR Ultra quality', quality: 'FSR Quality', balanced: 'FSR Balanced', performance: 'FSR Performance' });
 
 export const graphicsDefaults = Object.freeze({
@@ -36,6 +49,9 @@ export function validProfile(profile) {
     if (field === 'upscale') return value === 'off' || upscaleQualities.includes(value);
     if (field === 'fpsLimit') return fpsLimits.includes(value);
     if (field === 'lowLatency') return typeof value === 'boolean';
+    if (field === 'replayLength') return replayLengths.includes(value);
+    if (field === 'refresh') return refreshChoices.includes(value);
+    if (field === 'voiceLevel' || field === 'musicLevel') return mixLevels.includes(value);
     return false;
   });
 }
@@ -84,7 +100,7 @@ export function effectiveProfile(settings, key) {
 // The profiles after one change; "default" removes the field, and an empty profile is removed.
 export function withGameProfile(profiles, key, field, value) {
   const next = Object.assign({}, isObject(profiles) ? profiles : {});
-  if (!validGameKey(key) || !['upscale', 'fpsLimit', 'lowLatency'].includes(field)) return next;
+  if (!validGameKey(key) || !profileFields.includes(field)) return next;
   const own = Object.assign({}, isObject(next[key]) ? next[key] : {});
   if (value === 'default' || value === undefined || value === null) delete own[field];
   else own[field] = value;
@@ -164,6 +180,40 @@ export function launcherRows(report, wanted) {
   return rows;
 }
 
+// "30 s", "2 min" for a replay length.
+export function lengthText(seconds) {
+  return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+}
+
+// What the shell does for a game while it is open (services/GameHub.qml), from its profile: 0 and ''
+// leave the replay length and the refresh rate as they are, -1 leaves a sound level alone.
+export function shellProfile(settings, key) {
+  const base = isObject(settings) ? settings : graphicsSettings({});
+  const own = key && isObject(base.profiles) && isObject(base.profiles[key]) ? base.profiles[key] : {};
+  return {
+    replayLength: replayLengths.includes(own.replayLength) ? own.replayLength : 0,
+    refresh: refreshChoices.includes(own.refresh) ? own.refresh : '',
+    voiceLevel: mixLevels.includes(own.voiceLevel) ? own.voiceLevel : -1,
+    musicLevel: mixLevels.includes(own.musicLevel) ? own.musicLevel : -1,
+  };
+}
+
+// The refresh rate to switch an output to for a game, or 0 to leave it: "max" is the fastest mode at
+// the output's resolution, a number the fastest mode at or below it (else the slowest above).
+// `output` is one of logic/display-layout.mjs outputsFrom().
+export function refreshTarget(output, wanted) {
+  if (!isObject(output) || !Array.isArray(output.modes) || !wanted) return 0;
+  const rates = output.modes.filter(mode => mode.width === output.width && mode.height === output.height)
+    .map(mode => Number(mode.refresh)).filter(rate => rate > 0).sort((a, b) => b - a);
+  if (!rates.length) return 0;
+  let rate = rates[0];
+  if (wanted !== 'max') {
+    const below = rates.filter(item => item <= Number(wanted) + 0.5);
+    rate = below.length ? below[0] : rates[rates.length - 1];
+  }
+  return Math.abs(rate - Number(output.refresh)) < 0.05 ? 0 : rate;
+}
+
 // The parts of a game's line in the per-game list, as English source text: what differs from the
 // defaults, or "Uses the defaults".
 export function profileSummary(profile) {
@@ -175,6 +225,11 @@ export function profileSummary(profile) {
   else if (fpsLimits.includes(own.fpsLimit)) parts.push({ text: '{fps} FPS', args: { fps: own.fpsLimit } });
   if (own.lowLatency === true) parts.push({ text: 'Low latency' });
   else if (own.lowLatency === false) parts.push({ text: 'Normal latency' });
+  if (replayLengths.includes(own.replayLength)) parts.push({ text: 'Replay {length}', args: { length: lengthText(own.replayLength) } });
+  if (own.refresh === 'max') parts.push({ text: 'Fastest refresh' });
+  else if (refreshChoices.includes(own.refresh)) parts.push({ text: '{hz} Hz', args: { hz: own.refresh } });
+  if (mixLevels.includes(own.voiceLevel)) parts.push({ text: 'Voice {percent}%', args: { percent: own.voiceLevel } });
+  if (mixLevels.includes(own.musicLevel)) parts.push({ text: 'Music {percent}%', args: { percent: own.musicLevel } });
   return parts.length ? parts : [{ text: 'Uses the defaults' }];
 }
 

@@ -7,9 +7,12 @@
                                                   Reflex through Proton's NVAPI. Anything that cannot be
                                                   worked out leaves the command as it is: the game
                                                   always starts.
-  pentad_play.py hook apply|remove|status         add Pentad's launch option to the games of Steam,
-                                                  Heroic and Lutris (apply), take it out (remove), or
-                                                  report where it is (status), as one JSON object.
+  pentad_play.py hook apply|remove|status|sync    add Pentad's launch option to the games of Steam,
+                                                  Heroic and Lutris (apply), take it out (remove),
+                                                  report where it is (status), or add or remove it as
+                                                  the settings ask (sync), as one JSON object.
+  pentad_play.py keys PID...                      the game key (steam-730, heroic-gog-…, lutris-12) each
+                                                  running game's process was started with, as JSON.
 
 Gamescope has to start the game, so the launch option `pentad play -- %command%` is the only way in:
 game mode sees a game only after it has started. A launcher is changed only while it is closed,
@@ -35,10 +38,18 @@ import pentad_sources as sources  # noqa: E402
 HOME = Path.home()
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or HOME / '.config')
 DATA = Path(os.environ.get('XDG_DATA_HOME') or HOME / '.local/share')
+STATE = Path(os.environ.get('XDG_STATE_HOME') or HOME / '.local/state')
+# MangoHud's log of frame times, read by tools/pentad_game_stats.py for the summary after a game.
+FRAMES = STATE / 'pentad' / 'frames'
+MANGOHUD_LAYERS = (Path('/usr/share/vulkan/implicit_layer.d'), DATA / 'vulkan/implicit_layer.d')
+MANGOHUD_OWN = ('MANGOHUD', 'MANGOHUD_CONFIG', 'MANGOHUD_CONFIGFILE', 'MANGOHUD_DLSYM')
 
 QUALITIES = ('ultra', 'quality', 'balanced', 'performance')
 RATIOS = dict(ultra=1.3, quality=1.5, balanced=1.7, performance=2.0)
 FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
+REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200)
+REFRESH_RATES = (60, 75, 100, 120, 144, 165, 180, 240, 280, 360)
+MIX_LEVELS = (0, 10, 25, 50, 75, 100)
 DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False)
 GAME_KEY = re.compile(r'^(?:steam-\d{1,12}|lutris-\d{1,12}|heroic-(?:legendary|gog|nile|sideload)-[^\s/]{1,200})$')
 LOW_LATENCY_DXVK = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
@@ -70,6 +81,13 @@ def valid_profile(profile):
             continue
         if field == 'lowLatency' and isinstance(value, bool):
             continue
+        # Fields the shell applies itself while the game is open (quickshell/logic/game-graphics.mjs).
+        if field == 'replayLength' and is_int(value) and value in REPLAY_LENGTHS:
+            continue
+        if field == 'refresh' and (value == 'max' or is_int(value) and value in REFRESH_RATES):
+            continue
+        if field in ('voiceLevel', 'musicLevel') and is_int(value) and value in MIX_LEVELS:
+            continue
         return False
     return True
 
@@ -93,6 +111,7 @@ def load_settings(root=None):
         sharpness=value('gameUpscaleSharpness', lambda v: is_int(v) and 0 <= v <= 100),
         fpsLimit=value('gameFpsLimit', lambda v: is_int(v) and v in FPS_LIMITS),
         lowLatency=value('gameLowLatency', lambda v: isinstance(v, bool)),
+        frameStats=document.get('gameFrameStats', True) is not False,
         profiles=profiles)
 
 
@@ -101,11 +120,24 @@ def effective_profile(settings, key):
     own = own if isinstance(own, dict) else {}
     return dict(upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
                 sharpness=settings['sharpness'], fpsLimit=own.get('fpsLimit', settings['fpsLimit']),
-                lowLatency=own.get('lowLatency', settings['lowLatency']))
+                lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True))
 
 
-def hook_wanted(settings):
+def mangohud_available(layers=MANGOHUD_LAYERS):
+    """Whether MangoHud's Vulkan layer is installed, so a game can log its frame times."""
+    for folder in layers:
+        try:
+            if any(path.name.lower().startswith('mangohud') for path in folder.glob('*.json')):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def hook_wanted(settings, mangohud=None):
     if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency']:
+        return True
+    if settings.get('frameStats') and (mangohud_available() if mangohud is None else mangohud):
         return True
     return any(profile.get('upscale', 'off') != 'off' or profile.get('fpsLimit', 0) or profile.get('lowLatency') is True
                for profile in settings['profiles'].values())
@@ -139,6 +171,25 @@ def game_key(env):
     if env.get('GAME_NAME'):
         return lutris_game(env['GAME_NAME'], env.get('GAME_DIRECTORY', ''))
     return ''
+
+
+def process_env(pid, proc='/proc'):
+    """A process's environment, or {} when it is gone or not ours."""
+    try:
+        raw = Path(proc, str(int(pid)), 'environ').read_bytes()
+    except (OSError, ValueError):
+        return {}
+    env = {}
+    for item in raw.split(b'\0'):
+        name, sep, value = item.partition(b'=')
+        if sep:
+            env[name.decode('utf-8', 'replace')] = value.decode('utf-8', 'replace')
+    return env
+
+
+def keys(pids, proc='/proc'):
+    """The game key of each window's process, for the shell's per-game settings: {pid: key or ''}."""
+    return {str(pid): game_key(process_env(pid, proc)) for pid in pids if str(pid).isdigit()}
 
 
 # ---- the command --------------------------------------------------------------------------------
@@ -195,10 +246,25 @@ def inside_gamescope(command, env):
         os.path.basename(part) in ('gamescope', '.gamescope-wrapped') for part in command)
 
 
-def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=None):
+def frame_log(env, mangohud, own_config, folder=FRAMES):
+    """MangoHud's variables for a hidden log of frame times, or a note why there is none: MangoHud is
+    not installed, or the person set it up themselves (their overlay and logs stay theirs)."""
+    if not mangohud:
+        return {}, None
+    if own_config or any(env.get(name) for name in MANGOHUD_OWN):
+        return {}, 'MangoHud is set up by you; the summary after the game shows no frame rate'
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return {}, None
+    return dict(MANGOHUD='1', MANGOHUD_CONFIG=f'no_display,autostart_log=1,log_interval=50,output_folder={folder}'), None
+
+
+def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=None, frames=None):
     """The command to run and the variables to add. `size` is the screen, `gamescope` its path,
     `vendor` the graphics card's maker ('' when unknown: every vendor's variables are added, each
-    ignored where it does not apply), `modeset` whether nvidia-drm has modeset on."""
+    ignored where it does not apply), `modeset` whether nvidia-drm has modeset on, `frames` the
+    variables that log frame times (frame_log)."""
     command, extra, notes = list(command), {}, []
     # On NVIDIA, Proton hands the game DLSS and Reflex only with its NVAPI library switched on.
     if vendor == 'nvidia' and not env.get('PROTON_ENABLE_NVAPI') and not env.get('PROTON_DISABLE_NVAPI'):
@@ -240,6 +306,9 @@ def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=No
         own = env.get('DXVK_CONFIG', '').strip().rstrip(';')
         if 'maxFrameLatency' not in own:
             extra['DXVK_CONFIG'] = f'{own}; {LOW_LATENCY_DXVK}' if own else LOW_LATENCY_DXVK
+    # Gamescope started here would log its own frames instead of the game's.
+    if frames and not scaled:
+        extra.update(frames)
     return command, extra, notes
 
 
@@ -259,8 +328,12 @@ def play(arguments, env=None, settings_root=None):
         profile = effective_profile(load_settings(settings_root), key)
         size = output_size() if profile['upscale'] != 'off' else None
         vendor = gpu_vendor()
+        frames, frame_note = frame_log(env, mangohud_available(), (CONFIG / 'MangoHud' / 'MangoHud.conf').is_file()) \
+            if profile['frameStats'] else ({}, None)
         command, extra, notes = plan(arguments, env, profile, size, shutil.which('gamescope', path=env.get('PATH')),
-                                     vendor, nvidia_modeset() if vendor == 'nvidia' else None)
+                                     vendor, nvidia_modeset() if vendor == 'nvidia' else None, frames)
+        if frame_note:
+            notes.append(frame_note)
     except Exception as error:  # the game must start even when Pentad's part fails
         notes = [f'profile not applied: {error}']
         command, extra = arguments, {}
@@ -576,7 +649,7 @@ def lutris_hook(want, command, home=HOME, config=None, write=None):
 
 def hook(action, settings_root=None, home=HOME):
     command = hook_command()
-    want = hook_wanted(load_settings(settings_root)) if action == 'status' else action == 'apply'
+    want = hook_wanted(load_settings(settings_root)) if action in ('status', 'sync') else action == 'apply'
     if '"' in command or '\\' in command:
         return dict(wanted=want, command='', launchers=[], reason='the path to pentad cannot be written into launchers')
     if not command:
@@ -597,7 +670,10 @@ def hook(action, settings_root=None, home=HOME):
 def main(argv):
     if argv[:1] == ['play']:
         return play(argv[1:])
-    if len(argv) == 2 and argv[0] == 'hook' and argv[1] in ('apply', 'remove', 'status'):
+    if argv[:1] == ['keys']:
+        print(json.dumps(keys(argv[1:65])))
+        return 0
+    if len(argv) == 2 and argv[0] == 'hook' and argv[1] in ('apply', 'remove', 'status', 'sync'):
         print(json.dumps(hook(argv[1])))
         return 0
     print(__doc__, file=sys.stderr)

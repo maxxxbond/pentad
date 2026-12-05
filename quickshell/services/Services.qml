@@ -176,6 +176,20 @@ QtObject {
         gameMode: container.gameMode
         desktop: container.desktop
         i18n: container.i18n
+        gameLength: container.gameHub.replayLength
+        privacy: container.gameHub
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Each game's own settings, CS2 highlights, the summary after a game, play time, Steam downloads,
+    // the highlights of the day and the privacy blur (logic/game-hub.mjs).
+    readonly property GameHub gameHub: GameHub {
+        config: container.config
+        gameMode: container.gameMode
+        instantReplay: container.instantReplay
+        audio: container.audio
+        desktop: container.desktop
+        jobs: container.jobs
         preview: container.preview
         safeMode: container.safeMode
     }

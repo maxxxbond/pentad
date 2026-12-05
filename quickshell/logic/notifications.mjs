@@ -161,7 +161,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
   }
   // Whether a new notification goes to the center without a popup.
   function quietNow(record) {
-    return state.dnd || record.quiet === true || (state.focus && record.urgency !== 'critical');
+    return state.dnd || record.quiet === true || (state.focus && record.urgency !== 'critical' && record.through !== true);
   }
   function hasLivePopup(key) { return popupKeys.has(key); }
   function liveRecord(key) {
@@ -195,6 +195,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
         publish(); return id;
       }
       record.quiet = input.rule === 'quiet';
+      if (input.rule === 'through') record.through = true;
       const repeated = existing || record.transient ? null : state.history.find((item) =>
         now - item.receivedAt <= REPEAT_WINDOW && sameContent(item, record));
       if (repeated) {

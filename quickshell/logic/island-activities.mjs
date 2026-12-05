@@ -35,8 +35,12 @@ export const FILE_RESULT_MS = 6000;
 // A play time reminder holds a little longer, as the bar comes back over the game only for it.
 export const REMINDER_MS = 8000;
 
+// The summary after a game holds longest: it has the most to read.
+export const SUMMARY_MS = 12000;
+
 export function transientMs(event) {
   if (event && event.kind === 'game-reminder') return REMINDER_MS;
+  if (event && event.kind === 'game-summary') return SUMMARY_MS;
   return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
 }
 
@@ -49,6 +53,21 @@ export function gameReminderEvent(reminder, played) {
 // A game closed after `played` seconds with nothing waiting: the island names the time for a moment.
 export function gamePlayedEvent(title, played) {
   return title ? { kind: 'game-played', title: String(title), played: Math.max(0, Math.floor(Number(played) || 0)) } : null;
+}
+
+// The summary after a game (logic/game-hub.mjs sessionSummary) as a passing event.
+export function gameSummaryEvent(summary) {
+  if (!summary || summary.kind !== 'game-summary' || !summary.title) return null;
+  const event = { kind: 'game-summary', title: String(summary.title), played: Math.max(0, Math.floor(summary.played || 0)),
+    captures: Math.max(0, Math.floor(summary.captures || 0)) };
+  for (const key of ['fps', 'low1', 'temperature', 'peak', 'highlights'])
+    if (Number.isFinite(summary[key]) && summary[key] > 0) event[key] = Math.floor(summary[key]);
+  return event;
+}
+
+// Pressing the summary of a game with captures opens the game overlay with them.
+export function opensCaptures(activity) {
+  return !!activity && activity.kind === 'game-summary' && activity.captures > 0;
 }
 
 // Pressing the island while it lists what waited during a game opens the notification center.
@@ -95,7 +114,8 @@ export function opensActivity(activity) {
 // leaves the island to the player or the idle logo. `jobs` (logic/jobs.mjs islandJobs) names the job
 // and how far it is; without it the island only counts `fileJobs`.
 export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null } = {}) {
+  screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
+  downloads = null } = {}) {
   if (transient && transient.until > now) return transient;
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
@@ -121,6 +141,11 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
     const status = timer && ['running', 'paused', 'finished'].indexOf(timer.status) >= 0 ? timer.status : 'running';
     return { kind: 'timer', status, remainingSeconds: Math.max(0, Math.floor((timer && timer.remainingSeconds) || 0)) };
   }
+  // Steam downloading or processing shaders (logic/game-hub.mjs downloadActivity).
+  if (downloads && downloads.title !== undefined && (downloads.count > 0))
+    return { kind: 'downloads', title: String(downloads.title || ''), count: Math.floor(downloads.count), shaders: downloads.shaders === true,
+      progress: Number.isFinite(downloads.progress) ? Math.max(0, Math.min(1, downloads.progress)) : null,
+      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0) };
   if (jobs && jobs.count > 0)
     return { kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
       progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null };
@@ -141,6 +166,15 @@ const deviceIcons = Object.freeze({
   headphones: 'devices/headphones', headset: 'devices/headset-mic', speaker: 'volume-up',
   keyboard: 'devices/keyboard', mouse: 'devices/mouse', phone: 'devices/smartphone',
 });
+
+// "1.2 GB" for a download's size.
+function bytes(value) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let amount = Math.max(0, Number(value) || 0);
+  let unit = 0;
+  while (amount >= 1000 && unit < units.length - 1) { amount /= 1000; unit += 1; }
+  return unit === 0 ? `${Math.round(amount)} B` : `${amount < 10 ? amount.toFixed(1) : Math.round(amount)} ${units[unit]}`;
+}
 
 const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) =>
   args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
@@ -171,6 +205,8 @@ export function compactValue(activity) {
     case 'device': return activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`;
     case 'file-jobs': return Number.isFinite(activity.progress) ? `${Math.round(activity.progress * 100)}%`
       : activity.count > 1 ? String(activity.count) : '';
+    case 'downloads': return Number.isFinite(activity.progress) ? `${Math.round(activity.progress * 100)}%` : '';
+    case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
     default: return '';
   }
 }
@@ -213,6 +249,24 @@ function describe(activity, text, plural) {
     case 'game-played':
       return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
         detail: text('Played {time}', { time: duration(activity.played, text) }) };
+    case 'game-summary': {
+      const parts = [text('Played {time}', { time: duration(activity.played, text) })];
+      if (activity.fps > 0) parts.push(text('{fps} FPS', { fps: activity.fps }));
+      if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
+      if (activity.temperature > 0) parts.push(text('GPU {degrees} °C', { degrees: activity.temperature }));
+      if (activity.captures > 0) parts.push(plural(activity.captures, '{count} capture', '{count} captures'));
+      const view = { icon: 'activity/leaderboard', tone: 'text', title: activity.title, detail: parts.join(' · ') };
+      return activity.captures > 0 ? Object.assign(view, { hoverIcon: 'activity/replay', hoverTitle: text('Show captures') }) : view;
+    }
+    case 'downloads': {
+      const title = activity.shaders ? text('Processing shaders')
+        : activity.count > 1 ? plural(activity.count, '{count} download', '{count} downloads') : text('Downloading');
+      const parts = [];
+      if (activity.title) parts.push(activity.title);
+      if (!activity.shaders && activity.total > 0) parts.push(text('{done} of {total}', { done: bytes(activity.done), total: bytes(activity.total) }));
+      return { icon: 'activity/download', tone: 'text', busy: activity.shaders, title, detail: parts.join(' · '),
+        progress: Number.isFinite(activity.progress) ? activity.progress : null };
+    }
     case 'timer':
       return activity.status === 'finished'
         ? { icon: 'activity/timer', tone: 'success', title: text('Finished'), detail: '' }

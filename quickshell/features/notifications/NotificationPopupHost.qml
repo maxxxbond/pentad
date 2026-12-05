@@ -55,6 +55,26 @@ Item {
     }
     onOutputIdChanged: refreshRoutes()
     Component.onCompleted: refreshRoutes()
+    // Where the cards are, in the output's physical pixels, so a clip saved while they showed can be
+    // blurred there (services/GameHub.qml, "Blur notifications in clips"). Generous on purpose: the
+    // whole corner from the top edge down to the last card.
+    readonly property var privacyBox: {
+        if (count === 0 || !barWindow.screen)
+            return null;
+        const scale = barWindow.screen.devicePixelRatio || 1;
+        const width = 360 + 48;
+        return {
+            output: outputId,
+            x: Math.max(0, barWindow.width - width) * scale,
+            y: 0,
+            width: width * scale,
+            height: (belowBar + 12 + expandedHeight + 16) * scale
+        };
+    }
+    onPrivacyBoxChanged: if (services.gameHub && typeof services.gameHub.report === "function")
+        services.gameHub.report("popups:" + outputId, privacyBox)
+    Component.onDestruction: if (services.gameHub && typeof services.gameHub.report === "function")
+        services.gameHub.report("popups:" + outputId, null)
     objectName: "notification-popup-host"
     // Notification stack: with several toasts the front card sits at full size and two edges peek out
     // behind it (scale -5% per level); hovering the pile fans it out. Timing follows Kokonut UI's

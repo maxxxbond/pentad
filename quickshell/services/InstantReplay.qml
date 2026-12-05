@@ -23,6 +23,11 @@ import "../logic/game-care.mjs" as Care
 // folder is kept under its size limit, and the capture can make a sound and land on the clipboard;
 // each of those is a setting. With game-only sound the buffer waits for the game's own sound streams
 // (pactl) and records those alone; when none show up in time it records everything you hear.
+//
+// The game hub (services/GameHub.qml) sets the per-game replay length (gameLength), saves automatic
+// highlights through saveLast(seconds, label), and, with "Blur notifications in clips", hands back the
+// places where popups or a password dialog showed; deliver() blurs those in the saved file first
+// (tools/pentad_redact.py).
 QtObject {
     id: root
     property var config
@@ -33,7 +38,13 @@ QtObject {
     property bool safeMode: false
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
-    readonly property var settings: Rules.replaySettings(documentValue)
+    readonly property var baseSettings: Rules.replaySettings(documentValue)
+    // A game's own replay length (Settings → Games → Each game, services/GameHub.qml) while it is open.
+    property int gameLength: 0
+    readonly property var settings: gameLength > 0 && gameOpen ? Object.assign({}, baseSettings, { seconds: gameLength }) : baseSettings
+    // Blurs popups and password prompts out of captures (services/GameHub.qml redactionsFor()).
+    property var privacy: null
+    readonly property string helpersDir: config && config.helperPath ? String(config.helperPath).replace(/\/[^\/]*$/, "") : ""
     // What the recorder can do on this computer (gpu-screen-recorder --info), once at start: a codec the
     // card cannot encode becomes H.264, and game-only sound needs application audio.
     property var recorderInfo: null
@@ -55,6 +66,11 @@ QtObject {
     property bool stopping: false
     property bool saving: false
     property int savingSeconds: 0
+    // What an automatic highlight caught ('3k', 'ace'…), for the island; '' for a clip saved by key.
+    property string savingLabel: ""
+    // The screen the buffer and a recording of its own keep, for the privacy blur.
+    property string bufferOutput: ""
+    property string soloOutput: ""
     property double startedAt: 0
     property string lastError: ""
     property string runningKey: ""
@@ -175,6 +191,7 @@ QtObject {
             return;
         }
         runningKey = key;
+        bufferOutput = focusedScreen() ? focusedScreen().name : "";
         started = false;
         stopping = false;
         lastError = "";
@@ -197,6 +214,7 @@ QtObject {
     function finish(kind, result) {
         if (kind === "replay") {
             saving = false;
+            savingLabel = "";
             saveDeadline.stop();
         }
         if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
@@ -207,8 +225,23 @@ QtObject {
         }
     }
 
-    // A saved capture: into its game's folder first (when sorted by game), then finish().
-    function deliver(kind, result, title) {
+    // A saved capture: popups and password prompts that showed while it was recorded are blurred out
+    // first (`span`: { output, start, end } in ms), then it moves into its game's folder (when sorted
+    // by game), then finish().
+    function deliver(kind, result, title, span) {
+        const boxes = result && result.ok && span && privacy && typeof privacy.redactionsFor === "function"
+            ? privacy.redactionsFor(span.output, span.start, span.end) : [];
+        if (boxes.length && helpersDir) {
+            const redactor = redactorComponent.createObject(root, { kind: kind, result: result, title: title || "",
+                command: ["python3", helpersDir + "/pentad_redact.py", result.path, JSON.stringify(boxes)] });
+            if (redactor) {
+                redactor.running = true;
+                return;
+            }
+        }
+        sortAndFinish(kind, result, title);
+    }
+    function sortAndFinish(kind, result, title) {
         const place = result && result.ok && settings.perGame ? Rules.sortedPlace(result.path, directory, title) : null;
         if (!place) {
             finish(kind, result);
@@ -237,11 +270,13 @@ QtObject {
     }
 
     // The save key: writes the whole buffer to a clip, or says why it cannot.
-    function save() { return saveLast(0); }
+    function save() { return saveLast(0, ""); }
 
-    // Writes the last `seconds` of the buffer (one of Rules.SAVE_WINDOWS), or all of it for 0.
-    function saveLast(seconds) {
+    // Writes the last `seconds` of the buffer (one of Rules.SAVE_WINDOWS), or all of it for 0. `label`
+    // names an automatic highlight; it saves quietly when the buffer is not ready.
+    function saveLast(seconds, label) {
         if (saving) return false;
+        if (label && !active) return false;
         const state = Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
             available: available, running: active, failed: failed });
         if (state !== "save") {
@@ -251,6 +286,7 @@ QtObject {
             return false;
         }
         saving = true;
+        savingLabel = label || "";
         savingSeconds = seconds > 0 && seconds < settings.seconds ? seconds : 0;
         if (desktop) desktop.toolWorking = "replay";
         saveDeadline.restart();
@@ -291,6 +327,7 @@ QtObject {
             recorder.signal(Rules.SIGINT);
         }
         soloPath = path;
+        soloOutput = screen.name;
         soloRecorder.command = next;
         soloRecorder.running = true;
         return true;
@@ -312,12 +349,13 @@ QtObject {
     }
 
     function recordingSaved(path) {
+        const since = recordingSince;
         bufferRecording = false;
         recordingStopping = false;
         recordingDeadline.stop();
         recordingSince = 0;
         deliver("game-record", path ? { ok: true, reason: "ok", message: "", path: path }
-            : { ok: false, reason: "record-failed", message: "" }, gameTitle());
+            : { ok: false, reason: "record-failed", message: "" }, gameTitle(), { output: bufferOutput, start: since, end: Date.now() });
         Qt.callLater(reconcile);
     }
 
@@ -482,11 +520,14 @@ QtObject {
                     return;
                 }
                 if (!root.saving) return;
-                const whole = Rules.clipSeconds(root.settings.seconds, root.startedAt, Date.now());
+                const now = Date.now();
+                const whole = Rules.clipSeconds(root.settings.seconds, root.startedAt, now);
+                const seconds = root.savingSeconds > 0 ? Math.min(root.savingSeconds, whole) : whole;
+                const result = { ok: true, reason: "ok", message: "", path: path, seconds: seconds };
+                if (root.savingLabel) result.highlight = root.savingLabel;
                 // Still "saving" until it has moved, so a second press waits.
                 root.saveDeadline.stop();
-                root.deliver("replay", { ok: true, reason: "ok", message: "", path: path,
-                    seconds: root.savingSeconds > 0 ? Math.min(root.savingSeconds, whole) : whole }, root.gameTitle());
+                root.deliver("replay", result, root.gameTitle(), { output: root.bufferOutput, start: now - seconds * 1000, end: now });
             }
         }
         stderr: SplitParser {
@@ -531,12 +572,13 @@ QtObject {
         onRunningChanged: {
             if (running) return;
             const ok = began && Date.now() - since > 1000;
+            const span = { output: root.soloOutput, start: since, end: Date.now() };
             if (!began) root.available = false;
             began = false;
             since = 0;
             root.recordingSince = 0;
             root.deliver("game-record", ok ? { ok: true, reason: "ok", message: "", path: root.soloPath }
-                : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" }, root.gameTitle());
+                : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" }, root.gameTitle(), span);
             if (!ok && root.available) root.failure(root.lastError);
             root.soloPath = "";
             Qt.callLater(root.reconcile);
@@ -559,6 +601,25 @@ QtObject {
             // grim never started.
             root.finish("game-shot", { ok: false, reason: "missing-grim", message: "" });
             path = "";
+        }
+    }
+
+    // Blurs private boxes out of one capture in place; a capture that cannot be changed stays as it was.
+    property Component redactorComponent: Component {
+        Process {
+            id: redactor
+            property string kind: ""
+            property var result: null
+            property string title: ""
+            property bool done: false
+            stdout: StdioCollector {}
+            stderr: StdioCollector {}
+            // Also when python never started: the capture goes on as it is.
+            onRunningChanged: if (!running && !redactor.done) {
+                redactor.done = true;
+                root.sortAndFinish(redactor.kind, redactor.result, redactor.title);
+                redactor.destroy();
+            }
         }
     }
 

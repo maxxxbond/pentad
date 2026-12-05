@@ -207,6 +207,45 @@ class FileOperationTests(unittest.TestCase):
         self.assertEqual(len(probe(self.root / fitted['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 1)
         self.assertAlmostEqual(float(probe(self.root / fitted['name'], '-show_entries', 'format=duration')[0]), 2.0, delta=0.2)
 
+    @unittest.skipUnless(have('ffmpeg') and have('ffprobe'), 'ffmpeg is required')
+    def test_highlights_of_the_day_join_clips_with_a_crossfade(self):
+        first, second, silent = self.root / 'Replay_1.mp4', self.root / 'Replay_2.mp4', self.root / 'Replay_3.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x180:rate=30',
+                        '-f', 'lavfi', '-i', 'sine=duration=2', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=2',
+                        '-map', '0', '-map', '1', '-map', '2', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', str(first)], check=True)
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=640x360:rate=60',
+                        '-f', 'lavfi', '-i', 'sine=duration=2', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', str(second)], check=True)
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x180:rate=30',
+                        '-c:v', 'libx264', str(silent)], check=True)
+        reel = self.run_op('media.reel', [first, second, silent], name='Highlights_2026-12-05')['outputs'][0]
+        self.assertEqual(reel['name'], 'Highlights_2026-12-05.mp4')
+        out = self.root / reel['name']
+
+        def probe(*entries):
+            return subprocess.run(['ffprobe', '-v', 'error', *entries, '-of', 'csv=p=0', str(out)],
+                                  capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(probe('-select_streams', 'v:0', '-show_entries', 'stream=width,height'), ['320,180'])
+        self.assertEqual(len(probe('-select_streams', 'a', '-show_entries', 'stream=index')), 1)
+        self.assertAlmostEqual(float(probe('-show_entries', 'format=duration')[0]), 5.0, delta=0.3)
+        with self.assertRaises(ToolError):
+            self.run_op('media.reel', [first, second], name='../x')
+
+    @unittest.skipUnless(have('ffmpeg') and have('ffprobe'), 'ffmpeg is required')
+    def test_private_boxes_are_blurred_in_place(self):
+        import pentad_redact
+        clip = self.root / 'Replay_9.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x180:rate=10',
+                        '-f', 'lavfi', '-i', 'sine=duration=2', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=2',
+                        '-map', '0', '-map', '1', '-map', '2', '-shortest', '-c:v', 'libx264', '-c:a', 'aac', str(clip)], check=True)
+        before = clip.read_bytes()
+        self.assertEqual(pentad_redact.redact(clip, [{'from': 0.5, 'to': 1.5, 'x': 200, 'y': 0, 'width': 400, 'height': 90}]), {'ok': True})
+        self.assertNotEqual(clip.read_bytes(), before)
+        tracks = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', str(clip)],
+                                capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(len(tracks), 2)
+        self.assertEqual(pentad_redact.redact(clip, [{'from': 1, 'to': 0.5, 'x': 0, 'y': 0, 'width': 50, 'height': 50}])['ok'], False)
+        self.assertEqual(sorted(path.name for path in self.root.iterdir() if path.name.startswith('.pentad-private')), [])
+
     @unittest.skipUnless(have('7z') and have('tar'), '7-Zip and tar are required')
     def test_archive_round_trips_and_encrypted_archives(self):
         (self.root / 'one').mkdir()
