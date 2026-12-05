@@ -131,6 +131,8 @@ export function sessionSummary({ title = '', played = 0, frames = null, temperat
 // --- Play time ------------------------------------------------------------------------------------
 
 export const KEEP_DAYS = 60;
+// Finished sessions kept for the game hub's Stats tab.
+export const KEEP_SESSIONS = 40;
 
 export function dayOf(date) {
   return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
@@ -153,22 +155,44 @@ export function parsePlayTime(text) {
       if (/^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(seconds) && seconds > 0) days[day] = Math.min(86400, Math.floor(seconds));
     games[key] = { title: String(game.title || key).slice(0, 160), days };
   }
-  return { games };
+  const recent = (isObject(data) && Array.isArray(data.recent) ? data.recent : []).map(recentSession).filter(Boolean).slice(-KEEP_SESSIONS);
+  return { games, recent };
+}
+
+// --- Recent sessions (the game hub's Stats tab) ------------------------------------------------------
+
+
+function recentSession(value) {
+  if (!isObject(value) || typeof value.title !== 'string' || !value.title || !(value.ended > 0)) return null;
+  const session = { title: value.title.slice(0, 160), key: typeof value.key === 'string' ? value.key.slice(0, 220) : '',
+    played: whole(value.played), ended: whole(value.ended) };
+  if (value.fps > 0) Object.assign(session, { fps: whole(value.fps), low1: whole(value.low1) });
+  return session;
+}
+
+// The history with one more finished session (a sessionSummary with its game key), the oldest
+// dropped past KEEP_SESSIONS.
+export function addSession(history, summary, key, ended) {
+  const value = isObject(history) ? history : {};
+  const session = isObject(summary) ? recentSession(Object.assign({}, summary, { key: String(key || ''), ended })) : null;
+  const recent = (Array.isArray(value.recent) ? value.recent : []).concat(session ? [session] : []).slice(-KEEP_SESSIONS);
+  return { games: isObject(value.games) ? value.games : {}, recent };
 }
 
 // The history after `seconds` more of play of one game on `day`; days older than KEEP_DAYS before
 // `day` are dropped.
 export function addPlayTime(history, key, title, day, seconds) {
   const games = Object.assign({}, isObject(history) && isObject(history.games) ? history.games : {});
+  const recent = isObject(history) && Array.isArray(history.recent) ? history.recent : [];
   const add = whole(seconds);
-  if (!key || !add || !/^\d{4}-\d\d-\d\d$/.test(day)) return { games };
+  if (!key || !add || !/^\d{4}-\d\d-\d\d$/.test(day)) return { games, recent };
   const cutoff = shiftDay(day, -KEEP_DAYS);
   const game = isObject(games[key]) ? games[key] : { title: '', days: {} };
   const days = {};
   for (const [stamp, value] of Object.entries(game.days || {})) if (stamp >= cutoff) days[stamp] = value;
   days[day] = Math.min(86400, (days[day] || 0) + add);
   games[key] = { title: String(title || game.title || key), days };
-  return { games };
+  return { games, recent };
 }
 
 export function shiftDay(day, delta) {

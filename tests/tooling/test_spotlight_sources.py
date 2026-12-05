@@ -188,6 +188,9 @@ class BuiltinSourcesTest(unittest.TestCase):
         self.assertEqual(cs['image'], str(steam / 'appcache/librarycache/730/header.jpg'))
         self.assertEqual(cs['icon'], str(steam / 'appcache/librarycache/730' / ('a' * 40 + '.jpg')))
         self.assertEqual(hollow['image'], str(steam / 'appcache/librarycache/367520_library_600x900.jpg'))
+        # The hub's tall cover comes from the same cache; a game without one has none.
+        self.assertEqual(hollow['cover'], str(steam / 'appcache/librarycache/367520_library_600x900.jpg'))
+        self.assertNotIn('hero', hollow)
         self.assertNotIn('icon', hollow)
         self.assertEqual(hollow['actions'][-1], {'label': 'Open folder', 'open': str(other / 'steamapps/common/Hollow')})
 
@@ -245,6 +248,7 @@ class BuiltinSourcesTest(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]['actions'][0], {'label': 'Play game', 'open': 'lutris:rungameid/3'})
         self.assertEqual(items[0]['image'], str(data / 'coverart' / 'osu.jpg'))
+        self.assertEqual(items[0]['cover'], str(data / 'coverart' / 'osu.jpg'))
         self.assertEqual(items[0]['icon'], str(icons / 'lutris_osu.png'))
 
     def test_games_survive_broken_launcher_files(self):

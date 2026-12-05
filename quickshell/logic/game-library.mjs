@@ -1,0 +1,239 @@
+// The game hub's screen (shell/GameOverlayHost.qml, features/gamecapture/GameHubView.qml): four
+// tabs over the whole screen, opened by Alt+Z or the gamepad's guide button. Qt-free.
+//
+//   now       the game that runs: back to it, saves of the replay, the sound mix, Steam downloads;
+//   games     the library: Steam, Heroic and Lutris games (tools/pentad_sources.py games) and the
+//             desktop entries that are games, with their hours and clips;
+//   replays   clips, recordings and screenshots, by game, with the editor;
+//   stats     the week's play time per day and per game, sessions and frame rates.
+//
+// A gamepad, the arrow keys or the mouse move one focus through a tab: `moveFocus` walks rows of
+// different lengths, so a row of buttons above a grid of tiles works the same way as the grid.
+
+export const HUB_TABS = Object.freeze(['now', 'games', 'replays', 'stats']);
+// The guide button held this long opens Steam Big Picture instead of the hub.
+export const GUIDE_HOLD_MS = 800;
+export const BIG_PICTURE_URL = 'steam://open/bigpicture';
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const whole = value => Math.max(0, Math.floor(Number(value) || 0));
+const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const picture = value => {
+  const path = text(value, 1024);
+  return path.startsWith('/') && !path.includes('/../') ? path : '';
+};
+export const normalTitle = title => String(title || '').toLocaleLowerCase().replace(/[\s\-_:.,;'"’!?™®©()[\]]+/g, '');
+
+// --- Tabs ------------------------------------------------------------------------------------------
+
+export function hubTab(value) { return HUB_TABS.includes(value) ? value : ''; }
+
+// The tab the hub opens on: what runs now while a game is open, else the library.
+export function defaultTab(gameOpen) { return gameOpen ? 'now' : 'games'; }
+
+// The tab LB (-1) or RB (1) leads to; the row wraps around.
+export function stepTab(tab, step) {
+  const index = Math.max(0, HUB_TABS.indexOf(tab));
+  return HUB_TABS[(index + (step < 0 ? HUB_TABS.length - 1 : 1)) % HUB_TABS.length];
+}
+
+// --- Focus -----------------------------------------------------------------------------------------
+
+// Row lengths for `count` tiles in rows of `columns`.
+export function gridRows(count, columns) {
+  const rows = [];
+  const across = Math.max(1, whole(columns));
+  for (let left = whole(count); left > 0; left -= across) rows.push(Math.min(across, left));
+  return rows;
+}
+
+// The focus after one move. `rows` lists how many items each row holds (empty rows are skipped),
+// `position` is { row, col }; a move past an edge stays where it is.
+export function moveFocus(rows, position, direction) {
+  const lengths = (Array.isArray(rows) ? rows : []).map(whole);
+  const here = clampFocus(lengths, position);
+  if (here.row < 0) return here;
+  if (direction === 'left' || direction === 'right') {
+    const col = here.col + (direction === 'left' ? -1 : 1);
+    return col >= 0 && col < lengths[here.row] ? { row: here.row, col } : here;
+  }
+  if (direction !== 'up' && direction !== 'down') return here;
+  const step = direction === 'up' ? -1 : 1;
+  for (let row = here.row + step; row >= 0 && row < lengths.length; row += step)
+    if (lengths[row] > 0) return { row, col: Math.min(here.col, lengths[row] - 1) };
+  return here;
+}
+
+// A focus that exists in `rows`: the nearest item, or { row: -1, col: 0 } when there is none.
+export function clampFocus(rows, position) {
+  const lengths = (Array.isArray(rows) ? rows : []).map(whole);
+  const wanted = isObject(position) ? position : {};
+  let row = Math.min(Math.max(0, whole(wanted.row)), lengths.length - 1);
+  if (row < 0) return { row: -1, col: 0 };
+  if (!lengths[row]) {
+    const below = lengths.findIndex((length, index) => index > row && length > 0);
+    const above = lengths.slice(0, row).map((length, index) => length > 0 ? index : -1).filter(index => index >= 0).pop();
+    row = below >= 0 ? below : above === undefined ? -1 : above;
+    if (row < 0) return { row: -1, col: 0 };
+  }
+  return { row, col: Math.min(whole(wanted.col), lengths[row] - 1) };
+}
+
+// --- Library ---------------------------------------------------------------------------------------
+
+// Seconds per game: by its key, else by its title (a game counted before it had a key).
+function playFor(playTime, key, title, today) {
+  const games = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
+  let entry = key && isObject(games[key]) ? games[key] : null;
+  if (!entry) {
+    const wanted = normalTitle(title);
+    entry = Object.values(games).find(game => isObject(game) && wanted && normalTitle(game.title) === wanted) || null;
+  }
+  const days = entry && isObject(entry.days) ? entry.days : {};
+  const from = shiftDay(today, -6);
+  let total = 0, week = 0;
+  for (const [day, seconds] of Object.entries(days)) {
+    total += whole(seconds);
+    if (day >= from && day <= today) week += whole(seconds);
+  }
+  return { total, week, today: whole(days[today]) };
+}
+
+function clipsFor(captures, title) {
+  const wanted = normalTitle(title);
+  return wanted ? (Array.isArray(captures) ? captures : []).filter(capture => isObject(capture) && normalTitle(capture.game) === wanted).length : 0;
+}
+
+// The library: the games source's items (last played first) and then the game desktop entries
+// (`apps`, logic/spotlight-sources.mjs gameApps), each as
+//   { id, key, title, store, cover, hero, icon, iconName, launch: { kind: 'open', target } |
+//     { kind: 'app', desktopId }, total, week, today, clips }.
+// `store` is '' for a desktop entry; the view names it.
+export function libraryGames(items, apps, playTime, captures, today) {
+  const games = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(items) ? items.slice(0, 400) : []) {
+    if (!isObject(raw)) continue;
+    const title = text(raw.title, 256);
+    const action = Array.isArray(raw.actions) ? raw.actions.find(item => isObject(item) && typeof item.open === 'string') : null;
+    const target = action ? text(action.open, 2048) : '';
+    const id = text(raw.id, 200) || title;
+    if (!title || !target || seen.has(id)) continue;
+    seen.add(id);
+    const icon = picture(raw.icon);
+    const image = picture(raw.image);
+    games.push(Object.assign({
+      id, key: id, title, store: text(String(raw.subtitle || '').split(' · ')[0], 64),
+      cover: picture(raw.cover), hero: picture(raw.hero) || image, image, icon, iconName: '',
+      launch: { kind: 'open', target },
+    }, playFor(playTime, id, title, today), { clips: clipsFor(captures, title) }));
+  }
+  const titles = new Set(games.map(game => normalTitle(game.title)));
+  const shortcuts = (Array.isArray(apps) ? apps : []).filter(app => isObject(app) && typeof app.id === 'string' && text(app.name, 256)
+    && !titles.has(normalTitle(app.name)));
+  for (const app of shortcuts.slice(0, 200)) {
+    const title = text(app.name, 256);
+    games.push(Object.assign({
+      id: 'app-' + app.id, key: '', title, store: '', cover: '', hero: '', image: '', icon: '',
+      iconName: text(app.iconName, 256), launch: { kind: 'app', desktopId: app.id },
+    }, playFor(playTime, '', title, today), { clips: clipsFor(captures, title) }));
+  }
+  return games;
+}
+
+// The game the library's banner shows: the one played most recently this week, else the first.
+export function featuredGame(games, playTime) {
+  const list = Array.isArray(games) ? games : [];
+  if (!list.length) return null;
+  const recent = isObject(playTime) && Array.isArray(playTime.recent) ? playTime.recent : [];
+  for (let index = recent.length - 1; index >= 0; index--) {
+    const wanted = normalTitle(recent[index].title);
+    const found = list.find(game => (recent[index].key && game.key === recent[index].key) || normalTitle(game.title) === wanted);
+    if (found) return found;
+  }
+  return list.find(game => game.week > 0) || list[0];
+}
+
+// The command that starts a library game.
+export function launchCommand(game) {
+  if (!isObject(game) || !isObject(game.launch)) return [];
+  const quiet = ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh'];
+  if (game.launch.kind === 'open' && game.launch.target) return quiet.concat(['xdg-open', game.launch.target]);
+  if (game.launch.kind === 'app' && game.launch.desktopId) return quiet.concat(['gtk-launch', '--', game.launch.desktopId]);
+  return [];
+}
+
+// --- Replays ---------------------------------------------------------------------------------------
+
+// The games that have captures, most first: [{ game, count }].
+export function captureGames(captures) {
+  const counts = new Map();
+  for (const capture of Array.isArray(captures) ? captures : [])
+    if (isObject(capture) && capture.game) counts.set(capture.game, (counts.get(capture.game) || 0) + 1);
+  return [...counts.entries()].map(([game, count]) => ({ game, count }))
+    .sort((a, b) => b.count - a.count || a.game.localeCompare(b.game));
+}
+
+// The captures of one game ('' for all).
+export function capturesOf(captures, game) {
+  const list = Array.isArray(captures) ? captures.filter(isObject) : [];
+  return game ? list.filter(capture => capture.game === game) : list;
+}
+
+// --- Stats -----------------------------------------------------------------------------------------
+
+export function dayOf(date) {
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+export function shiftDay(day, delta) {
+  const [year, month, date] = String(day).split('-').map(Number);
+  return dayOf(new Date(year, month - 1, date + delta));
+}
+
+// The week up to `today`: { days: [{ day, seconds }] oldest first, total, lastWeek, peak,
+// top: [{ key, title, seconds }] (at most five) }.
+export function weekStats(playTime, today) {
+  const games = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
+  const days = [];
+  for (let back = 6; back >= 0; back--) days.push({ day: shiftDay(today, -back), seconds: 0 });
+  const from = days[0].day, lastFrom = shiftDay(today, -13);
+  let lastWeek = 0;
+  const top = [];
+  for (const [key, game] of Object.entries(games)) {
+    if (!isObject(game) || !isObject(game.days)) continue;
+    let seconds = 0;
+    for (const [day, value] of Object.entries(game.days)) {
+      const amount = whole(value);
+      if (day >= from && day <= today) {
+        seconds += amount;
+        const slot = days.find(item => item.day === day);
+        if (slot) slot.seconds += amount;
+      } else if (day >= lastFrom && day < from) lastWeek += amount;
+    }
+    if (seconds > 0) top.push({ key, title: String(game.title || key), seconds });
+  }
+  top.sort((a, b) => b.seconds - a.seconds || a.title.localeCompare(b.title));
+  const total = days.reduce((sum, item) => sum + item.seconds, 0);
+  return { days, total, lastWeek, peak: Math.max(0, ...days.map(item => item.seconds)), top: top.slice(0, 5) };
+}
+
+// Sessions of the week from the play-time file's `recent` list: { count, longest: { title, played }
+// or null, fps (the average of the sessions that measured it, 0 without) }.
+export function sessionStats(recent, today) {
+  const from = shiftDay(today, -6);
+  const list = (Array.isArray(recent) ? recent : []).filter(item => isObject(item) && item.ended > 0
+    && dayOf(new Date(item.ended)) >= from);
+  const longest = list.reduce((best, item) => !best || item.played > best.played ? item : best, null);
+  const measured = list.filter(item => item.fps > 0);
+  return {
+    count: list.length,
+    longest: longest ? { title: longest.title, played: longest.played } : null,
+    fps: measured.length ? Math.round(measured.reduce((sum, item) => sum + item.fps, 0) / measured.length) : 0,
+  };
+}
+
+// Hours and minutes of a length in seconds, for "{hours} h {minutes} min".
+export function durationParts(seconds) {
+  const minutes = Math.floor(whole(seconds) / 60);
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}

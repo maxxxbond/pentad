@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { HUB_TABS, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
+  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats }
+  from '../../quickshell/logic/game-library.mjs';
+
+test('the hub opens on what runs now during a game, else on the library; LB and RB wrap', () => {
+  assert.deepEqual(HUB_TABS, ['now', 'games', 'replays', 'stats']);
+  assert.equal(defaultTab(true), 'now');
+  assert.equal(defaultTab(false), 'games');
+  assert.equal(stepTab('now', -1), 'stats');
+  assert.equal(stepTab('stats', 1), 'now');
+  assert.equal(stepTab('nope', 1), 'games');
+  assert.equal(hubTab('replays'), 'replays');
+  assert.equal(hubTab('x'), '');
+});
+
+test('focus walks rows of different lengths and stops at the edges', () => {
+  const rows = [2, 0].concat(gridRows(7, 3));
+  assert.deepEqual(gridRows(7, 3), [3, 3, 1]);
+  assert.deepEqual(moveFocus(rows, { row: 0, col: 1 }, 'down'), { row: 2, col: 1 });
+  assert.deepEqual(moveFocus(rows, { row: 2, col: 2 }, 'up'), { row: 0, col: 1 });
+  assert.deepEqual(moveFocus(rows, { row: 3, col: 2 }, 'down'), { row: 4, col: 0 });
+  assert.deepEqual(moveFocus(rows, { row: 4, col: 0 }, 'down'), { row: 4, col: 0 });
+  assert.deepEqual(moveFocus(rows, { row: 2, col: 0 }, 'left'), { row: 2, col: 0 });
+  assert.deepEqual(moveFocus(rows, { row: 2, col: 0 }, 'right'), { row: 2, col: 1 });
+  assert.deepEqual(clampFocus(rows, { row: 1, col: 5 }), { row: 2, col: 2 });
+  assert.deepEqual(clampFocus([], { row: 0, col: 0 }), { row: -1, col: 0 });
+  assert.deepEqual(clampFocus([2, 0], { row: 1, col: 0 }), { row: 0, col: 0 });
+});
+
+test('the library joins the games source, game shortcuts, hours and clips', () => {
+  const playTime = { games: {
+    'steam-730': { title: 'Counter-Strike 2', days: { '2026-12-05': 600, '2026-11-01': 3600 } },
+    'osu!': { title: 'osu!', days: { '2026-12-04': 120 } },
+  }, recent: [] };
+  const items = [
+    { id: 'steam-730', title: 'Counter-Strike 2', subtitle: 'Steam · 10 min today', actions: [{ label: 'Play game', open: 'steam://rungameid/730' }],
+      cover: '/c/730.jpg', image: '/c/header.jpg', icon: '/c/icon.jpg' },
+    { id: 'broken', title: 'No action', actions: [] },
+  ];
+  const apps = [{ id: 'osu.desktop', name: 'osu!', iconName: 'osu' }, { id: 'cs2.desktop', name: 'Counter Strike 2' }];
+  const captures = [{ game: 'Counter-Strike 2', path: '/v/a.mp4' }, { game: 'Counter-Strike 2', path: '/v/b.mp4' }, { game: '', path: '/v/c.mp4' }];
+  const games = libraryGames(items, apps, playTime, captures, '2026-12-05');
+  assert.equal(games.length, 2);
+  assert.deepEqual(games[0], { id: 'steam-730', key: 'steam-730', title: 'Counter-Strike 2', store: 'Steam',
+    cover: '/c/730.jpg', hero: '/c/header.jpg', image: '/c/header.jpg', icon: '/c/icon.jpg', iconName: '',
+    launch: { kind: 'open', target: 'steam://rungameid/730' }, total: 4200, week: 600, today: 600, clips: 2 });
+  assert.equal(games[1].store, '');
+  assert.equal(games[1].week, 120);
+  assert.deepEqual(games[1].launch, { kind: 'app', desktopId: 'osu.desktop' });
+  assert.deepEqual(launchCommand(games[1]).slice(-3), ['gtk-launch', '--', 'osu.desktop']);
+  assert.deepEqual(launchCommand(games[0]).slice(-2), ['xdg-open', 'steam://rungameid/730']);
+  assert.deepEqual(launchCommand({}), []);
+  assert.equal(featuredGame(games, { recent: [{ title: 'osu!', ended: 1 }] }).id, 'app-osu.desktop');
+  assert.equal(featuredGame(games, { recent: [] }).id, 'steam-730');
+  assert.equal(featuredGame([], {}), null);
+});
+
+test('replays filter by game folder', () => {
+  const captures = [{ game: 'Dota 2' }, { game: 'CS2' }, { game: 'CS2' }, { game: '' }];
+  assert.deepEqual(captureGames(captures), [{ game: 'CS2', count: 2 }, { game: 'Dota 2', count: 1 }]);
+  assert.equal(capturesOf(captures, 'CS2').length, 2);
+  assert.equal(capturesOf(captures, '').length, 4);
+});
+
+test('the week sums play time per day and per game, with last week to compare', () => {
+  const stats = weekStats({ games: {
+    a: { title: 'Alpha', days: { '2026-12-05': 3600, '2026-12-01': 1800, '2026-11-27': 600, '2026-11-01': 9999 } },
+    b: { title: 'Beta', days: { '2026-11-29': 7200 } },
+  } }, '2026-12-05');
+  assert.equal(stats.days.length, 7);
+  assert.equal(stats.days[0].day, '2026-11-29');
+  assert.equal(stats.days[6].seconds, 3600);
+  assert.equal(stats.total, 3600 + 1800 + 7200);
+  assert.equal(stats.lastWeek, 600);
+  assert.equal(stats.peak, 7200);
+  assert.deepEqual(stats.top.map(game => game.title), ['Beta', 'Alpha']);
+  const sessions = sessionStats([
+    { title: 'Alpha', played: 3600, ended: new Date(2026, 11, 5, 20).getTime(), fps: 140 },
+    { title: 'Beta', played: 600, ended: new Date(2026, 11, 4, 20).getTime(), fps: 60 },
+    { title: 'Old', played: 9000, ended: new Date(2026, 10, 1).getTime() },
+  ], '2026-12-05');
+  assert.deepEqual(sessions, { count: 2, longest: { title: 'Alpha', played: 3600 }, fps: 100 });
+  assert.deepEqual(durationParts(3720), { hours: 1, minutes: 2 });
+});

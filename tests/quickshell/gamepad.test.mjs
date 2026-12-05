@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gamepadDefaults, gamepadEnabled, parseGamepadLine, gamepadContext, surfaceOf, nextSurface, gamepadCommand,
-  repeats, homeChord, heldAfter, GAMES_QUERY } from '../../quickshell/logic/gamepad.mjs';
+  repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner } from '../../quickshell/logic/gamepad.mjs';
 
 test('the gamepad drives the shell unless switched off', () => {
   assert.equal(gamepadDefaults.gamepadShell, true);
@@ -20,7 +20,7 @@ test('reads the helper lines and refuses anything else', () => {
     { event: 'release', button: 'up', locked: false, steam: false });
   assert.deepEqual(parseGamepadLine('{"event":"devices","count":9,"names":["Pad",3],"denied":1}'),
     { event: 'devices', count: 1, names: ['Pad'], denied: 1 });
-  for (const line of ['', 'nope', '[]', '{"event":"press","button":"x"}', '{"event":"tap","button":"a"}'])
+  for (const line of ['', 'nope', '[]', '{"event":"press","button":"start"}', '{"event":"tap","button":"a"}'])
     assert.equal(parseGamepadLine(line), null, line);
 });
 
@@ -40,9 +40,12 @@ test('a game gets every button and the shell none', () => {
   for (const button of ['a', 'b', 'guide', 'lb', 'up', 'menu']) assert.equal(gamepadCommand('game', button), '', button);
 });
 
-test('outside a surface only Home answers, and Steam keeps the guide button', () => {
+test('outside a surface only Home answers, and the guide button can be left to Steam', () => {
   assert.equal(gamepadCommand('idle', 'guide'), 'home');
-  assert.equal(gamepadCommand('idle', 'guide', { steam: true }), '');
+  assert.equal(gamepadCommand('idle', 'guide', { guide: 'steam' }), '');
+  assert.equal(guideOwner({}), 'pentad');
+  assert.equal(guideOwner({ gamepadGuide: 'steam' }), 'steam');
+  assert.equal(guideOwner({ gamepadGuide: 'x' }), 'pentad');
   for (const button of ['a', 'b', 'lb', 'rb', 'up', 'view', 'menu']) assert.equal(gamepadCommand('idle', button), '', button);
 });
 
@@ -66,6 +69,17 @@ test('inside surfaces A opens, B goes back and the bumpers change surface', () =
   assert.equal(gamepadCommand('windows', 'menu'), '');
 });
 
+test('the game hub takes the pad over a game too: bumpers change tab, X is its second action', () => {
+  assert.equal(gamepadContext({ hub: true, playing: true, spotlight: { visible: true } }), 'hub');
+  assert.equal(gamepadCommand('hub', 'lb'), 'tab-previous');
+  assert.equal(gamepadCommand('hub', 'rb'), 'tab-next');
+  assert.equal(gamepadCommand('hub', 'x'), 'secondary');
+  assert.equal(gamepadCommand('hub', 'left'), 'left');
+  assert.equal(gamepadCommand('hub', 'guide'), 'home');
+  assert.equal(gamepadCommand('hub', 'menu'), '');
+  assert.equal(gamepadCommand('game', 'x'), '');
+});
+
 test('the surfaces sit in one row that wraps', () => {
   assert.equal(surfaceOf('search'), 'games');
   assert.equal(surfaceOf('island'), 'island');
@@ -78,7 +92,7 @@ test('the surfaces sit in one row that wraps', () => {
 });
 
 test('moves repeat while held, other commands do not', () => {
-  for (const command of ['up', 'down', 'previous', 'next']) assert.equal(repeats(command), true, command);
+  for (const command of ['up', 'down', 'left', 'right', 'previous', 'next']) assert.equal(repeats(command), true, command);
   for (const command of ['accept', 'back', 'home', 'surface-next', '']) assert.equal(repeats(command), false, command);
 });
 

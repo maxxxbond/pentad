@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addPlayTime, dayOf, downloadActivity, highlightSeconds, hubDefaults, hubSettings,
+  addPlayTime, addSession, dayOf, downloadActivity, highlightSeconds, hubDefaults, hubSettings,
   keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseKeys, parsePlayTime,
   playTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
 } from '../../quickshell/logic/game-hub.mjs';
@@ -111,6 +111,18 @@ test('play time is kept per game and day for 60 days', () => {
   assert.equal(shiftDay('2026-03-01', -1), '2026-02-28');
   assert.equal(dayOf(new Date(2026, 0, 9)), '2026-01-09');
   assert.deepEqual(parsePlayTime('nope'), { games: {} });
+});
+
+test('finished sessions are kept for the hub, the newest 40', () => {
+  let history = parsePlayTime('{"games":{},"recent":[{"title":"CS2","played":600,"ended":5},{"title":""}]}');
+  assert.deepEqual(history.recent, [{ title: 'CS2', key: '', played: 600, ended: 5 }]);
+  history = addSession(history, { kind: 'game-summary', title: 'Dota 2', played: 3600, fps: 143.6, low1: 90 }, 'steam-570', 99);
+  assert.deepEqual(history.recent[1], { title: 'Dota 2', key: 'steam-570', played: 3600, ended: 99, fps: 143, low1: 90 });
+  history = addPlayTime(history, 'steam-570', 'Dota 2', '2026-12-05', 60);
+  assert.equal(history.recent.length, 2);
+  for (let index = 0; index < 50; index++) history = addSession(history, { title: 'G', played: 60 }, '', 100 + index);
+  assert.equal(history.recent.length, 40);
+  assert.equal(history.recent[39].ended, 149);
 });
 
 test('Steam downloads show their progress on the island', () => {

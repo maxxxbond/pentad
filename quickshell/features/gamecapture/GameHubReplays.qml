@@ -1,0 +1,272 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs.theme
+import qs.components
+import "../../logic/instant-replay.mjs" as Rules
+import "../../logic/game-library.mjs" as Library
+
+// The game hub's "Replays" tab: clips, recordings and screenshots of the clips folder (the newest
+// 48), by game; a clip opens in the editor (ClipEditor.qml), a screenshot in its viewer.
+HubTab {
+    id: root
+    // The folder of one game ('' for all), from the chips or the library's Clips button.
+    property string game: ''
+    signal closeRequested
+
+    readonly property var capture: services.instantReplay
+    readonly property var games: Library.captureGames(capture.captures)
+    readonly property var shownCaptures: Library.capturesOf(capture.captures, game)
+    readonly property string editingPath: capture.editing
+    readonly property var editingCapture: editingPath ? (capture.captures.find(item => item.path === editingPath) || {
+            path: editingPath,
+            kind: Rules.captureKind(editingPath) || 'clip',
+            modified: 0,
+            bytes: 0
+        }) : null
+    readonly property int columns: Math.max(2, Math.floor((width + Metrics.space4) / (300 + Metrics.space4)))
+    readonly property var chipItems: {
+        const list = [];
+        for (let index = 0; index < chips.count; index++)
+            list.push(chips.itemAt(index));
+        return [allChip].concat(list.filter(Boolean));
+    }
+    readonly property var tileItems: {
+        const list = [];
+        for (let index = 0; index < tiles.count; index++)
+            list.push(tiles.itemAt(index));
+        return list.filter(Boolean);
+    }
+
+    function icon(symbol) {
+        return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
+    }
+    function kindLabel(kind) {
+        return kind === 'recording' ? t('Recording') : kind === 'screenshot' ? t('Screenshot') : t('Clip');
+    }
+    function whenLabel(modified) {
+        if (!(modified > 0))
+            return '';
+        const date = new Date(modified);
+        const today = Library.dayOf(new Date());
+        return Library.dayOf(date) === today ? Qt.formatTime(date, 'hh:mm') : date.toLocaleDateString(services.i18n ? services.i18n.locale : Qt.locale(), 'd MMM') + ' ' + Qt.formatTime(date, 'hh:mm');
+    }
+    function openCapture(item) {
+        if (item.kind === 'screenshot') {
+            capture.openCapture(item.path);
+            closeRequested();
+        } else
+            capture.editing = item.path;
+    }
+    // Shows one game's captures, if it has any.
+    function showGame(title) {
+        const wanted = Library.normalTitle(title);
+        const found = games.find(entry => Library.normalTitle(entry.game) === wanted);
+        game = found ? found.game : '';
+    }
+
+    rows: editingPath ? [] : [chipItems, [reelButton, folderButton]].concat(Library.gridRows(tileItems.length, columns).map((length, row) => tileItems.slice(row * columns, row * columns + length)))
+    focusRow: 2
+    backHandler: function () {
+        if (!root.editingPath)
+            return false;
+        root.capture.editing = '';
+        return true;
+    }
+    onFocusedItemChanged: if (focusedItem && focusedItem.capture)
+        grid.reveal(focusedItem)
+    onGameChanged: grid.contentY = 0
+
+    // ---- the list ----
+    Item {
+        anchors.fill: parent
+        visible: !root.editingPath
+        Flow {
+            id: filters
+            anchors.left: parent.left
+            anchors.right: actions.left
+            anchors.rightMargin: Metrics.space4
+            spacing: Metrics.space2
+            PentadChip {
+                id: allChip
+                text: root.t('All')
+                checked: root.game === ''
+                count: root.capture.captures.length
+                onToggled: root.game = ''
+                HubFocusRing { shown: root.focusedItem === allChip }
+            }
+            Repeater {
+                id: chips
+                model: root.games
+                delegate: PentadChip {
+                    id: chip
+                    required property var modelData
+                    text: modelData.game
+                    checked: root.game === modelData.game
+                    count: modelData.count
+                    onToggled: root.game = chip.modelData.game
+                    HubFocusRing { shown: root.focusedItem === chip }
+                }
+            }
+        }
+        Row {
+            id: actions
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: Metrics.space2
+            PentadButton {
+                id: reelButton
+                visible: !!root.services.gameHub
+                leadingIcon: root.icon('activity/movie-edit')
+                text: root.services.gameHub && root.services.gameHub.reelState === 'working' ? root.t('Making highlights') : root.services.gameHub && root.services.gameHub.reelState === 'few' ? root.t('Not enough clips today') : root.t('Highlights of the day')
+                enabled: !!root.services.gameHub && root.services.gameHub.reelState !== 'working'
+                onClicked: root.services.gameHub.makeReel()
+                HubFocusRing { shown: root.focusedItem === reelButton }
+            }
+            PentadButton {
+                id: folderButton
+                leadingIcon: root.icon('tools/folder-open')
+                text: root.t('Open folder')
+                enabled: root.capture.directory !== ''
+                onClicked: {
+                    root.capture.showFolder();
+                    root.closeRequested();
+                }
+                HubFocusRing { shown: root.focusedItem === folderButton }
+            }
+        }
+        PentadText {
+            anchors.top: filters.bottom
+            anchors.topMargin: Metrics.space6
+            visible: root.shownCaptures.length === 0
+            width: parent.width
+            role: 'section'
+            color: Theme.tokens.textMuted
+            text: root.t('Clips, recordings and screenshots appear here.')
+        }
+        Flickable {
+            id: grid
+            anchors.top: filters.bottom
+            anchors.topMargin: Metrics.space5
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            contentHeight: tileFlow.height + 2 * Metrics.space2
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            function reveal(item) {
+                const top = item.y + Metrics.space2;
+                if (top - Metrics.space2 < contentY)
+                    contentY = Math.max(0, top - Metrics.space2);
+                else if (top + item.height + Metrics.space2 > contentY + height)
+                    contentY = Math.min(Math.max(0, contentHeight - height), top + item.height + Metrics.space2 - height);
+            }
+            Behavior on contentY {
+                enabled: !Theme.tokens.reducedMotion
+                NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+            }
+            Flow {
+                id: tileFlow
+                x: Metrics.space2
+                y: Metrics.space2
+                width: grid.width - 2 * Metrics.space2
+                spacing: Metrics.space4
+                readonly property real tileWidth: Math.floor((width - (root.columns - 1) * spacing) / root.columns)
+                Repeater {
+                    id: tiles
+                    model: root.shownCaptures
+                    delegate: Item {
+                        id: tile
+                        required property var modelData
+                        readonly property var capture: modelData
+                        signal clicked
+                        width: tileFlow.tileWidth
+                        height: picture.height + Metrics.space2 + label.height
+                        onClicked: root.openCapture(tile.capture)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified)
+                        ContinuousSurface {
+                            id: picture
+                            width: parent.width
+                            height: Math.round(width * 9 / 16)
+                            extent: Metrics.radiusMedium
+                            fill: Theme.tokens.layerWell
+                            PentadIcon {
+                                anchors.centerIn: parent
+                                visible: thumb.status !== Image.Ready
+                                source: root.icon(tile.capture.kind === 'screenshot' ? 'tools/image' : 'tools/movie')
+                                pixelSize: Metrics.statusIcon
+                                color: Theme.tokens.textFaint
+                            }
+                            Image {
+                                id: thumb
+                                anchors.fill: parent
+                                source: root.capture.thumbnailFor(tile.capture)
+                                sourceSize.width: 480
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: false
+                            }
+                            // What a press does.
+                            Rectangle {
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: Metrics.space2
+                                width: Metrics.controlSmall
+                                height: width
+                                radius: width / 2
+                                color: Theme.tokens.glass
+                                PentadIcon {
+                                    anchors.centerIn: parent
+                                    source: root.icon(tile.capture.kind === 'screenshot' ? 'controls/open-in-full' : 'tools/content-cut')
+                                    pixelSize: Metrics.panelIcon
+                                    color: Theme.tokens.onGlass
+                                }
+                            }
+                        }
+                        HubFocusRing {
+                            anchors.fill: picture
+                            cornerRadius: Metrics.radiusMedium
+                            shown: root.focusedItem === tile
+                        }
+                        PentadText {
+                            id: label
+                            anchors.top: picture.bottom
+                            anchors.topMargin: Metrics.space2
+                            width: parent.width
+                            role: 'body'
+                            solid: true
+                            color: Theme.tokens.textMuted
+                            text: (tile.capture.game ? tile.capture.game : root.kindLabel(tile.capture.kind)) + '  ·  ' + root.whenLabel(tile.capture.modified)
+                            elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
+                        }
+                        MouseArea {
+                            anchors.fill: picture
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.focusOn(tile)
+                            onClicked: tile.clicked()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- the editor ----
+    Loader {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width, 960)
+        active: !!root.editingPath
+        visible: active
+        sourceComponent: Component {
+            ClipEditor {
+                services: root.services
+                capture: root.editingCapture
+                focus: true
+                onBackRequested: root.capture.editing = ''
+                onExportStarted: root.closeRequested()
+            }
+        }
+    }
+}

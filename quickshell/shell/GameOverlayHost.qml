@@ -8,10 +8,9 @@ import qs.components
 import qs.features.gamecapture
 import "../logic/workspaces.mjs" as Workspaces
 
-// The game overlay (Alt+Z, features/gamecapture/GameOverlay.qml) as a card near the top of the
-// focused output, over a dimmed game, while services.instantReplay.overlayOpen; closed, it has no
-// window. It takes the keyboard, and closes on Esc, on a press beside the card, on a click on
-// another output and before a screenshot, like the cheatsheet.
+// The game hub (Alt+Z or the gamepad's guide button, features/gamecapture/GameHubView.qml) over the
+// whole focused output while services.instantReplay.overlayOpen; closed, it has no window. It takes
+// the keyboard, and closes on Esc or B, on a click on another output and before a screenshot.
 Loader {
     id: host
     required property var services
@@ -22,7 +21,7 @@ Loader {
         PanelWindow {
             id: window
             readonly property var services: host.services
-            readonly property alias frame: card
+            readonly property alias frame: view
             anchors {
                 top: true
                 bottom: true
@@ -52,16 +51,11 @@ Loader {
                 return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
             }
 
-            // The game stays visible, a step darker.
+            // The game shows through faintly, so the hub reads as a layer over it.
             Rectangle {
                 anchors.fill: parent
-                color: Theme.tokens.scrim
-                opacity: reveal.value
-            }
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                onPressed: host.capture.closeOverlay()
+                color: Theme.tokens.surface
+                opacity: 0.94 * reveal.value
             }
             QtObject {
                 id: reveal
@@ -75,33 +69,17 @@ Loader {
                     }
                 }
             }
-            Item {
-                id: card
+            GameHubView {
+                id: view
                 objectName: 'game-overlay-frame'
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(Math.max(Metrics.space6, window.height * 0.12) + (1 - reveal.value) * Metrics.space3)
-                width: Math.min(720, window.width - 2 * Metrics.space4)
-                height: Math.max(1, view.implicitHeight)
+                width: parent.width
+                height: parent.height
+                y: Math.round((1 - reveal.value) * Metrics.space3)
                 opacity: reveal.value
-                // Presses inside the card never reach the closing area behind it.
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.AllButtons
-                }
-                ContinuousSurface {
-                    anchors.fill: parent
-                    fill: Theme.tokens.surface
-                    extent: Metrics.radiusPopover
-                    castsShadow: true
-                    clipContent: false
-                }
-                GameOverlay {
-                    id: view
-                    anchors.fill: parent
-                    services: window.services
-                    focus: true
-                    onCloseRequested: host.capture.closeOverlay()
-                }
+                services: window.services
+                presented: window.visible
+                focus: true
+                onCloseRequested: host.capture.closeOverlay()
             }
             HyprlandFocusGrab {
                 active: window.visible

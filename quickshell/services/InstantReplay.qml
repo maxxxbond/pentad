@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import "../logic/instant-replay.mjs" as Rules
 import "../logic/game-care.mjs" as Care
 import "../logic/sounds.mjs" as Sounds
+import "../logic/game-library.mjs" as Library
 
 // Game capture (logic/instant-replay.mjs): instant replay, session recordings, game screenshots and
 // the captures the game overlay lists.
@@ -92,8 +93,9 @@ QtObject {
     // Waiting for the folder before a key can do its work: 'record' or 'screenshot'.
     property string pendingAction: ""
 
-    // The game overlay (shell/GameOverlayHost.qml) and the capture its editor shows.
+    // The game hub (shell/GameOverlayHost.qml), its tab and the capture its editor shows.
     property bool overlayOpen: false
+    property string hubTab: "now"
     property string editing: ""
     // The newest captures in the clips folder ({ path, kind, modified, bytes }), newest first.
     property var captures: []
@@ -401,9 +403,15 @@ QtObject {
 
     // ---- the overlay ----
 
+    // Alt+Z: the hub on what runs now.
     function toggleOverlay() {
         if (overlayOpen) closeOverlay();
-        else openOverlay("");
+        else openHub("now");
+    }
+    // The hub on a tab ('' for logic/game-library.mjs defaultTab).
+    function openHub(tab) {
+        hubTab = Library.hubTab(tab) || Library.defaultTab(gameOpen);
+        openOverlay("");
     }
     onEditingChanged: if (editing && !(durations[editing] > 0) && !prober.running) {
         prober.path = editing;
@@ -413,6 +421,7 @@ QtObject {
     function openOverlay(path) {
         if (!live) return;
         editing = path || "";
+        if (editing) hubTab = "replays";
         overlayOpen = true;
         if (ensureDirectory()) refreshCaptures();
     }
@@ -461,6 +470,10 @@ QtObject {
     }
     function openCapture(path) {
         if (path) Quickshell.execDetached(["xdg-open", path]);
+    }
+    // A game from the hub's library (logic/game-library.mjs launchCommand).
+    function launchGame(argv) {
+        if (live && Array.isArray(argv) && argv.length) Quickshell.execDetached(argv);
     }
 
     function failure(message) {
@@ -701,7 +714,7 @@ QtObject {
         stdout: StdioCollector { id: listOut }
         stderr: StdioCollector {}
         onExited: function(code) {
-            root.captures = code === 0 ? Rules.parseCaptures(String(listOut.text || ""), root.directory, 12) : [];
+            root.captures = code === 0 ? Rules.parseCaptures(String(listOut.text || ""), root.directory, 48) : [];
             root.queueThumbnails();
         }
     }

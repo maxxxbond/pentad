@@ -3,12 +3,14 @@ import QtQuick
 import QtQml
 import Quickshell.Io
 import "../logic/gamepad.mjs" as Rules
+import "../logic/game-library.mjs" as Library
 import "../logic/workspaces.mjs" as Workspaces
 
 // The shell driven by a gamepad (logic/gamepad.mjs). tools/pentad_gamepad.py reports the buttons
 // without grabbing the pads, so a game still gets every one; this service answers only outside
-// games and never behind a lock screen. Home opens the game library, the bumpers move between
-// Windows (the Win+Tab board), Games and the Island, A opens and B goes back.
+// games and never behind a lock screen. Home opens the game hub (shell/GameOverlayHost.qml), a held
+// guide button Steam Big Picture; the bumpers move between Windows (the Win+Tab board), Games and the
+// Island, or between the hub's tabs; A opens and B goes back.
 //
 // The helper runs while Settings → Games → "Control the shell with a gamepad" is on, outside preview
 // and safe mode. `connected` lists the pads it reads; `denied` counts the pads it may not open.
@@ -19,6 +21,7 @@ QtObject {
     readonly property var documentValue: services.config && services.config.documents && services.config.documents.interface
         ? services.config.documents.interface : ({})
     readonly property bool enabled: Rules.gamepadEnabled(documentValue) && !services.preview && !services.safeMode
+    readonly property string guide: Rules.guideOwner(documentValue)
     readonly property string helperPath: services.config.helperPath.replace(/pentad-files\.py$/, "pentad_gamepad.py")
     property var connected: []
     // Whether the helper has listed the pads since it started: the first list is what was already
@@ -28,13 +31,18 @@ QtObject {
     property var held: []
     property string repeating: ""
     property bool chordUsed: false
+    // The guide button is down and its short press has not happened yet.
+    property bool guidePending: false
     // The Win+Tab board follows these: "accept", "previous" and "next".
     signal overviewCommand(string command)
+    // The game hub follows these: up, down, left, right, accept, back, secondary, tab-previous, tab-next.
+    signal hubCommand(string command)
 
     function state() {
         const spotlight = services.spotlight;
         const output = focusedOutput();
         return {
+            hub: !!services.instantReplay && services.instantReplay.overlayOpen === true,
             spotlight: { visible: !!spotlight && spotlight.visible === true, query: spotlight ? spotlight.query : "" },
             navigation: { mode: services.navigation ? services.navigation.mode : "" },
             island: !!services.popups && !!output && services.popups.isOpen("activity", output),
@@ -74,8 +82,13 @@ QtObject {
     function run(command, where) {
         const spotlight = services.spotlight;
         if (command === "home") {
-            if (Rules.surfaceOf(where)) closeAll();
-            else openSurface("games");
+            if (where === "hub") services.instantReplay.closeOverlay();
+            else {
+                if (Rules.surfaceOf(where)) closeAll();
+                services.instantReplay.openHub("");
+            }
+        } else if (where === "hub") {
+            hubCommand(command);
         } else if (command === "surface-previous" || command === "surface-next") {
             openSurface(Rules.nextSurface(Rules.surfaceOf(where), command === "surface-previous" ? -1 : 1));
         } else if (where === "games" || where === "search") {
@@ -111,22 +124,35 @@ QtObject {
         }
         root.held = Rules.heldAfter(root.held, event);
         if (event.event === "release") {
+            if (event.button === "guide" && root.guidePending) {
+                root.guidePending = false;
+                guideHold.stop();
+                if (!event.locked) root.run("home", root.context());
+            }
             if (event.button === root.repeating) stopRepeat();
             if (!Rules.homeChord(root.held)) homeHold.stop();
             if (!root.held.includes("view") && !root.held.includes("menu")) root.chordUsed = false;
             return;
         }
-        if (event.locked) { stopRepeat(); homeHold.stop(); return; }
+        if (event.locked) { stopRepeat(); homeHold.stop(); guideHold.stop(); root.guidePending = false; return; }
         if (Rules.homeChord(root.held)) {
             stopRepeat();
-            if (!root.chordUsed && root.context() !== "game") homeHold.restart();
+            // Over a game too: the hub opens on what runs now.
+            if (!root.chordUsed) homeHold.restart();
             return;
         }
         // Menu or View pressed while the other is held is the start of the chord, not a command.
         if ((event.button === "menu" && root.held.includes("view")) || (event.button === "view" && root.held.includes("menu"))) return;
         const where = root.context();
-        const command = Rules.gamepadCommand(where, event.button, { steam: event.steam });
+        const command = Rules.gamepadCommand(where, event.button, { guide: root.guide });
         if (!command) return;
+        // The guide button acts when it is let go, or after a hold.
+        if (event.button === "guide") {
+            stopRepeat();
+            root.guidePending = true;
+            guideHold.restart();
+            return;
+        }
         run(command, where);
         if (Rules.repeats(command)) {
             root.repeating = event.button;
@@ -135,14 +161,14 @@ QtObject {
         } else stopRepeat();
     }
     function stopRepeat() { root.repeating = ""; repeat.stop(); }
-    function release() { root.held = []; stopRepeat(); homeHold.stop(); root.chordUsed = false; }
+    function release() { root.held = []; stopRepeat(); homeHold.stop(); guideHold.stop(); root.guidePending = false; root.chordUsed = false; }
 
     property Timer repeat: Timer {
         repeat: true
         onTriggered: {
             interval = Rules.REPEAT_MS;
             const where = root.context();
-            const command = Rules.gamepadCommand(where, root.repeating, {});
+            const command = Rules.gamepadCommand(where, root.repeating, { guide: root.guide });
             if (Rules.repeats(command)) root.run(command, where);
             else root.stopRepeat();
         }
@@ -152,9 +178,23 @@ QtObject {
         onTriggered: {
             if (!Rules.homeChord(root.held)) return;
             root.chordUsed = true;
-            const where = root.context();
-            if (where !== "game") root.run("home", where);
+            root.run("home", root.context());
         }
+    }
+    // The guide button held: Steam Big Picture, with the hub out of its way.
+    property Timer guideHold: Timer {
+        interval: Library.GUIDE_HOLD_MS
+        onTriggered: {
+            if (!root.guidePending) return;
+            root.guidePending = false;
+            if (root.services.instantReplay && root.services.instantReplay.overlayOpen) root.services.instantReplay.closeOverlay();
+            root.bigPicture.running = true;
+        }
+    }
+    property Process bigPicture: Process {
+        command: ["xdg-open", Library.BIG_PICTURE_URL]
+        stdout: SplitParser { onRead: () => {} }
+        stderr: SplitParser { onRead: () => {} }
     }
     // A helper that stopped is started again after a pause, unless the switch went off.
     property Timer restart: Timer {

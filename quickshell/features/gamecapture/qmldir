@@ -1,4 +1,12 @@
-GameOverlay 1.0 GameOverlay.qml
 ClipEditor 1.0 ClipEditor.qml
 TrimBar 1.0 TrimBar.qml
 GameToast 1.0 GameToast.qml
+GameHubView 1.0 GameHubView.qml
+GameHubNow 1.0 GameHubNow.qml
+GameHubLibrary 1.0 GameHubLibrary.qml
+GameHubReplays 1.0 GameHubReplays.qml
+GameHubStats 1.0 GameHubStats.qml
+HubTab 1.0 HubTab.qml
+HubCard 1.0 HubCard.qml
+HubFocusRing 1.0 HubFocusRing.qml
+HubButtonHint 1.0 HubButtonHint.qml

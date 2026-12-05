@@ -216,6 +216,7 @@ QtObject {
         const summary = Hub.sessionSummary({ title: ended.title, played: played, temperature: Hub.temperatureStats(ended.temperatures),
             captures: ended.captures, highlights: ended.highlights });
         if (!summary) return;
+        summary.key = ended.key || "";
         if (settings.frameStats && helpersDir) {
             const probe = framesComponent.createObject(root, { summary: summary,
                 command: ["python3", helpersDir + "/pentad_game_stats.py", "frames", String(Math.floor(ended.since / 1000))] });
@@ -294,6 +295,13 @@ QtObject {
         if (!playTimeDirty || !countPlayTime) return;
         playTimeDirty = false;
         playFile.setText(JSON.stringify(playTime));
+    }
+    // Each finished session joins the file's recent list, for the game hub's Stats tab.
+    onSummaryReady: function(summary) {
+        if (!countPlayTime || !summary) return;
+        playTime = Hub.addSession(playTime, summary, summary.key, Date.now());
+        playTimeDirty = true;
+        flushPlayTime();
     }
     // { today, week } in seconds for a game key.
     function playTotals(key) { return Hub.playTotals(playTime, key, Hub.dayOf(new Date())); }

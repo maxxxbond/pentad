@@ -39,6 +39,8 @@ BTN_SOUTH = 0x130
 BUTTONS = {
     0x130: 'a',       # BTN_SOUTH
     0x131: 'b',       # BTN_EAST
+    0x133: 'x',       # BTN_X (BTN_NORTH), the X of an Xbox pad
+    0x134: 'y',       # BTN_Y (BTN_WEST)
     0x136: 'lb',      # BTN_TL
     0x137: 'rb',      # BTN_TR
     0x13a: 'view',    # BTN_SELECT

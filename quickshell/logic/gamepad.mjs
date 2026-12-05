@@ -4,30 +4,39 @@
 // answers only outside games: while a game or any other fullscreen window has the focus and no Pentad
 // surface is open, every button is left to it. Nothing answers behind a lock screen either.
 //
-// Home (the guide button, or View and Menu held together) opens the game library, Spotlight with
-// the games source; Home again closes whatever the gamepad opened. Steam takes the guide button for
-// itself while it runs, so then only View + Menu is Home. Inside a surface:
+// Home (a short press of the guide button, or View and Menu held together) opens the game hub
+// (logic/game-library.mjs), over a game too through View + Menu; Home again closes it. Holding the
+// guide button opens Steam Big Picture. Settings can leave the guide button to Steam
+// (gamepadGuide 'steam'), and a game keeps it either way. Inside a surface:
 //
 //   d-pad, left stick   move the selection, held down it repeats
 //   A                   open or run the selection
 //   B                   back, and closes the surface at its first page
 //   Menu                the selection's actions (Spotlight)
-//   LB, RB              the previous or next surface: Windows (the Win+Tab board), Games, Island
-export const gamepadDefaults = Object.freeze({ gamepadShell: true });
-export const BUTTONS = Object.freeze(['a', 'b', 'lb', 'rb', 'view', 'menu', 'guide', 'up', 'down', 'left', 'right']);
+//   LB, RB              the previous or next surface: Windows (the Win+Tab board), Games, Island;
+//                       in the hub, its previous or next tab
+//   X                   the hub's second action (save a replay, a game's clips)
+export const gamepadDefaults = Object.freeze({ gamepadShell: true, gamepadGuide: 'pentad' });
+export const GUIDE_CHOICES = Object.freeze(['pentad', 'steam']);
+export const BUTTONS = Object.freeze(['a', 'b', 'x', 'y', 'lb', 'rb', 'view', 'menu', 'guide', 'up', 'down', 'left', 'right']);
 export const SURFACES = Object.freeze(['windows', 'games', 'island']);
 export const HOME_HOLD_MS = 500;
 export const REPEAT_DELAY_MS = 400;
 export const REPEAT_MS = 110;
 export const GAMES_QUERY = 'game ';
 const DIRECTIONS = Object.freeze(['up', 'down', 'left', 'right']);
-const MOVES = Object.freeze(['up', 'down', 'previous', 'next']);
+const MOVES = Object.freeze(['up', 'down', 'left', 'right', 'previous', 'next']);
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export function gamepadEnabled(preferences) {
   return isObject(preferences) && typeof preferences.gamepadShell === 'boolean'
     ? preferences.gamepadShell : gamepadDefaults.gamepadShell;
+}
+
+// Who the guide button belongs to: 'pentad' (short press the hub, long press Big Picture) or 'steam'.
+export function guideOwner(preferences) {
+  return isObject(preferences) && GUIDE_CHOICES.includes(preferences.gamepadGuide) ? preferences.gamepadGuide : gamepadDefaults.gamepadGuide;
 }
 
 // One line of the helper's output, checked, or null.
@@ -45,12 +54,13 @@ export function parseGamepadLine(line) {
 }
 
 // Which part of the shell the gamepad speaks to now. `state` is what the service sees:
-//   spotlight { visible, query }, navigation { mode }, island (its menu is open),
+//   hub (the game hub is open), spotlight { visible, query }, navigation { mode }, island (its menu is open),
 //   playing (game mode has a game on screen), fullscreen (the focused window covers its screen).
 export function gamepadContext(state) {
   const value = isObject(state) ? state : {};
   const spotlight = isObject(value.spotlight) ? value.spotlight : {};
   const mode = isObject(value.navigation) ? value.navigation.mode : '';
+  if (value.hub === true) return 'hub';
   if (spotlight.visible === true) return String(spotlight.query || '').startsWith(GAMES_QUERY.trim()) ? 'games' : 'search';
   if (mode === 'overview') return 'windows';
   if (value.island === true) return 'island';
@@ -72,11 +82,21 @@ export function nextSurface(current, step) {
 }
 
 // What one button press does in a context: a command for the service, or '' for nothing.
-//   home, up, down, previous, next, accept, back, actions, surface-previous, surface-next
-export function gamepadCommand(context, button, { steam = false } = {}) {
+//   home, up, down, left, right, previous, next, accept, back, secondary, actions,
+//   surface-previous, surface-next, tab-previous, tab-next
+// `guide` is guideOwner(); the guide button is Pentad's only while it is 'pentad'.
+export function gamepadCommand(context, button, { guide = 'pentad' } = {}) {
   if (context === 'game' || !BUTTONS.includes(button)) return '';
-  if (button === 'guide') return steam ? '' : 'home';
+  if (button === 'guide') return guide === 'pentad' ? 'home' : '';
   if (context === 'idle') return '';
+  if (context === 'hub') {
+    if (button === 'lb') return 'tab-previous';
+    if (button === 'rb') return 'tab-next';
+    if (button === 'a') return 'accept';
+    if (button === 'b') return 'back';
+    if (button === 'x') return 'secondary';
+    return DIRECTIONS.includes(button) ? button : '';
+  }
   if (button === 'lb') return 'surface-previous';
   if (button === 'rb') return 'surface-next';
   if (button === 'a') return 'accept';

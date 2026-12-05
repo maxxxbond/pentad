@@ -51,16 +51,34 @@ Settings → Games → "Control the shell with a gamepad" (`gamepadShell` in `in
 
 `tools/pentad_gamepad.py` reads the evdev nodes of gamepads with plain reads, never a grab, so games, Steam and every other reader still get every event. It needs only Python's standard library; on a systemd system the seat's user may read gamepad nodes (the `uaccess` tag), and a pad it cannot open is reported in Settings. Pads made by programs (`/sys/devices/virtual`, such as Steam's virtual pads) are skipped, because they copy a real one. Pads are looked for again every two seconds.
 
-| Button | Outside a surface | In a surface |
-| --- | --- | --- |
-| Guide, or View + Menu held for half a second | Opens the game library (Spotlight with the `game` source) | Closes what is open |
-| LB / RB | Nothing | The previous or next surface: Windows (the Win+Tab board), Games, Island |
-| D-pad, left stick | Nothing | Moves the selection; held down it repeats |
-| A | Nothing | Opens or runs the selection; on the island, goes back to the waiting game |
-| B | Nothing | Back; closes the surface at its first page |
-| Menu | Nothing | The selected result's actions in Spotlight |
+| Button | Outside a surface | In a surface | In the game hub |
+| --- | --- | --- | --- |
+| Guide, pressed | Opens the game hub | Opens the game hub | Closes it |
+| Guide, held for 0.8 s | Opens Steam Big Picture (`steam://open/bigpicture`) | The same | Closes the hub, opens Big Picture |
+| View + Menu held for half a second | Opens the game hub, over a game too | Opens the game hub | Closes it |
+| LB / RB | Nothing | The previous or next surface: Windows (the Win+Tab board), Games, Island | The previous or next tab |
+| D-pad, left stick | Nothing | Moves the selection; held down it repeats | Moves the focus |
+| A | Nothing | Opens or runs the selection; on the island, goes back to the waiting game | Presses what has the focus |
+| B | Nothing | Back; closes the surface at its first page | Back, then closes |
+| X | Nothing | Nothing | Now: saves the replay. Games: the game's clips |
+| Menu | Nothing | The selected result's actions in Spotlight | Nothing |
 
-Nothing answers while a game has the screen (game mode is playing) or any other window is fullscreen and no Pentad surface is open, nor while the screen is locked (`$XDG_RUNTIME_DIR/pentad-lock.state` reads `locked`, or hyprlock, swaylock, gtklock or waylock runs). Steam owns the guide button while it runs, so then only View + Menu opens the library.
+Nothing answers while a game has the screen (game mode is playing) or any other window is fullscreen and no Pentad surface is open, except View + Menu, which opens the hub; nothing answers while the screen is locked (`$XDG_RUNTIME_DIR/pentad-lock.state` reads `locked`, or hyprlock, swaylock, gtklock or waylock runs). The guide button is Pentad's while Settings → Games → Guide button (`gamepadGuide`) is Pentad, the default; Steam reacts to it as well until "Guide button focuses Steam" is off in Steam's controller settings. Set to Steam, the guide button is left to Steam and View + Menu opens the hub. A game always keeps the guide button.
+
+A pad plugged in over USB shows on the island like a Bluetooth device; the pads already there when the helper starts do not.
+
+## The game hub
+
+Alt+Z or the guide button opens the game hub over the whole focused screen (`quickshell/shell/GameOverlayHost.qml`, `quickshell/features/gamecapture/GameHubView.qml`, rules in `quickshell/logic/game-library.mjs`). Alt+Z opens it on Now; the gamepad on Now while a game is open and on Games otherwise. The keyboard works like the pad: Tab and Shift+Tab change the tab, the arrow keys move the focus, Enter presses, Esc goes back and then closes.
+
+| Tab | What it shows |
+| --- | --- |
+| Now | The game that runs (or the last one played) with its art and session time, Back to the game; the replay's saves, recording, screenshot and highlights of the day; the island's sound mix; Steam downloads |
+| Games | A banner for the focused game with Play and Clips over one row of covers: the Steam, Heroic and Lutris games of `tools/pentad_sources.py games` (with `cover` and `hero` art) and the desktop entries that are games, with this week's hours and clip count |
+| Replays | The newest 48 clips, recordings and screenshots, filtered by game folder; a clip opens in the editor, a screenshot in its viewer |
+| Stats | This week's play time by day and by game against last week, sessions, the longest one and the average frame rate of the sessions MangoHud measured |
+
+The sessions come from the after-game summary: each one is added to `recent` in `$XDG_STATE_HOME/pentad/play-time.json` (the newest 40), so Stats needs play time and the summary on.
 
 ## Graphics when a game starts
 
@@ -90,5 +108,5 @@ While any setting would change a game, `services/GameLaunch.qml` runs `pentad_pl
 | Play time per game | (with `gamePlayTime`) | Seconds per game and day in `$XDG_STATE_HOME/pentad/play-time.json`, 60 days kept. Spotlight's game results show today and the last seven days (`tools/pentad_sources.py`). |
 | Calls through | `gameCallsThrough` (on) | While popups are held, a notification whose category is a call (`call`, `x-call.incoming` …) still shows. Notifications → Apps has a third choice, Always show, for any app. |
 | Steam progress on the island | `gameDownloads` (on) | `pentad_game_downloads.py` also reports bytes done and total, and shader compiles (`fossilize_replay` with a `shadercache/<appid>` argument). Read every 4 s while something runs, else every 30 s. |
-| Highlights of the day | — | A button in the Alt+Z overlay joins today's clips (up to 40, oldest first) into `Highlights_<date>.mp4` with 0.5 s crossfades through the `media.reel` job of the file tool (`tools/pentad_tool_media.py`). |
+| Highlights of the day | — | A button in the game hub (Now and Replays) joins today's clips (up to 40, oldest first) into `Highlights_<date>.mp4` with 0.5 s crossfades through the `media.reel` job of the file tool (`tools/pentad_tool_media.py`). |
 | Blur in clips | `replayPrivacy` (on) | Notification popups and the polkit password dialog report where and when they showed. A clip or recording that overlaps them is re-encoded by `tools/pentad_redact.py` with those places blurred before it is announced; the sound is copied unchanged. gpu-screen-recorder reads the screen directly, so popups cannot be hidden from it at the source. |

@@ -708,7 +708,12 @@ export const pages = [
       { id: 'gamepad', label: 'Gamepad', items: [
         toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {
           keywords: ['gamepad', 'controller', 'joystick', 'xbox', 'dualsense', 'playstation', 'big picture', 'couch', 'tv'],
-          help: 'Home opens your games: the guide button, or View and Menu held together while Steam is open. LB and RB move between windows, games and the island, A opens, B goes back. A game or a fullscreen window keeps every button.' }),
+          help: 'The guide button, or View and Menu held together, opens the game hub: what runs now, your games, replays and stats. Over a game, View and Menu open it. LB and RB move between tabs and surfaces, A opens, B goes back. A game or a fullscreen window keeps every other button.' }),
+        { key: 'gamepadGuide', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadGuide', default: 'pentad',
+          label: 'Guide button', keywords: ['guide', 'xbox button', 'ps button', 'home', 'steam', 'big picture', 'hub'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          options: [opt('pentad', 'Pentad'), opt('steam', 'Steam')],
+          help: 'Pentad: a press opens the game hub, holding it opens Steam Big Picture. Turn off "Guide button focuses Steam" in Steam → Settings → Controller, or both open. Steam: the button stays Steam\'s, and View and Menu open the hub.' },
         { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
           visibleWhen: { key: 'gamepadShell', equals: true } },
       ] },
