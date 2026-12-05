@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { TRANSIENT_MS, chargingEvent, deviceEvent, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -147,4 +147,28 @@ test('ticking numbers do not change an activity, a new one does', () => {
   assert.notEqual(activityKey({ kind: 'recording', elapsedSeconds: 1 }), activityKey({ kind: 'charging', percent: 50 }));
   assert.notEqual(activityKey({ kind: 'timer', status: 'running' }), activityKey({ kind: 'timer', status: 'finished' }));
   assert.notEqual(activityKey({ kind: 'tool-result', tone: 'success', title: 'A' }), activityKey({ kind: 'tool-result', tone: 'success', title: 'B' }));
+});
+
+test('every contender is listed in the island order', () => {
+  const list = islandActivities({ now: 0, recording: true, timerVisible: true, fileJobs: 1, screenShare: true });
+  assert.deepEqual(list.map(item => item.kind), ['recording', 'screen-share', 'timer', 'file-jobs']);
+  assert.deepEqual(islandActivities({}), []);
+  assert.deepEqual(islandActivities({ jobs: { count: 1, title: 'a' }, fileJobs: 3 }).map(item => item.kind), ['file-jobs']);
+});
+
+test('music keeps the main island and the first activity becomes the bubble', () => {
+  const recording = { kind: 'recording', elapsedSeconds: 3 };
+  const timer = { kind: 'timer', status: 'running', remainingSeconds: 9 };
+  assert.deepEqual(islandSlots([recording, timer], true), { main: null, side: recording });
+  assert.deepEqual(islandSlots([recording, timer], false), { main: recording, side: timer });
+  assert.deepEqual(islandSlots([timer], false), { main: timer, side: null });
+  assert.deepEqual(islandSlots([], true), { main: null, side: null });
+  assert.deepEqual(islandSlots(null, false), { main: null, side: null });
+});
+
+test('the slots key ignores ticking numbers', () => {
+  const at = seconds => islandSlots([{ kind: 'recording', elapsedSeconds: seconds }], true);
+  assert.equal(slotsKey(at(1)), slotsKey(at(2)));
+  assert.notEqual(slotsKey(at(1)), slotsKey(islandSlots([{ kind: 'recording', elapsedSeconds: 1 }], false)));
+  assert.equal(slotsKey(null), '#');
 });

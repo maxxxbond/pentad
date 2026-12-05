@@ -110,21 +110,23 @@ export function opensActivity(activity) {
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), screen sharing, a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
-// (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), and running file jobs. `null`
-// leaves the island to the player or the idle logo. `jobs` (logic/jobs.mjs islandJobs) names the job
-// and how far it is; without it the island only counts `fileJobs`.
-export function islandActivity({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
+// (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
+// downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
+// without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
+// leaves the island to the player or the idle logo.
+export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
   screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
   downloads = null } = {}) {
-  if (transient && transient.until > now) return transient;
+  const list = [];
+  if (transient && transient.until > now) list.push(transient);
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
-    return { kind: 'recording', elapsedSeconds: elapsed };
+    list.push({ kind: 'recording', elapsedSeconds: elapsed });
   }
-  if (tool) return { kind: 'tool', tool: String(tool) };
-  if (screenShare) return { kind: 'screen-share' };
+  if (tool) list.push({ kind: 'tool', tool: String(tool) });
+  if (screenShare) list.push({ kind: 'screen-share' });
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
-    return { kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) };
+    list.push({ kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)) });
   // A game left in the background: its name, how long the session has run, and the way back.
   // With several games waiting, `position` of `count` says which one it shows; the wheel goes through them.
   if (game && game.title) {
@@ -132,25 +134,46 @@ export function islandActivity({ now = 0, transient = null, recording = false, r
     const activity = { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
       position: Math.max(1, Math.min(count, Math.floor(game.position || 1))), count };
     if (game.waiting > 0) activity.waiting = Math.floor(game.waiting);
-    return activity;
+    list.push(activity);
   }
   if (missed && missed.count > 0)
-    return { kind: 'game-missed', count: Math.floor(missed.count), apps: Array.isArray(missed.apps) ? missed.apps.slice(0, 3).map(String) : [],
-      played: Math.max(0, Math.floor(missed.played || 0)) };
+    list.push({ kind: 'game-missed', count: Math.floor(missed.count), apps: Array.isArray(missed.apps) ? missed.apps.slice(0, 3).map(String) : [],
+      played: Math.max(0, Math.floor(missed.played || 0)) });
   if (timerVisible) {
     const status = timer && ['running', 'paused', 'finished'].indexOf(timer.status) >= 0 ? timer.status : 'running';
-    return { kind: 'timer', status, remainingSeconds: Math.max(0, Math.floor((timer && timer.remainingSeconds) || 0)) };
+    list.push({ kind: 'timer', status, remainingSeconds: Math.max(0, Math.floor((timer && timer.remainingSeconds) || 0)) });
   }
   // Steam downloading or processing shaders (logic/game-hub.mjs downloadActivity).
   if (downloads && downloads.title !== undefined && (downloads.count > 0))
-    return { kind: 'downloads', title: String(downloads.title || ''), count: Math.floor(downloads.count), shaders: downloads.shaders === true,
+    list.push({ kind: 'downloads', title: String(downloads.title || ''), count: Math.floor(downloads.count), shaders: downloads.shaders === true,
       progress: Number.isFinite(downloads.progress) ? Math.max(0, Math.min(1, downloads.progress)) : null,
-      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0) };
+      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0) });
   if (jobs && jobs.count > 0)
-    return { kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
-      progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null };
-  if (fileJobs > 0) return { kind: 'file-jobs', count: Math.floor(fileJobs) };
-  return null;
+    list.push({ kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
+      progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null });
+  else if (fileJobs > 0) list.push({ kind: 'file-jobs', count: Math.floor(fileJobs) });
+  return list;
+}
+
+// The most important activity besides music, or `null`.
+export function islandActivity(input = {}) {
+  const list = islandActivities(input);
+  return list.length ? list[0] : null;
+}
+
+// The two places the island has in the bar: the main island and a small bubble beside it. Music keeps
+// the main island while it plays and the most important activity becomes the bubble, so neither hides
+// the other. Without music the most important activity is the main island and the next one the bubble.
+// Only one bubble ever shows, so the island stays narrow. `{ main, side }`, each an activity or null;
+// `main` is null while the player has the main island.
+export function islandSlots(activities, hasPlayer = false) {
+  const list = Array.isArray(activities) ? activities.filter(Boolean) : [];
+  return hasPlayer ? { main: null, side: list[0] || null } : { main: list[0] || null, side: list[1] || null };
+}
+
+// The slots' shape, as activityKey says for one activity.
+export function slotsKey(slots) {
+  return slots ? activityKey(slots.main) + '#' + activityKey(slots.side) : '#';
 }
 
 // What makes two activities different for the island's shape: their kind and what they name, not the

@@ -142,22 +142,32 @@ Item {
     }
     property var transientActivity: null
     property double activityNow: Date.now()
-    readonly property var liveActivity: IslandLogic.islandActivity({ now: activityNow, transient: transientActivity,
+    readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, screenShare: screenShare,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null })
+    // The island has two places: the main island and a small bubble beside it. Music keeps the main
+    // island and the most important activity becomes the bubble; without music the first activity is the
+    // main island and the next one the bubble (logic/island-activities.mjs islandSlots).
+    readonly property bool musicReady: mediaState.kind === 'ready' && !!mediaState.value.current
+    readonly property var liveSlots: IslandLogic.islandSlots(liveActivities, musicReady)
     // While the pointer rests on the island, a new activity waits instead of reshaping the island under
-    // the click: the island keeps what it showed and swells as if pressed from inside, and the change
-    // lands once the pointer leaves. Ticking numbers (time, percent) still update.
-    property var heldActivity: null
+    // the click: the island keeps what it showed, the bubble included, and swells as if pressed from
+    // inside; the change lands once the pointer leaves. Ticking numbers (time, percent) still update.
+    property var heldSlots: null
     property bool holding: false
     onIslandHoveredChanged: {
         holding = islandHovered;
-        heldActivity = islandHovered ? liveActivity : null;
+        heldSlots = islandHovered ? liveSlots : null;
+        if (!islandHovered) hoverPart = '';
     }
-    readonly property bool changeWaiting: holding && IslandLogic.activityKey(liveActivity) !== IslandLogic.activityKey(heldActivity)
-    readonly property var activity: changeWaiting ? heldActivity : liveActivity
+    readonly property bool changeWaiting: holding && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
+    // The held slots keep their shape; their numbers come from the live ones while the shape matches.
+    readonly property var slots: !changeWaiting ? liveSlots : heldSlots
+    readonly property var activity: slots.main
+    readonly property var sideActivity: slots.side
     readonly property var activityView: IslandLogic.activityPresentation(activity, text, plural)
+    readonly property var sideView: IslandLogic.activityPresentation(sideActivity, text, plural)
     readonly property var player: !activity && mediaState.kind === 'ready' ? mediaState.value.current : null
     readonly property bool pill: !!player || !!activity
     function text(source, args) { return typeof services.text === 'function' ? services.text(source, args) : source }
@@ -187,7 +197,8 @@ Item {
     }
     Timer {
         interval: 1000
-        running: root.visible && !!root.activity && root.activity.kind === 'recording'
+        running: root.visible && ((!!root.activity && root.activity.kind === 'recording')
+            || (!!root.sideActivity && root.sideActivity.kind === 'recording'))
         repeat: true
         onTriggered: root.activityNow = Date.now()
     }
@@ -220,7 +231,7 @@ Item {
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
-    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropHover.hovered
+    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropHover.hovered || sideHover.hovered
     property bool islandHovered: false
     onPointerInsideChanged: {
         if (pointerInside) { hoverGrace.stop(); islandHovered = true; }
@@ -228,7 +239,15 @@ Item {
         else islandHovered = false;
     }
     Timer { id: hoverGrace; interval: 120; onTriggered: root.islandHovered = root.pointerInside }
-    property real hoverProgress: islandHovered ? 1 : 0
+    // Which place the pointer is on: 'main', 'side', or '' off the island. On the card below the bar it
+    // stays with the place the card belongs to.
+    property string hoverPart: ''
+    readonly property string pointerPart: hover.hovered || expandedHover.hovered ? 'main' : sideHover.hovered ? 'side'
+        : dropHover.hovered ? shownDropOwner : ''
+    onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
+    readonly property bool mainHovered: islandHovered && hoverPart === 'main'
+    readonly property bool sideHovered: islandHovered && hoverPart === 'side'
+    property real hoverProgress: mainHovered ? 1 : 0
     Behavior on hoverProgress { PentadEffectsAnimation {} }
     readonly property real renderedHeight: implicitHeight
     // Where the island sits in its window. Reading every ancestor's position makes this follow the bar's
@@ -246,28 +265,44 @@ Item {
     readonly property int gap: LyricsLogic.lyricGapSeconds(lines, position, services.lyrics.offsetMs)
     // The card that drops below the bar: a passing event or result shows in it for its moment, and
     // hovering the compact island shows the activity in it. Karaoke owns the overhang while it runs.
+    // The card belongs to the main island or to the bubble: the one under the pointer, else the one with
+    // a passing event.
     readonly property bool transientShown: !!activity && activity.until !== undefined
-    readonly property var dropView: !activityView || expanded ? null
-        : transientShown || islandHovered ? activityView : null
+    readonly property bool sideTransient: !!sideActivity && sideActivity.until !== undefined
+    readonly property string dropOwner: expanded ? ''
+        : sideHovered && sideView ? 'side'
+        : mainHovered && activityView ? 'main'
+        : transientShown && activityView ? 'main'
+        : sideTransient && sideView ? 'side' : ''
+    readonly property var dropActivity: dropOwner === 'side' ? sideActivity : dropOwner === 'main' ? activity : null
+    readonly property var dropView: dropOwner === 'side' ? sideView : dropOwner === 'main' ? activityView : null
     property var shownDrop: null
+    property string shownDropOwner: ''
     onDropViewChanged: {
         if (dropView) {
-            const fresh = !shownDrop || IslandLogic.activityKey(activity) !== shownDropKey;
+            const key = dropOwner + ':' + IslandLogic.activityKey(dropActivity);
+            const fresh = !shownDrop || key !== shownDropKey;
             shownDrop = dropView;
-            shownDropKey = IslandLogic.activityKey(activity);
-            if (fresh && transientShown) dropCard.pop();
+            shownDropKey = key;
+            shownDropOwner = dropOwner;
+            if (fresh && dropActivity.until !== undefined) dropCard.pop();
         }
     }
     property string shownDropKey: ''
     property real dropProgress: dropView ? 1 : 0
     Behavior on dropProgress { PentadSpatialAnimation {} }
-    onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = '' }
+    onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
+    // Where the card hangs from: the middle and width of its place in the island.
+    readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
+    readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : width / 2
     readonly property real dropBodyHeight: dropCard.implicitHeight
     readonly property real dropSurfaceWidth: dropCard.implicitWidth + 2 * Metrics.attachedShoulder
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
-    function press(button) {
+    // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
+    function press(button, part) {
         if (button === Qt.RightButton) { activated(); return; }
+        const activity = part === 'side' ? sideActivity : root.activity;
         const kind = activity ? activity.kind : '';
         if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
         else if (kind === 'recording' && services.desktop) services.desktop.command('record');
@@ -281,7 +316,7 @@ Item {
         else activated();
         // What was pressed is done with; what waited behind it may show now.
         holding = false;
-        heldActivity = null;
+        heldSlots = null;
     }
     function cycleSource(offset) {
         var id = MediaLogic.adjacentPlayerId(players, player ? player.id : '', offset);
@@ -290,9 +325,11 @@ Item {
         switchRequested = true;
         services.media.selectPlayer(id);
     }
-    function handleWheel(wheel) {
+    function handleWheel(wheel, part) {
+        const activity = part === 'side' ? sideActivity : root.activity;
         const games = !!activity && activity.kind === 'game' && activity.count > 1;
-        if (!canCycle && !games) { wheel.accepted = false; return; }
+        const sources = part !== 'side' && canCycle;
+        if (!sources && !games) { wheel.accepted = false; return; }
         var pixels = wheel.pixelDelta.y || wheel.pixelDelta.x;
         var delta = pixels || wheel.angleDelta.y || wheel.angleDelta.x;
         wheel.accepted = true;
@@ -314,7 +351,26 @@ Item {
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
     property real pillShown: pill ? 1 : 0
     Behavior on pillShown { PentadEffectsAnimation {} }
-    implicitWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    readonly property real mainWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    // The bubble sits to the right of the main island, which stays in the middle of the bar: the island
+    // keeps the same room free on its left, so the main island never shifts when a bubble comes or goes.
+    readonly property real sideGap: Metrics.space2
+    property real sideRestWidth: Metrics.space6
+    Binding {
+        target: root
+        property: 'sideRestWidth'
+        when: !!root.sideView
+        value: Math.max(Metrics.space6, Math.min(sideRow.maximumWidth, sideRow.implicitWidth))
+        restoreMode: Binding.RestoreNone
+    }
+    property real sideWidth: sideRestWidth
+    Behavior on sideWidth { PentadSpatialAnimation {} }
+    property real sideProgress: sideView ? 1 : 0
+    Behavior on sideProgress { PentadSpatialAnimation {} }
+    readonly property real sideRoom: (sideGap + sideWidth) * sideProgress
+    readonly property real mainX: sideRoom
+    readonly property real sideX: mainX + mainWidth + sideGap
+    implicitWidth: mainWidth + 2 * sideRoom
     implicitHeight: player ? restHeight + (barHeight - restHeight) * expandProgress : restHeight
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
@@ -369,17 +425,23 @@ Item {
         repeat: true
         onTriggered: root.now = Date.now()
     }
-    MouseArea {
-        anchors.fill: parent
-        objectName: 'island-menu-trigger'
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        // While recording or in a focus session, the island is the stop button, as its hover state says.
-        // A right click always opens the island's menu (the music card and the sound mix), so a game
-        // waiting in the background still reaches its levels.
-        onPressed: function(mouse) { root.press(mouse.button) }
-        onWheel: function(wheel) { root.handleWheel(wheel) }
+    Item {
+        id: mainArea
+        x: root.mainX
+        width: root.mainWidth
+        height: root.height
+        MouseArea {
+            anchors.fill: parent
+            objectName: 'island-menu-trigger'
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            // While recording or in a focus session, the island is the stop button, as its hover state says.
+            // A right click always opens the island's menu (the music card and the sound mix), so a game
+            // waiting in the background still reaches its levels.
+            onPressed: function(mouse) { root.press(mouse.button, 'main') }
+            onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
+        }
+        HoverHandler { id: hover; blocking: false }
     }
-    HoverHandler { id: hover; blocking: false }
     HoverHandler {
         id: expandedHover
         parent: expandedSurface
@@ -402,7 +464,9 @@ Item {
     Item {
         id: face
         objectName: 'island-face'
-        anchors.fill: parent
+        x: root.mainX
+        width: root.mainWidth
+        height: root.height
         transform: Scale {
             origin.x: face.width / 2
             origin.y: face.height / 2
@@ -413,9 +477,9 @@ Item {
             objectName: 'island-capsule'
             anchors.fill: parent
             radius: Metrics.radiusPill
-            color: root.islandHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            color: root.mainHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
             border.width: 0
-            scale: root.arrivalScale
+            scale: root.transientShown ? root.arrivalScale : 1
             opacity: root.pillShown * (1 - root.expandProgress)
             visible: opacity > 0
             Behavior on color { ColorAnimation { duration: Motion.state } }
@@ -470,9 +534,9 @@ Item {
             anchors.fill: parent
             clip: true
             presentation: root.activityView
-            hovered: root.islandHovered
+            hovered: root.mainHovered
             maximumWidth: 320
-            scale: root.arrivalScale
+            scale: root.transientShown ? root.arrivalScale : 1
             visible: active
         }
         Item {
@@ -560,7 +624,7 @@ Item {
             objectName: 'island-track-info'
             anchors.verticalCenter: parent.verticalCenter
             x: 36 - 22 * root.hoverProgress
-            width: Math.max(0, root.width - x - 36 - 54 * root.hoverProgress)
+            width: Math.max(0, face.width - x - 36 - 54 * root.hoverProgress)
             // The marquee clips, so its box keeps the full glyph height; overlap the boxes instead.
             spacing: -3
             opacity: root.switchProgress * (1 - root.expandProgress)
@@ -572,8 +636,8 @@ Item {
                 text: root.player ? root.player.title || root.player.name : ''
                 // A long title drifts by slowly while the track plays and rests on its start, ending in an
                 // ellipsis, between passes; hovering scrolls it at once.
-                marqueeEnabled: !root.menuOpen && (root.islandHovered || root.playing)
-                restDuration: root.islandHovered ? 600 : 4000
+                marqueeEnabled: !root.menuOpen && (root.mainHovered || root.playing)
+                restDuration: root.mainHovered ? 600 : 4000
                 xAlign: 0.5 * (1 - root.hoverProgress)
                 fontSize: 13
                 color: Theme.tokens.text
@@ -595,6 +659,60 @@ Item {
                 elide: Text.ElideRight
             }
         }
+    }
+    // The bubble: a second activity beside the main island, drawn like the compact island. It grows out
+    // of the main island's edge, swells with it while a change waits, and has its own card below the bar.
+    Item {
+        id: sideArea
+        objectName: 'island-side'
+        x: root.sideX
+        width: root.sideWidth
+        height: Metrics.space6
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: root.sideProgress
+        visible: opacity > 0
+        transform: [
+            Scale {
+                origin.x: 0
+                origin.y: sideArea.height / 2
+                xScale: 0.6 + 0.4 * root.sideProgress
+                yScale: 0.6 + 0.4 * root.sideProgress
+            },
+            Scale {
+                origin.x: sideArea.width / 2
+                origin.y: sideArea.height / 2
+                xScale: 1 + root.pressure * (0.05 + 0.012 * Math.sin(root.trembling))
+                yScale: 1 + root.pressure * (0.08 - 0.02 * Math.sin(root.trembling))
+            }
+        ]
+        Rectangle {
+            objectName: 'island-side-capsule'
+            anchors.fill: parent
+            radius: Metrics.radiusPill
+            color: root.sideHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            scale: root.sideTransient ? root.arrivalScale : 1
+            Behavior on color { ColorAnimation { duration: Motion.state } }
+        }
+        IslandActivity {
+            id: sideRow
+            objectName: 'island-side-activity'
+            anchors.fill: parent
+            clip: true
+            presentation: root.sideView
+            hovered: root.sideHovered
+            maximumWidth: 160
+            scale: root.sideTransient ? root.arrivalScale : 1
+            visible: active
+        }
+        MouseArea {
+            anchors.fill: parent
+            objectName: 'island-side-trigger'
+            enabled: !!root.sideActivity
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressed: function(mouse) { root.press(mouse.button, 'side') }
+            onWheel: function(wheel) { root.handleWheel(wheel, 'side') }
+        }
+        HoverHandler { id: sideHover; blocking: false; enabled: !!root.sideActivity }
     }
     PanelWindow {
         id: overhang
@@ -623,7 +741,7 @@ Item {
             visible: root.expandProgress > 0
             x: (overhang.width - width) / 2
             y: 0
-            width: root.width
+            width: root.mainWidth
             height: root.barHeight + (root.overhangHeight - root.barHeight) * root.expandProgress
             extent: Metrics.attachedRadius
             concaveShoulder: Metrics.attachedShoulder
@@ -658,7 +776,7 @@ Item {
                 enabled: root.expanded
                 acceptedButtons: Qt.LeftButton
                 onPressed: root.activated()
-                onWheel: function(wheel) { root.handleWheel(wheel) }
+                onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
             }
             Column {
                 id: lyricColumn
@@ -737,7 +855,7 @@ Item {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         implicitWidth: Math.ceil(root.dropSurfaceWidth)
         implicitHeight: Math.max(1, Math.ceil(root.barHeight + root.dropBodyHeight))
-        margins.left: Math.round(root.windowOrigin.x + (root.width - root.dropSurfaceWidth) / 2)
+        margins.left: Math.round(root.windowOrigin.x + root.dropAnchorCentre - root.dropSurfaceWidth / 2)
         margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
         // Only the island's own place in the bar and the card take the pointer; the shoulders and the
         // bar beside the island stay the bar's.
@@ -752,7 +870,7 @@ Item {
             x: (drop.width - width) / 2
             y: 0
             // Grows out of the island: as wide as the island at first, as wide as the card at the end.
-            width: root.width + (root.dropSurfaceWidth - root.width) * Math.min(1, progress)
+            width: root.dropAnchorWidth + (root.dropSurfaceWidth - root.dropAnchorWidth) * Math.min(1, progress)
             height: root.barHeight + root.dropBodyHeight * progress
             extent: Metrics.attachedRadius
             concaveShoulder: Metrics.attachedShoulder
@@ -761,8 +879,8 @@ Item {
             clipContent: false
             Item {
                 id: dropStripBox
-                x: (dropSurface.width - root.width) / 2
-                width: root.width
+                x: (dropSurface.width - root.dropAnchorWidth) / 2
+                width: root.dropAnchorWidth
                 height: root.barHeight
             }
             Item {
@@ -777,8 +895,8 @@ Item {
                 anchors.fill: parent
                 objectName: 'island-drop-trigger'
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPressed: function(mouse) { root.press(mouse.button) }
-                onWheel: function(wheel) { root.handleWheel(wheel) }
+                onPressed: function(mouse) { root.press(mouse.button, root.shownDropOwner) }
+                onWheel: function(wheel) { root.handleWheel(wheel, root.shownDropOwner) }
             }
             Item {
                 objectName: 'island-drop-paint'
@@ -805,7 +923,7 @@ Item {
                     height: implicitHeight
                     presentation: root.shownDrop
                     opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                    onActionRequested: root.press(Qt.LeftButton)
+                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner)
                 }
             }
         }
