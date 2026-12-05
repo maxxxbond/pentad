@@ -234,6 +234,8 @@ Item {
                 readonly property int peeks: stacked && !expanded ? Math.min(3, modelData.records.length - 1) : 0
                 // How much of each sheet shows under the card above it.
                 readonly property int step: 6
+                // Each deeper sheet keeps less of the lift above the card.
+                readonly property var fade: [1, 0.6, 0.25]
                 readonly property Item leadCard: cards.count > 0 ? cards.itemAt(0) : null
                 width: list.width
                 height: groupColumn.height + peeks * step
@@ -254,7 +256,7 @@ Item {
                         width: Math.max(0, group.width - depth * 20)
                         height: group.leadCard ? group.leadCard.height : 0
                         extent: group.leadCard ? Math.min(group.leadCard.cornerRadius, height / 2) : Metrics.radiusCard
-                        fill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, Metrics.stateHover * [1, 0.6, 0.25][index]))
+                        fill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.text, Metrics.stateHover * group.fade[index]))
                     }
                 }
                 MouseArea {
