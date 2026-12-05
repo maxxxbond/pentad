@@ -242,7 +242,7 @@ Item {
     // Which place the pointer is on: 'main', 'side', or '' off the island. On the card below the bar it
     // stays with the place the card belongs to.
     property string hoverPart: ''
-    readonly property string pointerPart: hover.hovered || expandedHover.hovered ? 'main' : sideHover.hovered ? 'side'
+    readonly property string pointerPart: sideHover.hovered ? 'side' : hover.hovered || expandedHover.hovered ? 'main'
         : dropHover.hovered ? shownDropOwner : ''
     onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
     readonly property bool mainHovered: islandHovered && hoverPart === 'main'
@@ -440,8 +440,11 @@ Item {
             onPressed: function(mouse) { root.press(mouse.button, 'main') }
             onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
         }
-        HoverHandler { id: hover; blocking: false }
     }
+    // The pointer on any part of the island, its own controls included: the hover handler sits on the
+    // root, the parent of everything the island draws, so the player's buttons that appear under the
+    // pointer never take the hover away from it. The bubble is told apart by its own handler.
+    HoverHandler { id: hover; blocking: false }
     HoverHandler {
         id: expandedHover
         parent: expandedSurface
