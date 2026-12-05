@@ -294,7 +294,7 @@ Item {
     onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
     // Where the card hangs from: the middle and width of its place in the island.
     readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
-    readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : width / 2
+    readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : mainX + mainWidth / 2
     readonly property real dropBodyHeight: dropCard.implicitHeight
     readonly property real dropSurfaceWidth: dropCard.implicitWidth + 2 * Metrics.attachedShoulder
     signal activated()
@@ -352,8 +352,8 @@ Item {
     property real pillShown: pill ? 1 : 0
     Behavior on pillShown { PentadEffectsAnimation {} }
     readonly property real mainWidth: restWidth + (expandedWidth - restWidth) * expandProgress
-    // The bubble sits to the right of the main island, which stays in the middle of the bar: the island
-    // keeps the same room free on its left, so the main island never shifts when a bubble comes or goes.
+    // The bubble sits to the right of the main island and the pair is centred in the bar together, so the
+    // main island slides left by half the bubble's room when one comes.
     readonly property real sideGap: Metrics.space2
     property real sideRestWidth: Metrics.space6
     Binding {
@@ -368,9 +368,9 @@ Item {
     property real sideProgress: sideView ? 1 : 0
     Behavior on sideProgress { PentadSpatialAnimation {} }
     readonly property real sideRoom: (sideGap + sideWidth) * sideProgress
-    readonly property real mainX: sideRoom
+    readonly property real mainX: 0
     readonly property real sideX: mainX + mainWidth + sideGap
-    implicitWidth: mainWidth + 2 * sideRoom
+    implicitWidth: mainWidth + sideRoom
     implicitHeight: player ? restHeight + (barHeight - restHeight) * expandProgress : restHeight
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
@@ -732,7 +732,7 @@ Item {
         implicitWidth: Math.ceil(root.expandedWidth)
         implicitHeight: Math.max(1, Math.ceil(root.overhangHeight))
         // The bar window sits at the output's top left, so a point in it is a point on the output.
-        margins.left: Math.round(root.windowOrigin.x + (root.width - root.expandedWidth) / 2)
+        margins.left: Math.round(root.windowOrigin.x + root.mainX + (root.mainWidth - root.expandedWidth) / 2)
         margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
         mask: SurfaceRegion { id: contourRegion; surface: expandedSurface }
         ContinuousSurface {
