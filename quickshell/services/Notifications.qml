@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import "../logic/notifications.mjs" as Policy
 import "../logic/notification-focus.mjs" as Focus
+import "../logic/sounds.mjs" as Sounds
 
 QtObject {
     id: root
@@ -15,6 +16,8 @@ QtObject {
     property bool safeMode: false
     // Hides notification bodies in popups and the center; not persisted across sessions.
     property bool privacy: false
+    // services.sounds: a new popup plays the notification sound (logic/sounds.mjs soundForNotification).
+    property var sounds: null
     property var state: ({ status: preview ? "unavailable" : "starting", dnd: false, history: [], popups: [], unread: 0 })
     property var controller: null
     property var nativeById: ({})
@@ -128,6 +131,12 @@ QtObject {
             clearMappings(notification.id);
             notification.dismiss();
             return;
+        }
+        if (sounds) {
+            const sound = Sounds.soundForNotification({ replaced: !!previous, urgency: hints.urgency,
+                shown: controller.read().popups.some(function(popup) { return popup.key === record.key; }),
+                suppress: hints["suppress-sound"] === true || hints["suppress-sound"] === 1 });
+            if (sound) sounds.play(sound);
         }
         const item = { object: notification, policyId: policyId, archiveKey: record.key };
         const nextNative = Object.assign({}, nativeById, { [nativeId]: item }); nativeById = nextNative;

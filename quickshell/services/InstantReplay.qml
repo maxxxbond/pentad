@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/instant-replay.mjs" as Rules
 import "../logic/game-care.mjs" as Care
+import "../logic/sounds.mjs" as Sounds
 
 // Game capture (logic/instant-replay.mjs): instant replay, session recordings, game screenshots and
 // the captures the game overlay lists.
@@ -44,6 +45,8 @@ QtObject {
     readonly property var settings: gameLength > 0 && gameOpen ? Object.assign({}, baseSettings, { seconds: gameLength }) : baseSettings
     // Blurs popups and password prompts out of captures (services/GameHub.qml redactionsFor()).
     property var privacy: null
+    // services.sounds: a saved capture makes its sound when interface.replaySound says so.
+    property var sounds: null
     readonly property string helpersDir: config && config.helperPath ? String(config.helperPath).replace(/\/[^\/]*$/, "") : ""
     // What the recorder can do on this computer (gpu-screen-recorder --info), once at start: a codec the
     // card cannot encode becomes H.264, and game-only sound needs application audio.
@@ -255,7 +258,7 @@ QtObject {
     // The sound, the clipboard and the folder limit, as the settings say.
     function afterSave(kind, path) {
         if (!path) return;
-        if (settings.sound) Quickshell.execDetached(Rules.soundCommand());
+        if (settings.sound && sounds) sounds.play(Sounds.soundForGameCapture(kind), true);
         if (settings.copy && kind !== "game-shot") copyCapture(path);
         if (settings.folderLimit > 0 && directory && !pruner.running) {
             pruner.command = Rules.listCommand(directory);

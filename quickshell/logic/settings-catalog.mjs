@@ -232,6 +232,31 @@ export const pages = [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,
           { help: 'Briefly shows the level after a volume, microphone, brightness or keyboard-layout change. Errors always show.' }),
       ] },
+      { id: 'effects', label: 'Interface sounds', items: [
+        toggle('sounds', 'interface', 'sounds', 'Interface sounds', true, {
+          keywords: ['sound effects', 'sounds', 'chime', 'beep', 'click', 'shutter', 'feedback', 'silent', 'mute'],
+          help: 'Short sounds when you take a screenshot, a notification arrives, a recording starts or a device connects. Apps keep their own sounds.' }),
+        { key: 'soundVolume', kind: 'integer', control: 'slider', document: 'interface', path: 'soundVolume', default: 60,
+          min: 10, max: 100, step: 10, label: 'Level, %', keywords: ['sound effects', 'volume', 'loud', 'quiet'],
+          visibleWhen: { key: 'sounds', equals: true },
+          help: 'A share of the output volume, so the sounds follow your speakers.' },
+        toggle('soundCapture', 'interface', 'soundCapture', 'Screenshots and copied text', true, {
+          keywords: ['screenshot', 'shutter', 'copy', 'ocr', 'text'], visibleWhen: { key: 'sounds', equals: true } }),
+        toggle('soundRecording', 'interface', 'soundRecording', 'Recording starts and stops', true, {
+          keywords: ['recording', 'record', 'screen recording'], visibleWhen: { key: 'sounds', equals: true } }),
+        toggle('soundNotifications', 'interface', 'soundNotifications', 'Notifications', true, {
+          keywords: ['notification', 'chime', 'alert', 'message'], visibleWhen: { key: 'sounds', equals: true },
+          help: 'Only for notifications that appear on screen: Do not disturb and games keep them quiet, as do updates to one already shown.' }),
+        toggle('soundDevices', 'interface', 'soundDevices', 'Devices connect and disconnect', true, {
+          keywords: ['bluetooth', 'gamepad', 'controller', 'headphones', 'connect', 'device'], visibleWhen: { key: 'sounds', equals: true },
+          help: 'Bluetooth devices and gamepads. Quiet while you play.' }),
+        toggle('soundErrors', 'interface', 'soundErrors', 'Errors', true, {
+          keywords: ['error', 'failed', 'warning'], visibleWhen: { key: 'sounds', equals: true },
+          help: 'When a tool or a capture could not finish.' }),
+        toggle('soundVolumeKeys', 'interface', 'soundVolumeKeys', 'Volume keys', false, {
+          keywords: ['volume', 'tick', 'keys', 'wheel'], visibleWhen: { key: 'sounds', equals: true },
+          help: 'A soft tick at each step, so you hear the new level.' }),
+      ] },
     ],
   },
   {
@@ -663,7 +688,7 @@ export const pages = [
           help: 'Above the limit the oldest clips, recordings and screenshots are deleted. Files you made or renamed yourself stay.' },
         toggle('replaySound', 'interface', 'replaySound', 'Sound when saved', true, {
           keywords: ['replay', 'sound', 'click', 'shutter', 'feedback'],
-          help: 'A short shutter sound when a clip, recording or screenshot is saved, also while the bar is hidden.' }),
+          help: 'A short sound when a clip, recording or screenshot is saved, also while the bar is hidden. Its level follows Sound > Interface sounds.' }),
         toggle('replayCopy', 'interface', 'replayCopy', 'Copy new clips', false, {
           keywords: ['replay', 'clipboard', 'copy', 'paste', 'discord', 'share'],
           help: 'Every new clip and recording goes on the clipboard as a file, ready to paste into a chat.' }),

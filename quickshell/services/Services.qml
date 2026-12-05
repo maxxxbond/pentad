@@ -108,6 +108,7 @@ QtObject {
         hyprland: container.hyprland
         focusSession: container.focusSessions.focusing
         gameMode: container.gameMode.holdingNotifications
+        sounds: container.sounds
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -178,6 +179,21 @@ QtObject {
         i18n: container.i18n
         gameLength: container.gameHub.replayLength
         privacy: container.gameHub
+        sounds: container.sounds
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Short interface sounds for captures, notifications, recordings, devices and errors (logic/sounds.mjs).
+    readonly property Sounds sounds: Sounds {
+        config: container.config
+        audio: container.audio
+        desktop: container.desktop
+        screenshot: container.screenshot
+        jobs: container.jobs
+        gameMode: container.gameMode
+        instantReplay: container.instantReplay
+        quickSettings: container.quickSettings
+        gamepad: container.gamepad
         preview: container.preview
         safeMode: container.safeMode
     }

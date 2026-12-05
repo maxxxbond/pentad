@@ -29,6 +29,7 @@ import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
 import { hubDefaults, validateHub } from './game-hub.mjs';
+import { soundDefaults, validateSounds } from './sounds.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -80,7 +81,10 @@ export const defaults = {
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy,
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, windowMode: windowModeDefault },
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, windowMode: windowModeDefault,
+    sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
+    soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
+    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -185,6 +189,7 @@ export function parseDocument(name, text) {
       if (value.language !== 'auto' && !isLanguageCode(value.language)) throw new Error('Invalid language');
       if (!['auto', 'monday', 'sunday', 'saturday'].includes(value.firstDayOfWeek)) throw new Error('Invalid first day of week');
       if (typeof value.levelOverlay !== 'boolean') throw new Error('Invalid level overlay toggle');
+      validateSounds(value);
       if (!Number.isInteger(value.notificationTimeout) || value.notificationTimeout < 2 || value.notificationTimeout > 30)
         throw new Error('Invalid notification timeout');
       if (!Number.isInteger(value.notificationPopups) || value.notificationPopups < 1 || value.notificationPopups > 5)

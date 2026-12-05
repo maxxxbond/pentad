@@ -21,8 +21,6 @@ export const CODECS = Object.freeze(['h264', 'hevc', 'av1']);
 export const AUDIO_SOURCES = Object.freeze(['everything', 'game']);
 // The clips folder's size limit in GB; 0 keeps everything.
 export const FOLDER_LIMITS = Object.freeze([0, 10, 25, 50, 100, 200]);
-// The short sound a saved capture makes (sound-theme-freedesktop), played with PipeWire.
-export const SAVE_SOUND = '/usr/share/sounds/freedesktop/stereo/camera-shutter.oga';
 // Discord's upload limit without Nitro, in MB.
 export const SHARE_LIMIT_MB = 10;
 // The folder under the person's Videos folder that clips, recordings and game screenshots go to.
@@ -398,9 +396,6 @@ export function fileUri(path) {
 }
 export function copyCommand(path) {
   return ['wl-copy', '--type', 'text/uri-list', fileUri(path) + '\r\n'];
-}
-export function soundCommand() {
-  return ['pw-play', SAVE_SOUND];
 }
 
 // The application names of a game's sound streams, for 'app:' sources, from game-care's
