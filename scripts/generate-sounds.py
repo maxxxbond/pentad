@@ -198,6 +198,15 @@ def knock(freq, length=0.16, decay=0.045, level=1.0):
     return np.stack([x, x], axis=1) * level
 
 
+def falling_knock(f0, f1, length=0.22, decay=0.07, level=1.0):
+    """A muted knock whose pitch sinks as it fades: the 'no' that ends low."""
+    t = t_axis(length)
+    f = f1 + (f0 - f1) * np.exp(-t / 0.06)
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    x = (np.sin(phase) + np.sin(3 * phase) / 9 + np.sin(5 * phase) / 25) * np.exp(-t / decay) * (1 - np.exp(-t / 0.002))
+    return np.stack([x, x], axis=1) * level
+
+
 def short(parts, length, peak=-12, cutoff=6000):
     return finish(place(parts, length), peak, cutoff=cutoff, mix=0.05, size=0.22)
 
@@ -227,8 +236,8 @@ SOUNDS = {
     # The reverse: a click, then the breath closing.
     'device-disconnected': lambda: short([(0.0, pop(N['B5'], 0.12, 0.03, 0.4, 0.9)), (0.05, pop(N['G#5'], 0.12, 0.03, 0.4, 0.8)),
                                           (0.08, whoosh(0.16, False, 0.4))], 0.3, -13),
-    # Two low wooden knocks: no, gently.
-    'error': lambda: short([(0.0, knock(N['G#4'] / 2 * 2, 0.14, 0.04)), (0.1, knock(N['E4'], 0.18, 0.055))], 0.32, -11, 3500),
+    # Two low wooden knocks, the second sinking lower as it fades: no, gently.
+    'error': lambda: short([(0.0, knock(N['G#4'], 0.14, 0.04)), (0.1, falling_knock(N['E4'], N['B4'] / 2, 0.24, 0.07))], 0.38, -11, 3500),
 }
 
 
