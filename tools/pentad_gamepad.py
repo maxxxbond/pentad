@@ -16,7 +16,8 @@ the hat axes, the left stick as a direction past three fifths of its travel (rel
 so nothing behind a lock screen reacts. "steam" says whether Steam runs, which owns the guide button.
 
 Devices are found again every two seconds, so a pad switched on later is picked up. Nodes created by
-programs (/sys/devices/virtual, such as Steam's virtual pads) are skipped: they copy a real pad.
+programs (/sys/devices/virtual, such as Steam's virtual pads) are skipped: they copy a real pad. Pads
+behind uhid (/sys/devices/virtual/misc/uhid) are real: BlueZ connects Bluetooth pads that way.
 Python's standard library only; the nodes of a gamepad are readable by the person at the seat on a
 systemd system (the uaccess tag). A pad that cannot be opened counts in "denied".
 """
@@ -85,7 +86,7 @@ def is_gamepad(sys_root, node):
     base = os.path.join(sys_root, 'class', 'input', node)
     try:
         device = os.path.realpath(os.path.join(base, 'device'))
-        if '/devices/virtual/' in device + '/':
+        if '/devices/virtual/' in device + '/' and '/devices/virtual/misc/uhid/' not in device + '/':
             return False
         with open(os.path.join(base, 'device', 'capabilities', 'key'), encoding='ascii') as handle:
             return has_key(handle.read(), BTN_SOUTH)

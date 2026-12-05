@@ -32,8 +32,8 @@ class Tree:
         for path in (self.dev, self.sys / 'class' / 'input', self.sys / 'devices' / 'virtual' / 'input', self.proc, self.run):
             path.mkdir(parents=True)
 
-    def device(self, node, name, keys, virtual=False):
-        parent = self.sys / 'devices' / ('virtual' if virtual else 'pci0000:00') / 'input' / (node + '-device')
+    def device(self, node, name, keys, virtual=False, bus='pci0000:00'):
+        parent = self.sys / 'devices' / ('virtual' if virtual else bus) / 'input' / (node + '-device')
         (parent / 'capabilities').mkdir(parents=True)
         (parent / 'capabilities' / 'key').write_text(keys + '\n')
         (parent / 'name').write_text(name + '\n')
@@ -75,6 +75,13 @@ class GamepadTests(unittest.TestCase):
         os.remove(self.tree.dev / 'event3')
         reader.scan()
         self.assertEqual(messages[-1], {'event': 'devices', 'count': 0, 'names': [], 'denied': 0})
+
+    def test_finds_bluetooth_pads_behind_uhid(self):
+        self.tree.device('event30', 'DualSense Wireless Controller', bitmap(0x130, 0x13c), bus='virtual/misc/uhid/0005:054C:0CE6.000E')
+        self.tree.device('event5', 'Steam Virtual Gamepad', bitmap(0x130), virtual=True)
+        reader, messages = self.tree.reader()
+        reader.scan()
+        self.assertEqual(sorted(reader.pads), ['event30'])
 
     def test_counts_pads_it_may_not_open(self):
         self.tree.device('event3', 'Pad', bitmap(0x130))
