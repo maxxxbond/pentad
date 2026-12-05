@@ -207,14 +207,23 @@ def falling_knock(f0, f1, length=0.22, decay=0.07, level=1.0):
     return np.stack([x, x], axis=1) * level
 
 
+def tick(length=0.035, low=3000, high=11000, decay=0.006, level=0.6):
+    """A tiny bright tick of noise: the edge of a camera's shutter."""
+    t = t_axis(length)
+    n = bandpass(RNG.standard_normal(len(t)), low, high)
+    n /= np.max(np.abs(n)) + 1e-9
+    x = n * np.exp(-t / decay) * (1 - np.exp(-t / 0.0006))
+    return np.stack([x, x], axis=1) * level
+
+
 def short(parts, length, peak=-12, cutoff=6000):
     return finish(place(parts, length), peak, cutoff=cutoff, mix=0.05, size=0.22)
 
 
 SOUNDS = {
-    # A camera, not a note: two felted clicks of a shutter, nothing pitched.
-    'screenshot': lambda: short([(0.0, puff(0.05, 900, 5500, 0.007, 0.9)), (0.0, thump(0.06, 140, 0.012, 0.35)),
-                                 (0.055, puff(0.05, 1300, 6500, 0.006, 0.7)), (0.055, thump(0.06, 180, 0.01, 0.25))], 0.2, -11, 7500),
+    # A digital camera: a bright tick and two quick taps up a fifth.
+    'screenshot': lambda: short([(0.0, tick(level=0.5)), (0.005, tap('E6', 0.1, 0.022, 0.8, 0.9)),
+                                 (0.045, tap('B6', 0.16, 0.04, 0.7, 0.9))], 0.25, -13, 8000),
     # Two clean taps up a fourth: the friendliest one.
     'notification': lambda: short([(0.0, tap('B5', 0.25, 0.07)), (0.08, tap('E6', 0.35, 0.10, 0.9))], 0.45),
     # Three fast high pops: asks for attention without alarm.
