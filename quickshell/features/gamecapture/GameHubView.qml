@@ -96,6 +96,49 @@ Item {
         onTriggered: root.now = Date.now()
     }
 
+    // ---- on Games, the focused game's picture over the whole screen ----
+    Item {
+        id: backdrop
+        objectName: 'game-hub-backdrop'
+        anchors.fill: parent
+        readonly property var game: root.tab === 'games' ? gamesTab.shown : null
+        readonly property string art: game ? (game.hero || game.image || game.cover || '') : ''
+        opacity: art !== '' && picture.status === Image.Ready ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+        }
+        Image {
+            id: picture
+            anchors.fill: parent
+            source: backdrop.art
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize.width: 1920
+        }
+        // Dark at the top (the tabs, the shelf), on the left (the name) and at the bottom (the clips);
+        // the picture shows through on the right.
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surface, 0.85) }
+                GradientStop { position: 0.4; color: Qt.alpha(Theme.tokens.surface, 0.35) }
+                GradientStop { position: 0.75; color: Qt.alpha(Theme.tokens.surface, 0.55) }
+                GradientStop { position: 1; color: Qt.alpha(Theme.tokens.surface, 0.95) }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surface, 0.9) }
+                GradientStop { position: 0.55; color: Qt.alpha(Theme.tokens.surface, 0.2) }
+                GradientStop { position: 1; color: 'transparent' }
+            }
+        }
+    }
+
     // ---- the header: the hub's name, the tabs, the time ----
     Item {
         id: header

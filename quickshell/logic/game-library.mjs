@@ -180,6 +180,29 @@ export function libraryGames(items, apps, playTime, captures, today) {
   return games;
 }
 
+// A hue (0..1) for the cover of a game with no art, the same for one title every time.
+export function coverHue(title) {
+  let hash = 2166136261;
+  for (const char of String(title || '')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  return (hash % 360) / 360;
+}
+
+// A title split for a made cover: { name, detail }, "World of Tanks (Main)" → "World of Tanks", "Main".
+export function coverTitle(title) {
+  const text = String(title || '').trim();
+  const match = /^(.*\S)\s*\(([^()]+)\)$/.exec(text);
+  return match ? { name: match[1], detail: match[2] } : { name: text, detail: '' };
+}
+
+// The newest clips of a game (by title, as the clips folder names it), at most `limit`.
+export function recentClipsOf(captures, title, limit = 3) {
+  const wanted = normalTitle(title);
+  if (!wanted) return [];
+  return (Array.isArray(captures) ? captures : [])
+    .filter(capture => isObject(capture) && capture.kind !== 'screenshot' && normalTitle(capture.game) === wanted)
+    .slice(0, Math.max(0, limit));
+}
+
 // The game the library's banner shows: the one played most recently this week, else the first.
 export function featuredGame(games, playTime) {
   const list = Array.isArray(games) ? games : [];

@@ -102,3 +102,16 @@ test('the focus moves to what lies that way on screen', async () => {
   assert.equal(spatialMove(boxes, 6, 'up'), 2);
   assert.equal(spatialMove(boxes, 7, 'down'), 0, 'a focus on nothing starts at the first item');
 });
+
+test('a game with no art gets a cover of its own', async () => {
+  const { coverHue, coverTitle, recentClipsOf } = await import('../../quickshell/logic/game-library.mjs');
+  assert.equal(coverHue('World of Tanks (Main)'), coverHue('World of Tanks (Main)'));
+  assert.ok(coverHue('A') >= 0 && coverHue('A') < 1);
+  assert.notEqual(coverHue('World of Tanks (Main)'), coverHue('ASTRONEER'));
+  assert.deepEqual(coverTitle('World of Tanks (Alt / Gamescope)'), { name: 'World of Tanks', detail: 'Alt / Gamescope' });
+  assert.deepEqual(coverTitle('ASTRONEER'), { name: 'ASTRONEER', detail: '' });
+  const captures = [{ game: 'Counter-Strike 2', kind: 'clip', path: '/a' }, { game: 'Counter-Strike 2', kind: 'screenshot', path: '/s' },
+    { game: 'Other', kind: 'clip', path: '/o' }, { game: 'counter-strike 2', kind: 'recording', path: '/b' }];
+  assert.deepEqual(recentClipsOf(captures, 'Counter-Strike 2').map(c => c.path), ['/a', '/b']);
+  assert.deepEqual(recentClipsOf(captures, 'Counter-Strike 2', 1).map(c => c.path), ['/a']);
+});
