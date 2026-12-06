@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUEUE_SHOWN, compactSlot, TRANSIENT_MS, chargingEvent, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { TRANSIENT_MS, chargingEvent, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -146,11 +146,10 @@ test('the compact island shows one short fact, the card names the action', () =>
   assert.equal(compactValue({ kind: 'game', position: 2, count: 3 }), '2/3');
   assert.equal(compactValue({ kind: 'game', position: 1, count: 1 }), '');
   assert.equal(compactValue({ kind: 'game-missed', count: 4 }), '4');
-  // Progress is on the ring; the number is the queue, the job on the ring included.
-  assert.equal(compactValue({ kind: 'file-jobs', count: 1, progress: 0.416 }), '1');
-  assert.equal(compactValue({ kind: 'file-jobs', count: 2, progress: null }), '2');
-  assert.equal(compactValue({ kind: 'file-jobs', count: 140, progress: 0.5 }), '99');
-  assert.equal(compactValue({ kind: 'downloads', count: 3, progress: 0.2 }), '3');
+  // Progress and the queue are on the ring; the island has no number beside it.
+  assert.equal(compactValue({ kind: 'file-jobs', count: 1, progress: 0.416 }), '');
+  assert.equal(compactValue({ kind: 'file-jobs', count: 2, progress: null }), '');
+  assert.equal(compactValue({ kind: 'downloads', count: 3, progress: 0.2 }), '');
   assert.equal(compactValue({ kind: 'timer', status: 'finished', remainingSeconds: 0 }), '');
   assert.equal(compactValue({ kind: 'screen-share' }), '');
   assert.equal(compactValue({ kind: 'device', label: 'DualSense', battery: 80 }), 'DualSense · 80%');
@@ -209,14 +208,14 @@ test('colours still on their way show as a busy activity after a tool and before
   assert.equal(islandActivity({}), null);
 });
 
-test('a queue keeps its room in the island however long it grows', () => {
-  const short = activityPresentation({ kind: 'file-jobs', count: 1, title: 'Convert clip.mkv', detail: '12%', progress: 0.12 });
-  const long = activityPresentation({ kind: 'file-jobs', count: 42, title: 'Convert clip.mkv', detail: '12%', progress: 0.12 });
-  assert.equal(short.valueSlot, String(QUEUE_SHOWN));
-  assert.equal(long.valueSlot, short.valueSlot);
-  assert.equal(short.busy, true);
-  assert.equal(short.progress, 0.12);
-  assert.equal(compactSlot({ kind: 'downloads', count: 1 }), String(QUEUE_SHOWN));
-  assert.equal(compactSlot({ kind: 'recording', elapsedSeconds: 3 }), '');
-  assert.equal(activityPresentation({ kind: 'downloads', title: 'Game', count: 1, progress: 0.5, done: 1, total: 2 }).busy, true);
+test('a queue is drawn on the ring, one segment per job', () => {
+  const view = activityPresentation({ kind: 'file-jobs', count: 3, title: 'Convert clip.mkv', detail: '12% · +2 more', progress: 0.12 });
+  assert.equal(view.busy, true);
+  assert.equal(view.segments, 3);
+  assert.equal(view.progress, 0.12);
+  assert.equal(view.value, '');
+  const download = activityPresentation({ kind: 'downloads', title: 'Game', count: 2, progress: 0.5, done: 1, total: 2 });
+  assert.equal(download.busy, true);
+  assert.equal(download.segments, 2);
+  assert.match(download.detail, /50%$/);
 });

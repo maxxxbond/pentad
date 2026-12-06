@@ -242,20 +242,16 @@ const englishPlural = (count, one, other, args) => english(count === 1 ? one : o
 // The row the island draws for an activity: a Material icon path under assets/icons/material/, a tone
 // for the icon (error, warning, success or plain text), a title and a quieter detail. `busy` swaps the
 // icon for a turning progress ring; `pulse` swaps it for a breathing dot (a recording).
-// In the bar the island shows only the icon and `value`, one short fact (a time, a count), in room
-// for `valueSlot`, its widest form, when the value changes while the activity runs;
+// In the bar the island shows only the icon and `value`, one short fact (a time, a count); work with a
+// queue has no fact: its ring shows how far the running job is and, in turns, one segment per job
+// (`segments`, the running one included);
 // title and detail are for the card that drops below it, with `action` naming its button.
 export function activityPresentation(activity, text = english, plural = englishPlural) {
   const view = describe(activity, text, plural);
   if (!view) return null;
   Object.assign(view, { value: compactValue(activity), action: view.hoverTitle || '' });
-  const slot = compactSlot(activity);
-  if (slot) view.valueSlot = slot;
   return inlineActivity(activity) ? Object.assign(view, { inline: true }) : view;
 }
-
-// The most the island counts; a longer queue still shows this number, so the island keeps its width.
-export const QUEUE_SHOWN = 99;
 
 // The one short fact the compact island shows beside its icon, or ''.
 export function compactValue(activity) {
@@ -273,27 +269,7 @@ export function compactValue(activity) {
       const battery = activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`;
       return label && battery ? `${label} · ${battery}` : label || battery;
     }
-    // Work in progress shows how far it is on its ring; the number beside it is the queue: how many
-    // jobs or downloads are running or waiting, this one included.
-    case 'file-jobs':
-    case 'downloads': return queueCount(activity.count);
     case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
-    default: return '';
-  }
-}
-
-function queueCount(count) {
-  const value = Math.floor(Number(count) || 0);
-  return value > 0 ? String(Math.min(value, QUEUE_SHOWN)) : '';
-}
-
-// The widest value an activity can show, for activities whose value changes while they run: the
-// island keeps room for it, so a growing queue never changes the island's size. '' for none.
-export function compactSlot(activity) {
-  if (!activity) return '';
-  switch (activity.kind) {
-    case 'file-jobs':
-    case 'downloads': return String(QUEUE_SHOWN);
     default: return '';
   }
 }
@@ -352,7 +328,7 @@ function describe(activity, text, plural) {
       if (activity.title) parts.push(activity.title);
       if (!activity.shaders && activity.total > 0) parts.push(text('{done} of {total}', { done: bytes(activity.done), total: bytes(activity.total) }));
       if (Number.isFinite(activity.progress)) parts.push(`${Math.round(activity.progress * 100)}%`);
-      return { icon: 'activity/download', tone: 'text', busy: true, title, detail: parts.join(' · '),
+      return { icon: 'activity/download', tone: 'text', busy: true, title, detail: parts.join(' · '), segments: activity.count,
         progress: Number.isFinite(activity.progress) ? activity.progress : null };
     }
     case 'timer':
@@ -378,7 +354,7 @@ function describe(activity, text, plural) {
         : { icon: activity.tone === 'error' ? 'screenshot/error' : 'screenshot/check', tone: activity.tone,
           title: activity.title, detail: activity.detail };
     case 'file-jobs':
-      return { icon: 'activity/sync', tone: 'text', busy: true,
+      return { icon: 'activity/sync', tone: 'text', busy: true, segments: activity.count,
         progress: Number.isFinite(activity.progress) ? activity.progress : null,
         title: activity.title || plural(activity.count, 'Processing {count} file task', 'Processing {count} file tasks'),
         detail: activity.detail || '' };

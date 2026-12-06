@@ -3,11 +3,11 @@ import qs.components
 import qs.theme
 
 // One activity inside the compact island: a toned disc that says what kind of activity it is and, beside
-// it, one short fact (`presentation.value`: a time, a count). Without a fact the island is a
+// it, one short fact (`presentation.value`: a time, a percent, a count). Without a fact the island is a
 // circle. Title and detail belong to the card that drops below the bar (IslandCard).
 // The row is only as wide as it needs (implicitWidth), so the island can hug it. When the activity
 // changes, the old row leaves upwards while the new one rises in. A change of the fact alone (a timer
-// ticking, a queue growing) is not a change of activity and does not move.
+// ticking, a percent growing) is not a change of activity and does not move.
 // On hover an activity with a hover action (stopping a recording) swaps its icon for that action's.
 Item {
     id: root
@@ -106,12 +106,8 @@ Item {
         readonly property string valueText: presentation ? presentation.value || '' : ''
         // The disc sits concentric in the capsule's end: (32 - 24) / 2 on every side.
         readonly property real rim: (Metrics.space6 - Metrics.space5) / 2
-        // A value that changes while the activity runs (a queue) has room for its widest form, so the
-        // island keeps one size and the number stays centred in that room.
-        readonly property string slotText: presentation ? presentation.valueSlot || '' : ''
         readonly property real valueWidth: valueText === '' ? 0
-            : Math.min(Math.ceil(Math.max(valueMetrics.advanceWidth, slotText === '' ? 0 : slotMetrics.advanceWidth)),
-                maximumWidth - 2 * rim - badge.width - Metrics.space2 - Metrics.space3)
+            : Math.min(Math.ceil(valueMetrics.advanceWidth), maximumWidth - 2 * rim - badge.width - Metrics.space2 - Metrics.space3)
         implicitWidth: valueWidth > 0 ? rim + badge.width + Metrics.space2 + valueWidth + Metrics.space3 : 2 * rim + badge.width
         implicitHeight: Metrics.space6
         width: implicitWidth
@@ -119,7 +115,6 @@ Item {
 
         // Measured apart from the label, whose width depends on it.
         TextMetrics { id: valueMetrics; font: value.font; text: row.valueText }
-        TextMetrics { id: slotMetrics; font: value.font; text: row.slotText }
 
         function pop() {
             if (Motion.reducedMotion) return;
@@ -143,7 +138,6 @@ Item {
             visible: text !== ''
             width: row.valueWidth
             text: row.valueText
-            horizontalAlignment: row.slotText === '' ? Text.AlignLeft : Text.AlignHCenter
             color: Theme.tokens.text
             role: 'caption'
             font.weight: Font.Medium
