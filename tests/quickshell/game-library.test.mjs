@@ -104,10 +104,7 @@ test('the focus moves to what lies that way on screen', async () => {
 });
 
 test('a game with no art gets a cover of its own', async () => {
-  const { coverHue, coverTitle, recentClipsOf } = await import('../../quickshell/logic/game-library.mjs');
-  assert.equal(coverHue('World of Tanks (Main)'), coverHue('World of Tanks (Main)'));
-  assert.ok(coverHue('A') >= 0 && coverHue('A') < 1);
-  assert.notEqual(coverHue('World of Tanks (Main)'), coverHue('ASTRONEER'));
+  const { coverTitle, recentClipsOf } = await import('../../quickshell/logic/game-library.mjs');
   assert.deepEqual(coverTitle('World of Tanks (Alt / Gamescope)'), { name: 'World of Tanks', detail: 'Alt / Gamescope' });
   assert.deepEqual(coverTitle('ASTRONEER'), { name: 'ASTRONEER', detail: '' });
   const captures = [{ game: 'Counter-Strike 2', kind: 'clip', path: '/a' }, { game: 'Counter-Strike 2', kind: 'screenshot', path: '/s' },

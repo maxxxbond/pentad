@@ -48,7 +48,13 @@ BUS_BLUETOOTH = 0x05
 FAMILIES = {0x045e: 'xbox', 0x054c: 'playstation', 0x057e: 'nintendo'}
 # How strong (0..65535) and how long (ms) each rumble the shell asks for is.
 # A DualSense's motors need about a tenth of a second and some strength to be felt at all.
-RUMBLES = {'tick': (0xc000, 0x9000, 120), 'confirm': (0xffff, 0xc000, 220)}
+# Each rumble is one or more pulses: (strong motor, weak motor, length ms, delay ms). The weak (high,
+# light) motor carries them, so they feel like a tap rather than a buzz: a tick is one short tap, a
+# confirm a soft tap and a firmer one after it. A pulse under about 60 ms is not felt on a DualSense.
+RUMBLES = {
+    'tick': ((0x1800, 0xa000, 70, 0),),
+    'confirm': ((0x1800, 0x8000, 60, 0), (0x5000, 0xffff, 110, 120)),
+}
 FF_EFFECT = struct.Struct('HhHHHHH2xHH28x')
 DUALSENSE = frozenset((0x0ce6, 0x0df2))
 ABS_X = 0x00
@@ -358,14 +364,16 @@ class Reader:
         pad = self.pads[node]
         if not pad.info.get('rumble'):
             return
-        strong, weak, length = RUMBLES[kind]
         try:
             if pad.ff_fd < 0:
                 pad.ff_fd = os.open(os.path.join(self.dev_root, node), os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
-            effect = bytearray(FF_EFFECT.pack(FF_RUMBLE, pad.effects.get(kind, -1), 0, 0, 0, length, 0, strong, weak))
-            fcntl.ioctl(pad.ff_fd, eviocsff(), effect)
-            pad.effects[kind] = FF_EFFECT.unpack(bytes(effect))[1]
-            os.write(pad.ff_fd, EVENT.pack(0, 0, EV_FF, pad.effects[kind], 1))
+            # Every pulse is its own uploaded effect, started at once; the kernel holds each back by its delay.
+            for index, (strong, weak, length, delay) in enumerate(RUMBLES[kind]):
+                key = (kind, index)
+                effect = bytearray(FF_EFFECT.pack(FF_RUMBLE, pad.effects.get(key, -1), 0, 0, 0, length, delay, strong, weak))
+                fcntl.ioctl(pad.ff_fd, eviocsff(), effect)
+                pad.effects[key] = FF_EFFECT.unpack(bytes(effect))[1]
+                os.write(pad.ff_fd, EVENT.pack(0, 0, EV_FF, pad.effects[key], 1))
         except OSError:
             pad.info['rumble'] = False
 

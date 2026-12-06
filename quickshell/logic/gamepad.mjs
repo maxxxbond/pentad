@@ -110,6 +110,13 @@ const GLYPHS = Object.freeze({
   playstation: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', view: 'Create', menu: 'Options' },
   nintendo: { a: 'B', b: 'A', x: 'X', y: 'Y', lb: 'L', rb: 'R', view: '−', menu: '+' },
 });
+// The PlayStation face buttons are drawn as shapes (assets/icons/pentad/pad-*.svg), not as text:
+// a font draws ✕ ○ □ △ at different sizes and heights.
+const SHAPES = Object.freeze({ a: 'pad-cross', b: 'pad-circle', x: 'pad-square', y: 'pad-triangle' });
+export function buttonShape(family, button) {
+  return family === 'playstation' ? SHAPES[button] || '' : '';
+}
+
 export function buttonGlyph(family, button) {
   const glyphs = GLYPHS[family] || GLYPHS.xbox;
   return glyphs[button] || String(button || '').toUpperCase();

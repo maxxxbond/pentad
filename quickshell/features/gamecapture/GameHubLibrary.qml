@@ -9,7 +9,7 @@ import "../../logic/game-library.mjs" as Library
 // The hub (GameHubView.qml) spreads the focused game's picture over the whole screen behind it
 // (`shown`). Games come from Steam, Heroic and Lutris (tools/pentad_sources.py games) and the
 // desktop entries that are games; hours from the play-time record (services/GameHub.qml). A game
-// with no art gets a cover made from its name (Library.coverHue / coverTitle).
+// with no art gets a cover made from its name (Library.coverTitle) in the theme's accent.
 HubTab {
     id: root
     property var library: []
@@ -134,14 +134,14 @@ HubTab {
                         id: face
                         anchors.fill: parent
                         extent: Metrics.radiusMedium
-                        fill: Qt.hsla(Library.coverHue(tile.game.title), 0.32, 0.22, 1)
-                        // A made cover: a glow of the game's colour, its icon and its name.
+                        fill: Theme.tokens.surfaceRaised
+                        // A made cover: a glow of the accent, the game's icon and its name.
                         Rectangle {
                             anchors.fill: parent
                             visible: picture.status !== Image.Ready
                             gradient: Gradient {
-                                GradientStop { position: 0; color: Qt.hsla(Library.coverHue(tile.game.title), 0.45, 0.38, 1) }
-                                GradientStop { position: 1; color: Qt.hsla(Library.coverHue(tile.game.title), 0.3, 0.12, 1) }
+                                GradientStop { position: 0; color: Qt.alpha(Theme.tokens.accent, 0.42) }
+                                GradientStop { position: 1; color: Qt.alpha(Theme.tokens.accent, 0.06) }
                             }
                         }
                         Column {

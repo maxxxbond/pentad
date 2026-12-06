@@ -142,6 +142,28 @@ class GamepadTests(unittest.TestCase):
         reader.command('{"rumble": "tick"}')
         self.assertEqual(rumbled[1:], [('event29', 'tick'), ('event30', 'tick')])
 
+    def test_a_confirm_is_two_soft_pulses_the_second_held_back(self):
+        from unittest import mock
+        self.tree.device('event30', 'DualSense', bitmap(0x130), ff='107030000 0')
+        reader, _messages = self.tree.reader()
+        reader.scan()
+        uploads = []
+
+        def upload(fd, request, effect):
+            fields = list(gamepad.FF_EFFECT.unpack(bytes(effect)))
+            uploads.append(list(fields))
+            if fields[1] < 0:
+                fields[1] = sum(1 for upload in uploads if upload[1] < 0) - 1
+            effect[:] = gamepad.FF_EFFECT.pack(*fields)
+        with mock.patch.object(gamepad.fcntl, 'ioctl', upload):
+            reader.rumble('event30', 'confirm')
+            reader.rumble('event30', 'confirm')
+        lengths = [(fields[5], fields[6]) for fields in uploads[:2]]
+        self.assertEqual(lengths, [(60, 0), (110, 120)], 'length and delay of each pulse')
+        self.assertTrue(all(fields[7] < fields[8] for fields in uploads), 'the light motor leads')
+        self.assertEqual([fields[1] for fields in uploads[2:]], [0, 1], 'a second confirm reuses its effects')
+        self.assertTrue(reader.pads['event30'].info['rumble'])
+
     def test_counts_pads_it_may_not_open(self):
         self.tree.device('event3', 'Pad', bitmap(0x130))
         os.chmod(self.tree.dev / 'event3', 0)

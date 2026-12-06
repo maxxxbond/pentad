@@ -180,13 +180,6 @@ export function libraryGames(items, apps, playTime, captures, today) {
   return games;
 }
 
-// A hue (0..1) for the cover of a game with no art, the same for one title every time.
-export function coverHue(title) {
-  let hash = 2166136261;
-  for (const char of String(title || '')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
-  return (hash % 360) / 360;
-}
-
 // A title split for a made cover: { name, detail }, "World of Tanks (Main)" → "World of Tanks", "Main".
 export function coverTitle(title) {
   const text = String(title || '').trim();

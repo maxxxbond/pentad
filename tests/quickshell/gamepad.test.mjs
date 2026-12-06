@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gamepadDefaults, gamepadEnabled, parseGamepadLine, gamepadContext, surfaceOf, nextSurface, gamepadCommand,
   repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner, rumbleEnabled, lightbarChoice, lightbarColor, lightbarCustom, familyOfName, familyIcon,
-  padDetail, buttonGlyph, hintFamily, rumbleRequest, shortPadName } from '../../quickshell/logic/gamepad.mjs';
+  padDetail, buttonGlyph, hintFamily, rumbleRequest, shortPadName, buttonShape } from '../../quickshell/logic/gamepad.mjs';
 
 test('the gamepad drives the shell unless switched off', () => {
   assert.equal(gamepadDefaults.gamepadShell, true);
@@ -180,4 +180,11 @@ test('a pad is named without the words every pad has', () => {
   assert.equal(shortPadName('Xbox Series X Controller'), 'Xbox Series X');
   assert.equal(shortPadName('Controller'), 'Controller');
   assert.equal(shortPadName('8BitDo Pro 2'), '8BitDo Pro 2');
+});
+
+test('the hints draw PlayStation buttons as shapes', () => {
+  assert.equal(buttonShape('playstation', 'a'), 'pad-cross');
+  assert.equal(buttonShape('playstation', 'y'), 'pad-triangle');
+  assert.equal(buttonShape('playstation', 'lb'), '');
+  assert.equal(buttonShape('xbox', 'a'), '');
 });
