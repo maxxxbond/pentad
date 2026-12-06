@@ -541,7 +541,12 @@ SettingsRow {
             readonly property var wallpaper: field.services ? field.services.wallpaper : null
             candidates: wallpaper ? wallpaper.candidates : []
             value: field.displayed === undefined ? "" : String(field.displayed)
+            ownAccent: {
+                const theme = field.services && field.services.config ? field.services.config.documents.theme : null;
+                return theme && typeof theme.ownAccent === "string" ? theme.ownAccent : "";
+            }
             accessibleName: field.labelText
+            ownAccessibleName: field.t("Your accent")
             emptyText: wallpaper && wallpaper.sharedPath === "" ? field.t("Choose a wallpaper first")
                 : field.t("Neutral colors")
             enabled: !field.blocked

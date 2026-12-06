@@ -1,4 +1,5 @@
 import { defaults, parseDocument } from './config.mjs';
+import { keepOwnAccent } from './theme.mjs';
 
 const segments = (path) => String(path).split('.');
 const isObject = (value) => value !== null && typeof value === 'object';
@@ -33,8 +34,20 @@ export function writeValue(documents, item, value) {
   return { name, document };
 }
 
+// Theme edits remember the accent the user had before a wallpaper colour took its place
+// (logic/theme.mjs keepOwnAccent): the Accent color field is the user's own pick, the wallpaper
+// swatches are not.
+const accentSources = { accent: 'own', wallpaperAccent: 'wallpaper' };
+
 export function commitCheck(documents, item, value) {
-  const { name, document } = writeValue(documents, item, value);
+  const written = writeValue(documents, item, value);
+  const name = written.name;
+  let document = written.document;
+  if (name === 'theme') {
+    const before = own(documents, 'theme') && isObject(documents.theme) ? documents.theme : defaults.theme;
+    const wallpaper = own(documents, 'wallpaper') && isObject(documents.wallpaper) ? documents.wallpaper : defaults.wallpaper;
+    document = keepOwnAccent(before, document, accentSources[item.key], !!(wallpaper && wallpaper.accentFromWallpaper === true));
+  }
   const parsed = parseDocument(name, JSON.stringify(document));
   return parsed.ok ? { ok: true, name, document } : { ok: false, message: parsed.message };
 }

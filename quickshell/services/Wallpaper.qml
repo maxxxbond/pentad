@@ -175,16 +175,23 @@ QtObject {
     // Shell colors from the wallpaper grow the whole palette from the accent, so the accent follows the
     // image then too, whatever the separate switch says.
     readonly property bool accentFromWallpaper: document.accentFromWallpaper === true || (theme && theme.palette === 'wallpaper')
-    onAccentFromWallpaperChanged: if (accentFromWallpaper) Qt.callLater(applyAutoAccent)
+    // When the accent stops following the image, the one the user had before comes back.
+    onAccentFromWallpaperChanged: Qt.callLater(accentFromWallpaper ? applyAutoAccent : restoreOwnAccent)
     function applyAutoAccent() {
         if (!accentFromWallpaper || !candidates.length) return '';
         return useAccent(candidates[0].hex);
     }
+    function restoreOwnAccent() {
+        if (accentFromWallpaper || !theme || !ThemeRules.isHexColor(theme.ownAccent)) return '';
+        return useAccent(theme.ownAccent);
+    }
+    // A wallpaper colour in place of the accent; the theme keeps the user's own one to come back to.
     function useAccent(hex) {
         if (preview || safeMode || !ThemeRules.isHexColor(hex) || String(theme.accent).toUpperCase() === hex.toUpperCase()) return '';
         pendingAccent = hex.toUpperCase();
         pendingAccentTimer.restart();
-        return config.save('theme', Object.assign({}, theme, { accent: hex.toUpperCase() }));
+        return config.save('theme', ThemeRules.keepOwnAccent(theme, Object.assign({}, theme, { accent: hex.toUpperCase() }),
+            'wallpaper', document.accentFromWallpaper === true));
     }
     // An accent on its way to theme.json: written by a helper, then read back, which takes a moment on a
     // slow machine. Cleared when the theme shows it, or after a while if the write never lands.

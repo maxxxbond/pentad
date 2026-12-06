@@ -307,6 +307,35 @@ export function resolveTheme(config) {
   return build(palettes[appearance], chosen);
 }
 
+// The accent the user had before the wallpaper picked one is kept in the theme document as
+// `ownAccent`, so the way back always exists: turning wallpaper colours off, turning "Accent follows
+// wallpaper" off, or tapping that colour among the wallpaper swatches brings it back.
+// `before` and `after` are theme documents; `source` says who changed the accent: "own" for the
+// Accent color field, "wallpaper" for a swatch or the automatic pick. `follows` is the wallpaper
+// document's "Accent follows wallpaper" switch: while it is on, the accent stays the wallpaper's.
+export function keepOwnAccent(before, after, source, follows) {
+  const own = before && isHexColor(before.ownAccent) ? before.ownAccent.toUpperCase() : "";
+  const was = before && typeof before.accent === "string" ? before.accent.toUpperCase() : "";
+  const result = Object.assign({}, after, { ownAccent: own });
+  const fromWallpaper = before && before.palette === "wallpaper";
+  const toWallpaper = after.palette === "wallpaper";
+  const accent = typeof after.accent === "string" ? after.accent.toUpperCase() : "";
+  if (fromWallpaper && !toWallpaper) {
+    if (own && !follows) {
+      result.accent = own;
+      result.ownAccent = "";
+    }
+  } else if (toWallpaper && !fromWallpaper) {
+    result.ownAccent = own || was;
+  } else if (accent !== was) {
+    // The user's own pick is the new accent to come back to; a wallpaper colour keeps the old one.
+    result.ownAccent = source === "own" ? "" : own || was;
+    // Back on the accent it remembers: nothing is left to go back to.
+    if (accent === result.ownAccent) result.ownAccent = "";
+  }
+  return result;
+}
+
 // Whether two resolved themes draw in different colours: any colour token (an accent, a grown palette,
 // a light or dark switch). The font, the motion settings and the palette source alone are not.
 export function paletteChanged(before, after) {
