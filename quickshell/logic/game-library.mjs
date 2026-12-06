@@ -10,6 +10,9 @@
 // A gamepad, the arrow keys or the mouse move one focus through a tab: `moveFocus` walks rows of
 // different lengths, so a row of buttons above a grid of tiles works the same way as the grid.
 
+import { formatDate, orEnglish, weekdayNames } from './i18n.mjs';
+import { formatBytes } from './instant-replay.mjs';
+
 export const HUB_TABS = Object.freeze(['now', 'games', 'replays', 'stats']);
 // The guide button held this long opens Steam Big Picture instead of the hub.
 export const GUIDE_HOLD_MS = 800;
@@ -190,6 +193,32 @@ export function coverTitle(title) {
 }
 
 // The newest clips of a game (by title, as the clips folder names it), at most `limit`.
+// When a clip was saved, for its tile: "Today · 14:32", "Yesterday · 09:05", the weekday within
+// the last week ("Friday · 21:40"), else the date ("March 5", with the year when it is another one).
+export function clipWhen(tr, modified, now = Date.now()) {
+  if (!Number.isFinite(modified) || modified <= 0) return '';
+  const t = orEnglish(tr);
+  const saved = new Date(modified);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(modified);
+  day.setHours(0, 0, 0, 0);
+  const daysAgo = Math.round((today - day) / 86400000);
+  const time = String(saved.getHours()).padStart(2, '0') + ':' + String(saved.getMinutes()).padStart(2, '0');
+  if (daysAgo <= 0) return t.text('Today') + ' · ' + time;
+  if (daysAgo === 1) return t.text('Yesterday') + ' · ' + time;
+  if (daysAgo < 7) return t.text(weekdayNames[saved.getDay()]) + ' · ' + time;
+  return formatDate(tr, saved, saved.getFullYear() !== today.getFullYear());
+}
+
+// What kind of capture a clip is and how big, for its tile: "Replay · 48 MB", "Recording · 1.2 GB".
+export function clipFacts(tr, capture) {
+  if (!capture || typeof capture !== 'object') return '';
+  const t = orEnglish(tr);
+  const kind = t.text(capture.kind === 'recording' ? 'Recording' : 'Replay');
+  return capture.bytes > 0 ? kind + ' · ' + formatBytes(capture.bytes) : kind;
+}
+
 export function recentClipsOf(captures, title, limit = 3) {
   const wanted = normalTitle(title);
   if (!wanted) return [];

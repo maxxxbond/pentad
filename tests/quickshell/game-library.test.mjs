@@ -119,3 +119,17 @@ test('down from a wide cover lands on the first button under it', async () => {
   const boxes = [{ x: 8, y: 8, width: 168, height: 224 }, { x: 0, y: 528, width: 86, height: 44 }, { x: 98, y: 528, width: 85, height: 44 }];
   assert.equal(spatialMove(boxes, 0, 'down'), 1);
 });
+
+test('a clip tile says when the clip was saved and what it is', async () => {
+  const { clipWhen, clipFacts } = await import('../../quickshell/logic/game-library.mjs');
+  const now = new Date(2026, 11, 6, 16, 0).getTime();
+  assert.equal(clipWhen(null, new Date(2026, 11, 6, 14, 32).getTime(), now), 'Today · 14:32');
+  assert.equal(clipWhen(null, new Date(2026, 11, 5, 9, 5).getTime(), now), 'Yesterday · 09:05');
+  assert.equal(clipWhen(null, new Date(2026, 11, 2, 21, 40).getTime(), now), 'Wednesday · 21:40');
+  assert.equal(clipWhen(null, new Date(2026, 10, 20, 12, 0).getTime(), now), 'November 20');
+  assert.equal(clipWhen(null, new Date(2025, 2, 5, 12, 0).getTime(), now), 'March 5, 2025');
+  assert.equal(clipWhen(null, 0, now), '');
+  assert.equal(clipFacts(null, { kind: 'clip', bytes: 48e6 }), 'Replay · 48 MB');
+  assert.equal(clipFacts(null, { kind: 'recording', bytes: 1.2e9 }), 'Recording · 1.2 GB');
+  assert.equal(clipFacts(null, { kind: 'clip', bytes: 0 }), 'Replay');
+});

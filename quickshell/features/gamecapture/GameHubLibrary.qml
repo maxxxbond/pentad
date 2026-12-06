@@ -412,9 +412,47 @@ HubTab {
                             asynchronous: true
                             cache: false
                         }
+                        // What the clip is, over its picture: when it was saved and what kind of
+                        // capture it is, on a shade that rises from the bottom edge.
                         Rectangle {
+                            anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
+                            height: parent.height * 0.62
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: 'transparent' }
+                                GradientStop { position: 0.45; color: Qt.alpha(Theme.tokens.scrim, 0.55) }
+                                GradientStop { position: 1; color: Qt.alpha(Theme.tokens.scrim, 0.85) }
+                            }
+                        }
+                        Column {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Metrics.space4
+                            spacing: Metrics.space1 / 2
+                            PentadText {
+                                width: parent.width
+                                solid: true
+                                elide: Text.ElideRight
+                                font.pixelSize: Metrics.textSection + Metrics.space1
+                                font.weight: Font.DemiBold
+                                font.features: { 'tnum': 1 }
+                                color: Theme.tokens.onGlass
+                                text: Library.clipWhen(root.services.i18n, clip.modelData.modified, Date.now())
+                            }
+                            PentadText {
+                                width: parent.width
+                                solid: true
+                                elide: Text.ElideRight
+                                font.pixelSize: Metrics.textBody
+                                color: Qt.alpha(Theme.tokens.onGlass, 0.72)
+                                text: Library.clipFacts(root.services.i18n, clip.modelData)
+                            }
+                        }
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
                             anchors.margins: Metrics.space3
                             visible: length.text !== ''
                             width: length.implicitWidth + 2 * Metrics.space3
