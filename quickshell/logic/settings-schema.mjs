@@ -1,4 +1,5 @@
 import { isShortcut } from './settings-shortcut.mjs';
+import { conditionKeys } from './settings-bindings.mjs';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 export const groups = Object.freeze(['personalization', 'devices', 'shell', 'behavior', 'system']);
@@ -111,7 +112,7 @@ export function validateCatalog(pages) {
       for (const [ii, item] of section.items.entries()) { itemErrors(item, `${sp}.items[${ii}]`, keys, errors); if (object(item)) all.push([`${sp}.items[${ii}]`, item]); }
     }
     for (const [ip, item] of all) {
-      if (item.visibleWhen !== undefined && (!object(item.visibleWhen) || !keys.has(item.visibleWhen.key))) errors.push(`${ip}.visibleWhen must reference an existing key on the same page`);
+      if (item.visibleWhen !== undefined && (!object(item.visibleWhen) || !conditionKeys(item.visibleWhen).every(key => keys.has(key)))) errors.push(`${ip}.visibleWhen must reference an existing key on the same page`);
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true };

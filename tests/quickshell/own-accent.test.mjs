@@ -70,3 +70,20 @@ test('old theme documents without the field read as nothing remembered; a broken
   assert.equal(parsed.value.ownAccent, '');
   assert.equal(parseDocument('theme', JSON.stringify(Object.assign({}, old, { ownAccent: 'blue' }))).ok, false);
 });
+
+test('the Colors section shows exactly one accent editor in every state', async () => {
+  const { conditionHolds, readValue } = await import('../../quickshell/logic/settings-bindings.mjs');
+  const page = pages.find(entry => entry.id === 'appearance');
+  const all = page.sections.flatMap(section => section.items);
+  const shown = documents => all.filter(entry => !entry.visibleWhen || conditionHolds(entry.visibleWhen, key => {
+    const other = all.find(candidate => candidate.key === key);
+    return other ? readValue(documents, other) : undefined;
+  })).map(entry => entry.key);
+  for (const palette of ['pentad', 'wallpaper']) for (const follows of [false, true]) {
+    const keys = shown(docs({ palette }, { accentFromWallpaper: follows }));
+    const editors = keys.filter(key => key === 'accent' || key === 'wallpaperAccent');
+    assert.deepEqual(editors, [palette === 'pentad' && !follows ? 'accent' : 'wallpaperAccent'], `${palette} ${follows}`);
+    assert.equal(keys.includes('accentFromWallpaper'), palette === 'pentad');
+  }
+  assert.ok(!pages.find(entry => entry.id === 'wallpaper').sections.some(section => section.id === 'colors'));
+});

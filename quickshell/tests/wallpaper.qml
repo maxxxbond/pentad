@@ -52,8 +52,9 @@ ShellRoot {
         root.pointer.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
     }
     function itemFor(key) {
-        const page = Catalog.pages.find(function(entry) { return entry.id === "wallpaper"; });
-        for (const section of page.sections) for (const item of section.items) if (item.key === key) return item;
+        // The wallpaper swatches live on the Appearance page, the rest on the Wallpaper page.
+        for (const page of Catalog.pages)
+            for (const section of page.sections) for (const item of section.items) if (item.key === key) return item;
         return null;
     }
     function rgbOf(hex) { return [1, 3, 5].map(function(i) { return parseInt(hex.slice(i, i + 2), 16); }); }

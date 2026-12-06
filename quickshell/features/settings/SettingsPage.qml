@@ -78,9 +78,10 @@ Item {
     }
     function itemVisible(item) {
         if (!item.visibleWhen) return true;
-        const other = findItem(item.visibleWhen.key);
-        if (!other) return true;
-        return Bindings.readValue(documents, other) === item.visibleWhen.equals;
+        return Bindings.conditionHolds(item.visibleWhen, function(key) {
+            const other = root.findItem(key);
+            return other ? Bindings.readValue(root.documents, other) : undefined;
+        });
     }
     readonly property var visibleSections: {
         if (!page) return [];

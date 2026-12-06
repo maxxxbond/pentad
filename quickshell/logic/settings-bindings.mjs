@@ -51,3 +51,23 @@ export function commitCheck(documents, item, value) {
   const parsed = parseDocument(name, JSON.stringify(document));
   return parsed.ok ? { ok: true, name, document } : { ok: false, message: parsed.message };
 }
+
+// A visibleWhen condition: { key, equals } compares another item's value; { all: [...] } and
+// { any: [...] } combine conditions. `read(key)` gives an item's current value, or undefined when the
+// page has no such item (a missing item never hides anything).
+export function conditionHolds(condition, read) {
+  if (!isObject(condition)) return true;
+  if (Array.isArray(condition.all)) return condition.all.every(part => conditionHolds(part, read));
+  if (Array.isArray(condition.any)) return condition.any.length === 0 || condition.any.some(part => conditionHolds(part, read));
+  const value = read(condition.key);
+  return value === undefined || value === condition.equals;
+}
+
+// The item keys a condition refers to, for the catalog check.
+export function conditionKeys(condition) {
+  if (!isObject(condition)) return [];
+  // No flatMap: the QML JavaScript engine lacks it.
+  const parts = Array.isArray(condition.all) ? condition.all : Array.isArray(condition.any) ? condition.any : null;
+  if (!parts) return [condition.key];
+  return parts.reduce((keys, part) => keys.concat(conditionKeys(part)), []);
+}

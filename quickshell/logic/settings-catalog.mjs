@@ -31,8 +31,9 @@ const toggle = (key, document, path, label, def, extra = {}) =>
 export const pages = [
   {
     id: 'appearance', group: 'personalization', icon: 'tabler/palette-symbolic.svg', label: 'Appearance',
-    summary: 'Theme, accent color and type for the whole shell',
-    keywords: ['theme', 'dark', 'light', 'automatic', 'night', 'schedule', 'gtk', 'qt', 'apps', 'accent', 'font', 'motion'],
+    summary: 'Theme, colors and type for the whole shell',
+    keywords: ['theme', 'dark', 'light', 'automatic', 'night', 'schedule', 'gtk', 'qt', 'apps', 'accent', 'font', 'motion',
+      'colors', 'palette', 'wallpaper', 'material'],
     sections: [
       { id: 'theme', label: 'Theme', items: [
         { key: 'appearance', kind: 'select', control: 'segmented', document: 'theme', path: 'appearance', default: 'dark',
@@ -41,12 +42,25 @@ export const pages = [
           label: 'Light from', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         { key: 'darkFrom', kind: 'text', control: 'text', document: 'theme', path: 'darkFrom', default: '19:00',
           label: 'Dark from', help: 'Local time, 24-hour, for example 19:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
-        { key: 'accent', kind: 'color', control: 'color', document: 'theme', path: 'accent', default: '#869677',
-          label: 'Accent color',
-          help: 'Color in #RRGGBB format.' },
         { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
           label: 'Font family',
           help: 'Any installed font; the list previews each one in its own face.' },
+      ] },
+      { id: 'colors', label: 'Colors', items: [
+        { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'pentad',
+          label: 'Shell colors', options: [opt('pentad', 'Pentad'), opt('wallpaper', 'Wallpaper')],
+          help: 'Wallpaper tints the panels, text and accent with the colors of the current image and follows it when it changes. Every color keeps the contrast the built-in palette has; when an image cannot give that, Pentad keeps its own colors. Back on Pentad, your own accent returns.' },
+        toggle('accentFromWallpaper', 'wallpaper', 'accentFromWallpaper', 'Accent follows wallpaper', false,
+          { help: 'After a wallpaper change the accent becomes the first color found. Turned off, your own accent returns.',
+            visibleWhen: { key: 'themePalette', equals: 'pentad' } }),
+        { key: 'accent', kind: 'color', control: 'color', document: 'theme', path: 'accent', default: '#869677',
+          label: 'Accent color',
+          help: 'Color in #RRGGBB format.',
+          visibleWhen: { all: [{ key: 'themePalette', equals: 'pentad' }, { key: 'accentFromWallpaper', equals: false }] } },
+        { key: 'wallpaperAccent', kind: 'color', control: 'swatches', document: 'theme', path: 'accent', default: '#869677',
+          label: 'Accent color',
+          help: 'Colors found in the current wallpaper, adjusted for contrast with the theme. Neutral images give none. The first color with the back mark is the accent you had before.',
+          visibleWhen: { any: [{ key: 'themePalette', equals: 'wallpaper' }, { key: 'accentFromWallpaper', equals: true }] } },
       ] },
       { id: 'apps', half: true, label: 'Apps', items: [
         toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
@@ -64,7 +78,7 @@ export const pages = [
   },
   {
     id: 'wallpaper', group: 'personalization', icon: 'tabler/photo-symbolic.svg', label: 'Wallpaper',
-    summary: 'The picture behind your windows and the colors taken from it',
+    summary: 'The picture behind your windows and how it is shown',
     keywords: ['wallpaper', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'accent', 'palette', 'colors', 'material'],
     sections: [
       { id: 'gallery', label: 'Image', items: [
@@ -89,17 +103,6 @@ export const pages = [
         { key: 'wallpaperFolder', kind: 'text', control: 'text', document: 'wallpaper', path: 'directory', default: '~/Pictures/Wallpapers',
           label: 'Folder',
           help: 'The gallery, random and next wallpaper take images from here.' },
-      ] },
-      { id: 'colors', half: true, label: 'Colors', items: [
-        { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'pentad',
-          label: 'Shell colors', options: [opt('pentad', 'Pentad'), opt('wallpaper', 'Wallpaper')],
-          help: 'Wallpaper tints the panels, text and accent with the colors of the current image and follows it when it changes. Every color keeps the contrast the built-in palette has; when an image cannot give that, Pentad keeps its own colors. Back on Pentad, your own accent returns.' },
-        { key: 'wallpaperAccent', kind: 'color', control: 'swatches', document: 'theme', path: 'accent', default: '#869677',
-          label: 'Accent from wallpaper',
-          help: 'Colors found in the current wallpaper, adjusted for contrast with the theme. Neutral images give none. The first color with the back mark is the accent you had before.' },
-        toggle('accentFromWallpaper', 'wallpaper', 'accentFromWallpaper', 'Accent follows wallpaper', false,
-          { help: 'After a wallpaper change the accent becomes the first color found. Turned off, your own accent returns.',
-            visibleWhen: { key: 'themePalette', equals: 'pentad' } }),
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
           label: 'Tint',
           options: [opt('none', 'Original'), opt('theme', 'Theme colors')],
