@@ -69,8 +69,9 @@ Item {
                 anchors.fill: parent
                 visible: hint.shape === ''
                 byInk: true
-                font.pixelSize: hint.bumper ? Math.round(hint.disc * 0.35) : Math.round(hint.disc * 0.4)
-                font.weight: Font.DemiBold
+                // As on the pads themselves, the face letters are big and heavy: about half the disc.
+                font.pixelSize: hint.bumper ? Math.round(hint.disc * 0.35) : Math.round(hint.disc * 0.55)
+                font.weight: hint.bumper ? Font.DemiBold : Font.Bold
                 color: hint.bumper ? Theme.tokens.textStrong : hint.hue
                 text: Pad.buttonGlyph(hint.family, hint.button)
             }

@@ -60,6 +60,7 @@ HubTab {
 
     // ---- the game ----
     ContinuousSurface {
+        rasterScale: root.zoom
         id: stage
         objectName: 'game-hub-now-stage'
         anchors.left: parent.left

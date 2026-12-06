@@ -222,7 +222,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.space5
-                // The pad in hand and its battery, red when it runs low.
+                // The pad in hand and its battery, red when it runs low (words only: a pad pictogram read as an emoji).
                 Row {
                     id: padStatus
                     readonly property var pad: root.services.gamepad && (root.services.gamepad.pads || []).length > 0 ? root.services.gamepad.pads[0] : null
@@ -230,12 +230,6 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Metrics.space2
                     visible: !!pad
-                    PentadIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: root.icon(Pad.familyIcon(padStatus.pad ? padStatus.pad.family : ''))
-                        pixelSize: Metrics.panelIcon
-                        color: padStatus.low ? Theme.tokens.error : Theme.tokens.text
-                    }
                     PentadText {
                         anchors.verticalCenter: parent.verticalCenter
                         role: 'body'

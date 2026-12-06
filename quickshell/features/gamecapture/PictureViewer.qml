@@ -101,6 +101,7 @@ Item {
 
         // The picture, whole.
         ContinuousSurface {
+            rasterScale: root.zoom
             id: picture
             width: parent.width
             height: Math.round(width * 9 / 16)

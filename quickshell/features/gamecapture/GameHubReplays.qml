@@ -206,6 +206,7 @@ HubTab {
                         Accessible.role: Accessible.Button
                         Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified)
                         ContinuousSurface {
+                            rasterScale: root.zoom
                             id: picture
                             width: parent.width
                             height: Math.round(width * 9 / 16)

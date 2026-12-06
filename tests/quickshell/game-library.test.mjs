@@ -36,7 +36,7 @@ test('the library joins the games source, game shortcuts, hours and clips', () =
   }, recent: [] };
   const items = [
     { id: 'steam-730', title: 'Counter-Strike 2', subtitle: 'Steam · 10 min today', actions: [{ label: 'Play game', open: 'steam://rungameid/730' }],
-      cover: '/c/730.jpg', image: '/c/header.jpg', icon: '/c/icon.jpg' },
+      cover: '/c/730.jpg', image: '/c/header.jpg', icon: '/c/icon.jpg', logo: '/c/730/logo.png' },
     { id: 'broken', title: 'No action', actions: [] },
   ];
   const apps = [{ id: 'osu.desktop', name: 'osu!', iconName: 'osu' }, { id: 'cs2.desktop', name: 'Counter Strike 2' }];
@@ -44,9 +44,10 @@ test('the library joins the games source, game shortcuts, hours and clips', () =
   const games = libraryGames(items, apps, playTime, captures, '2026-12-05');
   assert.equal(games.length, 2);
   assert.deepEqual(games[0], { id: 'steam-730', key: 'steam-730', title: 'Counter-Strike 2', store: 'Steam',
-    cover: '/c/730.jpg', hero: '/c/header.jpg', image: '/c/header.jpg', icon: '/c/icon.jpg', iconName: '',
+    cover: '/c/730.jpg', hero: '/c/header.jpg', logo: '/c/730/logo.png', image: '/c/header.jpg', icon: '/c/icon.jpg', iconName: '',
     launch: { kind: 'open', target: 'steam://rungameid/730' }, total: 4200, week: 600, today: 600, clips: 2 });
   assert.equal(games[1].store, '');
+  assert.equal(games[1].logo, '', 'a desktop entry has no logo: the hub shows its name');
   assert.equal(games[1].week, 120);
   assert.deepEqual(games[1].launch, { kind: 'app', desktopId: 'osu.desktop' });
   assert.deepEqual(launchCommand(games[1]).slice(-3), ['gtk-launch', '--', 'osu.desktop']);

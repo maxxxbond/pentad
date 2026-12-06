@@ -1,12 +1,10 @@
 import QtQuick
-import QtQuick.Effects
 import qs.theme
 import qs.components
 
 // A large action of the game hub (Play, Clips): a capsule with its icon in a round well, the label,
 // and at the end either a count (how many clips) or the pad button that presses it. The primary one
-// is the surface's one accent fill, lit from above and glowing in its own colour; the others are a
-// pane of frosted ink over the game's picture. Everything sits on one middle line: the well, the
+// is the surface's one accent fill; the others are a pane of ink over the game's picture. Everything sits on one middle line: the well, the
 // capitals of the label and the end chip.
 Item {
     id: action
@@ -41,21 +39,7 @@ Item {
         anchors.fill: parent
         radius: height / 2
         visible: action.primary
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.lighter(Theme.tokens.accent, 1.12) }
-            GradientStop { position: 0.55; color: Theme.tokens.accent }
-            GradientStop { position: 1; color: Qt.darker(Theme.tokens.accent, 1.06) }
-        }
-        layer.enabled: action.primary
-        layer.effect: MultiEffect {
-            autoPaddingEnabled: true
-            shadowEnabled: true
-            shadowColor: Theme.tokens.accent
-            shadowOpacity: 0.45
-            shadowBlur: 1
-            blurMax: Metrics.space6
-            shadowVerticalOffset: Metrics.space3
-        }
+        color: Theme.tokens.accent
         // Pressed or under the pointer, the fill takes the usual state layer.
         Rectangle {
             anchors.fill: parent

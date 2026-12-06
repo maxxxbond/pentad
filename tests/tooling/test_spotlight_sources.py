@@ -172,6 +172,7 @@ class BuiltinSourcesTest(unittest.TestCase):
         (cache / '730').mkdir(parents=True)
         (cache / '730' / 'header.jpg').write_bytes(b'\xff\xd8\xff')
         (cache / '730' / ('a' * 40 + '.jpg')).write_bytes(b'\xff\xd8\xff')
+        (cache / '730' / 'logo.png').write_bytes(b'\x89PNG')
         (cache / '367520_library_600x900.jpg').write_bytes(b'\xff\xd8\xff')
         # ~/.steam/steam is the same installation through a link; its games must not repeat.
         (self.home / '.steam').mkdir()
@@ -192,6 +193,9 @@ class BuiltinSourcesTest(unittest.TestCase):
         self.assertEqual(hollow['cover'], str(steam / 'appcache/librarycache/367520_library_600x900.jpg'))
         self.assertNotIn('hero', hollow)
         self.assertNotIn('icon', hollow)
+        # The logo the hub shows in place of the title; a game without one keeps its name.
+        self.assertEqual(cs['logo'], str(steam / 'appcache/librarycache/730/logo.png'))
+        self.assertNotIn('logo', hollow)
         self.assertEqual(hollow['actions'][-1], {'label': 'Open folder', 'open': str(other / 'steamapps/common/Hollow')})
 
     def test_games_show_how_long_they_were_played_today_and_this_week(self):

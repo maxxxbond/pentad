@@ -14,6 +14,11 @@ Item {
     property real concaveShoulder: 0
     property real joinOffset: concaveShoulder
     property bool clipContent: true
+    // How much larger the surface ends up on screen than its size because an ancestor is scaled (the
+    // game hub zooms its 1080p layout): the content and its corner mask are drawn at that size, so
+    // pictures and corners stay sharp instead of being stretched.
+    property real rasterScale: 1
+    readonly property size rasterSize: rasterScale > 1 ? Qt.size(Math.ceil(width * rasterScale * Screen.devicePixelRatio), Math.ceil(height * rasterScale * Screen.devicePixelRatio)) : Qt.size(0, 0)
     // Floating surfaces cast the shared overlay shadow; the caller keeps Metrics.overlayShadowRoom free around it.
     property bool castsShadow: false
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(
@@ -51,20 +56,38 @@ Item {
             PathSvg { path: root.contour || "M 0 0" }
         }
     }
+    // The content's clip: the silhouette in opaque white, so its antialiased edge alone (not the fill's
+    // own transparency) decides how much of an edge pixel shows; the mask below ramps over that edge,
+    // so clipped corners are as smooth as the drawn shape instead of stepped.
+    Shape {
+        id: maskShape
+        anchors.fill: parent
+        visible: contentHost.layer.enabled
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: Qt.alpha(root.fill, 1)
+            strokeColor: "transparent"
+            PathSvg { path: root.contour || "M 0 0" }
+        }
+    }
     ShaderEffectSource {
         id: contentMask
-        sourceItem: contentHost.layer.enabled ? surfaceShape : null
+        sourceItem: contentHost.layer.enabled ? maskShape : null
         visible: false
-        hideSource: false
+        hideSource: true
         live: contentHost.layer.enabled
+        textureSize: root.rasterSize
     }
     Item {
         id: contentHost
         anchors.fill: parent
         layer.enabled: root.clipContent && children.length > 0
+        layer.textureSize: root.rasterSize
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: contentMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
         }
     }
 }

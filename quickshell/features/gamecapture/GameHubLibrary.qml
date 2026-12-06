@@ -89,11 +89,12 @@ HubTab {
         anchors.right: parent.right
         anchors.top: parent.top
         height: bigHeight + 2 * Metrics.space4
-        // Covers are 3:4 box art; tiles are square, like a console's home row.
-        readonly property int smallWidth: 108
-        readonly property int smallHeight: root.squares ? smallWidth : 144
-        readonly property int bigWidth: root.squares ? 136 : 132
-        readonly property int bigHeight: root.squares ? bigWidth : 176
+        // Covers are the stores' 2:3 box art (Steam's 600×900), whole, so the art's own title is never
+        // cut; tiles are square, like a console's home row.
+        readonly property int smallWidth: root.squares ? 108 : 100
+        readonly property int smallHeight: root.squares ? smallWidth : smallWidth * 3 / 2
+        readonly property int bigWidth: root.squares ? 136 : 124
+        readonly property int bigHeight: root.squares ? bigWidth : bigWidth * 3 / 2
         readonly property int smallRadius: root.squares ? Metrics.radiusLarge + Metrics.space1 : Metrics.radiusLarge
         readonly property int bigRadius: root.squares ? Metrics.radiusLarge + Metrics.space3 : Metrics.radiusLarge + Metrics.space1
         contentWidth: coverRow.width + 2 * Metrics.space4
@@ -152,11 +153,13 @@ HubTab {
                     Accessible.role: Accessible.Button
                     Accessible.name: tile.game.title
                     ContinuousSurface {
+                        rasterScale: root.zoom
                         id: face
                         anchors.fill: parent
                         extent: tile.focused ? shelf.bigRadius : shelf.smallRadius
                         fill: Theme.tokens.surfaceRaised
-                        // A made cover: a glow of the accent, the game's icon and its name.
+                        // A made cover: a glow of the accent, the game's own icon (or else its first
+                        // letter, large) and its name.
                         Rectangle {
                             anchors.fill: parent
                             visible: picture.status !== Image.Ready
@@ -172,11 +175,20 @@ HubTab {
                             visible: picture.status !== Image.Ready
                             PentadIcon {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                source: tile.game.icon ? tile.game.icon : tile.game.iconName ? 'image://icon/' + tile.game.iconName : root.icon('activity/sports-esports')
-                                symbolic: !tile.game.icon && !tile.game.iconName
+                                visible: !!(tile.game.icon || tile.game.iconName)
+                                source: tile.game.icon ? tile.game.icon : tile.game.iconName ? 'image://icon/' + tile.game.iconName : ''
+                                symbolic: false
                                 pixelSize: Metrics.space6 + Metrics.space2
                                 rasterScale: root.zoom
-                                color: Theme.tokens.textStrong
+                            }
+                            PentadText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !tile.game.icon && !tile.game.iconName
+                                solid: true
+                                font.pixelSize: Metrics.textHero
+                                font.weight: Font.Bold
+                                color: Qt.alpha(Theme.tokens.textStrong, 0.9)
+                                text: tile.made.name.charAt(0).toLocaleUpperCase()
                             }
                             PentadText {
                                 width: parent.width
@@ -227,7 +239,7 @@ HubTab {
         id: details
         objectName: 'game-hub-details'
         anchors.top: shelf.bottom
-        anchors.topMargin: root.squares ? Metrics.space6 + Metrics.space5 : Metrics.space6 + Metrics.space4
+        anchors.topMargin: root.squares ? Metrics.space6 + Metrics.space5 : Metrics.space6 + Metrics.space2
         anchors.left: parent.left
         width: Math.min(parent.width, 1100)
         spacing: 0
@@ -242,19 +254,42 @@ HubTab {
             width: 1
             height: Metrics.space2
         }
-        PentadText {
-            objectName: 'game-hub-title'
+        // The game's logo when its store keeps one (Steam, Heroic), as a console shows it; else its name.
+        Item {
             width: parent.width
-            solid: true
-            // Big but not heavy: semibold and slightly tightened.
-            font.pixelSize: root.squares ? Metrics.textHero * 2 : Math.round(Metrics.textHero * 5 / 3)
-            font.weight: Font.DemiBold
-            font.letterSpacing: -font.pixelSize * 0.025
-            // Opaque: a translucent ink goes grey over the game's picture.
-            color: Qt.alpha(Theme.tokens.textStrong, 1)
-            text: root.shown ? root.shown.title : ''
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
+            height: logo.shows ? logo.paintedHeight : title.height
+            Image {
+                id: logo
+                readonly property bool shows: status === Image.Ready && source.toString() !== ''
+                width: Math.min(parent.width, 640)
+                // At most as tall as two lines of the title would be, so the page keeps its gaps.
+                height: root.squares ? 144 : 128
+                source: root.shown && root.shown.logo ? root.shown.logo : ''
+                fillMode: Image.PreserveAspectFit
+                horizontalAlignment: Image.AlignLeft
+                verticalAlignment: Image.AlignBottom
+                y: shows ? -(height - paintedHeight) : 0
+                asynchronous: true
+                visible: shows
+                sourceSize.width: Math.ceil(width * root.zoom)
+                Accessible.ignored: true
+            }
+            PentadText {
+                id: title
+                objectName: 'game-hub-title'
+                width: parent.width
+                visible: !logo.shows
+                solid: true
+                // Big but not heavy: semibold and slightly tightened.
+                font.pixelSize: root.squares ? Metrics.textHero * 2 : Math.round(Metrics.textHero * 5 / 3)
+                font.weight: Font.DemiBold
+                font.letterSpacing: -font.pixelSize * 0.025
+                // Opaque: a translucent ink goes grey over the game's picture.
+                color: Qt.alpha(Theme.tokens.textStrong, 1)
+                text: root.shown ? root.shown.title : ''
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
         }
         Item {
             width: 1
@@ -345,7 +380,7 @@ HubTab {
                     required property var modelData
                     readonly property var clip: modelData
                     signal clicked
-                    width: 400
+                    width: root.squares ? 400 : 360
                     height: Math.round(width * 9 / 16)
                     onClicked: root.watch(clip.modelData)
                     Behavior on scale {
@@ -355,6 +390,7 @@ HubTab {
                     Accessible.role: Accessible.Button
                     Accessible.name: root.t('Watch clip')
                     ContinuousSurface {
+                        rasterScale: root.zoom
                         id: still
                         anchors.fill: parent
                         extent: Metrics.radiusLarge + Metrics.space1

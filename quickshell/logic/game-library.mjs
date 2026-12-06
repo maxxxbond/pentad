@@ -165,7 +165,7 @@ export function libraryGames(items, apps, playTime, captures, today) {
     const image = picture(raw.image);
     games.push(Object.assign({
       id, key: id, title, store: text(String(raw.subtitle || '').split(' · ')[0], 64),
-      cover: picture(raw.cover), hero: picture(raw.hero) || image, image, icon, iconName: '',
+      cover: picture(raw.cover), hero: picture(raw.hero) || image, logo: picture(raw.logo), image, icon, iconName: '',
       launch: { kind: 'open', target },
     }, playFor(playTime, id, title, today), { clips: clipsFor(captures, title) }));
   }
@@ -175,7 +175,7 @@ export function libraryGames(items, apps, playTime, captures, today) {
   for (const app of shortcuts.slice(0, 200)) {
     const title = text(app.name, 256);
     games.push(Object.assign({
-      id: 'app-' + app.id, key: '', title, store: '', cover: '', hero: '', image: '', icon: '',
+      id: 'app-' + app.id, key: '', title, store: '', cover: '', hero: '', logo: '', image: '', icon: '',
       iconName: text(app.iconName, 256), launch: { kind: 'app', desktopId: app.id },
     }, playFor(playTime, '', title, today), { clips: clipsFor(captures, title) }));
   }

@@ -166,6 +166,7 @@ Item {
         // The clip itself.
         // Rounded like the cards around it; the picture is clipped to the same corners.
         ContinuousSurface {
+            rasterScale: root.zoom
             id: screen
             width: parent.width
             height: Math.round(width * 9 / 16)

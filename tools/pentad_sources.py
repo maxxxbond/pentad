@@ -281,13 +281,15 @@ def steam_art(cache, appid):
     # The game hub's library: the tall cover and the wide banner behind the title.
     cover = find('library_600x900.jpg', 'library_600x900_2x.jpg', 'library_capsule.jpg')
     hero = find('library_hero.jpg', 'library_hero_2x.jpg')
+    # The game's logo (transparent), which the game hub shows in place of the title.
+    logo = find('logo.png', 'logo_2x.png')
     icon = None
     try:
         icon = next((path for path in (cache / appid).iterdir()
                      if re.fullmatch(r'[0-9a-f]{40}\.jpg', path.name) and path.is_file()), None)
     except OSError:
         pass
-    return wide, icon or first_file(cache / f'{appid}_icon.jpg'), cover, hero
+    return wide, icon or first_file(cache / f'{appid}_icon.jpg'), cover, hero, logo
 
 
 def steam(roots=STEAM_ROOTS):
@@ -327,12 +329,12 @@ def steam(roots=STEAM_ROOTS):
                 flags = int(state['StateFlags']) if str(state.get('StateFlags', '')).isdigit() else 0
                 if not appid.isdigit() or not title or STEAM_TOOLS.match(title) or appid == '228980' or not flags & 4:
                     continue
-                wide, icon, cover, hero = steam_art(cache, appid)
+                wide, icon, cover, hero, logo = steam_art(cache, appid)
                 folder = library / 'steamapps' / 'common' / state.get('installdir', '') if state.get('installdir') else None
                 played = int(state['LastPlayed']) if str(state.get('LastPlayed', '')).isdigit() else 0
                 games.append(dict(key='steam-' + appid, title=title, store='Steam', played=played,
                                   launch=dict(open='steam://rungameid/' + appid), image=wide, icon=icon,
-                                  cover=cover, hero=hero,
+                                  cover=cover, hero=hero, logo=logo,
                                   folder=folder, extra=[dict(label='Show in Steam', open='steam://nav/games/details/' + appid)]))
     return games
 
@@ -393,6 +395,7 @@ def heroic():
                                   icon=heroic_image(config, game.get('art_square')),
                                   cover=heroic_image(config, game.get('art_square')),
                                   hero=heroic_image(config, game.get('art_background')) or heroic_image(config, game.get('art_cover')),
+                                  logo=heroic_image(config, game.get('art_logo')),
                                   folder=Path(folder) if isinstance(folder, str) and folder.startswith('/') else None, extra=[]))
     return games
 
@@ -498,7 +501,7 @@ def games():
             item['icon'] = str(game['icon'])
         if game['image']:
             item['image'] = str(game['image'])
-        for name in ('cover', 'hero'):
+        for name in ('cover', 'hero', 'logo'):
             if game.get(name):
                 item[name] = str(game[name])
         items.append(item)
