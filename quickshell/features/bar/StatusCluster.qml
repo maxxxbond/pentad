@@ -285,7 +285,7 @@ Row {
                 height: Metrics.statusIcon
                 pixelSize: Metrics.statusIcon
                 accessibleName: DeviceBatteries.summary(deviceBattery.modelData, root.text)
-                source: Qt.resolvedUrl("../../assets/icons/material/devices/" + DeviceBatteries.kindIcon(deviceBattery.modelData.kind))
+                source: Qt.resolvedUrl("../../assets/icons/material/devices/" + DeviceBatteries.kindIcon(deviceBattery.modelData.kind, deviceBattery.modelData.label))
                 color: deviceBattery.ink
             }
             PentadText {

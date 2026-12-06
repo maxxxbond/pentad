@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import Quickshell.Io
+import qs.theme
 import "../logic/gamepad.mjs" as Rules
 import "../logic/game-library.mjs" as Library
 import "../logic/workspaces.mjs" as Workspaces
@@ -13,7 +14,9 @@ import "../logic/workspaces.mjs" as Workspaces
 // Island, or between the hub's tabs; A opens and B goes back.
 //
 // The helper runs while Settings → Games → "Control the shell with a gamepad" is on, outside preview
-// and safe mode. `connected` lists the pads it reads; `denied` counts the pads it may not open.
+// and safe mode. `connected` lists the pads it reads; `denied` counts the pads it may not open;
+// `pads` says each one's family, connection and battery. The helper also rumbles the pads when the hub
+// opens or changes tab (Settings → "Vibrate on shell actions") and paints a DualSense's light bar.
 QtObject {
     id: root
     required property var services
@@ -23,7 +26,10 @@ QtObject {
     readonly property bool enabled: Rules.gamepadEnabled(documentValue) && !services.preview && !services.safeMode
     readonly property string guide: Rules.guideOwner(documentValue)
     readonly property string helperPath: services.config.helperPath.replace(/pentad-files\.py$/, "pentad_gamepad.py")
+    readonly property bool rumbles: Rules.rumbleEnabled(documentValue)
+    readonly property var lightbar: Rules.lightbarColor(Rules.lightbarChoice(documentValue), String(Theme.tokens.accent))
     property var connected: []
+    property var pads: []
     // Whether the helper has listed the pads since it started: the first list is what was already
     // plugged in, so the island announces only pads that come after it.
     property bool listed: false
@@ -79,6 +85,15 @@ QtObject {
         }
     }
 
+    // A short rumble on every pad that can: "tick" or "confirm". `always` is the Settings test button.
+    function rumble(kind, always) {
+        if ((rumbles || always === true) && reader.running) reader.write(JSON.stringify({ rumble: kind }) + "\n");
+    }
+    function sendLightbar() {
+        if (reader.running && lightbar) reader.write(JSON.stringify({ lightbar: lightbar }) + "\n");
+    }
+    onLightbarChanged: sendLightbar()
+
     function run(command, where) {
         const spotlight = services.spotlight;
         if (command === "home") {
@@ -86,8 +101,10 @@ QtObject {
             else {
                 if (Rules.surfaceOf(where)) closeAll();
                 services.instantReplay.openHub("");
+                rumble("confirm");
             }
         } else if (where === "hub") {
+            if (command === "tab-previous" || command === "tab-next") rumble("tick");
             hubCommand(command);
         } else if (command === "surface-previous" || command === "surface-next") {
             openSurface(Rules.nextSurface(Rules.surfaceOf(where), command === "surface-previous" ? -1 : 1));
@@ -117,6 +134,7 @@ QtObject {
         if (!event) return;
         if (event.event === "devices") {
             root.connected = event.names;
+            root.pads = event.pads;
             root.denied = event.denied;
             root.listed = true;
             if (!event.names.length) release();
@@ -203,12 +221,15 @@ QtObject {
     }
     property Process reader: Process {
         command: ["python3", root.helperPath]
+        stdinEnabled: true
+        onStarted: root.sendLightbar()
         stdout: SplitParser { onRead: line => root.handle(line) }
         stderr: SplitParser { onRead: () => {} }
         onRunningChanged: {
             if (running) return;
             root.listed = false;
             root.connected = [];
+            root.pads = [];
             root.denied = 0;
             root.release();
             if (root.enabled) root.restart.restart();

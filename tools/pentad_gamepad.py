@@ -5,7 +5,9 @@ The shell (services/Gamepad.qml) starts this helper while "Control the shell wit
 It reads the evdev nodes of gamepads (/dev/input/event*) with plain reads: no grab, so games, Steam
 and every other reader still get every event. Only the buttons the shell uses are reported:
 
-  {"event": "devices", "count": 1, "names": ["Xbox Wireless Controller"], "denied": 0}
+  {"event": "devices", "count": 1, "names": ["Xbox Wireless Controller"], "denied": 0,
+   "pads": [{"name": "Xbox Wireless Controller", "family": "xbox", "bus": "usb", "battery": null,
+             "charging": false, "rumble": true}]}
   {"event": "press", "button": "a", "locked": false}
   {"event": "press", "button": "guide", "locked": false, "steam": true}
   {"event": "release", "button": "a"}
@@ -18,11 +20,18 @@ so nothing behind a lock screen reacts. "steam" says whether Steam runs, which o
 Devices are found again every two seconds, so a pad switched on later is picked up. Nodes created by
 programs (/sys/devices/virtual, such as Steam's virtual pads) are skipped: they copy a real pad. Pads
 behind uhid (/sys/devices/virtual/misc/uhid) are real: BlueZ connects Bluetooth pads that way.
+Each pad says its family (xbox, playstation, nintendo or other, from its USB vendor), how it is
+connected (usb or bluetooth), its battery when the kernel reports one, and whether it can rumble.
+A line on stdin asks for a short rumble on every pad that can ({"rumble": "tick"} or "confirm"), or
+sets the light bar of every DualSense ({"lightbar": "#4f8cff"}, or null to leave it alone). The light
+bar is written as a HID output report on the pad's hidraw node, which the seat may write (uaccess).
+
 Python's standard library only; the nodes of a gamepad are readable by the person at the seat on a
 systemd system (the uaccess tag). A pad that cannot be opened counts in "denied".
 """
 import errno
 import fcntl
+import zlib
 import json
 import os
 import select
@@ -32,6 +41,15 @@ import time
 
 EV_KEY = 0x01
 EV_ABS = 0x03
+EV_FF = 0x15
+FF_RUMBLE = 0x50
+BUS_USB = 0x03
+BUS_BLUETOOTH = 0x05
+FAMILIES = {0x045e: 'xbox', 0x054c: 'playstation', 0x057e: 'nintendo'}
+# How strong (0..65535) and how long (ms) each rumble the shell asks for is.
+RUMBLES = {'tick': (0x2000, 0x3000, 40), 'confirm': (0x6000, 0x4000, 90)}
+FF_EFFECT = struct.Struct('HhHHHHH2xHH28x')
+DUALSENSE = frozenset((0x0ce6, 0x0df2))
 ABS_X = 0x00
 ABS_Y = 0x01
 ABS_HAT0X = 0x10
@@ -58,6 +76,11 @@ LOCKERS = frozenset(('hyprlock', 'swaylock', 'gtklock', 'waylock'))
 RESCAN_SECONDS = 2.0
 PRESS_AT = 0.6
 RELEASE_AT = 0.35
+
+
+def eviocsff():
+    """_IOW('E', 0x80, struct ff_effect)."""
+    return (1 << 30) | (FF_EFFECT.size << 16) | (ord('E') << 8) | 0x80
 
 
 def eviocgabs(axis):
@@ -102,6 +125,72 @@ def device_name(sys_root, node):
         return ''
 
 
+def read_text(path):
+    try:
+        with open(path, encoding='ascii', errors='replace') as handle:
+            return handle.read().strip()
+    except OSError:
+        return ''
+
+
+def pad_info(sys_root, node, name=''):
+    """What the shell shows of a pad: family, connection, battery and whether it can rumble."""
+    device = os.path.join(sys_root, 'class', 'input', node, 'device')
+    try:
+        vendor = int(read_text(os.path.join(device, 'id', 'vendor')) or '0', 16)
+        product = int(read_text(os.path.join(device, 'id', 'product')) or '0', 16)
+        bus = int(read_text(os.path.join(device, 'id', 'bustype')) or '0', 16)
+    except ValueError:
+        vendor, product, bus = 0, 0, 0
+    info = {'name': name or device_name(sys_root, node), 'family': FAMILIES.get(vendor, 'other'),
+            'bus': 'bluetooth' if bus == BUS_BLUETOOTH else 'usb' if bus == BUS_USB else 'other',
+            'battery': None, 'charging': False, 'rumble': read_text(os.path.join(device, 'capabilities', 'ff')).strip('0 ') != ''}
+    # The battery belongs to the HID device the input device hangs from (…/0005:054C:0CE6.000E/input/input53).
+    hid = os.path.dirname(os.path.dirname(os.path.realpath(device)))
+    try:
+        hidraw = sorted(name for name in os.listdir(os.path.join(hid, 'hidraw')) if name.startswith('hidraw'))
+    except OSError:
+        hidraw = []
+    info['lightbar'] = vendor == 0x054c and product in DUALSENSE and bool(hidraw)
+    info['_hidraw'] = hidraw[0] if info['lightbar'] else ''
+    supplies = os.path.join(hid, 'power_supply')
+    try:
+        names = sorted(os.listdir(supplies))
+    except OSError:
+        names = []
+    for supply in names:
+        capacity = read_text(os.path.join(supplies, supply, 'capacity'))
+        if capacity.isdigit():
+            info['battery'] = max(0, min(100, int(capacity)))
+            info['charging'] = read_text(os.path.join(supplies, supply, 'status')) in ('Charging', 'Full')
+            break
+    return info
+
+
+def parse_color(value):
+    """(r, g, b) from "#rrggbb", or None."""
+    text = str(value or '')
+    if len(text) != 7 or text[0] != '#':
+        return None
+    try:
+        number = int(text[1:], 16)
+    except ValueError:
+        return None
+    return (number >> 16 & 255, number >> 8 & 255, number & 255)
+
+
+def dualsense_lightbar(color, bluetooth, sequence=0):
+    """The DualSense output report that sets only the light bar (hid-playstation's layout)."""
+    common = bytearray(47)
+    common[1] = 0x04                     # valid_flag1: light bar control
+    common[44:47] = bytes(color)         # lightbar red, green, blue
+    if not bluetooth:
+        return bytes([0x02]) + bytes(common) + bytes(15)
+    report = bytearray([0x31, (sequence & 15) << 4, 0x10]) + common + bytearray(24)
+    crc = zlib.crc32(bytes([0xa2]) + bytes(report))
+    return bytes(report) + struct.pack('<I', crc)
+
+
 def axis_direction(value, low, high, previous, negative, positive):
     """The stick's direction on one axis with hysteresis: negative, positive or ''."""
     if high <= low:
@@ -123,9 +212,12 @@ def axis_direction(value, low, high, previous, negative, positive):
 class Pad:
     """One open gamepad and which of its inputs hold each reported button down."""
 
-    def __init__(self, fd, name):
+    def __init__(self, fd, name, info=None):
         self.fd = fd
         self.name = name
+        self.info = info or {'name': name}
+        self.ff_fd = -1
+        self.effects = {}
         self.held = {}
         self.ranges = {}
         self.stick = {ABS_X: '', ABS_Y: ''}
@@ -194,15 +286,18 @@ def screen_locked(runtime_dir, names):
 
 
 class Reader:
-    def __init__(self, dev_root='/dev/input', sys_root='/sys', proc_root='/proc', runtime_dir=None, write=None):
+    def __init__(self, dev_root='/dev/input', sys_root='/sys', proc_root='/proc', runtime_dir=None, write=None, hidraw_root='/dev'):
         self.dev_root = dev_root
         self.sys_root = sys_root
         self.proc_root = proc_root
         self.runtime_dir = runtime_dir if runtime_dir is not None else os.environ.get('XDG_RUNTIME_DIR', '')
         self.write = write or emit
+        self.hidraw_root = hidraw_root
         self.pads = {}
         self.denied = set()
         self.reported = None
+        self.lightbar = None
+        self.sequence = 0
 
     def scan(self):
         try:
@@ -219,18 +314,72 @@ class Reader:
                 if error.errno in (errno.EACCES, errno.EPERM):
                     denied.add(node)
                 continue
-            self.pads[node] = Pad(fd, device_name(self.sys_root, node))
+            name = device_name(self.sys_root, node)
+            self.pads[node] = Pad(fd, name, pad_info(self.sys_root, node, name))
+            if self.lightbar:
+                self.paint(self.pads[node])
         for node in [node for node in self.pads if node not in nodes]:
             self.drop(node)
+        for node, pad in self.pads.items():
+            pad.info = pad_info(self.sys_root, node, pad.name)
         self.denied = denied
         self.report()
 
     def report(self):
         names = [self.pads[node].name for node in sorted(self.pads)]
-        state = (tuple(names), len(self.denied))
+        pads = [{key: value for key, value in self.pads[node].info.items() if not key.startswith('_')} for node in sorted(self.pads)]
+        state = json.dumps([names, len(self.denied), pads], sort_keys=True)
         if state != self.reported:
             self.reported = state
-            self.write({'event': 'devices', 'count': len(names), 'names': names, 'denied': len(self.denied)})
+            self.write({'event': 'devices', 'count': len(names), 'names': names, 'denied': len(self.denied), 'pads': pads})
+
+    def command(self, line):
+        """One request from the shell: {"rumble": "tick"} or {"lightbar": "#rrggbb" | null}."""
+        try:
+            request = json.loads(line)
+        except ValueError:
+            return
+        if not isinstance(request, dict):
+            return
+        if request.get('rumble') in RUMBLES:
+            for node in sorted(self.pads):
+                self.rumble(node, request['rumble'])
+        if 'lightbar' in request:
+            self.lightbar = parse_color(request['lightbar'])
+            if self.lightbar:
+                for pad in self.pads.values():
+                    self.paint(pad)
+
+    def rumble(self, node, kind):
+        pad = self.pads[node]
+        if not pad.info.get('rumble'):
+            return
+        strong, weak, length = RUMBLES[kind]
+        try:
+            if pad.ff_fd < 0:
+                pad.ff_fd = os.open(os.path.join(self.dev_root, node), os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
+            effect = bytearray(FF_EFFECT.pack(FF_RUMBLE, pad.effects.get(kind, -1), 0, 0, 0, length, 0, strong, weak))
+            fcntl.ioctl(pad.ff_fd, eviocsff(), effect)
+            pad.effects[kind] = FF_EFFECT.unpack(bytes(effect))[1]
+            os.write(pad.ff_fd, EVENT.pack(0, 0, EV_FF, pad.effects[kind], 1))
+        except OSError:
+            pad.info['rumble'] = False
+
+    def paint(self, pad):
+        if not pad.info.get('lightbar') or not self.lightbar:
+            return
+        self.sequence = (self.sequence + 1) & 15
+        report = dualsense_lightbar(self.lightbar, pad.info.get('bus') == 'bluetooth', self.sequence)
+        try:
+            fd = os.open(os.path.join(self.hidraw_root, pad.info['_hidraw']), os.O_WRONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        except OSError:
+            return
+        try:
+            os.write(fd, report)
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
 
     def drop(self, node):
         pad = self.pads.pop(node, None)
@@ -239,10 +388,12 @@ class Reader:
         for button, sources in pad.held.items():
             if sources:
                 self.write({'event': 'release', 'button': button})
-        try:
-            os.close(pad.fd)
-        except OSError:
-            pass
+        for fd in (pad.fd, pad.ff_fd):
+            try:
+                if fd >= 0:
+                    os.close(fd)
+            except OSError:
+                pass
 
     def changes(self, node, data):
         pad = self.pads[node]
@@ -274,18 +425,32 @@ class Reader:
             return
         self.changes(node, data)
 
-    def run(self):
+    def run(self, commands=None):
         self.scan()
         scanned = time.monotonic()
+        pending = b''
         while True:
             fds = {pad.fd: node for node, pad in self.pads.items()}
             wait = max(0.0, scanned + RESCAN_SECONDS - time.monotonic())
+            watched = list(fds) + ([commands] if commands is not None else [])
             try:
-                ready, _, _ = select.select(list(fds), [], [], wait)
+                ready, _, _ = select.select(watched, [], [], wait)
             except InterruptedError:
                 continue
             for fd in ready:
-                if fds[fd] in self.pads:
+                if fd == commands:
+                    try:
+                        data = os.read(commands, 4096)
+                    except OSError:
+                        data = b''
+                    if not data:
+                        commands = None
+                        continue
+                    pending += data
+                    while b'\n' in pending:
+                        line, pending = pending.split(b'\n', 1)
+                        self.command(line.decode('utf-8', 'replace'))
+                elif fds[fd] in self.pads:
                     self.read(fds[fd])
             if time.monotonic() - scanned >= RESCAN_SECONDS:
                 self.scan()
@@ -299,7 +464,7 @@ def emit(message):
 
 def main():
     try:
-        Reader().run()
+        Reader().run(sys.stdin.fileno())
     except (BrokenPipeError, KeyboardInterrupt):
         return 0
     return 0

@@ -32,11 +32,25 @@ class Tree:
         for path in (self.dev, self.sys / 'class' / 'input', self.sys / 'devices' / 'virtual' / 'input', self.proc, self.run):
             path.mkdir(parents=True)
 
-    def device(self, node, name, keys, virtual=False, bus='pci0000:00'):
-        parent = self.sys / 'devices' / ('virtual' if virtual else bus) / 'input' / (node + '-device')
+    def device(self, node, name, keys, virtual=False, bus='pci0000:00', ids=None, battery=None, hidraw='', ff='0'):
+        hid = self.sys / 'devices' / ('virtual' if virtual else bus)
+        parent = hid / 'input' / (node + '-device')
         (parent / 'capabilities').mkdir(parents=True)
         (parent / 'capabilities' / 'key').write_text(keys + '\n')
+        (parent / 'capabilities' / 'ff').write_text(ff + '\n')
         (parent / 'name').write_text(name + '\n')
+        if ids:
+            (parent / 'id').mkdir()
+            for key, value in zip(('bustype', 'vendor', 'product'), ids):
+                (parent / 'id' / key).write_text('%04x\n' % value)
+        if battery is not None:
+            supply = hid / 'power_supply' / 'ps-controller-battery'
+            supply.mkdir(parents=True)
+            (supply / 'capacity').write_text('%d\n' % battery[0])
+            (supply / 'status').write_text(battery[1] + '\n')
+        if hidraw:
+            (hid / 'hidraw' / hidraw).mkdir(parents=True)
+            (self.dev / hidraw).write_bytes(b'')
         (self.sys / 'class' / 'input' / node).mkdir()
         os.symlink(parent, self.sys / 'class' / 'input' / node / 'device')
         (self.dev / node).write_bytes(b'')
@@ -47,7 +61,7 @@ class Tree:
 
     def reader(self):
         messages = []
-        reader = gamepad.Reader(str(self.dev), str(self.sys), str(self.proc), str(self.run), messages.append)
+        reader = gamepad.Reader(str(self.dev), str(self.sys), str(self.proc), str(self.run), messages.append, hidraw_root=str(self.dev))
         return reader, messages
 
 
@@ -69,12 +83,13 @@ class GamepadTests(unittest.TestCase):
         reader, messages = self.tree.reader()
         reader.scan()
         self.assertEqual(sorted(reader.pads), ['event3'])
-        self.assertEqual(messages, [{'event': 'devices', 'count': 1, 'names': ['Wireless Controller'], 'denied': 0}])
+        self.assertEqual([{key: value for key, value in message.items() if key != 'pads'} for message in messages],
+                         [{'event': 'devices', 'count': 1, 'names': ['Wireless Controller'], 'denied': 0}])
         reader.scan()
         self.assertEqual(len(messages), 1, 'an unchanged list is not reported again')
         os.remove(self.tree.dev / 'event3')
         reader.scan()
-        self.assertEqual(messages[-1], {'event': 'devices', 'count': 0, 'names': [], 'denied': 0})
+        self.assertEqual(messages[-1], {'event': 'devices', 'count': 0, 'names': [], 'denied': 0, 'pads': []})
 
     def test_finds_bluetooth_pads_behind_uhid(self):
         self.tree.device('event30', 'DualSense Wireless Controller', bitmap(0x130, 0x13c), bus='virtual/misc/uhid/0005:054C:0CE6.000E')
@@ -82,6 +97,38 @@ class GamepadTests(unittest.TestCase):
         reader, messages = self.tree.reader()
         reader.scan()
         self.assertEqual(sorted(reader.pads), ['event30'])
+
+    def test_describes_each_pad(self):
+        self.tree.device('event30', 'DualSense Wireless Controller', bitmap(0x130), bus='virtual/misc/uhid/0005:054C:0CE6.000E',
+                         ids=(5, 0x054c, 0x0ce6), battery=(15, 'Discharging'), hidraw='hidraw11', ff='107030000 0')
+        self.tree.device('event29', 'Xbox Series S|X Controller', bitmap(0x130), ids=(3, 0x045e, 0x0b12), ff='107030000 0')
+        reader, messages = self.tree.reader()
+        reader.scan()
+        self.assertEqual(messages[-1]['pads'], [
+            {'name': 'Xbox Series S|X Controller', 'family': 'xbox', 'bus': 'usb', 'battery': None, 'charging': False, 'rumble': True, 'lightbar': False},
+            {'name': 'DualSense Wireless Controller', 'family': 'playstation', 'bus': 'bluetooth', 'battery': 15, 'charging': False, 'rumble': True, 'lightbar': True},
+        ])
+
+    def test_sets_the_dualsense_light_bar_over_bluetooth_with_its_checksum(self):
+        report = gamepad.dualsense_lightbar((0x4f, 0x8c, 0xff), True, 3)
+        self.assertEqual(len(report), 78)
+        self.assertEqual(report[:3], bytes([0x31, 0x30, 0x10]))
+        self.assertEqual(report[4], 0x04, 'only the light bar is valid')
+        self.assertEqual(report[47:50], bytes([0x4f, 0x8c, 0xff]))
+        import zlib
+        self.assertEqual(report[74:], struct.pack('<I', zlib.crc32(bytes([0xa2]) + report[:74])))
+        usb = gamepad.dualsense_lightbar((1, 2, 3), False)
+        self.assertEqual((len(usb), usb[0], usb[2], usb[45:48]), (63, 0x02, 0x04, bytes([1, 2, 3])))
+
+    def test_paints_the_light_bar_of_each_dualsense_when_asked(self):
+        self.tree.device('event30', 'DualSense', bitmap(0x130), ids=(5, 0x054c, 0x0ce6), hidraw='hidraw11')
+        reader, messages = self.tree.reader()
+        reader.scan()
+        reader.command('{"lightbar": "#4f8cff"}')
+        written = (self.tree.dev / 'hidraw11').read_bytes()
+        self.assertEqual(written[47:50], bytes([0x4f, 0x8c, 0xff]))
+        reader.command('{"lightbar": "nonsense"}')
+        self.assertIsNone(reader.lightbar)
 
     def test_counts_pads_it_may_not_open(self):
         self.tree.device('event3', 'Pad', bitmap(0x130))

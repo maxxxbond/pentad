@@ -153,6 +153,8 @@ test('the compact island shows one short fact, the card names the action', () =>
   assert.equal(compactValue({ kind: 'device', label: 'DualSense', battery: 80 }), 'DualSense · 80%');
   assert.equal(compactValue({ kind: 'device', label: 'Xbox Controller', battery: null }), 'Xbox Controller');
   assert.equal(activityPresentation({ kind: 'device', label: 'Pad', deviceKind: 'gamepad', battery: null }).inline, true);
+  assert.equal(activityPresentation({ kind: 'device', label: 'DualSense Wireless Controller', deviceKind: 'gamepad', battery: 15 }).icon, 'devices/stadia-controller');
+  assert.equal(activityPresentation({ kind: 'device', label: 'Xbox Controller', deviceKind: 'gamepad', battery: null }).icon, 'devices/sports-esports');
   assert.equal(activityPresentation({ kind: 'screen-share' }).inline, undefined);
   assert.equal(activityPresentation({ kind: 'screen-share' }).action, '');
 });

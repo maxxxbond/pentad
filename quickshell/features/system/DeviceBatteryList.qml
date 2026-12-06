@@ -47,7 +47,7 @@ Item {
                     width: Metrics.panelIcon
                     height: Metrics.panelIcon
                     pixelSize: Metrics.panelIcon
-                    source: Qt.resolvedUrl("../../assets/icons/material/devices/" + Rules.kindIcon(line.modelData.kind))
+                    source: Qt.resolvedUrl("../../assets/icons/material/devices/" + Rules.kindIcon(line.modelData.kind, line.modelData.label))
                     color: Theme.tokens.textStrong
                 }
                 PentadText {

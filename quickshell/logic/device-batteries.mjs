@@ -3,6 +3,7 @@
 // Two sources feed the list. UPower lists every battery the kernel or BlueZ reports (wired and 2.4 GHz
 // gamepads through their HID driver, Logitech receivers, Bluetooth devices). Quickshell.Bluetooth adds the
 // Bluetooth devices UPower has not picked up. The same device in both is kept once, matched by its address.
+import { familyIcon, familyOfName } from './gamepad.mjs';
 
 // UPower's device types, by D-Bus number, for when Quickshell's type name is not available.
 const upowerTypes = Object.freeze([
@@ -186,7 +187,9 @@ const kindIcons = Object.freeze({
   gamepad: 'sports-esports', headset: 'headset-mic', headphones: 'headphones', earbuds: 'earbuds',
   mouse: 'mouse', keyboard: 'keyboard', speaker: 'speaker', tablet: 'tablet', phone: 'smartphone', watch: 'watch',
 });
-export function kindIcon(kind) {
+// A gamepad's icon follows its family when its name says it (logic/gamepad.mjs).
+export function kindIcon(kind, name = '') {
+  if (kind === 'gamepad' && name) return familyIcon(familyOfName(name)).replace(/^devices\//, '') + '-symbolic.svg';
   return (Object.prototype.hasOwnProperty.call(kindIcons, kind) ? kindIcons[kind] : 'bluetooth') + '-symbolic.svg';
 }
 

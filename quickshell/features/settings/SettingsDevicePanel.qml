@@ -507,7 +507,7 @@ Item {
         readonly property var action: Devices.bluetoothAction(device)
         width: parent ? parent.width : 320
         label: device.label
-        iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(device.kind))
+        iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(device.kind, device.label))
         iconColor: device.connected ? Theme.tokens.accent : Theme.tokens.textMuted
         pending: root.bluetoothRequest !== "" && root.bluetoothTarget === device.id
         error: root.bluetoothError !== "" && root.bluetoothTarget === device.id

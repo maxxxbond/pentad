@@ -67,6 +67,8 @@ Nothing answers while a game has the screen (game mode is playing) or any other 
 
 A pad plugged in over USB shows on the island like a Bluetooth device; the pads already there when the helper starts do not.
 
+Settings → Games → Gamepad lists each pad the helper reads with its family's icon (Xbox, PlayStation, Nintendo or other, from the USB vendor), its connection and its battery (the HID device's `power_supply`). Bluetooth pads sit under `/sys/devices/virtual/misc/uhid`, so the helper keeps those while it skips other virtual pads (Steam's copies). The pads give a short rumble (evdev `FF_RUMBLE`) when the hub opens and when its tab changes, unless `gamepadRumble` is off. A DualSense's light bar follows `gamepadLightbar`: the accent color (default), dark, or left alone; the helper writes a light-bar-only HID output report to the pad's hidraw node, which the seat may write, so it needs no root and the kernel driver's own reports leave it as set. Adaptive triggers and the fine haptics are left to games.
+
 ## The game hub
 
 Alt+Z or the guide button opens the game hub over the whole focused screen (`quickshell/shell/GameOverlayHost.qml`, `quickshell/features/gamecapture/GameHubView.qml`, rules in `quickshell/logic/game-library.mjs`). Alt+Z opens it on Now; the gamepad on Now while a game is open and on Games otherwise. The keyboard works like the pad: Tab and Shift+Tab change the tab, the arrow keys move the focus, Enter presses, Esc goes back and then closes.

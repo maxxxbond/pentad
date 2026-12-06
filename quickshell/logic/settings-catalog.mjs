@@ -715,7 +715,17 @@ export const pages = [
           options: [opt('pentad', 'Pentad'), opt('steam', 'Steam')],
           help: 'Pentad: a press opens the game hub, holding it opens Steam Big Picture. Turn off "Guide button focuses Steam" in Steam → Settings → Controller, or both open. Steam: the button stays Steam\'s, and View and Menu open the hub.' },
         { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
+          keywords: ['battery', 'bluetooth', 'usb', 'dualsense', 'xbox', 'switch'],
           visibleWhen: { key: 'gamepadShell', equals: true } },
+        toggle('gamepadRumble', 'interface', 'gamepadRumble', 'Vibrate on shell actions', true, {
+          keywords: ['rumble', 'vibration', 'haptic', 'feedback', 'force feedback'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          help: 'A short rumble when the game hub opens and when its tab changes. Games keep their own vibration.' }),
+        { key: 'gamepadLightbar', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadLightbar', default: 'accent',
+          label: 'DualSense light bar', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense', 'playstation', 'accent'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          options: [opt('accent', 'Accent color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
+          help: 'The light bar of a DualSense follows the accent color, stays dark, or keeps what the system or a game set.' },
       ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },

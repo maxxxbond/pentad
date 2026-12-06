@@ -16,8 +16,11 @@
 //   LB, RB              the previous or next surface: Windows (the Win+Tab board), Games, Island;
 //                       in the hub, its previous or next tab
 //   X                   the hub's second action (save a replay, a game's clips)
-export const gamepadDefaults = Object.freeze({ gamepadShell: true, gamepadGuide: 'pentad' });
+export const gamepadDefaults = Object.freeze({ gamepadShell: true, gamepadGuide: 'pentad', gamepadRumble: true, gamepadLightbar: 'accent' });
 export const GUIDE_CHOICES = Object.freeze(['pentad', 'steam']);
+// The DualSense light bar: the accent color, dark, or left as the system set it.
+export const LIGHTBAR_CHOICES = Object.freeze(['accent', 'off', 'keep']);
+export const FAMILIES = Object.freeze(['xbox', 'playstation', 'nintendo', 'other']);
 export const BUTTONS = Object.freeze(['a', 'b', 'x', 'y', 'lb', 'rb', 'view', 'menu', 'guide', 'up', 'down', 'left', 'right']);
 export const SURFACES = Object.freeze(['windows', 'games', 'island']);
 export const HOME_HOLD_MS = 500;
@@ -39,6 +42,58 @@ export function guideOwner(preferences) {
   return isObject(preferences) && GUIDE_CHOICES.includes(preferences.gamepadGuide) ? preferences.gamepadGuide : gamepadDefaults.gamepadGuide;
 }
 
+// Whether the pads give a short rumble when the hub opens or its tab changes.
+export function rumbleEnabled(preferences) {
+  return isObject(preferences) && typeof preferences.gamepadRumble === 'boolean' ? preferences.gamepadRumble : gamepadDefaults.gamepadRumble;
+}
+
+export function lightbarChoice(preferences) {
+  return isObject(preferences) && LIGHTBAR_CHOICES.includes(preferences.gamepadLightbar) ? preferences.gamepadLightbar : gamepadDefaults.gamepadLightbar;
+}
+
+// The helper's request for the light bar: '#rrggbb' to paint it, or null to leave it alone.
+export function lightbarColor(choice, accent) {
+  if (choice === 'off') return '#000000';
+  if (choice !== 'accent') return null;
+  const text = String(accent || '').trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(text)) return text;
+  if (/^#[0-9a-f]{8}$/.test(text)) return '#' + text.slice(3);
+  return null;
+}
+
+// A pad's family from its name, for pads only BlueZ or UPower know (no USB vendor at hand).
+export function familyOfName(name) {
+  const text = String(name || '').toLowerCase();
+  if (/dualsense|dualshock|playstation|ps[345]\b|wireless controller$/.test(text)) return 'playstation';
+  if (/xbox|microsoft/.test(text)) return 'xbox';
+  if (/nintendo|joy-con|pro controller|switch/.test(text)) return 'nintendo';
+  return 'other';
+}
+
+// The icon (under assets/icons/material/) for a pad of a family.
+export function familyIcon(family) {
+  return family === 'playstation' ? 'devices/stadia-controller'
+    : family === 'nintendo' ? 'devices/videogame-asset' : 'devices/sports-esports';
+}
+
+// "Bluetooth · 15%" or "USB · charging" under a pad's name; `text` translates.
+export function padDetail(pad, text = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) => args && key in args ? String(args[key]) : match)) {
+  if (!isObject(pad)) return '';
+  const parts = [];
+  if (pad.bus === 'bluetooth') parts.push(text('Bluetooth'));
+  else if (pad.bus === 'usb') parts.push(text('USB'));
+  if (pad.battery !== null && pad.battery !== undefined) parts.push(pad.charging ? text('{percent}%, charging', { percent: pad.battery }) : `${pad.battery}%`);
+  return parts.join(' · ');
+}
+
+function parsePad(value) {
+  if (!isObject(value) || typeof value.name !== 'string') return null;
+  const battery = Number.isInteger(value.battery) && value.battery >= 0 && value.battery <= 100 ? value.battery : null;
+  return { name: value.name.slice(0, 80), family: FAMILIES.includes(value.family) ? value.family : 'other',
+    bus: value.bus === 'bluetooth' || value.bus === 'usb' ? value.bus : 'other', battery,
+    charging: value.charging === true, rumble: value.rumble === true, lightbar: value.lightbar === true };
+}
+
 // One line of the helper's output, checked, or null.
 export function parseGamepadLine(line) {
   let value;
@@ -47,7 +102,8 @@ export function parseGamepadLine(line) {
   if (value.event === 'devices') {
     const names = Array.isArray(value.names) ? value.names.filter(name => typeof name === 'string').map(name => name.slice(0, 80)).slice(0, 16) : [];
     const denied = Number.isSafeInteger(value.denied) && value.denied > 0 ? value.denied : 0;
-    return { event: 'devices', count: names.length, names, denied };
+    const pads = Array.isArray(value.pads) ? value.pads.map(parsePad).filter(Boolean).slice(0, 16) : [];
+    return { event: 'devices', count: names.length, names, denied, pads };
   }
   if ((value.event !== 'press' && value.event !== 'release') || !BUTTONS.includes(value.button)) return null;
   return { event: value.event, button: value.button, locked: value.locked === true, steam: value.steam === true };

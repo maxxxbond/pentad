@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gamepadDefaults, gamepadEnabled, parseGamepadLine, gamepadContext, surfaceOf, nextSurface, gamepadCommand,
-  repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner } from '../../quickshell/logic/gamepad.mjs';
+  repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner, rumbleEnabled, lightbarChoice, lightbarColor, familyOfName, familyIcon,
+  padDetail } from '../../quickshell/logic/gamepad.mjs';
 
 test('the gamepad drives the shell unless switched off', () => {
   assert.equal(gamepadDefaults.gamepadShell, true);
@@ -19,7 +20,11 @@ test('reads the helper lines and refuses anything else', () => {
   assert.deepEqual(parseGamepadLine('{"event":"release","button":"up"}'),
     { event: 'release', button: 'up', locked: false, steam: false });
   assert.deepEqual(parseGamepadLine('{"event":"devices","count":9,"names":["Pad",3],"denied":1}'),
-    { event: 'devices', count: 1, names: ['Pad'], denied: 1 });
+    { event: 'devices', count: 1, names: ['Pad'], denied: 1, pads: [] });
+  assert.deepEqual(parseGamepadLine('{"event":"devices","names":["DualSense"],"denied":0,"pads":[{"name":"DualSense","family":"playstation","bus":"bluetooth","battery":15,"charging":false,"rumble":true,"lightbar":true},{"name":"X","family":"atari","battery":400},7]}').pads, [
+    { name: 'DualSense', family: 'playstation', bus: 'bluetooth', battery: 15, charging: false, rumble: true, lightbar: true },
+    { name: 'X', family: 'other', bus: 'other', battery: null, charging: false, rumble: false, lightbar: false },
+  ]);
   for (const line of ['', 'nope', '[]', '{"event":"press","button":"start"}', '{"event":"tap","button":"a"}'])
     assert.equal(parseGamepadLine(line), null, line);
 });
@@ -115,4 +120,29 @@ test('Settings names the pads it reads and says when one cannot be read', async 
   assert.deepEqual(gamepadStatus({}), { text: 'No gamepad connected', args: {}, error: false });
   assert.deepEqual(gamepadStatus({ connected: ['Pad A', 'Pad B'] }), { text: '{names}', args: { names: 'Pad A, Pad B' }, error: false });
   assert.equal(gamepadStatus({ connected: ['Pad A'], denied: 1 }).error, true);
+});
+
+test('rumble and the light bar follow their settings', () => {
+  assert.equal(rumbleEnabled({}), true);
+  assert.equal(rumbleEnabled({ gamepadRumble: false }), false);
+  assert.equal(lightbarChoice({}), 'accent');
+  assert.equal(lightbarChoice({ gamepadLightbar: 'keep' }), 'keep');
+  assert.equal(lightbarChoice({ gamepadLightbar: 'rainbow' }), 'accent');
+  assert.equal(lightbarColor('accent', '#4F8CFF'), '#4f8cff');
+  assert.equal(lightbarColor('accent', '#ff4f8cff'), '#4f8cff', 'Qt writes a translucent color with its alpha first');
+  assert.equal(lightbarColor('off', '#4f8cff'), '#000000');
+  assert.equal(lightbarColor('keep', '#4f8cff'), null);
+});
+
+test('a pad shows its family and how it is connected', () => {
+  assert.equal(familyOfName('DualSense Wireless Controller'), 'playstation');
+  assert.equal(familyOfName('Wireless Controller'), 'playstation', 'a DualShock 4 calls itself that');
+  assert.equal(familyOfName('Microsoft Xbox Series S|X Controller'), 'xbox');
+  assert.equal(familyOfName('Nintendo Switch Pro Controller'), 'nintendo');
+  assert.equal(familyOfName('8BitDo Ultimate'), 'other');
+  assert.equal(familyIcon('playstation'), 'devices/stadia-controller');
+  assert.equal(familyIcon('other'), 'devices/sports-esports');
+  assert.equal(padDetail({ bus: 'bluetooth', battery: 15, charging: false }), 'Bluetooth · 15%');
+  assert.equal(padDetail({ bus: 'usb', battery: 80, charging: true }), 'USB · 80%, charging');
+  assert.equal(padDetail({ bus: 'usb', battery: null }), 'USB');
 });

@@ -1,4 +1,5 @@
 // Presentation helpers for the device pages of the settings window (Network, Sound, Power).
+import { familyIcon, familyOfName } from './gamepad.mjs';
 
 const profileNames = Object.freeze({
   'power-saver': 'Power saver',
@@ -50,7 +51,8 @@ const kindIcons = Object.freeze({
   tablet: 'tablet', laptop: 'computer', computer: 'computer', desktop: 'desktop-windows', keyboard: 'keyboard',
   mouse: 'mouse', gamepad: 'sports-esports', watch: 'watch', tv: 'tv', printer: 'print', camera: 'photo-camera',
 });
-export function bluetoothKindIcon(kind) {
+export function bluetoothKindIcon(kind, name = '') {
+  if (kind === 'gamepad' && name) return familyIcon(familyOfName(name)).replace(/^devices\//, '') + '-symbolic.svg';
   // The QML engine has no Object.hasOwn.
   return (Object.prototype.hasOwnProperty.call(kindIcons, kind) ? kindIcons[kind] : 'bluetooth') + '-symbolic.svg';
 }

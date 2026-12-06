@@ -24,7 +24,7 @@ import { MODES as windowModes, DEFAULT_MODE as windowModeDefault } from './windo
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { careDefaults, validCareChoices } from './game-care.mjs';
-import { GUIDE_CHOICES, gamepadDefaults } from './gamepad.mjs';
+import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
@@ -81,7 +81,7 @@ export const defaults = {
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy,
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, windowMode: windowModeDefault,
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, windowMode: windowModeDefault,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
     soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors },
@@ -220,6 +220,8 @@ export function parseDocument(name, text) {
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
       if (typeof value.gamepadShell !== 'boolean') throw new Error('Invalid gamepad toggle');
       if (!GUIDE_CHOICES.includes(value.gamepadGuide)) throw new Error('Invalid guide button owner');
+      if (typeof value.gamepadRumble !== 'boolean') throw new Error('Invalid gamepad rumble toggle');
+      if (!LIGHTBAR_CHOICES.includes(value.gamepadLightbar)) throw new Error('Invalid light bar choice');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {

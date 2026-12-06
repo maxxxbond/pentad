@@ -101,6 +101,16 @@
       "file": "delete-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/delete/materialsymbolsrounded/delete_fill1_20px.svg",
       "sha256": "2ebb6befb42b059258dba773838ae5c519f129d9e089f9092c14eb95ea68071e"
+    },
+    {
+      "file": "stadia-controller-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/stadia_controller/materialsymbolsrounded/stadia_controller_fill1_20px.svg",
+      "sha256": "10e77d4c061083b592e06959dd9fcb782b76e59fb9c4cd4a9c65529d66e65b00"
+    },
+    {
+      "file": "videogame-asset-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/videogame_asset/materialsymbolsrounded/videogame_asset_fill1_20px.svg",
+      "sha256": "4fae7c8f7ba28ac29320a213b3f08847a7c5de5f537d446f1e943198e91055fd"
     }
   ]
 }

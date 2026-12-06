@@ -333,7 +333,7 @@ Item {
                                     required property var modelData
                                     width: details.width
                                     text: modelData.label
-                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind))
+                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind, modelData.label))
                                     subtitle: [modelData.connected ? root.services.text("Connected") : "",
                                         modelData.battery !== null && modelData.battery !== undefined ? modelData.battery + " %" : ""]
                                         .filter(function(part) { return part !== ""; }).join(" · ")
@@ -360,7 +360,7 @@ Item {
                                     required property var modelData
                                     width: details.width
                                     text: modelData.label
-                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind))
+                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind, modelData.label))
                                     subtitle: modelData.pairing ? root.services.text("Pairing…") : ""
                                     accessibleName: root.services.text("Pair ") + modelData.label
                                     enabled: !root.quickValue.busy && !modelData.pairing && !root.headerRequestId
