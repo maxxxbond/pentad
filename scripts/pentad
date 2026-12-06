@@ -342,11 +342,53 @@ if [ "$command_name" = start ]; then
       *) export QS_ICON_THEME="$icon_theme" ;;
     esac
   fi
-  if [ "$safe_mode" -eq 1 ]; then
-    PENTAD_SAFE_MODE=1 exec "$qs_binary" --no-duplicate --path "$install_root"
-  else
-    exec "$qs_binary" --no-duplicate --path "$install_root"
-  fi
+  [ "$safe_mode" -eq 0 ] || export PENTAD_SAFE_MODE=1
+  # PENTAD_NO_RESTART=1 runs the shell in the foreground once, as before the watcher existed.
+  [ "${PENTAD_NO_RESTART:-0}" != 1 ] || exec "$qs_binary" --no-duplicate --path "$install_root"
+  # The launcher stays and starts the shell again when Quickshell dies on its own: a crash in Quickshell
+  # itself, or the out-of-memory killer. An exit with status 0 (pentad stop, qs kill, another copy already
+  # running) and SIGTERM, SIGINT or SIGHUP mean someone stopped it, so the launcher ends too. When the
+  # compositor is gone there is nothing to draw on, and three deaths in a row soon after each start stop
+  # the loop, so a broken config or a crash at startup cannot spin forever.
+  shell_pid=
+  stop_watching() {
+    trap - TERM INT HUP
+    [ -z "$shell_pid" ] || kill -s "$1" "$shell_pid" 2>/dev/null || true
+    [ -z "$shell_pid" ] || wait "$shell_pid" 2>/dev/null || true
+    exit 0
+  }
+  trap 'stop_watching TERM' TERM
+  trap 'stop_watching INT' INT
+  trap 'stop_watching HUP' HUP
+  quick_deaths=0
+  while :; do
+    started=$(date +%s)
+    "$qs_binary" --no-duplicate --path "$install_root" &
+    shell_pid=$!
+    status=0
+    wait "$shell_pid" || status=$?
+    shell_pid=
+    case "$status" in 0|129|130|143) exit "$status" ;; esac
+    case "${WAYLAND_DISPLAY-}" in
+      '') ;;
+      /*) [ -S "$WAYLAND_DISPLAY" ] || exit "$status" ;;
+      *) [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ] || exit "$status" ;;
+    esac
+    if [ $(( $(date +%s) - started )) -lt "${PENTAD_RESTART_WINDOW:-30}" ]; then
+      quick_deaths=$((quick_deaths + 1))
+    else
+      quick_deaths=1
+    fi
+    if [ "$quick_deaths" -ge 3 ]; then
+      message='Pentad stopped three times right after starting. Run "pentad start --safe-mode" or see "pentad logs".'
+      printf '%s\n' "$message" >&2
+      # Pentad is the notification server, so another one may not be there: never wait long for it.
+      ! command -v notify-send >/dev/null 2>&1 || timeout 5 notify-send -a Pentad -u critical Pentad "$message" 2>/dev/null || true
+      exit "$status"
+    fi
+    printf 'Pentad stopped unexpectedly (status %s); starting it again.\n' "$status" >&2
+    sleep "${PENTAD_RESTART_DELAY:-1}"
+  done
 else
   reply=$("$qs_binary" ipc --path "$install_root" call pentad request "$command_name" "$ipc_payload")
   printf '%s\n' "$reply"
