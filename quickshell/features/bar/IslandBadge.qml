@@ -4,7 +4,7 @@ import qs.theme
 
 // The toned disc that names an island activity, shared by the compact island and its card. Everything
 // inside scales with `size`: the icon is about three fifths of the disc, so a 24 px disc holds a 16 px
-// icon and the card's 40 px disc a 24 px one. Work in progress draws a ring on the disc's edge, and a
+// icon and the card's 40 px disc a 24 px one. Work in progress is only a ring that fills, with a glint running round it, and a
 // recording a breathing dot.
 Item {
     id: root
@@ -41,7 +41,8 @@ Item {
         anchors.fill: parent
         visible: root.busy
         running: visible && root.visible
-        lineWidth: Math.max(2, Math.round(root.size / 12 * 2) / 2)
+        shine: true
+        lineWidth: Math.max(2, Math.round(root.size / 9))
         progress: root.presentation && typeof root.presentation.progress === 'number' ? root.presentation.progress : -1
     }
     Rectangle {
