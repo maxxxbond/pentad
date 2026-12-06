@@ -172,7 +172,7 @@ Item {
             x: Metrics.space6 * 2
             y: Metrics.space6
             width: parent.width - 4 * Metrics.space6
-            height: Metrics.controlLarge
+            height: Metrics.controlLarge + Metrics.space2
             Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -185,22 +185,29 @@ Item {
                     zoom: stage.zoom
                     onClicked: root.command('tab-previous')
                 }
-                PentadSmoothTabs {
-                    id: tabs
-                    objectName: 'game-hub-tabs'
+                // The tabs read from the couch: the shell's tab strip, a size up.
+                Item {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 520
-                    panelHeight: 0
-                    activateOnPress: true
-                    accessibleName: root.t('Game hub')
-                    options: [
-                        { value: 'now', label: root.t('Now') },
-                        { value: 'games', label: root.t('Games') },
-                        { value: 'replays', label: root.t('Replays') },
-                        { value: 'stats', label: root.t('Stats') }
-                    ]
-                    currentIndex: Library.HUB_TABS.indexOf(root.tab)
-                    onActivated: index => root.showTab(Library.HUB_TABS[index])
+                    width: tabs.width * tabs.scale
+                    height: tabs.height * tabs.scale
+                    PentadSmoothTabs {
+                        id: tabs
+                        objectName: 'game-hub-tabs'
+                        width: 520
+                        scale: 1.2
+                        transformOrigin: Item.TopLeft
+                        panelHeight: 0
+                        activateOnPress: true
+                        accessibleName: root.t('Game hub')
+                        options: [
+                            { value: 'now', label: root.t('Now') },
+                            { value: 'games', label: root.t('Games') },
+                            { value: 'replays', label: root.t('Replays') },
+                            { value: 'stats', label: root.t('Stats') }
+                        ]
+                        currentIndex: Library.HUB_TABS.indexOf(root.tab)
+                        onActivated: index => root.showTab(Library.HUB_TABS[index])
+                    }
                 }
                 HubButtonHint {
                     family: root.padFamily
@@ -312,9 +319,9 @@ Item {
             anchors.right: header.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Metrics.space6
-            spacing: Metrics.space5
+            spacing: Metrics.space3
             visible: root.padConnected
-            height: Metrics.controlMedium
+            height: Metrics.space6 + Metrics.space4
             HubButtonHint {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter

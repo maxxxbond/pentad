@@ -80,7 +80,7 @@ export const defaults = {
     gameLowLatency: graphicsDefaults.gameLowLatency, gameProfiles: {},
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
-    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy,
+    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf,
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,

@@ -32,7 +32,10 @@ export const hubDefaults = Object.freeze({
   gameFrameStats: true,
   gameDownloads: true,
   replayPrivacy: true,
+  gameHubShelf: 'covers',
 });
+// How the game hub's Games page shows the games: tall box art, or square tiles like a console home.
+export const shelfChoices = Object.freeze(['covers', 'icons']);
 const hubToggles = ['gameCallsThrough', 'gameSummary', 'gameFrameStats', 'gameDownloads', 'replayPrivacy'];
 
 // The interface document's hub keys, checked; throws on a wrong value (logic/config.mjs).
@@ -41,6 +44,9 @@ export function validateHub(value) {
     if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
   if (!highlightChoices.includes(value.gameHighlights) && !legacyHighlights[value.gameHighlights])
     throw new Error('Invalid automatic highlights');
+  // Missing in documents from before the choice existed: read as the default.
+  if (value.gameHubShelf !== undefined && !shelfChoices.includes(value.gameHubShelf))
+    throw new Error('Invalid game hub shelf');
 }
 
 export function hubSettings(preferences) {
@@ -56,6 +62,7 @@ export function hubSettings(preferences) {
     frameStats: flag('gameFrameStats'),
     downloads: flag('gameDownloads'),
     privacy: flag('replayPrivacy'),
+    shelf: shelfChoices.includes(value.gameHubShelf) ? value.gameHubShelf : hubDefaults.gameHubShelf,
   };
 }
 

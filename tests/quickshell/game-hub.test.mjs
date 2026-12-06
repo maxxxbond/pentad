@@ -24,6 +24,11 @@ test('the hub settings have defaults and refuse wrong values', () => {
   assert.doesNotThrow(() => validateHub(Object.assign({}, hubDefaults, { gameHighlights: 'ace' })));
   assert.equal(hubSettings({ gameHighlights: 'ace' }).highlights, 'best');
   assert.equal(hubSettings({ gameHighlights: '3k' }).highlights, 'big');
+  assert.equal(hubSettings({}).shelf, 'covers', 'covers unless the user picked icons');
+  assert.equal(hubSettings({ gameHubShelf: 'icons' }).shelf, 'icons');
+  assert.equal(hubSettings({ gameHubShelf: 'wall' }).shelf, 'covers');
+  assert.throws(() => validateHub(Object.assign({}, hubDefaults, { gameHubShelf: 'wall' })));
+  assert.doesNotThrow(() => { const old = Object.assign({}, hubDefaults); delete old.gameHubShelf; validateHub(old); }, 'documents from before the choice');
   assert.equal(parseDocument('interface', JSON.stringify({ gameHighlights: 'nope' })).ok, false);
 });
 

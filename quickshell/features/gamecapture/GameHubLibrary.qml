@@ -3,10 +3,13 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
+import "../../logic/game-hub.mjs" as Hub
 
-// The game hub's "Games" tab, a console shelf: one row of covers along the top, the focused one a
-// size larger; under it the focused game's name, its numbers, Play and Clips, and its newest clips
-// (only the clips: what to do with one is in the player and on Replays).
+// The game hub's "Games" tab, a console shelf: one row of games along the top (tall covers, or square
+// tiles: Settings → Games → Games in the hub), the focused one a size larger; under it the focused
+// game's name, its numbers, Play and Clips; at the bottom its newest clips (only the clips: what to
+// do with one is in the player and on Replays). What belongs together stands close (the name and
+// its numbers; the clips and their heading) and the groups stand far apart.
 // The hub (GameHubView.qml) spreads the focused game's picture over the whole screen behind it
 // (`shown`). Games come from Steam, Heroic and Lutris (tools/pentad_sources.py games) and the
 // desktop entries that are games; hours from the play-time record (services/GameHub.qml). A game
@@ -20,6 +23,9 @@ HubTab {
     signal closeRequested
 
     readonly property var capture: services.instantReplay
+    readonly property bool squares: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null).shelf === 'icons'
+    readonly property bool padConnected: !!services.gamepad && services.gamepad.connected.length > 0
+    readonly property string padFamily: services.gamepad ? services.gamepad.family || 'xbox' : 'xbox'
     // The game the page shows: the focused cover's, kept while the focus is on the buttons or clips.
     property var picked: null
     readonly property var shown: picked || featured
@@ -82,24 +88,27 @@ HubTab {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: bigHeight + 2 * Metrics.space2
-        readonly property int smallWidth: 132
-        readonly property int smallHeight: 176
-        readonly property int bigWidth: 168
-        readonly property int bigHeight: 224
-        contentWidth: coverRow.width + 2 * Metrics.space2
+        height: bigHeight + 2 * Metrics.space4
+        // Covers are 3:4 box art; tiles are square, like a console's home row.
+        readonly property int smallWidth: 108
+        readonly property int smallHeight: root.squares ? smallWidth : 144
+        readonly property int bigWidth: root.squares ? 136 : 132
+        readonly property int bigHeight: root.squares ? bigWidth : 176
+        readonly property int smallRadius: root.squares ? Metrics.radiusLarge + Metrics.space1 : Metrics.radiusLarge
+        readonly property int bigRadius: root.squares ? Metrics.radiusLarge + Metrics.space3 : Metrics.radiusLarge + Metrics.space1
+        contentWidth: coverRow.width + 2 * Metrics.space4
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         // Scrolls the focused cover into view.
         function reveal(item) {
-            const left = item.x + Metrics.space2;
+            const left = item.x + Metrics.space4;
             const right = left + shelf.bigWidth;
-            if (left - Metrics.space2 < contentX)
-                contentX = Math.max(0, left - Metrics.space2);
-            else if (right + Metrics.space2 > contentX + width)
-                contentX = Math.min(Math.max(0, contentWidth - width), right + Metrics.space2 - width);
+            if (left - Metrics.space4 < contentX)
+                contentX = Math.max(0, left - Metrics.space4);
+            else if (right + Metrics.space4 > contentX + width)
+                contentX = Math.min(Math.max(0, contentWidth - width), right + Metrics.space4 - width);
         }
         Behavior on contentX {
             enabled: !Theme.tokens.reducedMotion
@@ -107,8 +116,8 @@ HubTab {
         }
         Row {
             id: coverRow
-            x: Metrics.space2
-            y: Metrics.space2
+            x: 0
+            y: Metrics.space4
             height: shelf.bigHeight
             spacing: Metrics.space4
             Repeater {
@@ -121,16 +130,16 @@ HubTab {
                     readonly property bool focused: root.focusedItem === tile
                     readonly property var made: Library.coverTitle(game.title)
                     signal clicked
-                    // The focused cover is the large one; while the focus is on the row the others step back.
-                    opacity: focused || root.focusRow !== 0 ? 1 : 0.7
+                    // The focused game is the large one; while the focus is on the row the others step back.
+                    opacity: focused || root.focusRow !== 0 ? 1 : 0.8
                     Behavior on opacity {
                         enabled: !Theme.tokens.reducedMotion
                         NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
                     }
                     width: focused ? shelf.bigWidth : shelf.smallWidth
                     height: focused ? shelf.bigHeight : shelf.smallHeight
-                    // The covers stand on one line.
-                    y: shelf.bigHeight - height
+                    // Covers stand on one line; square tiles hang on one middle line.
+                    y: root.squares ? (shelf.bigHeight - height) / 2 : shelf.bigHeight - height
                     Behavior on width {
                         enabled: !Theme.tokens.reducedMotion
                         NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
@@ -145,7 +154,7 @@ HubTab {
                     ContinuousSurface {
                         id: face
                         anchors.fill: parent
-                        extent: Metrics.radiusMedium
+                        extent: tile.focused ? shelf.bigRadius : shelf.smallRadius
                         fill: Theme.tokens.surfaceRaised
                         // A made cover: a glow of the accent, the game's icon and its name.
                         Rectangle {
@@ -159,46 +168,37 @@ HubTab {
                         Column {
                             anchors.centerIn: parent
                             width: parent.width - 2 * Metrics.space3
-                            spacing: Metrics.space3
+                            spacing: Metrics.space2
                             visible: picture.status !== Image.Ready
                             PentadIcon {
-                                rasterScale: root.zoom
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 source: tile.game.icon ? tile.game.icon : tile.game.iconName ? 'image://icon/' + tile.game.iconName : root.icon('activity/sports-esports')
                                 symbolic: !tile.game.icon && !tile.game.iconName
-                                pixelSize: Metrics.textHero
+                                pixelSize: Metrics.space6 + Metrics.space2
+                                rasterScale: root.zoom
                                 color: Theme.tokens.textStrong
                             }
                             PentadText {
                                 width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                role: 'body'
-                                solid: true
-                                font.weight: Font.Bold
-                                color: Theme.tokens.textStrong
-                                text: tile.made.name
-                                maximumLineCount: 3
-                                elide: Text.ElideRight
-                            }
-                            PentadText {
-                                width: parent.width
-                                visible: text !== ''
                                 horizontalAlignment: Text.AlignHCenter
                                 role: 'caption'
                                 solid: true
-                                color: Theme.tokens.text
-                                text: tile.made.detail
+                                font.weight: Font.DemiBold
+                                color: Theme.tokens.textStrong
+                                text: tile.made.name
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
                             }
                         }
+                        // Square tiles take the game's wide art (cropped to its middle) where covers take
+                        // the tall box art.
                         Image {
                             id: picture
                             anchors.fill: parent
-                            source: tile.game.cover || tile.game.image || tile.game.hero
+                            source: root.squares ? (tile.game.image || tile.game.hero || tile.game.cover) : (tile.game.cover || tile.game.image || tile.game.hero)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            sourceSize.height: shelf.bigHeight * 2
+                            sourceSize.height: Math.ceil(shelf.bigHeight * root.zoom)
                         }
                     }
                     MouseArea {
@@ -222,29 +222,34 @@ HubTab {
         text: root.t('No games found')
     }
 
-    // ---- the focused game ----
+    // ---- the focused game: where it is from, its name and numbers, then what to do ----
     Column {
         id: details
         objectName: 'game-hub-details'
         anchors.top: shelf.bottom
-        anchors.topMargin: Metrics.space6 * 2
+        anchors.topMargin: root.squares ? Metrics.space6 + Metrics.space5 : Metrics.space6 + Metrics.space4
         anchors.left: parent.left
-        width: Math.min(parent.width, 880)
-        spacing: Metrics.space3
+        width: Math.min(parent.width, 1100)
+        spacing: 0
         visible: !!root.shown
         PentadText {
-            role: 'body'
             solid: true
-            color: Theme.tokens.text
+            font.pixelSize: Metrics.textSection + Metrics.space1 / 2
+            color: Qt.alpha(Theme.tokens.textStrong, 0.68)
             text: root.shown ? root.storeName(root.shown) + (root.shown.today > 0 ? '  ·  ' + root.t('Played today') : '') : ''
+        }
+        Item {
+            width: 1
+            height: Metrics.space2
         }
         PentadText {
             objectName: 'game-hub-title'
             width: parent.width
             solid: true
-            font.pixelSize: Metrics.textHero * 1.5
-            font.weight: Font.Bold
-            font.letterSpacing: -Metrics.space1 / 2
+            // Big but not heavy: semibold and slightly tightened.
+            font.pixelSize: root.squares ? Metrics.textHero * 2 : Math.round(Metrics.textHero * 5 / 3)
+            font.weight: Font.DemiBold
+            font.letterSpacing: -font.pixelSize * 0.025
             // Opaque: a translucent ink goes grey over the game's picture.
             color: Qt.alpha(Theme.tokens.textStrong, 1)
             text: root.shown ? root.shown.title : ''
@@ -253,11 +258,11 @@ HubTab {
         }
         Item {
             width: 1
-            height: Metrics.space3
+            height: Metrics.space5 + Metrics.space1
         }
         // Its numbers: this week, all the time, clips.
         Row {
-            spacing: Metrics.space6 + Metrics.space3
+            spacing: Metrics.space6 + Metrics.space2
             Repeater {
                 model: !root.shown ? [] : [
                     { value: root.shown.week >= 60 ? root.duration(root.shown.week) : '—', label: root.t('this week') },
@@ -267,19 +272,19 @@ HubTab {
                 delegate: Column {
                     id: fact
                     required property var modelData
-                    spacing: Metrics.space1
+                    spacing: Metrics.space2
                     PentadText {
-                        role: 'title'
                         solid: true
                         font.pixelSize: Metrics.textTitle + Metrics.space1
-                        font.weight: Font.Bold
-                        color: Qt.alpha(Theme.tokens.textStrong, 1)
+                        font.weight: Font.Medium
+                        font.features: { 'tnum': 1 }
+                        color: Qt.alpha(Theme.tokens.textStrong, 0.95)
                         text: fact.modelData.value
                     }
                     PentadText {
-                        role: 'body'
                         solid: true
-                        color: Theme.tokens.text
+                        font.pixelSize: Metrics.textSection
+                        color: Qt.alpha(Theme.tokens.textStrong, 0.6)
                         text: fact.modelData.label
                     }
                 }
@@ -287,48 +292,49 @@ HubTab {
         }
         Item {
             width: 1
-            height: Metrics.space5
+            height: Metrics.space6
         }
         Row {
             spacing: Metrics.space3
-            PentadButton {
-                iconRasterScale: root.zoom
+            HubActionButton {
                 id: playButton
                 objectName: 'game-hub-play'
-                variant: 'primary'
-                controlHeight: Metrics.controlLarge
-                leadingIcon: root.icon('media/play-arrow')
+                primary: true
+                zoom: root.zoom
+                icon: root.icon('media/play-arrow')
                 text: root.t('Play game')
+                padButton: root.padConnected ? 'a' : ''
+                padFamily: root.padFamily
                 onClicked: root.launchRequested(root.shown)
                 HubFocusRing { shown: root.focusedItem === playButton }
             }
-            PentadButton {
-                iconRasterScale: root.zoom
+            HubActionButton {
                 id: clipsButton
-                controlHeight: Metrics.controlLarge
-                leadingIcon: root.icon('tools/movie')
+                zoom: root.zoom
+                icon: root.icon('tools/movie')
                 text: root.t('Clips')
+                count: root.shown && root.shown.clips > 0 ? String(root.shown.clips) : ''
                 onClicked: root.clipsRequested(root.shown ? root.shown.title : '')
                 HubFocusRing { shown: root.focusedItem === clipsButton }
             }
         }
     }
 
-    // ---- its newest clips ----
+    // ---- its newest clips, with their heading ----
     Column {
+        objectName: 'game-hub-clips'
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         spacing: Metrics.space3
         visible: root.clips.length > 0
         PentadText {
-            role: 'body'
             solid: true
-            font.weight: Font.DemiBold
-            color: Theme.tokens.text
-            text: root.t('Latest clips from this game')
+            font.pixelSize: Metrics.textSection + Metrics.space1 / 2
+            color: Qt.alpha(Theme.tokens.textStrong, 0.68)
+            text: root.t('Latest clips')
         }
         Row {
-            spacing: Metrics.space4
+            spacing: Metrics.space5 - Metrics.space1
             Repeater {
                 id: clipRepeater
                 model: root.clips
@@ -339,7 +345,7 @@ HubTab {
                     required property var modelData
                     readonly property var clip: modelData
                     signal clicked
-                    width: 272
+                    width: 400
                     height: Math.round(width * 9 / 16)
                     onClicked: root.watch(clip.modelData)
                     Behavior on scale {
@@ -351,21 +357,21 @@ HubTab {
                     ContinuousSurface {
                         id: still
                         anchors.fill: parent
-                        extent: Metrics.radiusMedium
+                        extent: Metrics.radiusLarge + Metrics.space1
                         fill: Theme.tokens.layerWell
                         PentadIcon {
-                            rasterScale: root.zoom
                             anchors.centerIn: parent
                             visible: thumb.status !== Image.Ready
                             source: root.icon('tools/movie')
-                            pixelSize: Metrics.statusIcon
+                            pixelSize: Metrics.space6
+                            rasterScale: root.zoom
                             color: Theme.tokens.textFaint
                         }
                         Image {
                             id: thumb
                             anchors.fill: parent
                             source: root.capture.thumbnailFor(clip.modelData)
-                            sourceSize.width: 544
+                            sourceSize.width: Math.ceil(clip.width * root.zoom)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: false
@@ -373,19 +379,20 @@ HubTab {
                         Rectangle {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: Metrics.space2
+                            anchors.margins: Metrics.space3
                             visible: length.text !== ''
-                            width: length.implicitWidth + 2 * Metrics.space2
-                            height: length.implicitHeight + Metrics.space1
+                            width: length.implicitWidth + 2 * Metrics.space3
+                            height: Metrics.space6 - Metrics.space1
                             radius: height / 2
                             color: Theme.tokens.glass
-                            PentadText {
+                            HubCentredText {
                                 id: length
-                                anchors.centerIn: parent
-                                role: 'caption'
-                                solid: true
-                                color: Theme.tokens.onGlass
+                                anchors.fill: parent
+                                byInk: true
+                                font.pixelSize: Metrics.textBody
+                                font.weight: Font.Medium
                                 font.features: { 'tnum': 1 }
+                                color: Theme.tokens.onGlass
                                 text: root.clipLength(clip.modelData)
                             }
                         }

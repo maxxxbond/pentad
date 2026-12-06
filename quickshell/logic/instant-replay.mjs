@@ -431,6 +431,10 @@ export function gameAudioApps(text, pids) {
   return names;
 }
 
+// A clip's picture is shown up to a third of a 4K screen wide (the hub's clip cards, the editor before
+// playing), so it is made that wide once and scaled down where it is smaller, never up.
+export const THUMBNAIL_WIDTH = 1280;
+
 // A small picture of a capture for the overlay, kept in the cache under a name that changes with
 // the file. Images are shown as they are.
 export function thumbnailPath(cacheDirectory, capture) {
@@ -442,10 +446,6 @@ export function thumbnailPath(cacheDirectory, capture) {
   for (let index = 0; index < key.length; index++) hash = ((hash * 33) ^ key.charCodeAt(index)) >>> 0;
   return String(cacheDirectory).replace(/\/+$/, '') + '/' + hash.toString(16) + '.jpg';
 }
-
-// A clip's picture is shown up to a third of a 4K screen wide (the hub's clip cards, the editor before
-// playing), so it is made that wide once and scaled down where it is smaller, never up.
-export const THUMBNAIL_WIDTH = 1280;
 
 export function thumbnailCommand(source, target) {
   return ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-n', '-ss', '0.5', '-i', String(source),

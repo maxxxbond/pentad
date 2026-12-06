@@ -12,3 +12,5 @@ HubCard 1.0 HubCard.qml
 HubFocusRing 1.0 HubFocusRing.qml
 HubButtonHint 1.0 HubButtonHint.qml
 PictureViewer 1.0 PictureViewer.qml
+HubActionButton 1.0 HubActionButton.qml
+HubCentredText 1.0 HubCentredText.qml
