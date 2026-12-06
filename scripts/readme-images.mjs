@@ -65,7 +65,7 @@ try {
   // The live island in four states: the top centre of the bar, cut from the 2x render so it stays sharp.
   const islands = ['music', 'recording', 'job', 'game'].map((state) => {
     const still = path.join(work, `island-${state}.png`);
-    run('magick', [`${report}.png.island-${state}.png`, '-gravity', 'north', '-crop', '1520x96+0+0', '+repage', ...strip, still]);
+    run('magick', [`${report}.png.island-${state}.png`, '-gravity', 'north', '-crop', '1680x96+0+0', '+repage', ...strip, still]);
     return still;
   });
   await crossfadeGif(islands, path.join(output, 'island.gif'), { hold: 16, fade: 2 });

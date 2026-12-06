@@ -1036,9 +1036,9 @@ ShellRoot {
                 color: '#F4F2EC'
                 Rectangle { width: parent.width; height: 40; radius: 14; color: '#E7E3D9'
                     Rectangle { y: 26; width: parent.width; height: 14; color: parent.color } }
-                Text { x: 20; y: 11; text: 'Release notes — Pentad 0.1'; color: '#4A4A44'; font.family: 'Geist'; font.pixelSize: 14 }
-                Text { x: 36; y: 62; text: 'Pentad 0.1'; color: '#1E211D'; font.family: 'Geist'; font.pixelSize: 30; font.weight: 600 }
-                Text { x: 36; y: 104; text: 'The first public preview of the shell.'; color: '#5C5F57'; font.family: 'Geist'; font.pixelSize: 16 }
+                Text { x: 20; y: 11; text: 'Release notes — Pentad 0.2'; color: '#4A4A44'; font.family: 'Geist'; font.pixelSize: 14 }
+                Text { x: 36; y: 62; text: 'Pentad 0.2'; color: '#1E211D'; font.family: 'Geist'; font.pixelSize: 30; font.weight: 600 }
+                Text { x: 36; y: 104; text: 'The second public preview of the shell.'; color: '#5C5F57'; font.family: 'Geist'; font.pixelSize: 16 }
                 Text { x: 36; y: 150; text: 'What’s new'; color: '#1E211D'; font.family: 'Geist'; font.pixelSize: 18; font.weight: 600 }
                 Column {
                     x: 36; y: 184; spacing: 10
@@ -1458,9 +1458,9 @@ ShellRoot {
                 root.save('.island-music.png', function() { root.islandState = 'recording'; steps.start(); });
             } else if (step === 22) {
                 // The island counts from the moment the recording started; start it 42 seconds ago.
-                const island = root.findBy(bar, function(item) { return item.recordingSince !== undefined && item.activityNow !== undefined; });
+                const island = root.findBy(bar, function(item) { return item.areaRecordingSince !== undefined && item.activityNow !== undefined; });
                 root.check('island-found', !!island);
-                if (island) { island.recordingSince = Date.now() - 42000 - 200; island.activityNow = Date.now(); }
+                if (island) { island.areaRecordingSince = Date.now() - 42000 - 200; island.activityNow = Date.now(); }
             } else if (step === 23) {
                 stop();
                 root.save('.island-recording.png', function() { root.islandState = 'job'; steps.start(); });
