@@ -64,6 +64,45 @@ export function moveFocus(rows, position, direction) {
   return here;
 }
 
+// The focus after one move by where things are on screen: `boxes` are the focusable items' rectangles
+// ({ x, y, width, height }, null for one not shown) and `from` the index of the focused one. The move
+// goes to the nearest item that lies in that direction, preferring one in line with the focus (one
+// that overlaps it across the move); a move with nothing that way stays put. Returns an index.
+export function spatialMove(boxes, from, direction) {
+  const list = Array.isArray(boxes) ? boxes : [];
+  const here = list[from];
+  if (!isObject(here)) {
+    const first = list.findIndex(isObject);
+    return first;
+  }
+  const horizontal = direction === 'left' || direction === 'right';
+  if (!horizontal && direction !== 'up' && direction !== 'down') return from;
+  const sign = direction === 'left' || direction === 'up' ? -1 : 1;
+  const near = box => horizontal ? [box.x, box.x + box.width] : [box.y, box.y + box.height];
+  const across = box => horizontal ? [box.y, box.y + box.height] : [box.x, box.x + box.width];
+  const [hereStart, hereEnd] = near(here);
+  const [hereLow, hereHigh] = across(here);
+  const hereMiddle = (hereLow + hereHigh) / 2;
+  let best = from, bestScore = Infinity;
+  list.forEach((box, index) => {
+    if (index === from || !isObject(box)) return;
+    const [start, end] = near(box);
+    // How far it lies ahead, edge to edge.
+    const gap = sign > 0 ? start - hereEnd : hereStart - end;
+    const ahead = sign > 0 ? (start + end) / 2 > (hereStart + hereEnd) / 2 + 1 : (start + end) / 2 < (hereStart + hereEnd) / 2 - 1;
+    // Wholly that way, give or take a few pixels of overlap: a chip above a tile is not "left" of it.
+    if (!ahead || gap < -8) return;
+    const [low, high] = across(box);
+    const overlap = Math.min(high, hereHigh) - Math.max(low, hereLow);
+    const offset = overlap > 0 ? 0 : Math.min(Math.abs(low - hereHigh), Math.abs(high - hereLow));
+    const drift = Math.abs((low + high) / 2 - hereMiddle);
+    // In line first; then the nearest ahead, a sideways step counting double.
+    const score = (overlap > 0 ? 0 : 1e6) + Math.max(0, gap) + 2 * offset + drift / 100;
+    if (score < bestScore) { bestScore = score; best = index; }
+  });
+  return best;
+}
+
 // A focus that exists in `rows`: the nearest item, or { row: -1, col: 0 } when there is none.
 export function clampFocus(rows, position) {
   const lengths = (Array.isArray(rows) ? rows : []).map(whole);

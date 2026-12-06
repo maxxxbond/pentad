@@ -19,6 +19,7 @@ Item {
     readonly property var capture: services.instantReplay
     readonly property string tab: Library.hubTab(capture.hubTab) || 'now'
     readonly property bool padConnected: !!services.gamepad && services.gamepad.connected.length > 0
+    readonly property string padFamily: services.gamepad ? services.gamepad.family || 'xbox' : 'xbox'
     property double now: Date.now()
     readonly property string today: Library.dayOf(new Date(now))
     readonly property var playTime: services.gameHub ? services.gameHub.playTime : ({ games: {} })
@@ -125,6 +126,7 @@ Item {
             anchors.centerIn: parent
             spacing: Metrics.space2
             HubButtonHint {
+                family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.padConnected
                 button: 'lb'
@@ -147,6 +149,7 @@ Item {
                 onActivated: index => root.showTab(Library.HUB_TABS[index])
             }
             HubButtonHint {
+                family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.padConnected
                 button: 'rb'
@@ -225,18 +228,21 @@ Item {
         visible: root.padConnected
         height: Metrics.controlMedium
         HubButtonHint {
+            family: root.padFamily
             anchors.verticalCenter: parent.verticalCenter
             button: 'a'
             label: root.tab === 'games' ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
             visible: label !== ''
         }
         HubButtonHint {
+            family: root.padFamily
             anchors.verticalCenter: parent.verticalCenter
             button: 'x'
             label: root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
             visible: label !== ''
         }
         HubButtonHint {
+            family: root.padFamily
             anchors.verticalCenter: parent.verticalCenter
             button: 'b'
             label: root.capture.editing ? root.t('Back') : root.t('Close')

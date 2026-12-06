@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gamepadDefaults, gamepadEnabled, parseGamepadLine, gamepadContext, surfaceOf, nextSurface, gamepadCommand,
   repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner, rumbleEnabled, lightbarChoice, lightbarColor, familyOfName, familyIcon,
-  padDetail } from '../../quickshell/logic/gamepad.mjs';
+  padDetail, buttonGlyph, hintFamily } from '../../quickshell/logic/gamepad.mjs';
 
 test('the gamepad drives the shell unless switched off', () => {
   assert.equal(gamepadDefaults.gamepadShell, true);
@@ -145,4 +145,18 @@ test('a pad shows its family and how it is connected', () => {
   assert.equal(padDetail({ bus: 'bluetooth', battery: 15, charging: false }), 'Bluetooth · 15%');
   assert.equal(padDetail({ bus: 'usb', battery: 80, charging: true }), 'USB · 80%, charging');
   assert.equal(padDetail({ bus: 'usb', battery: null }), 'USB');
+});
+
+test('the hints name the buttons of the pad in use', () => {
+  assert.equal(buttonGlyph('xbox', 'a'), 'A');
+  assert.equal(buttonGlyph('playstation', 'a'), '✕');
+  assert.equal(buttonGlyph('playstation', 'b'), '○');
+  assert.equal(buttonGlyph('playstation', 'rb'), 'R1');
+  assert.equal(buttonGlyph('nintendo', 'a'), 'B', 'the south button of a Nintendo pad reads B');
+  assert.equal(buttonGlyph('other', 'lb'), 'LB');
+  assert.equal(hintFamily('playstation', [{ family: 'xbox' }]), 'playstation', 'the pad pressed last wins');
+  assert.equal(hintFamily('', [{ family: 'nintendo' }]), 'nintendo');
+  assert.equal(hintFamily('', []), 'xbox');
+  assert.equal(parseGamepadLine('{"event":"press","button":"a","family":"playstation"}').family, 'playstation');
+  assert.equal(parseGamepadLine('{"event":"press","button":"a","family":"sega"}').family, undefined);
 });

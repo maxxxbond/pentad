@@ -86,6 +86,25 @@ export function padDetail(pad, text = (source, args) => String(source).replace(/
   return parts.join(' · ');
 }
 
+// What a button is called on a pad of a family, for the hints on screen. A Nintendo pad has A and B
+// (and X and Y) the other way round from an Xbox pad: its south button reads B.
+const GLYPHS = Object.freeze({
+  xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', view: 'View', menu: 'Menu' },
+  playstation: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', view: 'Create', menu: 'Options' },
+  nintendo: { a: 'B', b: 'A', x: 'X', y: 'Y', lb: 'L', rb: 'R', view: '−', menu: '+' },
+});
+export function buttonGlyph(family, button) {
+  const glyphs = GLYPHS[family] || GLYPHS.xbox;
+  return glyphs[button] || String(button || '').toUpperCase();
+}
+
+// Which family's names to show: the pad that was pressed last, else the first connected one.
+export function hintFamily(lastFamily, pads) {
+  if (FAMILIES.includes(lastFamily)) return lastFamily;
+  const first = Array.isArray(pads) ? pads.find(pad => isObject(pad) && FAMILIES.includes(pad.family)) : null;
+  return first ? first.family : 'xbox';
+}
+
 function parsePad(value) {
   if (!isObject(value) || typeof value.name !== 'string') return null;
   const battery = Number.isInteger(value.battery) && value.battery >= 0 && value.battery <= 100 ? value.battery : null;
@@ -106,7 +125,9 @@ export function parseGamepadLine(line) {
     return { event: 'devices', count: names.length, names, denied, pads };
   }
   if ((value.event !== 'press' && value.event !== 'release') || !BUTTONS.includes(value.button)) return null;
-  return { event: value.event, button: value.button, locked: value.locked === true, steam: value.steam === true };
+  const event = { event: value.event, button: value.button, locked: value.locked === true, steam: value.steam === true };
+  if (value.event === 'press' && FAMILIES.includes(value.family)) event.family = value.family;
+  return event;
 }
 
 // Which part of the shell the gamepad speaks to now. `state` is what the service sees:

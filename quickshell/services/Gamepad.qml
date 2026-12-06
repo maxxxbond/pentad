@@ -30,6 +30,9 @@ QtObject {
     readonly property var lightbar: Rules.lightbarColor(Rules.lightbarChoice(documentValue), String(Theme.tokens.accent))
     property var connected: []
     property var pads: []
+    // The family of the pad pressed last ("xbox", "playstation", "nintendo", "other"), for the hints.
+    property string lastFamily: ""
+    readonly property string family: Rules.hintFamily(lastFamily, pads)
     // Whether the helper has listed the pads since it started: the first list is what was already
     // plugged in, so the island announces only pads that come after it.
     property bool listed: false
@@ -140,6 +143,7 @@ QtObject {
             if (!event.names.length) release();
             return;
         }
+        if (event.family) root.lastFamily = event.family;
         root.held = Rules.heldAfter(root.held, event);
         if (event.event === "release") {
             if (event.button === "guide" && root.guidePending) {

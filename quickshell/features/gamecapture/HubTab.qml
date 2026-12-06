@@ -2,8 +2,9 @@ import QtQuick
 import "../../logic/game-library.mjs" as Library
 
 // One tab of the game hub (GameHubView.qml) and the focus that a gamepad or the arrow keys move
-// through it. `rows` lists the tab's focusable items row by row; an item is a button (PentadButton)
-// or anything else with a `clicked` signal. GameHubView passes every command to command().
+// through it. `rows` lists the tab's focusable items row by row (the first stop and the order for a
+// screen reader); the arrows move by where the items are on screen (Library.spatialMove). An item is
+// a button (PentadButton) or anything else with a `clicked` signal. GameHubView passes every command to command().
 Item {
     id: tab
     required property var services
@@ -38,9 +39,19 @@ Item {
     }
     function command(name) {
         if (name === 'up' || name === 'down' || name === 'left' || name === 'right') {
-            const spot = Library.moveFocus(lengths, Library.clampFocus(lengths, { row: focusRow, col: focusCol }), name);
-            focusRow = spot.row;
-            focusCol = spot.col;
+            // By where the items are on screen, so a move goes where the arrow points even when a
+            // row of the list spans several cards or two rows share one line.
+            const items = [];
+            for (const row of rows)
+                for (const item of (Array.isArray(row) ? row : []).filter(Boolean))
+                    items.push(item);
+            const boxes = items.map(item => {
+                if (item.visible === false || !item.width || !item.height) return null;
+                const point = item.mapToItem(tab, 0, 0);
+                return { x: point.x, y: point.y, width: item.width, height: item.height };
+            });
+            const next = Library.spatialMove(boxes, items.indexOf(focusedItem), name);
+            if (next >= 0 && items[next]) focusOn(items[next]);
             return true;
         }
         if (name === 'accept') {

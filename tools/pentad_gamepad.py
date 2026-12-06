@@ -8,8 +8,8 @@ and every other reader still get every event. Only the buttons the shell uses ar
   {"event": "devices", "count": 1, "names": ["Xbox Wireless Controller"], "denied": 0,
    "pads": [{"name": "Xbox Wireless Controller", "family": "xbox", "bus": "usb", "battery": null,
              "charging": false, "rumble": true}]}
-  {"event": "press", "button": "a", "locked": false}
-  {"event": "press", "button": "guide", "locked": false, "steam": true}
+  {"event": "press", "button": "a", "locked": false, "family": "xbox"}
+  {"event": "press", "button": "guide", "locked": false, "steam": true, "family": "playstation"}
   {"event": "release", "button": "a"}
 
 Buttons: a, b, lb, rb, view, menu, guide, up, down, left, right. The d-pad arrives as buttons or as
@@ -406,7 +406,8 @@ class Reader:
                     self.write({'event': 'release', 'button': button})
                     continue
                 names = process_names(self.proc_root)
-                message = {'event': 'press', 'button': button, 'locked': screen_locked(self.runtime_dir, names)}
+                message = {'event': 'press', 'button': button, 'locked': screen_locked(self.runtime_dir, names),
+                           'family': pad.info.get('family', 'other')}
                 if button == 'guide':
                     message['steam'] = 'steam' in names
                 self.write(message)

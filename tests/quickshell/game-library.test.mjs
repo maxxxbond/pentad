@@ -84,3 +84,21 @@ test('the week sums play time per day and per game, with last week to compare', 
   assert.deepEqual(sessions, { count: 2, longest: { title: 'Alpha', played: 3600 }, fps: 100 });
   assert.deepEqual(durationParts(3720), { hours: 1, minutes: 2 });
 });
+
+test('the focus moves to what lies that way on screen', async () => {
+  const { spatialMove } = await import('../../quickshell/logic/game-library.mjs');
+  // Chips on the left of one line, two buttons on the right of it, a grid of tiles below.
+  const boxes = [
+    { x: 0, y: 0, width: 60, height: 30 }, { x: 70, y: 0, width: 120, height: 30 },
+    { x: 700, y: 0, width: 150, height: 30 }, { x: 860, y: 0, width: 120, height: 30 },
+    { x: 0, y: 60, width: 300, height: 170 }, { x: 320, y: 60, width: 300, height: 170 }, { x: 640, y: 60, width: 300, height: 170 },
+    null,
+  ];
+  assert.equal(spatialMove(boxes, 1, 'right'), 2, 'the buttons on the same line come next, not a row below');
+  assert.equal(spatialMove(boxes, 2, 'down'), 6, 'down goes to the tile under it');
+  assert.equal(spatialMove(boxes, 5, 'up'), 2, 'up from the middle tile goes to the nearest item above');
+  assert.equal(spatialMove(boxes, 4, 'left'), 4, 'nothing to the left: it stays');
+  assert.equal(spatialMove(boxes, 4, 'right'), 5);
+  assert.equal(spatialMove(boxes, 6, 'up'), 2);
+  assert.equal(spatialMove(boxes, 7, 'down'), 0, 'a focus on nothing starts at the first item');
+});

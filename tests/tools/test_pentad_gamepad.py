@@ -147,11 +147,11 @@ class GamepadTests(unittest.TestCase):
         reader.changes('event3', event(EV_KEY, 0x130, 1) + event(EV_KEY, 0x130, 2) + event(EV_KEY, 0x130, 0)
                        + event(EV_ABS, gamepad.ABS_HAT0Y, -1) + event(EV_ABS, gamepad.ABS_HAT0Y, 1) + event(EV_ABS, gamepad.ABS_HAT0Y, 0))
         self.assertEqual(messages, [
-            {'event': 'press', 'button': 'a', 'locked': False},
+            {'event': 'press', 'button': 'a', 'locked': False, 'family': 'other'},
             {'event': 'release', 'button': 'a'},
-            {'event': 'press', 'button': 'up', 'locked': False},
+            {'event': 'press', 'button': 'up', 'locked': False, 'family': 'other'},
             {'event': 'release', 'button': 'up'},
-            {'event': 'press', 'button': 'down', 'locked': False},
+            {'event': 'press', 'button': 'down', 'locked': False, 'family': 'other'},
             {'event': 'release', 'button': 'down'},
         ])
 
@@ -179,14 +179,14 @@ class GamepadTests(unittest.TestCase):
         reader.scan()
         self.tree.process(10, 'steam')
         reader.changes('event3', event(EV_KEY, 0x13c, 1))
-        self.assertEqual(messages[-1], {'event': 'press', 'button': 'guide', 'locked': False, 'steam': True})
+        self.assertEqual(messages[-1], {'event': 'press', 'button': 'guide', 'locked': False, 'family': 'other', 'steam': True})
         (self.tree.run / 'pentad-lock.state').write_text('locked')
         reader.changes('event3', event(EV_KEY, 0x130, 1))
         self.assertTrue(messages[-1]['locked'])
         (self.tree.run / 'pentad-lock.state').write_text('unlocked')
         self.tree.process(11, 'hyprlock')
         reader.changes('event3', event(EV_KEY, 0x131, 1))
-        self.assertEqual(messages[-1], {'event': 'press', 'button': 'b', 'locked': True})
+        self.assertEqual(messages[-1], {'event': 'press', 'button': 'b', 'locked': True, 'family': 'other'})
 
     def test_a_pad_that_goes_away_lets_go_of_its_buttons(self):
         self.tree.device('event3', 'Pad', bitmap(0x130))
