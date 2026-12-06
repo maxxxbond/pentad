@@ -19,7 +19,6 @@
   "font-literal:features/screenshot/ScreenshotCrosshair.qml": 1,
   "font-literal:features/screenshot/ScreenshotSearchPanel.qml": 1,
   "font-literal:features/settings/SettingsAccentSwatches.qml": 1,
-  "font-literal:features/settings/SettingsColorField.qml": 1,
   "font-literal:features/settings/SettingsSearchResults.qml": 1,
   "font-literal:features/settings/SettingsWallpaperGallery.qml": 1,
   "font-literal:features/system/BrightnessControls.qml": 1,

@@ -35,6 +35,9 @@ Item {
     default property alias content: controlHost.data
     // Wide controls (cards, lists, the section picker) always get the full row width below the label.
     property bool wideControl: false
+    // Keeps the label level with the control's first line when the control grows downward (an open
+    // color picker), instead of centring it on the whole control.
+    property bool labelOnFirstLine: false
     // The width the control asks for beside the label; negative takes the content's implicit width.
     // Content without an implicit width (a layout that only fills its parent) has to set it.
     property real controlWidth: -1
@@ -160,7 +163,8 @@ Item {
             id: labelRow
             visible: root.hasLabelRow
             x: root.mirrored ? body.width - width : 0
-            y: root.stacked ? 0 : Math.max(0, (body.lineHeight - implicitHeight) / 2)
+            y: root.stacked ? 0 : root.labelOnFirstLine ? Math.max(0, (Metrics.controlSmall - implicitHeight) / 2)
+                : Math.max(0, (body.lineHeight - implicitHeight) / 2)
             width: Math.min(root.labelRoom, root.labelNatural)
             spacing: Metrics.space1
             layoutDirection: root.mirrored ? Qt.RightToLeft : Qt.LeftToRight

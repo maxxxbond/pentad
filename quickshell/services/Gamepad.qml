@@ -27,7 +27,7 @@ QtObject {
     readonly property string guide: Rules.guideOwner(documentValue)
     readonly property string helperPath: services.config.helperPath.replace(/pentad-files\.py$/, "pentad_gamepad.py")
     readonly property bool rumbles: Rules.rumbleEnabled(documentValue)
-    readonly property var lightbar: Rules.lightbarColor(Rules.lightbarChoice(documentValue), String(Theme.tokens.accent))
+    readonly property var lightbar: Rules.lightbarColor(Rules.lightbarChoice(documentValue), String(Theme.tokens.accent), Rules.lightbarCustom(documentValue))
     property var connected: []
     property var pads: []
     // The family of the pad pressed last ("xbox", "playstation", "nintendo", "other"), for the hints.

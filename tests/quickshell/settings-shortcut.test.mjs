@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fromQtEvent, isShortcut, normalizeShortcut, shortcutError, shortcutParts } from '../../quickshell/logic/settings-shortcut.mjs';
-import { normalizeColor, sameColor } from '../../quickshell/logic/settings-color.mjs';
+import { normalizeColor, sameColor, hexToHsv, hsvToHex, vividColor } from '../../quickshell/logic/settings-color.mjs';
 
 const META = 0x10000000, CTRL = 0x04000000, ALT = 0x08000000, SHIFT = 0x02000000;
 
@@ -44,4 +44,17 @@ test('normalizeColor reuses the resolveTheme #RRGGBB rule', () => {
   assert.equal(normalizeColor('#abcdef'), '#ABCDEF');
   for (const bad of ['red', '#abc', '#12345g', '#1234567', '', null]) assert.equal(normalizeColor(bad), '');
   assert.equal(sameColor('#ABCDEF', '#abcdef'), true);
+});
+
+test('colors go to hue, saturation and value and back', () => {
+  for (const hex of ['#869677', '#FF3B30', '#0A84FF', '#000000', '#FFFFFF', '#7C9AB5']) {
+    const hsv = hexToHsv(hex);
+    assert.equal(hsvToHex(hsv.h, hsv.s, hsv.v), hex, hex);
+  }
+  assert.deepEqual(hexToHsv('#FF0000'), { h: 0, s: 1, v: 1 });
+  assert.equal(hsvToHex(1, 1, 1), '#FF0000', 'a full turn of hue is red again');
+  assert.equal(hexToHsv('nope'), null);
+  assert.equal(vividColor('#869677'), '#8FFF26');
+  assert.equal(vividColor('#777777'), '#FFFFFF');
+  assert.equal(vividColor('x'), '');
 });

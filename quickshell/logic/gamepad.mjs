@@ -16,10 +16,10 @@
 //   LB, RB              the previous or next surface: Windows (the Win+Tab board), Games, Island;
 //                       in the hub, its previous or next tab
 //   X                   the hub's second action (save a replay, a game's clips)
-export const gamepadDefaults = Object.freeze({ gamepadShell: true, gamepadGuide: 'pentad', gamepadRumble: true, gamepadLightbar: 'accent' });
+export const gamepadDefaults = Object.freeze({ gamepadShell: true, gamepadGuide: 'pentad', gamepadRumble: true, gamepadLightbar: 'accent', gamepadLightbarColor: '#0A84FF' });
 export const GUIDE_CHOICES = Object.freeze(['pentad', 'steam']);
 // The DualSense light bar: the accent color, dark, or left as the system set it.
-export const LIGHTBAR_CHOICES = Object.freeze(['accent', 'off', 'keep']);
+export const LIGHTBAR_CHOICES = Object.freeze(['accent', 'custom', 'off', 'keep']);
 export const FAMILIES = Object.freeze(['xbox', 'playstation', 'nintendo', 'other']);
 export const BUTTONS = Object.freeze(['a', 'b', 'x', 'y', 'lb', 'rb', 'view', 'menu', 'guide', 'up', 'down', 'left', 'right']);
 export const SURFACES = Object.freeze(['windows', 'games', 'island']);
@@ -29,6 +29,8 @@ export const REPEAT_MS = 110;
 export const GAMES_QUERY = 'game ';
 const DIRECTIONS = Object.freeze(['up', 'down', 'left', 'right']);
 const MOVES = Object.freeze(['up', 'down', 'left', 'right', 'previous', 'next']);
+
+import { normalizeColor, vividColor } from './settings-color.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -51,14 +53,22 @@ export function lightbarChoice(preferences) {
   return isObject(preferences) && LIGHTBAR_CHOICES.includes(preferences.gamepadLightbar) ? preferences.gamepadLightbar : gamepadDefaults.gamepadLightbar;
 }
 
-// The helper's request for the light bar: '#rrggbb' to paint it, or null to leave it alone.
-export function lightbarColor(choice, accent) {
+// The color the person chose for the light bar ("custom").
+export function lightbarCustom(preferences) {
+  const value = isObject(preferences) ? normalizeColor(preferences.gamepadLightbarColor) : '';
+  return value || gamepadDefaults.gamepadLightbarColor;
+}
+
+// The helper's request for the light bar: '#rrggbb' to paint it, or null to leave it alone. The accent
+// is lit at full strength (vividColor): the theme's soft colors look dull as light.
+export function lightbarColor(choice, accent, custom) {
   if (choice === 'off') return '#000000';
+  if (choice === 'custom') return (normalizeColor(custom) || gamepadDefaults.gamepadLightbarColor).toLowerCase();
   if (choice !== 'accent') return null;
-  const text = String(accent || '').trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(text)) return text;
-  if (/^#[0-9a-f]{8}$/.test(text)) return '#' + text.slice(3);
-  return null;
+  let text = String(accent || '').trim();
+  if (/^#[0-9a-f]{8}$/i.test(text)) text = '#' + text.slice(3);
+  const vivid = vividColor(text);
+  return vivid ? vivid.toLowerCase() : null;
 }
 
 // A pad's family from its name, for pads only BlueZ or UPower know (no USB vendor at hand).

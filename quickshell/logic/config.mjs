@@ -1,6 +1,6 @@
 import { widgetSlots } from './plugin-manifest.mjs';
 import { validatePlacementSettings } from './pentads.mjs';
-import { resolveTheme } from './theme.mjs';
+import { isHexColor, resolveTheme } from './theme.mjs';
 import { DEFAULT_ORGANIZER, parseOrganizer } from './organizer.mjs';
 import { notificationStyles, parseNotificationArchive } from './notifications.mjs';
 import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settings.mjs';
@@ -81,7 +81,7 @@ export const defaults = {
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy,
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, windowMode: windowModeDefault,
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
     soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors },
@@ -222,6 +222,7 @@ export function parseDocument(name, text) {
       if (!GUIDE_CHOICES.includes(value.gamepadGuide)) throw new Error('Invalid guide button owner');
       if (typeof value.gamepadRumble !== 'boolean') throw new Error('Invalid gamepad rumble toggle');
       if (!LIGHTBAR_CHOICES.includes(value.gamepadLightbar)) throw new Error('Invalid light bar choice');
+      if (!isHexColor(value.gamepadLightbarColor)) throw new Error('Invalid light bar color');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {

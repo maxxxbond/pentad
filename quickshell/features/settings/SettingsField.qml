@@ -6,6 +6,7 @@ import "../../logic/settings-bindings.mjs" as Bindings
 import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/pentads.mjs" as Pentads
 import "../../logic/wallpaper.mjs" as WallpaperRules
+import "../../logic/settings-color.mjs" as ColorLogic
 
 SettingsRow {
     id: field
@@ -23,6 +24,7 @@ SettingsRow {
         || control === "list" || control === "chips" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
+    labelOnFirstLine: control === "color"
     readonly property var confirmed: item.document ? Bindings.readValue(documents, item) : item.default
     readonly property var displayed: hasDesired ? desired : confirmed
     property var desired: undefined
@@ -400,6 +402,10 @@ SettingsRow {
             value: field.displayed === undefined ? "" : String(field.displayed)
             invalidText: field.t("Use a 6-digit hex color, like #869677.")
             customLabel: field.t("Custom")
+            pickerLabel: field.t("Pick any color")
+            shadeLabel: field.t("Shade")
+            hueLabel: field.t("Hue")
+            presets: field.item.swatches === "vivid" ? ColorLogic.vividSwatches : ColorLogic.defaultSwatches
             enabled: !field.blocked
             onCommitted: function(color) { field.change(color); }
         }

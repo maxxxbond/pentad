@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gamepadDefaults, gamepadEnabled, parseGamepadLine, gamepadContext, surfaceOf, nextSurface, gamepadCommand,
-  repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner, rumbleEnabled, lightbarChoice, lightbarColor, familyOfName, familyIcon,
+  repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner, rumbleEnabled, lightbarChoice, lightbarColor, lightbarCustom, familyOfName, familyIcon,
   padDetail, buttonGlyph, hintFamily, rumbleRequest } from '../../quickshell/logic/gamepad.mjs';
 
 test('the gamepad drives the shell unless switched off', () => {
@@ -128,8 +128,14 @@ test('rumble and the light bar follow their settings', () => {
   assert.equal(lightbarChoice({}), 'accent');
   assert.equal(lightbarChoice({ gamepadLightbar: 'keep' }), 'keep');
   assert.equal(lightbarChoice({ gamepadLightbar: 'rainbow' }), 'accent');
-  assert.equal(lightbarColor('accent', '#4F8CFF'), '#4f8cff');
-  assert.equal(lightbarColor('accent', '#ff4f8cff'), '#4f8cff', 'Qt writes a translucent color with its alpha first');
+  assert.equal(lightbarColor('accent', '#0A84FF'), '#0a84ff', 'a vivid accent stays as it is');
+  assert.equal(lightbarColor('accent', '#869677'), '#8fff26', 'a soft accent lights at full strength');
+  assert.equal(lightbarColor('accent', '#ff0a84ff'), '#0a84ff', 'Qt writes a translucent color with its alpha first');
+  assert.equal(lightbarColor('accent', '#808080'), '#ffffff', 'a grey lights white');
+  assert.equal(lightbarColor('custom', '#869677', '#FF2D92'), '#ff2d92');
+  assert.equal(lightbarColor('custom', '#869677', 'pink'), '#0a84ff');
+  assert.equal(lightbarCustom({ gamepadLightbarColor: '#ff2d92' }), '#FF2D92');
+  assert.equal(lightbarCustom({}), '#0A84FF');
   assert.equal(lightbarColor('off', '#4f8cff'), '#000000');
   assert.equal(lightbarColor('keep', '#4f8cff'), null);
 });

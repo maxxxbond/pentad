@@ -724,8 +724,11 @@ export const pages = [
         { key: 'gamepadLightbar', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadLightbar', default: 'accent',
           label: 'DualSense light bar', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense', 'playstation', 'accent'],
           visibleWhen: { key: 'gamepadShell', equals: true },
-          options: [opt('accent', 'Accent color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
-          help: 'The light bar of a DualSense follows the accent color, stays dark, or keeps what the system or a game set.' },
+          options: [opt('accent', 'Accent color'), opt('custom', 'Own color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
+          help: 'The light bar of a DualSense glows in the accent color at full strength, in a color of your own, stays dark, or keeps what the system or a game set.' },
+        { key: 'gamepadLightbarColor', kind: 'color', control: 'color', swatches: 'vivid', document: 'interface', path: 'gamepadLightbarColor',
+          default: '#0A84FF', label: 'Light bar color', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense'],
+          visibleWhen: { key: 'gamepadLightbar', equals: 'custom' } },
       ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
