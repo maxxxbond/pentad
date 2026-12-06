@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIENT_MS, chargingEvent, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { TRANSIENT_MS, chargingEvent, lowBatteryEvent, statusGlyph, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -55,7 +55,7 @@ test('steady activities follow a fixed priority and fall back to the player', ()
   assert.equal(islandActivity({ timerVisible: true, screenShare: true }).kind, 'screen-share');
   assert.equal(islandActivity({ screenShare: true, recording: true }).kind, 'recording');
   assert.deepEqual(islandActivity({ timerVisible: true, focus: { phase: 'focus', remainingSeconds: 90.6 } }),
-    { kind: 'focus', remainingSeconds: 90 });
+    { kind: 'focus', remainingSeconds: 90, totalSeconds: 0 });
   assert.equal(islandActivity({ focus: { phase: 'break', remainingSeconds: 5 } }).kind, 'focus-break');
   assert.equal(islandActivity({ focus: { phase: 'idle' }, fileJobs: 1 }).kind, 'file-jobs');
   assert.equal(islandActivity({ focus: { phase: 'focus' }, screenShare: true }).kind, 'screen-share');
@@ -87,11 +87,15 @@ test('every icon the island can name is bundled', async () => {
   const { access } = await import('node:fs/promises');
   const kinds = [{ kind: 'recording', elapsedSeconds: 0 }, { kind: 'screen-share' }, { kind: 'charging', percent: 1 },
     { kind: 'file-jobs', count: 1 }, { kind: 'focus', remainingSeconds: 1 }, { kind: 'focus-break', remainingSeconds: 1 },
+    { kind: 'battery-low', percent: 9 }, { kind: 'game-missed', count: 1, apps: [], played: 0 },
+    { kind: 'game-summary', title: 'x', played: 1, captures: 1 }, { kind: 'game', title: 'x', elapsedSeconds: 1, position: 1, count: 1 },
+    { kind: 'timer', status: 'finished', remainingSeconds: 0 }, toolResultEvent({ tone: 'error', title: 'x' }),
+    toolResultEvent({ tone: 'success', title: 'x', path: '/a.mp4', edit: true }),
     ...['headphones', 'headset', 'speaker', 'keyboard', 'mouse', 'phone', 'other']
       .map(deviceKind => ({ kind: 'device', label: 'x', deviceKind, battery: null }))];
   for (const activity of kinds) {
     const view = activityPresentation(activity);
-    for (const icon of [view.icon, view.hoverIcon].filter(Boolean))
+    for (const icon of [view.icon, view.hoverIcon, view.trail && view.trail.icon].filter(Boolean))
       await access(new URL(`../../quickshell/assets/icons/material/${icon}-symbolic.svg`, import.meta.url));
   }
 });
@@ -105,8 +109,9 @@ test('a tool at work shows a ring after a recording, and its result passes like 
   const event = toolResultEvent({ tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.deepEqual(event, { kind: 'tool-result', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.equal(islandActivity({ now: 10, transient: transientFrom(event, 0), tool: 'ocr' }).kind, 'tool-result');
-  assert.deepEqual(activityPresentation(event), { icon: 'screenshot/error', tone: 'error', title: 'No text found', detail: 'Try a larger area', value: '', action: '' });
-  assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'screenshot/check');
+  assert.deepEqual(activityPresentation(event), { icon: 'activity/error', tone: 'error', title: 'No text found', detail: 'Try a larger area',
+    value: '', action: '', trail: null, valueTone: 'text' });
+  assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'activity/check-circle');
   assert.equal(toolResultEvent(null), null);
 });
 
@@ -126,7 +131,7 @@ test('sidebar tool jobs name the job and how far it is, and open the Activity li
 
 test('the timer is an activity row like the others', () => {
   const running = islandActivity({ timerVisible: true, timer: { status: 'running', remainingSeconds: 95.6 } });
-  assert.deepEqual(running, { kind: 'timer', status: 'running', remainingSeconds: 95 });
+  assert.deepEqual(running, { kind: 'timer', status: 'running', remainingSeconds: 95, totalSeconds: 0 });
   assert.equal(activityPresentation(running).title, 'Timer');
   assert.equal(activityPresentation(running).detail, '01:35');
   const paused = activityPresentation(islandActivity({ timerVisible: true, timer: { status: 'paused', remainingSeconds: 60 } }));
@@ -145,14 +150,15 @@ test('the compact island shows one short fact, the card names the action', () =>
   assert.equal(compactValue({ kind: 'charging', percent: null }), '');
   assert.equal(compactValue({ kind: 'game', position: 2, count: 3 }), '2/3');
   assert.equal(compactValue({ kind: 'game', position: 1, count: 1 }), '');
-  assert.equal(compactValue({ kind: 'game-missed', count: 4 }), '4');
+  assert.equal(compactValue({ kind: 'game-missed', count: 4 }), '');
   // Progress and the queue are on the ring; the island has no number beside it.
   assert.equal(compactValue({ kind: 'file-jobs', count: 1, progress: 0.416 }), '');
   assert.equal(compactValue({ kind: 'file-jobs', count: 2, progress: null }), '');
   assert.equal(compactValue({ kind: 'downloads', count: 3, progress: 0.2 }), '');
   assert.equal(compactValue({ kind: 'timer', status: 'finished', remainingSeconds: 0 }), '');
   assert.equal(compactValue({ kind: 'screen-share' }), '');
-  assert.equal(compactValue({ kind: 'device', label: 'DualSense', battery: 80 }), 'DualSense · 80%');
+  assert.equal(compactValue({ kind: 'device', label: 'DualSense', battery: 80 }), 'DualSense');
+  assert.equal(compactValue({ kind: 'device', label: '', battery: 80 }), '80%');
   assert.equal(compactValue({ kind: 'device', label: 'Xbox Controller', battery: null }), 'Xbox Controller');
   assert.equal(activityPresentation({ kind: 'device', label: 'Pad', deviceKind: 'gamepad', battery: null }).inline, true);
   assert.equal(activityPresentation({ kind: 'device', label: 'DualSense Wireless Controller', deviceKind: 'gamepad', battery: 15 }).icon, 'devices/stadia-controller');
@@ -218,4 +224,44 @@ test('a queue is drawn on the ring, one segment per job', () => {
   assert.equal(download.busy, true);
   assert.equal(download.segments, 2);
   assert.match(download.detail, /50%$/);
+});
+
+test('a discharging battery says so once on the way down past 20% and 10%', () => {
+  const at = (percent, state = 'discharging') => ({ state, percent });
+  assert.equal(lowBatteryEvent(null, at(15)), null);
+  assert.deepEqual(lowBatteryEvent(at(21), at(20)), { kind: 'battery-low', percent: 20 });
+  assert.equal(lowBatteryEvent(at(20), at(19)), null);
+  assert.deepEqual(lowBatteryEvent(at(11), at(9.6)), { kind: 'battery-low', percent: 10 });
+  assert.deepEqual(lowBatteryEvent(at(30), at(8)), { kind: 'battery-low', percent: 8 });
+  assert.equal(lowBatteryEvent(at(21), at(20, 'charging')), null);
+  assert.equal(lowBatteryEvent(at(10), at(30)), null);
+  const view = activityPresentation({ kind: 'battery-low', percent: 12 });
+  assert.deepEqual([view.title, view.detail, view.value, view.valueTone], ['Low battery', '12% left', '12%', 'error']);
+  assert.deepEqual(view.trail, { kind: 'battery', tone: 'error', level: 0.12, charging: false });
+});
+
+test('the island ends on one glyph that says the state', () => {
+  assert.deepEqual(statusGlyph({ kind: 'recording', elapsedSeconds: 1 }), { kind: 'button', tone: 'error', icon: 'activity/stop' });
+  assert.deepEqual(statusGlyph({ kind: 'charging', percent: 64 }), { kind: 'battery', tone: 'success', level: 0.64, charging: true });
+  assert.equal(statusGlyph({ kind: 'charging', percent: null }), null);
+  assert.deepEqual(statusGlyph({ kind: 'device', battery: 82 }), { kind: 'level', tone: 'success', level: 0.82 });
+  assert.equal(statusGlyph({ kind: 'device', battery: 15 }).tone, 'error');
+  assert.equal(statusGlyph({ kind: 'device', battery: null }), null);
+  // A countdown empties as its time runs out; without a known length there is no ring.
+  assert.deepEqual(statusGlyph({ kind: 'focus', remainingSeconds: 450, totalSeconds: 1800 }), { kind: 'countdown', tone: 'accent', level: 0.25, paused: false });
+  assert.equal(statusGlyph({ kind: 'focus-break', remainingSeconds: 1, totalSeconds: 2 }).tone, 'success');
+  assert.equal(statusGlyph({ kind: 'focus', remainingSeconds: 1, totalSeconds: 0 }), null);
+  assert.equal(statusGlyph({ kind: 'timer', status: 'paused', remainingSeconds: 1, totalSeconds: 2 }).tone, 'text');
+  assert.equal(statusGlyph({ kind: 'timer', status: 'finished', remainingSeconds: 0, totalSeconds: 2 }).kind, 'mark');
+  assert.equal(islandActivity({ timerVisible: true, timer: { status: 'running', remainingSeconds: 30, durationSeconds: 60 } }).totalSeconds, 60);
+  assert.equal(islandActivity({ focus: { phase: 'focus', remainingSeconds: 30, totalSeconds: 1500 } }).totalSeconds, 1500);
+  assert.deepEqual(statusGlyph({ kind: 'game-missed', count: 7 }), { kind: 'count', tone: 'accent', text: '7' });
+  assert.deepEqual(statusGlyph({ kind: 'screen-share' }), { kind: 'live', tone: 'warning' });
+  // Work keeps its icon at the start and moves the ring to the end, queue included.
+  const jobs = activityPresentation({ kind: 'file-jobs', count: 3, progress: 0.42 });
+  assert.deepEqual([jobs.icon, jobs.trail], ['activity/sync', { kind: 'progress', tone: 'accent', progress: 0.42, segments: 3 }]);
+  assert.equal(activityPresentation({ kind: 'tool', tool: 'ocr' }).trail.progress, null);
+  assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Saved', path: '/v/a.png' })).trail.icon, 'media/play-arrow');
+  assert.equal(statusGlyph(toolResultEvent({ tone: 'success', title: 'Copied' })), null);
+  assert.equal(activityPresentation({ kind: 'screen-share' }).value, 'Live');
 });

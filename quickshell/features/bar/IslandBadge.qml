@@ -20,6 +20,7 @@ Item {
     readonly property color toneColor: tone === 'error' ? Theme.tokens.error
         : tone === 'warning' ? Theme.tokens.warning
         : tone === 'success' ? Theme.tokens.success
+        : tone === 'accent' ? Theme.tokens.accent
         : Theme.tokens.textStrong
     // Icons come in steps of 4 px: 16 in the compact disc, 24 in the card.
     readonly property real iconSize: Math.max(Metrics.panelIcon, Math.round(size * 0.6 / 4) * 4)

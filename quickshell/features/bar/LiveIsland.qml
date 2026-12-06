@@ -77,7 +77,8 @@ Item {
     onUnseenChanged: if (activityInView && jobs && unseen.count > 0) jobs.markSeen()
     readonly property var focusSessions: services.focusSessions || null
     readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
-        ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining } : null
+        ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining,
+            totalSeconds: focusSessions.session ? (focusSessions.session.endsAt - focusSessions.session.startedAt) / 1000 : 0 } : null
     // Games left in the background (services.gameMode): the island names one and leads back to it; with
     // several, the mouse wheel goes through them.
     readonly property var gameMode: services.gameMode || null
@@ -115,7 +116,10 @@ Item {
     }
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
-    onBatteryChanged: { showTransient(IslandLogic.chargingEvent(lastBattery, battery)); lastBattery = battery }
+    onBatteryChanged: {
+        showTransient(IslandLogic.chargingEvent(lastBattery, battery) || IslandLogic.lowBatteryEvent(lastBattery, battery));
+        lastBattery = battery;
+    }
     readonly property var quickSettingsState: services.quickSettings ? services.quickSettings.state : null
     readonly property var bluetoothDevices: !!quickSettingsState && quickSettingsState.kind === 'ready'
         ? quickSettingsState.value.bluetoothDevices || [] : null
@@ -730,6 +734,7 @@ Item {
             presentation: root.sideView
             hovered: root.sideHovered
             maximumWidth: 160
+            spread: false
             scale: root.sideTransient ? root.arrivalScale : 1
             visible: active
         }
