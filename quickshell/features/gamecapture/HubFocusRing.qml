@@ -9,6 +9,8 @@ Item {
     property bool shown: false
     property bool lift: false
     property real cornerRadius: Metrics.radiusPill
+    // How much the item grows while marked; a large picture grows less.
+    property real grow: lift ? 1.05 : 1.08
     anchors.fill: parent
     z: 10
 
@@ -26,7 +28,7 @@ Item {
     Binding {
         target: mark.parent
         property: 'scale'
-        value: mark.shown ? (mark.lift ? 1.05 : 1.08) : 1
+        value: mark.shown ? mark.grow : 1
         when: !!mark.parent
     }
     Binding {

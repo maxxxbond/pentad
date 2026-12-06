@@ -6,7 +6,9 @@ import "../../logic/instant-replay.mjs" as Rules
 // The clip editor's range: a capsule track for the whole clip, the kept stretch between two
 // handles, and the play position as a thin line. Dragging a handle moves that end, a press on the
 // track moves the play position there. Arrow keys move the focused handle by a tenth of a second,
-// Shift by a second. The caller owns the values: bind them and write them back from the signals.
+// Shift by a second. With a gamepad (the game hub) a handle is a focus stop: `marked` names the one
+// the focus is on, A picks it up (`held`), the d-pad moves it, faster while held down, and A or B
+// puts it down. The caller owns the values: bind them and write them back from the signals.
 Item {
     id: root
     property real total: 0
@@ -17,8 +19,19 @@ Item {
     property real minimum: 1
     property string startName: "Start of the clip"
     property string endName: "End of the clip"
+    // 'start', 'end' or '': the handle the game hub's focus is on, and the one picked up.
+    property string marked: ""
+    property string held: ""
+    readonly property Item startHandle: handles.count > 0 ? handles.itemAt(0) : null
+    readonly property Item endHandle: handles.count > 1 ? handles.itemAt(1) : null
     signal rangeMoved(real start, real end)
     signal seekRequested(real seconds)
+
+    // Presses in a row, for a held d-pad (Rules.nudgeSeconds).
+    property int streak: 0
+    property double lastNudge: 0
+    onMarkedChanged: if (held && held !== marked)
+        held = ""
 
     readonly property real handleWidth: 12
     readonly property real usable: Math.max(1, width - 2 * handleWidth)
@@ -77,11 +90,45 @@ Item {
     }
 
     Repeater {
+        id: handles
         model: ["start", "end"]
         delegate: Rectangle {
             id: handle
             required property string modelData
             readonly property bool atStart: modelData === "start"
+            readonly property bool isHeld: root.held === modelData
+            readonly property bool isMarked: root.marked === modelData
+            // What A does here, for the hub's button hints.
+            readonly property string hint: isHeld ? "done" : "move"
+            signal clicked
+            onClicked: {
+                root.held = isHeld ? "" : modelData;
+                root.streak = 0;
+                if (root.held)
+                    root.seekRequested(atStart ? root.start : root.end);
+            }
+            // The hub's arrows: while held, left and right move this end and show its frame.
+            function nudge(name) {
+                if (!isHeld)
+                    return false;
+                if (name !== "left" && name !== "right") {
+                    root.held = "";
+                    return false;
+                }
+                const now = Date.now();
+                root.streak = now - root.lastNudge < 250 ? root.streak + 1 : 0;
+                root.lastNudge = now;
+                const step = Rules.nudgeSeconds(root.streak, true) * (name === "left" ? -1 : 1);
+                root.move(modelData, (atStart ? root.start : root.end) + step);
+                root.seekRequested(atStart ? root.start : root.end);
+                return true;
+            }
+            function release() {
+                if (!isHeld)
+                    return false;
+                root.held = "";
+                return true;
+            }
             x: Math.round(atStart ? root.xOf(root.start) - width : root.xOf(root.end))
             anchors.verticalCenter: parent.verticalCenter
             width: root.handleWidth
@@ -97,6 +144,39 @@ Item {
             }
             Keys.onRightPressed: function (event) {
                 root.move(handle.modelData, (handle.atStart ? root.start : root.end) + (event.modifiers & Qt.ShiftModifier ? 1 : 0.1));
+            }
+            // The hub's focus: a soft capsule around the handle, accent while it is held, and the
+            // time of this end above it.
+            Rectangle {
+                z: -1
+                anchors.centerIn: parent
+                width: parent.width + 2 * Metrics.space3
+                height: parent.height + Metrics.space3
+                radius: width / 2
+                color: handle.isHeld ? Qt.alpha(Theme.tokens.accent, 3 * Metrics.stateSelected) : Theme.tokens.layerHover
+                opacity: handle.isMarked ? 1 : 0
+                Behavior on opacity {
+                    enabled: !Theme.tokens.reducedMotion
+                    NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+                }
+            }
+            Rectangle {
+                visible: handle.isMarked
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.top
+                anchors.bottomMargin: Metrics.space2
+                width: clock.implicitWidth + 2 * Metrics.space3
+                height: Metrics.controlSmall
+                radius: height / 2
+                color: handle.isHeld ? Theme.tokens.accent : Theme.tokens.glass
+                PentadText {
+                    id: clock
+                    anchors.centerIn: parent
+                    role: "caption"
+                    solid: true
+                    color: handle.isHeld ? Theme.tokens.onAccent : Theme.tokens.onGlass
+                    text: Rules.formatClock(handle.atStart ? root.start : root.end, true)
+                }
             }
             // A grip of two short lines, in the accent's ink.
             Column {

@@ -54,10 +54,9 @@ HubTab {
     property var pickedClip: null
     readonly property var actionClip: pickedClip && clips.some(item => item.path === pickedClip.path) ? pickedClip : clips.length ? clips[0] : null
     property string copiedPath: ''
+    // Plays the clip right here, in the hub's player on Replays (B comes back).
     function watch(item) {
-        if (!item) return;
-        capture.openCapture(item.path);
-        closeRequested();
+        if (item) capture.watchCapture(item.path, 'games');
     }
     function copy(item) {
         if (item && capture.copyCapture(item.path)) copiedPath = item.path;
@@ -447,7 +446,7 @@ HubTab {
                 controlHeight: Metrics.controlMedium
                 leadingIcon: root.icon('controls/edit')
                 text: root.t('Trim')
-                onClicked: if (root.actionClip) root.capture.openEditor(root.actionClip.path)
+                onClicked: if (root.actionClip) root.capture.watchCapture(root.actionClip.path, 'games', true)
                 HubFocusRing { shown: root.focusedItem === editButton }
             }
             PentadButton {

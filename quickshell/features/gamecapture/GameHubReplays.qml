@@ -6,7 +6,8 @@ import "../../logic/instant-replay.mjs" as Rules
 import "../../logic/game-library.mjs" as Library
 
 // The game hub's "Replays" tab: clips, recordings and screenshots of the clips folder (the newest
-// 48), by game; a clip opens in the editor (ClipEditor.qml), a screenshot in its viewer.
+// 48), by game; a clip opens in the player and editor (ClipEditor.qml), a screenshot in the picture
+// viewer (PictureViewer.qml), both here in the hub and both worked by the gamepad too.
 HubTab {
     id: root
     // The folder of one game ('' for all), from the chips or the library's Clips button.
@@ -50,12 +51,20 @@ HubTab {
         const today = Library.dayOf(new Date());
         return Library.dayOf(date) === today ? Qt.formatTime(date, 'hh:mm') : date.toLocaleDateString(services.i18n ? services.i18n.locale : Qt.locale(), 'd MMM') + ' ' + Qt.formatTime(date, 'hh:mm');
     }
+    readonly property bool viewingPicture: !!editingCapture && editingCapture.kind === 'screenshot'
+    readonly property var viewer: viewerLoader.item
     function openCapture(item) {
-        if (item.kind === 'screenshot') {
-            capture.openCapture(item.path);
-            closeRequested();
-        } else
-            capture.editing = item.path;
+        capture.watchCapture(item.path, '');
+    }
+    // Back to the list, on the tile of the clip or picture that was open.
+    function closeViewer() {
+        const path = editingPath;
+        capture.closeEditor();
+        Qt.callLater(() => {
+            const tile = tileItems.find(item => item.capture && item.capture.path === path);
+            if (tile)
+                root.focusOn(tile);
+        });
     }
     // Shows one game's captures, if it has any.
     function showGame(title) {
@@ -64,14 +73,24 @@ HubTab {
         game = found ? found.game : '';
     }
 
-    rows: editingPath ? [] : [chipItems, [reelButton, folderButton]].concat(Library.gridRows(tileItems.length, columns).map((length, row) => tileItems.slice(row * columns, row * columns + length)))
+    rows: editingPath ? (viewer && viewer.rows ? viewer.rows : []) : [chipItems, [reelButton, folderButton]].concat(Library.gridRows(tileItems.length, columns).map((length, row) => tileItems.slice(row * columns, row * columns + length)))
     focusRow: 2
     backHandler: function () {
         if (!root.editingPath)
             return false;
-        root.capture.editing = '';
+        root.closeViewer();
         return true;
     }
+    // X plays or pauses a clip from anywhere in the editor, and copies a picture.
+    onSecondary: {
+        if (!viewer)
+            return;
+        if (viewingPicture)
+            viewer.copyPicture();
+        else
+            viewer.togglePlay();
+    }
+    secondaryHint: !viewer ? '' : viewingPicture ? 'copy' : viewer.player && viewer.player.playing ? 'pause' : 'play'
     onFocusedItemChanged: if (focusedItem && focusedItem.capture)
         grid.reveal(focusedItem)
     onGameChanged: grid.contentY = 0
@@ -217,7 +236,7 @@ HubTab {
                                 color: Theme.tokens.glass
                                 PentadIcon {
                                     anchors.centerIn: parent
-                                    source: root.icon(tile.capture.kind === 'screenshot' ? 'controls/open-in-full' : 'tools/content-cut')
+                                    source: root.icon(tile.capture.kind === 'screenshot' ? 'controls/open-in-full' : 'media/play-arrow')
                                     pixelSize: Metrics.panelIcon
                                     color: Theme.tokens.onGlass
                                 }
@@ -252,20 +271,42 @@ HubTab {
         }
     }
 
-    // ---- the editor ----
+    // ---- a clip or a picture ----
     Loader {
+        id: viewerLoader
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, 960)
         active: !!root.editingPath
         visible: active
-        sourceComponent: Component {
-            ClipEditor {
-                services: root.services
-                capture: root.editingCapture
-                focus: true
-                onBackRequested: root.capture.editing = ''
-                onExportStarted: root.closeRequested()
-            }
+        sourceComponent: root.viewingPicture ? pictureViewer : clipEditor
+        // The first stop once its rows exist: the picture, or the clip (playing) or its first handle.
+        onLoaded: Qt.callLater(() => {
+            if (item && item.firstStop)
+                root.focusOn(item.firstStop);
+        })
+    }
+    Component {
+        id: clipEditor
+        ClipEditor {
+            services: root.services
+            capture: root.editingCapture
+            autoplay: root.capture.editingPlays
+            focusedItem: root.focusedItem
+            focus: true
+            onBackRequested: root.closeViewer()
+            onExportStarted: root.closeRequested()
+        }
+    }
+    Component {
+        id: pictureViewer
+        PictureViewer {
+            services: root.services
+            capture: root.editingCapture
+            captures: root.shownCaptures
+            focusedItem: root.focusedItem
+            onBackRequested: root.closeViewer()
+            onMoveRequested: path => root.capture.editing = path
+            onCloseRequested: root.closeRequested()
         }
     }
 }

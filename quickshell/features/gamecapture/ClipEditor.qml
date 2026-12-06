@@ -7,14 +7,28 @@ import "../../logic/instant-replay.mjs" as Rules
 // The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
 // trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
 // the island shows their progress and the result while the game goes on; the overlay closes once
-// one starts. Copy puts the whole clip on the clipboard as a file.
+// one starts. Copy puts the whole clip on the clipboard as a file. In the game hub a gamepad works it
+// too: `rows` are its focus stops (HubTab), on the picture left and right wind the clip and A plays,
+// on a trim handle A picks it up and the d-pad moves it; X plays from anywhere (GameHubReplays).
 Item {
     id: root
     required property var services
     // { path, kind, modified, bytes } from services.instantReplay.captures, or a path alone.
     property var capture: null
+    // Starts playing once the clip has loaded (Watch), instead of waiting at the trim handles.
+    property bool autoplay: false
+    // The game hub's focus (HubTab.focusedItem), to mark it.
+    property var focusedItem: null
     signal backRequested
     signal exportStarted(string kind)
+
+    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy]
+    readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons]
+    // Where the hub's focus starts: the picture for watching, the first handle for trimming.
+    readonly property Item firstStop: autoplay ? screen : trim.startHandle
+    // A line of help for the stop the gamepad is on.
+    readonly property string padHelp: focusedItem === screen ? t('Left and right wind the clip') : trim.held ? t('Left and right move it; put it down when it is right') : focusedItem === trim.startHandle || focusedItem === trim.endHandle ? t('Pick up this end of the clip, then move it with left and right') : ''
+    property bool started: false
 
     readonly property var player: playerLoader.item
     // The player is optional (QtMultimedia): without it the length comes from ffprobe.
@@ -43,6 +57,28 @@ Item {
     onCaptureChanged: {
         start = 0;
         end = duration > 0 ? duration : 0;
+        started = false;
+    }
+    Connections {
+        target: root.player
+        ignoreUnknownSignals: true
+        function onReadyChanged() {
+            if (root.autoplay && !root.started && root.player.ready) {
+                root.started = true;
+                root.player.play();
+            }
+        }
+    }
+    // Presses in a row on the picture, for a held d-pad (Rules.nudgeSeconds).
+    property int streak: 0
+    property double lastNudge: 0
+    function wind(direction) {
+        if (!player)
+            return;
+        const now = Date.now();
+        streak = now - lastNudge < 250 ? streak + 1 : 0;
+        lastNudge = now;
+        player.seek(Math.max(0, Math.min(duration, player.position + direction * Rules.nudgeSeconds(streak, false))));
     }
 
     function togglePlay() {
@@ -92,6 +128,7 @@ Item {
                 iconSize: Metrics.statusIcon
                 accessibleName: root.t('Back to captures')
                 onClicked: root.backRequested()
+                HubFocusRing { shown: root.focusedItem === back }
             }
             Column {
                 anchors.left: back.right
@@ -128,6 +165,16 @@ Item {
             height: Math.round(width * 9 / 16)
             extent: Metrics.radiusMedium
             fill: Theme.tokens.layerWell
+            // A gamepad stop: A plays or pauses, left and right wind.
+            signal clicked
+            readonly property string hint: root.player && root.player.playing ? 'pause' : 'play'
+            onClicked: root.togglePlay()
+            function nudge(name) {
+                if (name !== 'left' && name !== 'right')
+                    return false;
+                root.wind(name === 'left' ? -1 : 1);
+                return true;
+            }
             Loader {
                 id: playerLoader
                 anchors.fill: parent
@@ -175,10 +222,17 @@ Item {
                     color: Theme.tokens.onGlass
                 }
             }
+            HubFocusRing {
+                lift: true
+                grow: 1.015
+                shown: root.focusedItem === screen
+            }
         }
 
         TrimBar {
+            id: trim
             width: parent.width
+            marked: root.focusedItem && root.focusedItem === startHandle ? "start" : root.focusedItem && root.focusedItem === endHandle ? "end" : ""
             total: root.duration
             start: root.start
             end: root.end
@@ -229,36 +283,46 @@ Item {
             width: parent.width
             spacing: Metrics.space2
             PentadButton {
+                id: saveButton
                 variant: 'primary'
                 leadingIcon: root.icon('tools/content-cut')
                 text: root.t('Save trimmed')
                 enabled: root.length > 0 && !!root.services.jobs
                 onClicked: root.exportAs('trim')
+                HubFocusRing { shown: root.focusedItem === saveButton }
             }
             PentadButton {
+                id: gifButton
                 leadingIcon: root.icon('tools/gif-box')
                 text: root.t('GIF')
                 enabled: root.length > 0 && !!root.services.jobs
                 onClicked: root.exportAs('gif')
+                HubFocusRing { shown: root.focusedItem === gifButton }
             }
             PentadButton {
+                id: verticalButton
                 leadingIcon: root.icon('tools/aspect-ratio')
                 text: root.t('Vertical video')
                 enabled: root.length > 0 && !!root.services.jobs
                 onClicked: root.exportAs('vertical')
+                HubFocusRing { shown: root.focusedItem === verticalButton }
             }
             PentadButton {
+                id: wholeButton
                 leadingIcon: root.icon('tools/aspect-ratio')
                 text: root.t('Vertical, whole picture')
                 enabled: root.length > 0 && !!root.services.jobs
                 onClicked: root.exportAs('verticalWhole')
+                HubFocusRing { shown: root.focusedItem === wholeButton }
             }
             PentadButton {
+                id: shareButton
                 leadingIcon: root.icon('tools/compress')
                 text: root.t('10 MB for chat')
                 accessibleName: root.t('Fit in 10 MB for Discord and other chats')
                 enabled: root.length > 0 && !!root.services.jobs
                 onClicked: root.exportAs('share')
+                HubFocusRing { shown: root.focusedItem === shareButton }
             }
             PentadButton {
                 id: copy
@@ -269,12 +333,20 @@ Item {
                 accessibleName: root.t('Copy the whole clip')
                 enabled: !!root.capture && !!root.services.instantReplay
                 onClicked: copied = root.services.instantReplay.copyCapture(root.capture.path)
+                HubFocusRing { shown: root.focusedItem === copy }
                 Timer {
                     running: copy.copied
                     interval: 2000
                     onTriggered: copy.copied = false
                 }
             }
+        }
+        PentadText {
+            width: parent.width
+            visible: text !== ''
+            role: 'body'
+            color: Theme.tokens.textMuted
+            text: root.padHelp
         }
         PentadText {
             width: parent.width

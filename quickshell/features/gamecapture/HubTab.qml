@@ -4,7 +4,8 @@ import "../../logic/game-library.mjs" as Library
 // One tab of the game hub (GameHubView.qml) and the focus that a gamepad or the arrow keys move
 // through it. `rows` lists the tab's focusable items row by row (the first stop and the order for a
 // screen reader); the arrows move by where the items are on screen (Library.spatialMove). An item is
-// a button (PentadButton) or anything else with a `clicked` signal. GameHubView passes every command to command().
+// a button (PentadButton) or anything else with a `clicked` signal; one may also take the arrows
+// (nudge) and B (release) while it holds them. GameHubView passes every command to command().
 Item {
     id: tab
     required property var services
@@ -18,8 +19,9 @@ Item {
         const spot = Library.clampFocus(lengths, { row: focusRow, col: focusCol });
         return spot.row < 0 ? null : rows[spot.row].filter(Boolean)[spot.col] || null;
     }
-    // X on a gamepad.
+    // X on a gamepad, and what it does now for the button hints ('' when nothing).
     signal secondary
+    property string secondaryHint: ''
     // B or Esc inside the tab: return true when the tab went back a step itself (an editor closed).
     property var backHandler: null
 
@@ -38,6 +40,13 @@ Item {
         }
     }
     function command(name) {
+        // An item that takes the arrows itself (a trim handle held, a video to wind) gets them first:
+        // its nudge(name) returns true when it used the press.
+        const held = focusedItem;
+        if (held && typeof held.nudge === 'function' && (name === 'up' || name === 'down' || name === 'left' || name === 'right') && held.nudge(name) === true)
+            return true;
+        if (name === 'back' && held && typeof held.release === 'function' && held.release() === true)
+            return true;
         if (name === 'up' || name === 'down' || name === 'left' || name === 'right') {
             // By where the items are on screen, so a move goes where the arrow points even when a
             // row of the list spans several cards or two rows share one line.

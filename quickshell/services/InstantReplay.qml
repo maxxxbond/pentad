@@ -413,7 +413,9 @@ QtObject {
         hubTab = Library.hubTab(tab) || Library.defaultTab(gameOpen);
         openOverlay("");
     }
-    onEditingChanged: if (editing && !(durations[editing] > 0) && !prober.running) {
+    // Whether the clip opened in the hub starts playing (Watch) or waits paused for trimming.
+    property bool editingPlays: false
+    onEditingChanged: if (editing && Rules.captureKind(editing) !== "screenshot" && !(durations[editing] > 0) && !prober.running) {
         prober.path = editing;
         prober.command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", editing];
         prober.running = true;
@@ -426,10 +428,30 @@ QtObject {
         if (ensureDirectory()) refreshCaptures();
     }
     // The island's way into the editor for a clip it just showed.
-    function openEditor(path) { openOverlay(path); }
+    function openEditor(path) {
+        editingPlays = false;
+        editingReturn = "";
+        openOverlay(path);
+    }
+    // The hub tab to go back to when the clip or picture closes ('' stays on Replays).
+    property string editingReturn: ""
+    // A clip or a picture shown in the hub, a clip playing from the start (`paused`: waiting at the
+    // trim handles instead); `from` is the tab to return to.
+    function watchCapture(path, from, paused) {
+        editingPlays = !paused;
+        editingReturn = from || "";
+        openOverlay(path);
+    }
+    // Leaves the clip or picture for the tab it was opened from.
+    function closeEditor() {
+        editing = "";
+        if (editingReturn) hubTab = editingReturn;
+        editingReturn = "";
+    }
     function closeOverlay() {
         overlayOpen = false;
         editing = "";
+        editingReturn = "";
     }
 
     function refreshCaptures() {

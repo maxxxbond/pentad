@@ -324,3 +324,35 @@ test('a vertical video can keep the whole picture over a blurred copy', async ()
   assert.equal(whole.options.fit, 'blur');
   assert.equal(exportJob('vertical', clip, null, 0).options.fit, undefined, 'the plain one still crops');
 });
+
+test('a screenshot is copied as the picture itself, so a chat pastes the image', async () => {
+  const { copyCommand } = await import('../../quickshell/logic/instant-replay.mjs');
+  assert.deepEqual(copyCommand('/v/Clips/Shot 1.png'), ['sh', '-c', 'exec wl-copy --type "$1" < "$2"', 'sh', 'image/png', '/v/Clips/Shot 1.png']);
+  assert.equal(copyCommand('/v/a.JPG')[4], 'image/jpeg');
+  assert.equal(copyCommand('/v/a.webp')[4], 'image/webp');
+});
+
+test('a held gamepad arrow moves faster through a clip', async () => {
+  const { nudgeSeconds } = await import('../../quickshell/logic/instant-replay.mjs');
+  assert.equal(nudgeSeconds(0, true), 0.1);
+  assert.equal(nudgeSeconds(5, true), 0.5);
+  assert.equal(nudgeSeconds(15, true), 2);
+  assert.equal(nudgeSeconds(0, false), 1);
+  assert.equal(nudgeSeconds(6, false), 5);
+  assert.equal(nudgeSeconds(30, false), 20);
+  assert.equal(nudgeSeconds(undefined, false), 1);
+});
+
+test('the next picture skips videos, and the ends give null', async () => {
+  const { neighbourCapture } = await import('../../quickshell/logic/instant-replay.mjs');
+  const list = [
+    { path: '/a.png', kind: 'screenshot' }, { path: '/b.mp4', kind: 'clip' },
+    { path: '/c.png', kind: 'screenshot' }, { path: '/d.mp4', kind: 'recording' },
+  ];
+  assert.equal(neighbourCapture(list, '/a.png', 1).path, '/c.png');
+  assert.equal(neighbourCapture(list, '/c.png', -1).path, '/a.png');
+  assert.equal(neighbourCapture(list, '/c.png', 1), null);
+  assert.equal(neighbourCapture(list, '/b.mp4', 1).path, '/d.mp4');
+  assert.equal(neighbourCapture(list, '/x', 1), null);
+  assert.equal(neighbourCapture(null, '/a.png', 1), null);
+});

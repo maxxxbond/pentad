@@ -36,6 +36,12 @@ Item {
     function icon(symbol) {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
     }
+    // What A does on the focused item when it says so itself (a clip to play, a trim handle to
+    // pick up), for the button hints; '' when it has nothing to say, 'none' when A does nothing.
+    readonly property string focusHint: current.focusedItem && typeof current.focusedItem.hint === 'string' ? current.focusedItem.hint : ''
+    function hintText(hint) {
+        return hint === 'play' ? t('Play the clip') : hint === 'pause' ? t('Pause the clip') : hint === 'move' ? t('Pick up') : hint === 'done' ? t('Put down') : hint === 'copy' ? t('Copy') : '';
+    }
     function showTab(name) {
         capture.hubTab = Library.hubTab(name) || 'now';
     }
@@ -297,7 +303,7 @@ Item {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'a'
-                label: root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
+                label: root.focusHint === 'none' ? '' : root.focusHint ? root.hintText(root.focusHint) : root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
                 onClicked: root.command('accept')
                 visible: label !== ''
             }
@@ -306,7 +312,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'x'
                 onClicked: root.command('secondary')
-                label: root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
+                label: root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
             }
             HubButtonHint {

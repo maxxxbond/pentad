@@ -395,6 +395,11 @@ export function fileUri(path) {
   return 'file://' + encodeURI(String(path)).replace(/#/g, '%23').replace(/\?/g, '%3F');
 }
 export function copyCommand(path) {
+  if (captureKind(path) === 'screenshot') {
+    // A picture goes on the clipboard as the picture, so a chat pastes the image itself.
+    const type = /\.jpe?g$/i.test(String(path)) ? 'image/jpeg' : /\.webp$/i.test(String(path)) ? 'image/webp' : 'image/png';
+    return ['sh', '-c', 'exec wl-copy --type "$1" < "$2"', 'sh', type, String(path)];
+  }
   return ['wl-copy', '--type', 'text/uri-list', fileUri(path) + '\r\n'];
 }
 
@@ -490,6 +495,26 @@ export function exportJob(kind, capture, range, duration) {
       mimeType: 'video/mp4', sizeBytes: capture.bytes || 0, kind: 'file' }],
     timeoutMs: 30 * 60 * 1000,
   };
+}
+
+// How far one press of a gamepad arrow moves in the clip editor, in seconds: a trim handle (`fine`)
+// by a tenth, the play position by a second; held down (`streak` repeats in a row) it speeds up.
+export function nudgeSeconds(streak, fine) {
+  const base = fine ? 0.1 : 1;
+  const count = Number.isFinite(streak) ? streak : 0;
+  return base * (count >= 15 ? 20 : count >= 5 ? 5 : 1);
+}
+
+// The capture before (-1) or after (+1) `path` among `captures` of the same kind group (pictures
+// with pictures, videos with videos), or null at either end.
+export function neighbourCapture(captures, path, step) {
+  const list = Array.isArray(captures) ? captures : [];
+  const here = list.findIndex(item => item && item.path === path);
+  if (here < 0) return null;
+  const picture = list[here].kind === 'screenshot';
+  for (let index = here + (step < 0 ? -1 : 1); index >= 0 && index < list.length; index += step < 0 ? -1 : 1)
+    if (list[index] && (list[index].kind === 'screenshot') === picture) return list[index];
+  return null;
 }
 
 // "1:05" or "1:05.3" for a position in a clip.
