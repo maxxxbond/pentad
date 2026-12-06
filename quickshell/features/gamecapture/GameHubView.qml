@@ -132,7 +132,7 @@ Item {
             source: backdrop.art
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            sourceSize.width: 1920
+            sourceSize.width: Math.ceil(root.width)
         }
         // Dark at the top (the tabs, the shelf), on the left (the name) and at the bottom (the clips);
         // the picture shows through on the right.
@@ -182,6 +182,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.padConnected
                     button: 'lb'
+                    zoom: stage.zoom
                     onClicked: root.command('tab-previous')
                 }
                 PentadSmoothTabs {
@@ -206,6 +207,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.padConnected
                     button: 'rb'
+                    zoom: stage.zoom
                     onClicked: root.command('tab-next')
                 }
             }
@@ -258,6 +260,7 @@ Item {
 
             GameHubNow {
                 id: nowTab
+                zoom: stage.zoom
                 anchors.fill: parent
                 visible: root.tab === 'now'
                 services: root.services
@@ -270,6 +273,7 @@ Item {
             }
             GameHubLibrary {
                 id: gamesTab
+                zoom: stage.zoom
                 anchors.fill: parent
                 visible: root.tab === 'games'
                 services: root.services
@@ -285,6 +289,7 @@ Item {
             }
             GameHubReplays {
                 id: replaysTab
+                zoom: stage.zoom
                 anchors.fill: parent
                 visible: root.tab === 'replays'
                 services: root.services
@@ -293,6 +298,7 @@ Item {
             }
             GameHubStats {
                 id: statsTab
+                zoom: stage.zoom
                 anchors.fill: parent
                 visible: root.tab === 'stats'
                 services: root.services
@@ -313,6 +319,7 @@ Item {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'a'
+                zoom: stage.zoom
                 label: root.focusHint === 'none' ? '' : root.focusHint ? root.hintText(root.focusHint) : root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
                 onClicked: root.command('accept')
                 visible: label !== ''
@@ -321,6 +328,7 @@ Item {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'x'
+                zoom: stage.zoom
                 onClicked: root.command('secondary')
                 label: root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
@@ -329,6 +337,7 @@ Item {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'b'
+                zoom: stage.zoom
                 label: root.capture.editing ? root.t('Back') : root.t('Close')
                 onClicked: root.command('back')
             }

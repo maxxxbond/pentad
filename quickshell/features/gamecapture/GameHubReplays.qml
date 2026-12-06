@@ -133,6 +133,7 @@ HubTab {
             anchors.top: parent.top
             spacing: Metrics.space2
             PentadButton {
+                iconRasterScale: root.zoom
                 id: reelButton
                 visible: !!root.services.gameHub
                 leadingIcon: root.icon('activity/movie-edit')
@@ -142,6 +143,7 @@ HubTab {
                 HubFocusRing { shown: root.focusedItem === reelButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: folderButton
                 leadingIcon: root.icon('tools/folder-open')
                 text: root.t('Open folder')
@@ -210,6 +212,7 @@ HubTab {
                             extent: Metrics.radiusMedium
                             fill: Theme.tokens.layerWell
                             PentadIcon {
+                                rasterScale: root.zoom
                                 anchors.centerIn: parent
                                 visible: thumb.status !== Image.Ready
                                 source: root.icon(tile.capture.kind === 'screenshot' ? 'tools/image' : 'tools/movie')
@@ -220,7 +223,7 @@ HubTab {
                                 id: thumb
                                 anchors.fill: parent
                                 source: root.capture.thumbnailFor(tile.capture)
-                                sourceSize.width: 480
+                                sourceSize.width: Math.ceil(tileFlow.tileWidth * 2)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 cache: false
@@ -235,6 +238,7 @@ HubTab {
                                 radius: width / 2
                                 color: Theme.tokens.glass
                                 PentadIcon {
+                                    rasterScale: root.zoom
                                     anchors.centerIn: parent
                                     source: root.icon(tile.capture.kind === 'screenshot' ? 'controls/open-in-full' : 'media/play-arrow')
                                     pixelSize: Metrics.panelIcon
@@ -289,6 +293,7 @@ HubTab {
         id: clipEditor
         ClipEditor {
             services: root.services
+            zoom: root.zoom
             capture: root.editingCapture
             autoplay: root.capture.editingPlays
             focusedItem: root.focusedItem
@@ -306,6 +311,7 @@ HubTab {
         id: pictureViewer
         PictureViewer {
             services: root.services
+            zoom: root.zoom
             capture: root.editingCapture
             captures: root.shownCaptures
             focusedItem: root.focusedItem

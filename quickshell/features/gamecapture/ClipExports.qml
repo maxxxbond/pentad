@@ -10,6 +10,8 @@ import "../../logic/instant-replay.mjs" as Rules
 // reaches (HubTab rows); `focusedItem` marks the one it is on.
 Item {
     id: root
+    // The hub's zoom (GameHubView.qml stage), for sharp icons.
+    property real zoom: 1
     required property var services
     property string path: ''
     property var focusedItem: null
@@ -103,6 +105,7 @@ Item {
                         progress: row.modelData.progress
                     }
                     PentadIcon {
+                        rasterScale: root.zoom
                         anchors.centerIn: parent
                         visible: !row.active
                         source: root.icon(row.modelData.state === 'done' ? 'controls/check' : 'screenshot/error')
@@ -138,6 +141,7 @@ Item {
                 }
                 // Cancel while it is made; Watch (or Open for a GIF) once it is ready.
                 PentadButton {
+                    iconRasterScale: root.zoom
                     id: action
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter

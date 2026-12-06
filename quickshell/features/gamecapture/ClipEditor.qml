@@ -12,6 +12,8 @@ import "../../logic/instant-replay.mjs" as Rules
 // on a trim handle A picks it up and the d-pad moves it; X plays from anywhere (GameHubReplays).
 Item {
     id: root
+    // The hub's zoom (GameHubView.qml stage), for sharp icons.
+    property real zoom: 1
     required property var services
     // { path, kind, modified, bytes } from services.instantReplay.captures, or a path alone.
     property var capture: null
@@ -123,6 +125,7 @@ Item {
             width: parent.width
             height: Metrics.controlMedium
             PentadButton {
+                iconRasterScale: root.zoom
                 id: back
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -219,6 +222,7 @@ Item {
                 radius: width / 2
                 color: Theme.tokens.glass
                 PentadIcon {
+                    rasterScale: root.zoom
                     anchors.centerIn: parent
                     source: root.icon('media/play-arrow')
                     pixelSize: Metrics.statusIcon + 4
@@ -286,6 +290,7 @@ Item {
             width: parent.width
             spacing: Metrics.space2
             PentadButton {
+                iconRasterScale: root.zoom
                 id: saveButton
                 variant: 'primary'
                 leadingIcon: root.icon('tools/content-cut')
@@ -295,6 +300,7 @@ Item {
                 HubFocusRing { shown: root.focusedItem === saveButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: gifButton
                 leadingIcon: root.icon('tools/gif-box')
                 text: root.t('GIF')
@@ -303,6 +309,7 @@ Item {
                 HubFocusRing { shown: root.focusedItem === gifButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: verticalButton
                 leadingIcon: root.icon('tools/aspect-ratio')
                 text: root.t('Vertical video')
@@ -311,6 +318,7 @@ Item {
                 HubFocusRing { shown: root.focusedItem === verticalButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: wholeButton
                 leadingIcon: root.icon('tools/aspect-ratio')
                 text: root.t('Vertical, whole picture')
@@ -319,6 +327,7 @@ Item {
                 HubFocusRing { shown: root.focusedItem === wholeButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: shareButton
                 leadingIcon: root.icon('tools/compress')
                 text: root.t('10 MB for chat')
@@ -328,6 +337,7 @@ Item {
                 HubFocusRing { shown: root.focusedItem === shareButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: copy
                 property bool copied: false
                 variant: 'quiet'
@@ -347,6 +357,7 @@ Item {
         // What is being made of this clip, and what is ready.
         ClipExports {
             id: exports
+            zoom: root.zoom
             width: parent.width
             services: root.services
             path: root.capture ? String(root.capture.path) : ''

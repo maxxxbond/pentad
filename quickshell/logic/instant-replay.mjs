@@ -437,14 +437,19 @@ export function thumbnailPath(cacheDirectory, capture) {
   if (!capture || !cacheDirectory) return '';
   if (capture.kind === 'screenshot') return capture.path;
   let hash = 5381;
-  const key = capture.path + ':' + capture.modified;
+  // The size goes into the name, so pictures made at an older, smaller size are made again.
+  const key = capture.path + ':' + capture.modified + ':' + THUMBNAIL_WIDTH;
   for (let index = 0; index < key.length; index++) hash = ((hash * 33) ^ key.charCodeAt(index)) >>> 0;
   return String(cacheDirectory).replace(/\/+$/, '') + '/' + hash.toString(16) + '.jpg';
 }
 
+// A clip's picture is shown up to a third of a 4K screen wide (the hub's clip cards, the editor before
+// playing), so it is made that wide once and scaled down where it is smaller, never up.
+export const THUMBNAIL_WIDTH = 1280;
+
 export function thumbnailCommand(source, target) {
   return ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-n', '-ss', '0.5', '-i', String(source),
-    '-frames:v', '1', '-vf', 'scale=320:-2', '-q:v', '5', String(target)];
+    '-frames:v', '1', '-vf', 'scale=' + THUMBNAIL_WIDTH + ':-2:flags=lanczos', '-q:v', '2', String(target)];
 }
 
 // ---- the clip editor ----

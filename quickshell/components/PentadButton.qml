@@ -11,6 +11,8 @@ Button {
     property int controlHeight: Metrics.controlMedium
     property url iconSource: ""
     property int iconSize: Metrics.statusIcon
+    // PentadIcon.rasterScale for the button's icons, inside a surface zoomed as a whole.
+    property real iconRasterScale: 1
     property string chevron: ""
     // Where the button stands among its neighbours. One surface (a card, a sheet, a tray) has at
     // most one "primary": the action that commits or finishes. "secondary" (the default) is every
@@ -60,6 +62,7 @@ Button {
             anchors.verticalCenter: parent.verticalCenter
             source: control.leadingIcon
             pixelSize: Metrics.statusIcon
+            rasterScale: control.iconRasterScale
             color: label.color
             Accessible.ignored: true
         }
@@ -83,6 +86,7 @@ Button {
             visible: !control.pending && control.iconSource.toString() !== ""
             source: control.iconSource
             pixelSize: control.iconSize
+            rasterScale: control.iconRasterScale
             color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             Accessible.ignored: true
         }

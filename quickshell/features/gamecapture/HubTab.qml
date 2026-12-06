@@ -11,6 +11,9 @@ Item {
     required property var services
     // Whether the hub shows on screen; a tab loads its data when it does.
     property bool presented: false
+    // How much the hub zooms its 1920×1080 stage on this screen (GameHubView.qml): pictures and icons
+    // are drawn that much larger so they stay sharp.
+    property real zoom: 1
     property var rows: []
     property int focusRow: 0
     property int focusCol: 0

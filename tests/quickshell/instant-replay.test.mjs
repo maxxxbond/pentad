@@ -4,7 +4,7 @@ import {
   activeExport, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
-  screenshotCommand, shouldRecord, stampedName, thumbnailPath, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
+  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
 import { parseDocument, defaults } from '../../quickshell/logic/config.mjs';
 import { feedbackFor } from '../../quickshell/logic/tool-feedback.mjs';
@@ -138,6 +138,14 @@ test('the overlay lists the newest captures of the clips folder', () => {
   assert.match(thumb, /^\/c\/pentad\/clips\/[0-9a-f]+\.jpg$/);
   assert.notEqual(thumbnailPath('/c', Object.assign({}, list[2], { modified: 1 })), thumb, 'a changed file gets a new picture');
   assert.equal(thumbnailPath('/c', list[1]), '/v/Clips/Screenshot_2026-12-04_01-02-00.png');
+});
+
+test('clip pictures are made large enough to stay sharp on a 4K hub', () => {
+  assert.ok(THUMBNAIL_WIDTH >= 1280);
+  const argv = thumbnailCommand('/v/Clips/Replay_1.mp4', '/c/a.jpg');
+  assert.ok(argv.includes('scale=' + THUMBNAIL_WIDTH + ':-2:flags=lanczos'), 'scaled down to the shown width, never up from a small one');
+  assert.equal(argv[argv.indexOf('-q:v') + 1], '2', 'little JPEG loss');
+  assert.equal(argv.at(-1), '/c/a.jpg');
 });
 
 test('the clip editor hands trims, GIFs and vertical videos to the file tools', () => {

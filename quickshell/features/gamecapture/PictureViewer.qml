@@ -10,6 +10,8 @@ import "../../logic/instant-replay.mjs" as Rules
 // stops for a gamepad (HubTab).
 Item {
     id: root
+    // The hub's zoom (GameHubView.qml stage), for sharp icons.
+    property real zoom: 1
     required property var services
     // { path, kind, modified, bytes } from services.instantReplay.captures.
     property var capture: null
@@ -59,6 +61,7 @@ Item {
             width: parent.width
             height: Metrics.controlMedium
             PentadButton {
+                iconRasterScale: root.zoom
                 id: back
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
@@ -116,12 +119,13 @@ Item {
                 id: image
                 anchors.fill: parent
                 source: root.capture ? 'file://' + String(root.capture.path).split('/').map(encodeURIComponent).join('/') : ''
-                sourceSize.width: 1920
+                sourceSize.width: Math.ceil(width * root.zoom)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: false
             }
             PentadIcon {
+                rasterScale: root.zoom
                 anchors.centerIn: parent
                 visible: image.status !== Image.Ready
                 source: root.icon('tools/image')
@@ -145,6 +149,7 @@ Item {
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData < 0 ? root.t('Previous picture') : root.t('Next picture')
                     PentadIcon {
+                        rasterScale: root.zoom
                         anchors.centerIn: parent
                         source: root.icon(arrow.modelData < 0 ? 'media/arrow-back' : 'media/arrow-forward')
                         pixelSize: Metrics.panelIcon
@@ -170,6 +175,7 @@ Item {
         Row {
             spacing: Metrics.space2
             PentadButton {
+                iconRasterScale: root.zoom
                 id: copyButton
                 variant: 'primary'
                 leadingIcon: root.icon('screenshot/content-copy')
@@ -185,6 +191,7 @@ Item {
                 }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: folderButton
                 leadingIcon: root.icon('tools/folder-open')
                 text: root.t('Show in folder')
@@ -196,6 +203,7 @@ Item {
                 HubFocusRing { shown: root.focusedItem === folderButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: openButton
                 variant: 'quiet'
                 leadingIcon: root.icon('controls/open-in-full')

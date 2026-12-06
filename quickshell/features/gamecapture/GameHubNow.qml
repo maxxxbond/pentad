@@ -74,7 +74,7 @@ HubTab {
             source: root.art ? (root.art.hero || root.art.image || root.art.cover) : ''
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            sourceSize.width: 1600
+            sourceSize.width: Math.ceil(stage.width * root.zoom)
             opacity: status === Image.Ready ? 1 : 0
         }
         // The text reads on any picture: the lower left darkens towards it.
@@ -138,6 +138,7 @@ HubTab {
             Row {
                 spacing: Metrics.space3
                 PentadButton {
+                    iconRasterScale: root.zoom
                     id: primaryButton
                     objectName: 'game-hub-now-primary'
                     visible: !!root.game || !!root.featured
@@ -155,6 +156,7 @@ HubTab {
                     HubFocusRing { shown: root.focusedItem === primaryButton }
                 }
                 PentadButton {
+                    iconRasterScale: root.zoom
                     id: libraryButton
                     controlHeight: Metrics.controlLarge
                     text: root.t('All games')
@@ -207,6 +209,7 @@ HubTab {
                     return list.filter(Boolean);
                 }
                 PentadButton {
+                    iconRasterScale: root.zoom
                     id: saveButton
                     objectName: 'game-hub-save'
                     visible: root.capture.enabled
@@ -221,6 +224,7 @@ HubTab {
                     id: quickRepeater
                     model: root.capture.enabled ? root.quickSaves : []
                     delegate: PentadButton {
+                        iconRasterScale: root.zoom
                         restFill: Theme.tokens.surfaceOverlay
                         id: quick
                         required property var modelData
@@ -232,6 +236,7 @@ HubTab {
                     }
                 }
                 PentadButton {
+                    iconRasterScale: root.zoom
                     restFill: Theme.tokens.surfaceOverlay
                     id: recordButton
                     leadingIcon: root.icon(root.capture.recording ? 'activity/stop-circle' : 'activity/radio-button-checked')
@@ -240,6 +245,7 @@ HubTab {
                     HubFocusRing { shown: root.focusedItem === recordButton }
                 }
                 PentadButton {
+                    iconRasterScale: root.zoom
                     restFill: Theme.tokens.surfaceOverlay
                     id: shotButton
                     leadingIcon: root.icon('media/photo-camera')
@@ -249,6 +255,7 @@ HubTab {
                     HubFocusRing { shown: root.focusedItem === shotButton }
                 }
                 PentadButton {
+                    iconRasterScale: root.zoom
                     restFill: Theme.tokens.surfaceOverlay
                     id: reelButton
                     visible: !!root.gameHub
