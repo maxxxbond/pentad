@@ -292,11 +292,14 @@ Item {
     // a passing event.
     readonly property bool transientShown: !!activity && activity.until !== undefined
     readonly property bool sideTransient: !!sideActivity && sideActivity.until !== undefined
+    // An activity the island says in full (a device that connected) needs no card.
+    readonly property bool mainDrops: !!activityView && activityView.inline !== true
+    readonly property bool sideDrops: !!sideView && sideView.inline !== true
     readonly property string dropOwner: expanded ? ''
-        : sideHovered && sideView ? 'side'
-        : mainHovered && activityView ? 'main'
-        : transientShown && activityView ? 'main'
-        : sideTransient && sideView ? 'side' : ''
+        : sideHovered && sideDrops ? 'side'
+        : mainHovered && mainDrops ? 'main'
+        : transientShown && mainDrops ? 'main'
+        : sideTransient && sideDrops ? 'side' : ''
     readonly property var dropActivity: dropOwner === 'side' ? sideActivity : dropOwner === 'main' ? activity : null
     readonly property var dropView: dropOwner === 'side' ? sideView : dropOwner === 'main' ? activityView : null
     property var shownDrop: null

@@ -188,9 +188,16 @@ export function islandActivity(input = {}) {
 // the other. Without music the most important activity is the main island and the next one the bubble.
 // Only one bubble ever shows, so the island stays narrow. `{ main, side }`, each an activity or null;
 // `main` is null while the player has the main island.
+// A device that just connected is said inside the main island itself, for its moment, even over music.
 export function islandSlots(activities, hasPlayer = false) {
   const list = Array.isArray(activities) ? activities.filter(Boolean) : [];
-  return hasPlayer ? { main: null, side: list[0] || null } : { main: list[0] || null, side: list[1] || null };
+  if (hasPlayer && !inlineActivity(list[0])) return { main: null, side: list[0] || null };
+  return { main: list[0] || null, side: list[1] || null };
+}
+
+// An activity the compact island says in full (its name, not one short fact), so no card drops for it.
+export function inlineActivity(activity) {
+  return !!activity && activity.kind === 'device';
 }
 
 // The slots' shape, as activityKey says for one activity.
@@ -234,7 +241,8 @@ const englishPlural = (count, one, other, args) => english(count === 1 ? one : o
 export function activityPresentation(activity, text = english, plural = englishPlural) {
   const view = describe(activity, text, plural);
   if (!view) return null;
-  return Object.assign(view, { value: compactValue(activity), action: view.hoverTitle || '' });
+  Object.assign(view, { value: compactValue(activity), action: view.hoverTitle || '' });
+  return inlineActivity(activity) ? Object.assign(view, { inline: true }) : view;
 }
 
 // The one short fact the compact island shows beside its icon, or ''.
@@ -248,7 +256,11 @@ export function compactValue(activity) {
     case 'game': return activity.count > 1 ? `${activity.position}/${activity.count}` : '';
     case 'game-missed': return String(activity.count);
     case 'charging': return activity.percent === null || activity.percent === undefined ? '' : `${activity.percent}%`;
-    case 'device': return activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`;
+    case 'device': {
+      const label = String(activity.label || '');
+      const battery = activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`;
+      return label && battery ? `${label} · ${battery}` : label || battery;
+    }
     case 'file-jobs': return Number.isFinite(activity.progress) ? `${Math.round(activity.progress * 100)}%`
       : activity.count > 1 ? String(activity.count) : '';
     case 'downloads': return Number.isFinite(activity.progress) ? `${Math.round(activity.progress * 100)}%` : '';

@@ -150,6 +150,10 @@ test('the compact island shows one short fact, the card names the action', () =>
   assert.equal(compactValue({ kind: 'file-jobs', count: 2, progress: null }), '2');
   assert.equal(compactValue({ kind: 'timer', status: 'finished', remainingSeconds: 0 }), '');
   assert.equal(compactValue({ kind: 'screen-share' }), '');
+  assert.equal(compactValue({ kind: 'device', label: 'DualSense', battery: 80 }), 'DualSense · 80%');
+  assert.equal(compactValue({ kind: 'device', label: 'Xbox Controller', battery: null }), 'Xbox Controller');
+  assert.equal(activityPresentation({ kind: 'device', label: 'Pad', deviceKind: 'gamepad', battery: null }).inline, true);
+  assert.equal(activityPresentation({ kind: 'screen-share' }).inline, undefined);
   assert.equal(activityPresentation({ kind: 'screen-share' }).action, '');
 });
 
@@ -178,6 +182,8 @@ test('music keeps the main island and the first activity becomes the bubble', ()
   assert.deepEqual(islandSlots([timer], false), { main: timer, side: null });
   assert.deepEqual(islandSlots([], true), { main: null, side: null });
   assert.deepEqual(islandSlots(null, false), { main: null, side: null });
+  const pad = { kind: 'device', label: 'DualSense Wireless Controller', battery: null, until: 5 };
+  assert.deepEqual(islandSlots([pad, recording], true), { main: pad, side: recording }, 'a connected device shows inside the island, not beside it');
 });
 
 test('the slots key ignores ticking numbers', () => {
