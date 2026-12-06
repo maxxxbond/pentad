@@ -20,7 +20,7 @@ SettingsRow {
     readonly property bool isAction: control === "button" || control === "link"
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
-    wideControl: isAction || control === "cards" || control === "pentads" || control === "framePreview"
+    wideControl: isAction || control === "cards" || control === "palettes" || control === "pentads" || control === "framePreview"
         || control === "list" || control === "chips" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
@@ -148,6 +148,7 @@ SettingsRow {
             case "wallpapers": return wallpapersControl;
             case "panel": return panelControl;
             case "swatches": return swatchesControl;
+            case "palettes": return palettesControl;
             case "options":
             case "list": return optionsControl;
             case "cards": return cardsControl;
@@ -551,6 +552,27 @@ SettingsRow {
                 : field.t("Neutral colors")
             enabled: !field.blocked
             onActivated: function(hex) { field.change(hex); }
+        }
+    }
+
+    Component {
+        id: palettesControl
+        SettingsPaletteChoice {
+            readonly property var wallpaperService: field.services ? field.services.wallpaper : null
+            readonly property var documentsNow: field.services && field.services.config ? field.services.config.documents : ({})
+            options: field.optionList.map(function(option, index) {
+                const source = field.item.options[index];
+                return { value: option.value, label: option.label, note: source && source.note ? field.t(source.note) : "" };
+            })
+            value: field.displayed === undefined ? "" : String(field.displayed)
+            accessibleName: field.labelText
+            wallpaper: wallpaperService && wallpaperService.sharedPath ? "file://" + wallpaperService.sharedPath : ""
+            theme: documentsNow.theme || ({})
+            wallpaperAccent: wallpaperService && wallpaperService.candidates && wallpaperService.candidates.length
+                ? String(wallpaperService.candidates[0].hex) : ""
+            accentFollowsWallpaper: !!(documentsNow.wallpaper && documentsNow.wallpaper.accentFromWallpaper === true)
+            enabled: !field.blocked
+            onActivated: function(value) { field.change(value); }
         }
     }
 

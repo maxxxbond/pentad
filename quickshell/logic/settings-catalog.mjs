@@ -47,8 +47,10 @@ export const pages = [
           help: 'Any installed font; the list previews each one in its own face.' },
       ] },
       { id: 'colors', label: 'Colors', items: [
-        { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'pentad',
-          label: 'Shell colors', options: [opt('pentad', 'Pentad'), opt('wallpaper', 'Wallpaper')],
+        { key: 'themePalette', kind: 'select', control: 'palettes', document: 'theme', path: 'palette', default: 'pentad',
+          label: 'Shell colors',
+          options: [Object.assign(opt('pentad', 'Pentad'), { note: 'Built-in colors' }),
+            Object.assign(opt('wallpaper', 'Wallpaper'), { note: 'Taken from the current image' })],
           help: 'Wallpaper tints the panels, text and accent with the colors of the current image and follows it when it changes. Every color keeps the contrast the built-in palette has; when an image cannot give that, Pentad keeps its own colors. Back on Pentad, your own accent returns.' },
         toggle('accentFromWallpaper', 'wallpaper', 'accentFromWallpaper', 'Accent follows wallpaper', false,
           { help: 'After a wallpaper change the accent becomes the first color found. Turned off, your own accent returns.',
