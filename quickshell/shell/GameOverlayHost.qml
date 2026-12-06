@@ -51,11 +51,12 @@ Loader {
                 return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
             }
 
-            // The game shows through faintly, so the hub reads as a layer over it.
+            // The game shows through faintly, so the hub reads as a layer over it. The surface color is
+            // made solid first: a translucent theme surface would let the windows behind read through.
             Rectangle {
                 anchors.fill: parent
-                color: Theme.tokens.surface
-                opacity: 0.94 * reveal.value
+                color: Qt.alpha(Theme.tokens.surface, 1)
+                opacity: 0.97 * reveal.value
             }
             QtObject {
                 id: reveal

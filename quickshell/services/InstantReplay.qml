@@ -459,10 +459,16 @@ QtObject {
         thumbnailMaker.command = Rules.thumbnailCommand(capture.path, thumbnailMaker.target);
         thumbnailMaker.running = true;
     }
+    // A clip's thumbnail is a file in the cache named after the clip (Rules.thumbnailPath), so one made
+    // before, by this shell or an earlier one, shows at once. Until this shell has made or found it, the
+    // address carries a "#pending" mark; dropping the mark when it is made reloads the picture.
     function thumbnailFor(capture) {
         if (!capture) return "";
         if (capture.kind === "screenshot") return capture.path;
-        return thumbnails[capture.path] || "";
+        const file = Rules.thumbnailPath(thumbnailDirectory, capture);
+        if (!file) return "";
+        const address = "file://" + file.split("/").map(encodeURIComponent).join("/");
+        return thumbnails[capture.path] ? address : address + "#pending";
     }
 
     function showFolder() {
@@ -723,12 +729,13 @@ QtObject {
         property var capture: null
         property string target: ""
         property bool madeDirectory: false
-        stderr: StdioCollector {}
+        stderr: StdioCollector { id: thumbnailErrors }
         onExited: function(code) {
             const done = capture;
             root.thumbnailQueue = root.thumbnailQueue.slice(1);
             // ffmpeg refuses to overwrite (-n) and exits with 1: an existing thumbnail counts as made.
-            if (done && code <= 1) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: "file://" + target });
+            if (done && code <= 1) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: true });
+            else if (done) console.warn("InstantReplay: no thumbnail for", done.path, "ffmpeg exit", code, String(thumbnailErrors.text || "").trim());
             Qt.callLater(root.nextThumbnail);
         }
     }
