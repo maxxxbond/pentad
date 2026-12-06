@@ -95,7 +95,9 @@ export function spatialMove(boxes, from, direction) {
     const [low, high] = across(box);
     const overlap = Math.min(high, hereHigh) - Math.max(low, hereLow);
     const offset = overlap > 0 ? 0 : Math.min(Math.abs(low - hereHigh), Math.abs(high - hereLow));
-    const drift = Math.abs((low + high) / 2 - hereMiddle);
+    // Among items in line, the one whose leading edge is nearest: down from a wide cover lands on
+    // the first button under it, not on whichever middle is a pixel closer.
+    const drift = Math.abs(low - hereLow) + Math.abs((low + high) / 2 - hereMiddle) / 1000;
     // In line first; then the nearest ahead, a sideways step counting double.
     const score = (overlap > 0 ? 0 : 1e6) + Math.max(0, gap) + 2 * offset + drift / 100;
     if (score < bestScore) { bestScore = score; best = index; }

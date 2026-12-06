@@ -46,7 +46,7 @@ const toolActions = {
     { id: 'media.gif', label: 'To GIF', verb: 'Make GIF', accepts: ['video/*'], max: 10, options: [choice('width', 'Width', [['320', '320'], ['480', '480'], ['640', '640'], ['800', '800']], '480'), choice('fps', 'Frame rate', [['10', '10 fps'], ['15', '15 fps'], ['24', '24 fps']], '15')], timeoutMs: 30 * MINUTE },
     { id: 'media.audio', label: 'Audio', verb: 'Convert', options: [choice('format', 'Format', [['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'Opus'], ['flac', 'FLAC'], ['wav', 'WAV']], 'mp3')], timeoutMs: 60 * MINUTE },
     { id: 'media.trim', label: 'Trim', verb: 'Trim', max: 1, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 30 * MINUTE },
-    { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
+    { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [choice('fit', 'Fit', [['crop', 'Crop the middle'], ['blur', 'Whole, blurred behind']], 'crop'), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
     { id: 'media.fit', label: 'Fit for chat', verb: 'Fit', accepts: ['video/*'], max: 10, options: [choice('size', 'Size', [['8', '8 MB'], ['10', '10 MB'], ['25', '25 MB'], ['50', '50 MB']], '10'), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
   ],
   'pentad.archive': [

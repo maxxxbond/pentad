@@ -248,6 +248,12 @@ Item {
                 onClicked: root.exportAs('vertical')
             }
             PentadButton {
+                leadingIcon: root.icon('tools/aspect-ratio')
+                text: root.t('Vertical, whole picture')
+                enabled: root.length > 0 && !!root.services.jobs
+                onClicked: root.exportAs('verticalWhole')
+            }
+            PentadButton {
                 leadingIcon: root.icon('tools/compress')
                 text: root.t('10 MB for chat')
                 accessibleName: root.t('Fit in 10 MB for Discord and other chats')

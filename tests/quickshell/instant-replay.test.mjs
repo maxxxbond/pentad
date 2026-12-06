@@ -315,3 +315,12 @@ test('the recorder says what the card can encode, and an unsupported codec falls
   assert.equal(usableCodec('h264', ['hevc']), 'hevc');
   assert.deepEqual(parseRecorderInfo('').codecs, null);
 });
+
+test('a vertical video can keep the whole picture over a blurred copy', async () => {
+  const { exportJob } = await import('../../quickshell/logic/instant-replay.mjs');
+  const clip = { path: '/c/Replay_1.mp4', kind: 'clip', bytes: 10 };
+  const whole = exportJob('verticalWhole', clip, null, 0);
+  assert.equal(whole.actionId, 'media.vertical');
+  assert.equal(whole.options.fit, 'blur');
+  assert.equal(exportJob('vertical', clip, null, 0).options.fit, undefined, 'the plain one still crops');
+});

@@ -112,3 +112,9 @@ test('a game with no art gets a cover of its own', async () => {
   assert.deepEqual(recentClipsOf(captures, 'Counter-Strike 2').map(c => c.path), ['/a', '/b']);
   assert.deepEqual(recentClipsOf(captures, 'Counter-Strike 2', 1).map(c => c.path), ['/a']);
 });
+
+test('down from a wide cover lands on the first button under it', async () => {
+  const { spatialMove } = await import('../../quickshell/logic/game-library.mjs');
+  const boxes = [{ x: 8, y: 8, width: 168, height: 224 }, { x: 0, y: 528, width: 86, height: 44 }, { x: 98, y: 528, width: 85, height: 44 }];
+  assert.equal(spatialMove(boxes, 0, 'down'), 1);
+});

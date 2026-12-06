@@ -444,9 +444,9 @@ export function thumbnailCommand(source, target) {
 
 // ---- the clip editor ----
 
-export const EXPORTS = Object.freeze(['trim', 'gif', 'vertical', 'share']);
-const ACTIONS = Object.freeze({ trim: 'media.trim', gif: 'media.gif', vertical: 'media.vertical', share: 'media.fit' });
-const LABELS = Object.freeze({ trim: 'Trim', gif: 'To GIF', vertical: 'Vertical video', share: 'Fit in 10 MB' });
+export const EXPORTS = Object.freeze(['trim', 'gif', 'vertical', 'verticalWhole', 'share']);
+const ACTIONS = Object.freeze({ trim: 'media.trim', gif: 'media.gif', vertical: 'media.vertical', verticalWhole: 'media.vertical', share: 'media.fit' });
+const LABELS = Object.freeze({ trim: 'Trim', gif: 'To GIF', vertical: 'Vertical video', verticalWhole: 'Vertical, whole picture', share: 'Fit in 10 MB' });
 // A GIF of a whole long clip is tens of megabytes; past this the editor suggests trimming first.
 export const GIF_MAX_SECONDS = 30;
 
@@ -482,6 +482,8 @@ export function exportJob(kind, capture, range, duration) {
   // A clip is cut to the frame the person chose, not to the nearest keyframe two seconds away.
   if (kind === 'trim') options.precise = 'yes';
   if (kind === 'share') options.size = String(SHARE_LIMIT_MB);
+  // The whole picture over a blurred copy of itself instead of its middle cut out.
+  if (kind === 'verticalWhole') options.fit = 'blur';
   return {
     toolId: 'pentad.media', actionId: ACTIONS[kind], label: LABELS[kind], options: options, source: 'clip',
     inputs: [{ uri: fileUri(capture.path), name: name,

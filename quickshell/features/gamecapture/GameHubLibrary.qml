@@ -3,6 +3,7 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
+import "../../logic/instant-replay.mjs" as Rules
 
 // The game hub's "Games" tab, a console shelf: one row of covers along the top, the focused one a
 // size larger; under it the focused game's name, its numbers, Play and Clips, and its newest clips.
@@ -16,6 +17,7 @@ HubTab {
     property var featured: null
     signal launchRequested(var game)
     signal clipsRequested(string game)
+    signal closeRequested
 
     readonly property var capture: services.instantReplay
     // The game the page shows: the focused cover's, kept while the focus is on the buttons or clips.
@@ -48,6 +50,35 @@ HubTab {
     function storeName(game) {
         return game.store || t('Shortcut');
     }
+    // The clip the actions under the clips work on: the one the focus was on last, else the newest.
+    property var pickedClip: null
+    readonly property var actionClip: pickedClip && clips.some(item => item.path === pickedClip.path) ? pickedClip : clips.length ? clips[0] : null
+    property string copiedPath: ''
+    function watch(item) {
+        if (!item) return;
+        capture.openCapture(item.path);
+        closeRequested();
+    }
+    function copy(item) {
+        if (item && capture.copyCapture(item.path)) copiedPath = item.path;
+    }
+    // An export of the clip as a job ('share': at most 10 MB for a chat; 'verticalWhole': 9:16 with the
+    // whole picture over a blurred copy); the island shows its progress and offers the file.
+    property var exporting: ({})
+    function exportClip(kind, item) {
+        const job = Rules.exportJob(kind, item, null, 0);
+        if (!job || !services.jobs) return;
+        job.label = t(job.label);
+        services.jobs.start(job);
+        const next = Object.assign({}, exporting);
+        next[kind] = item.path;
+        exporting = next;
+    }
+    function showInFolder(item) {
+        if (!item) return;
+        capture.openCapture(String(item.path).replace(/\/[^/]*$/, ''));
+        closeRequested();
+    }
     function clipLength(item) {
         const seconds = capture && capture.durations ? capture.durations[item.path] : 0;
         if (!(seconds > 0))
@@ -56,9 +87,11 @@ HubTab {
         return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
     }
 
-    rows: [tiles, [playButton, clipsButton], clipTiles]
+    rows: [tiles, [playButton, clipsButton], clipTiles, clipActions.visible ? clipActions.buttons : []]
     focusRow: 0
     onFocusedItemChanged: {
+        if (focusedItem && focusedItem.clip)
+            pickedClip = focusedItem.clip;
         if (focusedItem && focusedItem.game) {
             picked = focusedItem.game;
             shelf.reveal(focusedItem);
@@ -115,6 +148,12 @@ HubTab {
                     readonly property bool focused: root.focusedItem === tile
                     readonly property var made: Library.coverTitle(game.title)
                     signal clicked
+                    // The focused cover is the large one; while the focus is on the row the others step back.
+                    opacity: focused || root.focusRow !== 0 ? 1 : 0.7
+                    Behavior on opacity {
+                        enabled: !Theme.tokens.reducedMotion
+                        NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+                    }
                     width: focused ? shelf.bigWidth : shelf.smallWidth
                     height: focused ? shelf.bigHeight : shelf.smallHeight
                     // The covers stand on one line.
@@ -187,11 +226,6 @@ HubTab {
                             asynchronous: true
                             sourceSize.height: shelf.bigHeight * 2
                         }
-                    }
-                    HubFocusRing {
-                        anchors.fill: face
-                        cornerRadius: Metrics.radiusMedium
-                        shown: tile.focused
                     }
                     MouseArea {
                         anchors.fill: face
@@ -327,12 +361,17 @@ HubTab {
                 delegate: Item {
                     id: clip
                     required property var modelData
+                    readonly property var clip: modelData
                     signal clicked
                     width: 272
                     height: Math.round(width * 9 / 16)
-                    onClicked: root.capture.openEditor(clip.modelData.path)
+                    onClicked: root.watch(clip.modelData)
+                    Behavior on scale {
+                        enabled: !Theme.tokens.reducedMotion
+                        NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+                    }
                     Accessible.role: Accessible.Button
-                    Accessible.name: root.t('Clip')
+                    Accessible.name: root.t('Watch clip')
                     ContinuousSurface {
                         id: still
                         anchors.fill: parent
@@ -375,8 +414,7 @@ HubTab {
                         }
                     }
                     HubFocusRing {
-                        anchors.fill: still
-                        cornerRadius: Metrics.radiusMedium
+                        lift: true
                         shown: root.focusedItem === clip
                     }
                     MouseArea {
@@ -387,6 +425,64 @@ HubTab {
                         onClicked: clip.clicked()
                     }
                 }
+            }
+        }
+        // What to do with the clip: watch it, edit it, share it.
+        Row {
+            id: clipActions
+            objectName: 'game-hub-clip-actions'
+            readonly property var buttons: [watchButton, editButton, copyButton, shareButton, verticalButton, folderButton]
+            spacing: Metrics.space3
+            visible: !!root.actionClip
+            PentadButton {
+                id: watchButton
+                controlHeight: Metrics.controlMedium
+                leadingIcon: root.icon('media/play-arrow')
+                text: root.t('Watch clip')
+                onClicked: root.watch(root.actionClip)
+                HubFocusRing { shown: root.focusedItem === watchButton }
+            }
+            PentadButton {
+                id: editButton
+                controlHeight: Metrics.controlMedium
+                leadingIcon: root.icon('controls/edit')
+                text: root.t('Trim')
+                onClicked: if (root.actionClip) root.capture.openEditor(root.actionClip.path)
+                HubFocusRing { shown: root.focusedItem === editButton }
+            }
+            PentadButton {
+                id: copyButton
+                controlHeight: Metrics.controlMedium
+                leadingIcon: root.icon('screenshot/content-copy')
+                text: root.actionClip && root.copiedPath === root.actionClip.path ? root.t('Copied') : root.t('Copy')
+                onClicked: root.copy(root.actionClip)
+                HubFocusRing { shown: root.focusedItem === copyButton }
+            }
+            PentadButton {
+                id: shareButton
+                controlHeight: Metrics.controlMedium
+                leadingIcon: root.icon('notifications/send')
+                text: root.actionClip && root.exporting.share === root.actionClip.path ? root.t('Making a copy for chat') : root.t('10 MB for chat')
+                enabled: !!root.services.jobs
+                onClicked: root.exportClip('share', root.actionClip)
+                HubFocusRing { shown: root.focusedItem === shareButton }
+            }
+            PentadButton {
+                id: verticalButton
+                controlHeight: Metrics.controlMedium
+                leadingIcon: root.icon('tools/aspect-ratio')
+                text: root.actionClip && root.exporting.verticalWhole === root.actionClip.path ? root.t('Making vertical video') : root.t('Vertical video')
+                enabled: !!root.services.jobs
+                onClicked: root.exportClip('verticalWhole', root.actionClip)
+                HubFocusRing { shown: root.focusedItem === verticalButton }
+            }
+            PentadButton {
+                id: folderButton
+                controlHeight: Metrics.controlMedium
+                leadingIcon: root.icon('tools/folder-open')
+                text: root.t('Show in folder')
+                onClicked: root.showInFolder(root.actionClip)
+                HubFocusRing { shown: root.focusedItem === folderButton }
             }
         }
     }

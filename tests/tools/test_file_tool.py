@@ -197,6 +197,12 @@ class FileOperationTests(unittest.TestCase):
         self.assertEqual(probe(self.root / vertical['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
                          ['1080,1920'])
         self.assertEqual(len(probe(self.root / vertical['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 1)
+        whole = self.run_op('media.vertical', [clip], start='1', end='2', fit='blur')['outputs'][0]
+        self.assertNotEqual(whole['name'], vertical['name'])
+        self.assertEqual(probe(self.root / whole['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
+                         ['1080,1920'])
+        with self.assertRaises(ToolError):
+            self.run_op('media.vertical', [clip], fit='stretch')
         gif = self.run_op('media.gif', [clip], start='0', end='1', width='320', fps='10')['outputs'][0]
         self.assertEqual(gif['name'], 'Replay_1.gif')
         with self.assertRaises(ToolError):

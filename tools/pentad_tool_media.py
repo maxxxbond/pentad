@@ -69,11 +69,22 @@ def media_gif(job, options):
     return {}
 
 
+# The whole picture across the middle of a 9:16 frame, over a blurred, darkened copy of itself that
+# fills the frame: nothing of the game is cut off.
+VERTICAL_BLUR = ("split[back][front];"
+                 "[back]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+                 "boxblur=luma_radius=40:luma_power=2:chroma_radius=20:chroma_power=2,eq=brightness=-0.06[blurred];"
+                 "[front]scale=1080:-2:flags=lanczos[picture];"
+                 "[blurred][picture]overlay=(W-w)/2:(H-h)/2,setsar=1")
+
+
 def media_vertical(job, options):
-    """A 9:16 video for phones and short-video apps: the middle of a wide picture, 1080 × 1920,
-    with every audio track mixed into one, since those apps play only the first."""
+    """A 9:16 video for phones and short-video apps, 1080 × 1920, with every audio track mixed into one,
+    since those apps play only the first. `fit` is "crop" (the middle of a wide picture fills the
+    frame) or "blur" (the whole picture over a blurred copy of itself)."""
     window = _window(options)
-    graph = "crop='min(iw\\,ih*9/16)':ih,scale=1080:1920:flags=lanczos,setsar=1"
+    fit = choice(options, 'fit', ('crop', 'blur'), 'crop')
+    graph = VERTICAL_BLUR if fit == 'blur' else "crop='min(iw\\,ih*9/16)':ih,scale=1080:1920:flags=lanczos,setsar=1"
     for path in each(job.inputs):
         name = job.link(path)
         out = job.scratch(name + '.vertical.mp4')

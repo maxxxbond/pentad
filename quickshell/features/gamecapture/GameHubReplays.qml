@@ -224,8 +224,7 @@ HubTab {
                             }
                         }
                         HubFocusRing {
-                            anchors.fill: picture
-                            cornerRadius: Metrics.radiusMedium
+                            lift: true
                             shown: root.focusedItem === tile
                         }
                         PentadText {

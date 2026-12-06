@@ -166,6 +166,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.padConnected
                     button: 'lb'
+                    onClicked: root.command('tab-previous')
                 }
                 PentadSmoothTabs {
                     id: tabs
@@ -189,6 +190,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.padConnected
                     button: 'rb'
+                    onClicked: root.command('tab-next')
                 }
             }
             Row {
@@ -259,6 +261,7 @@ Item {
                 library: root.library
                 featured: root.featured
                 onLaunchRequested: game => root.launch(game)
+                onCloseRequested: root.closeRequested()
                 onClipsRequested: title => {
                     replaysTab.showGame(title);
                     root.showTab('replays');
@@ -294,13 +297,15 @@ Item {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'a'
-                label: root.tab === 'games' ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
+                label: root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
+                onClicked: root.command('accept')
                 visible: label !== ''
             }
             HubButtonHint {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'x'
+                onClicked: root.command('secondary')
                 label: root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
             }
@@ -309,6 +314,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'b'
                 label: root.capture.editing ? root.t('Back') : root.t('Close')
+                onClicked: root.command('back')
             }
         }
     }

@@ -1,17 +1,38 @@
 import QtQuick
 import qs.theme
 
-// The ring around what a gamepad or the arrow keys would press in the game hub. Put it inside the
-// item; it sits just outside its edge.
-Rectangle {
+// What a gamepad or the arrow keys would press in the game hub, marked without an outline (the shell
+// is borderless): the item grows a little and comes forward, and a control also lights with the hover
+// layer, as if the pointer were on it. A picture (`lift`) only grows. Put it inside the item.
+Item {
+    id: mark
     property bool shown: false
+    property bool lift: false
     property real cornerRadius: Metrics.radiusPill
     anchors.fill: parent
-    anchors.margins: -Metrics.space1
-    radius: cornerRadius >= Metrics.radiusPill ? Metrics.radiusPill : cornerRadius + Metrics.space1
-    color: 'transparent'
-    border.width: Metrics.focusRing + 1
-    border.color: Theme.tokens.textStrong
-    visible: shown
     z: 10
+
+    Rectangle {
+        anchors.fill: parent
+        radius: mark.cornerRadius >= Metrics.radiusPill ? height / 2 : mark.cornerRadius
+        color: Theme.tokens.layerHover
+        visible: !mark.lift
+        opacity: mark.shown ? 1 : 0
+        Behavior on opacity {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+        }
+    }
+    Binding {
+        target: mark.parent
+        property: 'scale'
+        value: mark.shown ? (mark.lift ? 1.05 : 1.08) : 1
+        when: !!mark.parent
+    }
+    Binding {
+        target: mark.parent
+        property: 'z'
+        value: mark.shown ? 1 : 0
+        when: !!mark.parent
+    }
 }
