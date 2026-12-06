@@ -6,8 +6,8 @@ import "../../logic/instant-replay.mjs" as Rules
 
 // The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
 // trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
-// the island shows their progress and the result while the game goes on; the overlay closes once
-// one starts. Copy puts the whole clip on the clipboard as a file. In the game hub a gamepad works it
+// the island shows their progress too; the hub stays open and lists them under the buttons
+// (ClipExports.qml) with the finished file to watch, so another format can be started meanwhile. Copy puts the whole clip on the clipboard as a file. In the game hub a gamepad works it
 // too: `rows` are its focus stops (HubTab), on the picture left and right wind the clip and A plays,
 // on a trim handle A picks it up and the d-pad moves it; X plays from anywhere (GameHubReplays).
 Item {
@@ -21,9 +21,12 @@ Item {
     property var focusedItem: null
     signal backRequested
     signal exportStarted(string kind)
+    // A finished export: a video to watch here, or a file (a GIF) to open in its own app.
+    signal watchRequested(string path)
+    signal openRequested(string path)
 
     readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy]
-    readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons]
+    readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons].concat(exports.stops.map(stop => [stop]))
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -340,6 +343,16 @@ Item {
                     onTriggered: copy.copied = false
                 }
             }
+        }
+        // What is being made of this clip, and what is ready.
+        ClipExports {
+            id: exports
+            width: parent.width
+            services: root.services
+            path: root.capture ? String(root.capture.path) : ''
+            focusedItem: root.focusedItem
+            onWatchRequested: path => root.watchRequested(path)
+            onOpenRequested: path => root.openRequested(path)
         }
         PentadText {
             width: parent.width

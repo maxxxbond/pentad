@@ -62,16 +62,17 @@ HubTab {
         if (item && capture.copyCapture(item.path)) copiedPath = item.path;
     }
     // An export of the clip as a job ('share': at most 10 MB for a chat; 'verticalWhole': 9:16 with the
-    // whole picture over a blurred copy); the island shows its progress and offers the file.
-    property var exporting: ({})
+    // whole picture over a blurred copy); the hub stays open and its button shows how far it is.
     function exportClip(kind, item) {
         const job = Rules.exportJob(kind, item, null, 0);
         if (!job || !services.jobs) return;
         job.label = t(job.label);
         services.jobs.start(job);
-        const next = Object.assign({}, exporting);
-        next[kind] = item.path;
-        exporting = next;
+    }
+    // `busy` while that export of the picked clip is being made (the island shows how far), else `idle`.
+    function exportText(kind, busy, idle) {
+        const jobs = services.jobs;
+        return jobs && actionClip && Rules.activeExport(jobs.jobs, actionClip.path, kind, jobs.progress) ? busy : idle;
     }
     function showInFolder(item) {
         if (!item) return;
@@ -461,7 +462,7 @@ HubTab {
                 id: shareButton
                 controlHeight: Metrics.controlMedium
                 leadingIcon: root.icon('notifications/send')
-                text: root.actionClip && root.exporting.share === root.actionClip.path ? root.t('Making a copy for chat') : root.t('10 MB for chat')
+                text: root.exportText('share', root.t('Making a copy for chat'), root.t('10 MB for chat'))
                 enabled: !!root.services.jobs
                 onClicked: root.exportClip('share', root.actionClip)
                 HubFocusRing { shown: root.focusedItem === shareButton }
@@ -470,7 +471,7 @@ HubTab {
                 id: verticalButton
                 controlHeight: Metrics.controlMedium
                 leadingIcon: root.icon('tools/aspect-ratio')
-                text: root.actionClip && root.exporting.verticalWhole === root.actionClip.path ? root.t('Making vertical video') : root.t('Vertical video')
+                text: root.exportText('verticalWhole', root.t('Making vertical video'), root.t('Vertical video'))
                 enabled: !!root.services.jobs
                 onClicked: root.exportClip('verticalWhole', root.actionClip)
                 HubFocusRing { shown: root.focusedItem === verticalButton }

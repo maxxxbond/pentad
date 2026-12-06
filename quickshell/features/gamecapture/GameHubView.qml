@@ -96,6 +96,16 @@ Item {
             root.command(command);
         }
     }
+    // A clip made from the hub (ClipExports.qml) shows up on Replays as soon as it is ready.
+    Connections {
+        target: root.services.jobs || null
+        ignoreUnknownSignals: true
+        function onJobFinished(jobId) {
+            const job = root.services.jobs.find(jobId);
+            if (root.presented && job && job.source === 'clip' && job.state === 'done')
+                root.capture.refreshCaptures();
+        }
+    }
     Timer {
         interval: 15000
         repeat: true

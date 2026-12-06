@@ -1,4 +1,5 @@
 ClipEditor 1.0 ClipEditor.qml
+ClipExports 1.0 ClipExports.qml
 TrimBar 1.0 TrimBar.qml
 GameToast 1.0 GameToast.qml
 GameHubView 1.0 GameHubView.qml

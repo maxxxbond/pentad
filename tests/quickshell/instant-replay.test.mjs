@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  bufferBytes, bufferStorage, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
+  activeExport, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailPath, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
@@ -355,4 +355,35 @@ test('the next picture skips videos, and the ends give null', async () => {
   assert.equal(neighbourCapture(list, '/b.mp4', 1).path, '/d.mp4');
   assert.equal(neighbourCapture(list, '/x', 1), null);
   assert.equal(neighbourCapture(null, '/a.png', 1), null);
+});
+
+test('the hub lists the exports of the open clip while they are made, and the finished ones for a while', () => {
+  const capture = { path: '/v/Clips/Replay #1.mp4', kind: 'clip', bytes: 10 };
+  const job = (id, kind, state, extra) => Object.assign({ id, state, finishedAt: 0, outputs: [], reason: '' }, exportJob(kind, capture, null, 0), extra || {});
+  const other = Object.assign(job('x', 'gif', 'running'), { inputs: [{ uri: 'file:///v/Clips/other.mp4' }] });
+  const now = 1000000;
+  const jobs = [
+    job('a', 'trim', 'done', { finishedAt: now - EXPORT_SHOWN_MS - 1 }),
+    job('b', 'share', 'failed', { finishedAt: now - 10, reason: 'No ffmpeg' }),
+    job('c', 'verticalWhole', 'done', { finishedAt: now - 5, outputs: [{ uri: 'file:///v/Clips/Replay%20%231%20vertical.mp4' }] }),
+    job('d', 'gif', 'cancelled', { finishedAt: now }),
+    job('e', 'vertical', 'running'),
+    job('f', 'gif', 'queued'),
+    other,
+    Object.assign(job('g', 'gif', 'running'), { source: 'panel' }),
+  ];
+  assert.equal(exportKind(jobs[2]), 'verticalWhole');
+  assert.equal(exportKind(jobs[4]), 'vertical');
+  assert.equal(exportKind(jobs[7]), '', 'only jobs the hub started');
+  const shown = clipExports(jobs, capture.path, { e: 0.42 }, now, 5);
+  assert.deepEqual(shown.map(item => [item.id, item.kind, item.state]),
+    [['f', 'gif', 'waiting'], ['e', 'vertical', 'working'], ['c', 'verticalWhole', 'done'], ['b', 'share', 'failed']]);
+  assert.equal(shown[0].progress, -1);
+  assert.equal(shown[1].progress, 0.42);
+  assert.equal(shown[2].output, '/v/Clips/Replay #1 vertical.mp4');
+  assert.equal(shown[3].reason, 'No ffmpeg');
+  assert.equal(clipExports(jobs, capture.path, {}, now).length, 3, 'three at most by default');
+  assert.deepEqual(clipExports(jobs, '', {}, now), []);
+  assert.equal(activeExport(jobs, capture.path, 'vertical', { e: 0.5 }).progress, 0.5);
+  assert.equal(activeExport(jobs, capture.path, 'verticalWhole', {}), null, 'a finished one is not being made');
 });

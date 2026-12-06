@@ -294,7 +294,12 @@ HubTab {
             focusedItem: root.focusedItem
             focus: true
             onBackRequested: root.closeViewer()
-            onExportStarted: root.closeRequested()
+            // The hub stays open while the video is made (ClipEditor lists it); a ready one plays here.
+            onWatchRequested: path => root.capture.watchCapture(path, root.capture.editingReturn)
+            onOpenRequested: path => {
+                root.capture.openCapture(path);
+                root.closeRequested();
+            }
         }
     }
     Component {

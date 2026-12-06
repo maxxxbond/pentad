@@ -473,6 +473,58 @@ export function clampRange(start, end, duration, minimum) {
   return { start: from, end: to };
 }
 
+// How long a finished export of a clip stays under it in the hub, so the result can be watched.
+export const EXPORT_SHOWN_MS = 15 * 60 * 1000;
+
+// Which export of the editor (EXPORTS) a clip job is, or ''.
+export function exportKind(job) {
+  if (!job || job.source !== 'clip') return '';
+  const options = job.options || {};
+  if (job.actionId === 'media.vertical') return options.fit === 'blur' ? 'verticalWhole' : 'vertical';
+  if (job.actionId === 'media.fit') return 'share';
+  if (job.actionId === 'media.gif') return 'gif';
+  if (job.actionId === 'media.trim') return 'trim';
+  return '';
+}
+
+// The exports of the clip at `path` (services/Jobs.qml jobs), newest first, for the hub to show while
+// they are made instead of closing: { id, kind, state: 'waiting'|'working'|'done'|'failed', progress
+// (0..1, or -1 while unknown), output (the made file's path, or ''), reason }. Finished ones stay for
+// EXPORT_SHOWN_MS; cancelled and interrupted ones go. At most `limit` (3).
+export function clipExports(jobs, path, progress, now, limit) {
+  if (!path) return [];
+  const uri = fileUri(path);
+  const shown = [];
+  const list = Array.isArray(jobs) ? jobs : [];
+  for (let index = list.length - 1; index >= 0; index--) {
+    const job = list[index];
+    const kind = exportKind(job);
+    if (!kind || !job.inputs || !job.inputs.length || job.inputs[0].uri !== uri) continue;
+    const state = job.state === 'queued' ? 'waiting' : job.state === 'running' ? 'working'
+      : job.state === 'done' || job.state === 'failed' ? job.state : '';
+    if (!state) continue;
+    if ((state === 'done' || state === 'failed') && !(now - (job.finishedAt || 0) <= EXPORT_SHOWN_MS)) continue;
+    const fraction = state === 'working' && progress && Number.isFinite(progress[job.id]) ? Math.max(0, Math.min(1, progress[job.id])) : -1;
+    const output = state === 'done' && job.outputs && job.outputs.length ? fileFromUri(job.outputs[0].uri) : '';
+    shown.push({ id: job.id, kind: kind, state: state, progress: fraction, output: output, reason: state === 'failed' ? String(job.reason || '') : '' });
+    if (shown.length >= (limit > 0 ? limit : 3)) break;
+  }
+  return shown;
+}
+
+// The export of `kind` of the clip at `path` that is still being made, or null (the hub's Games tab
+// shows it on its button).
+export function activeExport(jobs, path, kind, progress) {
+  const found = clipExports(jobs, path, progress, 0, 50).filter(item => item.kind === kind && (item.state === 'waiting' || item.state === 'working'));
+  return found.length ? found[0] : null;
+}
+
+function fileFromUri(uri) {
+  const text = String(uri || '');
+  if (!text.startsWith('file://')) return '';
+  try { return decodeURIComponent(text.slice(7)); } catch (error) { return ''; }
+}
+
 // The job the editor hands to the file tools (services/Jobs.qml start()), or null.
 export function exportJob(kind, capture, range, duration) {
   if (!EXPORTS.includes(kind) || !capture || !capture.path || capture.kind === 'screenshot') return null;
