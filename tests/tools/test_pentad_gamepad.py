@@ -105,8 +105,8 @@ class GamepadTests(unittest.TestCase):
         reader, messages = self.tree.reader()
         reader.scan()
         self.assertEqual(messages[-1]['pads'], [
-            {'name': 'Xbox Series S|X Controller', 'family': 'xbox', 'bus': 'usb', 'battery': None, 'charging': False, 'rumble': True, 'lightbar': False},
-            {'name': 'DualSense Wireless Controller', 'family': 'playstation', 'bus': 'bluetooth', 'battery': 15, 'charging': False, 'rumble': True, 'lightbar': True},
+            {'id': 'event29', 'name': 'Xbox Series S|X Controller', 'family': 'xbox', 'bus': 'usb', 'battery': None, 'charging': False, 'rumble': True, 'lightbar': False},
+            {'id': 'event30', 'name': 'DualSense Wireless Controller', 'family': 'playstation', 'bus': 'bluetooth', 'battery': 15, 'charging': False, 'rumble': True, 'lightbar': True},
         ])
 
     def test_sets_the_dualsense_light_bar_over_bluetooth_with_its_checksum(self):
@@ -130,6 +130,18 @@ class GamepadTests(unittest.TestCase):
         reader.command('{"lightbar": "nonsense"}')
         self.assertIsNone(reader.lightbar)
 
+    def test_rumbles_only_the_pad_asked_for(self):
+        self.tree.device('event29', 'Xbox', bitmap(0x130), ff='107030000 0')
+        self.tree.device('event30', 'DualSense', bitmap(0x130), ff='107030000 0')
+        reader, _messages = self.tree.reader()
+        reader.scan()
+        rumbled = []
+        reader.rumble = lambda node, kind: rumbled.append((node, kind))
+        reader.command('{"rumble": "confirm", "pad": "event30"}')
+        self.assertEqual(rumbled, [('event30', 'confirm')])
+        reader.command('{"rumble": "tick"}')
+        self.assertEqual(rumbled[1:], [('event29', 'tick'), ('event30', 'tick')])
+
     def test_counts_pads_it_may_not_open(self):
         self.tree.device('event3', 'Pad', bitmap(0x130))
         os.chmod(self.tree.dev / 'event3', 0)
@@ -147,11 +159,11 @@ class GamepadTests(unittest.TestCase):
         reader.changes('event3', event(EV_KEY, 0x130, 1) + event(EV_KEY, 0x130, 2) + event(EV_KEY, 0x130, 0)
                        + event(EV_ABS, gamepad.ABS_HAT0Y, -1) + event(EV_ABS, gamepad.ABS_HAT0Y, 1) + event(EV_ABS, gamepad.ABS_HAT0Y, 0))
         self.assertEqual(messages, [
-            {'event': 'press', 'button': 'a', 'locked': False, 'family': 'other'},
+            {'event': 'press', 'button': 'a', 'locked': False, 'family': 'other', 'pad': 'event3'},
             {'event': 'release', 'button': 'a'},
-            {'event': 'press', 'button': 'up', 'locked': False, 'family': 'other'},
+            {'event': 'press', 'button': 'up', 'locked': False, 'family': 'other', 'pad': 'event3'},
             {'event': 'release', 'button': 'up'},
-            {'event': 'press', 'button': 'down', 'locked': False, 'family': 'other'},
+            {'event': 'press', 'button': 'down', 'locked': False, 'family': 'other', 'pad': 'event3'},
             {'event': 'release', 'button': 'down'},
         ])
 
@@ -179,14 +191,14 @@ class GamepadTests(unittest.TestCase):
         reader.scan()
         self.tree.process(10, 'steam')
         reader.changes('event3', event(EV_KEY, 0x13c, 1))
-        self.assertEqual(messages[-1], {'event': 'press', 'button': 'guide', 'locked': False, 'family': 'other', 'steam': True})
+        self.assertEqual(messages[-1], {'event': 'press', 'button': 'guide', 'locked': False, 'family': 'other', 'pad': 'event3', 'steam': True})
         (self.tree.run / 'pentad-lock.state').write_text('locked')
         reader.changes('event3', event(EV_KEY, 0x130, 1))
         self.assertTrue(messages[-1]['locked'])
         (self.tree.run / 'pentad-lock.state').write_text('unlocked')
         self.tree.process(11, 'hyprlock')
         reader.changes('event3', event(EV_KEY, 0x131, 1))
-        self.assertEqual(messages[-1], {'event': 'press', 'button': 'b', 'locked': True, 'family': 'other'})
+        self.assertEqual(messages[-1], {'event': 'press', 'button': 'b', 'locked': True, 'family': 'other', 'pad': 'event3'})
 
     def test_a_pad_that_goes_away_lets_go_of_its_buttons(self):
         self.tree.device('event3', 'Pad', bitmap(0x130))

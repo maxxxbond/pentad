@@ -5,7 +5,7 @@ import qs.theme
 import "../../logic/gamepad.mjs" as Rules
 
 // Settings → Games → Gamepad, under its switch: the pads the shell reads now (services/Gamepad.qml),
-// one row each with its family's icon, its connection and battery, and a vibration test; or why one
+// one row each with its family's icon, its connection and battery, and a vibration test of that pad alone; or why one
 // cannot be read.
 Item {
     id: root
@@ -75,7 +75,8 @@ Item {
                         controlHeight: Metrics.controlSmall
                         variant: "quiet"
                         text: root.services.text("Vibrate")
-                        onClicked: root.gamepad.rumble("confirm", true)
+                        enabled: padRow.modelData.id !== ""
+                        onClicked: root.gamepad.rumble("confirm", true, padRow.modelData.id)
                     }
                 }
             }

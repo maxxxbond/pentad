@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gamepadDefaults, gamepadEnabled, parseGamepadLine, gamepadContext, surfaceOf, nextSurface, gamepadCommand,
   repeats, homeChord, heldAfter, GAMES_QUERY, guideOwner, rumbleEnabled, lightbarChoice, lightbarColor, familyOfName, familyIcon,
-  padDetail, buttonGlyph, hintFamily } from '../../quickshell/logic/gamepad.mjs';
+  padDetail, buttonGlyph, hintFamily, rumbleRequest } from '../../quickshell/logic/gamepad.mjs';
 
 test('the gamepad drives the shell unless switched off', () => {
   assert.equal(gamepadDefaults.gamepadShell, true);
@@ -21,9 +21,9 @@ test('reads the helper lines and refuses anything else', () => {
     { event: 'release', button: 'up', locked: false, steam: false });
   assert.deepEqual(parseGamepadLine('{"event":"devices","count":9,"names":["Pad",3],"denied":1}'),
     { event: 'devices', count: 1, names: ['Pad'], denied: 1, pads: [] });
-  assert.deepEqual(parseGamepadLine('{"event":"devices","names":["DualSense"],"denied":0,"pads":[{"name":"DualSense","family":"playstation","bus":"bluetooth","battery":15,"charging":false,"rumble":true,"lightbar":true},{"name":"X","family":"atari","battery":400},7]}').pads, [
-    { name: 'DualSense', family: 'playstation', bus: 'bluetooth', battery: 15, charging: false, rumble: true, lightbar: true },
-    { name: 'X', family: 'other', bus: 'other', battery: null, charging: false, rumble: false, lightbar: false },
+  assert.deepEqual(parseGamepadLine('{"event":"devices","names":["DualSense"],"denied":0,"pads":[{"id":"event30","name":"DualSense","family":"playstation","bus":"bluetooth","battery":15,"charging":false,"rumble":true,"lightbar":true},{"name":"X","family":"atari","battery":400},7]}').pads, [
+    { id: 'event30', name: 'DualSense', family: 'playstation', bus: 'bluetooth', battery: 15, charging: false, rumble: true, lightbar: true },
+    { id: '', name: 'X', family: 'other', bus: 'other', battery: null, charging: false, rumble: false, lightbar: false },
   ]);
   for (const line of ['', 'nope', '[]', '{"event":"press","button":"start"}', '{"event":"tap","button":"a"}'])
     assert.equal(parseGamepadLine(line), null, line);
@@ -159,4 +159,12 @@ test('the hints name the buttons of the pad in use', () => {
   assert.equal(hintFamily('', []), 'xbox');
   assert.equal(parseGamepadLine('{"event":"press","button":"a","family":"playstation"}').family, 'playstation');
   assert.equal(parseGamepadLine('{"event":"press","button":"a","family":"sega"}').family, undefined);
+});
+
+test('a rumble goes to one pad, the one pressed last or the one being tested', () => {
+  assert.equal(rumbleRequest('confirm', 'event30'), '{"rumble":"confirm","pad":"event30"}');
+  assert.equal(rumbleRequest('tick', ''), '{"rumble":"tick"}', 'no pad known yet: every pad');
+  assert.equal(rumbleRequest('boom', '../x'), '{"rumble":"confirm"}');
+  assert.equal(parseGamepadLine('{"event":"press","button":"a","family":"xbox","pad":"event23"}').pad, 'event23');
+  assert.equal(parseGamepadLine('{"event":"press","button":"a","pad":"/dev/x"}').pad, undefined);
 });

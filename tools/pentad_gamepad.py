@@ -6,10 +6,10 @@ It reads the evdev nodes of gamepads (/dev/input/event*) with plain reads: no gr
 and every other reader still get every event. Only the buttons the shell uses are reported:
 
   {"event": "devices", "count": 1, "names": ["Xbox Wireless Controller"], "denied": 0,
-   "pads": [{"name": "Xbox Wireless Controller", "family": "xbox", "bus": "usb", "battery": null,
+   "pads": [{"id": "event23", "name": "Xbox Wireless Controller", "family": "xbox", "bus": "usb", "battery": null,
              "charging": false, "rumble": true}]}
-  {"event": "press", "button": "a", "locked": false, "family": "xbox"}
-  {"event": "press", "button": "guide", "locked": false, "steam": true, "family": "playstation"}
+  {"event": "press", "button": "a", "locked": false, "family": "xbox", "pad": "event23"}
+  {"event": "press", "button": "guide", "locked": false, "steam": true, "family": "playstation", "pad": "event30"}
   {"event": "release", "button": "a"}
 
 Buttons: a, b, lb, rb, view, menu, guide, up, down, left, right. The d-pad arrives as buttons or as
@@ -143,7 +143,7 @@ def pad_info(sys_root, node, name=''):
         bus = int(read_text(os.path.join(device, 'id', 'bustype')) or '0', 16)
     except ValueError:
         vendor, product, bus = 0, 0, 0
-    info = {'name': name or device_name(sys_root, node), 'family': FAMILIES.get(vendor, 'other'),
+    info = {'id': node, 'name': name or device_name(sys_root, node), 'family': FAMILIES.get(vendor, 'other'),
             'bus': 'bluetooth' if bus == BUS_BLUETOOTH else 'usb' if bus == BUS_USB else 'other',
             'battery': None, 'charging': False, 'rumble': read_text(os.path.join(device, 'capabilities', 'ff')).strip('0 ') != ''}
     # The battery belongs to the HID device the input device hangs from (…/0005:054C:0CE6.000E/input/input53).
@@ -335,7 +335,8 @@ class Reader:
             self.write({'event': 'devices', 'count': len(names), 'names': names, 'denied': len(self.denied), 'pads': pads})
 
     def command(self, line):
-        """One request from the shell: {"rumble": "tick"} or {"lightbar": "#rrggbb" | null}."""
+        """One request from the shell: {"rumble": "tick", "pad": "event23"} (no pad: every pad) or
+        {"lightbar": "#rrggbb" | null}."""
         try:
             request = json.loads(line)
         except ValueError:
@@ -343,8 +344,10 @@ class Reader:
         if not isinstance(request, dict):
             return
         if request.get('rumble') in RUMBLES:
+            target = request.get('pad')
             for node in sorted(self.pads):
-                self.rumble(node, request['rumble'])
+                if not target or node == target:
+                    self.rumble(node, request['rumble'])
         if 'lightbar' in request:
             self.lightbar = parse_color(request['lightbar'])
             if self.lightbar:
@@ -407,7 +410,7 @@ class Reader:
                     continue
                 names = process_names(self.proc_root)
                 message = {'event': 'press', 'button': button, 'locked': screen_locked(self.runtime_dir, names),
-                           'family': pad.info.get('family', 'other')}
+                           'family': pad.info.get('family', 'other'), 'pad': node}
                 if button == 'guide':
                     message['steam'] = 'steam' in names
                 self.write(message)

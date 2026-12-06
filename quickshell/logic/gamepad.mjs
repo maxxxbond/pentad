@@ -108,9 +108,18 @@ export function hintFamily(lastFamily, pads) {
 function parsePad(value) {
   if (!isObject(value) || typeof value.name !== 'string') return null;
   const battery = Number.isInteger(value.battery) && value.battery >= 0 && value.battery <= 100 ? value.battery : null;
-  return { name: value.name.slice(0, 80), family: FAMILIES.includes(value.family) ? value.family : 'other',
+  const id = typeof value.id === 'string' && /^event\d+$/.test(value.id) ? value.id : '';
+  return { id, name: value.name.slice(0, 80), family: FAMILIES.includes(value.family) ? value.family : 'other',
     bus: value.bus === 'bluetooth' || value.bus === 'usb' ? value.bus : 'other', battery,
     charging: value.charging === true, rumble: value.rumble === true, lightbar: value.lightbar === true };
+}
+
+// The helper's request for a short rumble ("tick" or "confirm") on one pad (its evdev node, such as
+// "event23"), or on every pad when `pad` is empty.
+export function rumbleRequest(kind, pad) {
+  const request = { rumble: kind === 'tick' ? 'tick' : 'confirm' };
+  if (typeof pad === 'string' && /^event\d+$/.test(pad)) request.pad = pad;
+  return JSON.stringify(request);
 }
 
 // One line of the helper's output, checked, or null.
@@ -127,6 +136,7 @@ export function parseGamepadLine(line) {
   if ((value.event !== 'press' && value.event !== 'release') || !BUTTONS.includes(value.button)) return null;
   const event = { event: value.event, button: value.button, locked: value.locked === true, steam: value.steam === true };
   if (value.event === 'press' && FAMILIES.includes(value.family)) event.family = value.family;
+  if (value.event === 'press' && typeof value.pad === 'string' && /^event\d+$/.test(value.pad)) event.pad = value.pad;
   return event;
 }
 

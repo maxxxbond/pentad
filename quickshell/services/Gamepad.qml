@@ -32,6 +32,8 @@ QtObject {
     property var pads: []
     // The family of the pad pressed last ("xbox", "playstation", "nintendo", "other"), for the hints.
     property string lastFamily: ""
+    // The pad pressed last (its evdev node): the shell's rumbles go to it, not to every pad.
+    property string lastPad: ""
     readonly property string family: Rules.hintFamily(lastFamily, pads)
     // Whether the helper has listed the pads since it started: the first list is what was already
     // plugged in, so the island announces only pads that come after it.
@@ -88,9 +90,10 @@ QtObject {
         }
     }
 
-    // A short rumble on every pad that can: "tick" or "confirm". `always` is the Settings test button.
-    function rumble(kind, always) {
-        if ((rumbles || always === true) && reader.running) reader.write(JSON.stringify({ rumble: kind }) + "\n");
+    // A short rumble, "tick" or "confirm", on the pad pressed last. `always` and `pad` are the Settings
+    // test button of one pad's row.
+    function rumble(kind, always, pad) {
+        if ((rumbles || always === true) && reader.running) reader.write(Rules.rumbleRequest(kind, pad || lastPad) + "\n");
     }
     function sendLightbar() {
         if (reader.running && lightbar) reader.write(JSON.stringify({ lightbar: lightbar }) + "\n");
@@ -144,6 +147,7 @@ QtObject {
             return;
         }
         if (event.family) root.lastFamily = event.family;
+        if (event.pad) root.lastPad = event.pad;
         root.held = Rules.heldAfter(root.held, event);
         if (event.event === "release") {
             if (event.button === "guide" && root.guidePending) {
