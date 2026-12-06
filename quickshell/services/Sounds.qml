@@ -28,6 +28,8 @@ QtObject {
     property var lastPlayed: ({})
     property var previousAudio: null
     property var previousDevices: []
+    property string lastDeviceSound: ""
+    property double lastDeviceSoundAt: 0
     property var previousDocument: null
 
     // Plays `name` when the settings allow it now. `force` skips the settings, for a feature with its
@@ -68,7 +70,12 @@ QtObject {
     onDeviceListChanged: {
         const change = Rules.deviceChange(previousDevices, deviceList);
         previousDevices = deviceList;
-        if (change) play(change);
+        if (!change) return;
+        const now = Date.now();
+        if (change === lastDeviceSound && now - lastDeviceSoundAt < Rules.DEVICE_SOUND_GAP_MS) return;
+        lastDeviceSound = change;
+        lastDeviceSoundAt = now;
+        play(change);
     }
 
     // A screen recording (Desktop) or a recording of the whole game (InstantReplay) just began.

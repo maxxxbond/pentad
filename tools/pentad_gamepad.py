@@ -47,7 +47,8 @@ BUS_USB = 0x03
 BUS_BLUETOOTH = 0x05
 FAMILIES = {0x045e: 'xbox', 0x054c: 'playstation', 0x057e: 'nintendo'}
 # How strong (0..65535) and how long (ms) each rumble the shell asks for is.
-RUMBLES = {'tick': (0x2000, 0x3000, 40), 'confirm': (0x6000, 0x4000, 90)}
+# A DualSense's motors need about a tenth of a second and some strength to be felt at all.
+RUMBLES = {'tick': (0x9000, 0x7000, 80), 'confirm': (0xc000, 0xa000, 160)}
 FF_EFFECT = struct.Struct('HhHHHHH2xHH28x')
 DUALSENSE = frozenset((0x0ce6, 0x0df2))
 ABS_X = 0x00

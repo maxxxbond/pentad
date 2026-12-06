@@ -164,19 +164,29 @@ export function volumeStep(previous, next) {
 }
 
 // The devices that count as plugged in: connected Bluetooth devices and gamepads, as stable keys.
+// A Bluetooth pad is both a Bluetooth device and a gamepad the helper reads: it counts once, as the
+// Bluetooth device, so it is heard once.
 export function deviceKeys(bluetoothDevices, gamepads) {
   const keys = [];
+  const labels = new Set();
   for (const device of Array.isArray(bluetoothDevices) ? bluetoothDevices : []) {
-    if (device && device.connected === true && device.id) keys.push('bluetooth:' + device.id);
+    if (device && device.connected === true && device.id) {
+      keys.push('bluetooth:' + device.id);
+      labels.add(String(device.label || '').trim().toLowerCase());
+    }
   }
   for (const name of Array.isArray(gamepads) ? gamepads : []) {
-    if (name) keys.push('gamepad:' + name);
+    if (name && !labels.has(String(name).trim().toLowerCase())) keys.push('gamepad:' + name);
   }
   return keys.sort();
 }
 
 // What changed between two device lists: 'device-connected' when one appeared (that wins, it is the
 // news people wait for), 'device-disconnected' when one left, '' otherwise.
+// The same device sound again this soon is the same device seen a second way (its Bluetooth link and
+// its gamepad node arrive a moment apart): it is not played twice.
+export const DEVICE_SOUND_GAP_MS = 4000;
+
 export function deviceChange(before, after) {
   const previous = new Set(Array.isArray(before) ? before : []);
   const next = new Set(Array.isArray(after) ? after : []);

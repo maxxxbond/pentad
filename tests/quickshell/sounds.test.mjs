@@ -114,6 +114,8 @@ test('devices: connected Bluetooth devices and gamepads; arriving wins over leav
   assert.equal(deviceChange(before, ['gamepad:Pad']), 'device-disconnected');
   assert.equal(deviceChange(['bluetooth:AA'], ['bluetooth:CC']), 'device-connected');
   assert.deepEqual(deviceKeys(null, undefined), []);
+  assert.deepEqual(deviceKeys([{ id: 'D4', label: 'DualSense Wireless Controller', connected: true }], ['DualSense Wireless Controller', 'Xbox Pad']),
+    ['bluetooth:D4', 'gamepad:Xbox Pad'], 'a Bluetooth pad counts once');
 });
 
 test('turning a group or the main switch on names the sample to play', () => {
