@@ -12,7 +12,7 @@ import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
-    readonly property string fixtureMode: ['playing', 'paused', 'no-art', 'no-player', 'missing-lyrics', 'long-title'].includes(Quickshell.env('PENTAD_MEDIA_FIXTURE'))
+    readonly property string fixtureMode: ['playing', 'paused', 'no-art', 'no-player', 'missing-lyrics', 'long-title', 'device-connect'].includes(Quickshell.env('PENTAD_MEDIA_FIXTURE'))
         ? Quickshell.env('PENTAD_MEDIA_FIXTURE') : 'playing'
     property Services nativeServices: Services { preview: true; safeMode: true }
     property TestEvent pointer: TestEvent {}
@@ -234,6 +234,11 @@ ShellRoot {
                     stop();
                     return;
                 }
+                if (root.fixtureMode === 'device-connect') {
+                    if (waitFor(!!island.player)) return;
+                    island.showTransient({ kind: 'device', id: 'pad', label: 'DualSense Wireless Controller', deviceKind: 'gamepad', battery: 80 });
+                    return;
+                }
                 if (root.fixtureMode === 'no-player') {
                     root.checks.push({ name: 'no-player-hides-media-card', passed: card.player === null && !card.visible });
                     capture.grabToImage(function(result) {
@@ -249,6 +254,20 @@ ShellRoot {
                 var component = Qt.createComponent('widgets/activity/Controller.qml');
                 root.firstPlacement = component.createObject(root, { instanceId: 'first', settings: { preferredId: 'fixture.a' }, services: root.fixtureServices });
                 root.secondPlacement = component.createObject(root, { instanceId: 'second', settings: { preferredId: 'fixture.b' }, services: root.fixtureServices });
+            } else if (step === 2 && root.fixtureMode === 'device-connect') {
+                if (waitFor(false)) return;
+                root.checks.push({ name: 'connected-device-takes-main-island-over-music', passed: !!island.activity
+                    && island.activity.kind === 'device' && island.player === null && !island.sideView,
+                    detail: JSON.stringify({ main: island.activity, side: island.sideActivity }) });
+                capture.grabToImage(function(result) {
+                    root.checks.push({ name: 'device-connect-capture', passed: result.saveToFile(Quickshell.env('PENTAD_ARTIFACT_PATH')) });
+                    result.saveToFile(Quickshell.env('PENTAD_ARTIFACT_PATH') + '.focus.png');
+                    island.transientActivity = null;
+                    root.checks.push({ name: 'music-returns-when-device-event-ends', passed: !island.activity && !!island.player });
+                    console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
+                    Qt.quit();
+                });
+                stop();
             } else if (step === 2) {
                 if (waitFor(island.expandProgress === 1)) return;
                 root.checkCardLayout();

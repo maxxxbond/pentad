@@ -308,7 +308,7 @@ Item {
             shownDrop = dropView;
             shownDropKey = key;
             shownDropOwner = dropOwner;
-            if (fresh && dropActivity.until !== undefined) dropCard.pop();
+            if (fresh && !!dropActivity && dropActivity.until !== undefined) dropCard.pop();
         }
     }
     property string shownDropKey: ''

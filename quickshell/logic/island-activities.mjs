@@ -187,10 +187,13 @@ export function islandActivity(input = {}) {
 // the main island while it plays and the most important activity becomes the bubble, so neither hides
 // the other. Without music the most important activity is the main island and the next one the bubble.
 // Only one bubble ever shows, so the island stays narrow. `{ main, side }`, each an activity or null;
-// `main` is null while the player has the main island.
+// `main` is null while the player has the main island. A device that just connected is the one
+// exception: for its few seconds it takes the main island from music, the way a phone shows earbuds
+// it just paired with, and the player comes back when it goes.
 export function islandSlots(activities, hasPlayer = false) {
   const list = Array.isArray(activities) ? activities.filter(Boolean) : [];
-  return hasPlayer ? { main: null, side: list[0] || null } : { main: list[0] || null, side: list[1] || null };
+  const takesMain = !hasPlayer || (!!list[0] && list[0].kind === 'device');
+  return takesMain ? { main: list[0] || null, side: list[1] || null } : { main: null, side: list[0] || null };
 }
 
 // The slots' shape, as activityKey says for one activity.

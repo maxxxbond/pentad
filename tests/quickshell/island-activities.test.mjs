@@ -180,6 +180,16 @@ test('music keeps the main island and the first activity becomes the bubble', ()
   assert.deepEqual(islandSlots(null, false), { main: null, side: null });
 });
 
+test('a device that just connected takes the main island from music for its few seconds', () => {
+  const device = { kind: 'device', id: 'pad', label: 'DualSense', deviceKind: 'gamepad', battery: 80, until: 10 };
+  const recording = { kind: 'recording', elapsedSeconds: 3 };
+  assert.deepEqual(islandSlots([device], true), { main: device, side: null });
+  assert.deepEqual(islandSlots([device, recording], true), { main: device, side: recording });
+  assert.deepEqual(islandSlots([device, recording], false), { main: device, side: recording });
+  const charging = { kind: 'charging', percent: 40, until: 10 };
+  assert.deepEqual(islandSlots([charging, recording], true), { main: null, side: charging });
+});
+
 test('the slots key ignores ticking numbers', () => {
   const at = seconds => islandSlots([{ kind: 'recording', elapsedSeconds: seconds }], true);
   assert.equal(slotsKey(at(1)), slotsKey(at(2)));
