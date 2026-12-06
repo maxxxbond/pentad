@@ -3,10 +3,10 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
-import "../../logic/instant-replay.mjs" as Rules
 
 // The game hub's "Games" tab, a console shelf: one row of covers along the top, the focused one a
-// size larger; under it the focused game's name, its numbers, Play and Clips, and its newest clips.
+// size larger; under it the focused game's name, its numbers, Play and Clips, and its newest clips
+// (only the clips: what to do with one is in the player and on Replays).
 // The hub (GameHubView.qml) spreads the focused game's picture over the whole screen behind it
 // (`shown`). Games come from Steam, Heroic and Lutris (tools/pentad_sources.py games) and the
 // desktop entries that are games; hours from the play-time record (services/GameHub.qml). A game
@@ -50,34 +50,9 @@ HubTab {
     function storeName(game) {
         return game.store || t('Shortcut');
     }
-    // The clip the actions under the clips work on: the one the focus was on last, else the newest.
-    property var pickedClip: null
-    readonly property var actionClip: pickedClip && clips.some(item => item.path === pickedClip.path) ? pickedClip : clips.length ? clips[0] : null
-    property string copiedPath: ''
     // Plays the clip right here, in the hub's player on Replays (B comes back).
     function watch(item) {
         if (item) capture.watchCapture(item.path, 'games');
-    }
-    function copy(item) {
-        if (item && capture.copyCapture(item.path)) copiedPath = item.path;
-    }
-    // An export of the clip as a job ('share': at most 10 MB for a chat; 'verticalWhole': 9:16 with the
-    // whole picture over a blurred copy); the hub stays open and its button shows how far it is.
-    function exportClip(kind, item) {
-        const job = Rules.exportJob(kind, item, null, 0);
-        if (!job || !services.jobs) return;
-        job.label = t(job.label);
-        services.jobs.start(job);
-    }
-    // `busy` while that export of the picked clip is being made (the island shows how far), else `idle`.
-    function exportText(kind, busy, idle) {
-        const jobs = services.jobs;
-        return jobs && actionClip && Rules.activeExport(jobs.jobs, actionClip.path, kind, jobs.progress) ? busy : idle;
-    }
-    function showInFolder(item) {
-        if (!item) return;
-        capture.openCapture(String(item.path).replace(/\/[^/]*$/, ''));
-        closeRequested();
     }
     function clipLength(item) {
         const seconds = capture && capture.durations ? capture.durations[item.path] : 0;
@@ -87,11 +62,9 @@ HubTab {
         return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
     }
 
-    rows: [tiles, [playButton, clipsButton], clipTiles, clipActions.visible ? clipActions.buttons : []]
+    rows: [tiles, [playButton, clipsButton], clipTiles]
     focusRow: 0
     onFocusedItemChanged: {
-        if (focusedItem && focusedItem.clip)
-            pickedClip = focusedItem.clip;
         if (focusedItem && focusedItem.game) {
             picked = focusedItem.game;
             shelf.reveal(focusedItem);
@@ -189,6 +162,7 @@ HubTab {
                             spacing: Metrics.space3
                             visible: picture.status !== Image.Ready
                             PentadIcon {
+                                rasterScale: root.zoom
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 source: tile.game.icon ? tile.game.icon : tile.game.iconName ? 'image://icon/' + tile.game.iconName : root.icon('activity/sports-esports')
                                 symbolic: !tile.game.icon && !tile.game.iconName
@@ -318,6 +292,7 @@ HubTab {
         Row {
             spacing: Metrics.space3
             PentadButton {
+                iconRasterScale: root.zoom
                 id: playButton
                 objectName: 'game-hub-play'
                 variant: 'primary'
@@ -328,6 +303,7 @@ HubTab {
                 HubFocusRing { shown: root.focusedItem === playButton }
             }
             PentadButton {
+                iconRasterScale: root.zoom
                 id: clipsButton
                 controlHeight: Metrics.controlLarge
                 leadingIcon: root.icon('tools/movie')
@@ -378,6 +354,7 @@ HubTab {
                         extent: Metrics.radiusMedium
                         fill: Theme.tokens.layerWell
                         PentadIcon {
+                            rasterScale: root.zoom
                             anchors.centerIn: parent
                             visible: thumb.status !== Image.Ready
                             source: root.icon('tools/movie')
@@ -425,64 +402,6 @@ HubTab {
                         onClicked: clip.clicked()
                     }
                 }
-            }
-        }
-        // What to do with the clip: watch it, edit it, share it.
-        Row {
-            id: clipActions
-            objectName: 'game-hub-clip-actions'
-            readonly property var buttons: [watchButton, editButton, copyButton, shareButton, verticalButton, folderButton]
-            spacing: Metrics.space3
-            visible: !!root.actionClip
-            PentadButton {
-                id: watchButton
-                controlHeight: Metrics.controlMedium
-                leadingIcon: root.icon('media/play-arrow')
-                text: root.t('Watch clip')
-                onClicked: root.watch(root.actionClip)
-                HubFocusRing { shown: root.focusedItem === watchButton }
-            }
-            PentadButton {
-                id: editButton
-                controlHeight: Metrics.controlMedium
-                leadingIcon: root.icon('controls/edit')
-                text: root.t('Trim')
-                onClicked: if (root.actionClip) root.capture.watchCapture(root.actionClip.path, 'games', true)
-                HubFocusRing { shown: root.focusedItem === editButton }
-            }
-            PentadButton {
-                id: copyButton
-                controlHeight: Metrics.controlMedium
-                leadingIcon: root.icon('screenshot/content-copy')
-                text: root.actionClip && root.copiedPath === root.actionClip.path ? root.t('Copied') : root.t('Copy')
-                onClicked: root.copy(root.actionClip)
-                HubFocusRing { shown: root.focusedItem === copyButton }
-            }
-            PentadButton {
-                id: shareButton
-                controlHeight: Metrics.controlMedium
-                leadingIcon: root.icon('notifications/send')
-                text: root.exportText('share', root.t('Making a copy for chat'), root.t('10 MB for chat'))
-                enabled: !!root.services.jobs
-                onClicked: root.exportClip('share', root.actionClip)
-                HubFocusRing { shown: root.focusedItem === shareButton }
-            }
-            PentadButton {
-                id: verticalButton
-                controlHeight: Metrics.controlMedium
-                leadingIcon: root.icon('tools/aspect-ratio')
-                text: root.exportText('verticalWhole', root.t('Making vertical video'), root.t('Vertical video'))
-                enabled: !!root.services.jobs
-                onClicked: root.exportClip('verticalWhole', root.actionClip)
-                HubFocusRing { shown: root.focusedItem === verticalButton }
-            }
-            PentadButton {
-                id: folderButton
-                controlHeight: Metrics.controlMedium
-                leadingIcon: root.icon('tools/folder-open')
-                text: root.t('Show in folder')
-                onClicked: root.showInFolder(root.actionClip)
-                HubFocusRing { shown: root.focusedItem === folderButton }
             }
         }
     }
