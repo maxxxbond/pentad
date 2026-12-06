@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { iconCandidates, indexApplications } from '../../quickshell/logic/spotlight-apps.mjs';
+import { appWindow, iconCandidates, indexApplications } from '../../quickshell/logic/spotlight-apps.mjs';
 import { searchIndexedApps } from '../../quickshell/logic/spotlight-providers.mjs';
 import { parseHistory, rankResults } from '../../quickshell/logic/spotlight-dispatch.mjs';
 
@@ -69,4 +69,40 @@ test('apps keep their categories and the command Quickshell reports as a list', 
   const [older] = indexApplications([{ id: 'x', name: 'X', execString: 'x --a' }]);
   assert.equal(older.exec, 'x --a');
   assert.deepEqual(older.categories, []);
+});
+
+test('an app result finds its open window so the launcher switches to it instead of launching again', () => {
+  const apps = indexApplications([
+    { id: 'org.gnome.Nautilus', name: 'Files', command: ['nautilus', '--new-window'] },
+    { id: 'org.mozilla.firefox', name: 'Firefox', command: ['firefox', '%u'] },
+    { id: 'code-oss', name: 'Code', command: ['code-oss'], startupClass: 'Code' },
+    { id: 'kitty', name: 'kitty', command: ['kitty'] },
+    { id: 'chromium', name: 'Chromium', command: ['chromium'] },
+    { id: 'chrome-abc-Default', name: 'Web app', command: ['chromium', '--app-id=abc'] },
+    { id: 'steam', name: 'Steam', command: ['steam'] },
+    { id: 'Counter-Strike 2', name: 'Counter-Strike 2', command: ['steam', 'steam://rungameid/730'] },
+  ]);
+  const app = name => apps.find(entry => entry.name === name);
+  const windows = [
+    { address: '0x1', class: 'org.gnome.Nautilus', focusHistoryID: 3 },
+    { address: '0x2', class: 'org.gnome.Nautilus', focusHistoryID: 1 },
+    { address: '0x3', class: 'firefox', focusHistoryID: 0 },
+    { address: '0x4', class: 'Code', focusHistoryID: 2 },
+    { address: '0x5', class: 'kitty', focusHistoryID: 4 },
+    { address: '0x6', class: 'steam', focusHistoryID: 5 },
+    { address: '0x7', class: 'chromium', focusHistoryID: 6 },
+  ];
+  assert.equal(appWindow(app('Files'), windows, apps).address, '0x2', 'the most recently focused window wins');
+  assert.equal(appWindow(app('Firefox'), windows, apps).address, '0x3');
+  assert.equal(appWindow(app('Code'), windows, apps).address, '0x4');
+  assert.equal(appWindow(app('kitty'), windows, apps).address, '0x5');
+  assert.equal(appWindow(app('Steam'), windows, apps).address, '0x6');
+  assert.equal(appWindow(app('Chromium'), windows, apps).address, '0x7');
+  assert.equal(appWindow(app('Web app'), windows, apps), null, 'a web app does not take over its browser window');
+  assert.equal(appWindow(app('Counter-Strike 2'), windows, apps), null, 'a Steam game still launches while Steam is open');
+  assert.equal(appWindow(app('Files'), [{ address: '0x9', class: 'firefox' }], apps), null);
+  assert.equal(appWindow(app('Files'), [{ address: 'bad', class: 'org.gnome.Nautilus' }], apps), null);
+  assert.equal(appWindow(app('Files'), [{ address: '0xa', class: '', initialClass: 'org.gnome.Nautilus' }], apps).address, '0xa');
+  assert.equal(appWindow(null, windows, apps), null);
+  assert.equal(appWindow(app('Files'), null, apps), null);
 });

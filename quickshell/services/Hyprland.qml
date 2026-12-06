@@ -347,7 +347,8 @@ QtObject {
                 fullscreenClient: details.fullscreenClient,
                 grouped: details.grouped !== undefined && details.grouped !== null
                     ? nativeSequence(details.grouped) : undefined,
-                group: nativeSequence(details.group) });
+                group: nativeSequence(details.group),
+                focusHistoryID: typeof details.focusHistoryID === 'number' ? details.focusHistoryID : -1 });
             objects.push(toplevel);
             addresses.push(address);
         }

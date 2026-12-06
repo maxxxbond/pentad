@@ -76,6 +76,9 @@ PanelWindow {
             // Shift+Enter runs the clipboard's other choice: copy when Enter pastes, paste when it copies.
             if (shift && spotlight.page === 'results' && spotlight.selectedResult?.category === 'clipboard')
                 spotlight.runAction(spotlight.clipboardPastes ? 'copy' : 'paste');
+            // Shift+Enter on an app that already has a window opens a new one instead of switching.
+            else if (shift && spotlight.page === 'results' && spotlight.selectedResult?.category === 'app')
+                spotlight.activate(undefined, false, false, false, undefined, true);
             else if (spotlight.page === 'actions') spotlight.runAction(spotlight.actions[spotlight.actionIndex]?.id);
             else spotlight.activate();
         } else return;

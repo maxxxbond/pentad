@@ -35,7 +35,8 @@ export function indexApplications(entries, preferredIds = []) {
     const command = Array.isArray(entry.command) || (entry.command && typeof entry.command.length === 'number')
       ? Array.from(entry.command).map(String).join(' ') : '';
     apps.push({ id: entry.id + '.desktop', name: entry.name, comment: String(entry.comment || ''),
-      iconName: String(entry.icon || ''), exec: String(entry.execString || command), keywords, categories });
+      iconName: String(entry.icon || ''), exec: String(entry.execString || command), keywords, categories,
+      startupClass: String(entry.startupClass || '') });
   }
   const unique = new Map();
   for (const app of apps) {
@@ -59,4 +60,37 @@ export function iconCandidates(name, steamIcons = {}) {
   }
   names.push('application-x-executable');
   return names.filter(Boolean);
+}
+
+// Window classes and desktop ids compare without case, a ".desktop" suffix or punctuation.
+const classToken = value => String(value || '').toLowerCase().replace(/\.desktop$/, '').replace(/[^a-z0-9]+/g, '');
+const lastPart = value => String(value || '').replace(/\.desktop$/, '').split('.').pop();
+
+// The open window that belongs to a launcher entry, most recently focused first, or null.
+// A window matches by its class (or the class it started with) against the desktop id, the last
+// part of a reverse-DNS id (org.mozilla.firefox and "firefox"), StartupWMClass, and the program
+// name. The program only counts when no other entry runs it and it gets no URL: Steam games all run
+// `steam steam://…` and browser web apps run the browser, and those must still launch.
+export function appWindow(app, windows, apps = []) {
+  if (!app || typeof app.id !== 'string' || !Array.isArray(windows)) return null;
+  const keys = new Set([classToken(app.id), classToken(app.startupClass)]);
+  if (app.id.replace(/\.desktop$/, '').includes('.')) keys.add(classToken(lastPart(app.id)));
+  const exec = String(app.exec || '');
+  const name = program(exec);
+  if (name && !/:\/\//.test(exec)) {
+    let shared = 0;
+    for (let i = 0; Array.isArray(apps) && i < apps.length && shared < 2; i++) if (program(String(apps[i]?.exec || '')) === name) shared++;
+    if (shared <= 1) keys.add(classToken(name));
+  }
+  keys.delete('');
+  let best = null;
+  for (const window of windows) {
+    if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]+$/i.test(window.address)) continue;
+    const classes = [window.class, window.initialClass].filter(Boolean);
+    if (!classes.some(value => keys.has(classToken(value)) || (String(value).includes('.') && keys.has(classToken(lastPart(value))))))
+      continue;
+    const order = Number.isInteger(window.focusHistoryID) && window.focusHistoryID >= 0 ? window.focusHistoryID : Infinity;
+    if (!best || order < best.order) best = { window, order };
+  }
+  return best ? best.window : null;
 }

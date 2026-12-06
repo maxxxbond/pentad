@@ -35,6 +35,8 @@ QtObject {
     property string filesQuery: ''
     // Open windows, read from Hyprland when Spotlight opens.
     property var windows: []
+    // Every open window, read on open too: an app result switches to its window instead of launching again.
+    property var openWindows: []
     // Result sources: the built-in ones and those widget manifests declare under "spotlight".
     readonly property string helpersDir: services.config.helperPath.replace(/\/[^/]*$/, '')
     readonly property var builtinSources: [
@@ -111,6 +113,7 @@ QtObject {
     })
     readonly property var actions: [ ...(!pending && selectedResult ? [
         { id: 'primary', label: primaryLabel(selectedResult), shortcut: 'Enter' },
+        ...(appWindowFor(selectedResult) ? [{ id: 'new-window', label: tr('Open new window'), shortcut: 'Shift+Enter' }] : []),
         ...(selectedResult.category === 'app' ? [{ id: 'pin', label: history.pinned.includes(selectedResult.id)
             ? tr('Unpin') : tr('Pin'), shortcut: 'Ctrl+Shift+P' }] : []),
         ...(selectedResult.category === 'clipboard' ? [
@@ -276,7 +279,8 @@ QtObject {
         pasteTarget = typeof services.hyprland?.activeWindow === 'function' ? services.hyprland.activeWindow() : null;
         pendingPaste = null; pasteTimer.stop();
         pointerSeen = false;
-        windows = windowsEnabled ? currentWindows() : [];
+        openWindows = currentWindows();
+        windows = windowsEnabled ? openWindows.filter(row => row.address !== pasteTarget?.address) : [];
         session.open(); visible = true; search();
         loadHistory();
         loadSources();
@@ -289,9 +293,22 @@ QtObject {
     }
     function currentWindows() {
         if (typeof services.hyprland?.nativeClientRows !== 'function' || services.preview) return [];
-        return services.hyprland.nativeClientRows().rows.filter(row => row.mapped !== false && row.address !== pasteTarget?.address)
+        return services.hyprland.nativeClientRows().rows.filter(row => row.mapped !== false)
             .map(row => ({ address: row.address, title: row.title, class: row.class || row.initialClass,
-                workspace: row.workspace?.id ?? '' }));
+                initialClass: row.initialClass, focusHistoryID: row.focusHistoryID, workspace: row.workspace?.id ?? '' }));
+    }
+    // The open window of an app result, or null.
+    function appWindowFor(result) {
+        if (result?.category !== 'app' || !openWindows.length) return null;
+        const id = result.actions[0]?.data?.desktopId;
+        const app = catalog.find(entry => entry.id === id);
+        return app ? Apps.appWindow(app, openWindows, catalog) : null;
+    }
+    function focusWindow(address) {
+        if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
+        services.hyprland.dispatch('hl.dsp.focus({ window = ' + JSON.stringify('address:' + address) + ' })',
+            'focuswindow address:' + address);
+        return true;
     }
     function loadSources() {
         if (services.preview || services.safeMode) return;
@@ -333,7 +350,7 @@ QtObject {
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
         query = ''; results = []; selectedIndex = 0; page = 'results';
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
-        files = []; filesQuery = ''; sourceAnswered = ({}); windows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
+        files = []; filesQuery = ''; sourceAnswered = ({}); windows = []; openWindows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
         selectionText = null; textCache.clear();
     }
     function clipTextId(result) {
@@ -492,7 +509,7 @@ QtObject {
         });
     }
     function primaryLabel(result) {
-        if (result?.category === 'window') return tr('Switch to');
+        if (result?.category === 'window' || appWindowFor(result)) return tr('Switch to');
         if (result?.category === 'command') return tr('Run');
         if (result?.category === 'source') return tr(result.actions[0]?.label || 'Open');
         return result?.category === 'app' || result?.category === 'file' ? tr('Open')
@@ -525,16 +542,24 @@ QtObject {
         else if (id === 'copy') activate(selectedIndex, false, false, false, false);
         else if (id === 'paste') activate(selectedIndex, false, false, false, true);
         else if (id === 'reveal') activate(selectedIndex, false, false, true);
+        else if (id === 'new-window') activate(selectedIndex, false, false, false, undefined, true);
         else if (id.startsWith('source-')) runResult(selectedResult, Number(id.slice(7)));
         else activate(selectedIndex, id === 'delete');
     }
     // paste: undefined follows the Enter setting, false only copies, true pastes into pasteTarget.
-    function activate(index, remove, keepOpen, reveal, paste) {
+    // An app that already has a window switches to it (on any workspace); newWindow launches it again.
+    function activate(index, remove, keepOpen, reveal, paste, newWindow) {
         if (services.preview || services.safeMode || pending) return false;
         if (index !== undefined) selectedIndex = index;
         const result = selectedResult;
         if (!result) return false;
         if (['window', 'command', 'source'].includes(result.category)) return runResult(result, 0);
+        const open = newWindow ? null : appWindowFor(result);
+        if (open) {
+            remember(result);
+            close();
+            return focusWindow(open.address);
+        }
         const target = pasteTarget;
         const pasting = result.category === 'clipboard' && !remove && !keepOpen && !!target
             && (paste === undefined ? clipboardPastes : paste);
@@ -598,9 +623,7 @@ QtObject {
             const address = result.actions[0].data.address;
             if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
             close();
-            services.hyprland.dispatch('hl.dsp.focus({ window = ' + JSON.stringify('address:' + address) + ' })',
-                'focuswindow address:' + address);
-            return true;
+            return focusWindow(address);
         }
         const entry = result.actions[actionIndex]?.data;
         if (!entry) return false;
