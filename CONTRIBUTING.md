@@ -1,6 +1,6 @@
 # Contributing to Pentad
 
-Thank you for helping. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Pick an open issue, or propose a focused improvement first. Visual fixes, documentation corrections and test scenario reports are always useful.
+Thank you for helping. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Pick an open issue (the [roadmap](docs/roadmap.md) lists them by version, with good first issues marked), or propose a focused improvement first. Visual fixes, documentation corrections and test scenario reports are always useful.
 
 ## Reporting problems
 
