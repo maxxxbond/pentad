@@ -4,6 +4,7 @@ import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
 import "../../logic/spotlight-sources.mjs" as Sources
+import "../../logic/gamepad.mjs" as Pad
 
 // The game hub over the whole screen (shell/GameOverlayHost.qml): Now, Games, Replays and Stats
 // (logic/game-library.mjs). Alt+Z opens it on Now, the gamepad's guide button on Now during a game
@@ -139,156 +140,176 @@ Item {
         }
     }
 
-    // ---- the header: the hub's name, the tabs, the time ----
+    // The hub is laid out for a 1920×1080 screen and scaled up as one picture on a larger one, so a
+    // 1440p or 4K screen sees the same proportions instead of small type in empty space.
     Item {
-        id: header
-        x: Metrics.space6 * 2
-        y: Metrics.space6
-        width: parent.width - 4 * Metrics.space6
-        height: Metrics.controlLarge
-        Row {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Metrics.space3
-            PentadIcon {
+        id: stage
+        readonly property real zoom: Math.max(1, Math.min(root.width / 1920, root.height / 1080))
+        width: root.width / zoom
+        height: root.height / zoom
+        scale: zoom
+        transformOrigin: Item.TopLeft
+
+        // ---- the header: the tabs on the left; the pad and the time on the right ----
+        Item {
+            id: header
+            x: Metrics.space6 * 2
+            y: Metrics.space6
+            width: parent.width - 4 * Metrics.space6
+            height: Metrics.controlLarge
+            Row {
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                source: root.icon('activity/sports-esports')
-                pixelSize: Metrics.panelIcon + 4
-                color: Theme.tokens.accent
+                spacing: Metrics.space2
+                HubButtonHint {
+                    family: root.padFamily
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.padConnected
+                    button: 'lb'
+                }
+                PentadSmoothTabs {
+                    id: tabs
+                    objectName: 'game-hub-tabs'
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 520
+                    panelHeight: 0
+                    activateOnPress: true
+                    accessibleName: root.t('Game hub')
+                    options: [
+                        { value: 'now', label: root.t('Now') },
+                        { value: 'games', label: root.t('Games') },
+                        { value: 'replays', label: root.t('Replays') },
+                        { value: 'stats', label: root.t('Stats') }
+                    ]
+                    currentIndex: Library.HUB_TABS.indexOf(root.tab)
+                    onActivated: index => root.showTab(Library.HUB_TABS[index])
+                }
+                HubButtonHint {
+                    family: root.padFamily
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.padConnected
+                    button: 'rb'
+                }
             }
-            PentadText {
+            Row {
+                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                role: 'title'
-                solid: true
-                font.weight: Font.DemiBold
-                color: Theme.tokens.textStrong
-                text: root.t('Games')
+                spacing: Metrics.space5
+                // The pad in hand and its battery, red when it runs low.
+                Row {
+                    id: padStatus
+                    readonly property var pad: root.services.gamepad && (root.services.gamepad.pads || []).length > 0 ? root.services.gamepad.pads[0] : null
+                    readonly property bool low: !!pad && pad.battery !== null && pad.battery <= 20 && !pad.charging
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space2
+                    visible: !!pad
+                    PentadIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: root.icon(Pad.familyIcon(padStatus.pad ? padStatus.pad.family : ''))
+                        pixelSize: Metrics.panelIcon
+                        color: padStatus.low ? Theme.tokens.error : Theme.tokens.text
+                    }
+                    PentadText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: 'body'
+                        solid: true
+                        color: padStatus.low ? Theme.tokens.error : Theme.tokens.text
+                        text: !padStatus.pad ? '' : Pad.shortPadName(padStatus.pad.name) + (padStatus.pad.battery !== null ? '  ·  ' + padStatus.pad.battery + '%' : '')
+                    }
+                }
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    role: 'title'
+                    solid: true
+                    font.weight: Font.DemiBold
+                    color: Qt.alpha(Theme.tokens.textStrong, 1)
+                    text: Qt.formatTime(new Date(root.now), 'hh:mm')
+                }
             }
         }
+
+        // ---- the tabs ----
+        Item {
+            id: page
+            anchors.top: header.bottom
+            anchors.topMargin: Metrics.space6
+            anchors.bottom: footer.top
+            anchors.bottomMargin: Metrics.space5
+            x: header.x
+            width: header.width
+
+            GameHubNow {
+                id: nowTab
+                anchors.fill: parent
+                visible: root.tab === 'now'
+                services: root.services
+                presented: root.presented && visible
+                library: root.library
+                featured: root.featured
+                onLaunchRequested: game => root.launch(game)
+                onTabRequested: name => root.showTab(name)
+                onCloseRequested: root.closeRequested()
+            }
+            GameHubLibrary {
+                id: gamesTab
+                anchors.fill: parent
+                visible: root.tab === 'games'
+                services: root.services
+                presented: root.presented && visible
+                library: root.library
+                featured: root.featured
+                onLaunchRequested: game => root.launch(game)
+                onClipsRequested: title => {
+                    replaysTab.showGame(title);
+                    root.showTab('replays');
+                }
+            }
+            GameHubReplays {
+                id: replaysTab
+                anchors.fill: parent
+                visible: root.tab === 'replays'
+                services: root.services
+                presented: root.presented && visible
+                onCloseRequested: root.closeRequested()
+            }
+            GameHubStats {
+                id: statsTab
+                anchors.fill: parent
+                visible: root.tab === 'stats'
+                services: root.services
+                presented: root.presented && visible
+            }
+        }
+
+        // ---- what the buttons do here ----
         Row {
-            anchors.centerIn: parent
-            spacing: Metrics.space2
+            id: footer
+            anchors.right: header.right
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Metrics.space6
+            spacing: Metrics.space5
+            visible: root.padConnected
+            height: Metrics.controlMedium
             HubButtonHint {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.padConnected
-                button: 'lb'
-            }
-            PentadSmoothTabs {
-                id: tabs
-                objectName: 'game-hub-tabs'
-                anchors.verticalCenter: parent.verticalCenter
-                width: 520
-                panelHeight: 0
-                activateOnPress: true
-                accessibleName: root.t('Game hub')
-                options: [
-                    { value: 'now', label: root.t('Now') },
-                    { value: 'games', label: root.t('Games') },
-                    { value: 'replays', label: root.t('Replays') },
-                    { value: 'stats', label: root.t('Stats') }
-                ]
-                currentIndex: Library.HUB_TABS.indexOf(root.tab)
-                onActivated: index => root.showTab(Library.HUB_TABS[index])
+                button: 'a'
+                label: root.tab === 'games' ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
+                visible: label !== ''
             }
             HubButtonHint {
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.padConnected
-                button: 'rb'
+                button: 'x'
+                label: root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
+                visible: label !== ''
             }
-        }
-        PentadText {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            role: 'title'
-            solid: true
-            color: Theme.tokens.textStrong
-            text: Qt.formatTime(new Date(root.now), 'hh:mm')
-        }
-    }
-
-    // ---- the tabs ----
-    Item {
-        id: page
-        anchors.top: header.bottom
-        anchors.topMargin: Metrics.space6
-        anchors.bottom: footer.top
-        anchors.bottomMargin: Metrics.space5
-        x: header.x
-        width: header.width
-
-        GameHubNow {
-            id: nowTab
-            anchors.fill: parent
-            visible: root.tab === 'now'
-            services: root.services
-            presented: root.presented && visible
-            library: root.library
-            featured: root.featured
-            onLaunchRequested: game => root.launch(game)
-            onTabRequested: name => root.showTab(name)
-            onCloseRequested: root.closeRequested()
-        }
-        GameHubLibrary {
-            id: gamesTab
-            anchors.fill: parent
-            visible: root.tab === 'games'
-            services: root.services
-            presented: root.presented && visible
-            library: root.library
-            featured: root.featured
-            onLaunchRequested: game => root.launch(game)
-            onClipsRequested: title => {
-                replaysTab.showGame(title);
-                root.showTab('replays');
+            HubButtonHint {
+                family: root.padFamily
+                anchors.verticalCenter: parent.verticalCenter
+                button: 'b'
+                label: root.capture.editing ? root.t('Back') : root.t('Close')
             }
-        }
-        GameHubReplays {
-            id: replaysTab
-            anchors.fill: parent
-            visible: root.tab === 'replays'
-            services: root.services
-            presented: root.presented && visible
-            onCloseRequested: root.closeRequested()
-        }
-        GameHubStats {
-            id: statsTab
-            anchors.fill: parent
-            visible: root.tab === 'stats'
-            services: root.services
-            presented: root.presented && visible
-        }
-    }
-
-    // ---- what the buttons do here ----
-    Row {
-        id: footer
-        anchors.right: header.right
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Metrics.space6
-        spacing: Metrics.space5
-        visible: root.padConnected
-        height: Metrics.controlMedium
-        HubButtonHint {
-            family: root.padFamily
-            anchors.verticalCenter: parent.verticalCenter
-            button: 'a'
-            label: root.tab === 'games' ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
-            visible: label !== ''
-        }
-        HubButtonHint {
-            family: root.padFamily
-            anchors.verticalCenter: parent.verticalCenter
-            button: 'x'
-            label: root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
-            visible: label !== ''
-        }
-        HubButtonHint {
-            family: root.padFamily
-            anchors.verticalCenter: parent.verticalCenter
-            button: 'b'
-            label: root.capture.editing ? root.t('Back') : root.t('Close')
         }
     }
 }

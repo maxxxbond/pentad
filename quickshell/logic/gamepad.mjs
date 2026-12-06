@@ -71,6 +71,13 @@ export function lightbarColor(choice, accent, custom) {
   return vivid ? vivid.toLowerCase() : null;
 }
 
+// A pad's name without the words every pad has: "DualSense Wireless Controller" reads "DualSense".
+export function shortPadName(name) {
+  const text = String(name || '').trim();
+  const short = text.replace(/\s+(?:wireless\s+)?(?:controller|gamepad)$/i, '').trim();
+  return short || text;
+}
+
 // A pad's family from its name, for pads only BlueZ or UPower know (no USB vendor at hand).
 export function familyOfName(name) {
   const text = String(name || '').toLowerCase();

@@ -237,7 +237,8 @@ HubTab {
             font.pixelSize: Metrics.textHero * 1.5
             font.weight: Font.Bold
             font.letterSpacing: -Metrics.space1 / 2
-            color: Theme.tokens.textStrong
+            // Opaque: a translucent ink goes grey over the game's picture.
+            color: Qt.alpha(Theme.tokens.textStrong, 1)
             text: root.shown ? root.shown.title : ''
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
@@ -251,8 +252,8 @@ HubTab {
             spacing: Metrics.space6 + Metrics.space3
             Repeater {
                 model: !root.shown ? [] : [
-                    { value: root.shown.week > 0 ? root.duration(root.shown.week) : '—', label: root.t('this week') },
-                    { value: root.shown.total > 0 ? root.duration(root.shown.total) : '—', label: root.t('in all') },
+                    { value: root.shown.week >= 60 ? root.duration(root.shown.week) : '—', label: root.t('this week') },
+                    { value: root.shown.total >= 60 ? root.duration(root.shown.total) : '—', label: root.t('in all') },
                     { value: String(root.shown.clips || 0), label: root.t('clips') }
                 ]
                 delegate: Column {
@@ -262,12 +263,13 @@ HubTab {
                     PentadText {
                         role: 'title'
                         solid: true
-                        font.weight: Font.DemiBold
-                        color: Theme.tokens.textStrong
+                        font.pixelSize: Metrics.textTitle + Metrics.space1
+                        font.weight: Font.Bold
+                        color: Qt.alpha(Theme.tokens.textStrong, 1)
                         text: fact.modelData.value
                     }
                     PentadText {
-                        role: 'caption'
+                        role: 'body'
                         solid: true
                         color: Theme.tokens.text
                         text: fact.modelData.label
