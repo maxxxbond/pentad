@@ -1,0 +1,43 @@
+# Center panel
+
+A click on the island (or a file held over the bar's centre) opens the center panel: one surface,
+the island unfolded, with cards on a grid of square cells. It replaces the activity menu's tabs
+(Media, LocalSend or Phone, Stash, Cloud).
+
+## Grid
+
+`quickshell/logic/center-panel.mjs` places the cards; `tests/quickshell/center-panel.test.mjs` covers it.
+
+- A cell is 144 × 144 px with 12 px between cells. Card sizes: S 1 × 1, M 2 × 1, L 2 × 2, XL 2 × 3.
+  Each card lists the sizes it can be drawn at (`CARDS`); only the Stash is XL.
+- The Stash stands in the middle, under the island. Beside it stand bands two cells wide, growing
+  outward. A band stacks its cards from the top; two S cards share a row.
+- A card with nothing to show takes no cells: the music card without a player, the phone card without
+  a paired phone in reach, the sound mix without a game, voice chat or music stream, the weather card
+  without a weather widget whose city it can follow, the event card without a timed event today or
+  tomorrow. The cards below move up, an empty band goes, and the panel narrows by whole bands.
+- The panel is the box of all the cells, at least three rows tall, and stays centred under the island.
+  When the screen is too narrow, the outermost bands drop first, from the wider side.
+- `SurfaceHost` takes the surface width from the panel's `implicitWidth` plus the shoulders and padding.
+
+## Default cards
+
+| Card | Size | What it does |
+| --- | --- | --- |
+| Stash | XL | `StashQuick`: drop zone, recent photos and rows, "All of Stash". |
+| Music | M | Cover, title, artist, previous, play or pause, next. The island keeps lyrics, seek and sources. |
+| Focus | S | Starts a focus session of the Settings length or ends the one that runs; time left and a ring. |
+| Phone | S | Battery, Find my phone, Send clipboard; files and links dropped on it go to the phone. |
+| Sound mix | M, L | `SoundMix`; with three roles it grows to L. |
+| Calendar | L | `PanelCalendar` with the day's agenda. |
+| Weather | S | Temperature and condition for the first weather widget's city. |
+| Next event | S | When (now, in N minutes, at a time, tomorrow) and the title; a press joins a web link. |
+
+Each card holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
+Big numbers (focus time, temperature) use the `display` text role, so a dot-matrix theme can restyle
+them later.
+
+## Not yet
+
+- Choosing, moving and resizing cards (an edit mode with dashed empty cells) and storing the layout.
+- A setting for how files are sent (KDE Connect, LocalSend or ask each time).

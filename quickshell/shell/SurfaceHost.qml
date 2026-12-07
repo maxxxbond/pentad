@@ -80,7 +80,10 @@ PanelWindow {
     // screen edge the surface is flush with.
     readonly property int shadowRoom: Metrics.overlayShadowRoom
     readonly property int bottomRoom: !sideSurface || sideSurfaceHeightOverride > 0 ? shadowRoom : 0
-    implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + shadowRoom : 508 + 2 * shadowRoom
+    // The center panel sets its own width in whole cells (features/center); the shoulders and padding go around it.
+    readonly property real activityWidth: body.item && body.item.implicitWidth > 0 ? body.item.implicitWidth : 420
+    implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + shadowRoom
+        : activityWidth + 2 * (shoulder + Metrics.activityPadding) + 2 * shadowRoom
     implicitHeight: parked ? 1 : sideSurface
         ? Math.max(0, sideSurfaceHeightOverride > 0
             ? Math.min(sideSurfaceHeightOverride, barWindow.screen ? barWindow.screen.height : 800) + bottomRoom

@@ -167,15 +167,12 @@ ShellRoot {
                     originalActivityHeight = bar.popup.height;
                     root.services.popups.closeSurface('right', bar.outputId);
                     root.check('activity-open-reuses-prepared-content', bar.popup.activityContent === root.preparedActivityContent);
-                    const tab = root.findNamed(bar.popup.activityContent, 'activity-tab-3');
-                    root.check('activity-tab-press-dispatched', !!tab && root.pointer.mousePress(tab,
-                        tab.width / 2, tab.height / 2, Qt.LeftButton, Qt.NoModifier, 0));
-                    root.check('activity-tab-changes-before-release', bar.popup.activityContent.currentIndex === 3);
-                    root.check('activity-tab-release-dispatched', !!tab && root.pointer.mouseRelease(tab,
-                        tab.width / 2, tab.height / 2, Qt.LeftButton, Qt.NoModifier, 0));
-                    root.check('activity-tab-release-retains-selection', bar.popup.activityContent.currentIndex === 3);
+                    // The surface is as wide as the panel's cells plus its shoulders and padding.
+                    root.check('activity-width-follows-the-panel', bar.popup.width === bar.popup.activityContent.implicitWidth
+                        + 2 * (Metrics.attachedShoulder + Metrics.activityPadding) + 2 * bar.popup.shadowRoom);
+                    bar.popup.activityContent.message = 'Fixture message';
                 } else if (activityStep === 2) {
-                    root.check('activity-tab-resizes-without-reserving-desktop-space', bar.popup.height !== originalActivityHeight
+                    root.check('activity-content-resizes-without-reserving-desktop-space', bar.popup.height !== originalActivityHeight
                         && bar.popup.exclusiveZone === 0);
                     root.services.popups.close();
                     interval = 80;
@@ -195,8 +192,8 @@ ShellRoot {
                         && !bar.popup.activityContent.visible);
                     root.services.popups.open('activity', bar.outputId);
                 } else {
-                    root.check('activity-reopen-preserves-selected-tab', bar.popup.activityContent === root.preparedActivityContent
-                        && bar.popup.activityContent.currentIndex === 3);
+                    root.check('activity-reopen-reuses-the-panel', bar.popup.activityContent === root.preparedActivityContent
+                        && bar.popup.activityContent.visible);
                     bar.popup.open = false;
                 }
                 if (activityStep++ < 6) step--;
@@ -248,7 +245,6 @@ ShellRoot {
             } else if (step === 13) {
                 root.check('reduced-motion-closes-without-travel', !bar.popup.open);
                 root.services.popups.open('activity', bar.outputId);
-                bar.popup.activityContent.selectTab(1);
             } else if (step === 14) {
                 root.check('reduced-motion-activity-opens-without-travel', bar.popup.open
                     && bar.popup.slideProgress === 1 && bar.popup.activitySurface.y === 0);

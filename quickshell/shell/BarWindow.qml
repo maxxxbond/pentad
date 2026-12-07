@@ -3,11 +3,12 @@ import Quickshell
 import Quickshell.Wayland
 import "../services"
 import "../features/bar"
-import '../features/media'
+import '../features/center'
 import '../features/system'
 import '../features/notifications'
 import '../features/sidebar'
 import qs.components
+import qs.theme
 
 PanelWindow {
     id: window
@@ -184,10 +185,13 @@ PanelWindow {
     }
     Component {
         id: activityPanel
-        ActivityMenu {
+        CenterPanel {
             services: window.activityServices
             stashServices: window.services
             outputId: window.outputId
+            // The panel and its shoulders stay clear of the screen edges; outer bands drop beyond that.
+            maxWidth: (window.screen ? window.screen.width : 1280)
+                - 2 * (Metrics.attachedShoulder + Metrics.activityPadding + Metrics.overlayShadowRoom + Metrics.space6)
             readOnly: window.services.preview || window.services.safeMode
             onCloseRequested: window.services.popups.closeSurface('activity', window.outputId)
         }

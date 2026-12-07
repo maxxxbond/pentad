@@ -56,8 +56,6 @@ Item {
             services.popups.open(name, outputId);
             openedSurface = name;
         }
-        if (name === 'activity' && surfaceHost.activityContent)
-            surfaceHost.activityContent.selectTab(2);
     }
     function sideAt(x) { return x < sidebarWidth ? 'left' : x <= centerRight && !stashExporting ? 'activity' : ''; }
     function stopRefusing() {
@@ -204,13 +202,6 @@ Item {
         target: root.leftHost.leftContent || null
         ignoreUnknownSignals: true
         function onDropHandled() { if (root.openedSurface === 'left') root.openedSurface = ''; }
-    }
-    Connections {
-        target: root.surfaceHost
-        function onActivityContentChanged() {
-            if (root.destination === 'activity' && root.services.popups.isOpen('activity', root.outputId)
-                    && root.surfaceHost.activityContent) root.surfaceHost.activityContent.selectTab(2);
-        }
     }
     // While a file the Stash takes is held over the bar's activity side, the panel's drop zones are
     // already awake, so the target is visible before the pointer reaches it.

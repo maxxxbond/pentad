@@ -6,7 +6,7 @@ Panels opened by drag close 220 ms after the drag leaves their interaction area;
 
 Content the tools cannot use (anything but a URI list or plain text, for example a web image offered only as HTML) is refused over the left zone. A drag that rests there for the dwell is told why: a fainter capsule appears over the left group and stands still, and the bar's tooltip reads "Інструменти беруть файли, посилання й текст" / "Tools take files, links and text". The entering event of every drag is accepted so the bar keeps tracking it; later moves over a place that does not take it are refused.
 
-In the activity panel, drag over the Stash or LocalSend tab to select that destination. The Stash accepts local file URI lists, web-image HTML, bookmarks and text. It deduplicates stored entries and keeps local originals in place. Its rows and photos export CopyAction URI lists without moving: the local file while it exists, otherwise the web address (the image itself for a web image, the page for a link or a Spotify track), which also goes as `text/plain`. Notes do not drag out. LocalSend accepts the same files and launches the installed application with separate decoded absolute path arguments. Device selection happens in LocalSend; handing off files does not confirm a network transfer. The installed application's changelog and [upstream argument loader](https://github.com/localsend/localsend/blob/main/app/lib/provider/selection/selected_sending_files_provider.dart) establish support for initial file paths. Cloud remains unavailable until a folder adapter is configured.
+In the center panel, the Stash card and the phone card take drops. The Stash accepts local file URI lists, web-image HTML, bookmarks and text. It deduplicates stored entries and keeps local originals in place. Its rows and photos export CopyAction URI lists without moving: the local file while it exists, otherwise the web address (the image itself for a web image, the page for a link or a Spotify track), which also goes as `text/plain`. Notes do not drag out. The phone card takes local files and links and sends them through KDE Connect ([phone.md](phone.md)).
 
 The sidebar accepts URI lists and plain text including charset MIME variants. Typed compatibility checks preserve the selected tool and draft on unsupported input. A refused drop says why in a hint at the point of release for four seconds, and the reason stays in the drawer until the next attempt. General drops offer compatible tools and quick actions (see Sidebar drag mode); targeted drops populate the selected tool, requiring replace/append when a draft already exists unless they arrive through a quick action. Drops never run a tool or send an AI request. Local file type/content checks use the existing bounded reader.
 
@@ -27,7 +27,7 @@ node scripts/test-quickshell-headless.mjs --scenario sidebar-tools --report /tmp
 
 ## Stash window
 
-Shelf is now called Stash. Only the user-visible name changed; the widget id `pentad.shelf`, the state file `shelf.json`, `services.shelf`, `features/shelf/` and the scenario names `shelf` and `shelf-files` stay as they are. The tile grid (`ShelfGrid`, `FileTile`, `ContentTile`) is retired. The Stash is one compact view, `StashView`, shown in a window of its own, plus a quick tab in the activity menu. The sections after this one describe the earlier tile grid and keep their history; where they say "tile", "card" or "grid", read "row" or "photo", and the old 50-entry limit is now 300 unpinned plus 50 pinned entries.
+Shelf is now called Stash. Only the user-visible name changed; the widget id `pentad.shelf`, the state file `shelf.json`, `services.shelf`, `features/shelf/` and the scenario names `shelf` and `shelf-files` stay as they are. The tile grid (`ShelfGrid`, `FileTile`, `ContentTile`) is retired. The Stash is one compact view, `StashView`, shown in a window of its own, plus its card in the center panel. The sections after this one describe the earlier tile grid and keep their history; where they say "tile", "card" or "grid", read "row" or "photo", and the old 50-entry limit is now 300 unpinned plus 50 pinned entries.
 
 ### Opening it
 
@@ -38,7 +38,7 @@ Shelf is now called Stash. Only the user-visible name changed; the widget id `pe
   ```
 
 - The `stash` command of the `pentad` IPC target, with the payload `{"action": "toggle"}` (the default), `"open"` or `"close"`.
-- The "Увесь Сховок · N" / "All of Stash · N" button in the activity menu's quick tab.
+- The "Увесь Сховок · N" / "All of Stash · N" button on the center panel's Stash card.
 - The `pentad.shelf` bar widget button.
 
 In `window` mode the shortcut focuses the open window instead of hiding it.
@@ -82,7 +82,7 @@ The limits are 300 unpinned plus 50 pinned entries, and the document stays at or
 
 ### Quick tab
 
-The activity menu's Stash tab is a compact drop-and-grab view, not a second Stash. It shows a 92 px drop zone only while a drag hovers the tab or while the Stash is empty; at rest beside entries the zone takes no room. Below it come up to 6 recent photos, the 3 latest other rows and the "Увесь Сховок · N" button, which opens the Stash and closes the menu. A drag that started in the Stash does not drop back onto the bar's centre, so a Stash item never lands in the Stash again. The activity menu may not be built yet when a drag reaches the bar's centre (see [popups](popups.md)): the drag starts building it during the dwell, and a drop that arrives first opens the menu, which finishes the build before the drop reaches the Stash tab.
+The center panel's Stash card is a compact drop-and-grab view, not a second Stash. It shows a 92 px drop zone only while a drag hovers the card or while the Stash is empty; at rest beside entries the zone takes no room. Below it come up to 6 recent photos, the 3 latest other rows and the "Увесь Сховок · N" button, which opens the Stash and closes the menu. A drag that started in the Stash does not drop back onto the bar's centre, so a Stash item never lands in the Stash again. The activity menu may not be built yet when a drag reaches the bar's centre (see [popups](popups.md)): the drag starts building it during the dwell, and a drop that arrives first opens the menu, which finishes the build before the drop reaches the Stash card.
 
 ### Verification
 
@@ -173,9 +173,8 @@ Every movement is a damped spring (`PentadSpring`, stepped by `quickshell/logic/
 
 It is the drop zone of every built-in surface:
 
-- **LocalSend tab**: awake while a file is held over the bar's activity side or the panel; after the files are handed to LocalSend the zone shows its check, "Handed to LocalSend", for 2.6 s.
 - **Stash window**: after a drop is taken the zone stays up for 1.4 s with "Added to Stash" and the check, then fades to reveal the list.
-- **Stash quick tab**: as soon as the bar's activity side holds a file the Stash takes (`DragIngress` binds the panel's `dragAwake`), the zone opens to 176 px with its circle, awake, before the pointer reaches the panel; as the empty tab's invitation at rest it is a 92 px strip with only the title.
+- **Stash card**: as soon as the bar's activity side holds a file the Stash takes (`DragIngress` binds the panel's `dragAwake`), the zone opens to 176 px with its circle, awake, before the pointer reaches the panel; as the empty card's invitation at rest it is a 92 px strip with only the title.
 - **Sidebar drag mode**: the zone exists only while a file is held, so it is always awake; the open tool's icon sits in the circle and the drawer takes over after the drop.
 
 The dashed `PentadDropZone` was removed from `qs.components`; an external widget that used it switches to `PentadFileDrop`, setting `title` and `hint` (the old breadcrumb footer has no counterpart). `DropOutline` still draws the dashed rim on small targets such as sidebar tiles and overview workspaces.

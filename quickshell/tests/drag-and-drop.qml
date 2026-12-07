@@ -67,9 +67,7 @@ ShellRoot {
         }
     }
     property QtObject menu: QtObject {
-        property int currentIndex: 0
         property var shelfGrid: quick
-        function selectTab(index) { currentIndex = index; }
     }
     property QtObject sidebar: QtObject {
         property string text: ''
@@ -113,7 +111,7 @@ ShellRoot {
                 const drop = root.offer('text/uri-list', 'file:///tmp/Caf%C3%A9%20notes.txt\r\n');
                 ingress.receive(drop);
                 root.check('bar-file-drop-reveals-shelf-and-adds-reference', drop.accepted
-                    && root.popups.surface === 'activity' && root.menu.currentIndex === 2
+                    && root.popups.surface === 'activity'
                     && root.shelf.entries.length === 1);
                 root.host.dragHovered = true;
             } else if (root.phase === 1) {
@@ -217,7 +215,6 @@ ShellRoot {
                 // it, and a drop that arrives before it exists lands in the Stash once opening builds it.
                 root.host.activityContent = null;
                 root.host.prepared = [];
-                root.menu.currentIndex = 0;
                 root.activityUnbuilt = true;
                 const before = root.shelf.entries.length;
                 ingress.enter(root.hover(250), true);
@@ -225,7 +222,7 @@ ShellRoot {
                 const early = root.offer('text/uri-list', 'file:///tmp/early.txt\r\n');
                 ingress.receive(early);
                 root.check('unbuilt-activity-menu-takes-a-drop-once-built', preparing && early.accepted
-                    && root.host.activityContent === root.menu && root.menu.currentIndex === 2
+                    && root.host.activityContent === root.menu
                     && root.shelf.entries.length === before + 1 && quick.message === '');
                 root.popups.closeSurface('activity', 'fixture');
                 // Content the tools cannot use: the enter is accepted so the drag stays tracked, the

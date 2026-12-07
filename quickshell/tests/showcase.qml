@@ -10,6 +10,7 @@ import qs.services
 import qs.components
 import qs.features.bar
 import qs.features.media
+import qs.features.center
 import qs.features.screenshot
 import qs.features.sidebar
 import qs.features.system
@@ -1115,15 +1116,15 @@ ShellRoot {
                 visible: root.scene === 'media'
                 x: (parent.width - width) / 2
                 y: root.barHeight
-                width: 508
+                width: menu.implicitWidth + 2 * (Metrics.attachedShoulder + Metrics.activityPadding)
                 height: menu.implicitHeight + 24
                 extent: Metrics.attachedRadius
                 concaveShoulder: Metrics.attachedShoulder
                 joinOffset: 0
                 fill: Theme.tokens.surface
-                ActivityMenu {
+                CenterPanel {
                     id: menu
-                    x: 44; y: 12; width: 420
+                    x: 44; y: 12; width: implicitWidth
                     services: root.barServices
                     stashServices: root.barServices
                     outputId: 'showcase-menu'

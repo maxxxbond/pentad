@@ -4,6 +4,7 @@ import QtTest
 import Quickshell
 import qs.services
 import qs.features.media
+import qs.features.center
 import qs.features.bar
 import qs.theme
 import qs.components
@@ -187,16 +188,16 @@ ShellRoot {
             MusicCard { id: card; x: 190; y: 140; width: 420; services: root.fixtureServices; outputId: 'fixture'; karaokeEnabled: true }
             ContinuousSurface {
                 id: menuSurface
-                x: 146; y: 42; width: 508
+                x: 146; y: 42; width: menu.implicitWidth + 2 * (Metrics.attachedShoulder + Metrics.activityPadding)
                 height: menu.implicitHeight + 24
                 extent: Metrics.attachedRadius
                 concaveShoulder: Metrics.attachedShoulder
                 joinOffset: 0
                 fill: Theme.tokens.surface
                 visible: false
-                ActivityMenu {
+                CenterPanel {
                     id: menu
-                    x: 44; y: 12; width: 420
+                    x: 44; y: 12; width: implicitWidth
                     services: root.fixtureServices
                     stashServices: root.stashServices
                     outputId: "fixture-menu"
@@ -414,51 +415,35 @@ ShellRoot {
         onTriggered: {
             step++;
             if (step === 1) {
-                root.checks.push({ name: 'central-menu-has-four-tabs-and-contained-body', passed:
-                    menu.labels.length === 4 });
-                root.checks.push({ name: 'activity-tabs-follow-the-shell-language', passed:
-                    menu.labels[0] === 'Media' && menu.labels[2] === 'Stash' && menu.labels[3] === 'Cloud'
-                    && root.findNamedItem(menu, 'activity-tabs').accessibleName === 'Activities' });
+                // The fixture has a player and nothing else the panel shows (no phone, focus service,
+                // organizer, sound roles or weather city): the music card's band beside the Stash.
+                const current = root.fakeMedia.state.value.current;
+                root.checks.push({ name: 'center-panel-shows-only-cards-with-something-to-show', passed:
+                    menu.layout.columns === (current ? 4 : 2) && !!menu.place('stash') && !!menu.place('music') === !!current
+                    && !menu.place('phone') && !menu.place('calendar') && !menu.place('event')
+                    && menu.implicitWidth === (current ? 4 * 144 + 3 * 12 : 2 * 144 + 12),
+                    detail: JSON.stringify(menu.layout) });
+                root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
+                    !current || root.findNamedItem(menu, 'center-music-title').text === current.title
+                    && root.fakeMedia.consumers.includes(menu.musicCard.consumerId) });
                 const readOnlyDrop = { formats: ['text/uri-list'], accepted: false,
                     getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
-                root.checks.push({ name: 'read-only-menu-does-not-launch-apps-or-save-files', passed:
-                    !menu.openLocalSend() && !menu.shelfGrid.receiveDrop(readOnlyDrop) && !readOnlyDrop.accepted
-                    && root.fakeShelf.entries.length === 3 });
-                const deniedDrop = { formats: ['text/uri-list'], accepted: false,
-                    getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
-                menu.receiveLocalDrop(deniedDrop);
-                root.checks.push({ name: 'read-only-localsend-drop-is-rejected', passed: !deniedDrop.accepted });
+                root.checks.push({ name: 'read-only-menu-does-not-send-or-save-files', passed:
+                    !menu.sendToPhone(['file:///tmp/ignored.txt']) && !menu.shelfGrid.receiveDrop(readOnlyDrop)
+                    && !readOnlyDrop.accepted && root.fakeShelf.entries.length === 3 });
                 stop();
-                Qt.callLater(function() {
-                    root.pointer.mouseClick(root.findNamedItem(menu, 'activity-tab-2'), 40, 16, Qt.LeftButton, Qt.NoModifier, 0);
-                    menuSteps.start();
-                });
+                Qt.callLater(function() { menuSteps.start(); });
             } else if (step === 2) {
                 const thumbnail = root.findImage(root.findNamedItem(menu, 'stash-photo-image'), root.fakeShelf.entries[0].uri);
-                const tabs = root.findNamedItem(menu, 'activity-tabs');
                 root.checks.push({ name: 'shelf-loads-native-file-thumbnail', passed: !!thumbnail && thumbnail.status === Image.Ready
                     && menu.shelfGrid.objectName === 'stash-quick' && menu.shelfGrid.rows.length === 2 });
-                // A file held on the Stash tab drops into the Stash, so its zone is the target there;
-                // held on another tab, the zone only opens and does not light up.
+                // A file held over the bar's activity side wakes the Stash zone before the pointer arrives.
                 const quickZone = root.findNamedItem(menu, 'stash-quick-drop-zone');
-                menu.dropTabIndex = 2;
-                const tabMakesTarget = quickZone.active && quickZone.awake;
-                menu.dropTabIndex = 0;
-                const otherTabOnlyWakes = !quickZone.active && quickZone.awake;
-                menu.dropTabIndex = -1;
-                root.checks.push({ name: 'stash-tab-under-a-file-makes-its-zone-the-target', passed: tabMakesTarget && otherTabOnlyWakes
-                    && !quickZone.active && !quickZone.awake });
-                root.checks.push({ name: 'shelf-tab-click-slides-selection-and-releases-player', passed:
-                    menu.currentIndex === 2 && Math.abs(menu.tabIndicator.x - tabs.inset - 2 * tabs.segmentWidth) < 0.5
-                    && !root.fakeMedia.consumers.includes(menu.musicCard.mediaConsumerId)
-                    && !root.fakeArtwork.consumers.includes(menu.musicCard.artworkConsumerId) });
+                menu.dragAwake = true;
+                const awake = quickZone.awake;
+                menu.dragAwake = false;
+                root.checks.push({ name: 'held-file-wakes-the-stash-zone', passed: awake && !quickZone.awake });
                 menu.readOnly = false;
-                menu.localSendExecutable = '/usr/bin/true';
-                const shareDrop = { formats: ['text/uri-list'], accepted: false,
-                    getDataAsString: () => 'file:///tmp/Caf%C3%A9%20notes.txt', accept: function() { this.accepted = true; } };
-                menu.receiveLocalDrop(shareDrop);
-                root.checks.push({ name: 'localsend-handoff-decodes-files-with-separate-argv', passed: shareDrop.accepted
-                    && menu.localSendCommand.length === 2 && menu.localSendCommand[1] === '/tmp/Café notes.txt' });
                 const addDrop = { formats: ['text/uri-list'], accepted: false,
                     getDataAsString: () => 'file:///tmp/Added.txt\r\n', accept: function() { this.accepted = true; } };
                 root.checks.push({ name: 'embedded-stash-drop-adds-via-existing-service', passed:
@@ -473,33 +458,17 @@ ShellRoot {
                     root.checks.push({ name: 'stash-open-all-shows-window-and-closes-menu', passed: !!openAll
                         && root.nativeServices.stash.visible && menu.closeRequests === 1 });
                     root.nativeServices.stash.hide();
-                    menu.selectTab(3);
+                    root.fakeMedia.selectPlayer('');
                     menuSteps.start();
                 });
             } else if (step === 3) {
-                root.checks.push({ name: 'cloud-page-stays-independent-from-shelf', passed: menu.currentIndex === 3 && root.fakeShelf.entries.length === 3 });
+                // Without a player the music card leaves and its band with it: the panel is the Stash.
+                root.checks.push({ name: 'center-panel-narrows-when-the-player-goes', passed:
+                    !menu.place('music') && menu.layout.columns === 2 && menu.implicitWidth === 2 * 144 + 12 });
+                root.fakeMedia.selectPlayer('fixture.a');
                 stop();
-                Qt.callLater(function() {
-                    menu.selectTab(1);
-                    menuSteps.start();
-                });
-            } else if (step === 4) {
-                stop();
-                menu.readOnly = false;
-                Qt.callLater(function() {
-                    root.pointer.mouseClick(root.findNamedItem(menu, 'activity-open-localsend'), 100, 16, Qt.LeftButton, Qt.NoModifier, 0);
-                    root.checks.push({ name: 'localsend-button-requests-menu-close', passed: menu.closeRequests === 2
-                        && menu.localSendCommand.length === 1 });
-                    menu.readOnly = true;
-                    Theme.resolve(Object.assign({}, Theme.config, { reducedMotion: true }));
-                    menu.selectTab(0);
-                    menuSteps.start();
-                });
+                Qt.callLater(function() { menuSteps.step = 4; menuSteps.start(); });
             } else if (step === 5) {
-                const tabs = root.findNamedItem(menu, 'activity-tabs');
-                root.checks.push({ name: 'central-tabs-respect-reduced-motion-and-retain-player-selection', passed:
-                    menu.currentIndex === 0 && Math.abs(menu.tabIndicator.x - tabs.inset) < 0.5
-                    && menu.musicCard.player.id === 'fixture.a' });
                 menuSurface.visible = false;
                 root.nativeServices.popups.close();
                 root.wrapPreview = true;
@@ -520,35 +489,35 @@ ShellRoot {
                         return Object.assign({}, player, { artUrl: artworkUrl });
                     });
                     var states = Object.assign({}, root.fakeArtwork.states);
-                    states[menu.musicCard.artworkConsumerId] = { kind: 'ready', source: artworkUrl };
+                    states[card.artworkConsumerId] = { kind: 'ready', source: artworkUrl };
                     states[root.findNamedItem(island, 'island-focus-card').artworkConsumerId] = { kind: 'ready', source: artworkUrl };
                     root.fakeArtwork.states = states;
-                    menuSurface.visible = true;
+                    card.visible = true;
                     menuSteps.start();
                 });
             } else if (step === 8) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
-                root.savedCardAccent = String(menu.musicCard.artAccent);
+                root.savedCardAccent = String(card.artAccent);
                 root.savedFocusAccent = String(focus.accent);
                 root.checks.push({ name: 'artwork-colors-loaded-before-metadata-refresh', passed:
                     root.savedCardAccent !== '#adad9e' && root.savedFocusAccent !== '#adad9e' });
                 root.fakeMedia.players = root.fakeMedia.players.map(function(player) {
                     return Object.assign({}, player, { positionMicros: player.positionMicros + 1000000 });
                 });
-                root.pointer.mouseMove(menu.musicCard, 210, 70, 0, Qt.NoButton, Qt.NoModifier);
+                root.pointer.mouseMove(card, 210, 70, 0, Qt.NoButton, Qt.NoModifier);
             } else if (step === 9) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
                 root.checks.push({ name: 'media-hover-and-position-refresh-retain-artwork-colors', passed:
-                    String(menu.musicCard.artAccent) === root.savedCardAccent
+                    String(card.artAccent) === root.savedCardAccent
                     && String(focus.accent) === root.savedFocusAccent,
-                    detail: JSON.stringify([String(menu.musicCard.artAccent), root.savedCardAccent, String(focus.accent), root.savedFocusAccent, focus.artworkConsumerId, focus.artState]) });
+                    detail: JSON.stringify([String(card.artAccent), root.savedCardAccent, String(focus.accent), root.savedFocusAccent, focus.artworkConsumerId, focus.artState]) });
                 root.fakeMedia.players = root.fakeMedia.players.map(function(player) {
                     return Object.assign({}, player, { artUrl: '' });
                 });
             } else if (step === 10) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
                 root.checks.push({ name: 'removed-artwork-restores-neutral-colors', passed:
-                    Qt.colorEqual(menu.musicCard.artAccent, Theme.readable('#adad9e')) && String(focus.accent) === '#adad9e' });
+                    Qt.colorEqual(card.artAccent, Theme.readable('#adad9e')) && String(focus.accent) === '#adad9e' });
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();
