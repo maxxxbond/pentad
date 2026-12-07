@@ -116,19 +116,33 @@ Item {
                 root.step(name === 'left' ? -1 : 1);
                 return true;
             }
+            readonly property bool moving: !!root.capture && root.capture.kind === 'gif'
+            readonly property string address: root.capture ? 'file://' + String(root.capture.path).split('/').map(encodeURIComponent).join('/') : ''
             Image {
                 id: image
                 anchors.fill: parent
-                source: root.capture ? 'file://' + String(root.capture.path).split('/').map(encodeURIComponent).join('/') : ''
+                visible: !parent.moving
+                source: parent.moving ? '' : parent.address
                 sourceSize.width: Math.ceil(width * root.zoom)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: false
             }
+            // A GIF made from a clip plays here.
+            AnimatedImage {
+                id: moving
+                anchors.fill: parent
+                visible: parent.moving
+                source: parent.moving ? parent.address : ''
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: false
+                playing: visible
+            }
             PentadIcon {
                 rasterScale: root.zoom
                 anchors.centerIn: parent
-                visible: image.status !== Image.Ready
+                visible: parent.moving ? moving.status !== Image.Ready : image.status !== Image.Ready
                 source: root.icon('tools/image')
                 pixelSize: Metrics.statusIcon
                 color: Theme.tokens.textFaint

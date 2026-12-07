@@ -42,7 +42,12 @@ HubTab {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
     }
     function kindLabel(kind) {
-        return kind === 'recording' ? t('Recording') : kind === 'screenshot' ? t('Screenshot') : t('Clip');
+        return kind === 'recording' ? t('Recording') : kind === 'screenshot' ? t('Screenshot') : kind === 'gif' ? t('GIF') : t('Clip');
+    }
+    // What a file made from a clip in the hub is (Rules.madeAs), for the mark on its tile.
+    function madeLabel(path) {
+        const made = Rules.madeAs(path);
+        return made === 'vertical' ? t('Vertical') : made === 'share' ? t('10 MB') : made === 'trim' ? t('Trimmed') : made === 'gif' ? t('GIF') : '';
     }
     function whenLabel(modified) {
         if (!(modified > 0))
@@ -51,7 +56,7 @@ HubTab {
         const today = Library.dayOf(new Date());
         return Library.dayOf(date) === today ? Qt.formatTime(date, 'hh:mm') : date.toLocaleDateString(services.i18n ? services.i18n.locale : Qt.locale(), 'd MMM') + ' ' + Qt.formatTime(date, 'hh:mm');
     }
-    readonly property bool viewingPicture: !!editingCapture && editingCapture.kind === 'screenshot'
+    readonly property bool viewingPicture: !!editingCapture && Rules.isPicture(editingCapture.kind)
     readonly property var viewer: viewerLoader.item
     function openCapture(item) {
         capture.watchCapture(item.path, '');
@@ -216,7 +221,7 @@ HubTab {
                                 rasterScale: root.zoom
                                 anchors.centerIn: parent
                                 visible: thumb.status !== Image.Ready
-                                source: root.icon(tile.capture.kind === 'screenshot' ? 'tools/image' : 'tools/movie')
+                                source: root.icon(Rules.isPicture(tile.capture.kind) ? 'tools/image' : 'tools/movie')
                                 pixelSize: Metrics.statusIcon
                                 color: Theme.tokens.textFaint
                             }
@@ -228,6 +233,26 @@ HubTab {
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 cache: false
+                            }
+                            // A file made from a clip here: Vertical, 10 MB, Trimmed or GIF.
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.margins: Metrics.space2
+                                visible: madeText.text !== ''
+                                width: madeText.implicitWidth + 2 * Metrics.space3
+                                height: Metrics.controlSmall
+                                radius: height / 2
+                                color: Theme.tokens.glass
+                                PentadText {
+                                    id: madeText
+                                    anchors.centerIn: parent
+                                    role: 'caption'
+                                    solid: true
+                                    color: Theme.tokens.onGlass
+                                    text: root.madeLabel(tile.capture.path)
+                                    wrapMode: Text.NoWrap
+                                }
                             }
                             // What a press does.
                             Rectangle {
@@ -241,7 +266,7 @@ HubTab {
                                 PentadIcon {
                                     rasterScale: root.zoom
                                     anchors.centerIn: parent
-                                    source: root.icon(tile.capture.kind === 'screenshot' ? 'controls/open-in-full' : 'media/play-arrow')
+                                    source: root.icon(Rules.isPicture(tile.capture.kind) ? 'controls/open-in-full' : 'media/play-arrow')
                                     pixelSize: Metrics.panelIcon
                                     color: Theme.tokens.onGlass
                                 }
@@ -302,8 +327,8 @@ HubTab {
             onBackRequested: root.closeViewer()
             // The hub stays open while the video is made (ClipEditor lists it); a ready one plays here.
             onWatchRequested: path => root.capture.watchCapture(path, root.capture.editingReturn)
-            onOpenRequested: path => {
-                root.capture.openCapture(path);
+            onFolderRequested: path => {
+                root.capture.openCapture(String(path).replace(/\/[^/]*$/, ''));
                 root.closeRequested();
             }
         }

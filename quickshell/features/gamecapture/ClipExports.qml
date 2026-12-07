@@ -5,9 +5,10 @@ import qs.components
 import "../../logic/instant-replay.mjs" as Rules
 
 // The exports of one clip (Rules.clipExports) under the clip editor in the game hub: what is being
-// made, how far it is, and the finished file to watch or open. The hub stays open while a video is
-// made, so the person sees it working and can start another one. `stops` are the buttons a gamepad
-// reaches (HubTab rows); `focusedItem` marks the one it is on.
+// made, how far it is, and the finished file: its name, Watch, Copy (to paste into a chat) and Show
+// in folder. The file lands next to the clip, so it is on Replays too. The hub stays open while a
+// video is made, so the person sees it working and can start another one. `stops` are the rows of
+// buttons a gamepad reaches (HubTab rows); `focusedItem` marks the one it is on.
 Item {
     id: root
     // The hub's zoom (GameHubView.qml stage), for sharp icons.
@@ -16,7 +17,7 @@ Item {
     property string path: ''
     property var focusedItem: null
     signal watchRequested(string path)
-    signal openRequested(string path)
+    signal folderRequested(string path)
 
     readonly property var jobs: services.jobs
     // Finished rows drop after a while (Rules.EXPORT_SHOWN_MS), so the list is read again each minute.
@@ -28,8 +29,8 @@ Item {
         const list = [];
         for (let index = 0; index < rows.count; index++) {
             const row = rows.itemAt(index);
-            if (row && row.button)
-                list.push(row.button);
+            if (row && row.buttons.length)
+                list.push(row.buttons);
         }
         stops = list;
     }
@@ -52,7 +53,9 @@ Item {
                 percent: Math.min(99, Math.floor(item.progress * 100))
             }) : t('Processing');
         if (item.state === 'done')
-            return t('Ready');
+            return t('Ready · {name}', {
+                name: String(item.output).split('/').pop()
+            });
         return item.reason ? t(item.reason) : t('Could not make it');
     }
 
@@ -87,8 +90,8 @@ Item {
                 id: row
                 required property var modelData
                 readonly property bool active: modelData.state === 'waiting' || modelData.state === 'working'
-                readonly property bool video: Rules.captureKind(modelData.output) !== '' && modelData.kind !== 'gif'
-                readonly property Item button: action.visible ? action : null
+                readonly property bool ready: modelData.state === 'done' && modelData.output !== ''
+                readonly property var buttons: active ? [cancel] : ready ? [watch, copy, folder] : []
                 width: column.width
                 height: Metrics.controlMedium
 
@@ -135,34 +138,67 @@ Item {
                         solid: true
                         color: row.modelData.state === 'failed' ? Theme.tokens.error : Theme.tokens.textMuted
                         text: root.stateLabel(row.modelData)
-                        elide: Text.ElideRight
+                        elide: Text.ElideMiddle
                         wrapMode: Text.NoWrap
                     }
                 }
-                // Cancel while it is made; Watch (or Open for a GIF) once it is ready.
-                PentadButton {
-                    iconRasterScale: root.zoom
+                // Cancel while it is made; Watch, Copy and Show in folder once it is ready.
+                Row {
                     id: action
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: row.active || row.modelData.state === 'done' && row.modelData.output !== ''
-                    width: row.active ? Metrics.controlMedium : implicitWidth
-                    iconSource: row.active ? root.icon('media/close') : ''
-                    iconSize: Metrics.statusIcon
-                    leadingIcon: row.active ? '' : root.icon(row.video ? 'media/play-arrow' : 'stash/open-in-new')
-                    text: row.active ? '' : row.video ? root.t('Watch clip') : root.t('Open')
-                    accessibleName: row.active ? root.t('Cancel {name}', {
-                        name: root.kindLabel(row.modelData.kind)
-                    }) : text
-                    onClicked: {
-                        if (row.active)
-                            root.jobs.cancel(row.modelData.id);
-                        else if (row.video)
-                            root.watchRequested(row.modelData.output);
-                        else
-                            root.openRequested(row.modelData.output);
+                    visible: row.active || row.ready
+                    spacing: Metrics.space2
+                    PentadButton {
+                        iconRasterScale: root.zoom
+                        id: cancel
+                        visible: row.active
+                        width: Metrics.controlMedium
+                        iconSource: root.icon('media/close')
+                        iconSize: Metrics.statusIcon
+                        accessibleName: root.t('Cancel {name}', {
+                            name: root.kindLabel(row.modelData.kind)
+                        })
+                        onClicked: root.jobs.cancel(row.modelData.id)
+                        HubFocusRing { shown: root.focusedItem === cancel }
                     }
-                    HubFocusRing { shown: root.focusedItem === action }
+                    PentadButton {
+                        iconRasterScale: root.zoom
+                        id: watch
+                        visible: row.ready
+                        leadingIcon: root.icon('media/play-arrow')
+                        text: root.t('Watch clip')
+                        onClicked: root.watchRequested(row.modelData.output)
+                        HubFocusRing { shown: root.focusedItem === watch }
+                    }
+                    PentadButton {
+                        iconRasterScale: root.zoom
+                        id: copy
+                        property bool copied: false
+                        visible: row.ready
+                        variant: 'quiet'
+                        leadingIcon: root.icon('screenshot/content-copy')
+                        text: copied ? root.t('Copied') : root.t('Copy')
+                        accessibleName: root.t('Copy the file to paste it into a chat')
+                        enabled: !!root.services.instantReplay
+                        onClicked: copied = root.services.instantReplay.copyCapture(row.modelData.output)
+                        HubFocusRing { shown: root.focusedItem === copy }
+                        Timer {
+                            running: copy.copied
+                            interval: 2000
+                            onTriggered: copy.copied = false
+                        }
+                    }
+                    PentadButton {
+                        iconRasterScale: root.zoom
+                        id: folder
+                        visible: row.ready
+                        variant: 'quiet'
+                        leadingIcon: root.icon('tools/folder-open')
+                        text: root.t('Show in folder')
+                        onClicked: root.folderRequested(row.modelData.output)
+                        HubFocusRing { shown: root.focusedItem === folder }
+                    }
                 }
             }
         }

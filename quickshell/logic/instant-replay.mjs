@@ -287,10 +287,12 @@ export function savedClip(line, directory) {
 }
 
 // What a file in the clips folder is: 'clip' (gpu-screen-recorder names replays Replay_…),
-// 'recording' (Video_… or Recording_…), 'screenshot', or '' for anything else.
+// 'recording' (Video_… or Recording_…), 'screenshot', 'gif' (made from a clip in the hub), or ''
+// for anything else.
 export function captureKind(path) {
   const name = String(path || '').split('/').pop();
   if (IMAGE.test(name)) return 'screenshot';
+  if (/\.gif$/i.test(name)) return 'gif';
   if (!VIDEO.test(name)) return '';
   return /^(Video|Recording)_/.test(name) ? 'recording' : 'clip';
 }
@@ -439,7 +441,7 @@ export const THUMBNAIL_WIDTH = 1280;
 // the file. Images are shown as they are.
 export function thumbnailPath(cacheDirectory, capture) {
   if (!capture || !cacheDirectory) return '';
-  if (capture.kind === 'screenshot') return capture.path;
+  if (isPicture(capture.kind)) return capture.path;
   let hash = 5381;
   // The size goes into the name, so pictures made at an older, smaller size are made again.
   const key = capture.path + ':' + capture.modified + ':' + THUMBNAIL_WIDTH;
@@ -476,6 +478,23 @@ export function clampRange(start, end, duration, minimum) {
     else { to = length; from = Math.max(0, length - gap); }
   }
   return { start: from, end: to };
+}
+
+// A capture shown as a picture (the picture viewer), not played in the clip editor.
+export function isPicture(kind) {
+  return kind === 'screenshot' || kind === 'gif';
+}
+
+// Which export of the clip editor made the file at `path`, by the name the file tools give it
+// (tools/pentad_tool_media.py): 'vertical', 'share', 'trim', 'gif', or '' for an original capture.
+export function madeAs(path) {
+  const name = String(path || '').split('/').pop();
+  if (/\.gif$/i.test(name)) return 'gif';
+  const stem = name.replace(/\.[^.]+$/, '').replace(/ \(\d+\)$/, '');
+  if (/-vertical$/.test(stem)) return 'vertical';
+  if (/-\d+mb$/.test(stem)) return 'share';
+  if (/-trimmed$/.test(stem)) return 'trim';
+  return '';
 }
 
 // How long a finished export of a clip stays under it in the hub, so the result can be watched.
@@ -532,7 +551,7 @@ function fileFromUri(uri) {
 
 // The job the editor hands to the file tools (services/Jobs.qml start()), or null.
 export function exportJob(kind, capture, range, duration) {
-  if (!EXPORTS.includes(kind) || !capture || !capture.path || capture.kind === 'screenshot') return null;
+  if (!EXPORTS.includes(kind) || !capture || !capture.path || isPicture(capture.kind)) return null;
   const name = String(capture.path).split('/').pop();
   const options = {};
   const whole = !range || !(duration > 0) || (range.start <= 0.05 && range.end >= duration - 0.05);
@@ -568,9 +587,9 @@ export function neighbourCapture(captures, path, step) {
   const list = Array.isArray(captures) ? captures : [];
   const here = list.findIndex(item => item && item.path === path);
   if (here < 0) return null;
-  const picture = list[here].kind === 'screenshot';
+  const picture = isPicture(list[here].kind);
   for (let index = here + (step < 0 ? -1 : 1); index >= 0 && index < list.length; index += step < 0 ? -1 : 1)
-    if (list[index] && (list[index].kind === 'screenshot') === picture) return list[index];
+    if (list[index] && isPicture(list[index].kind) === picture) return list[index];
   return null;
 }
 

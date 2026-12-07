@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  activeExport, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
+  activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
@@ -394,4 +394,18 @@ test('the hub lists the exports of the open clip while they are made, and the fi
   assert.deepEqual(clipExports(jobs, '', {}, now), []);
   assert.equal(activeExport(jobs, capture.path, 'vertical', { e: 0.5 }).progress, 0.5);
   assert.equal(activeExport(jobs, capture.path, 'verticalWhole', {}), null, 'a finished one is not being made');
+});
+
+test('files the hub made from a clip are known by their names, and a GIF is shown as a picture', () => {
+  assert.equal(captureKind('/v/Clips/CS2/Replay_1.gif'), 'gif');
+  assert.equal(isPicture('gif'), true);
+  assert.equal(isPicture('clip'), false);
+  assert.equal(madeAs('/v/Clips/CS2/Replay_1-vertical.mp4'), 'vertical');
+  assert.equal(madeAs('/v/Clips/CS2/Replay_1-vertical (2).mp4'), 'vertical');
+  assert.equal(madeAs('/v/Clips/Replay_1-10mb.mp4'), 'share');
+  assert.equal(madeAs('/v/Clips/Replay_1-trimmed.mkv'), 'trim');
+  assert.equal(madeAs('/v/Clips/Replay_1.gif'), 'gif');
+  assert.equal(madeAs('/v/Clips/Replay_1.mp4'), '');
+  assert.equal(exportJob('vertical', { path: '/v/a.gif', kind: 'gif' }, null, 0), null, 'a GIF is not cut again');
+  assert.equal(parseCaptures('1\t5\t/v/Clips/CS2/Replay_1.gif\n', '/v/Clips', 10)[0].kind, 'gif');
 });

@@ -415,7 +415,7 @@ QtObject {
     }
     // Whether the clip opened in the hub starts playing (Watch) or waits paused for trimming.
     property bool editingPlays: false
-    onEditingChanged: if (editing && Rules.captureKind(editing) !== "screenshot" && !(durations[editing] > 0) && !prober.running) {
+    onEditingChanged: if (editing && !Rules.isPicture(Rules.captureKind(editing)) && !(durations[editing] > 0) && !prober.running) {
         prober.path = editing;
         prober.command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", editing];
         prober.running = true;
@@ -463,7 +463,7 @@ QtObject {
     function queueThumbnails() {
         const queue = thumbnailQueue.slice();
         for (const capture of captures) {
-            if (capture.kind === "screenshot" || thumbnails[capture.path] || queue.some(item => item.path === capture.path)) continue;
+            if (Rules.isPicture(capture.kind) || thumbnails[capture.path] || queue.some(item => item.path === capture.path)) continue;
             queue.push(capture);
         }
         thumbnailQueue = queue;
@@ -486,7 +486,7 @@ QtObject {
     // address carries a "#pending" mark; dropping the mark when it is made reloads the picture.
     function thumbnailFor(capture) {
         if (!capture) return "";
-        if (capture.kind === "screenshot") return capture.path;
+        if (Rules.isPicture(capture.kind)) return capture.path;
         const file = Rules.thumbnailPath(thumbnailDirectory, capture);
         if (!file) return "";
         const address = "file://" + file.split("/").map(encodeURIComponent).join("/");

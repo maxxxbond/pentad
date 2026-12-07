@@ -223,7 +223,7 @@ export function recentClipsOf(captures, title, limit = 3) {
   const wanted = normalTitle(title);
   if (!wanted) return [];
   return (Array.isArray(captures) ? captures : [])
-    .filter(capture => isObject(capture) && capture.kind !== 'screenshot' && normalTitle(capture.game) === wanted)
+    .filter(capture => isObject(capture) && capture.kind !== 'screenshot' && capture.kind !== 'gif' && normalTitle(capture.game) === wanted)
     .slice(0, Math.max(0, limit));
 }
 

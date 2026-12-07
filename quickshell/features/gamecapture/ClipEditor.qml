@@ -23,12 +23,12 @@ Item {
     property var focusedItem: null
     signal backRequested
     signal exportStarted(string kind)
-    // A finished export: a video to watch here, or a file (a GIF) to open in its own app.
+    // A finished export: to watch here, or to show in the file manager.
     signal watchRequested(string path)
-    signal openRequested(string path)
+    signal folderRequested(string path)
 
     readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy]
-    readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons].concat(exports.stops.map(stop => [stop]))
+    readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons].concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -364,7 +364,7 @@ Item {
             path: root.capture ? String(root.capture.path) : ''
             focusedItem: root.focusedItem
             onWatchRequested: path => root.watchRequested(path)
-            onOpenRequested: path => root.openRequested(path)
+            onFolderRequested: path => root.folderRequested(path)
         }
         PentadText {
             width: parent.width
