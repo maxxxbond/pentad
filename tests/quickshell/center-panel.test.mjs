@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { LIST_WIDTH, PLAYER_WIDTH, HALF_WIDTH, LIST_HEIGHT, PLAYER_HEIGHT, BAND_HEIGHT, SHELF_HEIGHT,
   defaultSheet, normalizeSheet, sheetLayout, agendaRows, agendaTime }
   from '../../quickshell/logic/center-panel.mjs';
+import * as Panel from '../../quickshell/logic/center-panel.mjs';
 
 const all = { left: ['agenda'], right: [], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
 
@@ -160,4 +161,23 @@ test('interface.sendFiles defaults to auto and keeps only known methods', () => 
   for (const method of SEND_METHODS)
     assert.equal(parseDocument('interface', JSON.stringify({ ...configDefaults.interface, sendFiles: method })).value.sendFiles, method);
   assert.equal(parseDocument('interface', '{"sendFiles":"bluetooth"}').ok, false);
+});
+
+test('pulling the focus band picks minutes in steps, a short move is a press', () => {
+  assert.equal(Panel.pullMinutes(0, 150), 0);
+  assert.equal(Panel.pullMinutes(Panel.PULL.slack, 150), 0);
+  assert.equal(Panel.pullMinutes(7, 150), Panel.PULL.min);
+  assert.equal(Panel.pullMinutes(78, 150), 50);
+  assert.equal(Panel.pullMinutes(150, 150), Panel.PULL.max);
+  assert.equal(Panel.pullMinutes(900, 150), Panel.PULL.max);
+  assert.equal(Panel.pullMinutes(40, 0), 0);
+  assert.equal(Panel.pullMinutes(40, 150) % Panel.PULL.step, 0);
+});
+
+test('the band shows minutes as a share of its length', () => {
+  assert.equal(Panel.pullShare(Panel.PULL.min), 0);
+  assert.equal(Panel.pullShare(Panel.PULL.max), 1);
+  assert.equal(Panel.pullShare(200), 1);
+  assert.equal(Panel.pullShare(0), 0);
+  assert.equal(Panel.pullShare(NaN), 0);
 });

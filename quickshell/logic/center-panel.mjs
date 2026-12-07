@@ -233,3 +233,25 @@ export function sendTarget(method, phoneCanShare, localSendInstalled) {
   if (phone) return 'phone';
   return local ? 'localsend' : '';
 }
+
+// The focus widget's band: pulling its knob to the right picks a length, a tick for every step.
+export const PULL = Object.freeze({ min: 5, max: 90, step: 5, slack: 6 });
+export const PULL_TICKS = (PULL.max - PULL.min) / PULL.step + 1;
+
+// The minutes a pull of `distance` pixels along a band of `travel` pixels picks, or 0 when the knob
+// barely moved: that is a press, and a press starts the usual length.
+export function pullMinutes(distance, travel) {
+  const moved = Number(distance), room = Number(travel);
+  if (!(moved > PULL.slack) || !(room > 0)) return 0;
+  const share = Math.min(1, (moved - PULL.slack) / Math.max(1, room - PULL.slack));
+  const steps = Math.round(share * (PULL_TICKS - 1));
+  return PULL.min + steps * PULL.step;
+}
+
+// Where along the band `minutes` stand, 0 to 1: the knob's place while pulling, and the lit part of
+// the band while the session runs down.
+export function pullShare(minutes) {
+  const value = Number(minutes);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.max(0, Math.min(1, (value - PULL.min) / (PULL.max - PULL.min)));
+}
