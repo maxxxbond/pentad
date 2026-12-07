@@ -40,7 +40,8 @@ CenterCard {
         x: root.padding
         y: root.padding
         width: root.width - 2 * root.padding
-        height: Metrics.controlLarge
+        // One icon line, so the icon sits where the other cards put theirs.
+        height: Metrics.statusIcon
         PentadIcon {
             anchors.verticalCenter: parent.verticalCenter
             source: root.icon(root.target === "localsend" ? "activity/cast" : "media/smartphone")
@@ -76,7 +77,7 @@ CenterCard {
     PentadText {
         objectName: "center-send-title"
         x: root.padding
-        y: root.padding + Metrics.controlLarge
+        y: root.padding + Metrics.statusIcon + Metrics.space3
         width: root.width - 2 * root.padding
         text: root.phase === "working" ? root.text("Sending…") : root.phase === "done" ? root.doneText : root.asking ? root.text("Send with") : drop.containsDrag ? root.text("Release to send") : root.dragAwake ? root.text("Drop to send") : root.target === "localsend" ? "LocalSend" : root.phone ? root.phone.name : ""
         wrapMode: Text.NoWrap
