@@ -420,7 +420,7 @@ ShellRoot {
                 const current = root.fakeMedia.state.value.current;
                 root.checks.push({ name: 'center-panel-shows-only-cards-with-something-to-show', passed:
                     menu.layout.columns === (current ? 4 : 2) && !!menu.place('stash') && !!menu.place('music') === !!current
-                    && !menu.place('phone') && !menu.place('calendar') && !menu.place('event')
+                    && !menu.place('send') && !menu.place('calendar') && !menu.place('event')
                     && menu.implicitWidth === (current ? 4 * 144 + 3 * 12 : 2 * 144 + 12),
                     detail: JSON.stringify(menu.layout) });
                 root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
@@ -429,7 +429,7 @@ ShellRoot {
                 const readOnlyDrop = { formats: ['text/uri-list'], accepted: false,
                     getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
                 root.checks.push({ name: 'read-only-menu-does-not-send-or-save-files', passed:
-                    !menu.sendToPhone(['file:///tmp/ignored.txt']) && !menu.shelfGrid.receiveDrop(readOnlyDrop)
+                    !menu.sendToPhone(['file:///tmp/ignored.txt']) && !menu.openLocalSend([]) && !menu.shelfGrid.receiveDrop(readOnlyDrop)
                     && !readOnlyDrop.accepted && root.fakeShelf.entries.length === 3 });
                 stop();
                 Qt.callLater(function() { menuSteps.start(); });

@@ -2,6 +2,6 @@ CenterPanel 1.0 CenterPanel.qml
 CenterCard 1.0 CenterCard.qml
 MusicTile 1.0 MusicTile.qml
 FocusTile 1.0 FocusTile.qml
-PhoneTile 1.0 PhoneTile.qml
+SendTile 1.0 SendTile.qml
 WeatherTile 1.0 WeatherTile.qml
 EventTile 1.0 EventTile.qml

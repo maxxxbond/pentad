@@ -3,7 +3,7 @@
 // The Stash sits in the middle, two cells wide and three tall. Beside it stand bands, each two cells
 // wide: the left bands grow outward to the left, the right bands to the right. A band stacks its
 // cards from the top: a small card takes one cell and the next small card fills the cell beside it,
-// every other card spans the band. A card whose source is missing (no player, no paired phone) takes
+// every other card spans the band. A card whose source is missing (no player, nothing to send with) takes
 // no cells, the cards below it move up, and a band left empty is gone. The panel is the box of all
 // the cells, so it widens and shrinks by whole bands and stays centred under the island.
 
@@ -24,7 +24,7 @@ export const CARDS = Object.freeze({
   stash: Object.freeze(['XL']),
   music: Object.freeze(['M']),
   focus: Object.freeze(['S']),
-  phone: Object.freeze(['S']),
+  send: Object.freeze(['S']),
   'sound-mix': Object.freeze(['M', 'L']),
   calendar: Object.freeze(['L']),
   weather: Object.freeze(['S']),
@@ -33,7 +33,7 @@ export const CARDS = Object.freeze({
 
 export function defaultLayout() {
   return {
-    left: [[{ id: 'music', size: 'M' }, { id: 'focus', size: 'S' }, { id: 'phone', size: 'S' }, { id: 'sound-mix', size: 'M' }]],
+    left: [[{ id: 'music', size: 'M' }, { id: 'focus', size: 'S' }, { id: 'send', size: 'S' }, { id: 'sound-mix', size: 'M' }]],
     right: [[{ id: 'calendar', size: 'L' }, { id: 'weather', size: 'S' }, { id: 'event', size: 'S' }]],
   };
 }
@@ -183,4 +183,23 @@ export function eventWhen(event, now) {
   const start = new Date(event.start);
   const time = String(start.getHours()).padStart(2, '0') + ':' + String(start.getMinutes()).padStart(2, '0');
   return start.getDate() === at.getDate() ? { source: 'At {time}', args: { time } } : { source: 'Tomorrow, {time}', args: { time } };
+}
+
+// How files dropped on the send card leave the computer (interface.sendFiles).
+export const SEND_METHODS = Object.freeze(['auto', 'kdeconnect', 'localsend', 'ask']);
+export const SEND_DEFAULT = 'auto';
+
+// Where a drop on the send card goes: 'phone' (KDE Connect to the paired phone), 'localsend' (the
+// LocalSend app opens with the files, the user picks the device there), 'ask' (the card offers both)
+// or '' (nothing can send, so the card is hidden). A choice that cannot work right now falls back to
+// the one that can, so a drop never lands nowhere.
+export function sendTarget(method, phoneCanShare, localSendInstalled) {
+  const phone = !!phoneCanShare;
+  const local = !!localSendInstalled;
+  const chosen = SEND_METHODS.indexOf(method) >= 0 ? method : SEND_DEFAULT;
+  if (chosen === 'ask' && phone && local) return 'ask';
+  if (chosen === 'localsend' && local) return 'localsend';
+  if (chosen === 'kdeconnect' && phone) return 'phone';
+  if (phone) return 'phone';
+  return local ? 'localsend' : '';
 }

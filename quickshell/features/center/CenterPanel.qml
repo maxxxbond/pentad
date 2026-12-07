@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs.components
 import qs.features.shelf
 import qs.features.system
@@ -10,9 +12,9 @@ import "../../logic/phone.mjs" as PhoneLogic
 import "../../logic/shelf.mjs" as ShelfLogic
 
 // The island's menu: one panel of cards on a grid of square cells (logic/center-panel.mjs). The Stash
-// hangs in the middle under the island; music, focus, the phone and the sound mix stand on the left,
+// hangs in the middle under the island; music, focus, sending files and the sound mix stand on the left,
 // the calendar, the weather and the next event on the right. A card with nothing to show (no player,
-// no paired phone, no weather city, no event) takes no cells, so the panel narrows by whole bands and
+// nothing to send with, no weather city, no event) takes no cells, so the panel narrows by whole bands and
 // stays centred under the island.
 Item {
     id: root
@@ -31,7 +33,7 @@ Item {
     // The bar's drag ingress hands drops over the activity side to this.
     readonly property alias shelfGrid: quick
     readonly property alias musicCard: musicTile
-    readonly property bool dragHovered: quick.dragHovered || phoneCard.dragHovered
+    readonly property bool dragHovered: quick.dragHovered || sendCard.dragHovered
     readonly property bool dragOutActive: quick.exportInProgress
     readonly property bool presented: visible && !readOnly
 
@@ -48,6 +50,26 @@ Item {
     Component.onDestruction: if (phoneService)
         phoneService.release(phoneConsumer)
 
+    // How a drop on the send card leaves: Settings → Network → Sending files, or the way that works.
+    readonly property string sendMethod: stashServices && stashServices.config && stashServices.config.documents.interface ? stashServices.config.documents.interface.sendFiles || CenterLogic.SEND_DEFAULT : CenterLogic.SEND_DEFAULT
+    property bool localSendInstalled: false
+    property string localSendExecutable: "localsend"
+    readonly property string sendTarget: CenterLogic.sendTarget(sendMethod, PhoneLogic.can(phone, "share"), localSendInstalled)
+    // LocalSend is looked up each time the panel opens, so installing it needs no restart.
+    Process {
+        id: localSendProbe
+        command: ["sh", "-c", "command -v \"$1\" >/dev/null", "pentad", root.localSendExecutable]
+        onExited: code => root.localSendInstalled = code === 0
+    }
+    function probeLocalSend() {
+        if (presented && !localSendProbe.running)
+            localSendProbe.running = true;
+    }
+    onPresentedChanged: probeLocalSend()
+    Component.onCompleted: probeLocalSend()
+    // What the send card says once the files are on their way.
+    property string sendDoneText: ""
+
     readonly property var organizer: stashServices ? stashServices.organizer || null : null
     readonly property date now: stashServices && stashServices.clock ? stashServices.clock.date : new Date()
     readonly property var event: organizer ? CenterLogic.nextEvent(organizer.events, now) : null
@@ -55,7 +77,7 @@ Item {
     readonly property var available: ({
             music: !!musicTile.player,
             focus: !!stashServices.focusSessions,
-            phone: !!phone,
+            send: sendTarget !== "",
             "sound-mix": soundMix.groups.length > 0,
             calendar: !!organizer,
             weather: !!weatherSettings && !!stashServices.weather,
@@ -80,10 +102,10 @@ Item {
         return null;
     }
 
-    // idle, working, done: the phone card shows it after a drop.
-    property string phonePhase: "idle"
+    // idle, working, done: the send card shows it after a drop.
+    property string sendPhase: "idle"
     function sendToPhone(uris) {
-        if (readOnly || !phone || !PhoneLogic.can(phone, "share") || phonePhase === "working")
+        if (readOnly || !phone || !PhoneLogic.can(phone, "share") || sendPhase === "working")
             return false;
         const checked = PhoneLogic.shareableUris(uris);
         if (!checked.ok) {
@@ -91,12 +113,13 @@ Item {
             return false;
         }
         message = "";
-        phonePhase = "working";
+        sendPhase = "working";
         const name = phone.name;
         phoneService.share(phone.id, checked.uris, function (result) {
-            root.phonePhase = result && result.ok ? "done" : "idle";
+            root.sendDoneText = root.tr("Sent");
+            root.sendPhase = result && result.ok ? "done" : "idle";
             if (result && result.ok)
-                phoneDoneShown.restart();
+                sendDoneShown.restart();
             else
                 root.message = root.tr("Could not send to {name}.", {
                     name: name
@@ -120,23 +143,64 @@ Item {
         else if (action === "clipboard")
             phoneService.sendClipboard(phone.id, done);
     }
-    function receivePhoneDrop(drop) {
+    // LocalSend opens with the files as separate decoded paths; the user picks the device there.
+    function openLocalSend(uris) {
+        if (readOnly || !localSendInstalled)
+            return false;
+        let paths = [];
+        if (uris && uris.length) {
+            const parsed = ShelfLogic.localFilePaths(uris);
+            if (!parsed.ok) {
+                message = tr("Only local files can go to LocalSend.");
+                return false;
+            }
+            paths = parsed.paths;
+        }
+        message = "";
+        Quickshell.execDetached([localSendExecutable].concat(paths));
+        sendDoneText = tr("Opened in LocalSend");
+        sendPhase = "done";
+        sendDoneShown.restart();
+        return true;
+    }
+    function sendWith(target, uris) {
+        return target === "localsend" ? openLocalSend(uris) : sendToPhone(uris);
+    }
+    function receiveSendDrop(drop) {
         const offer = DropLogic.readOffer(drop, true);
         const parsed = offer.ok ? ShelfLogic.parseUriList(offer.value) : {
             ok: false
         };
-        if (parsed.ok && sendToPhone(parsed.uris))
+        if (!parsed.ok || readOnly) {
+            drop.accepted = false;
+            return;
+        }
+        if (sendTarget === "ask") {
+            sendCard.waiting = parsed.uris;
+            askExpiry.restart();
+            drop.accept(Qt.CopyAction);
+            return;
+        }
+        if (sendWith(sendTarget, parsed.uris))
             drop.accept(Qt.CopyAction);
         else
             drop.accepted = false;
     }
+    // Files left waiting for a choice are let go after a while, and when the panel closes.
     Timer {
-        id: phoneDoneShown
-        interval: 2600
-        onTriggered: root.phonePhase = "idle"
+        id: askExpiry
+        interval: 20000
+        onTriggered: sendCard.waiting = []
     }
-    onVisibleChanged: if (!visible)
-        message = ""
+    Timer {
+        id: sendDoneShown
+        interval: 2600
+        onTriggered: root.sendPhase = "idle"
+    }
+    onVisibleChanged: if (!visible) {
+        message = "";
+        sendCard.waiting = [];
+    }
 
     Item {
         id: grid
@@ -179,17 +243,27 @@ Item {
             text: root.tr
             enabled: !root.readOnly
         }
-        PhoneTile {
-            id: phoneCard
-            objectName: "center-card-phone"
-            box: root.place("phone")
+        SendTile {
+            id: sendCard
+            objectName: "center-card-send"
+            box: root.place("send")
+            target: root.sendTarget || "phone"
             phone: root.phone
             text: root.tr
             readOnly: root.readOnly
             dragAwake: root.dragAwake
-            phase: root.phonePhase
+            phase: root.sendPhase
+            doneText: root.sendDoneText
             onAction: name => root.phoneAction(name)
-            onFilesDropped: drop => root.receivePhoneDrop(drop)
+            onFilesDropped: drop => root.receiveSendDrop(drop)
+            onChosen: target => {
+                const uris = sendCard.waiting;
+                sendCard.waiting = [];
+                askExpiry.stop();
+                root.sendWith(target, uris);
+            }
+            onLocalSendRequested: if (root.openLocalSend([]))
+                root.closeRequested()
         }
         CenterCard {
             id: mixCard

@@ -136,7 +136,7 @@ export const pages = [
   {
     id: 'network', group: 'devices', icon: 'tabler/wifi-symbolic.svg', label: 'Network',
     summary: 'Wi-Fi, cable, phone and VPN connections',
-    keywords: ['network', 'wifi', 'wi-fi', 'wireless', 'internet', 'password', 'ethernet', 'lan', 'cable', 'wired', 'usb', 'tethering', 'modem', 'mobile', 'lte', '5g', 'apn', 'hotspot', 'vpn', 'wireguard', 'openvpn', 'dns', 'ip', 'dhcp', 'mac', 'metered', 'hidden'],
+    keywords: ['network', 'wifi', 'wi-fi', 'wireless', 'internet', 'password', 'ethernet', 'lan', 'cable', 'wired', 'usb', 'tethering', 'modem', 'mobile', 'lte', '5g', 'apn', 'hotspot', 'vpn', 'wireguard', 'openvpn', 'dns', 'ip', 'dhcp', 'mac', 'metered', 'hidden', 'send', 'share', 'kde connect', 'localsend', 'phone'],
     sections: [
       { id: 'status', label: 'Status', items: [
         { key: 'networkOverview', kind: 'text', control: 'panel', panel: 'network-overview', label: 'Network status' },
@@ -161,6 +161,12 @@ export const pages = [
       ] },
       { id: 'vpn', label: 'VPN', items: [
         { key: 'vpnPanel', kind: 'text', control: 'panel', panel: 'network-vpn', label: 'VPN connections' },
+      ] },
+      { id: 'sending', label: 'Sending files', items: [
+        { key: 'sendFiles', kind: 'select', control: 'dropdown', document: 'interface', path: 'sendFiles', default: 'auto',
+          label: 'Send files with',
+          options: [opt('auto', 'Automatic'), opt('kdeconnect', 'KDE Connect'), opt('localsend', 'LocalSend'), opt('ask', 'Ask each time')],
+          help: 'Files dropped on the send card in the island\'s panel go this way. Automatic sends to a paired phone in reach through KDE Connect, else opens LocalSend.' },
       ] },
     ],
   },

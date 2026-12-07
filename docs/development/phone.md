@@ -4,9 +4,9 @@ Pentad talks to a paired phone through KDE Connect. Nothing is needed beyond KDE
 `kdeconnect` package, its daemon running, the phone paired in KDE Connect's own settings) and `busctl`.
 
 - **Where.** When a paired device is in reach, the center panel (see [center-panel.md](center-panel.md))
-  shows the phone card: the device, its battery (with a charging mark), "Find my phone" and "Send
+  shows the send card for it: the device, its battery (with a charging mark), "Find my phone" and "Send
   clipboard" (each only when the phone offers that plugin); files and links dropped on the card go to
-  the phone. Without a phone in reach the card takes no cells.
+  the phone, unless Settings → Network → Sending files picks LocalSend.
 - **Notifications** from the phone need nothing from Pentad: the KDE Connect daemon posts them to the
   desktop notification server, which is Pentad's, so per-app rules and do not disturb apply to them.
 - **Service.** `services/Phone.qml` (`services.phone`, forwarded to built-in widgets) reads the device list

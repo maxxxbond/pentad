@@ -15,7 +15,7 @@ test('the default panel is three bands of three rows with the Stash in the middl
     width: 2 * CELL + GAP, height: 3 * CELL + 2 * GAP });
   assert.deepEqual([box(panel, 'music').column, box(panel, 'music').row], [0, 0]);
   assert.deepEqual([box(panel, 'focus').column, box(panel, 'focus').row], [0, 1]);
-  assert.deepEqual([box(panel, 'phone').column, box(panel, 'phone').row], [1, 1]);
+  assert.deepEqual([box(panel, 'send').column, box(panel, 'send').row], [1, 1]);
   assert.deepEqual([box(panel, 'sound-mix').column, box(panel, 'sound-mix').row], [0, 2]);
   assert.deepEqual([box(panel, 'calendar').column, box(panel, 'calendar').row], [4, 0]);
   assert.deepEqual([box(panel, 'weather').column, box(panel, 'event').column], [4, 5]);
@@ -40,12 +40,12 @@ test('every card sits on whole cells and no two overlap', () => {
 test('a card with nothing to show gives its cells to the cards below it', () => {
   const panel = panelLayout(defaultLayout(), { music: false }, 2000);
   assert.equal(box(panel, 'music'), undefined);
-  assert.deepEqual([box(panel, 'focus').row, box(panel, 'phone').row, box(panel, 'sound-mix').row], [0, 0, 1]);
+  assert.deepEqual([box(panel, 'focus').row, box(panel, 'send').row, box(panel, 'sound-mix').row], [0, 0, 1]);
   assert.equal(panel.rows, 3);
 });
 
 test('a band left empty is gone and the panel narrows by a whole band', () => {
-  const panel = panelLayout(defaultLayout(), { music: false, focus: false, phone: false, 'sound-mix': false }, 2000);
+  const panel = panelLayout(defaultLayout(), { music: false, focus: false, send: false, 'sound-mix': false }, 2000);
   assert.equal(panel.columns, 4);
   assert.equal(box(panel, 'stash').column, 0);
 });
@@ -64,8 +64,8 @@ test('a narrow screen drops the outermost bands first, the Stash always stays', 
 });
 
 test('small cards pair up; a wide card after a lone small one starts a new row', () => {
-  const band = packBand([{ id: 'focus', size: 'S' }, { id: 'music', size: 'M' }, { id: 'phone', size: 'S' }]);
-  assert.deepEqual(band.cards.map(card => [card.id, card.column, card.row]), [['focus', 0, 0], ['music', 0, 1], ['phone', 0, 2]]);
+  const band = packBand([{ id: 'focus', size: 'S' }, { id: 'music', size: 'M' }, { id: 'send', size: 'S' }]);
+  assert.deepEqual(band.cards.map(card => [card.id, card.column, card.row]), [['focus', 0, 0], ['music', 0, 1], ['send', 0, 2]]);
   assert.equal(band.rows, 3);
 });
 
@@ -128,4 +128,27 @@ test('the event card says when its event is', () => {
   assert.deepEqual(eventWhen(event(new Date(2026, 11, 7, 19, 5)), now), { source: 'At {time}', args: { time: '19:05' } });
   assert.deepEqual(eventWhen(event(new Date(2026, 11, 8, 9, 0)), now), { source: 'Tomorrow, {time}', args: { time: '09:00' } });
   assert.deepEqual(eventWhen(null, now), { source: '', args: {} });
+});
+
+import { sendTarget, SEND_METHODS } from '../../quickshell/logic/center-panel.mjs';
+import { defaults as configDefaults, parseDocument } from '../../quickshell/logic/config.mjs';
+
+test('a drop on the send card goes the chosen way, or the way that works', () => {
+  assert.equal(sendTarget('auto', true, true), 'phone');
+  assert.equal(sendTarget('auto', false, true), 'localsend');
+  assert.equal(sendTarget('auto', false, false), '');
+  assert.equal(sendTarget('localsend', true, true), 'localsend');
+  assert.equal(sendTarget('localsend', true, false), 'phone');
+  assert.equal(sendTarget('kdeconnect', false, true), 'localsend');
+  assert.equal(sendTarget('ask', true, true), 'ask');
+  assert.equal(sendTarget('ask', false, true), 'localsend');
+  assert.equal(sendTarget('anything', true, false), 'phone');
+});
+
+test('interface.sendFiles defaults to auto and keeps only known methods', () => {
+  assert.equal(configDefaults.interface.sendFiles, 'auto');
+  assert.equal(parseDocument('interface', '{}').value.sendFiles, 'auto');
+  for (const method of SEND_METHODS)
+    assert.equal(parseDocument('interface', JSON.stringify({ ...configDefaults.interface, sendFiles: method })).value.sendFiles, method);
+  assert.equal(parseDocument('interface', '{"sendFiles":"bluetooth"}').ok, false);
 });

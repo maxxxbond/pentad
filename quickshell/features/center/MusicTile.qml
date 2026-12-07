@@ -134,7 +134,9 @@ CenterCard {
                 controlHeight: Metrics.controlMedium
                 restFill: Theme.tokens.surfaceOverlay
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/skip-previous-symbolic.svg")
-                text: root.text("Previous", { context: "media" })
+                text: root.text("Previous", {
+                    context: "media"
+                })
                 requestedEnabled: !!root.player && root.player.canPrevious !== false
                 onPressed: root.services.media.command(root.player.id, "previous")
             }
@@ -143,7 +145,11 @@ CenterCard {
                 controlHeight: Metrics.controlMedium
                 restFill: Theme.tokens.surfaceOverlay
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/" + (root.playing ? "pause" : "play-arrow") + "-symbolic.svg")
-                text: root.playing ? root.text("Pause", { context: "media" }) : root.text("Play", { context: "media" })
+                text: root.playing ? root.text("Pause", {
+                    context: "media"
+                }) : root.text("Play", {
+                    context: "media"
+                })
                 requestedEnabled: !!root.player && root.player.canPlayPause !== false
                 onPressed: root.services.media.command(root.player.id, "play-pause")
             }
@@ -152,7 +158,9 @@ CenterCard {
                 controlHeight: Metrics.controlMedium
                 restFill: Theme.tokens.surfaceOverlay
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/skip-next-symbolic.svg")
-                text: root.text("Next", { context: "media" })
+                text: root.text("Next", {
+                    context: "media"
+                })
                 requestedEnabled: !!root.player && root.player.canNext !== false
                 onPressed: root.services.media.command(root.player.id, "next")
             }

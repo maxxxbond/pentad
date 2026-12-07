@@ -24,15 +24,16 @@ CenterCard {
 
     Item {
         id: badge
-        x: root.padding
-        y: root.padding
-        width: Metrics.controlLarge
+        // The icon lines up with the other cards' icons; the ring sits just around it.
+        width: Metrics.controlSmall
         height: width
+        x: root.padding - (width - Metrics.statusIcon) / 2
+        y: x
         PentadProgressRing {
             anchors.fill: parent
             visible: root.running
             progress: root.progress
-            lineWidth: 3
+            lineWidth: 2
             color: root.phase === "break" ? Theme.tokens.success : Theme.tokens.accent
         }
         PentadIcon {
