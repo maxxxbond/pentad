@@ -40,6 +40,10 @@ export const defaultWidgets = [
     city: '', country: '', region: '', latitude: 0, longitude: 0, timezone: '', units: 'celsius' } },
   { instanceId: 'chat-main', moduleId: 'pentad.chat', slot: 'sidebar-left', enabled: true, settings: {
     modelSource: 'registry', modelRole: 'chat', provider: 'api', baseUrl: '', model: '', credentialRef: 'pentad-chat-api', apiKeyEnv: '' } },
+  // Things that last have a place of their own beside the clock, hidden while nothing runs, so the
+  // island keeps music, recording and passing events.
+  { instanceId: 'focus-main', moduleId: 'pentad.focus', slot: 'system', enabled: true, settings: {} },
+  { instanceId: 'work-main', moduleId: 'pentad.work', slot: 'system', enabled: true, settings: {} },
   { instanceId: 'clock-main', moduleId: 'pentad.clock', slot: 'system', enabled: true, settings: { defaultDurationSeconds: 1500 } },
   { instanceId: 'activity-main', moduleId: 'pentad.activity', slot: 'center', enabled: true, settings: { preferredId: '' } },
   // The full player on the panel that opens from the island; it can move to either menu.
@@ -193,6 +197,16 @@ export function parseDocument(name, text) {
         if (!ids.has('player-main') && !value.widgets.some(widget => widget.moduleId === 'pentad.player')) {
           value.widgets.push(Object.assign({}, defaultWidgets.find(widget => widget.moduleId === 'pentad.player'), { settings: {} }));
           ids.add('player-main');
+        }
+        // Focus and work moved off the island into widgets of their own: layouts saved before then get
+        // them in front of the clock, unless they already place them.
+        for (const moduleId of ['pentad.focus', 'pentad.work']) {
+          const placement = defaultWidgets.find(widget => widget.moduleId === moduleId);
+          if (ids.has(placement.instanceId) || value.widgets.some(widget => widget.moduleId === moduleId)) continue;
+          const clock = value.widgets.findIndex(widget => widget.moduleId === 'pentad.clock' && widget.slot === 'system');
+          const added = Object.assign({}, placement, { settings: {} });
+          if (clock >= 0) value.widgets.splice(clock, 0, added); else value.widgets.push(added);
+          ids.add(placement.instanceId);
         }
       }
     } else if (name === 'interface') {

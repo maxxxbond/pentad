@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -273,4 +273,19 @@ test('the capsule under the island says only what the island does not, and its a
   for (const activity of [{ kind: 'charging', percent: 64 }, { kind: 'device', label: 'Buds', deviceKind: 'headphones', battery: 80 },
     { kind: 'battery-low', percent: 12 }, { kind: 'screen-share' }])
     assert.equal(activityPresentation(activity).drops, false, activity.kind);
+});
+
+test('focus and work widgets take their activities off the island while they are placed', () => {
+  const input = { recording: true, focus: { phase: 'focus', remainingSeconds: 60, totalSeconds: 120 }, timerVisible: true,
+    timer: { status: 'running', remainingSeconds: 30 }, fileJobs: 2 };
+  assert.deepEqual(kindsElsewhere([]), []);
+  const both = kindsElsewhere([{ moduleId: 'pentad.focus', enabled: true }, { moduleId: 'pentad.work', enabled: true }, { moduleId: 'pentad.clock', enabled: true }]);
+  assert.deepEqual(both, ['focus', 'focus-break', 'timer', 'downloads', 'file-jobs']);
+  assert.deepEqual(kindsElsewhere([{ moduleId: 'pentad.focus', enabled: false }]), [], 'a widget switched off leaves its kinds to the island');
+  assert.deepEqual(islandActivities({ ...input, elsewhere: both }).map(item => item.kind), ['recording']);
+  assert.deepEqual(islandActivities(input).map(item => item.kind), ['recording', 'focus', 'timer', 'file-jobs']);
+  assert.deepEqual(widgetActivities('pentad.focus', input).map(item => item.kind), ['focus', 'timer']);
+  assert.deepEqual(widgetActivities('pentad.work', input).map(item => item.kind), ['file-jobs']);
+  assert.deepEqual(widgetActivities('pentad.work', {}), [], 'nothing running: the widget has nothing to show');
+  assert.deepEqual(widgetActivities('someone.else', input), []);
 });

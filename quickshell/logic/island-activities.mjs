@@ -155,9 +155,10 @@ export function opensActivity(activity) {
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
 // without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
 // leaves the island to the player or the idle logo.
+// `elsewhere` lists the kinds a bar widget of their own shows (widgetKinds), so the island leaves them out.
 export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
   recoloring = false, screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
-  downloads = null } = {}) {
+  downloads = null, elsewhere = [] } = {}) {
   const list = [];
   if (transient && transient.until > now) list.push(transient);
   if (recording) {
@@ -196,7 +197,30 @@ export function islandActivities({ now = 0, transient = null, recording = false,
     list.push({ kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
       progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null });
   else if (fileJobs > 0) list.push({ kind: 'file-jobs', count: Math.floor(fileJobs) });
-  return list;
+  return Array.isArray(elsewhere) && elsewhere.length ? list.filter(item => elsewhere.indexOf(item.kind) < 0) : list;
+}
+
+// Things that last get bar widgets of their own, which take them off the island while they are placed:
+// the widget's module id and the activity kinds it shows.
+export const widgetKinds = Object.freeze({
+  'pentad.focus': Object.freeze(['focus', 'focus-break', 'timer']),
+  'pentad.work': Object.freeze(['downloads', 'file-jobs']),
+});
+
+// The kinds the island leaves to placed, enabled widgets of `widgetKinds`.
+export function kindsElsewhere(placements) {
+  const kinds = [];
+  for (const placement of Array.isArray(placements) ? placements : []) {
+    const own = placement && placement.enabled !== false ? widgetKinds[placement.moduleId] : null;
+    if (own) for (const kind of own) if (kinds.indexOf(kind) < 0) kinds.push(kind);
+  }
+  return kinds;
+}
+
+// What one of those widgets shows: the activities of its kinds, most important first.
+export function widgetActivities(moduleId, input = {}) {
+  const own = widgetKinds[moduleId] || [];
+  return islandActivities(Object.assign({}, input, { transient: null, elsewhere: [] })).filter(item => own.indexOf(item.kind) >= 0);
 }
 
 // The most important activity besides music, or `null`.

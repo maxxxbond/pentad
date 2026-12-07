@@ -78,7 +78,10 @@ Row {
             readonly property real asked: root.gapBefore(modelData.instanceId)
             property real lead: asked > 0 ? asked + root.spacing : 0
             Behavior on lead { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
-            width: lead + host.implicitWidth + 8 + 2 * frameInset
+            // A widget with nothing to show (no width) takes no room in the bar, its gap included.
+            readonly property bool empty: host.implicitWidth <= 0 && asked <= 0
+            visible: !empty
+            width: empty ? 0 : lead + host.implicitWidth + 8 + 2 * frameInset
             height: root.height || host.implicitHeight
             WidgetSurface {
                 kind: placement.modelData.frame.background

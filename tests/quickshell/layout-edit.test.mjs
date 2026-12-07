@@ -21,10 +21,10 @@ test('the default layout reads as five sections', () => {
   assert.deepEqual(names(fresh(), 'left-menu'), ['workspaces', 'weather', 'chat']);
   assert.deepEqual(names(fresh(), 'left'), ['telemetry']);
   assert.deepEqual(names(fresh(), 'center'), ['activity', 'player'], 'the island, then the player on its panel');
-  assert.deepEqual(names(fresh(), 'right'), ['tools', 'clock']);
+  assert.deepEqual(names(fresh(), 'right'), ['tools', 'focus', 'work', 'clock']);
   assert.deepEqual(names(fresh(), 'right-menu'), []);
   assert.deepEqual(all.left[0].sizes, [], 'telemetry draws one look on the bar');
-  assert.deepEqual(all.right.map(entry => entry.sizes.length), [0, 0]);
+  assert.deepEqual(all.right.map(entry => entry.sizes.length), [0, 0, 0, 0]);
 });
 
 test('the tray lists widgets, not tools, with where each may go', () => {
@@ -53,7 +53,7 @@ test('a widget moves to another section and keeps a valid document', () => {
 test('the clock can live in a menu', () => {
   const moved = move(fresh(), catalog, 'clock-main', 'right', 'left-menu', 1);
   assert.deepEqual(names(moved, 'left-menu'), ['workspaces', 'clock', 'weather', 'chat']);
-  assert.deepEqual(names(moved, 'right'), ['tools']);
+  assert.deepEqual(names(moved, 'right'), ['tools', 'focus', 'work']);
   assert.equal(valid(moved).ok, true);
 });
 
@@ -90,7 +90,7 @@ test('placing from the tray adds, reuses and never doubles a widget', () => {
 test('removing leaves other sections alone and switches off the last one', () => {
   const off = remove(fresh(), catalog, 'clock-main', 'right');
   assert.equal(off.find(item => item.instanceId === 'clock-main').enabled, false);
-  assert.deepEqual(names(off, 'right'), ['tools']);
+  assert.deepEqual(names(off, 'right'), ['tools', 'focus', 'work']);
   const two = fresh().map(item => (item.instanceId === 'telemetry-main' ? Object.assign({}, item, { settings: { _zones: ['left', 'right'] } }) : item));
   assert.ok(names(two, 'right').includes('telemetry'));
   const one = remove(two, catalog, 'telemetry-main', 'left');
@@ -132,12 +132,12 @@ test('a carried widget gets one place between each pair of its slot and one at t
   assert.equal(clock.ok, true);
   assert.equal(clock.slot, 'system');
   assert.equal(clock.own, 'clock-main');
-  assert.deepEqual(clock.places.map(place => place.own), [true], 'alone in its slot: the place it holds');
+  assert.deepEqual(clock.places.map(place => place.own), [false, false, true], 'after focus and work: the place it holds');
 
   const weather = dropPlaces(fresh(), catalog, 'pentad.weather', 'right');
   assert.equal(weather.own, '');
   assert.equal(weather.slot, clock.slot);
-  assert.deepEqual(weather.places.map(place => place.before), ['clock-main', '']);
+  assert.deepEqual(weather.places.map(place => place.before), ['focus-main', 'work-main', 'clock-main', '']);
   for (const spot of weather.places) {
     const next = place(fresh(), catalog, 'pentad.weather', 'right', spot.index);
     const system = sectionEntries(next, catalog, 'right').filter(entry => entry.slot === weather.slot).map(entry => entry.moduleId);

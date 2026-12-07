@@ -57,9 +57,9 @@ test('the widgets card covers the five sections', () => {
 
 test('each section offers the widgets its manifests name, tools excluded', () => {
   assert.deepEqual(ids('left-menu', layout()), ['pentad.workspaces*', 'pentad.weather*', 'pentad.chat*', 'pentad.player', 'pentad.clock', 'pentad.telemetry', 'pentad.audio-mixer']);
-  assert.deepEqual(ids('left', layout()), ['showWorkspaces*', 'showActiveTitle*', 'pentad.weather', 'pentad.clock', 'pentad.tools', 'pentad.shelf', 'pentad.telemetry*', 'pentad.audio-mixer']);
+  assert.deepEqual(ids('left', layout()), ['showWorkspaces*', 'showActiveTitle*', 'pentad.weather', 'pentad.clock', 'pentad.focus', 'pentad.work', 'pentad.tools', 'pentad.shelf', 'pentad.telemetry*', 'pentad.audio-mixer']);
   assert.deepEqual(ids('center', layout()), ['pentad.activity*', 'pentad.player*']);
-  assert.deepEqual(ids('right', layout()), ['pentad.weather', 'pentad.clock*', 'pentad.tools*', 'pentad.shelf', 'pentad.telemetry', 'pentad.audio-mixer']);
+  assert.deepEqual(ids('right', layout()), ['pentad.weather', 'pentad.clock*', 'pentad.focus*', 'pentad.work*', 'pentad.tools*', 'pentad.shelf', 'pentad.telemetry', 'pentad.audio-mixer']);
   assert.ok(!ids('left-menu', layout()).some(id => id.startsWith('pentad.pdf')), 'tools stay in the tools sheet');
 });
 

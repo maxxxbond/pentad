@@ -172,7 +172,11 @@ Item {
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null })
+        downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
+    // Focus and the timer, downloads and file jobs have bar widgets of their own; while one is placed,
+    // what it shows stays off the island.
+    readonly property var kindsElsewhere: services.config && services.config.documents && services.config.documents.layout
+        ? IslandLogic.kindsElsewhere(services.config.documents.layout.widgets) : []
     // The island has two places: the main island and a small bubble beside it. Music keeps the main
     // island and the most important activity becomes the bubble; without music the first activity is the
     // main island and the next one the bubble (logic/island-activities.mjs islandSlots).

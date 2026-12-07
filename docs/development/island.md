@@ -15,6 +15,19 @@ when they need the user's eye, in the order `quickshell/logic/island-activities.
 
 With none of these the island shows the player, or the logo when nothing plays.
 
+Things that last have bar widgets of their own, placed in front of the clock by default: **Focus and
+timer** (`pentad.focus`: a focus session, its break, the timer) and **Downloads and tasks** (`pentad.work`:
+Steam downloads and file jobs). While one is placed and on, the island leaves its kinds out
+(`widgetKinds`, `kindsElsewhere`), so music, a recording and passing events keep the island. A widget
+with nothing to show takes no room in the bar; switched off, its activities return to the island. Both
+are `features/bar/ActivityWidget.qml`, drawn like the island's row: a disc whose rim shows how far (a
+countdown, the progress ring) and one fact; the tooltip says the rest. Pressing Downloads and tasks opens
+the Activity list; Focus and timer opens the menu the clock opens.
+
+On hover the island grows a capsule out of the bar under it with only what the island does not say
+(`more`: a game's name, the saved file, the apps that wrote) and the one action; an activity with
+nothing new grows nothing.
+
 Capture tools never end in silence. `Desktop` emits `toolFinished(kind, result)` for every request it
 tracks (record, OCR, translate, image search, QR scan, ruler), and the Screenshot service emits `exported`
 after a copy or save that closes the overlay. `quickshell/logic/tool-feedback.mjs` turns those into a tone,

@@ -130,7 +130,7 @@ test('config accepts valid placement settings and rejects invalid ones', () => {
   const placement = settings => ({ instanceId: 'a', moduleId: 'pentad.clock', slot: 'system', enabled: true, settings });
   const ok = parseDocument('layout', doc([placement({ defaultDurationSeconds: 60, _zones: ['right'], _margin: 4, _bg: 'none' })]));
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.value.widgets[0].settings._zones, ['right']);
+  assert.deepEqual(ok.value.widgets.find(widget => widget.instanceId === 'a').settings._zones, ['right']);
   assert.equal(parseDocument('layout', doc([placement({})])).ok, true, 'legacy placements still load');
   for (const bad of [{ _zones: [] }, { _margin: 3 }, { _bg: 'x' }, { _other: 1 }]) {
     const result = parseDocument('layout', doc([placement(bad)]));

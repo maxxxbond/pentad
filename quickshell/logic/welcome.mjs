@@ -79,6 +79,8 @@ const builtin = Object.freeze({
   'pentad.activity': { icon: 'material/activity/bolt-symbolic.svg', purpose: 'Music, timers and more' },
   'pentad.player': { icon: 'material/media/music-note-symbolic.svg', purpose: 'Music, lyrics and sources' },
   'pentad.clock': { icon: 'material/tools/schedule-symbolic.svg', purpose: 'Time, date and a timer' },
+  'pentad.focus': { icon: 'material/activity/target-symbolic.svg', purpose: 'Focus session and timer' },
+  'pentad.work': { icon: 'material/activity/download-symbolic.svg', purpose: 'Downloads and file tasks' },
   'pentad.tools': { icon: 'material/screenshot-region-symbolic.svg', purpose: 'Screenshots and more' },
   'pentad.shelf': { icon: 'material/stash/push-pin-symbolic.svg', purpose: 'Files kept at hand' },
   'pentad.telemetry': { icon: 'tabler/gauge-symbolic.svg', purpose: 'Processor and memory' },
