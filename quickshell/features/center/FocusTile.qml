@@ -89,7 +89,6 @@ CenterCard {
                 enabled: !Theme.tokens.reducedMotion && !pull.active
                 NumberAnimation {
                     duration: Motion.stateDuration
-                    easing.type: Easing.OutCubic
                 }
             }
             PentadIcon {

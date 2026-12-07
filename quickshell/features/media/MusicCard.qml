@@ -254,17 +254,12 @@ Column {
                         anchors.centerIn: parent
                         width: parent.width - 2 * (Metrics.panelIcon + Metrics.space2)
                         spacing: Metrics.space2
-                        Text {
-                            textFormat: Text.PlainText
+                        PentadText {
                             width: parent.width
                             text: root.player ? Artwork.formatPlayerName(root.player.name) : ""
-                            color: Theme.tokens.text
-                            font.family: Theme.tokens.fontFamily
-                            font.pixelSize: Metrics.textBody
                             font.weight: Font.Medium
                             renderType: Text.NativeRendering
                             horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.Wrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
                         }
@@ -360,19 +355,15 @@ Column {
                             visible: root.sheet
                             width: parent.width - 52 - 2 * parent.spacing
                             height: parent.height
-                            Text {
+                            PentadText {
                                 id: sheetTitle
                                 objectName: 'music-player-title-lines'
                                 readonly property real extra: lineCount > 1 ? height - height / lineCount : 0
-                                textFormat: Text.PlainText
                                 y: Math.round((parent.height - (lineCount > 1 ? height / lineCount : height)) / 2)
                                 width: parent.width
                                 text: root.player ? root.player.title || "Untitled" : ""
-                                color: Theme.tokens.text
-                                font.family: Theme.tokens.fontFamily
-                                font.pixelSize: Metrics.textSection
+                                role: "section"
                                 renderType: Text.NativeRendering
-                                wrapMode: Text.Wrap
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
                             }
