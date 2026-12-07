@@ -255,20 +255,22 @@ const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, k
 const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));
 
 // The row the island draws for an activity: a Material icon path under assets/icons/material/, a tone
-// for the icon (error, warning, success or plain text), a title and a quieter detail. `busy` swaps the
-// icon for a turning progress ring; `pulse` swaps it for a breathing dot (a recording).
+// for the icon (error, warning, success, accent or plain text), a title and a quieter detail. `busy` turns
+// the disc's rim into a progress ring around the icon; `pulse` swaps the icon for a breathing dot (a recording).
 // In the bar the island shows only the icon and `value`, one short fact (a time, a count); work with a
 // queue has no fact: its ring shows how far the running job is and, in turns, one segment per job
 // (`segments`, the running one included);
-// title and detail are for the card that drops below it, with `action` naming its button.
-// The compact island reads like a sentence from its two ends: `icon` at the start says what it is, and
-// `trail` at the end says its state in one glyph (statusGlyph), with `value` beside it, coloured by
-// `valueTone` when the fact itself is the news (a charge, a countdown).
+// title and detail are for screen readers and the Activity list.
+// `more` and `action` are for the capsule that grows out of the bar under the island on hover: only what
+// the island does not already say (a game's name, a file, the apps that wrote) and the one thing to do.
+// With neither, nothing grows. `rim` is the state the disc's rim draws (activityRim).
 export function activityPresentation(activity, text = english, plural = englishPlural) {
   const view = describe(activity, text, plural);
   if (!view) return null;
   Object.assign(view, { value: view.value !== undefined ? view.value : compactValue(activity), action: view.hoverTitle || '',
-    trail: statusGlyph(activity, view), valueTone: valueTone(activity) });
+    rim: activityRim(activity, view) });
+  view.more = capsuleText(activity, view, text);
+  view.drops = view.more !== '' || view.action !== '';
   return inlineActivity(activity) ? Object.assign(view, { inline: true }) : view;
 }
 
@@ -277,63 +279,27 @@ function remainingShare(activity) {
   return activity.totalSeconds > 0 ? Math.max(0, Math.min(1, activity.remainingSeconds / activity.totalSeconds)) : null;
 }
 
-// A battery level as a tone: low is an error, otherwise a good state.
-const levelTone = percent => percent <= 20 ? 'error' : 'success';
-
-// The glyph at the end of the compact island, or null:
-//   battery   { level 0..1, charging }   a battery that fills
-//   level     { level 0..1 }              a ring as full as a device's battery
-//   countdown { level 0..1 }              a ring that empties as time runs out
-//   progress  { progress, segments }      the turning progress ring with its queue (PentadProgressRing)
-//   button    { icon }                    a round button with the activity's action
-//   count     { text }                    a small chip with a number
-//   live      {}                          a dot that breathes while something goes out live
-//   mark      { icon }                    a toned disc with a mark
-// `tone` is error, warning, success, accent or text, like the activity's own.
-export function statusGlyph(activity, view = {}) {
+// The state the rim of the island's disc draws, or null for a plain disc. The icon in the disc says what
+// it is; the rim says how far it is, so the island never says the same thing twice:
+//   level     { level 0..1 }   filled as far as a battery (the laptop's while it charges or runs low, a device's)
+//   countdown { level 0..1 }   the time still to go, emptying as it runs out (focus, a break, the timer)
+// Work in progress keeps its turning ring (`busy`, with `progress` and `segments`).
+export function activityRim(activity) {
   if (!activity) return null;
   switch (activity.kind) {
-    case 'recording': return { kind: 'button', tone: 'error', icon: 'activity/stop' };
     case 'charging':
-      return activity.percent === null || activity.percent === undefined ? null
-        : { kind: 'battery', tone: 'success', level: activity.percent / 100, charging: true };
-    case 'battery-low': return { kind: 'battery', tone: 'error', level: (activity.percent || 0) / 100, charging: false };
+    case 'battery-low':
+      return Number.isFinite(activity.percent) ? { kind: 'level', level: activity.percent / 100 } : null;
     case 'device':
-      return activity.battery === null || activity.battery === undefined ? null
-        : { kind: 'level', tone: levelTone(activity.battery), level: activity.battery / 100 };
+      return Number.isFinite(activity.battery) ? { kind: 'level', level: activity.battery / 100 } : null;
     case 'focus':
     case 'focus-break':
     case 'timer': {
-      if (activity.kind === 'timer' && activity.status === 'finished') return { kind: 'mark', tone: 'success', icon: 'screenshot/check' };
+      if (activity.kind === 'timer' && activity.status === 'finished') return null;
       const share = remainingShare(activity);
-      const tone = activity.kind === 'focus-break' ? 'success' : activity.status === 'paused' ? 'text' : 'accent';
-      return share === null ? null : { kind: 'countdown', tone, level: share, paused: activity.status === 'paused' };
+      return share === null ? null : { kind: 'countdown', level: share };
     }
-    case 'game': return { kind: 'button', tone: 'accent', icon: 'activity/play-arrow' };
-    case 'game-missed': return { kind: 'count', tone: 'accent', text: String(activity.count) };
-    case 'game-summary': return activity.captures > 0 ? { kind: 'count', tone: 'success', text: String(activity.captures) } : null;
-    case 'screen-share': return { kind: 'live', tone: 'warning' };
-    case 'tool-result':
-      return activity.path ? { kind: 'button', tone: 'accent', icon: view.hoverIcon || 'activity/play-arrow' } : null;
-    case 'downloads':
-    case 'file-jobs':
-    case 'tool':
-    case 'recolor':
-      return { kind: 'progress', tone: 'accent', progress: Number.isFinite(view.progress) ? view.progress : null,
-        segments: view.segments > 1 ? view.segments : 1 };
     default: return null;
-  }
-}
-
-// The tone of the compact fact when the fact is the news: a charge, a low battery, a countdown.
-function valueTone(activity) {
-  if (!activity) return 'text';
-  switch (activity.kind) {
-    case 'charging': return 'success';
-    case 'battery-low': return 'error';
-    case 'focus': return 'accent';
-    case 'focus-break': return 'success';
-    default: return 'text';
   }
 }
 
@@ -346,11 +312,40 @@ export function compactValue(activity) {
     case 'focus-break': return formatTimer(activity.remainingSeconds);
     case 'timer': return activity.status === 'finished' ? '' : formatTimer(activity.remainingSeconds);
     case 'game': return activity.count > 1 ? `${activity.position}/${activity.count}` : '';
+    case 'game-missed': return String(activity.count);
     case 'charging':
     case 'battery-low': return activity.percent === null || activity.percent === undefined ? '' : `${activity.percent}%`;
-    // The device's battery is its ring at the end; the name is the fact.
+    // The device's battery is the rim of its disc; the name is the fact.
     case 'device': return String(activity.label || '') || (activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`);
     case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
+    default: return '';
+  }
+}
+
+// What the capsule under the island says: only what the island does not, or ''.
+function capsuleText(activity, view, text) {
+  const join = parts => parts.filter(Boolean).join(' · ');
+  switch (activity.kind) {
+    case 'game': {
+      const parts = [activity.title, formatTimer(activity.elapsedSeconds)];
+      if (activity.waiting > 0) parts.push(text('{count} waiting', { count: activity.waiting }));
+      return join(parts);
+    }
+    case 'game-missed': return activity.apps.slice(0, 3).join(', ');
+    case 'game-summary': {
+      const parts = [activity.title, text('Played {time}', { time: duration(activity.played, text) })];
+      if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
+      if (activity.temperature > 0) parts.push(text('GPU {degrees} °C', { degrees: activity.temperature }));
+      return join(parts);
+    }
+    case 'timer': return activity.status === 'paused' ? text('Paused') : activity.status === 'finished' ? text('Timer finished') : '';
+    case 'game-reminder':
+    case 'game-played':
+    case 'downloads':
+    case 'file-jobs':
+    case 'tool-result': return join([view.title, view.detail]);
+    case 'tool':
+    case 'recolor': return view.title;
     default: return '';
   }
 }

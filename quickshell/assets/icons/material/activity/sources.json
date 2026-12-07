@@ -58,21 +58,6 @@
       "sha256": "1668dd2653a149a121f610891f65c69103a7fe4fdcb45c121f76200c281aeb66"
     },
     {
-      "file": "stop-symbolic.svg",
-      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/stop/materialsymbolsrounded/stop_fill1_20px.svg",
-      "sha256": "1a3931172eabd255bde2e55b26e81cb733d246288561978120fee397a35e43a3"
-    },
-    {
-      "file": "play-arrow-symbolic.svg",
-      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/play_arrow/materialsymbolsrounded/play_arrow_fill1_20px.svg",
-      "sha256": "c96d3c1d84f67e272cd942708864e19d640cb8b5cb5455ed9e4616bd5b127b70"
-    },
-    {
-      "file": "pause-symbolic.svg",
-      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/pause/materialsymbolsrounded/pause_fill1_20px.svg",
-      "sha256": "f070c4f38ce9aced3d1201effe0799638b0cb3c7966ac09d55664bfb17842c03"
-    },
-    {
       "file": "target-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/target/materialsymbolsrounded/target_fill1_20px.svg",
       "sha256": "29ba88fc494e109c7ff4953eaf870ebceeea49d93e4dc6c00a0a3491a3add7d5"

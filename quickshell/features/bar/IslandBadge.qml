@@ -1,12 +1,14 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.components
 import qs.theme
 
-// The toned disc that names an island activity, shared by the compact island and its card. Everything
-// inside scales with `size`: the icon is about three fifths of the disc, so a 24 px disc holds a 16 px
-// icon and the card's 40 px disc a 24 px one. Work in progress is only a ring that fills, with a glint running round it and, for a queue, turns
-// showing one segment per job, and a
-// recording a breathing dot.
+// The toned disc that names an island activity. The icon says what it is; the rim says how far it is,
+// so the island never says one thing twice: a battery's level, a countdown emptying as its time runs out
+// (`presentation.rim`), or work in progress as the turning ring with its glint and, for a queue, turns
+// showing one segment per job. A recording is a breathing dot. Everything scales with `size`: a plain
+// disc holds an icon three fifths of it (16 in 24 px), a disc with a rim one half (12 in 24 px), so the
+// icon keeps clear of the ring.
 Item {
     id: root
     property var presentation: null
@@ -16,14 +18,18 @@ Item {
     readonly property bool busy: !!presentation && presentation.busy === true && !actionShown
     readonly property bool pulsing: !!presentation && presentation.pulse === true && !actionShown
     readonly property string iconPath: !presentation ? '' : (actionShown ? presentation.hoverIcon : presentation.icon) || ''
+    readonly property var rim: presentation && presentation.rim ? presentation.rim : null
+    readonly property real rimLevel: rim && typeof rim.level === 'number' ? Math.max(0, Math.min(1, rim.level)) : 0
+    readonly property bool ringed: busy || !!rim
+    readonly property real lineWidth: Math.max(2, Math.round(size / 12))
     readonly property string tone: presentation ? presentation.tone || 'text' : 'text'
     readonly property color toneColor: tone === 'error' ? Theme.tokens.error
         : tone === 'warning' ? Theme.tokens.warning
         : tone === 'success' ? Theme.tokens.success
         : tone === 'accent' ? Theme.tokens.accent
         : Theme.tokens.textStrong
-    // Icons come in steps of 4 px: 16 in the compact disc, 24 in the card.
-    readonly property real iconSize: Math.max(Metrics.panelIcon, Math.round(size * 0.6 / 4) * 4)
+    // Icons come in steps of 4 px.
+    readonly property real iconSize: Math.round(size * (ringed ? 0.5 : 0.6) / 4) * 4
     width: size
     height: size
 
@@ -35,7 +41,6 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        visible: !root.busy
         color: Qt.alpha(root.toneColor, root.tone === 'text' ? 0.12 : 0.2)
     }
     PentadProgressRing {
@@ -44,9 +49,36 @@ Item {
         visible: root.busy
         running: visible && root.visible
         shine: true
-        lineWidth: Math.max(2, Math.round(root.size / 9))
+        lineWidth: root.lineWidth
+        color: root.tone === 'text' ? Theme.tokens.accent : root.toneColor
         progress: root.presentation && typeof root.presentation.progress === 'number' ? root.presentation.progress : -1
         segments: root.presentation && root.presentation.segments > 1 ? root.presentation.segments : 1
+    }
+    // The rim of a level or a countdown: an arc from the top, as long as the share.
+    Shape {
+        objectName: 'island-activity-rim'
+        anchors.fill: parent
+        visible: !!root.rim && !root.busy && root.shownLevel > 0
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: root.toneColor
+            strokeWidth: root.lineWidth
+            fillColor: 'transparent'
+            capStyle: ShapePath.RoundCap
+            PathAngleArc {
+                centerX: root.size / 2
+                centerY: root.size / 2
+                radiusX: (root.size - root.lineWidth) / 2
+                radiusY: radiusX
+                startAngle: -90
+                sweepAngle: 360 * root.shownLevel
+            }
+        }
+    }
+    property real shownLevel: rimLevel
+    Behavior on shownLevel {
+        enabled: !Motion.reducedMotion
+        PentadSpatialAnimation {}
     }
     Rectangle {
         id: pulse
@@ -68,7 +100,7 @@ Item {
     PentadIcon {
         objectName: 'island-activity-icon'
         anchors.centerIn: parent
-        visible: !root.busy && !root.pulsing
+        visible: !root.pulsing
         width: root.iconSize
         height: root.iconSize
         pixelSize: root.iconSize

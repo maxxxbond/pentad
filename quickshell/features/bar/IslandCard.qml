@@ -2,67 +2,50 @@ import QtQuick
 import qs.components
 import qs.theme
 
-// The card that drops below the island: what the compact island only hints at. A 40 px toned disc, the
-// title and one quieter line, and the activity's action as the card's one primary button. Its 12 px
-// padding around the 40 px disc makes the 32 px corner of the dropped surface concentric with the disc.
+// What the capsule that grows out of the bar under the island holds: only what the island does not say
+// already (`presentation.more`: a game's name, a file, the apps that wrote) and the activity's action as
+// the one primary button. The capsule is the button's height plus a 4 px rim, so its ends are concentric
+// with the button's; text alone keeps the same height. The island's icon and fact are never repeated.
 Item {
     id: root
     objectName: 'island-card'
     property var presentation: null
+    property real maximumWidth: 360
     signal actionRequested()
-    readonly property real padding: Metrics.space3
+    readonly property real rim: Metrics.attachedRim
+    readonly property string moreText: presentation ? presentation.more || '' : ''
     readonly property string actionText: presentation ? presentation.action || '' : ''
-    implicitWidth: 320
-    implicitHeight: 2 * padding + badge.height
+    // Text stands as far from the capsule's round end as the button's label from its own.
+    readonly property real textInset: Metrics.space3 + 2
+    readonly property real buttonWidth: actionText !== '' ? action.implicitWidth : 0
+    readonly property real textWidth: moreText === '' ? 0
+        : Math.min(Math.ceil(moreMetrics.advanceWidth), maximumWidth - textInset - (actionText !== '' ? Metrics.space2 + buttonWidth + rim : textInset))
+    implicitWidth: (moreText !== '' ? textInset + textWidth : rim)
+        + (actionText !== '' ? (moreText !== '' ? Metrics.space2 : 0) + buttonWidth + rim : (moreText !== '' ? textInset : rim))
+    implicitHeight: Metrics.controlSmall + 2 * rim
 
-    function pop() { badge.pop(); }
+    TextMetrics { id: moreMetrics; font: more.font; text: root.moreText }
 
-    IslandBadge {
-        id: badge
-        x: root.padding
+    PentadText {
+        id: more
+        objectName: 'island-card-more'
+        x: root.textInset
         anchors.verticalCenter: parent.verticalCenter
-        size: Metrics.space6 + Metrics.space2
-        presentation: root.presentation
-        accessibleName: title.text
-    }
-    Column {
-        anchors.left: badge.right
-        anchors.leftMargin: root.padding
-        anchors.right: action.visible ? action.left : parent.right
-        anchors.rightMargin: root.padding
-        anchors.verticalCenter: parent.verticalCenter
-        PentadText {
-            id: title
-            objectName: 'island-card-title'
-            width: parent.width
-            text: root.presentation ? root.presentation.title || '' : ''
-            role: 'body'
-            solid: true
-            font.weight: Font.Medium
-            color: Theme.tokens.text
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
-            renderType: Text.NativeRendering
-        }
-        PentadText {
-            objectName: 'island-card-detail'
-            width: parent.width
-            visible: text !== ''
-            text: root.presentation ? root.presentation.detail || '' : ''
-            role: 'caption'
-            solid: true
-            color: Theme.tokens.textMuted
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
-            font.features: { 'tnum': 1 }
-            renderType: Text.NativeRendering
-        }
+        visible: text !== ''
+        width: root.textWidth
+        text: root.moreText
+        role: 'caption'
+        color: Theme.tokens.textMuted
+        wrapMode: Text.NoWrap
+        elide: Text.ElideRight
+        font.features: { 'tnum': 1 }
+        renderType: Text.NativeRendering
     }
     PentadButton {
         id: action
         objectName: 'island-card-action'
         anchors.right: parent.right
-        anchors.rightMargin: root.padding
+        anchors.rightMargin: root.rim
         anchors.verticalCenter: parent.verticalCenter
         visible: root.actionText !== ''
         variant: 'primary'

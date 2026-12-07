@@ -297,8 +297,9 @@ Item {
     readonly property bool transientShown: !!activity && activity.until !== undefined
     readonly property bool sideTransient: !!sideActivity && sideActivity.until !== undefined
     // An activity the island says in full (a device that connected) needs no card.
-    readonly property bool mainDrops: !!activityView && activityView.inline !== true
-    readonly property bool sideDrops: !!sideView && sideView.inline !== true
+    // Only an activity with something new to say or do grows a capsule; the rest stay in the bar.
+    readonly property bool mainDrops: !!activityView && activityView.inline !== true && activityView.drops === true
+    readonly property bool sideDrops: !!sideView && sideView.inline !== true && sideView.drops === true
     readonly property string dropOwner: expanded ? ''
         : sideHovered && sideDrops ? 'side'
         : mainHovered && mainDrops ? 'main'
@@ -311,11 +312,9 @@ Item {
     onDropViewChanged: {
         if (dropView) {
             const key = dropOwner + ':' + IslandLogic.activityKey(dropActivity);
-            const fresh = !shownDrop || key !== shownDropKey;
             shownDrop = dropView;
             shownDropKey = key;
             shownDropOwner = dropOwner;
-            if (fresh && !!dropActivity && dropActivity.until !== undefined) dropCard.pop();
         }
     }
     property string shownDropKey: ''
@@ -326,7 +325,9 @@ Item {
     readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
     readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : mainX + mainWidth / 2
     readonly property real dropBodyHeight: dropCard.implicitHeight
-    readonly property real dropSurfaceWidth: dropCard.implicitWidth + 2 * Metrics.attachedShoulder
+    // The capsule is a little wider than the island it grows from, so its shoulders reach past it.
+    readonly property real dropShoulder: Metrics.space4
+    readonly property real dropSurfaceWidth: Math.max(dropCard.implicitWidth, dropAnchorWidth + 2 * Metrics.space3) + 2 * dropShoulder
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
@@ -734,7 +735,6 @@ Item {
             presentation: root.sideView
             hovered: root.sideHovered
             maximumWidth: 160
-            spread: false
             scale: root.sideTransient ? root.arrivalScale : 1
             visible: active
         }
@@ -903,11 +903,11 @@ Item {
             readonly property real progress: Math.max(0, root.dropProgress)
             x: (drop.width - width) / 2
             y: 0
-            // Grows out of the island: as wide as the island at first, as wide as the card at the end.
+            // Grows out of the island: as wide as the island at first, as wide as the capsule at the end.
             width: root.dropAnchorWidth + (root.dropSurfaceWidth - root.dropAnchorWidth) * Math.min(1, progress)
             height: root.barHeight + root.dropBodyHeight * progress
-            extent: Metrics.attachedRadius
-            concaveShoulder: Metrics.attachedShoulder
+            extent: root.dropBodyHeight / 2
+            concaveShoulder: root.dropShoulder
             joinOffset: root.barHeight
             fill: 'transparent'
             clipContent: false
