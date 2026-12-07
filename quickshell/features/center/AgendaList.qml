@@ -13,6 +13,8 @@ Item {
     property var box: null
     required property var organizer
     required property var text
+    // The plural form of a count: (count, one, other) to a string.
+    required property var plural
     required property date now
     property bool readOnly: true
     property string tab: "today"
@@ -43,7 +45,9 @@ Item {
             return organizer.incompleteCount > 0 ? text("{count} left", {
                 count: organizer.incompleteCount
             }) : "";
-        return tab === "soon" ? text("7 days") : "";
+        if (tab === "soon")
+            return text("7 days");
+        return events.length > 0 ? root.plural(events.length, "{count} event", "{count} events") : "";
     }
     visible: !!box
     x: box ? box.x : 0
@@ -163,7 +167,6 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Metrics.space6 + Metrics.space3
                     text: root.time(eventRow.modelData)
-                    role: "caption"
                     font.weight: eventRow.modelData.next ? Font.DemiBold : Font.Normal
                     color: eventRow.modelData.next ? Theme.tokens.accent : Theme.tokens.textMuted
                     wrapMode: Text.NoWrap
@@ -184,7 +187,6 @@ Item {
                         font.weight: Font.Medium
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
-                        solid: true
                         renderType: Text.NativeRendering
                     }
                     PentadText {

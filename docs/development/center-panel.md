@@ -29,12 +29,12 @@ Cloud).
 
 | Widget | Place | What it does |
 | --- | --- | --- |
-| Player | middle region | The full player (`MusicCard` with `sheet`): cover, seek, transport, flat on the sheet. A long title takes a second line. With several audio sources, their names and a dot for each show over the cover only while the pointer or the keyboard is on it; a press on a side, the wheel or the arrow keys switch. The song text under it is the lines only; offset and search stay in the sidebar's player. |
+| Player | middle region | The full player (`MusicCard` with `sheet`): flat on the sheet in an arrangement of its own: the cover, the title on up to two lines with the artist under it, the play button at the top right in the cover's colour, the time with the lyrics and karaoke toggles on one line, the seek wave along the bottom. With several audio sources, their names and a dot for each show over the cover only while the pointer or the keyboard is on it; a press on a side, the wheel or the arrow keys switch. The song text under it is three lines, the one being sung bright between its neighbours; offset and search stay in the sidebar's player. |
 | Agenda | list region | `AgendaList`: Today (what is still ahead today), Tasks (the organizer's tasks, a press marks one done), Soon (what starts within a week). Four rows. |
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
-| Focus | band | A knob on a band of ticks, five minutes each: pull it right to pick a length and let go to start. A press starts the Settings length or ends the session that runs; the band stays lit as far as the time left reaches. |
-| Weather | band | Temperature and condition for the first weather widget's city. |
-| Send | band | Files dropped on it leave the way Settings chooses (below). To the phone it also shows the battery, Find my phone and Send clipboard. |
+| Focus | band | A knob on a road of dots, five minutes each: pull it right and a band stretches from its anchor, the value counts the minutes, letting go starts. A press starts the Settings length or ends the session that runs; the knob then stands where the time left reaches and the band runs down with it. |
+| Weather | band | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
+| Send | band | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
 | Stash | shelf | `StashQuick` with `strip`: the newest photos as bare thumbnails, other entries as capsules that drag out, and a count that opens the whole Stash. The whole shelf takes drops. |
 
 Each widget holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.

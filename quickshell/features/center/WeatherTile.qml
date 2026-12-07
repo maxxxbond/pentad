@@ -61,7 +61,9 @@ CenterCard {
     }
 
     icon: Qt.resolvedUrl("../../assets/icons/" + (value ? WeatherLogic.weatherIcon(value.code) : "material/weather/cloud-symbolic.svg"))
-    title: text("Weather")
+    title: settings && settings.city ? settings.city : text("Weather")
+    // Today's highest and lowest, after the condition.
+    readonly property string range: value && value.days && value.days.length ? Math.round(value.days[0].max) + "° / " + Math.round(value.days[0].min) + "°" : ""
     lineValue: value ? temperature(value.temperature) : ""
 
     Column {
@@ -69,7 +71,6 @@ CenterCard {
         x: root.padding
         y: root.contentY
         width: root.width - 2 * root.padding
-        spacing: Metrics.space1
         PentadText {
             objectName: "center-weather-temperature"
             width: parent.width
@@ -81,14 +82,13 @@ CenterCard {
                 "tnum": 1
             }
             wrapMode: Text.NoWrap
-            solid: true
             renderType: Text.NativeRendering
         }
         PentadText {
             width: parent.width
             text: root.value ? root.text(WeatherLogic.describeWeather(root.value.code), {
                 context: "weather"
-            }) : root.weatherState && root.weatherState.status === "unavailable" ? root.text("No forecast") : root.text("Weather")
+            }) + (root.range ? " · " + root.range : "") : root.weatherState && root.weatherState.status === "unavailable" ? root.text("No forecast") : root.text("Weather")
             role: "caption"
             color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap

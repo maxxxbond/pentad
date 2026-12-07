@@ -21,7 +21,13 @@ CenterCard {
     readonly property color stateColor: phase === "break" ? Theme.tokens.success : Theme.tokens.accent
     // How far the band is lit: under the knob while pulling, the time left while a session runs.
     readonly property real lit: pulled > 0 ? CenterLogic.pullShare(pulled) : running ? CenterLogic.pullShare(sessions.remaining / 60) : 0
-    readonly property string shownTime: pulled > 0 ? FocusLogic.clock(pulled * 60) : running ? FocusLogic.clock(sessions.remaining) : FocusLogic.clock(usualMinutes * 60)
+    readonly property int sessionMinutes: running && sessions.session ? Math.round((sessions.session.endsAt - sessions.session.startedAt) / 60000) : 0
+    readonly property string shownTime: running ? FocusLogic.clock(sessions.remaining) : text("{count} min", {
+        count: pulled > 0 ? pulled : usualMinutes
+    })
+    readonly property string hint: phase === "break" ? text("Break") : running ? (sessionMinutes > 0 ? text("left of {count}", {
+            count: sessionMinutes
+        }) : "") : pulled > 0 ? text("release to start") : text("pull to set")
     pressable: !!sessions
     accessibleName: running ? text("End focus") : text("Start focus")
     onActivated: sessions.toggle()
@@ -29,62 +35,99 @@ CenterCard {
     icon: Qt.resolvedUrl("../../assets/icons/material/activity/timer-symbolic.svg")
     iconColor: running ? stateColor : Theme.tokens.textMuted
     title: text("Focus")
-    trailing: phase === "break" ? text("Break") : ""
     lineValue: shownTime
 
-    PentadText {
-        objectName: "center-focus-time"
+    Row {
         visible: !root.line
         x: root.padding
         y: root.contentY
         width: root.width - 2 * root.padding
-        text: root.shownTime
-        role: "title"
-        font.weight: Font.DemiBold
-        color: Theme.tokens.text
-        font.features: {
-            "tnum": 1
+        spacing: Metrics.space2
+        PentadText {
+            id: timeText
+            objectName: "center-focus-time"
+            text: root.shownTime
+            role: "title"
+            font.weight: Font.DemiBold
+            font.features: {
+                "tnum": 1
+            }
+            wrapMode: Text.NoWrap
+            renderType: Text.NativeRendering
         }
-        wrapMode: Text.NoWrap
-        solid: true
-        renderType: Text.NativeRendering
+        PentadText {
+            anchors.baseline: timeText.baseline
+            width: parent.width - timeText.width - parent.spacing
+            text: root.hint
+            role: "caption"
+            color: Theme.tokens.textMuted
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+            renderType: Text.NativeRendering
+        }
     }
     Item {
         id: band
         objectName: "center-focus-band"
-        // The knob's road: from its resting place to the band's last tick.
-        readonly property real travel: width - knob.width
+        // The knob's road: from its resting place, just off the anchor, to the band's end.
+        readonly property real rest: Metrics.space2
+        readonly property real travel: width - knob.width - rest
+        readonly property real dotPitch: travel / (CenterLogic.PULL_TICKS - 1)
         visible: !root.line
         x: root.padding
         y: root.height - Metrics.space3 - height
         width: root.width - 2 * root.padding
-        height: Metrics.controlSmall
+        height: Metrics.controlMedium
 
+        // A dot for every five minutes along the road.
         Repeater {
             model: CenterLogic.PULL_TICKS
             Rectangle {
                 required property int index
-                readonly property real share: index / (CenterLogic.PULL_TICKS - 1)
-                readonly property bool on: root.lit > 0 && share <= root.lit
-                // Every third tick is a quarter of an hour and stands taller.
-                readonly property bool tall: index % 3 === 2
-                x: Math.round(knob.width / 2 + share * band.travel)
+                x: Math.round(band.rest + knob.width / 2 + index * band.dotPitch) - 1
                 width: 2
-                height: tall ? Metrics.space3 : Metrics.space2
-                anchors.verticalCenter: parent.verticalCenter
+                height: 2
                 radius: width / 2
-                color: on ? root.stateColor : Theme.tokens.text
-                opacity: on ? 1 : Metrics.trackRest
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.tokens.text
+                opacity: Metrics.trackRest
+                visible: x > knob.x + knob.width
             }
+        }
+        // Where the band is fastened, and the band itself, stretched from there to the knob.
+        Rectangle {
+            width: Metrics.space3
+            height: width
+            radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.lit > 0 ? root.stateColor : Theme.tokens.surfaceOverlay
+        }
+        Rectangle {
+            x: Metrics.space2
+            width: Math.max(0, knob.x + knob.width / 2 - x)
+            height: Metrics.space1
+            radius: height / 2
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.lit > 0
+            color: root.stateColor
+        }
+        Rectangle {
+            anchors.centerIn: knob
+            width: knob.width + 2 * Metrics.space2
+            height: width
+            radius: width / 2
+            visible: pull.active
+            color: root.stateColor
+            opacity: Metrics.stateSelected
         }
         Rectangle {
             id: knob
             objectName: "center-focus-knob"
-            x: root.pulled > 0 ? Math.round(CenterLogic.pullShare(root.pulled) * band.travel) : 0
-            width: Metrics.controlSmall
-            height: Metrics.controlSmall
+            x: Math.round(band.rest + root.lit * band.travel)
+            width: Metrics.controlMedium
+            height: width
             radius: width / 2
-            color: root.running || pull.active ? root.stateColor : Theme.tokens.layerWell
+            color: pull.active ? root.stateColor : Theme.tokens.surfaceOverlay
             Behavior on x {
                 enabled: !Theme.tokens.reducedMotion && !pull.active
                 NumberAnimation {
@@ -94,8 +137,8 @@ CenterCard {
             PentadIcon {
                 anchors.centerIn: parent
                 source: Qt.resolvedUrl("../../assets/icons/material/media/" + (root.running ? "pause" : "play-arrow") + "-symbolic.svg")
-                pixelSize: Metrics.exposedIcon
-                color: root.running || pull.active ? Theme.tokens.onAccent : Theme.tokens.text
+                pixelSize: Metrics.statusIcon
+                color: pull.active ? Theme.tokens.onAccent : Theme.tokens.text
             }
         }
         DragHandler {

@@ -74,7 +74,7 @@ Column {
         // is deepened until it reads there.
         return Theme.readable(tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e");
     }
-    spacing: Metrics.space3
+    spacing: sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
     width: 420
     visible: !!player
 
@@ -162,10 +162,11 @@ Column {
             anchors.margins: Metrics.space3
             anchors.leftMargin: root.sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
             anchors.rightMargin: root.sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
-            spacing: Metrics.space3
+            spacing: root.sheet ? Metrics.space4 : Metrics.space3
             Item {
+                id: coverBox
                 objectName: 'music-player-cover'
-                width: 112; height: 112
+                width: root.sheet ? 104 : 112; height: width
                 anchors.verticalCenter: parent.verticalCenter
                 ContinuousSurface { id: coverMask; anchors.fill: parent; extent: Math.max(0, Metrics.radiusBlock - 12); fill: "white"; visible: false }
                 ShaderEffectSource { id: coverMaskTexture; anchors.fill: parent; sourceItem: coverMask; hideSource: true; live: true; visible: false }
@@ -325,8 +326,134 @@ Column {
                     }
                 }
             }
+            // The sheet's own arrangement: the title on up to two lines with the artist under it, the
+            // play button at the top right, the time with the two toggles on one quiet line and the
+            // seek wave along the bottom of the cover.
+            Item {
+                objectName: 'music-player-sheet-controls'
+                visible: root.sheet
+                width: parent.width - coverBox.width - parent.spacing
+                height: coverBox.height
+                anchors.verticalCenter: parent.verticalCenter
+                Column {
+                    width: parent.width - sheetPlay.width - Metrics.space3
+                    PentadText {
+                        id: sheetTitle
+                        objectName: 'music-player-title-lines'
+                        width: parent.width
+                        text: root.player ? root.player.title || "Untitled" : ""
+                        role: "section"
+                        font.weight: Font.Medium
+                        renderType: Text.NativeRendering
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    PentadText {
+                        width: parent.width
+                        text: root.player ? root.player.artist || "Unknown artist" : ""
+                        // Under a title of two lines the artist steps down a size to leave the time its line.
+                        role: sheetTitle.lineCount > 1 ? "caption" : "body"
+                        color: Theme.tokens.textMuted
+                        renderType: Text.NativeRendering
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                    }
+                }
+                MediaButton {
+                    id: sheetPlay
+                    anchors.right: parent.right
+                    text: root.player && root.player.playback === "playing" ? "Pause" : "Play"
+                    glyph: root.player && root.player.playback === "playing" ? "pause" : "play_arrow"
+                    prominent: true
+                    diameter: Metrics.controlLarge
+                    glyphPixelSize: 24
+                    cornerRadius: pausedProminent ? 12 : diameter / 2
+                    pausedProminent: !root.player || root.player.playback !== "playing"
+                    accent: root.artAccent
+                    enabled: !!root.player && !!root.player.canPlayPause
+                    onPressed: root.services.media.command(root.player.id, "play-pause")
+                }
+                Item {
+                    id: sheetTimeLine
+                    anchors.bottom: sheetSeek.top
+                    width: parent.width
+                    height: 18
+                    PentadText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.formatTime(root.positionMicros) + " / " + root.formatTime(root.player ? root.player.lengthMicros || 0 : 0)
+                        role: "caption"
+                        color: Theme.tokens.textMuted
+                        font.features: ({ tnum: 1 })
+                        renderType: Text.NativeRendering
+                        wrapMode: Text.NoWrap
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Metrics.space1
+                        MediaButton {
+                            text: "Song lyrics"
+                            glyph: "lyrics"
+                            selected: root.lyricsOpen
+                            accent: root.lyricsMode === "synced" || root.lyricsMode === "plain" ? root.artAccent : Theme.tokens.textMuted
+                            diameter: 24
+                            glyphPixelSize: 15
+                            Accessible.name: root.lyricsTooltip === "Song lyrics" ? "Song lyrics" : "Song lyrics. " + root.lyricsTooltip
+                            onPressed: root.lyricsOpen = !root.lyricsOpen
+                        }
+                        MediaButton {
+                            text: "Karaoke in Dynamic Island"
+                            glyph: "mic"
+                            selected: root.karaokeEnabled
+                            accent: root.artAccent
+                            diameter: 24
+                            glyphPixelSize: 15
+                            onPressed: root.karaokeChanged(!root.karaokeEnabled)
+                        }
+                    }
+                }
+                Row {
+                    id: sheetSeek
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 28
+                    spacing: Metrics.space2
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Previous track"
+                        glyph: "skip_previous"
+                        accent: root.artAccent
+                        diameter: 24
+                        glyphPixelSize: 22
+                        enabled: !!root.player && !!root.player.canPrevious
+                        onPressed: root.services.media.command(root.player.id, "previous")
+                    }
+                    WaveSeek {
+                        objectName: "music-sheet-seek"
+                        width: parent.width - 48 - 2 * parent.spacing
+                        height: 24
+                        anchors.verticalCenter: parent.verticalCenter
+                        player: root.player
+                        services: root.services
+                        positionMicros: root.positionMicros
+                        accent: root.artAccent
+                        onSeekRequested: (playerId, trackId, micros, revision) => root.seekTo(playerId, trackId, micros, revision)
+                    }
+                    MediaButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Next track"
+                        glyph: "skip_next"
+                        accent: root.artAccent
+                        diameter: 24
+                        glyphPixelSize: 22
+                        enabled: !!root.player && !!root.player.canNext
+                        onPressed: root.services.media.command(root.player.id, "next")
+                    }
+                }
+            }
             Column {
                 objectName: 'music-player-controls'
+                visible: !root.sheet
                 width: parent.width - 124
                 height: implicitHeight
                 anchors.verticalCenter: parent.verticalCenter
@@ -341,32 +468,12 @@ Column {
                         spacing: Metrics.space2
                         PentadMarquee {
                             objectName: 'music-player-title'
-                            visible: !root.sheet
                             width: parent.width - 52 - 2 * parent.spacing
                             height: parent.height
                             text: root.player ? root.player.title || "Untitled" : ""
                             xAlign: 0
                             fontSize: Metrics.textSection
                             color: Theme.tokens.text
-                        }
-                        // On the sheet a long title takes a second line instead of sliding: the line
-                        // grows down into the room left of the play button, and the artist follows it.
-                        Item {
-                            visible: root.sheet
-                            width: parent.width - 52 - 2 * parent.spacing
-                            height: parent.height
-                            PentadText {
-                                id: sheetTitle
-                                objectName: 'music-player-title-lines'
-                                readonly property real extra: lineCount > 1 ? height - height / lineCount : 0
-                                y: Math.round((parent.height - (lineCount > 1 ? height / lineCount : height)) / 2)
-                                width: parent.width
-                                text: root.player ? root.player.title || "Untitled" : ""
-                                role: "section"
-                                renderType: Text.NativeRendering
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                            }
                         }
                         MediaButton {
                             text: "Song lyrics"
@@ -398,9 +505,6 @@ Column {
                         width: parent.width - 52 - 16
                         height: 13
                         text: root.player ? root.player.artist || "Unknown artist" : ""
-                        transform: Translate {
-                            y: root.sheet ? sheetTitle.extra : 0
-                        }
                         color: Theme.tokens.textMuted
                         font.family: Theme.tokens.fontFamily
                         renderType: Text.NativeRendering
@@ -483,7 +587,7 @@ Column {
         }
     }
     LyricsView {
-        x: 12
+        x: root.sheet ? Metrics.space4 + Metrics.space1 : 12
         width: parent.width - 2 * x
         visible: root.lyricsOpen
         compact: root.sheet

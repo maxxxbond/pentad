@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "../../logic/lyrics.mjs" as LyricsLogic
+import qs.components
 import qs.theme
 
 Column {
@@ -38,6 +39,17 @@ Column {
         return lines.filter(function(line) { return String(line.text || "").toLocaleLowerCase().indexOf(query) >= 0; });
     }
     property int activeIndex: LyricsLogic.activeLyric(lines, positionMicros / 1000000 + Number(services.lyrics.offsetMs || 0) / 1000)
+    // The three lines the sheet shows: around the one being sung, or the song's first three.
+    readonly property var compactLines: {
+        if (lyricsMode === "plain")
+            return String(lyricState.plain || "").split("\n").filter(function(line) { return line.trim() !== ""; })
+                .slice(0, 3).map(function(line) { return { text: line, current: false }; });
+        if (lyricsMode !== "synced" || !lines.length) return [];
+        var start = Math.max(0, Math.min(lines.length - 3, activeIndex - 1));
+        return lines.slice(start, start + 3).map(function(line, offset) {
+            return { text: line.text || "", current: start + offset === root.activeIndex };
+        });
+    }
     spacing: Metrics.space1
     height: lyricsMode === "synced" || lyricsMode === "plain" ? implicitHeight : 0
 
@@ -200,8 +212,30 @@ Column {
         }
         MediaButton { text: "Close lyrics search"; glyph: "close"; accent: root.accent; onPressed: { lyricsSearch.clear(); searchBox.visible = false; } }
     }
+    // On the sheet: the line being sung between the one before and the one after, nothing to scroll.
+    Column {
+        objectName: 'lyrics-compact-lines'
+        visible: root.compact && (root.lyricsMode === "synced" || root.lyricsMode === "plain")
+        width: parent.width
+        Repeater {
+            model: root.compact ? root.compactLines : []
+            delegate: PentadText {
+                required property var modelData
+                width: parent ? parent.width : 0
+                height: 26
+                text: modelData.text
+                role: modelData.current ? "section" : "body"
+                font.weight: Font.Medium
+                color: modelData.current ? Theme.tokens.text : Theme.tokens.textFaint
+                verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+                renderType: Text.NativeRendering
+            }
+        }
+    }
     Item {
-        visible: root.lyricsMode === "synced" || root.lyricsMode === "plain"
+        visible: !root.compact && (root.lyricsMode === "synced" || root.lyricsMode === "plain")
         width: parent.width
         height: Math.min(root.maximumListHeight, lyricList.implicitHeight)
         clip: true

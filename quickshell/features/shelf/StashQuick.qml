@@ -42,10 +42,11 @@ Item {
     // thumbnails and the rest as capsules, and a count that opens the whole Stash.
     property bool strip: false
     readonly property int stripPhotos: Math.min(photos.length, 4)
-    readonly property int stripChips: {
-        const taken = shelfLabel.width + (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) + moreButton.width + 2 * Metrics.space2;
-        return Math.max(0, Math.min(latest.length - photos.length, Math.floor((width - taken) / 150)));
-    }
+    // The room left for capsules between the photos and the count, and how many fit at a readable
+    // width; they then share that room, so the row ends at the count without a hole.
+    readonly property real stripRoom: width - shelfLabel.width - (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) - Metrics.controlLarge - Metrics.space5 - 2 * Metrics.space2
+    readonly property int stripChips: Math.max(0, Math.min(latest.length - photos.length, Math.floor((stripRoom + Metrics.space2) / (128 + Metrics.space2))))
+    readonly property real stripChipWidth: stripChips > 0 ? Math.floor((stripRoom - (stripChips - 1) * Metrics.space2) / stripChips) : 0
     readonly property var stripRows: latest.filter(entry => !root.isPhoto(entry)).slice(0, stripChips)
 
     implicitWidth: 392
@@ -231,6 +232,12 @@ Item {
             height: parent.height
             spacing: Metrics.space2
             rightPadding: Metrics.space2
+            PentadIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                source: Qt.resolvedUrl('../../assets/icons/material/screenshot/inventory-2-symbolic.svg')
+                pixelSize: Metrics.exposedIcon
+                color: Theme.tokens.textMuted
+            }
             PentadText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.services.text('Stash')
@@ -265,7 +272,7 @@ Item {
                 required property var modelData
                 objectName: 'stash-shelf-chip-' + modelData.id
                 anchors.verticalCenter: parent.verticalCenter
-                width: implicitWidth
+                width: Math.min(implicitWidth, root.stripChipWidth)
                 services: root.services
                 entry: modelData
                 info: root.infoFor(modelData)
@@ -291,7 +298,7 @@ Item {
         visible: root.strip && root.entries.length > 0
         anchors.right: parent.right
         anchors.verticalCenter: shelfRow.verticalCenter
-        controlHeight: Metrics.controlMedium
+        controlHeight: Metrics.controlLarge
         restFill: Theme.tokens.surfaceRaised
         text: root.entries.length > root.stripPhotos + root.stripRows.length ? '+' + (root.entries.length - root.stripPhotos - root.stripRows.length) : root.services.text('Open')
         Accessible.name: root.services.text('All of Stash')

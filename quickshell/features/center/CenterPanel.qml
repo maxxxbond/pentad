@@ -328,6 +328,9 @@ Item {
             box: root.region("agenda")
             organizer: root.organizer
             text: root.tr
+            plural: function (count, one, other) {
+                return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
+            }
             now: root.now
             readOnly: root.readOnly
         }

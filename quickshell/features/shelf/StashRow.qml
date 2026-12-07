@@ -38,7 +38,7 @@ Item {
     signal copyRequested
 
     implicitHeight: 44
-    implicitWidth: chip ? lead.x + lead.width + Metrics.space2 + Math.min(96, Math.ceil(title.implicitWidth)) + Metrics.space3 : 0
+    implicitWidth: chip ? lead.x + lead.width + Metrics.space2 + Math.min(132, Math.ceil(title.implicitWidth)) + Metrics.space3 : 0
     Accessible.role: Accessible.ListItem
     Accessible.name: title.text
     Accessible.description: subtitle.text
