@@ -74,7 +74,7 @@ Column {
         // is deepened until it reads there.
         return Theme.readable(tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e");
     }
-    spacing: sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
+    spacing: sheet ? Metrics.space2 + 2 : Metrics.space3
     width: 420
     visible: !!player
 
@@ -144,7 +144,7 @@ Column {
     ContinuousSurface {
         objectName: 'music-player-surface'
         width: parent.width
-        height: root.sheet ? 134 : 143
+        height: root.sheet ? 138 : 143
         extent: Metrics.radiusBlock
         fill: root.sheet ? "transparent" : Theme.tokens.surface
         clipContent: true
@@ -160,6 +160,9 @@ Column {
         Row {
             anchors.fill: parent
             anchors.margins: Metrics.space3
+            // On the sheet the cover stands 18 px under the top line and 16 px above the next one.
+            anchors.topMargin: root.sheet ? 18 : Metrics.space3
+            anchors.bottomMargin: root.sheet ? Metrics.space4 : Metrics.space3
             anchors.leftMargin: root.sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
             anchors.rightMargin: root.sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
             spacing: root.sheet ? Metrics.space4 : Metrics.space3
@@ -350,7 +353,7 @@ Column {
                     }
                     PentadText {
                         width: parent.width
-                        text: root.player ? root.player.artist || "Unknown artist" : ""
+                        text: root.player ? (root.player.artist || "Unknown artist") + (root.player.album ? " · " + root.player.album : "") : ""
                         // Under a title of two lines the artist steps down a size to leave the time its line.
                         role: sheetTitle.lineCount > 1 ? "caption" : "body"
                         color: Theme.tokens.textMuted
@@ -377,10 +380,10 @@ Column {
                     id: sheetTimeLine
                     anchors.bottom: sheetSeek.top
                     width: parent.width
-                    height: 18
+                    height: Metrics.space4
                     PentadText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.formatTime(root.positionMicros) + " / " + root.formatTime(root.player ? root.player.lengthMicros || 0 : 0)
+                        text: root.formatTime(root.positionMicros, true) + " / " + root.formatTime(root.player ? root.player.lengthMicros || 0 : 0, true)
                         role: "caption"
                         color: Theme.tokens.textMuted
                         font.features: ({ tnum: 1 })
@@ -416,7 +419,7 @@ Column {
                     id: sheetSeek
                     anchors.bottom: parent.bottom
                     width: parent.width
-                    height: 28
+                    height: 32
                     spacing: Metrics.space2
                     MediaButton {
                         anchors.verticalCenter: parent.verticalCenter
@@ -604,9 +607,9 @@ Column {
         var id = MediaLogic.adjacentPlayerId(players, player ? player.id : mediaValue.selectedId, offset);
         if (id) services.media.selectPlayer(id);
     }
-    function formatTime(micros) {
+    function formatTime(micros, plain) {
         var seconds = Math.max(0, Math.floor(Number(micros || 0) / 1000000));
         var minutes = Math.floor(seconds / 60);
-        return String(minutes).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+        return (plain ? String(minutes) : String(minutes).padStart(2, "0")) + ":" + String(seconds % 60).padStart(2, "0");
     }
 }

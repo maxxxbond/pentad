@@ -12,10 +12,19 @@ export const LIST_WIDTH = 290;
 export const PLAYER_WIDTH = 420;
 export const HALF_WIDTH = PLAYER_WIDTH / 2;
 export const LIST_HEIGHT = 252;
-export const PLAYER_HEIGHT = 134;
+export const PLAYER_HEIGHT = 138;
 export const UNDER_HEIGHT = LIST_HEIGHT - PLAYER_HEIGHT;
+// A list beside a player with nothing under it is short: its header and two rows.
+export const LIST_SHORT = 146;
+export const LIST_HEADER = 44;
+export const LIST_ROW = 48;
+
+// The rows a list of `height` pixels holds under its header.
+export function listRows(height) {
+  return Math.max(1, Math.floor((Number(height) - LIST_HEADER) / LIST_ROW));
+}
 export const BAND_HEIGHT = 124;
-export const SHELF_HEIGHT = 76;
+export const SHELF_HEIGHT = 70;
 // How many folded one-line widgets share one band cell.
 export const LINES_PER_CELL = 3;
 
@@ -106,8 +115,8 @@ export function sheetLayout(sheet, available, options) {
   const underWidgets = clean.under.filter(shown).slice(0, 2);
   const underKind = !playerRegion ? 'none' : options && options.lyrics ? 'lyrics' : underWidgets.length ? 'cells' : 'none';
   const wanted = underKind === 'cells' && options && Number.isFinite(options.underHeight) ? options.underHeight : 0;
-  const underHeight = underKind !== 'none' || listShown ? Math.max(UNDER_HEIGHT, wanted) : 0;
-  const topHeight = playerRegion ? PLAYER_HEIGHT + underHeight : listShown ? LIST_HEIGHT : 0;
+  const underHeight = underKind !== 'none' ? Math.max(UNDER_HEIGHT, wanted) : 0;
+  const topHeight = playerRegion ? Math.max(PLAYER_HEIGHT + underHeight, listShown ? LIST_SHORT : 0) : listShown ? LIST_HEIGHT : 0;
   const under = { kind: underKind, x: playerRegion ? playerRegion.x : 0, y: PLAYER_HEIGHT, width: PLAYER_WIDTH, height: underHeight,
     cells: underKind === 'cells' ? underWidgets.map((id, index) => ({ id, x: playerRegion.x + (underWidgets.length === 1 ? 0 : index * HALF_WIDTH),
       width: underWidgets.length === 1 ? PLAYER_WIDTH : HALF_WIDTH })) : [] };

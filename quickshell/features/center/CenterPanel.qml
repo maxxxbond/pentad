@@ -383,7 +383,7 @@ Item {
                 id: quick
                 objectName: "stash-quick"
                 x: Metrics.space4 + Metrics.space1
-                y: Math.round((parent.height - height) / 2)
+                y: Metrics.space3
                 width: parent.width - 2 * x
                 height: implicitHeight
                 strip: true

@@ -50,6 +50,8 @@ CenterCard {
             visible: text !== ""
             width: parent.width
             text: root.target !== "localsend" ? PhoneLogic.batteryLabel(root.phone) : ""
+            height: root.valueLine
+            verticalAlignment: Text.AlignVCenter
             role: "title"
             font.weight: Font.DemiBold
             font.features: {
@@ -64,6 +66,8 @@ CenterCard {
             width: parent.width
             text: root.phase === "working" ? root.text("Sending…") : root.phase === "done" ? root.doneText : root.asking ? root.text("Send with") : drop.containsDrag ? root.text("Release to send") : root.dragAwake ? root.text("Drop to send") : root.toPhone ? root.text("Connected") : root.text("Drop files to send")
             role: "caption"
+            height: root.captionLine
+            verticalAlignment: Text.AlignVCenter
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             renderType: Text.NativeRendering
@@ -74,7 +78,7 @@ CenterCard {
         id: meter
         readonly property real share: root.phone && root.phone.battery ? Math.max(0, Math.min(1, Number(root.phone.battery.percent) / 100)) : -1
         x: root.padding
-        y: root.height - Metrics.space4 - height
+        y: root.contentY + root.valueLine + root.captionLine + Metrics.space2
         width: root.width - 2 * root.padding
         height: 3
         radius: height / 2

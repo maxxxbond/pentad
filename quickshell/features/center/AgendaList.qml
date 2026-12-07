@@ -20,7 +20,7 @@ Item {
     property string tab: "today"
     readonly property int padding: Metrics.space4 + Metrics.space1
     readonly property int rowHeight: 48
-    readonly property int maxRows: 4
+    readonly property int maxRows: CenterLogic.listRows(height)
     readonly property var tabs: [
         {
             id: "today",
@@ -82,9 +82,9 @@ Item {
         id: tabRow
         objectName: "center-agenda-tabs"
         x: root.padding - Metrics.space2
-        y: Metrics.space3
+        y: 14
         height: Metrics.space5
-        spacing: Metrics.space1
+        spacing: Metrics.space1 / 2
         Repeater {
             model: root.tabs
             delegate: Rectangle {
@@ -144,7 +144,7 @@ Item {
     Column {
         id: rows
         x: root.padding
-        y: tabRow.y + tabRow.height + Metrics.space1 + 2
+        y: tabRow.y + tabRow.height + 6
         width: root.width - 2 * root.padding
         Repeater {
             model: root.events
@@ -185,6 +185,8 @@ Item {
                         text: eventRow.modelData.title
                         textFormat: Text.PlainText
                         font.weight: Font.Medium
+                        height: 18
+                        verticalAlignment: Text.AlignVCenter
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                         renderType: Text.NativeRendering
@@ -193,10 +195,11 @@ Item {
                         width: parent.width
                         text: root.sub(eventRow.modelData)
                         role: "caption"
+                        height: 15
+                        verticalAlignment: Text.AlignVCenter
                         color: Theme.tokens.textMuted
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
-                        solid: true
                         renderType: Text.NativeRendering
                     }
                 }

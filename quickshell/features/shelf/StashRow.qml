@@ -38,7 +38,7 @@ Item {
     signal copyRequested
 
     implicitHeight: 44
-    implicitWidth: chip ? lead.x + lead.width + Metrics.space2 + Math.min(132, Math.ceil(title.implicitWidth)) + Metrics.space3 : 0
+    implicitWidth: chip ? lead.x + lead.width + Metrics.space2 + Math.min(78, Math.ceil(title.implicitWidth)) + 14 : 0
     Accessible.role: Accessible.ListItem
     Accessible.name: title.text
     Accessible.description: subtitle.text
@@ -77,20 +77,21 @@ Item {
     }
     ContinuousSurface {
         id: lead
-        x: 6
+        // A capsule's lead is its bare type icon; a row's is a tile with a preview or a badge.
+        x: row.chip ? Metrics.space3 : 6
         anchors.verticalCenter: parent.verticalCenter
-        width: 32
-        height: 32
+        width: row.chip ? Metrics.statusIcon : 32
+        height: width
         extent: Metrics.radiusMedium
         capsule: row.chip
         readonly property string tone: row.badge.tone
-        fill: preview.visible ? Theme.tokens.surfaceRaised
+        fill: row.chip ? 'transparent' : preview.visible ? Theme.tokens.surfaceRaised
             : row.selected || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover)
             : tone === 'archive' || tone === 'neutral' ? Theme.tokens.surfaceRaised : Theme.tokens.surfaceOverlay
         Image {
             id: preview
             anchors.fill: parent
-            visible: !!row.thumbnail && status === Image.Ready
+            visible: !row.chip && !!row.thumbnail && status === Image.Ready
             source: row.thumbnail
             sourceSize.width: 64
             sourceSize.height: 64
@@ -118,8 +119,8 @@ Item {
         }
         PentadIcon {
             anchors.centerIn: parent
-            visible: !preview.visible && row.badge.text === ''
-            pixelSize: Metrics.panelIcon
+            visible: !preview.visible && (row.chip || row.badge.text === '')
+            pixelSize: row.chip ? Metrics.statusIcon : Metrics.panelIcon
             source: Qt.resolvedUrl('../../assets/icons/material/' + (lead.tone === 'note' ? 'stash/sticky-note-2-symbolic.svg'
                 : lead.tone === 'link' ? 'stash/link-symbolic.svg' : lead.tone === 'media' ? 'tools/image-symbolic.svg'
                 : row.info && row.info.folder ? 'tools/folder-open-symbolic.svg' : 'media/description-symbolic.svg'))
@@ -128,7 +129,7 @@ Item {
         PentadText {
             anchors.centerIn: parent
             width: parent.width - 4
-            visible: !preview.visible && row.badge.text !== ''
+            visible: !row.chip && !preview.visible && row.badge.text !== ''
             text: row.badge.text
             role: 'caption'
             font.weight: Font.DemiBold
@@ -143,7 +144,7 @@ Item {
         anchors.left: lead.right
         anchors.leftMargin: row.chip ? Metrics.space2 : Metrics.space3
         anchors.right: trailing.left
-        anchors.rightMargin: row.chip ? Metrics.space1 : Metrics.space2
+        anchors.rightMargin: row.chip ? 14 : Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
         PentadText {
             id: title

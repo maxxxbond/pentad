@@ -38,8 +38,14 @@ test('without the song text the small widgets stand under the player', () => {
   assert.equal(tall.band.y, PLAYER_HEIGHT + 164);
   const none = sheetLayout(all, { 'sound-mix': false }, { lyrics: false });
   assert.equal(none.under.kind, 'none');
-  // The list keeps the floor's height, so the sheet does not jump.
-  assert.equal(none.regions[0].height, LIST_HEIGHT);
+  // With nothing under the player the floor is as low as a short list: its header and two rows.
+  assert.equal(none.regions[0].height, Panel.LIST_SHORT);
+  assert.equal(none.band.y, Panel.LIST_SHORT);
+  assert.equal(Panel.listRows(Panel.LIST_SHORT), 2);
+  assert.equal(Panel.listRows(LIST_HEIGHT), 4);
+  // Alone on the floor the player needs no more than its own height.
+  const bare = sheetLayout({ left: [], right: [], band: ['focus'], under: [] }, null, { lyrics: false });
+  assert.equal(bare.band.y, PLAYER_HEIGHT);
 });
 
 test('a widget with nothing to show takes no room', () => {

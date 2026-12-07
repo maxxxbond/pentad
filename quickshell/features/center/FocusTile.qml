@@ -42,9 +42,11 @@ CenterCard {
         x: root.padding
         y: root.contentY
         width: root.width - 2 * root.padding
-        spacing: Metrics.space2
+        height: root.valueLine
+        spacing: Metrics.space2 - 2
         PentadText {
             id: timeText
+            anchors.verticalCenter: parent.verticalCenter
             objectName: "center-focus-time"
             text: root.shownTime
             role: "title"
@@ -75,11 +77,11 @@ CenterCard {
         readonly property real dotPitch: travel / (CenterLogic.PULL_TICKS - 1)
         visible: !root.line
         x: root.padding
-        y: root.height - Metrics.space3 - height
+        y: root.contentY + root.valueLine + 9
         width: root.width - 2 * root.padding
-        height: Metrics.controlMedium
+        height: 36
 
-        // A dot for every five minutes along the road.
+        // A dot for every ten minutes along the road.
         Repeater {
             model: CenterLogic.PULL_TICKS
             Rectangle {
@@ -91,7 +93,7 @@ CenterCard {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.tokens.text
                 opacity: Metrics.trackRest
-                visible: x > knob.x + knob.width
+                visible: index % 2 === 1 && x > knob.x + knob.width
             }
         }
         // Where the band is fastened, and the band itself, stretched from there to the knob.
@@ -103,7 +105,7 @@ CenterCard {
             color: root.lit > 0 ? root.stateColor : Theme.tokens.surfaceOverlay
         }
         Rectangle {
-            x: Metrics.space2
+            x: 10
             width: Math.max(0, knob.x + knob.width / 2 - x)
             height: Metrics.space1
             radius: height / 2
@@ -124,7 +126,7 @@ CenterCard {
             id: knob
             objectName: "center-focus-knob"
             x: Math.round(band.rest + root.lit * band.travel)
-            width: Metrics.controlMedium
+            width: band.height
             height: width
             radius: width / 2
             color: pull.active ? root.stateColor : Theme.tokens.surfaceOverlay

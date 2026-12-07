@@ -42,11 +42,10 @@ Item {
     // thumbnails and the rest as capsules, and a count that opens the whole Stash.
     property bool strip: false
     readonly property int stripPhotos: Math.min(photos.length, 4)
-    // The room left for capsules between the photos and the count, and how many fit at a readable
-    // width; they then share that room, so the row ends at the count without a hole.
+    // The room left for capsules between the photos and the count, and how many fit there at the
+    // widest a capsule may be.
     readonly property real stripRoom: width - shelfLabel.width - (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) - Metrics.controlLarge - Metrics.space5 - 2 * Metrics.space2
-    readonly property int stripChips: Math.max(0, Math.min(latest.length - photos.length, Math.floor((stripRoom + Metrics.space2) / (128 + Metrics.space2))))
-    readonly property real stripChipWidth: stripChips > 0 ? Math.floor((stripRoom - (stripChips - 1) * Metrics.space2) / stripChips) : 0
+    readonly property int stripChips: Math.max(0, Math.min(latest.length - photos.length, Math.floor((stripRoom + Metrics.space2) / (132 + Metrics.space2))))
     readonly property var stripRows: latest.filter(entry => !root.isPhoto(entry)).slice(0, stripChips)
 
     implicitWidth: 392
@@ -272,7 +271,7 @@ Item {
                 required property var modelData
                 objectName: 'stash-shelf-chip-' + modelData.id
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, root.stripChipWidth)
+                width: implicitWidth
                 services: root.services
                 entry: modelData
                 info: root.infoFor(modelData)

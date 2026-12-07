@@ -28,6 +28,11 @@ CenterCard {
     function temperature(degrees) {
         return Math.round(degrees) + (settings && settings.units === "fahrenheit" ? "°F" : "°C");
     }
+    // A bare number of degrees with a true minus: the widget's value and its high and low.
+    function degrees(value) {
+        const rounded = Math.round(value);
+        return (rounded < 0 ? "−" : "") + Math.abs(rounded) + "°";
+    }
     function detach() {
         if (handle && weather)
             weather.release(handle);
@@ -63,8 +68,8 @@ CenterCard {
     icon: Qt.resolvedUrl("../../assets/icons/" + (value ? WeatherLogic.weatherIcon(value.code) : "material/weather/cloud-symbolic.svg"))
     title: settings && settings.city ? settings.city : text("Weather")
     // Today's highest and lowest, after the condition.
-    readonly property string range: value && value.days && value.days.length ? Math.round(value.days[0].max) + "° / " + Math.round(value.days[0].min) + "°" : ""
-    lineValue: value ? temperature(value.temperature) : ""
+    readonly property string range: value && value.days && value.days.length ? degrees(value.days[0].max) + " / " + degrees(value.days[0].min) : ""
+    lineValue: value ? degrees(value.temperature) : ""
 
     Column {
         visible: !root.line
@@ -74,7 +79,9 @@ CenterCard {
         PentadText {
             objectName: "center-weather-temperature"
             width: parent.width
-            text: root.value ? root.temperature(root.value.temperature) : "–"
+            height: root.valueLine
+            verticalAlignment: Text.AlignVCenter
+            text: root.value ? root.degrees(root.value.temperature) : "–"
             role: "title"
             font.weight: Font.DemiBold
             color: root.value ? Theme.tokens.text : Theme.tokens.textMuted
@@ -90,10 +97,11 @@ CenterCard {
                 context: "weather"
             }) + (root.range ? " · " + root.range : "") : root.weatherState && root.weatherState.status === "unavailable" ? root.text("No forecast") : root.text("Weather")
             role: "caption"
+            height: root.captionLine
+            verticalAlignment: Text.AlignVCenter
             color: Theme.tokens.textMuted
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
-            solid: true
             renderType: Text.NativeRendering
         }
     }
