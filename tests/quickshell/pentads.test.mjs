@@ -215,3 +215,30 @@ test('widget settings page: every item and option has an English label, keys uni
   const result = validateCatalog([page]);
   assert.deepEqual(result.errors ?? [], []);
 });
+
+test('the island panel is a slot of the centre section with its own cell sizes', async () => {
+  const { cardSizes, sizesForWidget, defaultSizeForWidget } = await import('../../quickshell/logic/pentads.mjs');
+  assert.deepEqual(zoneSlots.center, ['center', 'island-panel']);
+  assert.deepEqual(cardSizes, ['S', 'M', 'L', 'XL', 'XXL']);
+  assert.ok(widgetSlots.includes('island-panel'));
+  const player = { allowedSlots: ['sidebar-left', 'island-panel'], cardSizes: ['XXL', 'XL'] };
+  assert.deepEqual(sizesForWidget(player, 'center'), ['XXL', 'XL']);
+  assert.equal(defaultSizeForWidget(player, 'center'), 'XXL');
+  assert.deepEqual(sizesForWidget(player, 'left-menu'), sizesFor('left-menu'), 'menus keep their own sizes');
+  assert.deepEqual(sizesForWidget({ allowedSlots: ['island-panel'] }, 'center'), ['M'], 'no cardSizes draws at M');
+  assert.deepEqual(sizesForWidget({ allowedSlots: ['center'] }, 'center'), sizesFor('center'), 'the bar centre keeps bar sizes');
+  assert.equal(resolvePlacement(player, {}).size.center, 'XXL');
+  assert.equal(resolvePlacement(player, { _size_center: 'XL' }).size.center, 'XL');
+  assert.equal(resolvePlacement(player, { _size_center: 'S' }).size.center, 'XXL', 'a size the widget does not draw falls back');
+  assert.equal(validatePlacementSettings({ _size_center: 'L' }).ok, true);
+  assert.equal(validatePlacementSettings({ _size_left: 'L' }).ok, false);
+});
+
+test('cardSizes is checked in the manifest', () => {
+  const base = { id: 'x.card', name: 'Card', version: '1.0.0', apiVersion: 1, entry: 'View.qml', allowedSlots: ['island-panel'] };
+  assert.equal(validateManifest({ ...base, cardSizes: ['S', 'M'] }).ok, true);
+  assert.equal(validateManifest({ ...base, cardSizes: [] }).ok, false);
+  assert.equal(validateManifest({ ...base, cardSizes: ['S', 'S'] }).ok, false);
+  assert.equal(validateManifest({ ...base, cardSizes: ['tile'] }).ok, false);
+  assert.match(validateManifest({ ...base, allowedSlots: ['sidebar-left'], cardSizes: ['S'] }).errors.join(' '), /island-panel/);
+});

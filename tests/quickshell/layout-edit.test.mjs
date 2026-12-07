@@ -20,7 +20,7 @@ test('the default layout reads as five sections', () => {
   assert.deepEqual(Object.keys(all), zoneIds);
   assert.deepEqual(names(fresh(), 'left-menu'), ['workspaces', 'weather', 'chat']);
   assert.deepEqual(names(fresh(), 'left'), ['telemetry']);
-  assert.deepEqual(names(fresh(), 'center'), ['activity']);
+  assert.deepEqual(names(fresh(), 'center'), ['activity', 'player'], 'the island, then the player on its panel');
   assert.deepEqual(names(fresh(), 'right'), ['tools', 'clock']);
   assert.deepEqual(names(fresh(), 'right-menu'), []);
   assert.deepEqual(all.left[0].sizes, [], 'telemetry draws one look on the bar');

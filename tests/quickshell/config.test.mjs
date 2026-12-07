@@ -293,14 +293,28 @@ test('saved layouts gain disabled mixer choices once without replacing custom pl
   const occupied = {instanceId: 'mixer-bar', moduleId: 'author.custom', slot: 'tools', enabled: false, settings: {value: 7}};
   const saved = parseDocument('layout', JSON.stringify({widgets: [custom, occupied]}));
   assert.equal(saved.ok, true, saved.message);
-  assert.deepEqual(saved.value.widgets, [custom, occupied]);
+  assert.deepEqual(saved.value.widgets.slice(0, 2), [custom, occupied]);
   const old = parseDocument('layout', JSON.stringify({widgets: []}));
   assert.equal(old.ok, true, old.message);
-  assert.deepEqual(old.value.widgets.map(widget => [widget.instanceId, widget.enabled]), [['mixer-main', false], ['mixer-bar', false]]);
+  assert.deepEqual(old.value.widgets.map(widget => [widget.instanceId, widget.enabled]), [['mixer-main', false], ['mixer-bar', false], ['player-main', true]]);
   assert.deepEqual(parseDocument('layout', JSON.stringify(old.value)).value, old.value);
   const toggled = structuredClone(old.value);
   toggled.widgets[0].enabled = true;
   assert.deepEqual(parseDocument('layout', JSON.stringify(toggled)).value, toggled);
+});
+
+test('saved layouts get the player back on the island panel once', () => {
+  const fresh = parseDocument('layout', '{}').value.widgets.filter(widget => widget.moduleId === 'pentad.player');
+  assert.deepEqual(fresh, [{instanceId: 'player-main', moduleId: 'pentad.player', slot: 'island-panel', enabled: true, settings: {}}]);
+  const old = parseDocument('layout', JSON.stringify({widgets: []}));
+  assert.equal(old.ok, true, old.message);
+  assert.equal(old.value.widgets.filter(widget => widget.moduleId === 'pentad.player').length, 1);
+  assert.deepEqual(parseDocument('layout', JSON.stringify(old.value)).value, old.value, 'the migration runs once');
+  const moved = {instanceId: 'my-player', moduleId: 'pentad.player', slot: 'sidebar-left', enabled: true, settings: {}};
+  const kept = parseDocument('layout', JSON.stringify({widgets: [moved]}));
+  assert.deepEqual(kept.value.widgets.filter(widget => widget.moduleId === 'pentad.player'), [moved], 'a placed player is not added twice');
+  const off = Object.assign({}, fresh[0], {enabled: false});
+  assert.deepEqual(parseDocument('layout', JSON.stringify({widgets: [off]})).value.widgets.filter(widget => widget.moduleId === 'pentad.player'), [off], 'a player turned off stays off');
 });
 
 test('the models document parses through the shared document path and merges nested sections', () => {

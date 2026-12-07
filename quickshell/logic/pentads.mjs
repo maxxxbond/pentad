@@ -16,13 +16,14 @@ export const zones = Object.freeze([
 export const zoneIds = Object.freeze(zones.map(zone => zone.id));
 
 // The ONLY place that maps the five sections to the existing widgetSlots: menus = sidebars,
-// center = center, and the bar slots split as left = navigation + telemetry, right = tools + system.
+// center = the bar's center and the island panel under it, and the bar slots split as
+// left = navigation + telemetry, right = tools + system.
 // Changing a line here is enough: manifests, the consistency check, the page builder and config
 // validation all read this table.
 export const zoneSlots = Object.freeze({
   'left-menu': Object.freeze(['sidebar-left']),
   'left': Object.freeze(['navigation', 'telemetry']),
-  'center': Object.freeze(['center']),
+  'center': Object.freeze(['center', 'island-panel']),
   'right': Object.freeze(['tools', 'system']),
   'right-menu': Object.freeze(['sidebar-right']),
 });
@@ -36,11 +37,23 @@ export const backgrounds = Object.freeze(['none', 'subtle', 'solid']);
 export const sizesByKind = Object.freeze({ menu: Object.freeze(['icon', 'row', 'tile']), bar: Object.freeze(['icon', 'label', 'full']) });
 export const defaultSizeByKind = Object.freeze({ menu: 'row', bar: 'icon' });
 export const defaultBackground = 'none';
+// The island panel lays its widgets on square cells (logic/center-panel.mjs): S 1x1, M 2x1, L 2x2,
+// XL 2x3, XXL 3x3. A widget lists the ones it can draw in manifest.cardSizes, its default first.
+export const cardSizes = Object.freeze(['S', 'M', 'L', 'XL', 'XXL']);
+export const cellSlots = Object.freeze(['island-panel']);
 
 export const isZone = id => zoneIds.includes(id);
 export const zoneOf = id => zones.find(zone => zone.id === id) ?? null;
 export const sizesFor = id => sizesByKind[zoneOf(id)?.kind ?? 'bar'];
 export const defaultSize = id => defaultSizeByKind[zoneOf(id)?.kind ?? 'bar'];
+// The cell sizes a manifest declares, in its order; a widget that declares none draws at M.
+export const manifestCardSizes = manifest => Array.isArray(manifest?.cardSizes) && manifest.cardSizes.length
+  && manifest.cardSizes.every(size => cardSizes.includes(size)) ? manifest.cardSizes.slice() : ['M'];
+// The slot a widget takes in a section: the first of the section's slots its manifest allows.
+export const slotIn = (manifest, id) => (zoneSlots[id] || []).find(slot => Array.isArray(manifest?.allowedSlots) && manifest.allowedSlots.includes(slot));
+// The sizes one widget can take in a section: its card sizes on the island panel, else the section's.
+export const sizesForWidget = (manifest, id) => cellSlots.includes(slotIn(manifest, id)) ? manifestCardSizes(manifest) : sizesFor(id);
+export const defaultSizeForWidget = (manifest, id) => sizesForWidget(manifest, id) === sizesFor(id) ? defaultSize(id) : sizesForWidget(manifest, id)[0];
 
 // Union of slots owned by the given sections, in table order.
 export function slotsFor(selected) {
@@ -126,7 +139,9 @@ export function validatePlacementSettings(settings, { allowed = zoneIds } = {}) 
       else value[key] = v;
     } else {
       const id = key.slice('_size_'.length);
-      if (!sizesFor(id).includes(v)) errors.push(`settings.${key} must be one of: ${sizesFor(id).join(', ')}`);
+      // A section with cell slots also stores the cell size of a widget placed there.
+      const choices = (zoneSlots[id] || []).some(slot => cellSlots.includes(slot)) ? sizesFor(id).concat(cardSizes) : sizesFor(id);
+      if (!choices.includes(v)) errors.push(`settings.${key} must be one of: ${choices.join(', ')}`);
       else value[key] = v;
     }
   }
@@ -151,7 +166,9 @@ export function resolvePlacement(manifest, settings = {}, fallbackSlot) {
   };
   for (const id of allowed) {
     result.order[id] = pick(`_order_${id}`, frameLimits.position.default);
-    result.size[id] = pick(`_size_${id}`, defaultSize(id));
+    const sizes = sizesForWidget(manifest, id);
+    const size = pick(`_size_${id}`, undefined);
+    result.size[id] = sizes.includes(size) ? size : defaultSizeForWidget(manifest, id);
   }
   return result;
 }

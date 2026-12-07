@@ -77,6 +77,7 @@ const builtin = Object.freeze({
   'pentad.weather': { icon: 'material/weather/partly-cloudy-day-symbolic.svg', purpose: 'Forecast for today' },
   'pentad.chat': { icon: 'material/tools/chat-bubble-symbolic.svg', purpose: 'Ask a model you pick' },
   'pentad.activity': { icon: 'material/activity/bolt-symbolic.svg', purpose: 'Music, timers and more' },
+  'pentad.player': { icon: 'material/media/music-note-symbolic.svg', purpose: 'Music, lyrics and sources' },
   'pentad.clock': { icon: 'material/tools/schedule-symbolic.svg', purpose: 'Time, date and a timer' },
   'pentad.tools': { icon: 'material/screenshot-region-symbolic.svg', purpose: 'Screenshots and more' },
   'pentad.shelf': { icon: 'material/stash/push-pin-symbolic.svg', purpose: 'Files kept at hand' },

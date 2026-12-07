@@ -1,0 +1,1 @@
+{"id": "pentad.player", "name": "Player", "version": "1.0.0", "apiVersion": 1, "entry": "View.qml", "allowedSlots": ["island-panel", "sidebar-left", "sidebar-right"], "pentads": ["left-menu", "center", "right-menu"], "cardSizes": ["XXL"]}

@@ -1,10 +1,10 @@
-import { pentadErrors, pentadSlotErrors, isReservedKey, validatePlacementSettings, zonesForSlots } from './pentads.mjs';
+import { cardSizes, cellSlots, pentadErrors, pentadSlotErrors, isReservedKey, validatePlacementSettings, zonesForSlots } from './pentads.mjs';
 import { capabilityErrors, manifestCapabilityErrors } from './capabilities.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const idPattern = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
-export const widgetSlots = Object.freeze(['navigation', 'telemetry', 'center', 'tools', 'system', 'sidebar-left', 'sidebar-right']);
+export const widgetSlots = Object.freeze(['navigation', 'telemetry', 'center', 'island-panel', 'tools', 'system', 'sidebar-left', 'sidebar-right']);
 const safePath = (value, requiredExtension = '.qml') => typeof value === 'string' && value.endsWith(requiredExtension) && !/[\\%?#\0]/.test(value) && !value.startsWith('/') && !value.split('/').some(part => !part || part === '.' || part === '..') && !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const scalar = value => typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value);
@@ -133,6 +133,13 @@ export function validateManifest(manifest, { slot, requirePentads = false } = {}
     if (!bad.length) errors.push(...pentadSlotErrors(manifest.pentads, manifest.allowedSlots));
   }
   if (slot !== undefined && Array.isArray(manifest.allowedSlots) && !manifest.allowedSlots.includes(slot)) errors.push(`slot ${slot} is not allowed`);
+  if (own(manifest, 'cardSizes')) {
+    const sizes = manifest.cardSizes;
+    if (!Array.isArray(sizes) || !sizes.length || new Set(sizes).size !== sizes.length || sizes.some(size => !cardSizes.includes(size)))
+      errors.push(`manifest.cardSizes must be a unique non-empty array of: ${cardSizes.join(', ')}`);
+    else if (!Array.isArray(manifest.allowedSlots) || !manifest.allowedSlots.some(value => cellSlots.includes(value)))
+      errors.push('manifest.cardSizes needs the island-panel slot in allowedSlots');
+  }
   if (manifest.defaults !== undefined && !object(manifest.defaults)) errors.push('manifest.defaults must be an object');
   if (manifest.settingsFields !== undefined && !Array.isArray(manifest.settingsFields)) errors.push('manifest.settingsFields must be an array');
   const fields = Array.isArray(manifest.settingsFields) ? manifest.settingsFields : [];

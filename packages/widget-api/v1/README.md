@@ -10,7 +10,7 @@ New here? Start with [Create a widget](../../../docs/development/create-a-widget
 | [`contracts.d.ts`](contracts.d.ts) | The exact shapes of the manifest, the view properties and the services |
 | [`examples/greeting/`](examples/greeting/) | A complete widget with settings and a translation, ready to copy |
 
-Contents: [A widget's folder](#a-widgets-folder) · [Manifest](#manifest) · [View properties](#view-properties) · [Services](#services) · [Settings](#settings) · [Text and translations](#text-and-translations) · [Credentials](#credentials) · [Sidebar tools](#sidebar-tools) · [Spotlight sources](#spotlight-sources) · [Capabilities](#capabilities) · [Audio mixer](#audio-mixer) · [Checks](#checks) · [Compatibility notes](#compatibility-notes) · [Isolation](#isolation-todo)
+Contents: [A widget's folder](#a-widgets-folder) · [Manifest](#manifest) · [Island panel](#island-panel) · [View properties](#view-properties) · [Services](#services) · [Settings](#settings) · [Text and translations](#text-and-translations) · [Credentials](#credentials) · [Sidebar tools](#sidebar-tools) · [Spotlight sources](#spotlight-sources) · [Capabilities](#capabilities) · [Audio mixer](#audio-mixer) · [Checks](#checks) · [Compatibility notes](#compatibility-notes) · [Isolation](#isolation-todo)
 
 Widgets target Quickshell 0.3.2 or newer. The API is experimental: it may still change before Pentad 1.0, and every change is listed under [Compatibility notes](#compatibility-notes).
 
@@ -36,8 +36,9 @@ External widgets load from `$XDG_CONFIG_HOME/pentad/plugins/<folder>/` (`~/.conf
 | `version` | yes | A semantic version. |
 | `apiVersion` | yes | `1`. No other value is accepted. |
 | `entry` | yes | The view's `.qml` file, relative to the folder. |
-| `allowedSlots` | yes | Where the widget may be placed: `navigation`, `telemetry`, `center`, `tools`, `system`, `sidebar-left`, `sidebar-right`. |
+| `allowedSlots` | yes | Where the widget may be placed: `navigation`, `telemetry`, `center`, `island-panel`, `tools`, `system`, `sidebar-left`, `sidebar-right`. |
 | `pentads` | for new widgets | The sections it may be placed in: `left-menu`, `left`, `center`, `right`, `right-menu`. Must agree with `allowedSlots`; derived from the slots when omitted. |
+| `cardSizes` | with `island-panel` | The cell sizes it draws on the [island panel](#island-panel), its default first: `S`, `M`, `L`, `XL`, `XXL`. Without it the widget draws at `M` there. |
 | `controller` | no | A `.qml` file for state shared by one placement. |
 | `defaults`, `settingsFields` | no | [Settings](#settings). |
 | `credentials` | no | [Credentials](#credentials). |
@@ -51,9 +52,23 @@ Sections and slots:
 | --- | --- |
 | `left-menu` | `sidebar-left` |
 | `left` | `navigation`, `telemetry` |
-| `center` | `center` |
+| `center` | `center` (the bar), `island-panel` (the panel that opens from the island) |
 | `right` | `tools`, `system` |
 | `right-menu` | `sidebar-right` |
+
+### Island panel
+
+The panel that opens from the island lays its widgets on square cells of 144 px with 12 px gaps, around the Stash in the middle. A widget there takes one of these sizes:
+
+| Size | Cells | Pixels |
+| --- | --- | --- |
+| `S` | 1 × 1 | 144 × 144 |
+| `M` | 2 × 1 | 300 × 144 |
+| `L` | 2 × 2 | 300 × 300 |
+| `XL` | 2 × 3 | 300 × 456 |
+| `XXL` | 3 × 3 | 456 × 456 |
+
+List the ones the view can draw in `cardSizes`; the user picks among them, and the view reads the current one from `context.placementSize` and lays itself out for exactly that box. The panel draws the card surface (radius, fill, 12 px padding), so the view draws only its content. A widget can offer the island panel next to a menu, for example `"allowedSlots": ["sidebar-left", "sidebar-right", "island-panel"]`; in a menu it gets the menu's size (`icon`, `row`, `tile`) instead.
 
 `entry` and `controller` are relative `.qml` paths inside the widget's folder. Absolute paths, URI schemes, backslashes, percent escapes, query and fragment characters, NUL, empty path segments, `.` and `..` segments are rejected.
 
@@ -66,7 +81,7 @@ The host owns placement and gives each loaded view these required initial proper
 | Property | Type | What it holds |
 | --- | --- | --- |
 | `instanceId` | `string` | The id of this placement. |
-| `context` | `Context` | `outputId`, `slot`, `compact` and `preview`. Menu hosts add `presented`, so a view can release tracking while hidden; placement hosts can add `placementZone` and `placementSize`. Treat the last three as optional. |
+| `context` | `Context` | `outputId`, `slot`, `compact` and `preview`. Menu hosts add `presented`, so a view can release tracking while hidden; placement hosts can add `placementZone` and `placementSize` (on the island panel a cell size, `S`…`XXL`). Treat the last three as optional. |
 | `settings` | `Record<string, unknown>` | The merged settings of this placement. |
 | `services` | `WidgetServices` | See [Services](#services). |
 | `controller` | object or `null` | `null` when no controller is declared or while it is loading. |
@@ -336,6 +351,7 @@ From a source checkout, run the contract and catalog logic tests with `pnpm run 
 - **External widgets receive only the documented services.** Earlier development snapshots forwarded every adapter of the runtime's service container to every widget, so an external widget could read undocumented members such as `services.config`, `services.plugins`, `services.fileTools`, `services.desktop` or `services.popups`. These members are host-internal and are now `undefined` for external widgets (`services.chat` is `null`); built-in widgets are unchanged. An external widget that relied on one of them must use a documented service instead, or guard the member (`services.config && …`) and degrade. `apiVersion` stays `1`: the documented contract did not change.
 - **A widget's own catalogs are additive.** Hosts before them ignore the `catalogs/` folder and translate the widget's text through the interface catalogs alone, so the widget still loads there and shows English where the interface has no translation.
 - **`services.plural` passes its fourth argument.** Earlier hosts dropped `args` on the way to the interface, so extra placeholders and `context` had no effect in a widget's plural text. They work now; a widget that must also read well on an earlier host should keep `{count}` as the only placeholder of a plural message.
+- **The island panel is additive.** The `island-panel` slot, the `cardSizes` key and the cell sizes in `placementSize` are new in API v1; `apiVersion` stays `1`. A host before them rejects `island-panel` in `allowedSlots`, so a widget that must also load there should not list it yet. The panel shows only widgets that list the slot, so existing widgets are unchanged.
 - `services.capabilities` is additive; see the compatibility note under [Capabilities](#capabilities).
 - `spotlight` is additive: hosts before it ignore the key, so a widget that declares sources still loads there without them.
 - `query` on a Spotlight source is additive. A host before it rejects the manifest key as unsupported, so a widget that must load there should not set it.

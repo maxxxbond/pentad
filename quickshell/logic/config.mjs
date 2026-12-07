@@ -42,6 +42,8 @@ export const defaultWidgets = [
     modelSource: 'registry', modelRole: 'chat', provider: 'api', baseUrl: '', model: '', credentialRef: 'pentad-chat-api', apiKeyEnv: '' } },
   { instanceId: 'clock-main', moduleId: 'pentad.clock', slot: 'system', enabled: true, settings: { defaultDurationSeconds: 1500 } },
   { instanceId: 'activity-main', moduleId: 'pentad.activity', slot: 'center', enabled: true, settings: { preferredId: '' } },
+  // The full player on the panel that opens from the island; it can move to either menu.
+  { instanceId: 'player-main', moduleId: 'pentad.player', slot: 'island-panel', enabled: true, settings: {} },
   { instanceId: 'telemetry-main', moduleId: 'pentad.telemetry', slot: 'telemetry', enabled: true, settings: {} },
   { instanceId: 'tools-main', moduleId: 'pentad.tools', slot: 'tools', enabled: true, settings: {} },
   // The application mixer lives in the bar's sound popup; this placement stays available but starts off.
@@ -185,6 +187,12 @@ export function parseDocument(name, text) {
             value.widgets.push(Object.assign({}, placement, { enabled: false, settings: {} }));
             ids.add(placement.instanceId);
           }
+        }
+        // The island panel drew the player itself before it became a widget: layouts saved before
+        // then get it back on the panel, unless they already place a player somewhere.
+        if (!ids.has('player-main') && !value.widgets.some(widget => widget.moduleId === 'pentad.player')) {
+          value.widgets.push(Object.assign({}, defaultWidgets.find(widget => widget.moduleId === 'pentad.player'), { settings: {} }));
+          ids.add('player-main');
         }
       }
     } else if (name === 'interface') {

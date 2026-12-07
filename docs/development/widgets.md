@@ -1,6 +1,6 @@
 # Widgets: visual rules
 
-A widget is described by `quickshell/widgets/<name>/manifest.json` (schema and validation live in `quickshell/logic/plugin-manifest.mjs`, `apiVersion: 1`) and draws its QML `entry` file. `allowedSlots` decides where it can be placed: on the bar (`navigation`, `telemetry`, `center`, `tools`, `system`) or inside the side panels (`sidebar-left`, `sidebar-right`). A widget in a panel slot is rendered inside the panel's surface, so it has to look like the rest of that surface: the same icons, sizes, radii and animations. What follows is what that means for an author.
+A widget is described by `quickshell/widgets/<name>/manifest.json` (schema and validation live in `quickshell/logic/plugin-manifest.mjs`, `apiVersion: 1`) and draws its QML `entry` file. `allowedSlots` decides where it can be placed: on the bar (`navigation`, `telemetry`, `center`, `tools`, `system`), inside the side panels (`sidebar-left`, `sidebar-right`) or on the panel that opens from the island (`island-panel`, sized in cells by `cardSizes`; see [the API README](../../packages/widget-api/v1/README.md#island-panel)). A widget in a panel slot is rendered inside the panel's surface, so it has to look like the rest of that surface: the same icons, sizes, radii and animations. What follows is what that means for an author.
 
 ## Create an external widget
 
@@ -109,7 +109,7 @@ The single source of truth is the `zoneSlots` table in `quickshell/logic/pentads
 | --- | --- |
 | `left-menu` | `sidebar-left` |
 | `left` | `navigation`, `telemetry` |
-| `center` | `center` |
+| `center` | `center`, `island-panel` |
 | `right` | `tools`, `system` |
 | `right-menu` | `sidebar-right` |
 

@@ -4,7 +4,7 @@
 // Pure: no QML, no config access.
 
 import { occupiedSlots, placementsForSlot } from './placement.mjs';
-import { defaultSize, frameLimits, resolvePlacement, sizesFor, zoneIds, zoneOf, zoneSlots, zonesForSlots } from './pentads.mjs';
+import { cellSlots, defaultSizeForWidget, frameLimits, resolvePlacement, sizesForWidget, zoneIds, zoneOf, zoneSlots, zonesForSlots } from './pentads.mjs';
 import { setWidget, widgetMeta } from './welcome.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -28,9 +28,12 @@ export function sectionEntries(widgets, catalog, zone) {
       entries.push({
         instanceId: placement.instanceId, moduleId: placement.moduleId, slot,
         name: manifest ? manifest.name : placement.moduleId, icon: meta.icon, purpose: meta.purpose,
-        size: placement.size || defaultSize(zone), zones: allowedZones(manifest),
-        // The section's sizes, or none when this widget looks the same in every size here.
-        sizes: meta.sized.includes(zoneOf(zone).kind) ? sizesFor(zone) : [],
+        size: placement.size || defaultSizeForWidget(manifest, zone), zones: allowedZones(manifest),
+        // On the island panel the widget's cell sizes (more than one to choose from); elsewhere the
+        // section's sizes, or none when this widget looks the same in every size here.
+        sizes: cellSlots.includes(slot)
+          ? (sizesForWidget(manifest, zone).length > 1 ? sizesForWidget(manifest, zone) : [])
+          : (meta.sized.includes(zoneOf(zone).kind) ? sizesForWidget(manifest, zone) : []),
         sizeStored: isObject(placement.settings) && placement.settings[`_size_${zone}`] !== undefined,
       });
     }
@@ -168,15 +171,15 @@ export const dropSize = zone => (zoneOf(zone) && zoneOf(zone).kind === 'bar' ? '
 // After a drop: gives the widget the drop size in `zone` unless a size was already chosen there.
 export function settle(widgets, catalog, moduleId, zone) {
   const entry = sectionEntries(widgets, catalog, zone).find(item => item.moduleId === moduleId);
-  if (!entry || entry.sizeStored || !entry.sizes.length) return widgets;
+  if (!entry || entry.sizeStored || !entry.sizes.length || cellSlots.includes(entry.slot)) return widgets;
   return listOf(widgets).map(item => (item.instanceId === entry.instanceId ? withSettings(item, { [`_size_${zone}`]: dropSize(zone) }) : item));
 }
 
 // Sets the size a widget takes in one section.
 export function resize(widgets, catalog, instanceId, zone, size) {
   const list = listOf(widgets);
-  if (!zoneOf(zone) || !sizesFor(zone).includes(size)) return list;
+  if (!zoneOf(zone)) return list;
   const entry = sectionEntries(list, catalog, zone).find(item => item.instanceId === instanceId);
-  if (!entry || (entry.size === size && entry.sizeStored)) return list;
+  if (!entry || !sizesForWidget(manifestOf(catalog, entry.moduleId), zone).includes(size) || (entry.size === size && entry.sizeStored)) return list;
   return list.map(item => (item.instanceId === instanceId ? withSettings(item, { [`_size_${zone}`]: size }) : item));
 }

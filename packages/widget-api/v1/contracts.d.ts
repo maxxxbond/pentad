@@ -1,7 +1,9 @@
 /** Public widget contract for Quickshell 0.3.2+. QML receives these as initial properties. */
-export type WidgetSlot = 'navigation' | 'telemetry' | 'center' | 'tools' | 'system' | 'sidebar-left' | 'sidebar-right';
+export type WidgetSlot = 'navigation' | 'telemetry' | 'center' | 'island-panel' | 'tools' | 'system' | 'sidebar-left' | 'sidebar-right';
 export type WidgetZone = 'left-menu' | 'left' | 'center' | 'right' | 'right-menu';
-export type WidgetSize = 'icon' | 'row' | 'tile' | 'label' | 'full';
+/** Cells on the island panel: S 1x1, M 2x1, L 2x2, XL 2x3, XXL 3x3 (a cell is 144 px, gaps 12 px). */
+export type CardSize = 'S' | 'M' | 'L' | 'XL' | 'XXL';
+export type WidgetSize = 'icon' | 'row' | 'tile' | 'label' | 'full' | CardSize;
 export type SettingValue = string | number | boolean;
 export type State<T> =
   | { readonly kind: 'starting' }
@@ -62,6 +64,11 @@ export interface WidgetManifest {
   entry: string; controller?: string; allowedSlots: WidgetSlot[];
   /** If omitted, sections are derived from allowedSlots. */
   pentads?: WidgetZone[];
+  /**
+   * The cell sizes the widget draws on the island panel, its default first. Needs `island-panel`
+   * in allowedSlots; a widget there without it draws at M. Hosts older than this key ignore it.
+   */
+  cardSizes?: CardSize[];
   defaults?: Record<string, SettingValue>; settingsFields?: SettingsField[];
   tool?: ToolMetadata;
   /** Result sources the widget adds to Spotlight. Hosts older than this key ignore it. */
