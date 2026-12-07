@@ -1,42 +1,44 @@
 # Center panel
 
-A click on the island (or a file held over the bar's centre) opens the center panel: one surface,
-the island unfolded, with cards on a grid of square cells. It replaces the activity menu's tabs
-(Media, LocalSend or Phone, Stash, Cloud).
+A click on the island (or a file held over the bar's centre) opens the center panel: one sheet, the
+island unfolded. It has no cards: hairlines divide it into regions, and every hairline runs through
+from the top to the bottom. It replaces the activity menu's tabs (Media, LocalSend or Phone, Stash,
+Cloud).
 
-## Grid
+## Sheet
 
-`quickshell/logic/center-panel.mjs` places the cards; `tests/quickshell/center-panel.test.mjs` covers it.
+`quickshell/logic/center-panel.mjs` lays the sheet out; `tests/quickshell/center-panel.test.mjs` covers it.
 
-- A cell is 144 × 144 px with 12 px between cells. Card sizes: S 1 × 1, M 2 × 1, L 2 × 2, XL 2 × 3,
-  XXL 3 × 3. Each card lists the sizes it can be drawn at (`CARDS`). A band is two cells wide, or as
-  wide as its widest card: the full player (XXL) makes its band three cells wide.
-- The Stash stands in the middle, under the island. Beside it stand bands two cells wide, growing
-  outward. A band stacks its cards from the top; two S cards share a row.
-- A card with nothing to show takes no cells: the music card without a player, the send card without
-  a paired phone in reach or LocalSend, the sound mix without a game, voice chat or music stream, the weather card
-  without a weather widget whose city it can follow, the event card without a timed event today or
-  tomorrow. The cards below move up, an empty band goes, and the panel narrows by whole bands.
-- The panel is the box of all the cells, at least three rows tall, and stays centred under the island.
-  When the screen is too narrow, the outermost bands drop first, from the wider side.
+- Three floors. The top floor holds the regions: list widgets (290 px wide) and the player (420 px)
+  between them. The second floor is the band of small widgets. The bottom floor is the Stash shelf.
+- Under the player sits the song text while it is switched on and the track has some; otherwise up to
+  two small widgets (the sound mix by default). The floor grows when they need more room.
+- The band's cells follow the regions above them, so a divider below continues one above: a list
+  region gives one cell, the player gives two halves. With fewer widgets than cells the last widget
+  takes the rest; with more, the extra ones fold into the last cell as one-line rows (icon, name,
+  value), three to a cell.
+- A widget with nothing to show takes no room: the player without a player, the agenda without the
+  organizer, the send widget without a paired phone in reach or LocalSend, the sound mix without a
+  game, voice chat or music stream, the weather widget without a weather widget whose city it can
+  follow. The sheet narrows by whole regions and stays centred under the island; with nothing but the
+  Stash it is as wide as the player.
+- When the screen is too narrow, the outermost lists drop first, from the side with more of them.
 - `SurfaceHost` takes the surface width from the panel's `implicitWidth` plus the shoulders and padding.
 
-## Default cards
+## Default widgets
 
-| Card | Size | What it does |
+| Widget | Place | What it does |
 | --- | --- | --- |
-| Stash | XL | `StashQuick`: drop zone, recent photos and rows, "All of Stash". |
-| Music | XXL | The full player (`MusicCard`): sources, cover, seek, transport and the synced lyrics. |
-| Focus | S | Starts a focus session of the Settings length or ends the one that runs; time left and a ring. |
-| Send | S | Files dropped on it leave the way Settings chooses (below). To the phone it also shows the battery, Find my phone and Send clipboard. |
-| Sound mix | M, L | `SoundMix`; with three roles it grows to L. |
-| Calendar | L | `PanelCalendar` with the day's agenda. |
-| Weather | S | Temperature and condition for the first weather widget's city. |
-| Next event | S | When (now, in N minutes, at a time, tomorrow) and the title; a press joins a web link. |
+| Player | middle region | The full player (`MusicCard` with `sheet`): cover, seek, transport, flat on the sheet. The song text under it is the lines only; offset and search stay in the sidebar's player. |
+| Agenda | list region | `AgendaList`: Today (what is still ahead today), Tasks (the organizer's tasks, a press marks one done), Soon (what starts within a week). Four rows. |
+| Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
+| Focus | band | Starts a focus session of the Settings length or ends the one that runs; time left and a line that fills. |
+| Weather | band | Temperature and condition for the first weather widget's city. |
+| Send | band | Files dropped on it leave the way Settings chooses (below). To the phone it also shows the battery, Find my phone and Send clipboard. |
+| Stash | shelf | `StashQuick` with `strip`: the newest photos as bare thumbnails, other entries as capsules that drag out, and a count that opens the whole Stash. The whole shelf takes drops. |
 
-Each card holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
-Big numbers (focus time, temperature) use the `display` text role, so a dot-matrix theme can restyle
-them later.
+Each widget holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
+Text uses the contract's roles only: values are `title` (20 px), names `body`, notes `caption`.
 
 ## Sending files
 

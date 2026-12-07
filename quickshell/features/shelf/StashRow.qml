@@ -18,6 +18,8 @@ Item {
     required property string sectionId
     property bool selected: false
     property bool compact: false
+    // A capsule on the island's shelf: the thumbnail and a short name; the rest is in the tooltip.
+    property bool chip: false
     property var now: new Date()
     // What a drag exports; the view passes the whole selection when this row is part of it.
     property var dragUris: dragUri ? [dragUri] : []
@@ -36,6 +38,7 @@ Item {
     signal copyRequested
 
     implicitHeight: 44
+    implicitWidth: chip ? lead.x + lead.width + Metrics.space2 + Math.min(96, Math.ceil(title.implicitWidth)) + Metrics.space3 : 0
     Accessible.role: Accessible.ListItem
     Accessible.name: title.text
     Accessible.description: subtitle.text
@@ -46,8 +49,10 @@ Item {
     ContinuousSurface {
         anchors.fill: parent
         extent: Metrics.radiusPopover - 6
+        capsule: row.chip
         clipContent: false
-        fill: row.selected ? Theme.tokens.surfaceOverlay : hover.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.55) : 'transparent'
+        fill: row.selected || row.chip && hover.hovered ? Theme.tokens.surfaceOverlay : row.chip ? Theme.tokens.surfaceRaised
+            : hover.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.55) : 'transparent'
     }
     // The drag source takes the left button only; the right button falls through to the handler.
     TapHandler {
@@ -77,6 +82,7 @@ Item {
         width: 32
         height: 32
         extent: Metrics.radiusMedium
+        capsule: row.chip
         readonly property string tone: row.badge.tone
         fill: preview.visible ? Theme.tokens.surfaceRaised
             : row.selected || hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover)
@@ -135,9 +141,9 @@ Item {
     }
     Column {
         anchors.left: lead.right
-        anchors.leftMargin: Metrics.space3
+        anchors.leftMargin: row.chip ? Metrics.space2 : Metrics.space3
         anchors.right: trailing.left
-        anchors.rightMargin: Metrics.space2
+        anchors.rightMargin: row.chip ? Metrics.space1 : Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
         PentadText {
             id: title
@@ -151,6 +157,7 @@ Item {
         PentadText {
             id: subtitle
             width: parent.width
+            visible: !row.chip
             solid: true
             role: 'caption'
             color: Theme.tokens.textMuted
@@ -165,8 +172,9 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
-        width: row.showActions ? actions.width : time.implicitWidth
+        width: row.chip ? 0 : row.showActions ? actions.width : time.implicitWidth
         height: 28
+        visible: !row.chip
         PentadText {
             id: time
             anchors.right: parent.right
@@ -213,5 +221,9 @@ Item {
                 onClicked: row.contextRequested(more.mapToItem(row, 0, more.height))
             }
         }
+    }
+    PentadToolTip {
+        visible: row.chip && hover.hovered
+        text: title.text
     }
 }

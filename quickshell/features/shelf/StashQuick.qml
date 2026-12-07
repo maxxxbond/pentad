@@ -38,9 +38,18 @@ Item {
     readonly property var photos: latest.filter(entry => root.isPhoto(entry)).slice(0, 6)
     readonly property var rows: latest.filter(entry => !root.isPhoto(entry)).slice(0, 3)
     signal closeRequested
+    // On the island's sheet the Stash is a shelf: one row of the newest things, photos as bare
+    // thumbnails and the rest as capsules, and a count that opens the whole Stash.
+    property bool strip: false
+    readonly property int stripPhotos: Math.min(photos.length, 4)
+    readonly property int stripChips: {
+        const taken = shelfLabel.width + (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) + moreButton.width + 2 * Metrics.space2;
+        return Math.max(0, Math.min(latest.length - photos.length, Math.floor((width - taken) / 150)));
+    }
+    readonly property var stripRows: latest.filter(entry => !root.isPhoto(entry)).slice(0, stripChips)
 
     implicitWidth: 392
-    implicitHeight: layout.implicitHeight
+    implicitHeight: strip ? 44 : layout.implicitHeight
     onVisibleChanged: {
         if (visible)
             now = new Date();
@@ -125,6 +134,7 @@ Item {
     Column {
         id: layout
         width: root.width
+        visible: !root.strip
         spacing: Metrics.space2
         // While a file is held it opens full height with its circle; as the empty tab's invitation it is
         // a short strip; at rest beside the Stash's content it takes no room.
@@ -208,6 +218,94 @@ Item {
                 root.closeRequested();
             }
         }
+    }
+    Row {
+        id: shelfRow
+        objectName: 'stash-shelf'
+        visible: root.strip
+        height: 44
+        spacing: Metrics.space2
+        opacity: root.dropHeld ? 0.35 : 1
+        Row {
+            id: shelfLabel
+            height: parent.height
+            spacing: Metrics.space2
+            rightPadding: Metrics.space2
+            PentadText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.services.text('Stash')
+                font.weight: Font.Medium
+                renderType: Text.NativeRendering
+            }
+            PentadText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.entries.length > 0
+                text: root.entries.length
+                role: 'caption'
+                color: Theme.tokens.textMuted
+                renderType: Text.NativeRendering
+            }
+        }
+        StashPhotoStrip {
+            objectName: 'stash-shelf-photos'
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.stripPhotos > 0
+            width: root.stripPhotos * 48
+            services: root.services
+            photos: root.photos.slice(0, root.stripPhotos)
+            metadata: root.metadata
+            tileHeight: 44
+            slots: Math.max(1, root.stripPhotos)
+            onOpened: id => root.openEntry(id)
+        }
+        Repeater {
+            model: root.strip ? root.stripRows : []
+            delegate: StashRow {
+                id: chipRow
+                required property var modelData
+                objectName: 'stash-shelf-chip-' + modelData.id
+                anchors.verticalCenter: parent.verticalCenter
+                width: implicitWidth
+                services: root.services
+                entry: modelData
+                info: root.infoFor(modelData)
+                sectionId: 'recent'
+                compact: true
+                chip: true
+                now: root.now
+                onOpened: root.openEntry(chipRow.entry.id)
+            }
+        }
+        PentadText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.entries.length === 0
+            text: root.services.text('Drop files, links or text here')
+            role: 'caption'
+            color: Theme.tokens.textMuted
+            renderType: Text.NativeRendering
+        }
+    }
+    PentadButton {
+        id: moreButton
+        objectName: 'stash-shelf-open-all'
+        visible: root.strip && root.entries.length > 0
+        anchors.right: parent.right
+        anchors.verticalCenter: shelfRow.verticalCenter
+        controlHeight: Metrics.controlMedium
+        restFill: Theme.tokens.surfaceRaised
+        text: root.entries.length > root.stripPhotos + root.stripRows.length ? '+' + (root.entries.length - root.stripPhotos - root.stripRows.length) : root.services.text('Open')
+        Accessible.name: root.services.text('All of Stash')
+        onClicked: {
+            root.stash.show();
+            root.closeRequested();
+        }
+    }
+    PentadText {
+        anchors.centerIn: parent
+        visible: root.strip && root.dropHeld
+        text: root.dropHere ? root.services.text('Release here') : root.services.text('Drop here')
+        font.weight: Font.Medium
+        renderType: Text.NativeRendering
     }
     // The held item trails the pointer over the tab, above everything, and sinks in on the drop.
     DragFollower {

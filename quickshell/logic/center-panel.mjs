@@ -1,148 +1,172 @@
-// The center panel: the island's menu, one surface with cards on a grid of square cells. Qt-free.
+// The center panel: the island's menu, one sheet with no cards. Qt-free.
 //
-// The Stash sits in the middle, two cells wide and three tall. Beside it stand bands, each two cells
-// wide: the left bands grow outward to the left, the right bands to the right. A band stacks its
-// cards from the top: a small card takes one cell and the next small card fills the cell beside it,
-// every other card spans the band. A card whose source is missing (no player, nothing to send with) takes
-// no cells, the cards below it move up, and a band left empty is gone. The panel is the box of all
-// the cells, so it widens and shrinks by whole bands and stays centred under the island.
+// The sheet has three floors, divided by hairlines that run through from top to bottom. The top floor
+// holds the regions: list widgets (290 wide) and the player (420 wide) in the middle of them. Under the
+// player sits either the song text or up to two small widgets. The second floor is the band of small
+// widgets; its cells follow the regions above, so a divider below continues the one above: a list
+// region gives one cell, the player gives two halves. The bottom floor is the Stash shelf. A widget
+// with nothing to show takes no room, so the sheet narrows by whole regions and stays centred under
+// the island.
 
-export const CELL = 144;
-export const GAP = 12;
-export const BAND = 2;
-export const STASH_ROWS = 3;
+export const LIST_WIDTH = 290;
+export const PLAYER_WIDTH = 420;
+export const HALF_WIDTH = PLAYER_WIDTH / 2;
+export const LIST_HEIGHT = 252;
+export const PLAYER_HEIGHT = 134;
+export const UNDER_HEIGHT = LIST_HEIGHT - PLAYER_HEIGHT;
+export const BAND_HEIGHT = 124;
+export const SHELF_HEIGHT = 76;
+// How many folded one-line widgets share one band cell.
+export const LINES_PER_CELL = 3;
 
-export const SIZES = Object.freeze({
-  S: Object.freeze({ width: 1, height: 1 }),
-  M: Object.freeze({ width: 2, height: 1 }),
-  L: Object.freeze({ width: 2, height: 2 }),
-  XL: Object.freeze({ width: 2, height: 3 }),
-  // The full player: three cells square, its band three cells wide.
-  XXL: Object.freeze({ width: 3, height: 3 }),
+// The built-in widgets and the kind of place each takes.
+export const WIDGETS = Object.freeze({
+  agenda: 'list',
+  focus: 'small',
+  weather: 'small',
+  send: 'small',
+  'sound-mix': 'small',
 });
 
-// Every built-in card and the sizes it can be drawn at; the first one is its default.
-export const CARDS = Object.freeze({
-  stash: Object.freeze(['XL']),
-  music: Object.freeze(['XXL']),
-  focus: Object.freeze(['S']),
-  send: Object.freeze(['S']),
-  'sound-mix': Object.freeze(['M', 'L']),
-  calendar: Object.freeze(['L']),
-  weather: Object.freeze(['S']),
-  event: Object.freeze(['S']),
-});
-
-export function defaultLayout() {
-  return {
-    left: [[{ id: 'music', size: 'XXL' }], [{ id: 'focus', size: 'S' }, { id: 'send', size: 'S' }, { id: 'sound-mix', size: 'M' }]],
-    right: [[{ id: 'calendar', size: 'L' }, { id: 'weather', size: 'S' }, { id: 'event', size: 'S' }]],
-  };
+export function defaultSheet() {
+  return { left: [], right: ['agenda'], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
 }
 
-function cleanCard(item, seen) {
-  if (!item || typeof item !== 'object' || typeof item.id !== 'string') return null;
-  const sizes = CARDS[item.id];
-  if (!sizes || item.id === 'stash' || seen[item.id]) return null;
-  seen[item.id] = true;
-  return { id: item.id, size: sizes.indexOf(item.size) >= 0 ? item.size : sizes[0] };
-}
-
-// The layout with some cards drawn at another size they allow, as `{ id: size }`. A card that needs
-// more room for what it shows right now (three sound roles do not fit one row of cells) asks here.
-export function resize(layout, sizes) {
-  const clean = normalizeLayout(layout);
-  const swap = band => band.map(card => {
-    const wanted = sizes && sizes[card.id];
-    return wanted && CARDS[card.id].indexOf(wanted) >= 0 ? { id: card.id, size: wanted } : card;
-  });
-  return { left: clean.left.map(swap), right: clean.right.map(swap) };
-}
-
-// A stored layout made safe: unknown cards, the Stash and repeats are dropped, unknown sizes fall back
-// to the card's default, empty bands go. Anything that is not a layout is the default layout.
-export function normalizeLayout(value) {
-  if (!value || typeof value !== 'object' || (!Array.isArray(value.left) && !Array.isArray(value.right))) return defaultLayout();
+// A stored sheet made safe: unknown widgets, widgets in a place of the wrong kind and repeats are
+// dropped. Anything that is not a sheet is the default sheet.
+export function normalizeSheet(value) {
+  if (!value || typeof value !== 'object' || !['left', 'right', 'band', 'under'].some(key => Array.isArray(value[key]))) return defaultSheet();
   const seen = {};
-  const side = bands => (Array.isArray(bands) ? bands : [])
-    .map(band => (Array.isArray(band) ? band : []).map(item => cleanCard(item, seen)).filter(Boolean))
-    .filter(band => band.length > 0);
-  return { left: side(value.left), right: side(value.right) };
+  const take = (list, kind) => (Array.isArray(list) ? list : []).filter(id => {
+    if (typeof id !== 'string' || WIDGETS[id] !== kind || seen[id]) return false;
+    seen[id] = true;
+    return true;
+  });
+  return { left: take(value.left, 'list'), right: take(value.right, 'list'), band: take(value.band, 'small'), under: take(value.under, 'small') };
 }
 
-// Cells of one band, top to bottom: { id, size, column (0 or 1), row, width, height } in cells.
-export function packBand(cards) {
-  const placed = [];
-  let row = 0;
-  let halfOpen = false;
-  for (const card of cards) {
-    const size = SIZES[card.size] || SIZES.S;
-    if (size.width === 1) {
-      placed.push({ id: card.id, size: card.size, column: halfOpen ? 1 : 0, row, width: 1, height: size.height });
-      if (halfOpen) row += size.height;
-      halfOpen = !halfOpen;
-      continue;
-    }
-    if (halfOpen) {
-      row += 1;
-      halfOpen = false;
-    }
-    placed.push({ id: card.id, size: card.size, column: 0, row, width: size.width, height: size.height });
-    row += size.height;
-  }
-  return { cards: placed, rows: row + (halfOpen ? 1 : 0) };
-}
-
-const bandColumns = band => band.reduce((most, card) => Math.max(most, (SIZES[card.size] || SIZES.S).width), BAND);
-const cellsWidth = cells => cells * CELL + Math.max(0, cells - 1) * GAP;
-
-// The bands that fit in `room` pixels beside the Stash: the outermost ones go first, taking turns
-// from the side with more bands so the Stash stays as central as it can.
-function fitBands(left, right, room) {
+// The lists that fit in `room` pixels beside the player: the outermost go first, taking turns from the
+// side with more lists so the player stays as central as it can.
+function fitLists(left, right, fixed, room) {
   let l = left.slice();
   let r = right.slice();
-  const width = () => cellsWidth(BAND + l.concat(r).reduce((sum, band) => sum + bandColumns(band), 0));
-  while (l.length + r.length > 0 && width() > room) {
-    if (l.length >= r.length) l = l.slice(0, -1);
+  while (l.length + r.length > 0 && fixed + (l.length + r.length) * LIST_WIDTH > room) {
+    if (l.length >= r.length) l = l.slice(1);
     else r = r.slice(0, -1);
   }
   return { left: l, right: r };
 }
 
-// The panel to draw. `available` says which cards have something to show (a card missing from it is
-// shown); `maxWidth` is the room for the grid in pixels. Returns the grid size in cells and pixels and
-// every card's box in pixels, the Stash included.
-export function panelLayout(layout, available, maxWidth) {
+// The sheet to draw. `available` says which widgets have something to show (one missing from it is
+// shown; `music` is the player, `stash` the shelf); `options.lyrics` puts the song text under the
+// player; `options.underHeight` is the room the widgets under the player ask for, when it is more than
+// the floor leaves; `options.maxWidth` is the room in pixels. Every box is in pixels from the sheet's corner.
+export function sheetLayout(sheet, available, options) {
   const shown = id => !available || available[id] !== false;
-  const clean = normalizeLayout(layout);
-  const keep = bands => bands.map(band => band.filter(card => shown(card.id))).filter(band => band.length > 0);
-  const room = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : Infinity;
-  const fitted = fitBands(keep(clean.left), keep(clean.right), room);
-  const order = fitted.left.slice().reverse().concat([null], fitted.right);
-  // A band is two cells wide, or as wide as its widest card.
-  const widths = order.map(band => band ? bandColumns(band) : BAND);
-  const starts = widths.map((width, index) => widths.slice(0, index).reduce((sum, w) => sum + w, 0));
-  const columns = widths.reduce((sum, w) => sum + w, 0);
-  const packed = order.map(band => band ? packBand(band) : { cards: [{ id: 'stash', size: 'XL', column: 0, row: 0, width: 2, height: STASH_ROWS }], rows: STASH_ROWS });
-  const rows = packed.reduce((most, band) => Math.max(most, band.rows), STASH_ROWS);
-  const px = cells => cells * CELL + Math.max(0, cells - 1) * GAP;
-  const cards = [];
-  packed.forEach((band, index) => {
-    band.cards.forEach(card => {
-      const column = starts[index] + card.column;
-      cards.push({
-        id: card.id,
-        size: card.size,
-        column,
-        row: card.row,
-        x: column * (CELL + GAP),
-        y: card.row * (CELL + GAP),
-        width: px(card.width),
-        height: px(card.height),
-      });
-    });
+  const clean = normalizeSheet(sheet);
+  const player = shown('music');
+  const room = options && Number.isFinite(options.maxWidth) && options.maxWidth > 0 ? options.maxWidth : Infinity;
+  const lists = fitLists(clean.left.filter(shown), clean.right.filter(shown), player ? PLAYER_WIDTH : 0, room);
+  const regions = [];
+  let x = 0;
+  const add = (id, kind, width) => {
+    regions.push({ id, kind, x, width });
+    x += width;
+  };
+  lists.left.forEach(id => add(id, 'list', LIST_WIDTH));
+  if (player) add('music', 'player', PLAYER_WIDTH);
+  lists.right.forEach(id => add(id, 'list', LIST_WIDTH));
+
+  // The band's cells continue the dividers above; with no region at all the band stands alone.
+  const small = clean.band.filter(shown);
+  const slots = [];
+  regions.forEach(region => {
+    if (region.kind === 'player') slots.push({ x: region.x, width: HALF_WIDTH }, { x: region.x + HALF_WIDTH, width: HALF_WIDTH });
+    else slots.push({ x: region.x, width: region.width });
   });
-  return { columns, rows, width: px(columns), height: px(rows), cards };
+  if (!slots.length) small.slice(0, 4).forEach((id, index) => slots.push({ x: index * HALF_WIDTH, width: HALF_WIDTH }));
+  // With nothing else to show the sheet is still as wide as the player, for the shelf.
+  const width = slots.length ? slots[slots.length - 1].x + slots[slots.length - 1].width : shown('stash') ? PLAYER_WIDTH : 0;
+  const cells = [];
+  if (small.length && slots.length) {
+    const whole = small.length > slots.length ? slots.length - 1 : small.length;
+    for (let index = 0; index < whole; index++) {
+      // The last widget takes the cells nobody else needs.
+      const last = index === small.length - 1;
+      cells.push({ id: small[index], x: slots[index].x, width: last ? width - slots[index].x : slots[index].width, lines: [] });
+    }
+    if (small.length > slots.length) {
+      const slot = slots[slots.length - 1];
+      cells.push({ id: '', x: slot.x, width: slot.width, lines: small.slice(whole, whole + LINES_PER_CELL) });
+    }
+  }
+
+  const listShown = regions.some(region => region.kind === 'list');
+  const playerRegion = regions.find(region => region.kind === 'player') || null;
+  const underWidgets = clean.under.filter(shown).slice(0, 2);
+  const underKind = !playerRegion ? 'none' : options && options.lyrics ? 'lyrics' : underWidgets.length ? 'cells' : 'none';
+  const wanted = underKind === 'cells' && options && Number.isFinite(options.underHeight) ? options.underHeight : 0;
+  const underHeight = underKind !== 'none' || listShown ? Math.max(UNDER_HEIGHT, wanted) : 0;
+  const topHeight = playerRegion ? PLAYER_HEIGHT + underHeight : listShown ? LIST_HEIGHT : 0;
+  const under = { kind: underKind, x: playerRegion ? playerRegion.x : 0, y: PLAYER_HEIGHT, width: PLAYER_WIDTH, height: underHeight,
+    cells: underKind === 'cells' ? underWidgets.map((id, index) => ({ id, x: playerRegion.x + (underWidgets.length === 1 ? 0 : index * HALF_WIDTH),
+      width: underWidgets.length === 1 ? PLAYER_WIDTH : HALF_WIDTH })) : [] };
+  const bandHeight = cells.length ? BAND_HEIGHT : 0;
+  const shelfHeight = shown('stash') && width > 0 ? SHELF_HEIGHT : 0;
+
+  // Hairlines: between regions, between the floors, under the player and between the cells.
+  const dividers = [];
+  regions.slice(1).forEach(region => dividers.push({ x: region.x, y: 0, width: 1, height: topHeight }));
+  if (underKind !== 'none') dividers.push({ x: under.x, y: PLAYER_HEIGHT, width: PLAYER_WIDTH, height: 1 });
+  under.cells.slice(1).forEach(cell => dividers.push({ x: cell.x, y: PLAYER_HEIGHT, width: 1, height: underHeight }));
+  if (bandHeight && topHeight) dividers.push({ x: 0, y: topHeight, width, height: 1 });
+  cells.slice(1).forEach(cell => dividers.push({ x: cell.x, y: topHeight, width: 1, height: bandHeight }));
+  if (shelfHeight && topHeight + bandHeight) dividers.push({ x: 0, y: topHeight + bandHeight, width, height: 1 });
+
+  return {
+    width,
+    height: topHeight + bandHeight + shelfHeight,
+    regions: regions.map(region => Object.assign({ y: 0, height: region.kind === 'player' ? PLAYER_HEIGHT : topHeight }, region)),
+    under,
+    band: { y: topHeight, height: bandHeight, cells },
+    shelf: { x: 0, y: topHeight + bandHeight, width, height: shelfHeight },
+    dividers,
+  };
+}
+
+const pad2 = value => String(value).padStart(2, '0');
+
+// The agenda list, tab by tab. Today: the timed events still ahead today (the running one first) and
+// the day's all-day events. Soon: what starts within a week, today included. Each row is
+// `{ id, title, start, end, allDay, next }`; `next` marks the one to notice.
+export function agendaRows(events, now, tab, limit) {
+  const at = now instanceof Date ? now : new Date(now);
+  const dayStart = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+  const span = tab === 'soon' ? 7 : 1;
+  const until = new Date(at.getFullYear(), at.getMonth(), at.getDate() + span).getTime();
+  const rows = (Array.isArray(events) ? events : [])
+    .filter(event => event && typeof event === 'object')
+    .map(event => ({ id: String(event.id || event.title || ''), title: String(event.title || ''), allDay: event.allDay === true,
+      start: eventTime(event.start, event.allDay === true), end: eventTime(event.end, event.allDay === true) }))
+    .filter(row => Number.isFinite(row.start) && Number.isFinite(row.end) && row.start < until
+      && (row.allDay ? row.end > dayStart : row.end > at.getTime()))
+    .sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay));
+  const first = rows.find(row => !row.allDay);
+  const count = Number.isFinite(limit) && limit > 0 ? limit : rows.length;
+  return rows.slice(0, count).map(row => Object.assign(row, { next: row === first }));
+}
+
+// What stands in a row's time column: `{ source, args }` for the shell's text(), or an empty source
+// with the clock time in `args.time`. The clock time today, the weekday on another day, "All day" for
+// an all-day event of today.
+export const WEEKDAYS = Object.freeze(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+export function agendaTime(row, now) {
+  const at = now instanceof Date ? now : new Date(now);
+  const start = new Date(row.start);
+  const today = start.getFullYear() === at.getFullYear() && start.getMonth() === at.getMonth() && start.getDate() === at.getDate();
+  if (!today && row.start > at.getTime()) return { source: WEEKDAYS[start.getDay()], args: {} };
+  if (row.allDay) return { source: 'All day', args: {} };
+  return { source: '', args: { time: pad2(start.getHours()) + ':' + pad2(start.getMinutes()) } };
 }
 
 // The weather card follows the first weather widget the user placed: its settings carry the city.

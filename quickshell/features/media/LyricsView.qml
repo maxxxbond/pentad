@@ -10,6 +10,10 @@ Column {
     property real positionMicros: player ? Number(player.positionMicros || 0) : 0
     property color accent: Theme.tokens.accent
     property bool karaoke: false
+    // On the island's sheet: the lines only, no toolbar; offset and search stay in the full player.
+    property bool compact: false
+    // The most room the lines may take.
+    property real maximumListHeight: 180
     property bool singalong: false
     property bool following: true
     property bool programmaticScroll: false
@@ -113,7 +117,7 @@ Column {
 
     Row {
         objectName: 'lyrics-toolbar'
-        visible: root.lyricsMode === "synced"
+        visible: root.lyricsMode === "synced" && !root.compact
         width: parent.width
         height: 36
         spacing: Metrics.space2
@@ -199,7 +203,7 @@ Column {
     Item {
         visible: root.lyricsMode === "synced" || root.lyricsMode === "plain"
         width: parent.width
-        height: Math.min(180, lyricList.implicitHeight)
+        height: Math.min(root.maximumListHeight, lyricList.implicitHeight)
         clip: true
         Flickable {
             id: lyricsFlick

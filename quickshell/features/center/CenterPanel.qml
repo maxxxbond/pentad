@@ -12,11 +12,11 @@ import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/phone.mjs" as PhoneLogic
 import "../../logic/shelf.mjs" as ShelfLogic
 
-// The island's menu: one panel of cards on a grid of square cells (logic/center-panel.mjs). The Stash
-// hangs in the middle under the island; music, focus, sending files and the sound mix stand on the left,
-// the calendar, the weather and the next event on the right. A card with nothing to show (no player,
-// nothing to send with, no weather city, no event) takes no cells, so the panel narrows by whole bands and
-// stays centred under the island.
+// The island's menu: one sheet with no cards, divided by hairlines (logic/center-panel.mjs). The player
+// lies in the middle with the song text or the sound mix under it, the agenda stands beside it, a band
+// of small widgets runs below (focus, weather, sending files) and the Stash is the shelf at the bottom.
+// A widget with nothing to show (no player, nothing to send with, no weather city, no organizer) takes
+// no room, so the sheet narrows by whole regions and stays centred under the island.
 Item {
     id: root
     // The activity facade: media, artwork, the karaoke switch.
@@ -25,7 +25,7 @@ Item {
     required property var stashServices
     property string outputId: "default"
     property bool readOnly: true
-    // The widest the grid may grow, in pixels; outer bands drop first beyond it.
+    // The widest the sheet may grow, in pixels; outer lists drop first beyond it.
     property real maxWidth: Infinity
     property string message: ""
     // The bar holds a file over the activity side: the drop targets are awake before the pointer arrives.
@@ -73,21 +73,26 @@ Item {
 
     readonly property var organizer: stashServices ? stashServices.organizer || null : null
     readonly property date now: stashServices && stashServices.clock ? stashServices.clock.date : new Date()
-    readonly property var event: organizer ? CenterLogic.nextEvent(organizer.events, now) : null
     readonly property var weatherSettings: stashServices && stashServices.config ? CenterLogic.weatherSettings(stashServices.config.documents.layout) : null
     readonly property var available: ({
             music: !!musicPlayer.player,
+            agenda: !!organizer,
             focus: !!stashServices.focusSessions,
-            send: sendTarget !== "",
-            "sound-mix": soundMix.groups.length > 0,
-            calendar: !!organizer,
             weather: !!weatherSettings && !!stashServices.weather,
-            event: !!event
+            send: sendTarget !== "",
+            "sound-mix": soundMix.groups.length > 0
         })
-    // Three sound roles do not fit one row of cells: the card grows to two.
-    readonly property var layout: CenterLogic.panelLayout(CenterLogic.resize(CenterLogic.defaultLayout(), {
-        "sound-mix": soundMix.groups.length > 2 ? "L" : "M"
-    }), available, maxWidth)
+    // The song text takes the room under the player while it is switched on and there is some.
+    // Set from the player's own signals: bound straight to it, the sheet would wait on a player that
+    // waits on the sheet for its box.
+    property bool lyricsShown: false
+    readonly property var layout: CenterLogic.sheetLayout(CenterLogic.defaultSheet(), available, {
+        lyrics: lyricsShown,
+        // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
+        underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
+        maxWidth: maxWidth
+    })
+    readonly property string shownMessage: message || quick.message
     implicitWidth: layout.width
     implicitHeight: layout.height + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0)
 
@@ -95,12 +100,52 @@ Item {
     function tr(source, args) {
         return stashServices.text(source, args);
     }
-    function place(id) {
-        const cards = layout.cards;
-        for (let i = 0; i < cards.length; i++)
-            if (cards[i].id === id)
-                return cards[i];
+    function cell(id) {
+        const cells = layout.band.cells;
+        for (let i = 0; i < cells.length; i++)
+            if (cells[i].id === id)
+                return Object.assign({
+                    y: layout.band.y,
+                    height: layout.band.height
+                }, cells[i]);
         return null;
+    }
+    function region(id) {
+        const regions = layout.regions;
+        for (let i = 0; i < regions.length; i++)
+            if (regions[i].id === id)
+                return regions[i];
+        return null;
+    }
+    // Small widgets that did not get a cell of their own share one as lines.
+    readonly property var folded: {
+        const cells = layout.band.cells;
+        for (let i = 0; i < cells.length; i++)
+            if (cells[i].id === "")
+                return Object.assign({
+                    y: layout.band.y,
+                    height: layout.band.height
+                }, cells[i]);
+        return null;
+    }
+    function foldedIndex(id) {
+        return folded ? folded.lines.indexOf(id) : -1;
+    }
+    // A folded widget keeps its place among the lines: a third of the cell each.
+    function boxOf(id) {
+        const own = cell(id);
+        if (own)
+            return own;
+        const index = foldedIndex(id);
+        if (index < 0)
+            return null;
+        const height = Math.floor(folded.height / CenterLogic.LINES_PER_CELL);
+        return {
+            x: folded.x,
+            y: folded.y + index * height,
+            width: folded.width,
+            height: height
+        };
     }
 
     // idle, working, done: the send card shows it after a drop.
@@ -210,56 +255,101 @@ Item {
         width: root.layout.width
         height: root.layout.height
 
-        CenterCard {
-            id: stashCard
-            objectName: "center-card-stash"
-            box: root.place("stash")
-            StashQuick {
-                id: quick
-                objectName: "stash-quick"
-                x: stashCard.padding
-                y: stashCard.padding
-                width: stashCard.width - 2 * stashCard.padding
-                height: stashCard.height - 2 * stashCard.padding
-                clip: true
-                services: root.stashServices
-                readOnly: root.readOnly
-                dragAwake: root.dragAwake || root.dragHovered
-                onCloseRequested: root.closeRequested()
+        // The hairlines run out to the panel's edge through the host's padding.
+        Repeater {
+            model: root.layout.dividers
+            delegate: Rectangle {
+                required property var modelData
+                readonly property bool flat: modelData.height === 1
+                readonly property bool outer: flat && modelData.width === root.layout.width
+                x: modelData.x - (outer ? Metrics.activityPadding : 0)
+                y: modelData.y - (!flat && modelData.y === 0 ? Metrics.activityPadding : 0)
+                width: modelData.width + (outer ? 2 * Metrics.activityPadding : 0)
+                height: modelData.height + (!flat && modelData.y === 0 ? Metrics.activityPadding : 0) + (!flat && modelData.y + modelData.height === root.layout.height ? Metrics.activityPadding : 0)
+                color: Theme.tokens.text
+                opacity: 0.07
             }
         }
-        // The full player: sources, cover, seek, transport and the synced lyrics.
-        CenterCard {
+        // The full player, flat on the sheet: cover, seek, transport, and the song text under it.
+        Item {
             id: musicBox
             objectName: "center-card-music"
-            box: root.place("music")
+            readonly property var box: root.region("music")
+            visible: !!box
+            x: box ? box.x : 0
+            width: box ? box.width : 0
+            height: box ? box.height + (root.layout.under.kind === "lyrics" ? root.layout.under.height : 0) : 0
+            clip: true
             MusicCard {
                 id: musicPlayer
-                x: musicBox.padding
-                y: musicBox.padding
-                width: musicBox.width - 2 * musicBox.padding
-                height: musicBox.height - 2 * musicBox.padding
-                clip: true
+                width: parent.width
+                sheet: true
+                lyricsRoom: CenterLogic.UNDER_HEIGHT - Metrics.space5
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
+                function syncLyrics() {
+                    root.lyricsShown = lyricsOpen && (lyricsMode === "synced" || lyricsMode === "plain");
+                }
+                onLyricsOpenChanged: syncLyrics()
+                onLyricsModeChanged: syncLyrics()
+                Component.onCompleted: syncLyrics()
                 onKaraokeChanged: enabled => {
                     if (root.services.activity)
                         root.services.activity.karaoke = enabled;
                 }
             }
         }
+        // The game, voice chat and music, one level each: under the player while the song text is off.
+        Item {
+            id: mixCard
+            objectName: "center-card-sound-mix"
+            readonly property var box: root.layout.under.kind === "cells" ? root.layout.under.cells[0] : null
+            visible: !!box
+            x: box ? box.x : 0
+            y: root.layout.under.y
+            width: box ? box.width : 0
+            height: root.layout.under.height
+            clip: true
+            Accessible.role: Accessible.Grouping
+            Accessible.name: root.tr("Sound mix")
+            SoundMix {
+                id: soundMix
+                x: Metrics.space4 + Metrics.space1
+                y: Math.max(Metrics.space2, Math.round((mixCard.height - implicitHeight) / 2))
+                width: mixCard.width - 2 * x
+                services: root.stashServices
+                consumerId: "center-sound-mix:" + root.outputId
+                presented: root.presented
+            }
+        }
+        AgendaList {
+            objectName: "center-card-agenda"
+            box: root.region("agenda")
+            organizer: root.organizer
+            text: root.tr
+            now: root.now
+            readOnly: root.readOnly
+        }
         FocusTile {
             objectName: "center-card-focus"
-            box: root.place("focus")
+            box: root.boxOf("focus")
             sessions: root.stashServices.focusSessions || null
             text: root.tr
             enabled: !root.readOnly
         }
+        WeatherTile {
+            objectName: "center-card-weather"
+            box: root.boxOf("weather")
+            weather: root.stashServices.weather || null
+            settings: root.weatherSettings
+            text: root.tr
+            presented: root.presented && !!root.weatherSettings
+        }
         SendTile {
             id: sendCard
             objectName: "center-card-send"
-            box: root.place("send")
+            box: root.boxOf("send")
             target: root.sendTarget || "phone"
             phone: root.phone
             text: root.tr
@@ -278,54 +368,27 @@ Item {
             onLocalSendRequested: if (root.openLocalSend([]))
                 root.closeRequested()
         }
-        CenterCard {
-            id: mixCard
-            objectName: "center-card-sound-mix"
-            box: root.place("sound-mix")
-            accessibleName: root.tr("Sound mix")
-            // The game, voice chat and music, one level each, and where each plays.
-            SoundMix {
-                id: soundMix
-                x: mixCard.padding
-                y: Math.max(mixCard.padding, Math.round((mixCard.height - implicitHeight) / 2))
-                width: mixCard.width - 2 * mixCard.padding
+        // The Stash, a shelf along the bottom: drop something in, grab something recent out.
+        Item {
+            id: stashCard
+            objectName: "center-card-stash"
+            visible: root.layout.shelf.height > 0
+            y: root.layout.shelf.y
+            width: root.layout.shelf.width
+            height: root.layout.shelf.height
+            StashQuick {
+                id: quick
+                objectName: "stash-quick"
+                x: Metrics.space4 + Metrics.space1
+                y: Math.round((parent.height - height) / 2)
+                width: parent.width - 2 * x
+                height: implicitHeight
+                strip: true
                 services: root.stashServices
-                consumerId: "center-sound-mix:" + root.outputId
-                presented: root.presented
+                readOnly: root.readOnly
+                dragAwake: root.dragAwake || root.dragHovered
+                onCloseRequested: root.closeRequested()
             }
-        }
-        CenterCard {
-            id: calendarCard
-            objectName: "center-card-calendar"
-            box: root.place("calendar")
-            accessibleName: root.tr("Calendar")
-            Loader {
-                x: calendarCard.padding
-                y: calendarCard.padding
-                width: calendarCard.width - 2 * calendarCard.padding
-                height: calendarCard.height - 2 * calendarCard.padding
-                active: !!root.organizer
-                sourceComponent: PanelCalendar {
-                    organizer: root.organizer
-                    services: root.stashServices
-                    enabled: root.organizer.initialized
-                }
-            }
-        }
-        WeatherTile {
-            objectName: "center-card-weather"
-            box: root.place("weather")
-            weather: root.stashServices.weather || null
-            settings: root.weatherSettings
-            text: root.tr
-            presented: root.presented && !!root.weatherSettings
-        }
-        EventTile {
-            objectName: "center-card-event"
-            box: root.place("event")
-            event: root.event
-            when: CenterLogic.eventWhen(root.event, root.now)
-            text: root.tr
         }
     }
     PentadText {
@@ -333,8 +396,8 @@ Item {
         y: grid.height + Metrics.space2
         x: grid.x
         width: grid.width
-        visible: !!root.message
-        text: root.message
+        visible: !!root.shownMessage
+        text: root.shownMessage
         role: "caption"
         color: Theme.tokens.error
         renderType: Text.NativeRendering

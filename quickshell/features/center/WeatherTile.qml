@@ -3,7 +3,7 @@ import qs.components
 import qs.theme
 import "../../logic/weather.mjs" as WeatherLogic
 
-// The weather card (S, one cell): the sky icon, the temperature as the big number and the condition.
+// The weather widget: the sky icon in its header, the temperature as its value and the condition.
 // It follows the city of the first weather widget the user placed (logic/center-panel.mjs
 // weatherSettings) and holds a forecast handle only while the panel is open.
 CenterCard {
@@ -60,25 +60,23 @@ CenterCard {
         }
     }
 
-    PentadIcon {
-        x: root.padding
-        y: root.padding
-        source: Qt.resolvedUrl("../../assets/icons/" + (root.value ? WeatherLogic.weatherIcon(root.value.code) : "material/weather/cloud-symbolic.svg"))
-        pixelSize: Metrics.statusIcon
-        color: root.value ? Theme.tokens.textStrong : Theme.tokens.textMuted
-    }
+    icon: Qt.resolvedUrl("../../assets/icons/" + (value ? WeatherLogic.weatherIcon(value.code) : "material/weather/cloud-symbolic.svg"))
+    title: text("Weather")
+    lineValue: value ? temperature(value.temperature) : ""
+
     Column {
+        visible: !root.line
         x: root.padding
+        y: root.contentY
         width: root.width - 2 * root.padding
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.padding
         spacing: Metrics.space1
         PentadText {
             objectName: "center-weather-temperature"
             width: parent.width
             text: root.value ? root.temperature(root.value.temperature) : "–"
-            role: "display"
-            color: root.value ? Theme.tokens.textStrong : Theme.tokens.textMuted
+            role: "title"
+            font.weight: Font.DemiBold
+            color: root.value ? Theme.tokens.text : Theme.tokens.textMuted
             font.features: {
                 "tnum": 1
             }

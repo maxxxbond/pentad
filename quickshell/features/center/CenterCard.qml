@@ -2,17 +2,30 @@ import QtQuick
 import qs.components
 import qs.theme
 
-// One card of the center panel: a raised block on the panel, its corner concentric with the panel's
-// (the panel's 32 px corner less its 12 px padding). A card that does one thing on a press says so
-// with `pressable`; the whole card is then its button and lights up under the pointer.
-ContinuousSurface {
+// One small widget of the center panel's sheet: no surface of its own, just a header line (icon, name,
+// a trailing note) and its content, in the cell that logic/center-panel.mjs gives it. A widget that
+// does one thing on a press says so with `pressable`; the whole cell is then its button and lights up
+// under the pointer.
+Item {
     id: card
-    // The card's box from logic/center-panel.mjs, or null while the card has nothing to show.
+    // The widget's box from logic/center-panel.mjs, or null while it has nothing to show.
     property var box: null
     property bool pressable: false
+    // Lit without the pointer: a file is held over the widget, a drop just landed.
+    property bool highlighted: false
     property string accessibleName: ""
-    // Content padding: the cell's corner radius less the content's own, so content sits concentric.
-    readonly property int padding: Metrics.space3
+    property url icon: ""
+    property color iconColor: Theme.tokens.textMuted
+    property string title: ""
+    property string trailing: ""
+    // Folded with others into one cell, the widget is one line: its icon, its name and this value.
+    property string lineValue: ""
+    readonly property bool line: !!box && box.height < 60
+    // The sheet's side inset and the room its header takes.
+    readonly property int padding: Metrics.space4 + Metrics.space1
+    readonly property int topPadding: Metrics.space3
+    readonly property int headerHeight: Metrics.space5
+    readonly property int contentY: topPadding + (title !== "" ? headerHeight + Metrics.space1 : 0)
     readonly property bool hovered: hover.hovered
     signal activated
     visible: !!box
@@ -20,18 +33,62 @@ ContinuousSurface {
     y: box ? box.y : 0
     width: box ? box.width : 0
     height: box ? box.height : 0
-    extent: Metrics.radiusBlock
-    fill: pressable && hover.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-    Behavior on fill {
-        ColorAnimation {
-            duration: Motion.stateDuration
-        }
-    }
     Accessible.role: pressable ? Accessible.Button : Accessible.Grouping
     Accessible.name: accessibleName
     Accessible.onPressAction: if (pressable)
         card.activated()
 
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.tokens.text
+        opacity: card.highlighted || card.pressable && hover.hovered ? Metrics.stateHover : 0
+        Behavior on opacity {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation {
+                duration: Motion.stateDuration
+            }
+        }
+    }
+    Item {
+        objectName: "center-card-header"
+        visible: card.title !== ""
+        x: card.padding
+        y: card.line ? Math.round((card.height - height) / 2) : card.topPadding
+        width: card.width - 2 * card.padding
+        height: card.headerHeight
+        PentadIcon {
+            id: headerIcon
+            anchors.verticalCenter: parent.verticalCenter
+            visible: String(card.icon) !== ""
+            source: card.icon
+            pixelSize: Metrics.exposedIcon
+            color: card.iconColor
+        }
+        PentadText {
+            anchors.verticalCenter: parent.verticalCenter
+            x: headerIcon.visible ? headerIcon.width + Metrics.space2 : 0
+            width: parent.width - x - (trailingText.visible ? trailingText.implicitWidth + Metrics.space2 : 0)
+            text: card.title
+            font.weight: Font.Medium
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+            renderType: Text.NativeRendering
+        }
+        PentadText {
+            id: trailingText
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: text !== ""
+            text: card.line ? card.lineValue : card.trailing
+            role: card.line ? "body" : "caption"
+            color: card.line ? Theme.tokens.text : Theme.tokens.textMuted
+            wrapMode: Text.NoWrap
+            font.features: {
+                "tnum": 1
+            }
+            renderType: Text.NativeRendering
+        }
+    }
     HoverHandler {
         id: hover
         enabled: card.pressable

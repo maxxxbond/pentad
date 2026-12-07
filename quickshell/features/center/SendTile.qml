@@ -30,65 +30,34 @@ CenterCard {
     signal chosen(string target)
     signal localSendRequested
     accessibleName: target === "localsend" ? "LocalSend" : phone ? phone.name : ""
-    fill: drop.containsDrag || phase === "done" || asking ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+    highlighted: drop.containsDrag || phase === "done" || asking
+    icon: root.icon(target === "localsend" ? "activity/cast" : "media/smartphone")
+    title: target === "localsend" ? "LocalSend" : phone ? phone.name : ""
+    trailing: target !== "localsend" ? PhoneLogic.batteryLabel(phone) : ""
+    lineValue: target !== "localsend" ? PhoneLogic.batteryLabel(phone) : ""
 
     function icon(path) {
         return Qt.resolvedUrl("../../assets/icons/material/" + path + "-symbolic.svg");
     }
 
-    Item {
-        x: root.padding
-        y: root.padding
-        width: root.width - 2 * root.padding
-        // One icon line, so the icon sits where the other cards put theirs.
-        height: Metrics.statusIcon
-        PentadIcon {
-            anchors.verticalCenter: parent.verticalCenter
-            source: root.icon(root.target === "localsend" ? "activity/cast" : "media/smartphone")
-            pixelSize: Metrics.statusIcon
-            color: Theme.tokens.textStrong
-        }
-        Row {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Metrics.space1
-            visible: root.target !== "localsend" && PhoneLogic.batteryLabel(root.phone) !== ""
-            PentadIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !!root.phone && !!root.phone.battery && root.phone.battery.charging
-                source: root.icon("phone/bolt")
-                pixelSize: Metrics.panelIcon
-                color: Theme.tokens.success
-            }
-            PentadText {
-                objectName: "center-send-battery"
-                anchors.verticalCenter: parent.verticalCenter
-                text: PhoneLogic.batteryLabel(root.phone)
-                role: "caption"
-                wrapMode: Text.NoWrap
-                color: Theme.tokens.textMuted
-                font.features: {
-                    "tnum": 1
-                }
-                renderType: Text.NativeRendering
-            }
-        }
-    }
     PentadText {
         objectName: "center-send-title"
+        visible: !root.line
         x: root.padding
-        y: root.padding + Metrics.statusIcon + Metrics.space3
+        y: root.contentY
+        color: Theme.tokens.textMuted
         width: root.width - 2 * root.padding
-        text: root.phase === "working" ? root.text("Sending…") : root.phase === "done" ? root.doneText : root.asking ? root.text("Send with") : drop.containsDrag ? root.text("Release to send") : root.dragAwake ? root.text("Drop to send") : root.target === "localsend" ? "LocalSend" : root.phone ? root.phone.name : ""
+        text: root.phase === "working" ? root.text("Sending…") : root.phase === "done" ? root.doneText : root.asking ? root.text("Send with") : drop.containsDrag ? root.text("Release to send") : root.dragAwake ? root.text("Drop to send") : root.text("Drop files to send")
         wrapMode: Text.NoWrap
         elide: Text.ElideRight
         solid: true
         renderType: Text.NativeRendering
     }
     Row {
+        visible: !root.line
         x: root.padding
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.padding
+        anchors.bottomMargin: Metrics.space3
         spacing: Metrics.space1
         // "Ask each time": the two ways for the files waiting on the card.
         PentadButton {
@@ -122,7 +91,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-ring"
             controlHeight: Metrics.controlMedium
-            restFill: Theme.tokens.surfaceOverlay
+            restFill: Theme.tokens.surfaceRaised
             visible: !root.asking && root.target !== "localsend" && PhoneLogic.can(root.phone, "ring")
             iconSource: root.icon("phone/phonelink-ring")
             text: root.text("Find my phone")
@@ -136,7 +105,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-clipboard"
             controlHeight: Metrics.controlMedium
-            restFill: Theme.tokens.surfaceOverlay
+            restFill: Theme.tokens.surfaceRaised
             visible: !root.asking && root.target !== "localsend" && PhoneLogic.can(root.phone, "clipboard")
             iconSource: root.icon("phone/content-paste-go")
             text: root.text("Send clipboard")
@@ -150,7 +119,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-open-localsend"
             controlHeight: Metrics.controlMedium
-            restFill: Theme.tokens.surfaceOverlay
+            restFill: Theme.tokens.surfaceRaised
             visible: !root.asking && root.target === "localsend"
             iconSource: root.icon("stash/open-in-new")
             text: root.text("Open LocalSend")

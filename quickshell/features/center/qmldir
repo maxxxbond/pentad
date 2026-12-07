@@ -3,4 +3,4 @@ CenterCard 1.0 CenterCard.qml
 FocusTile 1.0 FocusTile.qml
 SendTile 1.0 SendTile.qml
 WeatherTile 1.0 WeatherTile.qml
-EventTile 1.0 EventTile.qml
+AgendaList 1.0 AgendaList.qml

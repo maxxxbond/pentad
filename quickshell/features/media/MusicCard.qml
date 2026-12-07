@@ -19,6 +19,10 @@ Column {
     property bool mediaConsumerAcquired: false
     property bool mediaLifecycleReady: false
     property bool karaokeEnabled: false
+    // On the island's sheet the player lies flat: no surface of its own, no source row above it, and
+    // the song text is the lines only, in the room `lyricsRoom` leaves under the player.
+    property bool sheet: false
+    property real lyricsRoom: 180
     signal karaokeChanged(bool enabled)
     property var mediaState: services.media.state
     property var mediaValue: mediaState && mediaState.kind === "ready" ? mediaState.value : ({ players: [], current: null, selectedId: "" })
@@ -129,6 +133,7 @@ Column {
 
     MediaSourceSelector {
         width: parent.width
+        visible: !root.sheet
         services: root.services
         players: root.players
         currentId: root.player ? String(root.player.id) : String(root.mediaValue.selectedId || "")
@@ -138,12 +143,13 @@ Column {
     ContinuousSurface {
         objectName: 'music-player-surface'
         width: parent.width
-        height: 143
+        height: root.sheet ? 134 : 143
         extent: Metrics.radiusBlock
-        fill: Theme.tokens.surface
+        fill: root.sheet ? "transparent" : Theme.tokens.surface
         clipContent: true
         AudioWave {
             anchors.fill: parent
+            visible: !root.sheet
             services: root.services
             consumerId: root.mediaConsumerId + "-visualizer"
             playing: root.player && root.player.playback === "playing"
@@ -153,6 +159,8 @@ Column {
         Row {
             anchors.fill: parent
             anchors.margins: Metrics.space3
+            anchors.leftMargin: root.sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
+            anchors.rightMargin: root.sheet ? Metrics.space4 + Metrics.space1 : Metrics.space3
             spacing: Metrics.space3
             Item {
                 objectName: 'music-player-cover'
@@ -345,8 +353,10 @@ Column {
     }
     LyricsView {
         x: 12
-        width: parent.width - 24
+        width: parent.width - 2 * x
         visible: root.lyricsOpen
+        compact: root.sheet
+        maximumListHeight: root.sheet ? root.lyricsRoom : 180
         services: root.services
         player: root.player
         positionMicros: root.positionMicros

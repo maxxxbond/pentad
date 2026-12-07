@@ -416,12 +416,12 @@ ShellRoot {
             step++;
             if (step === 1) {
                 // The fixture has a player and nothing else the panel shows (no phone, focus service,
-                // organizer, sound roles or weather city): the music card's band beside the Stash.
+                // organizer, sound roles or weather city): the player over the Stash shelf.
                 const current = root.fakeMedia.state.value.current;
                 root.checks.push({ name: 'center-panel-shows-only-cards-with-something-to-show', passed:
-                    menu.layout.columns === (current ? 5 : 2) && !!menu.place('stash') && !!menu.place('music') === !!current
-                    && !menu.place('send') && !menu.place('calendar') && !menu.place('event')
-                    && menu.implicitWidth === (current ? 5 * 144 + 4 * 12 : 2 * 144 + 12),
+                    menu.layout.shelf.height > 0 && !!menu.region('music') === !!current
+                    && !menu.boxOf('send') && !menu.region('agenda') && !menu.boxOf('weather')
+                    && menu.implicitWidth === 420,
                     detail: JSON.stringify(menu.layout) });
                 root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
                     !current || menu.musicCard.player.title === current.title
@@ -453,7 +453,7 @@ ShellRoot {
                 menu.readOnly = true;
                 stop();
                 Qt.callLater(function() {
-                    const openAll = root.findNamedItem(menu, 'stash-quick-open-all');
+                    const openAll = root.findNamedItem(menu, 'stash-shelf-open-all');
                     if (openAll) root.pointer.mouseClick(openAll, openAll.width / 2, openAll.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                     root.checks.push({ name: 'stash-open-all-shows-window-and-closes-menu', passed: !!openAll
                         && root.nativeServices.stash.visible && menu.closeRequests === 1 });
@@ -462,9 +462,9 @@ ShellRoot {
                     menuSteps.start();
                 });
             } else if (step === 3) {
-                // Without a player the music card leaves and its band with it: the panel is the Stash.
+                // Without a player its region leaves: the sheet is the Stash shelf alone.
                 root.checks.push({ name: 'center-panel-narrows-when-the-player-goes', passed:
-                    !menu.place('music') && menu.layout.columns === 2 && menu.implicitWidth === 2 * 144 + 12 });
+                    !menu.region('music') && menu.layout.regions.length === 0 && menu.implicitWidth === 420 });
                 root.fakeMedia.selectPlayer('fixture.a');
                 stop();
                 Qt.callLater(function() { menuSteps.step = 4; menuSteps.start(); });
