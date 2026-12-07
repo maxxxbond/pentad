@@ -58,6 +58,16 @@ Everything that exists works on real machines, starts fast, uses less memory and
 - [Bar on any screen edge](https://github.com/maxxxbond/pentad/issues/85) **M**
 - [App theming: more apps](https://github.com/maxxxbond/pentad/issues/86) **S** ⭐
 
+**Sound**
+
+For people who care how music sounds: start with bit-perfect playback and the signal path.
+
+- [Sound: bit-perfect playback and the real format on the island](https://github.com/maxxxbond/pentad/issues/91) **M**
+- [Sound: signal path in the control center](https://github.com/maxxxbond/pentad/issues/92) **M**
+- [Sound: equalizer with headphone presets](https://github.com/maxxxbond/pentad/issues/93) **M**
+- [Sound: exclusive mode for a DAC](https://github.com/maxxxbond/pentad/issues/94) **M**
+- [Sound: Music, Games and Calls profiles](https://github.com/maxxxbond/pentad/issues/95) **M**
+
 ## 0.6 — Ecosystem
 
 - [Catalog in Settings for widgets, adapters, themes and translations](https://github.com/maxxxbond/pentad/issues/87) **L**
