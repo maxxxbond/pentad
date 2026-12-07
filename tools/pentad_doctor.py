@@ -122,6 +122,8 @@ GENERIC_NAMES = frozenset({"shell", "quickshell", "config", "qs", "main", "init"
 LAYOUT_FOLDERS = frozenset({"src", "dist", "lib", "lib64", "libexec", "bin", "sbin", "share", "usr", "opt", "build", "out",
                             "local", "scripts", "js", "node_modules", "resources", "home", "tmp", ".local", ".config"})
 LAUNCH_WINDOW_SECONDS = 10  # a holder started later than this after its launcher was relaunched by something else
+# A Lua string variable: `local name = "value"` or `name = 'value'`.
+LUA_STRING_VARIABLE = re.compile(r"""^\s*(?:local\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(["'])(.*?)\2""")
 HYPRLAND_VARIABLE = re.compile(r"^\s*\$([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 # Launchers that pass through to the real program; their names must not become words to search for.
 WRAPPERS = frozenset({"uwsm", "app2unit", "systemd-run", "dbus-launch", "dbus-run-session", "env", "nohup", "setsid", "timeout",
@@ -759,8 +761,25 @@ def find_starts(words: set[str], lines: list[tuple[Path, int, str]], config_name
                 return True  # qs somewhere later in the command (`wl-paste --watch qs -c ii`); a path component is not it
         return False
 
+    # Lua configs often keep the command in a string variable (CachyOS: `local noctCall = "noctalia msg "`) and
+    # build each binding from it (`hl.dsp.exec_cmd(noctCall .. "panel-toggle launcher")`). A binding that uses
+    # such a variable calls the holder as much as one that names it.
+    found_names: dict[Path, set[str]] = {}
+    for path, _, line in lines:
+        if path.suffix != ".lua":
+            continue
+        match = LUA_STRING_VARIABLE.match(line)
+        if match and runs_holder(path, " " + match.group(3) + " "):
+            found_names.setdefault(path, set()).add(match.group(1))
+    holder_names = {path: re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(names))) + r")\b")
+                    for path, names in found_names.items()}
+
     starts, calls, bindings = [], [], 0
     for path, number, line in lines:
+        named = path in holder_names and "exec" in line and bool(holder_names[path].search(line))
+        if "bind" in line and named:
+            bindings += 1
+            continue
         runs = "exec" in line and runs_holder(path, line)
         # A Quickshell config without its own appid registers its global shortcuts as quickshell:<name>.
         shortcut = bool(words & SHELL_FAMILY) and QUICKSHELL_SHORTCUT.search(line)
