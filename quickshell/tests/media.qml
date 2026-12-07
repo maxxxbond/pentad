@@ -419,13 +419,13 @@ ShellRoot {
                 // organizer, sound roles or weather city): the music card's band beside the Stash.
                 const current = root.fakeMedia.state.value.current;
                 root.checks.push({ name: 'center-panel-shows-only-cards-with-something-to-show', passed:
-                    menu.layout.columns === (current ? 4 : 2) && !!menu.place('stash') && !!menu.place('music') === !!current
+                    menu.layout.columns === (current ? 5 : 2) && !!menu.place('stash') && !!menu.place('music') === !!current
                     && !menu.place('send') && !menu.place('calendar') && !menu.place('event')
-                    && menu.implicitWidth === (current ? 4 * 144 + 3 * 12 : 2 * 144 + 12),
+                    && menu.implicitWidth === (current ? 5 * 144 + 4 * 12 : 2 * 144 + 12),
                     detail: JSON.stringify(menu.layout) });
                 root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
-                    !current || root.findNamedItem(menu, 'center-music-title').text === current.title
-                    && root.fakeMedia.consumers.includes(menu.musicCard.consumerId) });
+                    !current || menu.musicCard.player.title === current.title
+                    && root.fakeMedia.consumers.includes(menu.musicCard.mediaConsumerId) });
                 const readOnlyDrop = { formats: ['text/uri-list'], accepted: false,
                     getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
                 root.checks.push({ name: 'read-only-menu-does-not-send-or-save-files', passed:
@@ -489,35 +489,35 @@ ShellRoot {
                         return Object.assign({}, player, { artUrl: artworkUrl });
                     });
                     var states = Object.assign({}, root.fakeArtwork.states);
-                    states[card.artworkConsumerId] = { kind: 'ready', source: artworkUrl };
+                    states[menu.musicCard.artworkConsumerId] = { kind: 'ready', source: artworkUrl };
                     states[root.findNamedItem(island, 'island-focus-card').artworkConsumerId] = { kind: 'ready', source: artworkUrl };
                     root.fakeArtwork.states = states;
-                    card.visible = true;
+                    menuSurface.visible = true;
                     menuSteps.start();
                 });
             } else if (step === 8) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
-                root.savedCardAccent = String(card.artAccent);
+                root.savedCardAccent = String(menu.musicCard.artAccent);
                 root.savedFocusAccent = String(focus.accent);
                 root.checks.push({ name: 'artwork-colors-loaded-before-metadata-refresh', passed:
                     root.savedCardAccent !== '#adad9e' && root.savedFocusAccent !== '#adad9e' });
                 root.fakeMedia.players = root.fakeMedia.players.map(function(player) {
                     return Object.assign({}, player, { positionMicros: player.positionMicros + 1000000 });
                 });
-                root.pointer.mouseMove(card, 210, 70, 0, Qt.NoButton, Qt.NoModifier);
+                root.pointer.mouseMove(menu.musicCard, 210, 70, 0, Qt.NoButton, Qt.NoModifier);
             } else if (step === 9) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
                 root.checks.push({ name: 'media-hover-and-position-refresh-retain-artwork-colors', passed:
-                    String(card.artAccent) === root.savedCardAccent
+                    String(menu.musicCard.artAccent) === root.savedCardAccent
                     && String(focus.accent) === root.savedFocusAccent,
-                    detail: JSON.stringify([String(card.artAccent), root.savedCardAccent, String(focus.accent), root.savedFocusAccent, focus.artworkConsumerId, focus.artState]) });
+                    detail: JSON.stringify([String(menu.musicCard.artAccent), root.savedCardAccent, String(focus.accent), root.savedFocusAccent, focus.artworkConsumerId, focus.artState]) });
                 root.fakeMedia.players = root.fakeMedia.players.map(function(player) {
                     return Object.assign({}, player, { artUrl: '' });
                 });
             } else if (step === 10) {
                 const focus = root.findNamedItem(island, 'island-focus-card');
                 root.checks.push({ name: 'removed-artwork-restores-neutral-colors', passed:
-                    Qt.colorEqual(card.artAccent, Theme.readable('#adad9e')) && String(focus.accent) === '#adad9e' });
+                    Qt.colorEqual(menu.musicCard.artAccent, Theme.readable('#adad9e')) && String(focus.accent) === '#adad9e' });
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

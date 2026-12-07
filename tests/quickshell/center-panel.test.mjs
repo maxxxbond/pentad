@@ -5,20 +5,21 @@ import { CELL, GAP, defaultLayout, normalizeLayout, packBand, panelLayout }
 
 const box = (layout, id) => layout.cards.find(card => card.id === id);
 
-test('the default panel is three bands of three rows with the Stash in the middle', () => {
+test('the default panel is four bands of three rows: the player beside the Stash', () => {
   const panel = panelLayout(defaultLayout(), null, 2000);
-  assert.equal(panel.columns, 6);
+  assert.equal(panel.columns, 9);
   assert.equal(panel.rows, 3);
-  assert.equal(panel.width, 6 * CELL + 5 * GAP);
+  assert.equal(panel.width, 9 * CELL + 8 * GAP);
   assert.equal(panel.height, 3 * CELL + 2 * GAP);
-  assert.deepEqual(box(panel, 'stash'), { id: 'stash', size: 'XL', column: 2, row: 0, x: 2 * (CELL + GAP), y: 0,
+  assert.deepEqual(box(panel, 'stash'), { id: 'stash', size: 'XL', column: 5, row: 0, x: 5 * (CELL + GAP), y: 0,
     width: 2 * CELL + GAP, height: 3 * CELL + 2 * GAP });
-  assert.deepEqual([box(panel, 'music').column, box(panel, 'music').row], [0, 0]);
-  assert.deepEqual([box(panel, 'focus').column, box(panel, 'focus').row], [0, 1]);
-  assert.deepEqual([box(panel, 'send').column, box(panel, 'send').row], [1, 1]);
-  assert.deepEqual([box(panel, 'sound-mix').column, box(panel, 'sound-mix').row], [0, 2]);
-  assert.deepEqual([box(panel, 'calendar').column, box(panel, 'calendar').row], [4, 0]);
-  assert.deepEqual([box(panel, 'weather').column, box(panel, 'event').column], [4, 5]);
+  assert.deepEqual([box(panel, 'music').column, box(panel, 'music').row, box(panel, 'music').size], [2, 0, 'XXL']);
+  assert.deepEqual([box(panel, 'music').width, box(panel, 'music').height], [3 * CELL + 2 * GAP, 3 * CELL + 2 * GAP]);
+  assert.deepEqual([box(panel, 'focus').column, box(panel, 'focus').row], [0, 0]);
+  assert.deepEqual([box(panel, 'send').column, box(panel, 'send').row], [1, 0]);
+  assert.deepEqual([box(panel, 'sound-mix').column, box(panel, 'sound-mix').row], [0, 1]);
+  assert.deepEqual([box(panel, 'calendar').column, box(panel, 'calendar').row], [7, 0]);
+  assert.deepEqual([box(panel, 'weather').column, box(panel, 'event').column], [7, 8]);
 });
 
 test('every card sits on whole cells and no two overlap', () => {
@@ -51,13 +52,16 @@ test('a band left empty is gone and the panel narrows by a whole band', () => {
 });
 
 test('a narrow screen drops the outermost bands first, the Stash always stays', () => {
-  const layout = { left: [[{ id: 'music' }], [{ id: 'focus' }]], right: [[{ id: 'calendar' }]] };
+  const layout = { left: [[{ id: 'sound-mix' }], [{ id: 'focus' }]], right: [[{ id: 'calendar' }]] };
   const wide = panelLayout(layout, null, 5000);
   assert.equal(wide.columns, 8);
   const narrow = panelLayout(layout, null, 6 * CELL + 5 * GAP);
   assert.equal(narrow.columns, 6);
   assert.equal(box(narrow, 'focus'), undefined);
-  assert.ok(box(narrow, 'music') && box(narrow, 'calendar'));
+  assert.ok(box(narrow, 'sound-mix') && box(narrow, 'calendar'));
+  // The player's band is three cells wide and counts as such.
+  const player = panelLayout({ left: [[{ id: 'music' }]], right: [[{ id: 'calendar' }]] }, null, 6 * CELL + 5 * GAP);
+  assert.deepEqual(player.cards.map(card => card.id).sort(), ['calendar', 'stash']);
   const tiny = panelLayout(layout, null, 300);
   assert.equal(tiny.columns, 2);
   assert.deepEqual(tiny.cards.map(card => card.id), ['stash']);
@@ -70,15 +74,15 @@ test('small cards pair up; a wide card after a lone small one starts a new row',
 });
 
 test('stored layouts are cleaned: unknown cards, repeats, the Stash and bad sizes', () => {
-  const clean = normalizeLayout({ left: [[{ id: 'music', size: 'XL' }, { id: 'music' }, { id: 'stash' }, { id: 'nope' }, 7], []],
+  const clean = normalizeLayout({ left: [[{ id: 'focus', size: 'XL' }, { id: 'focus' }, { id: 'stash' }, { id: 'nope' }, 7], []],
     right: 'x' });
-  assert.deepEqual(clean, { left: [[{ id: 'music', size: 'M' }]], right: [] });
+  assert.deepEqual(clean, { left: [[{ id: 'focus', size: 'S' }]], right: [] });
   assert.deepEqual(normalizeLayout(null), defaultLayout());
   assert.deepEqual(normalizeLayout({}), defaultLayout());
 });
 
 test('rows grow past the Stash when a band is taller', () => {
-  const layout = { left: [[{ id: 'calendar' }, { id: 'music' }, { id: 'sound-mix' }]], right: [] };
+  const layout = { left: [[{ id: 'calendar' }, { id: 'sound-mix' }, { id: 'focus' }]], right: [] };
   const panel = panelLayout(layout, null, 2000);
   assert.equal(panel.rows, 4);
   assert.equal(panel.height, 4 * CELL + 3 * GAP);
@@ -113,11 +117,11 @@ test('the event card shows the running or next timed event within two days', () 
 import { resize, eventWhen } from '../../quickshell/logic/center-panel.mjs';
 
 test('a card grows only to a size it allows', () => {
-  const grown = resize(null, { 'sound-mix': 'L', music: 'XL' });
-  assert.equal(grown.left[0].find(card => card.id === 'sound-mix').size, 'L');
-  assert.equal(grown.left[0].find(card => card.id === 'music').size, 'M');
+  const grown = resize(null, { 'sound-mix': 'L', focus: 'XL' });
+  assert.equal(grown.left[1].find(card => card.id === 'sound-mix').size, 'L');
+  assert.equal(grown.left[1].find(card => card.id === 'focus').size, 'S');
   const panel = panelLayout(grown, null, 2000);
-  assert.equal(panel.rows, 4);
+  assert.equal(box(panel, 'sound-mix').height, 2 * CELL + GAP);
 });
 
 test('the event card says when its event is', () => {

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.components
+import qs.features.media
 import qs.features.shelf
 import qs.features.system
 import qs.theme
@@ -32,7 +33,7 @@ Item {
     signal closeRequested
     // The bar's drag ingress hands drops over the activity side to this.
     readonly property alias shelfGrid: quick
-    readonly property alias musicCard: musicTile
+    readonly property alias musicCard: musicPlayer
     readonly property bool dragHovered: quick.dragHovered || sendCard.dragHovered
     readonly property bool dragOutActive: quick.exportInProgress
     readonly property bool presented: visible && !readOnly
@@ -75,7 +76,7 @@ Item {
     readonly property var event: organizer ? CenterLogic.nextEvent(organizer.events, now) : null
     readonly property var weatherSettings: stashServices && stashServices.config ? CenterLogic.weatherSettings(stashServices.config.documents.layout) : null
     readonly property var available: ({
-            music: !!musicTile.player,
+            music: !!musicPlayer.player,
             focus: !!stashServices.focusSessions,
             send: sendTarget !== "",
             "sound-mix": soundMix.groups.length > 0,
@@ -227,14 +228,26 @@ Item {
                 onCloseRequested: root.closeRequested()
             }
         }
-        MusicTile {
-            id: musicTile
+        // The full player: sources, cover, seek, transport and the synced lyrics.
+        CenterCard {
+            id: musicBox
             objectName: "center-card-music"
             box: root.place("music")
-            services: root.services
-            text: root.tr
-            outputId: root.outputId
-            presented: root.visible
+            MusicCard {
+                id: musicPlayer
+                x: musicBox.padding
+                y: musicBox.padding
+                width: musicBox.width - 2 * musicBox.padding
+                height: musicBox.height - 2 * musicBox.padding
+                clip: true
+                services: root.services
+                outputId: root.outputId
+                karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
+                onKaraokeChanged: enabled => {
+                    if (root.services.activity)
+                        root.services.activity.karaoke = enabled;
+                }
+            }
         }
         FocusTile {
             objectName: "center-card-focus"

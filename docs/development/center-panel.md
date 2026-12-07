@@ -8,8 +8,9 @@ the island unfolded, with cards on a grid of square cells. It replaces the activ
 
 `quickshell/logic/center-panel.mjs` places the cards; `tests/quickshell/center-panel.test.mjs` covers it.
 
-- A cell is 144 × 144 px with 12 px between cells. Card sizes: S 1 × 1, M 2 × 1, L 2 × 2, XL 2 × 3.
-  Each card lists the sizes it can be drawn at (`CARDS`); only the Stash is XL.
+- A cell is 144 × 144 px with 12 px between cells. Card sizes: S 1 × 1, M 2 × 1, L 2 × 2, XL 2 × 3,
+  XXL 3 × 3. Each card lists the sizes it can be drawn at (`CARDS`). A band is two cells wide, or as
+  wide as its widest card: the full player (XXL) makes its band three cells wide.
 - The Stash stands in the middle, under the island. Beside it stand bands two cells wide, growing
   outward. A band stacks its cards from the top; two S cards share a row.
 - A card with nothing to show takes no cells: the music card without a player, the send card without
@@ -25,7 +26,7 @@ the island unfolded, with cards on a grid of square cells. It replaces the activ
 | Card | Size | What it does |
 | --- | --- | --- |
 | Stash | XL | `StashQuick`: drop zone, recent photos and rows, "All of Stash". |
-| Music | M | Cover, title, artist, previous, play or pause, next. The island keeps lyrics, seek and sources. |
+| Music | XXL | The full player (`MusicCard`): sources, cover, seek, transport and the synced lyrics. |
 | Focus | S | Starts a focus session of the Settings length or ends the one that runs; time left and a ring. |
 | Send | S | Files dropped on it leave the way Settings chooses (below). To the phone it also shows the battery, Find my phone and Send clipboard. |
 | Sound mix | M, L | `SoundMix`; with three roles it grows to L. |

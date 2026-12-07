@@ -17,12 +17,14 @@ export const SIZES = Object.freeze({
   M: Object.freeze({ width: 2, height: 1 }),
   L: Object.freeze({ width: 2, height: 2 }),
   XL: Object.freeze({ width: 2, height: 3 }),
+  // The full player: three cells square, its band three cells wide.
+  XXL: Object.freeze({ width: 3, height: 3 }),
 });
 
 // Every built-in card and the sizes it can be drawn at; the first one is its default.
 export const CARDS = Object.freeze({
   stash: Object.freeze(['XL']),
-  music: Object.freeze(['M']),
+  music: Object.freeze(['XXL']),
   focus: Object.freeze(['S']),
   send: Object.freeze(['S']),
   'sound-mix': Object.freeze(['M', 'L']),
@@ -33,7 +35,7 @@ export const CARDS = Object.freeze({
 
 export function defaultLayout() {
   return {
-    left: [[{ id: 'music', size: 'M' }, { id: 'focus', size: 'S' }, { id: 'send', size: 'S' }, { id: 'sound-mix', size: 'M' }]],
+    left: [[{ id: 'music', size: 'XXL' }], [{ id: 'focus', size: 'S' }, { id: 'send', size: 'S' }, { id: 'sound-mix', size: 'M' }]],
     right: [[{ id: 'calendar', size: 'L' }, { id: 'weather', size: 'S' }, { id: 'event', size: 'S' }]],
   };
 }
@@ -91,13 +93,16 @@ export function packBand(cards) {
   return { cards: placed, rows: row + (halfOpen ? 1 : 0) };
 }
 
-// The bands that fit: with room for `maxBands` bands beside the Stash, the outermost ones go first,
-// taking turns from the wider side so the Stash stays as central as it can.
-function fitBands(left, right, maxBands) {
+const bandColumns = band => band.reduce((most, card) => Math.max(most, (SIZES[card.size] || SIZES.S).width), BAND);
+const cellsWidth = cells => cells * CELL + Math.max(0, cells - 1) * GAP;
+
+// The bands that fit in `room` pixels beside the Stash: the outermost ones go first, taking turns
+// from the side with more bands so the Stash stays as central as it can.
+function fitBands(left, right, room) {
   let l = left.slice();
   let r = right.slice();
-  const limit = Math.max(0, Math.floor(maxBands));
-  while (l.length + r.length > limit) {
+  const width = () => cellsWidth(BAND + l.concat(r).reduce((sum, band) => sum + bandColumns(band), 0));
+  while (l.length + r.length > 0 && width() > room) {
     if (l.length >= r.length) l = l.slice(0, -1);
     else r = r.slice(0, -1);
   }
@@ -112,18 +117,19 @@ export function panelLayout(layout, available, maxWidth) {
   const clean = normalizeLayout(layout);
   const keep = bands => bands.map(band => band.filter(card => shown(card.id))).filter(band => band.length > 0);
   const room = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : Infinity;
-  const bandWidth = BAND * CELL + BAND * GAP;
-  const maxBands = room === Infinity ? Infinity : Math.floor((room - (BAND * CELL + (BAND - 1) * GAP)) / bandWidth);
-  const fitted = fitBands(keep(clean.left), keep(clean.right), maxBands);
+  const fitted = fitBands(keep(clean.left), keep(clean.right), room);
   const order = fitted.left.slice().reverse().concat([null], fitted.right);
-  const columns = order.length * BAND;
+  // A band is two cells wide, or as wide as its widest card.
+  const widths = order.map(band => band ? bandColumns(band) : BAND);
+  const starts = widths.map((width, index) => widths.slice(0, index).reduce((sum, w) => sum + w, 0));
+  const columns = widths.reduce((sum, w) => sum + w, 0);
   const packed = order.map(band => band ? packBand(band) : { cards: [{ id: 'stash', size: 'XL', column: 0, row: 0, width: 2, height: STASH_ROWS }], rows: STASH_ROWS });
   const rows = packed.reduce((most, band) => Math.max(most, band.rows), STASH_ROWS);
   const px = cells => cells * CELL + Math.max(0, cells - 1) * GAP;
   const cards = [];
   packed.forEach((band, index) => {
     band.cards.forEach(card => {
-      const column = index * BAND + card.column;
+      const column = starts[index] + card.column;
       cards.push({
         id: card.id,
         size: card.size,
