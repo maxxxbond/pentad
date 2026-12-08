@@ -36,16 +36,22 @@ test('without the song text the small widgets stand under the player', () => {
   assert.equal(tall.under.height, 164);
   assert.equal(tall.regions[0].height, PLAYER_HEIGHT + 164);
   assert.equal(tall.band.y, PLAYER_HEIGHT + 164);
-  const none = sheetLayout(all, { 'sound-mix': false }, { lyrics: false });
-  assert.equal(none.under.kind, 'none');
-  // With nothing under the player the floor is as low as a short list: its header and two rows.
-  assert.equal(none.regions[0].height, Panel.LIST_SHORT);
-  assert.equal(none.band.y, Panel.LIST_SHORT);
+  // Without the sound mix the first two band widgets move up under the player, so the song text
+  // always has something to cover and the floor never collapses.
+  const moved = sheetLayout(all, { 'sound-mix': false }, { lyrics: false });
+  assert.equal(moved.under.kind, 'cells');
+  assert.deepEqual(moved.under.cells.map(cell => [cell.id, cell.width]), [['focus', HALF_WIDTH], ['weather', HALF_WIDTH]]);
+  assert.deepEqual(moved.band.cells.map(cell => cell.id), ['send']);
+  assert.equal(moved.regions.find(region => region.kind === 'list').height, LIST_HEIGHT);
+  const covered = sheetLayout(all, { 'sound-mix': false }, { lyrics: true });
+  assert.equal(covered.under.kind, 'lyrics');
+  assert.equal(covered.height, moved.height);
   assert.equal(Panel.listRows(Panel.LIST_SHORT), 2);
   assert.equal(Panel.listRows(LIST_HEIGHT), 4);
-  // Alone on the floor the player needs no more than its own height.
+  // A single band widget moves up too and the band is gone.
   const bare = sheetLayout({ left: [], right: [], band: ['focus'], under: [] }, null, { lyrics: false });
-  assert.equal(bare.band.y, PLAYER_HEIGHT);
+  assert.deepEqual(bare.under.cells.map(cell => [cell.id, cell.width]), [['focus', PLAYER_WIDTH]]);
+  assert.equal(bare.band.height, 0);
 });
 
 test('a widget with nothing to show takes no room', () => {
@@ -73,10 +79,10 @@ test('a widget with nothing to show takes no room', () => {
 });
 
 test('fewer widgets than cells: the last one takes the rest; more: the extra fold into lines', () => {
-  const two = sheetLayout(defaultSheet(), { send: false }, {});
+  const two = sheetLayout(defaultSheet(), { send: false, music: false }, {});
   assert.deepEqual(two.band.cells.map(cell => [cell.id, cell.x, cell.width]),
-    [['focus', 0, HALF_WIDTH], ['weather', HALF_WIDTH, HALF_WIDTH + LIST_WIDTH]]);
-  const folded = sheetLayout({ left: [], right: [], band: ['focus', 'weather', 'send'], under: [] }, { agenda: false }, {});
+    [['focus', 0, HALF_WIDTH], ['weather', HALF_WIDTH, HALF_WIDTH]]);
+  const folded = sheetLayout({ left: ['agenda'], right: [], band: ['focus', 'weather', 'send'], under: [] }, { music: false }, {});
   assert.deepEqual(folded.band.cells.map(cell => cell.id), ['focus', '']);
   assert.deepEqual(folded.band.cells[1].lines, ['weather', 'send']);
 });

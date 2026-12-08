@@ -92,7 +92,14 @@ export function sheetLayout(sheet, available, options) {
   lists.right.forEach(id => add(id, 'list', listWidth));
 
   // The band's cells continue the dividers above; with no region at all the band stands alone.
-  const small = clean.band.filter(shown);
+  // The room under the player always has something for the song text to cover: its own widgets
+  // (the sound mix), or else the first two widgets of the band move up into it.
+  let small = clean.band.filter(shown);
+  let underWidgets = clean.under.filter(shown).slice(0, 2);
+  if (player && !underWidgets.length) {
+    underWidgets = small.slice(0, 2);
+    small = small.slice(underWidgets.length);
+  }
   const slots = [];
   regions.forEach(region => {
     if (region.kind === 'player' || region.width === PLAYER_WIDTH) slots.push({ x: region.x, width: HALF_WIDTH }, { x: region.x + HALF_WIDTH, width: HALF_WIDTH });
@@ -117,9 +124,8 @@ export function sheetLayout(sheet, available, options) {
 
   const listShown = regions.some(region => region.kind === 'list');
   const playerRegion = regions.find(region => region.kind === 'player') || null;
-  const underWidgets = clean.under.filter(shown).slice(0, 2);
   const underKind = !playerRegion ? 'none' : options && options.lyrics ? 'lyrics' : underWidgets.length ? 'cells' : 'none';
-  const wanted = underKind === 'cells' && options && Number.isFinite(options.underHeight) ? options.underHeight : 0;
+  const wanted = underKind === 'cells' && underWidgets.includes('sound-mix') && options && Number.isFinite(options.underHeight) ? options.underHeight : 0;
   const underHeight = underKind !== 'none' ? Math.max(UNDER_HEIGHT, wanted) : 0;
   // Lists with nothing to show stand as low as their header and two rows, not a floor of empty room.
   const listHeight = options && options.listsEmpty ? LIST_SHORT : LIST_HEIGHT;

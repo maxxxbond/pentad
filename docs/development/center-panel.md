@@ -68,3 +68,9 @@ The player keeps its place (Settings → Sound → Player). It shows "Nothing pl
 line and text buttons: Music app (the app set to open music files, or the Music folder), Spotify (the installed
 app, native or Flatpak, else the web player) and YouTube Music (in the browser). Each service has its
 own switch; with the whole setting off the player's region goes away while nothing plays.
+
+## The room under the player
+
+While the player is shown, the room under it never collapses: it holds its own widgets (the sound
+mix), or else the first two band widgets move up into it, half the player's width each. The song
+text covers that room when it is switched on, so the sheet keeps its height and nothing jumps.

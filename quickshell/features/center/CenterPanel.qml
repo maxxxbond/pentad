@@ -137,6 +137,14 @@ Item {
     }
     // A folded widget keeps its place among the lines: a third of the cell each.
     function boxOf(id) {
+        const under = layout.under;
+        if (under.kind === "cells")
+            for (let i = 0; i < under.cells.length; i++)
+                if (under.cells[i].id === id)
+                    return Object.assign({
+                        y: under.y,
+                        height: under.height
+                    }, under.cells[i]);
         const own = cell(id);
         if (own)
             return own;
@@ -368,7 +376,7 @@ Item {
         Item {
             id: mixCard
             objectName: "center-card-sound-mix"
-            readonly property var box: root.layout.under.kind === "cells" ? root.layout.under.cells[0] : null
+            readonly property var box: root.boxOf("sound-mix")
             visible: !!box
             x: box ? box.x : 0
             y: root.layout.under.y
