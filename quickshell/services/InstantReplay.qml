@@ -225,6 +225,7 @@ QtObject {
         if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
         if (desktop) desktop.toolFinished(kind, result);
         if (result && result.ok) {
+            noteMoment(result);
             afterSave(kind, result.path || "");
             refreshCaptures();
         }
@@ -255,6 +256,14 @@ QtObject {
         const mover = moverComponent.createObject(root, { kind: kind, result: result, place: place });
         if (mover) mover.running = true;
         else finish(kind, result);
+    }
+
+    // What a game adapter caught ('3 kills'), kept by the clip's file name for the mark on its
+    // vertical exports (tools/pentad_clip_brand.py).
+    function noteMoment(result) {
+        if (!root.live || !root.helpersDir || !result.highlight || !result.path)
+            return;
+        Quickshell.execDetached(["python3", root.helpersDir + "/pentad_clip_brand.py", "note", String(result.path), String(result.highlight)]);
     }
 
     // The sound, the clipboard and the folder limit, as the settings say.

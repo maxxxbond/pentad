@@ -107,10 +107,11 @@ Item {
     }
     function exportAs(kind) {
         const jobs = services.jobs;
+        const replay = services.instantReplay;
         const job = Rules.exportJob(kind, capture, {
             start: start,
             end: end
-        }, duration);
+        }, duration, replay && replay.settings ? replay.settings.brand : "");
         if (!jobs || !job)
             return;
         if (player)

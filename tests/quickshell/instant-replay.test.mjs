@@ -17,7 +17,7 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
   assert.equal(defaults.interface.replayBuffer, false);
   const settings = replaySettings({});
   assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark' });
   assert.equal(shouldRecord(settings, true), false);
   const on = replaySettings({ replayBuffer: true });
   assert.equal(shouldRecord(on, false), false, 'no game open, nothing kept');
@@ -28,9 +28,9 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
 test('wrong replay values fall back for the service and are refused in the document', () => {
   assert.deepEqual(replaySettings({ replayBuffer: 'yes', replayWhen: 'never', replayLength: 45, replayAudio: 1,
     replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9', replayAudioSource: 'chat', replayPerGame: 'yes',
-    replayFolderLimit: 7, replayCopy: 1, replaySound: 'on', replayIndicator: null }),
+    replayFolderLimit: 7, replayCopy: 1, replaySound: 'on', replayIndicator: null, replayBrand: 'gold' }),
     { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark' });
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 1200, replayMic: true,
     replayQuality: 'ultra', replayFps: 120, replayCodec: 'av1' })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ replayFps: 144 })).ok, false);
@@ -42,6 +42,8 @@ test('wrong replay values fall back for the service and are refused in the docum
   assert.equal(parseDocument('interface', JSON.stringify({ replayAudioSource: 'chat' })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayFolderLimit: 7 })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ replayIndicator: 'yes' })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayBrand: 'gold' })).ok, false);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayBrand: 'edge' })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ replayAudioSource: 'game', replayFolderLimit: 50,
     replayPerGame: false, replayCopy: true, replaySound: false, replayIndicator: false })).ok, true);
   // An older document without the keys gets the defaults.
@@ -331,6 +333,16 @@ test('a vertical video can keep the whole picture over a blurred copy', async ()
   assert.equal(whole.actionId, 'media.vertical');
   assert.equal(whole.options.fit, 'blur');
   assert.equal(exportJob('vertical', clip, null, 0).options.fit, undefined, 'the plain one still crops');
+});
+
+test('a vertical video carries the chosen mark and the game whose logo goes on it', async () => {
+  const { exportJob } = await import('../../quickshell/logic/instant-replay.mjs');
+  const clip = { path: '/c/Counter-Strike 2/Replay_1.mp4', kind: 'clip', bytes: 10, game: 'Counter-Strike 2' };
+  assert.deepEqual(exportJob('vertical', clip, null, 0, 'edge').options, { brand: 'edge', game: 'Counter-Strike 2' });
+  assert.equal(exportJob('verticalWhole', clip, null, 0).options.brand, 'hallmark', 'the default stamp');
+  assert.deepEqual(exportJob('vertical', clip, null, 0, 'off').options, { brand: 'off' });
+  assert.equal(exportJob('vertical', { path: '/c/Replay_2.mp4', kind: 'clip' }, null, 0, 'hallmark').options.game, undefined);
+  assert.equal(exportJob('share', clip, null, 0, 'edge').options.brand, undefined, 'only vertical videos are marked');
 });
 
 test('a screenshot is copied as the picture itself, so a chat pastes the image', async () => {

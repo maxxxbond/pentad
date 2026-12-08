@@ -19,6 +19,9 @@ export const FRAME_RATES = Object.freeze([30, 60, 120]);
 export const CODECS = Object.freeze(['h264', 'hevc', 'av1']);
 // Which sound goes into clips: everything you hear, or the game alone (no chat, music or browser).
 export const AUDIO_SOURCES = Object.freeze(['everything', 'game']);
+// The mark on vertical exports (tools/pentad_clip_brand.py): a maker's stamp, a line of film edge
+// code, or none.
+export const BRANDS = Object.freeze(['hallmark', 'edge', 'off']);
 // The clips folder's size limit in GB; 0 keeps everything.
 export const FOLDER_LIMITS = Object.freeze([0, 10, 25, 50, 100, 200]);
 // Discord's upload limit without Nitro, in MB.
@@ -67,6 +70,7 @@ export const replayDefaults = Object.freeze({
   replayCopy: false,
   replaySound: true,
   replayIndicator: true,
+  replayBrand: 'hallmark',
 });
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -83,6 +87,7 @@ export function validateReplay(value) {
   if (!CODECS.includes(value.replayCodec)) throw new Error('Invalid instant replay codec');
   if (!AUDIO_SOURCES.includes(value.replayAudioSource)) throw new Error('Invalid instant replay sound source');
   if (!FOLDER_LIMITS.includes(value.replayFolderLimit)) throw new Error('Invalid clips folder limit');
+  if (!BRANDS.includes(value.replayBrand)) throw new Error('Invalid mark on vertical clips');
   for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator']) {
     if (typeof value[key] !== 'boolean') throw new Error('Invalid instant replay toggle ' + key);
   }
@@ -108,6 +113,7 @@ export function replaySettings(preferences) {
     copy: flag(value.replayCopy, replayDefaults.replayCopy),
     sound: flag(value.replaySound, replayDefaults.replaySound),
     indicator: flag(value.replayIndicator, replayDefaults.replayIndicator),
+    brand: pick(value.replayBrand, BRANDS, replayDefaults.replayBrand),
   };
 }
 
@@ -562,8 +568,9 @@ function fileFromUri(uri) {
   try { return decodeURIComponent(text.slice(7)); } catch (error) { return ''; }
 }
 
-// The job the editor hands to the file tools (services/Jobs.qml start()), or null.
-export function exportJob(kind, capture, range, duration) {
+// The job the editor hands to the file tools (services/Jobs.qml start()), or null. `brand` (BRANDS)
+// marks vertical exports; the capture's game names whose logo goes on them.
+export function exportJob(kind, capture, range, duration, brand) {
   if (!EXPORTS.includes(kind) || !capture || !capture.path || isPicture(capture.kind)) return null;
   const name = String(capture.path).split('/').pop();
   const options = {};
@@ -578,6 +585,10 @@ export function exportJob(kind, capture, range, duration) {
   if (kind === 'share') options.size = String(SHARE_LIMIT_MB);
   // The whole picture over a blurred copy of itself instead of its middle cut out.
   if (kind === 'verticalWhole') options.fit = 'blur';
+  if (kind === 'vertical' || kind === 'verticalWhole') {
+    options.brand = BRANDS.includes(brand) ? brand : replayDefaults.replayBrand;
+    if (options.brand !== 'off' && capture.game) options.game = String(capture.game);
+  }
   return {
     toolId: 'pentad.media', actionId: ACTIONS[kind], label: LABELS[kind], options: options, source: 'clip',
     inputs: [{ uri: fileUri(capture.path), name: name,

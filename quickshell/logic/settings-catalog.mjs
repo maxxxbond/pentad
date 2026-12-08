@@ -703,6 +703,10 @@ export const pages = [
         toggle('replayCopy', 'interface', 'replayCopy', 'Copy new clips', false, {
           keywords: ['replay', 'clipboard', 'copy', 'paste', 'discord', 'share'],
           help: 'Every new clip and recording goes on the clipboard as a file, ready to paste into a chat.' }),
+        { key: 'replayBrand', kind: 'select', control: 'segmented', document: 'interface', path: 'replayBrand', default: 'hallmark',
+          label: 'Mark on vertical videos', keywords: ['brand', 'watermark', 'logo', 'vertical', 'shorts', 'reels', 'tiktok', 'credit', 'distro'],
+          options: [opt('hallmark', 'Stamp'), opt('edge', 'Film edge'), opt('off', 'Off')],
+          help: 'Vertical videos from the clip editor get a small white mark: the game\'s logo, the moment a game adapter caught, and Pentad with the name of your system. Stamp sits under the picture like a maker\'s mark; Film edge runs up the left side like the code on a strip of film.' },
         toggle('replayPrivacy', 'interface', 'replayPrivacy', 'Blur notifications in clips', true, {
           keywords: ['privacy', 'private', 'blur', 'notification', 'password', 'popup', 'hide', 'stream'],
           help: 'A notification or password prompt that appeared while a clip or recording was made is blurred out of it before you see it. Takes a few seconds longer to save.' }),

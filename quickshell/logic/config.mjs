@@ -81,7 +81,7 @@ export const defaults = {
     replayFps: replayDefaults.replayFps, replayCodec: replayDefaults.replayCodec,
     replayAudioSource: replayDefaults.replayAudioSource, replayPerGame: replayDefaults.replayPerGame,
     replayFolderLimit: replayDefaults.replayFolderLimit, replayCopy: replayDefaults.replayCopy,
-    replaySound: replayDefaults.replaySound, replayIndicator: replayDefaults.replayIndicator,
+    replaySound: replayDefaults.replaySound, replayIndicator: replayDefaults.replayIndicator, replayBrand: replayDefaults.replayBrand,
     gameUpscale: graphicsDefaults.gameUpscale, gameUpscaleQuality: graphicsDefaults.gameUpscaleQuality,
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
     gameLowLatency: graphicsDefaults.gameLowLatency, gameProfiles: {},

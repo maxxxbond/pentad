@@ -78,10 +78,46 @@ VERTICAL_BLUR = ("split[back][front];"
                  "[blurred][picture]overlay=(W-w)/2:(H-h)/2,setsar=1")
 
 
+def _picture_size(job, name):
+    """Width and height of a video's picture, or (0, 0) when ffprobe cannot tell."""
+    try:
+        _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                         '-of', 'csv=p=0', name], job.work, 30)
+        width, height = out.decode('utf-8', 'replace').strip().split(',')[:2]
+        return int(width), int(height)
+    except (ToolError, ValueError):
+        return 0, 0
+
+
+def _brand(job, path, name, options, fit):
+    """The mark over the vertical frame (tools/pentad_clip_brand.py) as a PNG in the work folder, or
+    None for `brand` "off", without pycairo, or when it cannot be drawn."""
+    brand = choice(options, 'brand', ('hallmark', 'edge', 'off'), 'off')
+    if brand == 'off':
+        return None
+    import pentad_clip_brand as mark
+    game = str(options.get('game') or '')
+    if not game and path.parent.parent.name and path.parent.name != 'Clips' and path.parent.parent.name == 'Clips':
+        game = path.parent.name
+    target = job.scratch(name + '.mark.png')
+    try:
+        when = path.stat().st_mtime
+    except OSError:
+        when = None
+    try:
+        drawn = mark.render(target, brand, fit, _picture_size(job, name), game=game, logo=mark.game_art(game),
+                            fact=mark.moment(path), system=mark.system_name(), when=when)
+    except Exception:  # the mark is decoration: a clip without it beats no clip
+        return None
+    return target if drawn else None
+
+
 def media_vertical(job, options):
     """A 9:16 video for phones and short-video apps, 1080 × 1920, with every audio track mixed into one,
     since those apps play only the first. `fit` is "crop" (the middle of a wide picture fills the
-    frame) or "blur" (the whole picture over a blurred copy of itself)."""
+    frame) or "blur" (the whole picture over a blurred copy of itself). `brand` "hallmark" or "edge"
+    lays a small mark over it (the game's logo, what a game adapter caught, Pentad and the system;
+    tools/pentad_clip_brand.py), "off" (the default) none; `game` names the game's clips folder."""
     window = _window(options)
     fit = choice(options, 'fit', ('crop', 'blur'), 'crop')
     graph = VERTICAL_BLUR if fit == 'blur' else "crop='min(iw\\,ih*9/16)':ih,scale=1080:1920:flags=lanczos,setsar=1"
@@ -89,10 +125,14 @@ def media_vertical(job, options):
         name = job.link(path)
         out = job.scratch(name + '.vertical.mp4')
         tracks = _audio_tracks(job, name)
-        audio = ([] if tracks == 0 else ['-map', '0:a:0'] if tracks == 1 else
-                 ['-filter_complex', f"amix=inputs={tracks}:normalize=0[a]", '-map', '[a]'])
-        _ffmpeg(job, [*window, '-i', name, '-map', '0:v:0', *audio, '-vf', graph, '-c:v', 'libx264', '-preset', 'veryfast',
-                      '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out.name],
+        mark = _brand(job, path, name, options, fit)
+        video = f'[0:v:0]{graph}[v]' if not mark else f'[0:v:0]{graph}[base];[base][1:v]overlay=0:0:format=auto[v]'
+        audio = ('' if tracks == 0 else ';[0:a:0]anull[a]' if tracks == 1 else
+                 ';' + ''.join(f'[0:a:{i}]' for i in range(tracks)) + f'amix=inputs={tracks}:normalize=0[a]')
+        inputs = ['-i', name] + (['-i', mark.name] if mark else [])
+        _ffmpeg(job, [*window, *inputs, '-filter_complex', video + audio, '-map', '[v]', *(['-map', '[a]'] if tracks else []),
+                      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k',
+                      '-movflags', '+faststart', out.name],
                 source=None if window else name)
         job.publish(out, split_name(path.name)[0] + '-vertical', '.mp4')
     return {}

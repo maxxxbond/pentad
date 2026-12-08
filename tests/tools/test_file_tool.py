@@ -203,6 +203,14 @@ class FileOperationTests(unittest.TestCase):
                          ['1080,1920'])
         with self.assertRaises(ToolError):
             self.run_op('media.vertical', [clip], fit='stretch')
+        # Marked (when pycairo is there; without it the same video, unmarked) and still one picture, one sound.
+        for brand in ('hallmark', 'edge'):
+            marked = self.run_op('media.vertical', [clip], start='1', end='2', fit='blur', brand=brand, game='A game')['outputs'][0]
+            self.assertEqual(probe(self.root / marked['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
+                             ['1080,1920'])
+            self.assertEqual(len(probe(self.root / marked['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 1)
+        with self.assertRaises(ToolError):
+            self.run_op('media.vertical', [clip], brand='gold')
         gif = self.run_op('media.gif', [clip], start='0', end='1', width='320', fps='10')['outputs'][0]
         self.assertEqual(gif['name'], 'Replay_1.gif')
         with self.assertRaises(ToolError):
