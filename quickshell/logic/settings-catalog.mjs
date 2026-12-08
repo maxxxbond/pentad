@@ -239,6 +239,15 @@ export const pages = [
       { id: 'apps', label: 'Apps', items: [
         { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'App volume' },
       ] },
+      { id: 'idle-player', label: 'Player', items: [
+        toggle('idlePlayer', 'interface', 'idlePlayer', 'Player when nothing plays', true, {
+          keywords: ['music', 'player', 'spotify', 'youtube music', 'island', 'panel'],
+          help: 'The island\'s panel keeps the player\'s place with buttons to start your music app or open a music service.' }),
+        toggle('idleSpotify', 'interface', 'idleSpotify', 'Spotify', true,
+          { visibleWhen: { key: 'idlePlayer', equals: true }, help: 'Opens the Spotify app when it is installed, else the web player.' }),
+        toggle('idleYouTubeMusic', 'interface', 'idleYouTubeMusic', 'YouTube Music', true,
+          { visibleWhen: { key: 'idlePlayer', equals: true }, help: 'Opens YouTube Music in your browser.' }),
+      ] },
       { id: 'feedback', label: 'Indicator', items: [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,
           { help: 'Briefly shows the level after a volume, microphone, brightness or keyboard-layout change. Errors always show.' }),

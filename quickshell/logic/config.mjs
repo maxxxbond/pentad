@@ -88,7 +88,7 @@ export const defaults = {
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf,
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, sendFiles: sendDefault,
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
     soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors },
@@ -249,6 +249,8 @@ export function parseDocument(name, text) {
       if (!isHexColor(value.gamepadLightbarColor)) throw new Error('Invalid light bar color');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
       if (!sendMethods.includes(value.sendFiles)) throw new Error('Invalid send method');
+      for (const key of ['idlePlayer', 'idleSpotify', 'idleYouTubeMusic'])
+        if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);

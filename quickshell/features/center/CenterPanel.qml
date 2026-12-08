@@ -75,8 +75,8 @@ Item {
     readonly property date now: stashServices && stashServices.clock ? stashServices.clock.date : new Date()
     readonly property var weatherSettings: stashServices && stashServices.config ? CenterLogic.weatherSettings(stashServices.config.documents.layout) : null
     readonly property var available: ({
-            // The player always has its place: with nothing playing it offers to open the music app.
-            music: true,
+            // With nothing playing the player keeps its place to start music, unless that is switched off.
+            music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
             agenda: !!organizer,
             focus: !!stashServices.focusSessions,
             weather: !!weatherSettings && !!stashServices.weather,
@@ -303,12 +303,18 @@ Item {
                         root.services.activity.karaoke = enabled;
                 }
             }
-            // Nothing playing: a blank cover where the cover stands, and a way to start the music app.
+            // Nothing playing: a blank cover where the cover stands, and the ways to start music.
             Item {
+                id: idlePlayer
                 objectName: "center-music-empty"
+                readonly property var prefs: root.stashServices && root.stashServices.config && root.stashServices.config.documents.interface ? root.stashServices.config.documents.interface : ({})
                 visible: !musicPlayer.player
                 width: parent.width
                 height: CenterLogic.PLAYER_HEIGHT
+                function run(argv) {
+                    Quickshell.execDetached(argv);
+                    root.closeRequested();
+                }
                 ContinuousSurface {
                     id: emptyCover
                     x: Metrics.space4 + Metrics.space1
@@ -339,14 +345,37 @@ Item {
                         elide: Text.ElideRight
                         renderType: Text.NativeRendering
                     }
-                    PentadButton {
-                        objectName: "center-music-open"
-                        controlHeight: Metrics.controlSmall
-                        enabled: !root.readOnly
-                        iconSource: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
-                        text: root.tr("Open music")
-                        // The app that opens music files, or the Music folder when there is none.
-                        onPressed: Quickshell.execDetached(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
+                    Flow {
+                        width: parent.width
+                        spacing: Metrics.space1
+                        // The app set to open music files, or the Music folder when there is none.
+                        PentadButton {
+                            objectName: "center-music-open"
+                            controlHeight: Metrics.controlSmall
+                            enabled: !root.readOnly
+                            iconSource: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
+                            text: root.tr("Music app")
+                            onPressed: idlePlayer.run(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
+                        }
+                        // The installed app (native or Flatpak), else the web player.
+                        PentadButton {
+                            objectName: "center-music-spotify"
+                            visible: idlePlayer.prefs.idleSpotify !== false
+                            controlHeight: Metrics.controlSmall
+                            enabled: !root.readOnly
+                            iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg")
+                            text: "Spotify"
+                            onPressed: idlePlayer.run(["sh", "-c", 'gtk-launch spotify 2>/dev/null || gtk-launch com.spotify.Client 2>/dev/null || exec xdg-open https://open.spotify.com'])
+                        }
+                        PentadButton {
+                            objectName: "center-music-youtube"
+                            visible: idlePlayer.prefs.idleYouTubeMusic !== false
+                            controlHeight: Metrics.controlSmall
+                            enabled: !root.readOnly
+                            iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg")
+                            text: "YouTube Music"
+                            onPressed: idlePlayer.run(["xdg-open", "https://music.youtube.com"])
+                        }
                     }
                 }
             }

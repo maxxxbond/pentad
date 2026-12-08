@@ -61,3 +61,10 @@ the files as separate decoded absolute paths, never a shell string.
 ## Not yet
 
 - Choosing, moving and resizing cards (an edit mode with dashed empty cells) and storing the layout.
+
+## With nothing playing
+
+The player keeps its place (Settings → Sound → Player). It shows a blank cover, "Nothing playing"
+and buttons: Music app (the app set to open music files, or the Music folder), Spotify (the installed
+app, native or Flatpak, else the web player) and YouTube Music (in the browser). Each service has its
+own switch; with the whole setting off the player's region goes away while nothing plays.
