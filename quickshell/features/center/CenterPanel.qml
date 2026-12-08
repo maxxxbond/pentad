@@ -315,27 +315,14 @@ Item {
                     Quickshell.execDetached(argv);
                     root.closeRequested();
                 }
-                ContinuousSurface {
-                    id: emptyCover
-                    x: Metrics.space4 + Metrics.space1
-                    y: 18
-                    width: 104
-                    height: width
-                    extent: Math.max(0, Metrics.radiusBlock - 12)
-                    fill: Theme.tokens.surfaceRaised
-                    PentadIcon {
-                        anchors.centerIn: parent
-                        pixelSize: Metrics.controlMedium
-                        source: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
-                        color: Theme.tokens.textMuted
-                    }
-                }
                 Column {
-                    anchors.left: emptyCover.right
-                    anchors.leftMargin: Metrics.space4
+                    // No blank cover: it read as a broken player. The words and the ways to start music,
+                    // on the player's own left line.
+                    anchors.left: parent.left
+                    anchors.leftMargin: Metrics.space4 + Metrics.space1
                     anchors.right: parent.right
                     anchors.rightMargin: Metrics.space4 + Metrics.space1
-                    anchors.verticalCenter: emptyCover.verticalCenter
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: Metrics.space3
                     PentadText {
                         width: parent.width
@@ -353,7 +340,6 @@ Item {
                             objectName: "center-music-open"
                             controlHeight: Metrics.controlSmall
                             enabled: !root.readOnly
-                            iconSource: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
                             text: root.tr("Music app")
                             onPressed: idlePlayer.run(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
                         }
@@ -363,7 +349,6 @@ Item {
                             visible: idlePlayer.prefs.idleSpotify !== false
                             controlHeight: Metrics.controlSmall
                             enabled: !root.readOnly
-                            iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg")
                             text: "Spotify"
                             onPressed: idlePlayer.run(["sh", "-c", 'gtk-launch spotify 2>/dev/null || gtk-launch com.spotify.Client 2>/dev/null || exec xdg-open https://open.spotify.com'])
                         }
@@ -372,7 +357,6 @@ Item {
                             visible: idlePlayer.prefs.idleYouTubeMusic !== false
                             controlHeight: Metrics.controlSmall
                             enabled: !root.readOnly
-                            iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg")
                             text: "YouTube Music"
                             onPressed: idlePlayer.run(["xdg-open", "https://music.youtube.com"])
                         }
