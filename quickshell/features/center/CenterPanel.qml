@@ -75,7 +75,8 @@ Item {
     readonly property date now: stashServices && stashServices.clock ? stashServices.clock.date : new Date()
     readonly property var weatherSettings: stashServices && stashServices.config ? CenterLogic.weatherSettings(stashServices.config.documents.layout) : null
     readonly property var available: ({
-            music: !!musicPlayer.player,
+            // The player always has its place: with nothing playing it offers to open the music app.
+            music: true,
             agenda: !!organizer,
             focus: !!stashServices.focusSessions,
             weather: !!weatherSettings && !!stashServices.weather,
@@ -300,6 +301,53 @@ Item {
                 onKaraokeChanged: enabled => {
                     if (root.services.activity)
                         root.services.activity.karaoke = enabled;
+                }
+            }
+            // Nothing playing: a blank cover where the cover stands, and a way to start the music app.
+            Item {
+                objectName: "center-music-empty"
+                visible: !musicPlayer.player
+                width: parent.width
+                height: CenterLogic.PLAYER_HEIGHT
+                ContinuousSurface {
+                    id: emptyCover
+                    x: Metrics.space4 + Metrics.space1
+                    y: 18
+                    width: 104
+                    height: width
+                    extent: Math.max(0, Metrics.radiusBlock - 12)
+                    fill: Theme.tokens.surfaceRaised
+                    PentadIcon {
+                        anchors.centerIn: parent
+                        pixelSize: Metrics.controlMedium
+                        source: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
+                        color: Theme.tokens.textMuted
+                    }
+                }
+                Column {
+                    anchors.left: emptyCover.right
+                    anchors.leftMargin: Metrics.space4
+                    anchors.right: parent.right
+                    anchors.rightMargin: Metrics.space4 + Metrics.space1
+                    anchors.verticalCenter: emptyCover.verticalCenter
+                    spacing: Metrics.space3
+                    PentadText {
+                        width: parent.width
+                        text: root.tr("Nothing playing")
+                        role: "title"
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
+                    }
+                    PentadButton {
+                        objectName: "center-music-open"
+                        controlHeight: Metrics.controlSmall
+                        enabled: !root.readOnly
+                        iconSource: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
+                        text: root.tr("Open music")
+                        // The app that opens music files, or the Music folder when there is none.
+                        onPressed: Quickshell.execDetached(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
+                    }
                 }
             }
         }
