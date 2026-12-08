@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
-  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, pruneList, sortedPlace, soundSource,
+  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
@@ -408,4 +408,16 @@ test('files the hub made from a clip are known by their names, and a GIF is show
   assert.equal(madeAs('/v/Clips/Replay_1.mp4'), '');
   assert.equal(exportJob('vertical', { path: '/v/a.gif', kind: 'gif' }, null, 0), null, 'a GIF is not cut again');
   assert.equal(parseCaptures('1\t5\t/v/Clips/CS2/Replay_1.gif\n', '/v/Clips', 10)[0].kind, 'gif');
+});
+
+test('revealCommand selects the file in the file manager, else opens its folder', () => {
+  const argv = revealCommand('/home/a/Videos/Clips/My Game/Replay_1#2.mp4');
+  assert.equal(argv[0], 'sh');
+  assert.match(argv[2], /FileManager1\.ShowItems "array:string:\$1"/);
+  assert.match(argv[2], /\|\| exec xdg-open "\$2"$/);
+  assert.equal(argv[4], 'file:///home/a/Videos/Clips/My%20Game/Replay_1%232.mp4');
+  assert.equal(argv[5], '/home/a/Videos/Clips/My Game');
+  assert.equal(revealCommand('/Replay.mp4')[5], '/');
+  assert.deepEqual(revealCommand(''), []);
+  assert.deepEqual(revealCommand('relative.mp4'), []);
 });

@@ -27,7 +27,7 @@ Item {
     signal watchRequested(string path)
     signal folderRequested(string path)
 
-    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy]
+    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy, folder]
     readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons].concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
@@ -59,15 +59,23 @@ Item {
         start = 0;
         end = duration;
     }
-    onCaptureChanged: {
+    // Another clip (Watch on a finished export): its own range, and it plays like a fresh open. The
+    // same clip given again (the list caught up with a new file) keeps the range.
+    readonly property string path: capture ? String(capture.path) : ''
+    onPathChanged: {
         start = 0;
-        end = duration > 0 ? duration : 0;
+        end = probed[path] > 0 ? probed[path] : 0;
         started = false;
+        if (player)
+            player.source = path ? 'file://' + path : '';
     }
     Connections {
         target: root.player
         ignoreUnknownSignals: true
         function onReadyChanged() {
+            // A new clip as long as the last one leaves `duration` unchanged; take its range here.
+            if (root.player.ready && root.end <= 0 && root.duration > 0)
+                root.end = root.duration;
             if (root.autoplay && !root.started && root.player.ready) {
                 root.started = true;
                 root.player.play();
@@ -112,8 +120,41 @@ Item {
         exportStarted(kind);
     }
 
+    // The player's keys, taken by the hub before its own (GameHubReplays keyHandler): Space or K
+    // plays and pauses, J and L wind 5 s, Home and End go to the kept stretch's ends, I and O set
+    // them at the playhead. The arrows still move the hub's focus.
+    function handleKey(event) {
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return false;
+        const at = player ? player.position : 0;
+        switch (event.key) {
+        case Qt.Key_Space:
+        case Qt.Key_K:
+            togglePlay();
+            return true;
+        case Qt.Key_J:
+        case Qt.Key_L:
+            if (player)
+                player.seek(Math.max(0, Math.min(duration, at + (event.key === Qt.Key_J ? -5 : 5))));
+            return true;
+        case Qt.Key_Home:
+        case Qt.Key_End:
+            if (player)
+                player.seek(event.key === Qt.Key_Home ? start : Math.max(start, end - 0.05));
+            return true;
+        case Qt.Key_I:
+            if (hasRange && at < end)
+                start = Math.max(0, at);
+            return true;
+        case Qt.Key_O:
+            if (hasRange && at > start)
+                end = Math.min(duration, at);
+            return true;
+        }
+        return false;
+    }
+
     implicitHeight: column.implicitHeight
-    Keys.onSpacePressed: togglePlay()
 
     Column {
         id: column
@@ -188,7 +229,7 @@ Item {
                 active: !!root.capture && root.previewDuration <= 0
                 source: Qt.resolvedUrl('ClipPlayer.qml')
                 onLoaded: {
-                    item.source = 'file://' + root.capture.path;
+                    item.source = 'file://' + root.path;
                     item.stopAt = Qt.binding(() => root.end);
                 }
             }
@@ -354,6 +395,16 @@ Item {
                     onTriggered: copy.copied = false
                 }
             }
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: folder
+                variant: 'quiet'
+                leadingIcon: root.icon('tools/folder-open')
+                text: root.t('Show in folder')
+                enabled: root.path !== ''
+                onClicked: root.folderRequested(root.path)
+                HubFocusRing { shown: root.focusedItem === folder }
+            }
         }
         // What is being made of this clip, and what is ready.
         ClipExports {
@@ -361,7 +412,7 @@ Item {
             zoom: root.zoom
             width: parent.width
             services: root.services
-            path: root.capture ? String(root.capture.path) : ''
+            path: root.path
             focusedItem: root.focusedItem
             onWatchRequested: path => root.watchRequested(path)
             onFolderRequested: path => root.folderRequested(path)

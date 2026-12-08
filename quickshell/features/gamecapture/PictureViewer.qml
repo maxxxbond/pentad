@@ -212,7 +212,7 @@ Item {
                 text: root.t('Show in folder')
                 enabled: !!root.capture && !!root.replay
                 onClicked: {
-                    root.replay.openCapture(String(root.capture.path).replace(/\/[^/]*$/, ''));
+                    root.replay.revealCapture(root.capture.path);
                     root.closeRequested();
                 }
                 HubFocusRing { shown: root.focusedItem === folderButton }

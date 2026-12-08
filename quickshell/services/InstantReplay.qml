@@ -499,6 +499,11 @@ QtObject {
     function openCapture(path) {
         if (path) Quickshell.execDetached(["xdg-open", path]);
     }
+    // The capture selected in the file manager (Rules.revealCommand).
+    function revealCapture(path) {
+        const argv = Rules.revealCommand(path);
+        if (live && argv.length) Quickshell.execDetached(argv);
+    }
     // A game from the hub's library (logic/game-library.mjs launchCommand).
     function launchGame(argv) {
         if (live && Array.isArray(argv) && argv.length) Quickshell.execDetached(argv);

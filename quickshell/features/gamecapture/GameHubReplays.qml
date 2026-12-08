@@ -95,6 +95,10 @@ HubTab {
         else
             viewer.togglePlay();
     }
+    // A clip's player keys (ClipEditor.handleKey), whichever stop the focus is on.
+    keyHandler: function (event) {
+        return !!viewer && !viewingPicture && typeof viewer.handleKey === 'function' && viewer.handleKey(event) === true;
+    }
     secondaryHint: !viewer ? '' : viewingPicture ? 'copy' : viewer.player && viewer.player.playing ? 'pause' : 'play'
     onFocusedItemChanged: if (focusedItem && focusedItem.capture)
         grid.reveal(focusedItem)
@@ -323,12 +327,11 @@ HubTab {
             capture: root.editingCapture
             autoplay: root.capture.editingPlays
             focusedItem: root.focusedItem
-            focus: true
             onBackRequested: root.closeViewer()
             // The hub stays open while the video is made (ClipEditor lists it); a ready one plays here.
             onWatchRequested: path => root.capture.watchCapture(path, root.capture.editingReturn)
             onFolderRequested: path => {
-                root.capture.openCapture(String(path).replace(/\/[^/]*$/, ''));
+                root.capture.revealCapture(path);
                 root.closeRequested();
             }
         }

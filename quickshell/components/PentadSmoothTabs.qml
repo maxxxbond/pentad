@@ -25,6 +25,9 @@ Control {
     property real panelHeight: 220
     property color fill: Theme.tokens.surface
     property bool activateOnPress: false
+    // How much larger the strip ends up on screen because it or an ancestor is scaled (the game hub):
+    // the surfaces draw their labels at that size so they stay sharp (ContinuousSurface.rasterScale).
+    property real rasterScale: 1
     property string segmentObjectName: ""
     readonly property int selectedIndex: currentIndex
     signal activated(int index)
@@ -116,6 +119,7 @@ Control {
         height: root.tabHeight
         fill: root.fill
         capsule: true
+        rasterScale: root.rasterScale
         opacity: root.enabled ? 1 : Metrics.stateDisabled
         ContinuousSurface {
             id: pill
@@ -125,6 +129,7 @@ Control {
             height: root.tabHeight - 2 * root.inset
             fill: Theme.tokens.surfaceOverlay
             capsule: true
+            rasterScale: root.rasterScale
         }
         Rectangle {
             visible: root.visualFocus

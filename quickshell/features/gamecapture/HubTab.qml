@@ -27,6 +27,9 @@ Item {
     property string secondaryHint: ''
     // B or Esc inside the tab: return true when the tab went back a step itself (an editor closed).
     property var backHandler: null
+    // A key press the tab may take before it becomes a hub command (a player's own keys): return
+    // true when it used the press.
+    property var keyHandler: null
 
     function t(source, args) {
         return typeof services.text === 'function' ? services.text(source, args) : source;

@@ -67,6 +67,10 @@ Item {
 
     focus: true
     Keys.onPressed: event => {
+        if (typeof root.current.keyHandler === 'function' && root.current.keyHandler(event) === true) {
+            event.accepted = true;
+            return;
+        }
         const keys = {
             [Qt.Key_Left]: 'left',
             [Qt.Key_Right]: 'right',
@@ -195,6 +199,7 @@ Item {
                         objectName: 'game-hub-tabs'
                         width: 520
                         scale: 1.2
+                        rasterScale: stage.zoom * scale
                         transformOrigin: Item.TopLeft
                         panelHeight: 0
                         activateOnPress: true

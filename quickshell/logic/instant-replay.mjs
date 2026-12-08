@@ -344,6 +344,19 @@ export function listCommand(directory) {
   return ['find', String(directory), '-mindepth', '1', '-maxdepth', '2', '-type', 'f', '-printf', '%T@\t%s\t%p\n'];
 }
 
+// Shows a capture in the file manager with the file selected (the FileManager1 D-Bus call that
+// Files, Dolphin, Nemo, Thunar and others answer), or opens its folder when none answers. The paths
+// are arguments of the inner shell, never part of its script.
+export function revealCommand(path) {
+  const file = String(path || '');
+  if (!file.startsWith('/')) return [];
+  const folder = file.replace(/\/[^/]*$/, '') || '/';
+  const uri = 'file://' + file.split('/').map(encodeURIComponent).join('/');
+  return ['sh', '-c', 'dbus-send --session --print-reply --dest=org.freedesktop.FileManager1 --type=method_call '
+    + '/org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems "array:string:$1" string: >/dev/null 2>&1 '
+    + '|| exec xdg-open "$2"', 'pentad-reveal', uri, folder];
+}
+
 // ---- after a save ----
 
 // A game's folder name inside the clips folder: its title without slashes, control characters or a
