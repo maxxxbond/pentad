@@ -22,6 +22,9 @@ Cloud).
   game, voice chat or music stream, the weather widget without a weather widget whose city it can
   follow. The sheet narrows by whole regions and stays centred under the island; with nothing but the
   Stash it is as wide as the player.
+- Without the player, a list standing alone takes the player's width, so the band under it keeps two
+  whole cells instead of folding its widgets into lines. A list with no rows in its open tab stands as
+  low as its header and two rows.
 - When the screen is too narrow, the outermost lists drop first, from the side with more of them.
 - `SurfaceHost` takes the surface width from the panel's `implicitWidth` plus the shoulders and padding.
 

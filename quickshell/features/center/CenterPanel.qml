@@ -86,8 +86,11 @@ Item {
     // Set from the player's own signals: bound straight to it, the sheet would wait on a player that
     // waits on the sheet for its box.
     property bool lyricsShown: false
+    // Set from the agenda's own count for the same reason: its rows depend on the box the sheet gives it.
+    property bool agendaEmpty: false
     readonly property var layout: CenterLogic.sheetLayout(CenterLogic.defaultSheet(), available, {
         lyrics: lyricsShown,
+        listsEmpty: agendaEmpty,
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
         maxWidth: maxWidth
@@ -333,6 +336,8 @@ Item {
             }
             now: root.now
             readOnly: root.readOnly
+            onCountChanged: root.agendaEmpty = count === 0
+            Component.onCompleted: root.agendaEmpty = count === 0
         }
         FocusTile {
             objectName: "center-card-focus"

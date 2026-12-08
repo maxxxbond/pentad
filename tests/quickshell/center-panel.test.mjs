@@ -51,10 +51,17 @@ test('without the song text the small widgets stand under the player', () => {
 test('a widget with nothing to show takes no room', () => {
   const noPlayer = sheetLayout(defaultSheet(), { music: false }, { lyrics: true });
   assert.deepEqual(noPlayer.regions.map(region => region.id), ['agenda']);
-  assert.equal(noPlayer.width, LIST_WIDTH);
+  // Alone, the list takes the player's width, so the band keeps two cells instead of folding.
+  assert.equal(noPlayer.width, PLAYER_WIDTH);
   assert.equal(noPlayer.under.kind, 'none');
-  assert.deepEqual(noPlayer.band.cells.map(cell => cell.id), ['']);
-  assert.deepEqual(noPlayer.band.cells[0].lines, ['focus', 'weather', 'send']);
+  assert.deepEqual(noPlayer.band.cells.map(cell => cell.id), ['focus', '']);
+  assert.deepEqual(noPlayer.band.cells[1].lines, ['weather', 'send']);
+  assert.equal(noPlayer.regions[0].height, LIST_HEIGHT);
+  const quiet = sheetLayout(defaultSheet(), { music: false, weather: false }, { listsEmpty: true });
+  assert.deepEqual(quiet.band.cells.map(cell => [cell.id, cell.x, cell.width]), [['focus', 0, HALF_WIDTH], ['send', HALF_WIDTH, HALF_WIDTH]]);
+  assert.equal(quiet.regions[0].height, Panel.LIST_SHORT);
+  // With no room for the player's width the lone list keeps its own.
+  assert.equal(sheetLayout(defaultSheet(), { music: false }, { maxWidth: 300 }).width, LIST_WIDTH);
   const bare = sheetLayout(defaultSheet(), { agenda: false, focus: false, weather: false, send: false, 'sound-mix': false }, {});
   assert.equal(bare.width, PLAYER_WIDTH);
   assert.equal(bare.height, PLAYER_HEIGHT + SHELF_HEIGHT);

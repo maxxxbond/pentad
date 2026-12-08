@@ -69,7 +69,8 @@ function fitLists(left, right, fixed, room) {
 // The sheet to draw. `available` says which widgets have something to show (one missing from it is
 // shown; `music` is the player, `stash` the shelf); `options.lyrics` puts the song text under the
 // player; `options.underHeight` is the room the widgets under the player ask for, when it is more than
-// the floor leaves; `options.maxWidth` is the room in pixels. Every box is in pixels from the sheet's corner.
+// the floor leaves; `options.listsEmpty` says the lists have no rows to show; `options.maxWidth` is the
+// room in pixels. Every box is in pixels from the sheet's corner.
 export function sheetLayout(sheet, available, options) {
   const shown = id => !available || available[id] !== false;
   const clean = normalizeSheet(sheet);
@@ -82,15 +83,19 @@ export function sheetLayout(sheet, available, options) {
     regions.push({ id, kind, x, width });
     x += width;
   };
-  lists.left.forEach(id => add(id, 'list', LIST_WIDTH));
+  // Without the player a lone list takes its width, so the band under it keeps two whole cells
+  // instead of folding its widgets into lines.
+  const lone = !player && lists.left.length + lists.right.length === 1 && room >= PLAYER_WIDTH;
+  const listWidth = lone ? PLAYER_WIDTH : LIST_WIDTH;
+  lists.left.forEach(id => add(id, 'list', listWidth));
   if (player) add('music', 'player', PLAYER_WIDTH);
-  lists.right.forEach(id => add(id, 'list', LIST_WIDTH));
+  lists.right.forEach(id => add(id, 'list', listWidth));
 
   // The band's cells continue the dividers above; with no region at all the band stands alone.
   const small = clean.band.filter(shown);
   const slots = [];
   regions.forEach(region => {
-    if (region.kind === 'player') slots.push({ x: region.x, width: HALF_WIDTH }, { x: region.x + HALF_WIDTH, width: HALF_WIDTH });
+    if (region.kind === 'player' || region.width === PLAYER_WIDTH) slots.push({ x: region.x, width: HALF_WIDTH }, { x: region.x + HALF_WIDTH, width: HALF_WIDTH });
     else slots.push({ x: region.x, width: region.width });
   });
   if (!slots.length) small.slice(0, 4).forEach((id, index) => slots.push({ x: index * HALF_WIDTH, width: HALF_WIDTH }));
@@ -116,7 +121,9 @@ export function sheetLayout(sheet, available, options) {
   const underKind = !playerRegion ? 'none' : options && options.lyrics ? 'lyrics' : underWidgets.length ? 'cells' : 'none';
   const wanted = underKind === 'cells' && options && Number.isFinite(options.underHeight) ? options.underHeight : 0;
   const underHeight = underKind !== 'none' ? Math.max(UNDER_HEIGHT, wanted) : 0;
-  const topHeight = playerRegion ? Math.max(PLAYER_HEIGHT + underHeight, listShown ? LIST_SHORT : 0) : listShown ? LIST_HEIGHT : 0;
+  // Lists with nothing to show stand as low as their header and two rows, not a floor of empty room.
+  const listHeight = options && options.listsEmpty ? LIST_SHORT : LIST_HEIGHT;
+  const topHeight = playerRegion ? Math.max(PLAYER_HEIGHT + underHeight, listShown ? LIST_SHORT : 0) : listShown ? listHeight : 0;
   const under = { kind: underKind, x: playerRegion ? playerRegion.x : 0, y: PLAYER_HEIGHT, width: PLAYER_WIDTH, height: underHeight,
     cells: underKind === 'cells' ? underWidgets.map((id, index) => ({ id, x: playerRegion.x + (underWidgets.length === 1 ? 0 : index * HALF_WIDTH),
       width: underWidgets.length === 1 ? PLAYER_WIDTH : HALF_WIDTH })) : [] };
