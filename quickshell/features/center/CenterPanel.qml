@@ -288,7 +288,7 @@ Item {
                 id: musicPlayer
                 width: parent.width
                 sheet: true
-                lyricsRoom: CenterLogic.UNDER_HEIGHT - Metrics.space5
+                lyricsRoom: CenterLogic.LYRICS_HEIGHT - Metrics.space5
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false

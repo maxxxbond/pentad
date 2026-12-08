@@ -11,8 +11,10 @@ test('the default sheet is the player beside the agenda, a band of three and the
   const sheet = sheetLayout(defaultSheet(), null, { lyrics: true });
   assert.deepEqual(sheet.regions.map(region => [region.id, region.x, region.width]), [['music', 0, PLAYER_WIDTH], ['agenda', PLAYER_WIDTH, LIST_WIDTH]]);
   assert.equal(sheet.width, PLAYER_WIDTH + LIST_WIDTH);
-  assert.equal(sheet.height, LIST_HEIGHT + BAND_HEIGHT + SHELF_HEIGHT);
+  // The song text opens down: the top floor grows past the list's height to give it about six lines.
+  assert.equal(sheet.height, PLAYER_HEIGHT + Panel.LYRICS_HEIGHT + BAND_HEIGHT + SHELF_HEIGHT);
   assert.equal(sheet.under.kind, 'lyrics');
+  assert.equal(sheet.under.height, Panel.LYRICS_HEIGHT);
   assert.deepEqual(sheet.band.cells.map(cell => [cell.id, cell.x, cell.width]),
     [['focus', 0, HALF_WIDTH], ['weather', HALF_WIDTH, HALF_WIDTH], ['send', PLAYER_WIDTH, LIST_WIDTH]]);
 });

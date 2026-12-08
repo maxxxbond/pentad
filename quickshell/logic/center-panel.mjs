@@ -14,6 +14,8 @@ export const HALF_WIDTH = PLAYER_WIDTH / 2;
 export const LIST_HEIGHT = 252;
 export const PLAYER_HEIGHT = 138;
 export const UNDER_HEIGHT = LIST_HEIGHT - PLAYER_HEIGHT;
+// The song text needs more than the small widgets: about six lines, so the sheet grows down while it is open.
+export const LYRICS_HEIGHT = 232;
 // A list beside a player with nothing under it is short: its header and two rows.
 export const LIST_SHORT = 146;
 export const LIST_HEADER = 44;
@@ -120,7 +122,7 @@ export function sheetLayout(sheet, available, options) {
   const underWidgets = clean.under.filter(shown).slice(0, 2);
   const underKind = !playerRegion ? 'none' : options && options.lyrics ? 'lyrics' : underWidgets.length ? 'cells' : 'none';
   const wanted = underKind === 'cells' && options && Number.isFinite(options.underHeight) ? options.underHeight : 0;
-  const underHeight = underKind !== 'none' ? Math.max(UNDER_HEIGHT, wanted) : 0;
+  const underHeight = underKind === 'lyrics' ? LYRICS_HEIGHT : underKind !== 'none' ? Math.max(UNDER_HEIGHT, wanted) : 0;
   // Lists with nothing to show stand as low as their header and two rows, not a floor of empty room.
   const listHeight = options && options.listsEmpty ? LIST_SHORT : LIST_HEIGHT;
   const topHeight = playerRegion ? Math.max(PLAYER_HEIGHT + underHeight, listShown ? LIST_SHORT : 0) : listShown ? listHeight : 0;
