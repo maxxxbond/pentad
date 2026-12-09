@@ -191,6 +191,19 @@ Item {
                 Text { textFormat: Text.PlainText; width: parent.width; height: 12; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.appClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
                 Text { textFormat: Text.PlainText; width: parent.width; height: 15; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.title : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: Metrics.textBody; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
+            // A click on the name opens the app menu; at rest the title looks exactly as before.
+            MouseArea {
+                objectName: "active-window-title-menu"
+                anchors.fill: parent
+                enabled: !activeTitle.desktop
+                cursorShape: Qt.PointingHandCursor
+                onClicked: appMenu.open(false)
+            }
+            AppMenu {
+                id: appMenu
+                services: root.services
+                anchorItem: windowTitle
+            }
             Row {
                 id: desktopIdentity
                 objectName: "empty-desktop-identity"

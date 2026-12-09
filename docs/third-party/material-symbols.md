@@ -73,6 +73,17 @@ clear_all and reply. They replace the font ligatures the notification cards
 used. URLs and SHA-256 hashes are in the adjacent `sources.json` and verified
 by `tests/quickshell/control-center-icons.test.mjs`.
 
+## App menu SVGs (2026-12-09)
+
+`quickshell/assets/icons/material/window/` bundles 9 unmodified Google
+Material Symbols Rounded, filled, 20px SVGs from revision
+`737e3324305806514d7909874fa1818ae1808232`: add, bolt, picture_in_picture,
+grid_view, push_pin, arrow_forward, keyboard, close and power_settings_new.
+They mark the rows of the app menu behind the window title on the bar. URLs
+and SHA-256 hashes are in the adjacent `sources.json` and verified by
+`tests/quickshell/control-center-icons.test.mjs`. License:
+`LICENSES/material-symbols-Apache-2.0.txt`.
+
 ## Stash SVGs (2026-10-23)
 
 `quickshell/assets/icons/material/stash/` bundles 6 unmodified Google

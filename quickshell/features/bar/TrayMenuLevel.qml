@@ -31,7 +31,7 @@ Item {
     readonly property alias rowRepeater: rows
     readonly property var entries: entriesOverride !== null
         ? entriesOverride : menuOpener.children.values
-    readonly property real modelListHeight: TrayMenuLayout.modelListHeight(entries || [], 30, 9)
+    readonly property real modelListHeight: TrayMenuLayout.modelListHeight(entries || [], 30, 9, 24)
     readonly property var branchWindows: opened
         ? [popup.window].concat(activeChild ? activeChild.branchWindows : []) : []
 
@@ -333,24 +333,44 @@ Item {
                                 required property int index
                                 required property var modelData
                                 readonly property bool separator: !!modelData.isSeparator
-                                readonly property bool rowEnabled: !separator && modelData.enabled !== false
+                                // A section caption names the rows under it (the app menu's "Window"); it is never focused.
+                                readonly property bool section: !separator && !!modelData.isSection
+                                readonly property bool danger: !!modelData.danger
+                                readonly property bool rowEnabled: !separator && !section && modelData.enabled !== false
                                 readonly property alias button: itemButton
                                 readonly property bool pointerHovered: itemPointer.hovered
                                 readonly property bool focusPainted: itemButton.activeFocus && level.keyboardFocusVisible
                                 property var lastInsideGlobalPoint: null
                                 objectName: "tray-menu-row"
                                 width: list.width
-                                height: row.separator ? 9 : 30
+                                height: row.separator ? 9 : row.section ? 24 : 30
 
                                 PentadSeparator {
                                     anchors.fill: parent
                                     visible: row.separator
                                 }
+                                PentadText {
+                                    objectName: "tray-menu-section"
+                                    visible: row.section
+                                    anchors.fill: parent
+                                    leftPadding: Metrics.space2
+                                    rightPadding: Metrics.space2
+                                    bottomPadding: Metrics.space1
+                                    role: "caption"
+                                    text: row.section ? (row.modelData.text || "") : ""
+                                    color: Theme.tokens.textFaint
+                                    font.weight: Font.Medium
+                                    font.capitalization: Font.AllUppercase
+                                    font.letterSpacing: 0.6
+                                    wrapMode: Text.NoWrap
+                                    verticalAlignment: Text.AlignBottom
+                                    elide: Text.ElideRight
+                                }
                                 Button {
                                     id: itemButton
                                     objectName: row.separator ? "" : "tray-menu-item"
                                     anchors.fill: parent
-                                    visible: !row.separator
+                                    visible: !row.separator && !row.section
                                     enabled: row.rowEnabled
                                     text: row.modelData.text || ""
                                     Accessible.name: text
@@ -361,6 +381,17 @@ Item {
                                         && row.modelData.checkState !== Qt.Unchecked
                                     contentItem: RowLayout {
                                         spacing: Metrics.space2
+                                        // Unavailable is one strength (design-tokens.md), for the label and its icon alike.
+                                        opacity: itemButton.enabled ? 1 : Metrics.stateDisabled
+                                        PentadIcon {
+                                            visible: !!row.modelData.iconSource
+                                            Layout.preferredWidth: visible ? Metrics.panelIcon : 0
+                                            Layout.preferredHeight: Metrics.panelIcon
+                                            pixelSize: Metrics.panelIcon
+                                            source: row.modelData.iconSource || ""
+                                            color: row.danger ? Theme.tokens.error : itemButton.enabled
+                                                && (itemButton.hovered || row.focusPainted) ? Theme.tokens.text : Theme.tokens.textMuted
+                                        }
                                         Text {
                                             textFormat: Text.PlainText
                                             visible: row.modelData.buttonType !== undefined
@@ -379,12 +410,20 @@ Item {
                                             Layout.fillWidth: true
                                             text: itemButton.text
                                             textFormat: Text.PlainText
-                                            color: itemButton.enabled ? (itemButton.hovered || row.focusPainted
+                                            color: row.danger ? Theme.tokens.error : itemButton.enabled ? (itemButton.hovered || row.focusPainted
                                                 ? Theme.tokens.text : Theme.tokens.textMuted) : Theme.tokens.textMuted
                                             font.family: Theme.tokens.fontFamily
                                             font.pixelSize: Metrics.textBody
                                             verticalAlignment: Text.AlignVCenter
                                             elide: Text.ElideRight
+                                        }
+                                        PentadText {
+                                            visible: !!row.modelData.hint
+                                            role: "caption"
+                                            text: row.modelData.hint || ""
+                                            color: Theme.tokens.textFaint
+                                            wrapMode: Text.NoWrap
+                                            verticalAlignment: Text.AlignVCenter
                                         }
                                         Text {
                                             textFormat: Text.PlainText

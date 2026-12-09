@@ -6,6 +6,7 @@ import "../logic/overview.mjs" as Overview
 import "../logic/overview-layout.mjs" as OverviewLayout
 import "../logic/hyprland-preview.mjs" as HyprlandPreview
 import "../logic/notification-focus.mjs" as NotificationFocus
+import "../logic/app-menu.mjs" as AppMenuLogic
 
 QtObject {
     id: root
@@ -561,6 +562,16 @@ QtObject {
         dispatch('hl.dsp.send_shortcut({ mods = ' + JSON.stringify(mods) + ', key = ' + JSON.stringify(key)
                 + ', window = ' + JSON.stringify('address:' + target) + ' })',
             'sendshortcut ' + mods + ', ' + key + ', address:' + target);
+        return true;
+    }
+
+    // One action of the bar's app menu on one window (logic/app-menu.mjs windowDispatch): float, pin,
+    // move or close. Nothing happens in preview or safe mode, or for an unknown action or address.
+    function windowAction(action, address) {
+        if (preview || safeMode) return false;
+        var command = AppMenuLogic.windowDispatch(action, canonicalAddress(address));
+        if (!command) return false;
+        dispatch(command[0], command[1]);
         return true;
     }
 
