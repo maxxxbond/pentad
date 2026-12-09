@@ -43,6 +43,11 @@ export function deviceEvent(previousDevices, nextDevices) {
     deviceKind: String(device.kind || 'other'), battery: percentOf(device.battery) };
 }
 
+const deviceIcons = Object.freeze({
+  headphones: 'devices/headphones', headset: 'devices/headset-mic', speaker: 'volume-up',
+  keyboard: 'devices/keyboard', mouse: 'devices/mouse', phone: 'devices/smartphone',
+});
+
 // The icon of a device that connected: a gamepad shows its family (an Xbox, a DualSense, a Switch pad).
 function deviceIcon(activity) {
   if (activity.deviceKind === 'gamepad') return familyIcon(familyOfName(activity.label));
@@ -259,11 +264,6 @@ export function activityKey(activity) {
   return [activity.kind, activity.title || '', activity.tool || '', activity.path || '', activity.status || '',
     activity.reminder || '', activity.label || '', activity.tone || ''].join('|');
 }
-
-const deviceIcons = Object.freeze({
-  headphones: 'devices/headphones', headset: 'devices/headset-mic', speaker: 'volume-up',
-  keyboard: 'devices/keyboard', mouse: 'devices/mouse', phone: 'devices/smartphone',
-});
 
 // "1.2 GB" for a download's size.
 function bytes(value) {
