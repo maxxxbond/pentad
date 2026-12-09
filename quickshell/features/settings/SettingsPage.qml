@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Shapes
 import qs.components
 import qs.theme
 import "../../logic/settings-catalog.mjs" as Catalog
@@ -53,7 +54,10 @@ Item {
     function revealBody() {
         if (ready && !Motion.reducedMotion) bodyReveal.restart();
     }
-    onTabIdChanged: revealBody()
+    onTabIdChanged: {
+        openTool = "";
+        revealBody();
+    }
     onVisibleChanged: if (visible) revealBody()
     NumberAnimation {
         id: bodyReveal
@@ -101,6 +105,8 @@ Item {
         const result = [];
         for (const section of page.sections) {
             if (hasTabs && section.tab !== undefined && section.tab !== tabId) continue;
+            // A tool's options open under its tile (toolSection), not as a card of their own.
+            if (section.tool !== undefined) continue;
             const items = section.items.filter(function(item) { return root.itemVisible(item); });
             if (items.length > 0) result.push({ id: section.id, source: section, items: items });
         }
@@ -133,6 +139,34 @@ Item {
         return !items.every(function(item) {
             return item.control !== "panel" && Schema.framelessControls.indexOf(item.control) >= 0;
         });
+    }
+    // The tool whose options are open under its tile ("" for none); a page or tab change closes them.
+    property string openTool: ""
+    // The visible rows of the section holding a tool's options, or null.
+    function toolSection(tool) {
+        if (!page || tool === undefined || tool === "") return null;
+        const section = page.sections.find(function(entry) { return entry.tool === tool; });
+        if (!section) return null;
+        const items = section.items.filter(function(item) { return root.itemVisible(item); });
+        return items.length > 0 ? { id: section.id, source: section, items: items } : null;
+    }
+    // The outline of an open tile and its panel as one shape (an SVG path): the tile, `tileX` across
+    // the row and `tileWidth` × `tileHeight`, grows down into a panel `panelWidth` × `panelHeight`
+    // that starts `gap` below the row. Every corner is concentric (docs/development/design-tokens.md):
+    // radius `r` outside, and where the tile meets the panel a hollow join of r + gap around the
+    // neighbouring tile's corner, so the gap stays the same all the way round.
+    function joinPath(tileX, tileWidth, tileHeight, panelWidth, panelHeight, gap, r) {
+        const j = r + gap, top = tileHeight + gap, bottom = top + panelHeight;
+        const right = tileX + tileWidth;
+        let d = "M " + (tileX + r) + " 0 H " + (right - r) + " A " + r + " " + r + " 0 0 1 " + right + " " + r;
+        if (right >= panelWidth - 0.5) d += " V " + (bottom - r);
+        else d += " V " + (tileHeight - r) + " A " + j + " " + j + " 0 0 0 " + (right + j) + " " + top
+            + " H " + (panelWidth - r) + " A " + r + " " + r + " 0 0 1 " + panelWidth + " " + (top + r) + " V " + (bottom - r);
+        d += " A " + r + " " + r + " 0 0 1 " + (panelWidth - r) + " " + bottom + " H " + r + " A " + r + " " + r + " 0 0 1 0 " + (bottom - r);
+        if (tileX <= 0.5) d += " V " + r + " A " + r + " " + r + " 0 0 1 " + r + " 0 Z";
+        else d += " V " + (top + r) + " A " + r + " " + r + " 0 0 1 " + r + " " + top + " H " + (tileX - j)
+            + " A " + j + " " + j + " 0 0 0 " + tileX + " " + (tileHeight - r) + " V " + r + " A " + r + " " + r + " 0 0 1 " + (tileX + r) + " 0 Z";
+        return d;
     }
     function tileItems(section) {
         if (section.source.tiles !== true) return [];
@@ -363,25 +397,83 @@ Item {
                                 // 8 above the tiles and 12 below: with the card's own 4 the last tile keeps 16 to the
                                 // card's edge, the air the heading has above it, and 12 to a row that follows.
                                 height: visible ? Metrics.space2 + tileGrid.height + Metrics.space3 : 0
-                                Grid {
+                                Column {
                                     id: tileGrid
                                     readonly property int fit: Math.max(1, Math.floor((width + spacing) / (Metrics.settingsTileMin + spacing)))
                                     readonly property int rowCount: Math.max(1, Math.ceil(section.tiles.length / fit))
+                                    readonly property int columns: Math.max(1, Math.ceil(section.tiles.length / rowCount))
                                     readonly property real tileWidth: (width - (columns - 1) * spacing) / columns
                                     x: Metrics.settingsRowInset
                                     y: Metrics.space2
                                     width: section.width - 2 * Metrics.settingsRowInset
                                     spacing: Metrics.space3
-                                    columns: Math.max(1, Math.ceil(section.tiles.length / rowCount))
                                     Repeater {
-                                        model: section.tiles
-                                        delegate: SettingsToggleTile {
-                                            required property var modelData
-                                            width: tileGrid.tileWidth
-                                            item: modelData
-                                            controller: root.services.settings
-                                            documents: root.documents
-                                            services: root.services
+                                        model: Math.ceil(section.tiles.length / tileGrid.columns)
+                                        // One row of tiles; the row whose tile has its options open grows a panel under it.
+                                        delegate: Item {
+                                            id: tileRow
+                                            required property int index
+                                            readonly property var rowTiles: section.tiles.slice(index * tileGrid.columns, (index + 1) * tileGrid.columns)
+                                            readonly property int openAt: root.openTool === "" ? -1
+                                                : rowTiles.findIndex(function(item) { return item.tool === root.openTool; })
+                                            readonly property var panelSection: openAt >= 0 ? root.toolSection(root.openTool) : null
+                                            readonly property bool openOn: openAt >= 0 && !!Bindings.readValue(root.documents, rowTiles[openAt])
+                                            width: tileGrid.width
+                                            height: Metrics.settingsTileHeight + (panelSection ? tileGrid.spacing + panel.height + 2 * Metrics.space2 : 0)
+                                            Shape {
+                                                objectName: "settings-tile-panel-shape"
+                                                visible: tileRow.panelSection !== null
+                                                preferredRendererType: Shape.CurveRenderer
+                                                ShapePath {
+                                                    strokeWidth: 0
+                                                    strokeColor: "transparent"
+                                                    fillColor: tileRow.openOn ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, 2 * Metrics.stateSelected))
+                                                        : Theme.tokens.surface
+                                                    PathSvg {
+                                                        path: tileRow.panelSection === null ? "" : root.joinPath(
+                                                            tileRow.openAt * (tileGrid.tileWidth + tileGrid.spacing), tileGrid.tileWidth,
+                                                            Metrics.settingsTileHeight, tileRow.width, panel.height + 2 * Metrics.space2, tileGrid.spacing,
+                                                            Metrics.controlSmall / 2 + Metrics.space1 / 2 + Metrics.space3)
+                                                    }
+                                                }
+                                            }
+                                            Row {
+                                                spacing: tileGrid.spacing
+                                                Repeater {
+                                                    model: tileRow.rowTiles
+                                                    delegate: SettingsToggleTile {
+                                                        required property var modelData
+                                                        width: tileGrid.tileWidth
+                                                        item: modelData
+                                                        controller: root.services.settings
+                                                        documents: root.documents
+                                                        services: root.services
+                                                        hasMore: root.toolSection(modelData.tool) !== null
+                                                        moreOpen: hasMore && root.openTool === modelData.tool
+                                                        onMoreClicked: root.openTool = moreOpen ? "" : modelData.tool
+                                                    }
+                                                }
+                                            }
+                                            // The tool's options, as rows on the panel.
+                                            Column {
+                                                id: panel
+                                                // Named like a section's field column, so the rows lie flat on the panel with hairlines between them.
+                                                objectName: "settings-section-fields"
+                                                visible: tileRow.panelSection !== null
+                                                y: Metrics.settingsTileHeight + tileGrid.spacing + Metrics.space2
+                                                width: tileRow.width
+                                                Repeater {
+                                                    model: tileRow.panelSection ? tileRow.panelSection.items : []
+                                                    delegate: SettingsField {
+                                                        required property var modelData
+                                                        width: panel.width
+                                                        item: modelData
+                                                        controller: root.services.settings
+                                                        documents: root.documents
+                                                        services: root.services
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

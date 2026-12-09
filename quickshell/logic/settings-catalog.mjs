@@ -374,12 +374,13 @@ export const pages = [
       { tab: 'tools', id: 'toggles', tiles: true, label: 'Toggles',
         help: 'What the left pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'toggle').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon, tool: tool.id })) },
       { tab: 'tools', id: 'actions', tiles: true, label: 'Tools',
         help: 'What the right pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'action').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
-      { tab: 'tools', id: 'image-search', half: true, label: 'Image search',
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon, tool: tool.id })) },
+      // The sections below open under their tool's tile, from its ⋯ button (`tool`).
+      { tab: 'tools', id: 'image-search', tool: 'imageSearch', label: 'Search by image',
         help: 'The snippet goes to the clipboard; press Ctrl+V on the search page.',
         items: [
           { key: 'searchMode', kind: 'select', control: 'segmented', document: 'layout', path: 'barTools.search.mode', default: 'ask',
@@ -392,18 +393,22 @@ export const pages = [
           ...searchEngines.map(engine => toggle('engine-' + engine.id, 'layout', 'barTools.search.engines.' + engine.id,
             'Search: {name}', true, { labelArgs: { name: engine.name } })),
         ] },
-      { tab: 'tools', id: 'text', half: true, label: 'Text and color', items: [
+      { tab: 'tools', id: 'ocr', tool: 'ocr', label: 'Recognize text', items: [
         { key: 'ocrLanguages', kind: 'text', control: 'text', document: 'layout', path: 'barTools.ocr.languages', default: 'eng',
           label: 'Recognition languages',
           help: 'Tesseract codes joined by “+”, for example eng+deu. Language packs must be installed.' },
+      ] },
+      { tab: 'tools', id: 'picker', tool: 'picker', label: 'Color picker', items: [
         { key: 'pickerFormat', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.picker.format', default: 'hex',
           label: 'Color format',
           options: colorFormats.map(format => opt(format, format.toUpperCase(), format.toUpperCase())) },
+      ] },
+      { tab: 'tools', id: 'magnifier', tool: 'magnifier', label: 'Magnifier', items: [
         { key: 'magnifierZoom', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.magnifier.zoom', default: 3,
           label: 'Magnifier zoom',
           options: magnifierZooms.map(zoom => opt(zoom, '×' + zoom)) },
       ] },
-      { tab: 'tools', id: 'translation', label: 'Translation', items: [
+      { tab: 'tools', id: 'translation', tool: 'translate', label: 'Translate text', items: [
         { key: 'translateProvider', kind: 'select', control: 'segmented', document: 'layout', path: 'barTools.translate.provider', default: 'deepl',
           label: 'Service',
           options: [opt('deepl', 'DeepL'), opt('google', 'trans')] },
