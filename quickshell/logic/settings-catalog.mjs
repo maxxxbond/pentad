@@ -25,6 +25,8 @@ export const groupCaptions = Object.freeze({
 });
 
 const opt = (value, label) => ({ value, label });
+// An option that says what picking it gives and what it takes.
+const costly = (value, label, cost) => ({ value, label, cost });
 const toggle = (key, document, path, label, def, extra = {}) =>
   Object.assign({ key, kind: 'boolean', control: 'toggle', document, path, label, default: def }, extra);
 
@@ -704,9 +706,11 @@ export const pages = [
         { key: 'replayFps', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'replayFps', default: 60,
           label: 'Frame rate', keywords: ['replay', 'fps', 'frame rate', 'smooth'],
           options: [opt(30, '30'), opt(60, '60'), opt(120, '120')] },
-        { key: 'replayCodec', rare: true, kind: 'select', control: 'dropdown', document: 'interface', path: 'replayCodec', default: 'h264',
+        { key: 'replayCodec', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayCodec', default: 'h264',
           label: 'Video format', keywords: ['replay', 'codec', 'h264', 'hevc', 'h265', 'av1', 'format'],
-          options: [opt('h264', 'H.264'), opt('hevc', 'HEVC'), opt('av1', 'AV1')],
+          options: [costly('h264', 'H.264', 'Plays everywhere. Largest files.'),
+            costly('hevc', 'HEVC', 'Smaller files. Some browsers and chats cannot play it.'),
+            costly('av1', 'AV1', 'Smallest files. Needs a recent graphics card.')],
           help: 'H.264 plays everywhere, also in browsers and chat apps. HEVC and AV1 make smaller files; a card that cannot encode the one you pick records H.264 instead (AV1 needs an NVIDIA RTX 40, a Radeon RX 7000 or newer).' },
         toggle('replayAudio', 'interface', 'replayAudio', 'Record sound', true, {
           keywords: ['replay', 'audio', 'sound'],
@@ -714,10 +718,11 @@ export const pages = [
         toggle('replayMic', 'interface', 'replayMic', 'Record the microphone', false, {
           keywords: ['replay', 'microphone', 'mic', 'voice', 'track'],
           help: 'On its own audio track, so a video editor can turn your voice down or remove it.' }),
-        { key: 'replayAudioSource', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'replayAudioSource', default: 'everything',
+        { key: 'replayAudioSource', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayAudioSource', default: 'everything',
           label: 'Sound in clips', keywords: ['replay', 'audio', 'game sound', 'discord', 'music', 'app audio'],
           visibleWhen: { key: 'replayAudio', equals: true },
-          options: [opt('everything', 'Everything'), opt('game', 'Game only')],
+          options: [costly('everything', 'Everything', 'Voice chat and music are in the clip too.'),
+            costly('game', 'Game only', 'Only the game and your microphone.')],
           help: 'Game only leaves out voice chat, music and the browser. Outside games the clip then has no sound except the microphone.' },
         toggle('replayPerGame', 'interface', 'replayPerGame', 'A folder for each game', true, {
           keywords: ['replay', 'folder', 'game', 'sort', 'organize'],
@@ -895,9 +900,10 @@ export const pages = [
           help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
       ] },
       { id: 'performance', half: true, label: 'Performance', items: [
-        { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'speed',
+        { key: 'barMenus', kind: 'select', control: 'costCards', document: 'interface', path: 'barMenus', default: 'speed',
           label: 'Bar menus',
-          options: [opt('speed', 'Speed'), opt('memory', 'Save memory')],
+          options: [costly('speed', 'Speed', 'Menus open at once. About 100 MB more memory.'),
+            costly('memory', 'Save memory', 'A short wait the first time a menu opens.')],
           help: 'Build bar menus ahead of time so they open instantly. Uses more memory. '
             + 'After switching to Save memory, menus that are already built are released when the shell restarts.' },
       ] },

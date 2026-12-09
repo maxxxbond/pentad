@@ -21,7 +21,7 @@ SettingsRow {
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
     wideControl: isAction || control === "cards" || control === "palettes" || control === "pentads" || control === "framePreview"
-        || control === "list" || control === "chips" || control === "toggleChips" || control === "steps" || fullBleed
+        || control === "list" || control === "chips" || control === "toggleChips" || control === "steps" || control === "costCards" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
     labelOnFirstLine: control === "color"
@@ -138,6 +138,7 @@ SettingsRow {
             case "toggle": return toggleControl;
             case "segmented": return segmentedControl;
             case "steps": return stepsControl;
+            case "costCards": return costCardsControl;
             case "dropdown": return dropdownControl;
             case "slider": return sliderControl;
             case "stepper": return stepperControl;
@@ -203,6 +204,19 @@ SettingsRow {
         id: stepsControl
         SettingsStepScale {
             options: field.optionList
+            value: field.displayed
+            accessibleName: field.labelText
+            enabled: !field.blocked
+            onActivated: function(value) { field.change(value); }
+        }
+    }
+
+    Component {
+        id: costCardsControl
+        SettingsCostCards {
+            options: (field.item.options || []).map(function(option) {
+                return { value: option.value, label: field.t(option.label), cost: option.cost !== undefined ? field.t(option.cost) : "" };
+            })
             value: field.displayed
             accessibleName: field.labelText
             enabled: !field.blocked

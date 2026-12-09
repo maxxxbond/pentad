@@ -3,7 +3,7 @@ import { conditionKeys } from './settings-bindings.mjs';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 export const groups = Object.freeze(['personalization', 'devices', 'shell', 'behavior', 'system']);
-export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
+export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
   'modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
 // The Models page's editors (features/settings/SettingsModel*.qml): each edits a part of the
 // `models` document through services.modelSettings and lives only on that document.
@@ -42,12 +42,14 @@ function itemErrors(item, path, keys, errors) {
     if (!nonEmpty(item.path)) errors.push(`${path}.path is required`);
   }
   if (item.control === 'toggle' && item.kind !== 'boolean') errors.push(`${path} toggle requires kind boolean`);
-  if (['segmented', 'steps', 'dropdown', 'palettes'].includes(item.control) && (!Array.isArray(item.options) || !item.options.length)) errors.push(`${path} ${item.control} requires options`);
+  if (['segmented', 'steps', 'costCards', 'dropdown', 'palettes'].includes(item.control) && (!Array.isArray(item.options) || !item.options.length)) errors.push(`${path} ${item.control} requires options`);
   if (Array.isArray(item.options) && item.options.some(option => !object(option) || !own(option, 'value') || !labelled(option))) errors.push(`${path}.options must contain {value,label}`);
   if (item.control === 'slider') {
     if (!(typeof item.min === 'number' && typeof item.max === 'number' && item.min < item.max)) errors.push(`${path} slider requires min < max`);
     if (!(typeof item.step === 'number' && item.step > 0)) errors.push(`${path} slider requires step > 0`);
   }
+  if (item.control === 'costCards' && Array.isArray(item.options) && item.options.some(option => !nonEmpty(option && option.cost)))
+    errors.push(`${path} costCards options need a cost`);
   if (item.control === 'cards') {
     if (!Array.isArray(item.options) || !item.options.length) errors.push(`${path} cards requires options`);
     if (item.kind !== 'select') errors.push(`${path} cards requires kind select`);
