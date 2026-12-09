@@ -345,6 +345,15 @@ test('a vertical video carries the chosen mark and the game whose logo goes on i
   assert.equal(exportJob('share', clip, null, 0, 'edge').options.brand, undefined, 'only vertical videos are marked');
 });
 
+test('a vertical video takes the person\'s title, tidied and cut to two lines\' worth', async () => {
+  const { exportJob, TITLE_MAX } = await import('../../quickshell/logic/instant-replay.mjs');
+  const clip = { path: '/c/Replay_1.mp4', kind: 'clip', bytes: 10 };
+  assert.equal(exportJob('vertical', clip, null, 0, 'off', '  ace   on\nmirage ').options.title, 'ace on mirage');
+  assert.equal(exportJob('verticalWhole', clip, null, 0, 'hallmark', 'x'.repeat(200)).options.title.length, TITLE_MAX);
+  assert.equal(exportJob('vertical', clip, null, 0, 'edge', '   ').options.title, undefined);
+  assert.equal(exportJob('trim', clip, null, 0, 'edge', 'clutch').options.title, undefined, 'only vertical videos carry it');
+});
+
 test('a screenshot is copied as the picture itself, so a chat pastes the image', async () => {
   const { copyCommand } = await import('../../quickshell/logic/instant-replay.mjs');
   assert.deepEqual(copyCommand('/v/Clips/Shot 1.png'), ['sh', '-c', 'exec wl-copy --type "$1" < "$2"', 'sh', 'image/png', '/v/Clips/Shot 1.png']);

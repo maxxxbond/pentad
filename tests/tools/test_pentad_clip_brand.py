@@ -83,6 +83,28 @@ class ClipBrandTest(unittest.TestCase):
                 surface = cairo.ImageSurface.create_from_png(str(target))
                 self.assertEqual((surface.get_width(), surface.get_height()), (1080, 1920))
 
+    @unittest.skipUnless(HAVE_CAIRO, "pycairo is not installed")
+    def test_a_title_is_drawn_even_without_a_mark(self):
+        target = self.root / "title.png"
+        self.assertTrue(brand.render(target, "off", "blur", (1920, 1080), title="Ace on Mirage"))
+        surface = cairo.ImageSurface.create_from_png(str(target))
+        data = surface.get_data()
+        # Something is drawn, and only under the picture (656 + 608 = 1264 and below).
+        rows = {i // (4 * 1080) for i in range(3, len(data), 4) if data[i]}
+        self.assertTrue(rows)
+        self.assertGreaterEqual(min(rows), 1264)
+        self.assertFalse(brand.render(target, "off", "blur", (1920, 1080), title="   "))
+
+    def test_a_title_wraps_to_two_lines_at_most(self):
+        if not HAVE_CAIRO:
+            self.skipTest("pycairo is not installed")
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 10, 10)
+        cr = cairo.Context(surface)
+        brand._font(cr, brand.TITLE_SIZE)
+        lines = brand._title_lines(cr, "word " * 80, 968)
+        self.assertEqual(len(lines), brand.TITLE_LINES)
+        self.assertTrue(lines[-1].endswith("…"))
+
 
 if __name__ == "__main__":
     unittest.main()

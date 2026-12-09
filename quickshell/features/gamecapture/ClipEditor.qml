@@ -124,7 +124,7 @@ Item {
         const job = Rules.exportJob(kind, capture, {
             start: start,
             end: end
-        }, duration, replay && replay.settings ? replay.settings.brand : "");
+        }, duration, replay && replay.settings ? replay.settings.brand : "", titleField.text);
         if (!jobs || !job)
             return;
         if (player)
@@ -138,6 +138,8 @@ Item {
     // plays and pauses, J and L wind 5 s, Home and End go to the kept stretch's ends, I and O set
     // them at the playhead. The arrows still move the hub's focus.
     function handleKey(event) {
+        if (titleField.activeFocus)
+            return false;
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return false;
         const at = player ? player.position : 0;
@@ -362,6 +364,14 @@ Item {
                 color: Theme.tokens.textMuted
                 text: Rules.formatClock(root.end, true)
             }
+        }
+
+        // Words under the picture of a vertical video.
+        PentadTextField {
+            id: titleField
+            width: parent.width
+            maximumLength: Rules.TITLE_MAX
+            placeholderText: root.t('Title for vertical videos')
         }
 
         // What to make of it.

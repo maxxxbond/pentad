@@ -209,6 +209,9 @@ class FileOperationTests(unittest.TestCase):
             self.assertEqual(probe(self.root / marked['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
                              ['1080,1920'])
             self.assertEqual(len(probe(self.root / marked['name'], '-select_streams', 'a', '-show_entries', 'stream=index')), 1)
+        titled = self.run_op('media.vertical', [clip], start='1', end='2', brand='off', title='Ace on Mirage')['outputs'][0]
+        self.assertEqual(probe(self.root / titled['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
+                         ['1080,1920'])
         with self.assertRaises(ToolError):
             self.run_op('media.vertical', [clip], brand='gold')
         gif = self.run_op('media.gif', [clip], start='0', end='1', width='320', fps='10')['outputs'][0]

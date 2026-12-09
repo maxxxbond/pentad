@@ -480,6 +480,8 @@ const ACTIONS = Object.freeze({ trim: 'media.trim', gif: 'media.gif', vertical: 
 const LABELS = Object.freeze({ trim: 'Trim', gif: 'To GIF', vertical: 'Vertical video', verticalWhole: 'Vertical, whole picture', share: 'Fit in 10 MB' });
 // A GIF of a whole long clip is tens of megabytes; past this the editor suggests trimming first.
 export const GIF_MAX_SECONDS = 30;
+// The longest title a vertical video takes (two lines under the picture).
+export const TITLE_MAX = 90;
 
 // "75.5" as the file tools read times.
 export function timeOption(seconds) {
@@ -630,8 +632,9 @@ function fileFromUri(uri) {
 }
 
 // The job the editor hands to the file tools (services/Jobs.qml start()), or null. `brand` (BRANDS)
-// marks vertical exports; the capture's game names whose logo goes on them.
-export function exportJob(kind, capture, range, duration, brand) {
+// marks vertical exports; the capture's game names whose logo goes on them, and `title` (the person's
+// own words, up to TITLE_MAX characters) goes under the picture.
+export function exportJob(kind, capture, range, duration, brand, title) {
   if (!EXPORTS.includes(kind) || !capture || !capture.path || isPicture(capture.kind)) return null;
   const name = String(capture.path).split('/').pop();
   const options = {};
@@ -649,6 +652,8 @@ export function exportJob(kind, capture, range, duration, brand) {
   if (kind === 'vertical' || kind === 'verticalWhole') {
     options.brand = BRANDS.includes(brand) ? brand : replayDefaults.replayBrand;
     if (options.brand !== 'off' && capture.game) options.game = String(capture.game);
+    const words = String(title || '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
+    if (words) options.title = words;
   }
   return {
     toolId: 'pentad.media', actionId: ACTIONS[kind], label: LABELS[kind], options: options, source: 'clip',
