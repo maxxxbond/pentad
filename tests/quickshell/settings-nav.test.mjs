@@ -42,6 +42,11 @@ test('flatPages orders by group even when input is unsorted', () => {
   );
 });
 
+test('flatPages puts Devices second, as the sidebar does', () => {
+  const mixed = [page('bar', 'shell'), page('sound', 'devices'), page('wallpaper', 'personalization'), page('about', 'system')];
+  assert.deepEqual(flatPages(mixed).map((p) => p.id), ['wallpaper', 'sound', 'bar', 'about']);
+});
+
 test('flatPages of an empty list is empty', () => {
   assert.deepEqual(flatPages([]), []);
 });

@@ -113,9 +113,9 @@ export const pages = [
     ],
   },
   {
-    id: 'language', group: 'personalization', icon: 'tabler/scale-symbolic.svg', label: 'Language',
-    summary: 'The language of the shell and how dates are written',
-    keywords: ['language', 'locale', 'translation', 'english', 'week', 'calendar'],
+    id: 'language', group: 'personalization', icon: 'tabler/scale-symbolic.svg', label: 'Language & region',
+    summary: 'The language of the shell and how dates and times are written',
+    keywords: ['language', 'locale', 'translation', 'english', 'week', 'calendar', 'region', 'format', 'clock', '12-hour', '24-hour'],
     sections: [
       { id: 'interface', half: true, label: 'Interface', items: [
         { key: 'language', kind: 'select', control: 'segmented', document: 'interface', path: 'language', default: 'auto',
@@ -125,6 +125,9 @@ export const pages = [
           help: 'Emoji languages are set in Spotlight.' },
       ] },
       { id: 'formats', half: true, label: 'Formats', items: [
+        { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
+          label: 'Time format', keywords: ['clock', '12-hour', '24-hour', 'am', 'pm'],
+          options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
         { key: 'firstDayOfWeek', kind: 'select', control: 'dropdown', document: 'interface', path: 'firstDayOfWeek', default: 'auto',
           label: 'First day of week',
           options: [opt('auto', 'System default'), opt('monday', 'Monday'),
@@ -303,9 +306,6 @@ export const pages = [
           options: [opt('same', 'As plugged in'), opt('1', '1 min'), opt('2', '2 min'), opt('5', '5 min'), opt('10', '10 min')],
           help: 'A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.' },
       ] },
-      { id: 'bar', half: true, label: 'Bar', items: [
-        toggle('showBatteryPercent', 'layout', 'showBatteryPercent', 'Battery percentage in bar', false),
-      ] },
     ],
   },
   {
@@ -331,9 +331,6 @@ export const pages = [
           options: [opt('soft', 'Soft'), opt('color', 'Color'), opt('monochrome', 'Monochrome')] },
       ] },
       { tab: 'layout', id: 'clock', half: true, label: 'Clock', items: [
-        { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
-          label: 'Time format',
-          options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
         toggle('showSeconds', 'layout', 'showSeconds', 'Seconds in clock', false),
         { key: 'clockDate', kind: 'select', control: 'segmented', document: 'layout', path: 'clockDate', default: 'day-month',
           label: 'Date',
@@ -404,10 +401,6 @@ export const pages = [
         { key: 'controlCenterItems', kind: 'select', control: 'options', document: 'layout', path: 'controlCenter.items',
           label: 'Order and visibility',
           help: 'Drag to reorder; the switch hides an item.' },
-      ] },
-      { id: 'indicators', label: 'Indicators', items: [
-        toggle('levelOverlay', 'interface', 'levelOverlay', 'Volume and brightness popup', true,
-          { help: 'Briefly shows the level after a volume, microphone, brightness or keyboard-layout change. Errors always show.' }),
       ] },
     ],
   },
@@ -776,31 +769,6 @@ export const pages = [
     ],
   },
   {
-    id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
-    summary: 'The lock screen, what reopens after login, and passwords',
-    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator', 'restore', 'reopen', 'apps'],
-    sections: [
-      { id: 'lock', label: 'Lock screen', items: [
-        toggle('showMediaOnLock', 'session', 'showMediaOnLock', 'Media on lock screen', false),
-        toggle('showWeatherOnLock', 'session', 'showWeatherOnLock', 'Weather on lock screen', false),
-        { key: 'preferredPlayerId', kind: 'text', control: 'text', document: 'session', path: 'preferredPlayerId', default: '',
-          label: 'Preferred player',
-          help: 'MPRIS player id; empty means any.' },
-      ] },
-      { id: 'restore', half: true, label: 'Restore apps', items: [
-        { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
-          label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
-          options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
-          help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
-      ] },
-      { id: 'admin', half: true, label: 'Administrator rights', items: [
-        toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
-          keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
-          help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
-      ] },
-    ],
-  },
-  {
     // Every item edits the `models` document (logic/models.mjs) through services.modelSettings,
     // except the local-only switch, which is an ordinary toggle.
     id: 'models', group: 'behavior', icon: 'material/memory-symbolic.svg', label: 'Models',
@@ -845,15 +813,6 @@ export const pages = [
     sections: [
       { id: 'zone', label: 'Time', items: [
         { key: 'datetimePanel', kind: 'text', control: 'panel', panel: 'datetime', label: 'Zone and sync' },
-      ] },
-      { id: 'formats', half: true, label: 'Formats', items: [
-        { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
-          label: 'Time format',
-          options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
-        { key: 'firstDayOfWeek', kind: 'select', control: 'dropdown', document: 'interface', path: 'firstDayOfWeek', default: 'auto',
-          label: 'First day of week',
-          options: [opt('auto', 'System default'), opt('monday', 'Monday'),
-            opt('sunday', 'Sunday'), opt('saturday', 'Saturday')] },
       ] },
       { id: 'reminders', half: true, label: 'Reminders', items: [
         toggle('calendarReminders', 'calendars', 'reminders', 'Remind me of events', true,
@@ -921,9 +880,21 @@ export const pages = [
   },
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
-    summary: 'Memory use and checkpoints you can go back to',
-    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental'],
+    summary: 'Apps after login, passwords, memory use and checkpoints',
+    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental',
+      'session', 'login', 'reopen', 'apps', 'polkit', 'password', 'administrator'],
     sections: [
+      { id: 'restore', half: true, label: 'Restore apps', items: [
+        { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
+          label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
+          options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
+          help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
+      ] },
+      { id: 'admin', half: true, label: 'Administrator rights', items: [
+        toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
+          keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
+          help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
+      ] },
       { id: 'performance', half: true, label: 'Performance', items: [
         { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'speed',
           label: 'Bar menus',

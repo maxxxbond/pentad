@@ -16,7 +16,7 @@ const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'pan
 
 test('catalog has the twenty-four pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
-    'control-center', 'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'session', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
+    'control-center', 'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
   // The notification apps list edits its document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the
