@@ -1,0 +1,21 @@
+#!/bin/bash
+# Starts the Pentad live session: Hyprland, which starts Pentad (see ~/.config/hypr/hyprland.lua).
+# Hyprland's output goes to /tmp/pentad-live-session.log; on an error the console shows where to look.
+log=/tmp/pentad-live-session.log
+export XDG_SESSION_TYPE=wayland
+export GDK_BACKEND=wayland,x11
+export QT_QPA_PLATFORM='wayland;xcb'
+
+echo "==== Pentad live session $(date) ====" >> "$log"
+if command -v start-hyprland >/dev/null 2>&1; then
+  start-hyprland >> "$log" 2>&1
+else
+  Hyprland >> "$log" 2>&1
+fi
+status=$?
+
+if [ "$status" -ne 0 ]; then
+  printf '\nHyprland stopped with status %s. The log is in %s.\n' "$status" "$log"
+  printf 'On a virtual machine, turn on 3D acceleration; otherwise try the "nomodeset" boot entry.\n'
+fi
+printf 'Type pentad-live-session to start the session again.\n'
