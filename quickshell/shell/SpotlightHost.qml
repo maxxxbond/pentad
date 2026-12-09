@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.theme
 import qs.components
+import qs.features.sidebar as Sidebar
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-apps.mjs' as Apps
 import '../logic/spotlight-sources.mjs' as Sources
@@ -21,6 +22,20 @@ PanelWindow {
     property bool pointerSelects: false
     readonly property point pointerPosition: pointer.point.position
     onPointerPositionChanged: if (window.visible) window.pointerSelects = true
+    // The home screen (nothing typed): pinned apps as tiles, a few recent ones, prefix chips.
+    // "All apps" (the apps button, a chip, or ↓ past the last row) lists every app instead.
+    property bool browseAll: false
+    readonly property bool home: spotlight.page !== 'details' && !emojiMode && !browseAll
+        && !spotlight.query.trim() && spotlight.results.length > 0
+    readonly property int homeCount: Math.min(9, spotlight.results.length)
+    // Result indices of the home screen's rows, after the six tiles.
+    readonly property var homeRows: {
+        const rows = [];
+        for (let index = 6; index < homeCount; index++) rows.push(index);
+        return rows;
+    }
+    // Surfaces are frosted: translucent here, blurred by the compositor's layer rule for 'pentad-spotlight'.
+    readonly property color glassFill: Qt.alpha(Theme.tokens.surfaceRaised, 0.9)
     readonly property var search: content.item ? content.item.searchField : null
     readonly property var emojiGrid: content.item ? content.item.emojiPicker : null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
@@ -31,16 +46,46 @@ PanelWindow {
     color: 'transparent'
     WlrLayershell.namespace: 'pentad-spotlight'
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // A file dragged out of a row: while the compositor holds the drag, the overlay lets the pointer
+    // through to the window under it, and Spotlight closes once the file was handed over.
+    property bool dragOut: false
+    onDragOutChanged: if (!dragOut && visible) spotlight.close()
+    mask: Region {
+        width: window.dragOut ? 0 : window.width
+        height: window.dragOut ? 0 : window.height
+    }
     onVisibleChanged: {
         services.popups.hostVisibility('spotlight', visible);
-        pointerSelects = false;
+        pointerSelects = false; browseAll = false;
         const generation = ++focusGeneration;
         if (visible) Qt.callLater(() => {
             if (window.visible && generation === window.focusGeneration && window.search) window.search.forceActiveFocus();
         });
     }
     Component.onDestruction: services.popups.hostVisibility('spotlight', false)
+    Connections {
+        target: window.spotlight
+        function onQueryChanged() { if (window.spotlight.query.trim()) window.browseAll = false; }
+    }
+    // The actions menu opens at the pointer after a right-click or a ⋯ button; from the keyboard,
+    // beside the selected row. Coordinates are in the content item.
+    property point menuPoint: Qt.point(-1, -1)
+    function openMenu(item, x, y) {
+        if (!item) { menuPoint = Qt.point(-1, -1); spotlight.showActions(); return; }
+        const point = item.mapToItem(content.item, x, y);
+        menuPoint = point;
+        if (spotlight.page !== 'actions') spotlight.showActions();
+    }
+    // Starts a typed mode from a chip: the field gets the prefix and keeps the focus.
+    function typePrefix(prefix) {
+        browseAll = false; spotlight.query = prefix;
+        if (search) { search.text = prefix; search.cursorPosition = prefix.length; search.forceActiveFocus(); }
+    }
+    function showAllApps() {
+        browseAll = true; spotlight.runAction('mode-app');
+        if (search) search.forceActiveFocus();
+    }
 
     function iconSource(name) {
         name = name || '';
@@ -59,10 +104,14 @@ PanelWindow {
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
         pointerSelects = false;
-        if (event.key === Qt.Key_Escape) { if (!spotlight.back()) spotlight.close(); }
+        if (event.key === Qt.Key_Escape) {
+            if (spotlight.back()) menuPoint = Qt.point(-1, -1);
+            else if (browseAll && !spotlight.query.trim()) browseAll = false;
+            else spotlight.close();
+        }
         // Tab opens the selected result's actions, as in Raycast; Ctrl+K stays for muscle memory.
         else if ((ctrl && event.key === Qt.Key_K) || ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !ctrl && !alt))
-            spotlight.showActions();
+            openMenu(null);
         else if (ctrl && event.key === Qt.Key_Space) spotlight.showDetails();
         else if (ctrl && shift && event.key === Qt.Key_P) spotlight.pin();
         else if (ctrl && event.key === Qt.Key_Delete && spotlight.selectedResult?.category === 'clipboard') spotlight.activate(undefined, true);
@@ -77,6 +126,18 @@ PanelWindow {
             && search.cursorPosition === search.length
             && [Qt.Key_Left, Qt.Key_Right].includes(event.key))
             emojiGrid.move(event.key === Qt.Key_Left ? 'left' : 'right');
+        // Home: ←/→ walk the tiles, ↓ goes from the tiles to the rows and past the last row into all apps.
+        else if (home && spotlight.page === 'results' && !ctrl && !shift && !alt && spotlight.selectedIndex < 6
+            && [Qt.Key_Left, Qt.Key_Right].includes(event.key))
+            spotlight.selectedIndex = Math.max(0, Math.min(Math.min(6, homeCount) - 1,
+                spotlight.selectedIndex + (event.key === Qt.Key_Left ? -1 : 1)));
+        else if (home && spotlight.page === 'results' && (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N))) {
+            if (spotlight.selectedIndex < 6 && homeCount > 6) spotlight.selectedIndex = 6;
+            else if (spotlight.selectedIndex >= homeCount - 1) { browseAll = true; spotlight.move(1); }
+            else spotlight.move(1);
+        } else if (home && spotlight.page === 'results' && spotlight.selectedIndex === 6
+            && (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)))
+            spotlight.selectedIndex = 0;
         else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) spotlight.move(1);
         else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) spotlight.move(-1);
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -86,6 +147,9 @@ PanelWindow {
             // Shift+Enter on an app that already has a window opens a new one instead of switching.
             else if (shift && spotlight.page === 'results' && spotlight.selectedResult?.category === 'app')
                 spotlight.activate(undefined, false, false, false, undefined, true);
+            // Shift+Enter on a file shows it in its folder.
+            else if (shift && spotlight.page === 'results' && spotlight.selectedResult?.category === 'file')
+                spotlight.runAction('reveal');
             else if (spotlight.page === 'actions') spotlight.runAction(spotlight.actions[spotlight.actionIndex]?.id);
             else spotlight.activate();
         } else return;
@@ -115,6 +179,59 @@ PanelWindow {
                 color: modeButton.selected ? Theme.tokens.accent : modeButton.hovered ? Theme.tokens.text : Theme.tokens.textMuted
             }
         }
+    }
+    // A small ghost button at the end of the row under the pointer.
+    component RowButton: ToolButton {
+        id: rowButton
+        property url iconSource
+        property string label: ''
+        property bool active: false
+        width: 28; height: 28
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        focusPolicy: Qt.NoFocus
+        Accessible.name: label
+        PentadHint { text: rowButton.label; shown: rowButton.hovered }
+        background: ContinuousSurface {
+            extent: height / 2; clipContent: false
+            fill: rowButton.down ? Theme.tokens.layerPressed : rowButton.hovered ? Theme.tokens.layerSelected : 'transparent'
+        }
+        contentItem: Item {
+            PentadIcon {
+                anchors.centerIn: parent; pixelSize: Metrics.panelIcon + 2
+                source: rowButton.iconSource
+                color: rowButton.active ? Theme.tokens.accent : rowButton.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+            }
+        }
+    }
+    // A key or chord as a quiet capsule: ↵, ⇧↵, Tab, Ctrl C.
+    component Keycap: Rectangle {
+        id: keycap
+        property string keys: ''
+        width: Math.max(22, label.implicitWidth + 12); height: 20; radius: height / 2
+        color: Theme.tokens.layerWell
+        PentadText {
+            id: label
+            anchors.centerIn: parent
+            text: keycap.keys
+            role: 'caption'; font.weight: Font.Medium
+            color: Theme.tokens.textMuted
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap
+        }
+    }
+    // A shortcut as the keycaps show it: Enter → ↵, Shift → ⇧, the rest spaced instead of joined by +.
+    function keyLabel(shortcut) {
+        return String(shortcut || '').split('+').map(key => ({ Enter: '↵', Shift: '⇧', Delete: 'Del' })[key] || key).join(' ')
+            .replace('⇧ ↵', '⇧↵');
+    }
+    // Where an app's windows are: "2 windows · workspace 2 and 4".
+    function windowsFact(windows) {
+        const spaces = [];
+        for (const item of windows) if (item.workspace !== '' && item.workspace !== undefined && !spaces.includes(String(item.workspace)))
+            spaces.push(String(item.workspace));
+        const count = typeof services.plural === 'function' ? services.plural(windows.length, '{count} window', '{count} windows', { count: windows.length })
+            : windows.length + ' windows';
+        if (!spaces.length) return count;
+        return count + ' · ' + services.text('workspace {list}', { list: spaces.slice(0, 3).join(', ') });
     }
     function kind(result) {
         return ({ app: services.text('App'), calc: services.text('Calculation'),
@@ -159,7 +276,13 @@ PanelWindow {
         const language = services.config.documents.interface?.language;
         return new Date(ms).toLocaleDateString(language ? Qt.locale(language) : Qt.locale(), Locale.ShortFormat);
     }
-    HoverHandler { id: pointer; onHoveredChanged: window.spotlight.pointerHover(hovered) }
+    function toplevelFor(address) {
+        if (services.preview || services.safeMode) return null;
+        const key = String(address || '').toLowerCase().replace(/^0x/, '');
+        const found = Hyprland.toplevels.values.find(item => String(item.address || '').toLowerCase().replace(/^0x/, '') === key);
+        return found ? found.wayland : null;
+    }
+    HoverHandler { id: pointer; onHoveredChanged: if (!window.dragOut) window.spotlight.pointerHover(hovered) }
     // The search UI exists only while Spotlight is shown; its query and results live in the service.
     Loader {
         id: content
@@ -167,9 +290,188 @@ PanelWindow {
         active: window.visible
         sourceComponent: Component {
             Item {
+                id: root
                 readonly property alias searchField: search
                 readonly property alias emojiPicker: emojiGrid
                 MouseArea { anchors.fill: parent; onClicked: window.spotlight.close() }
+                // One result row, shared by the list and the home screen. modelData is the result's index.
+                Component {
+                    id: resultRow
+                    Item {
+                        id: entry
+                        required property var modelData
+                        readonly property int at: modelData
+                        readonly property var result: window.spotlight.results[at] || ({})
+                        readonly property string group: window.spotlight.group(result)
+                        readonly property bool section: group.length > 0 && (at === 0 || (window.home && at === 6)
+                            || group !== window.spotlight.group(window.spotlight.results[at - 1]))
+                        readonly property bool selected: at === window.spotlight.selectedIndex
+                        readonly property bool pinned: window.spotlight.history.pinned.includes(result.id)
+                        readonly property string themedIcon: result.category === 'file' ? window.fileIcon(result.icon) : ''
+                        readonly property bool appIcon: result.category === 'app' || result.category === 'window' || themedIcon.length > 0
+                        // Source items with a picture for an icon (game art) show it in colour, cropped to a tile.
+                        readonly property bool picture: result.category === 'source' && Sources.pictureIcon(result.icon)
+                        // A copied colour shows itself instead of a glyph.
+                        readonly property bool swatch: result.category === 'clipboard' && result.preview?.kind === 'color'
+                        width: ListView.view ? ListView.view.width : parent ? parent.width : 0
+                        height: 44 + (section ? header.height : 0)
+                        PentadText {
+                            id: header
+                            x: 12; width: parent.width - 24
+                            height: visible ? (entry.at === 0 ? 24 : 32) : 0
+                            visible: entry.section
+                            verticalAlignment: Text.AlignVCenter
+                            topPadding: entry.at === 0 ? 0 : 8
+                            text: entry.group; role: 'caption'; font.weight: Font.Medium
+                            color: Theme.tokens.textMuted
+                            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                        }
+                        ItemDelegate {
+                            id: row
+                            objectName: 'spotlight-row-' + entry.at
+                            y: header.height; width: parent.width; height: 44
+                            hoverEnabled: true; focusPolicy: Qt.NoFocus
+                            Accessible.name: entry.result.title || ''
+                            Accessible.description: (entry.pinned ? window.services.text('Pinned. ') : '')
+                                + (entry.result.subtitle || '')
+                            leftPadding: Metrics.space2; rightPadding: Metrics.space2; topPadding: 0; bottomPadding: 0
+                            onClicked: window.spotlight.activate(entry.at)
+                            onHoveredChanged: if (hovered && window.pointerSelects && !window.spotlight.pending) window.spotlight.selectedIndex = entry.at
+                            // A file drags out into any app; a click without movement still opens it.
+                            Loader {
+                                anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: parent.right; rightMargin: 72 }
+                                active: entry.result.category === 'file' && !!entry.result.preview?.path
+                                    && !window.services.preview && !window.services.safeMode
+                                sourceComponent: Sidebar.FileDragSource {
+                                    services: window.services
+                                    uris: [window.fileUrl(entry.result.preview.path)]
+                                    onActivated: window.spotlight.activate(entry.at)
+                                    onDraggingChanged: window.dragOut = dragging
+                                }
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: (point) => {
+                                    window.spotlight.selectedIndex = entry.at;
+                                    window.openMenu(row, point.position.x, point.position.y);
+                                    search.forceActiveFocus();
+                                }
+                            }
+                            contentItem: Item {
+                                // Application icons keep their colours; other kinds sit in a tonal circle.
+                                ContinuousSurface {
+                                    id: glyph
+                                    width: 28; height: 28; anchors.verticalCenter: parent.verticalCenter
+                                    extent: entry.picture ? Metrics.radiusMedium : height / 2; clipContent: entry.picture
+                                    fill: entry.swatch ? entry.result.preview.content.trim()
+                                        : entry.appIcon ? 'transparent' : entry.selected ? Theme.tokens.layerSelected : Theme.tokens.layerHover
+                                    Image {
+                                        anchors.fill: parent
+                                        visible: entry.picture
+                                        source: entry.picture ? window.fileUrl(entry.result.icon) : ''
+                                        sourceSize: Qt.size(64, 64)
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                    }
+                                    PentadIcon {
+                                        anchors.centerIn: parent
+                                        pixelSize: entry.appIcon ? 28 : 16
+                                        visible: entry.result.category !== 'emoji' && entry.result.category !== 'calc' && !entry.swatch && !entry.picture
+                                        source: entry.result.category === 'clipboard' ? window.clipGlyph(entry.result.preview?.kind)
+                                            : entry.result.category === 'web' ? Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
+                                            : entry.result.category === 'file' ? entry.themedIcon || window.kindGlyph(entry.result.preview?.kind)
+                                            : window.iconSource(entry.result.icon)
+                                        symbolic: !entry.appIcon
+                                        color: entry.selected ? Theme.tokens.text : Theme.tokens.textMuted
+                                    }
+                                    PentadText {
+                                        anchors.centerIn: parent
+                                        visible: entry.result.category === 'emoji' || entry.result.category === 'calc'
+                                        text: entry.result.category === 'emoji' ? entry.result.preview.content : '='
+                                        font.pixelSize: entry.result.category === 'emoji' ? Metrics.textSection : Metrics.textBody
+                                        font.weight: Font.Medium
+                                        color: entry.selected ? Theme.tokens.text : Theme.tokens.textMuted
+                                    }
+                                }
+                                Row {
+                                    x: glyph.width + 12; anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(0, accessory.x - x - 12)
+                                    spacing: Metrics.space2
+                                    PentadText {
+                                        id: title
+                                        width: Math.min(implicitWidth, parent.width)
+                                        text: entry.result.title || ''
+                                        font.weight: entry.selected ? Font.Medium : Font.Normal
+                                        color: entry.selected ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.86)
+                                        textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                    }
+                                    PentadText {
+                                        width: Math.max(0, parent.width - title.width - parent.spacing)
+                                        // The description belongs to the selected row only, and only without the preview.
+                                        visible: width > 24 && text.length > 0
+                                        text: entry.selected && !body.previewing && ['app', 'calc', 'emoji', 'window', 'command', 'source'].includes(entry.result.category)
+                                            ? entry.result.subtitle || '' : ''
+                                        color: Theme.tokens.textMuted
+                                        textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                    }
+                                }
+                                Row {
+                                    id: accessory
+                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Metrics.space1
+                                    readonly property bool quick: row.hovered && !window.spotlight.pending
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 4; height: 4; radius: 2
+                                        visible: entry.pinned && !entry.selected && !accessory.quick
+                                        color: Theme.tokens.accent
+                                    }
+                                    // Without the preview, the selected row says what Enter does; the kind shows
+                                    // only where the section title does not already say it.
+                                    PentadText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: text.length > 0 && !body.previewing && !window.home && !accessory.quick && (!dock.narrow || entry.selected)
+                                        text: entry.selected ? window.spotlight.primaryLabel(entry.result)
+                                            : entry.group !== window.spotlight.group({ category: entry.result.category })
+                                            ? window.kind(entry.result) : ''
+                                        role: 'caption'; color: Theme.tokens.textMuted
+                                        textFormat: Text.PlainText; wrapMode: Text.NoWrap
+                                    }
+                                    PentadIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: entry.selected && !body.previewing && !window.home && !accessory.quick
+                                        pixelSize: 18
+                                        source: Qt.resolvedUrl('../assets/icons/spotlight/return.svg')
+                                        color: Theme.tokens.textMuted
+                                    }
+                                    // The pointer's row offers Pin (apps) and its actions menu.
+                                    RowButton {
+                                        visible: accessory.quick && entry.result.category === 'app'
+                                        label: entry.pinned ? window.services.text('Unpin') : window.services.text('Pin')
+                                        iconSource: Qt.resolvedUrl('../assets/icons/material/stash/push-pin-symbolic.svg')
+                                        active: entry.pinned
+                                        onClicked: { window.spotlight.selectedIndex = entry.at; window.spotlight.pin(); search.forceActiveFocus(); }
+                                    }
+                                    RowButton {
+                                        id: more
+                                        visible: accessory.quick
+                                        label: window.services.text('More actions')
+                                        iconSource: Qt.resolvedUrl('../assets/icons/material/stash/more-horiz-symbolic.svg')
+                                        onClicked: {
+                                            window.spotlight.selectedIndex = entry.at;
+                                            window.openMenu(more, more.width, more.height);
+                                            search.forceActiveFocus();
+                                        }
+                                    }
+                                }
+                            }
+                            background: ContinuousSurface {
+                                extent: height / 2; clipContent: false
+                                fill: entry.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                            }
+                        }
+                    }
+                }
                 Item {
                     id: dock
                     readonly property bool narrow: width < 400
@@ -178,27 +480,30 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.min(window.height / 8, Math.max(12, window.services.config.documents.layout.barHeight + 24))
                     Keys.onPressed: event => window.handleKey(event)
+                    opacity: window.dragOut ? 0.15 : 1
+                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
                     MouseArea { anchors.fill: parent; onClicked: search.forceActiveFocus() }
+                    // The search capsule: the field, then the mode buttons at its end.
                     ContinuousSurface {
                         id: capsule
                         objectName: 'spotlight-capsule'
-                        width: Math.max(0, parent.width - categories.width - 8); height: 56
-                        fill: Theme.tokens.surfaceRaised
+                        width: parent.width; height: 56
+                        fill: window.glassFill
                         extent: height / 2; clipContent: false
                         castsShadow: true
                         ToolButton {
                             id: home
                             x: 10; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36
                             focusPolicy: Qt.NoFocus
-                            readonly property bool nested: window.spotlight.page !== 'results'
-                            Accessible.name: nested ? window.services.text('Back') : window.services.text('Apps')
+                            readonly property bool nested: window.spotlight.page === 'details' || window.browseAll
+                            Accessible.name: nested ? window.services.text('Back') : window.services.text('Search')
                             onClicked: {
-                                if (!window.spotlight.back()) window.spotlight.runAction('mode-app');
+                                if (!window.spotlight.back()) window.browseAll = false;
                                 search.forceActiveFocus();
                             }
                             background: ContinuousSurface {
                                 extent: height / 2; clipContent: false
-                                fill: Qt.alpha(Theme.tokens.text, home.down ? 0.1 : home.hovered ? 0.06 : 0)
+                                fill: home.down ? Theme.tokens.layerSelected : home.hovered && home.nested ? Theme.tokens.layerHover : 'transparent'
                             }
                             contentItem: Item {
                                 PentadIcon {
@@ -207,7 +512,7 @@ PanelWindow {
                                         : '../assets/icons/material/media/search-symbolic.svg')
                                     // The search glyph turns accent while results are on their way.
                                     color: window.spotlight.pending && !home.nested ? Theme.tokens.accent
-                                        : home.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                                        : home.hovered && home.nested ? Theme.tokens.text : Theme.tokens.textMuted
                                     Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                                 }
                             }
@@ -215,34 +520,31 @@ PanelWindow {
                         PentadTextField {
                             id: search
                             x: home.x + home.width + 6; anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, parent.width - x - 20); height: 44
+                            width: Math.max(0, modes.x - x - 8); height: 44
                             leftPadding: 0; rightPadding: 0
                             font.pixelSize: dock.narrow ? Metrics.textSection : Metrics.textTitle
-                            placeholderText: window.services.text('Search, or type > for commands')
+                            placeholderText: dock.narrow ? window.services.text('Search')
+                                : window.services.text('Search apps, files and windows, or type > for commands')
                             text: window.spotlight.query; maximumLength: 256
                             background: Item {}
                             onTextEdited: window.spotlight.query = text
                             Keys.priority: Keys.BeforeItem
                             Keys.onPressed: event => window.handleKey(event)
                         }
-                    }
-                    ContinuousSurface {
-                        id: categories
-                        objectName: 'spotlight-categories'
-                        anchors.right: parent.right
-                        width: modes.width + 20; height: 56
-                        fill: Theme.tokens.surfaceRaised
-                        extent: height / 2; clipContent: false
-                        castsShadow: true
                         Row {
                             id: modes
-                            anchors.centerIn: parent
+                            objectName: 'spotlight-categories'
+                            anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                             spacing: Metrics.space1
                             ModeButton {
-                                label: window.services.text('Apps')
+                                label: window.services.text('All apps')
                                 iconSource: Qt.resolvedUrl('../assets/icons/spotlight/apps.svg')
-                                selected: window.spotlight.page === 'results' && !window.spotlight.query.trim()
-                                onClicked: { window.spotlight.runAction('mode-app'); search.forceActiveFocus(); }
+                                selected: window.browseAll && !window.spotlight.query.trim()
+                                onClicked: {
+                                    if (!window.browseAll) { window.showAllApps(); return; }
+                                    window.browseAll = false;
+                                    search.forceActiveFocus();
+                                }
                             }
                             ModeButton {
                                 label: window.services.text('Clipboard')
@@ -258,182 +560,162 @@ PanelWindow {
                             }
                         }
                     }
+                    // The drop-down: results on the left, the preview on the right; it hugs its rows.
                     ContinuousSurface {
                         id: card
                         objectName: 'spotlight-card'
-                        readonly property int pad: 8
+                        readonly property int pad: 6
                         y: capsule.height + 8
                         width: parent.width
                         height: body.height + 2 * pad + (message.visible ? message.height + 4 : 0)
-                        fill: Theme.tokens.surfaceRaised
+                        fill: window.glassFill
                         extent: Metrics.attachedRadius; clipContent: false
                         castsShadow: true
                         Item {
                             id: body
                             // The preview pane follows the selected result, as in macOS Spotlight; narrow outputs drop it.
-                            readonly property bool previewing: window.spotlight.page === 'results' && !window.emojiMode
+                            readonly property bool previewing: window.spotlight.page !== 'details' && !window.emojiMode && !window.home
                                 && !!window.spotlight.selectedResult && width >= 600
-                            readonly property int paneWidth: 280
-                            // Preview actions: the primary one and the result's own; details and modes live elsewhere.
-                            readonly property var paneActions: window.spotlight.actions.filter(item => item.id !== 'details' && !item.id.startsWith('mode-'))
+                            readonly property int paneWidth: 288
                             x: card.pad; y: card.pad; width: Math.max(0, parent.width - 2 * x)
                             height: Math.max(0, Math.min(window.height - dock.y - card.y - 2 * card.pad - (message.visible ? 24 : 0) - 16,
-                                window.spotlight.page === 'details' ? 320 : window.spotlight.page === 'actions'
-                                ? window.spotlight.actions.length * 40
+                                window.spotlight.page === 'details' ? 320
                                 : window.emojiMode ? emojiGrid.implicitHeight
-                                : list.count === 0 ? 96 : Math.max(previewing ? 424 : 0, Math.min(432, list.contentHeight))))
+                                : window.home ? homeView.implicitHeight
+                                : list.count === 0 ? 96 : Math.max(previewing ? pane.need : 0, Math.min(8 * 44 + 32, list.contentHeight))))
                             SpotlightEmojiGrid {
                                 id: emojiGrid
                                 anchors.fill: parent
-                                visible: window.emojiMode
+                                visible: window.emojiMode && window.spotlight.page !== 'details'
                                 spotlight: window.spotlight
                                 services: window.services
                                 pointerSelects: window.pointerSelects
                             }
+                            // Home: pinned apps as tiles, the next three as rows, then what can be typed.
+                            Column {
+                                id: homeView
+                                objectName: 'spotlight-home'
+                                width: parent.width
+                                visible: window.home
+                                PentadText {
+                                    x: 12; width: parent.width - 24; height: 24
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: window.spotlight.group(window.spotlight.results[0])
+                                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
+                                    textFormat: Text.PlainText; elide: Text.ElideRight
+                                }
+                                Row {
+                                    id: tiles
+                                    width: parent.width
+                                    Repeater {
+                                        model: window.home ? Math.min(6, window.homeCount) : 0
+                                        delegate: ItemDelegate {
+                                            id: tile
+                                            required property int index
+                                            readonly property var result: window.spotlight.results[index] || ({})
+                                            readonly property bool selected: index === window.spotlight.selectedIndex
+                                            objectName: 'spotlight-tile-' + index
+                                            width: tiles.width / 6; height: 92
+                                            hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                            Accessible.name: result.title || ''
+                                            padding: 0
+                                            onClicked: window.spotlight.activate(index)
+                                            onHoveredChanged: if (hovered && window.pointerSelects && !window.spotlight.pending) window.spotlight.selectedIndex = index
+                                            TapHandler {
+                                                acceptedButtons: Qt.RightButton
+                                                onTapped: (point) => {
+                                                    window.spotlight.selectedIndex = tile.index;
+                                                    window.openMenu(tile, point.position.x, point.position.y);
+                                                    search.forceActiveFocus();
+                                                }
+                                            }
+                                            background: ContinuousSurface {
+                                                extent: Metrics.attachedRadius - card.pad; clipContent: false
+                                                fill: tile.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                                            }
+                                            contentItem: Item {
+                                                PentadIcon {
+                                                    id: tileIcon
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    y: 14; pixelSize: 44
+                                                    symbolic: false
+                                                    source: window.iconSource(tile.result.icon)
+                                                }
+                                                PentadText {
+                                                    x: 6; width: parent.width - 12; y: tileIcon.y + 44 + 8
+                                                    horizontalAlignment: Text.AlignHCenter
+                                                    text: tile.result.title || ''
+                                                    role: 'caption'
+                                                    font.weight: tile.selected ? Font.Medium : Font.Normal
+                                                    color: tile.selected ? Theme.tokens.text : Theme.tokens.textStrong
+                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Repeater {
+                                    model: window.home ? window.homeRows : []
+                                    delegate: resultRow
+                                }
+                                Item { width: 1; height: Metrics.space2 }
+                                // What can be typed: a click starts that mode.
+                                Flow {
+                                    x: 6; width: parent.width - 12
+                                    spacing: 6
+                                    Repeater {
+                                        model: [
+                                            { prefix: '', label: window.services.text('All apps'), icon: 'spotlight/apps.svg' },
+                                            { prefix: '=', label: '= ' + window.services.text('Calculate'), icon: '' },
+                                            { prefix: '> ', label: '> ' + window.services.text('Commands'), icon: '' },
+                                            { prefix: 'game ', label: window.services.text('Games'), icon: 'spotlight/game.svg' },
+                                            { prefix: ':', label: ': ' + window.services.text('Emoji'), icon: '' },
+                                            { prefix: '? ', label: '? ' + window.services.text('Search the web'), icon: '' }
+                                        ]
+                                        delegate: ToolButton {
+                                            id: chip
+                                            required property var modelData
+                                            objectName: 'spotlight-chip-' + modelData.prefix.trim()
+                                            height: 28; focusPolicy: Qt.NoFocus
+                                            leftPadding: chip.modelData.icon ? 10 : 12; rightPadding: 12
+                                            Accessible.name: modelData.label
+                                            onClicked: chip.modelData.prefix ? window.typePrefix(chip.modelData.prefix) : window.showAllApps()
+                                            background: ContinuousSurface {
+                                                extent: height / 2; clipContent: false
+                                                fill: chip.down ? Theme.tokens.layerPressed : chip.hovered ? Theme.tokens.layerSelected : Theme.tokens.layerHover
+                                            }
+                                            contentItem: Row {
+                                                spacing: 6
+                                                PentadIcon {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    visible: chip.modelData.icon.length > 0
+                                                    pixelSize: Metrics.panelIcon
+                                                    source: chip.modelData.icon ? Qt.resolvedUrl('../assets/icons/' + chip.modelData.icon) : ''
+                                                    color: chip.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                                                }
+                                                PentadText {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: chip.modelData.label; role: 'caption'
+                                                    color: chip.hovered ? Theme.tokens.text : Theme.tokens.textStrong
+                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Item { width: 1; height: Metrics.space2 }
+                            }
                             ListView {
                                 id: list
-                                width: body.previewing ? parent.width - body.paneWidth - 17 : parent.width
+                                width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
                                 height: parent.height; clip: true
-                                visible: window.spotlight.page === 'results' && !window.emojiMode
-                                model: window.spotlight.results
+                                visible: window.spotlight.page !== 'details' && !window.emojiMode && !window.home
+                                model: window.spotlight.results.length
                                 currentIndex: window.spotlight.selectedIndex
                                 boundsBehavior: Flickable.StopAtBounds
                                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                                delegate: Item {
-                                    id: entry
-                                    required property var modelData
-                                    required property int index
-                                    readonly property string group: window.spotlight.group(modelData)
-                                    readonly property bool section: group.length > 0
-                                        && (index === 0 || group !== window.spotlight.group(window.spotlight.results[index - 1]))
-                                    readonly property bool selected: index === window.spotlight.selectedIndex
-                                    readonly property bool pinned: window.spotlight.history.pinned.includes(modelData.id)
-                                    readonly property string themedIcon: modelData.category === 'file' ? window.fileIcon(modelData.icon) : ''
-                                    readonly property bool appIcon: modelData.category === 'app' || modelData.category === 'window' || themedIcon.length > 0
-                                    // Source items with a picture for an icon (game art) show it in colour, cropped to a tile.
-                                    readonly property bool picture: modelData.category === 'source' && Sources.pictureIcon(modelData.icon)
-                                    // A copied colour shows itself instead of a glyph.
-                                    readonly property bool swatch: modelData.category === 'clipboard' && modelData.preview?.kind === 'color'
-                                    width: list.width; height: 48 + (section ? header.height : 0)
-                                    PentadText {
-                                        id: header
-                                        x: 12; width: parent.width - 24
-                                        height: visible ? (entry.index === 0 ? 24 : 32) : 0
-                                        visible: entry.section
-                                        verticalAlignment: Text.AlignVCenter
-                                        topPadding: entry.index === 0 ? 0 : 8
-                                        text: entry.group; role: 'caption'; font.weight: Font.Medium
-                                        color: Theme.tokens.textMuted
-                                        textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
-                                    }
-                                    ItemDelegate {
-                                        id: row
-                                        y: header.height; width: parent.width; height: 48
-                                        hoverEnabled: true; focusPolicy: Qt.NoFocus
-                                        Accessible.name: entry.modelData.title
-                                        Accessible.description: (entry.pinned ? window.services.text('Pinned. ') : '')
-                                            + (entry.modelData.subtitle || '')
-                                        leftPadding: Metrics.space2; rightPadding: Metrics.space3; topPadding: 0; bottomPadding: 0
-                                        onClicked: window.spotlight.activate(entry.index)
-                                        onHoveredChanged: if (hovered && window.pointerSelects && !window.spotlight.pending) window.spotlight.selectedIndex = entry.index
-                                        TapHandler {
-                                            acceptedButtons: Qt.RightButton
-                                            onTapped: { window.spotlight.selectedIndex = entry.index; window.spotlight.showActions(); search.forceActiveFocus(); }
-                                        }
-                                        contentItem: Item {
-                                            // Application icons keep their colours; other kinds sit in a tonal circle.
-                                            ContinuousSurface {
-                                                id: glyph
-                                                width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
-                                                extent: entry.picture ? Metrics.radiusMedium : height / 2; clipContent: entry.picture
-                                                fill: entry.swatch ? entry.modelData.preview.content.trim()
-                                                    : entry.appIcon ? 'transparent' : Qt.alpha(Theme.tokens.text, entry.selected ? 0.1 : 0.06)
-                                                Image {
-                                                    anchors.fill: parent
-                                                    visible: entry.picture
-                                                    source: entry.picture ? window.fileUrl(entry.modelData.icon) : ''
-                                                    sourceSize: Qt.size(64, 64)
-                                                    fillMode: Image.PreserveAspectCrop
-                                                    asynchronous: true
-                                                }
-                                                PentadIcon {
-                                                    anchors.centerIn: parent
-                                                    pixelSize: entry.appIcon ? 32 : 18
-                                                    visible: entry.modelData.category !== 'emoji' && entry.modelData.category !== 'calc' && !entry.swatch && !entry.picture
-                                                    source: entry.modelData.category === 'clipboard' ? window.clipGlyph(entry.modelData.preview?.kind)
-                                                        : entry.modelData.category === 'web' ? Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
-                                                        : entry.modelData.category === 'file' ? entry.themedIcon || window.kindGlyph(entry.modelData.preview?.kind)
-                                                        : window.iconSource(entry.modelData.icon)
-                                                    symbolic: !entry.appIcon
-                                                    color: entry.selected ? Theme.tokens.text : Theme.tokens.textMuted
-                                                }
-                                                PentadText {
-                                                    anchors.centerIn: parent
-                                                    visible: entry.modelData.category === 'emoji' || entry.modelData.category === 'calc'
-                                                    text: entry.modelData.category === 'emoji' ? entry.modelData.preview.content : '='
-                                                    font.pixelSize: entry.modelData.category === 'emoji' ? Metrics.textTitle : Metrics.textSection
-                                                    font.weight: Font.Medium
-                                                    color: entry.selected ? Theme.tokens.text : Theme.tokens.textMuted
-                                                }
-                                            }
-                                            Row {
-                                                x: glyph.width + 12; anchors.verticalCenter: parent.verticalCenter
-                                                width: Math.max(0, accessory.x - x - 12)
-                                                spacing: Metrics.space2
-                                                PentadText {
-                                                    id: title
-                                                    width: Math.min(implicitWidth, parent.width)
-                                                    text: entry.modelData.title
-                                                    font.weight: entry.selected ? Font.Medium : Font.Normal
-                                                    color: entry.selected ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.86)
-                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
-                                                }
-                                                PentadText {
-                                                    width: Math.max(0, parent.width - title.width - parent.spacing)
-                                                    // The description belongs to the selected row only: less text at rest.
-                                                    visible: width > 24 && text.length > 0
-                                                    text: entry.selected && !body.previewing && ['app', 'calc', 'emoji', 'window', 'command', 'source'].includes(entry.modelData.category)
-                                                        ? entry.modelData.subtitle || '' : ''
-                                                    color: Theme.tokens.textMuted
-                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
-                                                }
-                                            }
-                                            Row {
-                                                id: accessory
-                                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                                spacing: Metrics.space2
-                                                Rectangle {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    width: 4; height: 4; radius: 2
-                                                    visible: entry.pinned && !entry.selected
-                                                    color: Theme.tokens.accent
-                                                }
-                                                // The kind is shown only where the section title does not already say it.
-                                                PentadText {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    visible: text.length > 0 && !body.previewing && (!dock.narrow || entry.selected)
-                                                    text: entry.selected ? window.spotlight.primaryLabel(entry.modelData)
-                                                        : entry.group !== window.spotlight.group({ category: entry.modelData.category })
-                                                        ? window.kind(entry.modelData) : ''
-                                                    role: 'caption'; color: Theme.tokens.textMuted
-                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap
-                                                }
-                                                PentadIcon {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    visible: entry.selected && !body.previewing
-                                                    pixelSize: 18
-                                                    source: Qt.resolvedUrl('../assets/icons/spotlight/return.svg')
-                                                    color: Theme.tokens.textMuted
-                                                }
-                                            }
-                                        }
-                                        background: ContinuousSurface {
-                                            extent: height / 2; clipContent: false
-                                            fill: entry.selected ? Theme.tokens.surfaceOverlay : 'transparent'
-                                        }
-                                    }
-                                }
+                                delegate: resultRow
                                 PentadText {
                                     anchors.centerIn: parent; width: parent.width - 48
                                     horizontalAlignment: Text.AlignHCenter
@@ -444,7 +726,7 @@ PanelWindow {
                             }
                             Rectangle {
                                 objectName: 'spotlight-pane-divider'
-                                x: list.width + 8; width: 1; height: parent.height
+                                x: list.width + 6; y: 6; width: 1; height: parent.height - 12
                                 visible: body.previewing
                                 color: Theme.tokens.text
                                 opacity: 0.07
@@ -465,75 +747,25 @@ PanelWindow {
                                     : category === 'clipboard' ? window.spotlight.selectionImage : ''
                                 readonly property bool clipText: category === 'clipboard' && preview.type !== 'image'
                                 readonly property bool clipColor: category === 'clipboard' && preview.kind === 'color'
-                                x: list.width + 17; width: body.paneWidth; height: parent.height
+                                // An app's open windows, shown as pictures to pick one from.
+                                readonly property var appWindows: category === 'app' && typeof window.spotlight.appWindowsFor === 'function'
+                                    ? window.spotlight.appWindowsFor(result) : []
+                                readonly property int thumbRows: appWindows.length > 2 ? 2 : 1
+                                // The height the pane needs: its facts at the top, the key hints at the foot.
+                                readonly property int need: facts.y + facts.height + Metrics.space4 + hints.height + Metrics.space2
+                                x: list.width + 13; width: body.paneWidth; height: parent.height
                                 visible: body.previewing
-                                // The result's actions fill the bottom of the pane; the first one is what Enter does.
                                 Column {
-                                    id: paneActions
-                                    objectName: 'spotlight-pane-actions'
-                                    x: 8; width: parent.width - 16
-                                    anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space2
-                                    spacing: Metrics.space1
-                                    Repeater {
-                                        model: body.paneActions
-                                        delegate: ToolButton {
-                                            id: actionButton
-                                            required property var modelData
-                                            required property int index
-                                            width: paneActions.width; height: 36
-                                            focusPolicy: Qt.NoFocus
-                                            enabled: !window.spotlight.pending
-                                            Accessible.name: modelData.label
-                                            onClicked: { window.spotlight.runAction(modelData.id); search.forceActiveFocus(); }
-                                            background: ContinuousSurface {
-                                                extent: height / 2; clipContent: false
-                                                fill: Qt.alpha(Theme.tokens.text, actionButton.down ? 0.18 : actionButton.hovered ? 0.15
-                                                    : actionButton.index === 0 ? 0.12 : 0.05)
-                                            }
-                                            contentItem: Item {
-                                                PentadText {
-                                                    anchors.centerIn: parent
-                                                    text: actionButton.modelData.label
-                                                    font.weight: actionButton.index === 0 ? Font.Medium : Font.Normal
-                                                    // Delete warns only once the pointer is on it.
-                                                    color: actionButton.modelData.id === 'delete' && actionButton.hovered ? Theme.tokens.error : Theme.tokens.text
-                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap
-                                                }
-                                                PentadText {
-                                                    visible: actionButton.index > 0 && actionButton.hovered && text.length > 0
-                                                    anchors.right: parent.right; anchors.rightMargin: Metrics.space3
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: actionButton.modelData.shortcut
-                                                    role: 'caption'; color: Theme.tokens.textMuted
-                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap
-                                                }
-                                                // Enter runs the first action; the keycap says so without a loose arrow beside the label.
-                                                Rectangle {
-                                                    visible: actionButton.index === 0
-                                                    anchors.right: parent.right; anchors.rightMargin: Metrics.space2
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    width: 26; height: 20; radius: height / 2
-                                                    color: Qt.alpha(Theme.tokens.text, 0.1)
-                                                    PentadIcon {
-                                                        anchors.centerIn: parent
-                                                        pixelSize: 12
-                                                        source: Qt.resolvedUrl('../assets/icons/spotlight/return.svg')
-                                                        color: Theme.tokens.textMuted
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Column {
-                                    x: 8; y: 16; width: parent.width - 16
+                                    id: facts
+                                    x: 8; y: 8; width: parent.width - 16
                                     spacing: 0
                                     Item {
                                         id: hero
-                                        // Clipboard text gets the room the title and subtitle leave free, sized to its lines.
                                         width: parent.width
-                                        height: pane.category === 'calc' ? 72 : pane.category === 'file' ? 120
-                                            : pane.clipText && !pane.clipColor ? Math.min(200, Math.max(72, clipBody.implicitHeight + 24)) : 152
+                                        height: pane.appWindows.length ? pane.thumbRows * (pane.thumbRows > 1 ? 68 : 96) + (pane.thumbRows - 1) * 8
+                                            : pane.category === 'calc' ? 72 : pane.category === 'file' ? 120
+                                            : pane.category === 'app' || pane.category === 'window' ? 80
+                                            : pane.clipText && !pane.clipColor ? Math.min(200, Math.max(72, clipBody.implicitHeight + 24)) : 136
                                         ContinuousSurface {
                                             id: thumbnail
                                             anchors.fill: parent
@@ -544,7 +776,7 @@ PanelWindow {
                                                 id: picture
                                                 anchors.fill: parent
                                                 source: pane.imageSource
-                                                sourceSize: Qt.size(560, 336)
+                                                sourceSize: Qt.size(576, 272)
                                                 fillMode: Image.PreserveAspectCrop
                                                 asynchronous: true; cache: false
                                             }
@@ -575,7 +807,7 @@ PanelWindow {
                                             textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
                                         }
                                         ContinuousSurface {
-                                            anchors.centerIn: parent; width: 72; height: 72
+                                            anchors.centerIn: parent; width: 64; height: 64
                                             visible: pane.category === 'web' || pane.category === 'command'
                                                 || (pane.category === 'source' && (!pane.sourceImage || picture.status === Image.Error))
                                                 || (pane.fileIconShown && !pane.themedIcon)
@@ -583,7 +815,7 @@ PanelWindow {
                                             extent: height / 2
                                             fill: Qt.alpha(Theme.tokens.text, 0.06)
                                             PentadIcon {
-                                                anchors.centerIn: parent; pixelSize: 32
+                                                anchors.centerIn: parent; pixelSize: 28
                                                 source: pane.category === 'web' ? Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
                                                     : pane.category === 'command' || pane.category === 'source' ? window.iconSource(pane.result.icon)
                                                     : pane.category === 'file' ? window.kindGlyph(pane.preview.kind)
@@ -592,13 +824,61 @@ PanelWindow {
                                             }
                                         }
                                         PentadIcon {
-                                            anchors.centerIn: parent; pixelSize: 72
-                                            visible: pane.category === 'app' || pane.category === 'window' || (pane.fileIconShown && pane.themedIcon.length > 0)
+                                            anchors.centerIn: parent; pixelSize: 64
+                                            visible: !pane.appWindows.length && (pane.category === 'app' || pane.category === 'window'
+                                                || (pane.fileIconShown && pane.themedIcon.length > 0))
                                             symbolic: false
                                             source: pane.category === 'app' || pane.category === 'window' ? window.iconSource(pane.result.icon) : pane.themedIcon
                                         }
+                                        // Each open window as a picture; a click goes to exactly that window.
+                                        Grid {
+                                            objectName: 'spotlight-app-windows'
+                                            anchors.fill: parent
+                                            visible: pane.appWindows.length > 0
+                                            columns: 2; spacing: 8
+                                            Repeater {
+                                                model: body.previewing ? pane.appWindows.slice(0, 4) : []
+                                                delegate: ItemDelegate {
+                                                    id: shot
+                                                    required property var modelData
+                                                    width: (hero.width - 8) / 2
+                                                    height: pane.thumbRows > 1 ? 68 : 96
+                                                    hoverEnabled: true; focusPolicy: Qt.NoFocus; padding: 0
+                                                    Accessible.name: modelData.title || ''
+                                                    onClicked: window.spotlight.switchToWindow(pane.result, shot.modelData.address)
+                                                    background: Item {}
+                                                    contentItem: Item {
+                                                        ContinuousSurface {
+                                                            id: frame
+                                                            width: parent.width; height: parent.height - 20
+                                                            extent: Metrics.radiusMedium
+                                                            fill: shot.hovered ? Theme.tokens.layerPressed : Theme.tokens.layerHover
+                                                            ScreencopyView {
+                                                                anchors.fill: parent
+                                                                captureSource: window.toplevelFor(shot.modelData.address)
+                                                                live: false; paintCursor: false
+                                                                constraintSize: Qt.size(width * 2, height * 2)
+                                                            }
+                                                            Rectangle {
+                                                                anchors.fill: parent
+                                                                color: Theme.tokens.text
+                                                                opacity: shot.down ? 0.14 : shot.hovered ? 0.08 : 0
+                                                            }
+                                                        }
+                                                        PentadText {
+                                                            y: frame.height + 2; width: parent.width; height: 18
+                                                            verticalAlignment: Text.AlignVCenter
+                                                            text: shot.modelData.title || ''
+                                                            role: 'caption'
+                                                            color: shot.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                                                            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
-                                    Item { width: 1; height: 16 }
+                                    Item { width: 1; height: 12 }
                                     PentadText {
                                         width: parent.width
                                         visible: pane.category !== 'calc' && (pane.category !== 'clipboard' || pane.clipColor)
@@ -608,19 +888,20 @@ PanelWindow {
                                         textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
                                         maximumLineCount: 2; elide: Text.ElideRight
                                     }
-                                    Item { width: 1; height: 4 }
+                                    Item { width: 1; height: 2 }
                                     PentadText {
                                         width: parent.width
-                                        visible: pane.category !== 'clipboard'
+                                        visible: pane.category !== 'clipboard' && text.length > 0
                                         horizontalAlignment: Text.AlignHCenter
-                                        text: pane.category === 'web' ? pane.preview.metadata?.Query || '' : pane.result?.subtitle || ''
-                                        color: Theme.tokens.textMuted
+                                        // An app with windows says where they are; others keep their description.
+                                        text: pane.appWindows.length ? window.windowsFact(pane.appWindows)
+                                            : pane.category === 'web' ? pane.preview.metadata?.Query || '' : pane.result?.subtitle || ''
+                                        role: 'caption'; color: Theme.tokens.textMuted
                                         textFormat: Text.PlainText; wrapMode: Text.Wrap
                                         maximumLineCount: 3; elide: Text.ElideRight
                                     }
-                                    Item { width: 1; height: facts.visible && pane.category !== 'clipboard' ? 16 : 0 }
                                     Column {
-                                        id: facts
+                                        id: factRows
                                         readonly property var rows: pane.category === 'clipboard'
                                             ? window.clipFacts(pane.result, window.spotlight.selectionText)
                                             : pane.category === 'window' ? [[window.services.text('Workspace'), String(pane.result.workspace ?? '')]]
@@ -635,10 +916,10 @@ PanelWindow {
                                         width: parent.width; topPadding: Metrics.space2
                                         visible: rows.length > 0
                                         Repeater {
-                                            model: facts.rows
+                                            model: factRows.rows
                                             delegate: Item {
                                                 required property var modelData
-                                                width: facts.width; height: 24
+                                                width: factRows.width; height: 24
                                                 PentadText {
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     text: parent.modelData[0]; role: 'caption'; color: Theme.tokens.textMuted
@@ -655,48 +936,50 @@ PanelWindow {
                                         }
                                     }
                                 }
-                            }
-                            ListView {
-                                id: commands
-                                anchors.fill: parent; clip: true
-                                visible: window.spotlight.page === 'actions'
-                                model: window.spotlight.actions
-                                currentIndex: window.spotlight.actionIndex
-                                boundsBehavior: Flickable.StopAtBounds
-                                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-                                delegate: ItemDelegate {
-                                    id: action
-                                    required property var modelData
-                                    required property int index
-                                    readonly property bool selected: index === window.spotlight.actionIndex
-                                    width: commands.width; height: 40
-                                    hoverEnabled: true; focusPolicy: Qt.NoFocus
-                                    Accessible.name: modelData.label
-                                    enabled: !window.spotlight.pending || modelData.id.startsWith('mode-')
-                                    leftPadding: Metrics.space3; rightPadding: Metrics.space3; topPadding: 0; bottomPadding: 0
-                                    onClicked: window.spotlight.runAction(modelData.id)
-                                    onHoveredChanged: if (hovered && window.pointerSelects) window.spotlight.actionIndex = index
-                                    contentItem: Item {
-                                        PentadText {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: Math.max(0, parent.width - shortcut.width - 16)
-                                            text: action.modelData.label
-                                            font.weight: action.selected ? Font.Medium : Font.Normal
-                                            color: action.selected ? Theme.tokens.text : Qt.alpha(Theme.tokens.text, 0.86)
-                                            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                // What the keys do, as buttons: the mouse can do all of it too.
+                                Column {
+                                    id: hints
+                                    objectName: 'spotlight-pane-actions'
+                                    x: 8; width: parent.width - 16
+                                    anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space1
+                                    spacing: 2
+                                    Repeater {
+                                        model: window.spotlight.hints || []
+                                        delegate: ToolButton {
+                                            id: hint
+                                            required property var modelData
+                                            required property int index
+                                            width: hints.width; height: 30
+                                            focusPolicy: Qt.NoFocus
+                                            enabled: !window.spotlight.pending
+                                            Accessible.name: modelData.label
+                                            leftPadding: 8; rightPadding: 6
+                                            onClicked: {
+                                                if (hint.modelData.id === 'more') window.openMenu(hint, 0, 0);
+                                                else window.spotlight.runAction(hint.modelData.id);
+                                                search.forceActiveFocus();
+                                            }
+                                            background: ContinuousSurface {
+                                                extent: height / 2; clipContent: false
+                                                fill: hint.down ? Theme.tokens.layerPressed : hint.hovered ? Theme.tokens.layerWell : 'transparent'
+                                            }
+                                            contentItem: Item {
+                                                PentadText {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: Math.max(0, parent.width - keycap.width - 8)
+                                                    text: hint.modelData.label
+                                                    role: 'caption'
+                                                    font.weight: hint.index === 0 ? Font.Medium : Font.Normal
+                                                    color: hint.index === 0 || hint.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                                }
+                                                Keycap {
+                                                    id: keycap
+                                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                                    keys: hint.modelData.keys
+                                                }
+                                            }
                                         }
-                                        PentadText {
-                                            id: shortcut
-                                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                            text: action.modelData.shortcut
-                                            role: 'caption'; color: Theme.tokens.textMuted
-                                            textFormat: Text.PlainText; wrapMode: Text.NoWrap
-                                            opacity: action.selected ? 1 : 0
-                                        }
-                                    }
-                                    background: ContinuousSurface {
-                                        extent: Metrics.attachedRadius - card.pad; clipContent: false
-                                        fill: action.selected ? Theme.tokens.surfaceOverlay : 'transparent'
                                     }
                                 }
                             }
@@ -748,11 +1031,79 @@ PanelWindow {
                         }
                     }
                 }
+                // The actions menu: at the pointer after a right-click or ⋯, beside the selection from the keyboard.
+                // A press anywhere else closes it, like any menu on the desktop.
+                Item {
+                    id: menuLayer
+                    anchors.fill: parent
+                    visible: window.spotlight.page === 'actions'
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.AllButtons
+                        onPressed: { window.spotlight.back(); search.forceActiveFocus(); }
+                    }
+                    ContinuousSurface {
+                        id: menu
+                        objectName: 'spotlight-menu'
+                        // From the keyboard the menu sits at the preview's foot, or under the selected row without it.
+                        readonly property point keyboardPoint: body.previewing
+                            ? body.mapToItem(root, pane.x + 8, Math.max(0, pane.height - height))
+                            : body.mapToItem(root, Math.max(0, body.width - width - 8), Math.min(body.height, 48))
+                        readonly property point at: window.menuPoint.x >= 0 ? window.menuPoint : keyboardPoint
+                        width: 248; height: menuColumn.implicitHeight + 12
+                        x: Math.max(8, Math.min(root.width - width - 8, at.x))
+                        y: Math.max(8, Math.min(root.height - height - 8, at.y))
+                        fill: window.glassFill
+                        extent: Metrics.radiusLarge; clipContent: false
+                        castsShadow: true
+                        Column {
+                            id: menuColumn
+                            x: 6; y: 6; width: parent.width - 12
+                            Repeater {
+                                model: menuLayer.visible ? window.spotlight.actions : []
+                                delegate: ItemDelegate {
+                                    id: action
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool selected: index === window.spotlight.actionIndex
+                                    readonly property bool danger: modelData.id === 'delete'
+                                    width: menuColumn.width; height: 34
+                                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    Accessible.name: modelData.label
+                                    enabled: !window.spotlight.pending
+                                    leftPadding: 10; rightPadding: 8; topPadding: 0; bottomPadding: 0
+                                    onClicked: { window.spotlight.runAction(modelData.id); search.forceActiveFocus(); }
+                                    onHoveredChanged: if (hovered && window.pointerSelects) window.spotlight.actionIndex = index
+                                    contentItem: Item {
+                                        PentadText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Math.max(0, parent.width - shortcut.width - 12)
+                                            text: action.modelData.label
+                                            color: action.danger ? Theme.tokens.error
+                                                : action.selected ? Theme.tokens.text : Theme.tokens.textStrong
+                                            textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                        }
+                                        Keycap {
+                                            id: shortcut
+                                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                            visible: keys.length > 0
+                                            keys: window.keyLabel(action.modelData.shortcut)
+                                        }
+                                    }
+                                    background: ContinuousSurface {
+                                        extent: Metrics.radiusLarge - 6; clipContent: false
+                                        fill: action.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
     HyprlandFocusGrab {
-        active: window.visible; windows: [window]
+        active: window.visible && !window.dragOut; windows: [window]
         onCleared: if (window.visible) window.spotlight.close()
     }
 }

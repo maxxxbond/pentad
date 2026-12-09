@@ -72,7 +72,12 @@ const lastPart = value => String(value || '').replace(/\.desktop$/, '').split('.
 // name. The program only counts when no other entry runs it and it gets no URL: Steam games all run
 // `steam steam://…` and browser web apps run the browser, and those must still launch.
 export function appWindow(app, windows, apps = []) {
-  if (!app || typeof app.id !== 'string' || !Array.isArray(windows)) return null;
+  return appWindows(app, windows, apps)[0] || null;
+}
+
+// Every open window of an app, most recently focused first.
+export function appWindows(app, windows, apps = []) {
+  if (!app || typeof app.id !== 'string' || !Array.isArray(windows)) return [];
   const keys = new Set([classToken(app.id), classToken(app.startupClass)]);
   if (app.id.replace(/\.desktop$/, '').includes('.')) keys.add(classToken(lastPart(app.id)));
   const exec = String(app.exec || '');
@@ -83,14 +88,15 @@ export function appWindow(app, windows, apps = []) {
     if (shared <= 1) keys.add(classToken(name));
   }
   keys.delete('');
-  let best = null;
+  const found = [];
   for (const window of windows) {
     if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]+$/i.test(window.address)) continue;
     const classes = [window.class, window.initialClass].filter(Boolean);
     if (!classes.some(value => keys.has(classToken(value)) || (String(value).includes('.') && keys.has(classToken(lastPart(value))))))
       continue;
     const order = Number.isInteger(window.focusHistoryID) && window.focusHistoryID >= 0 ? window.focusHistoryID : Infinity;
-    if (!best || order < best.order) best = { window, order };
+    found.push({ window, order });
   }
-  return best ? best.window : null;
+  // A stable sort keeps listing order among windows Hyprland gives no focus history.
+  return found.sort((a, b) => (a.order === b.order ? 0 : a.order < b.order ? -1 : 1)).map(item => item.window);
 }

@@ -14,14 +14,24 @@ For Lua configuration, load `quickshell/defaults/hyprland-quickshell.lua`, which
 
 Search prefixes: `= 24 * 7`, `:fire`, `cb token`, `? arch hyprland`, `> lock` (commands). Ordinary text searches applications, open windows, files and result sources, and adds DuckDuckGo. The apps button or ↓ with an empty field opens pinned, recent and installed applications.
 
-The launcher is an 800px dock centered at the top of the active monitor, with width constrained on narrower outputs. A 56px search capsule holds the search/back button; beside it, as in macOS Tahoe, a separate capsule groups circular buttons for applications, clipboard and emoji; a detached results card with 24px continuous corners sits 8px below it. Results are grouped under muted section titles (pinned, recent, applications, calculator, files, web search) and use full-colour icons. The selected row gets a tonal surface. While the preview pane is shown, rows carry only an icon and a name; on narrow outputs the selected row shows its primary action with ↵ and other rows their kind where the section title does not already say it. A 280px preview pane on the right follows the selection, as in macOS Spotlight: a large application icon with its description, a picture thumbnail, a file's kind, size and modification date, the calculator result, or clipboard text and images. The bottom of the pane lists the selected result's actions as capsule buttons: the primary one (what Enter does) first, then Pin, Show in folder, Copy path or Delete as they apply. Outputs narrower than about 620px drop the pane, and the emoji grid keeps its own preview. The list scrolls within 432px. Surfaces use Pentad theme tokens and Geist, without outlines or accent fills. The workspace overview remains a separate feature.
+The launcher is an 800px dock centered at the top of the active monitor, with width constrained on narrower outputs. A 56px search capsule holds the search/back button, the field, and at its end three circular buttons: all apps, clipboard and emoji. A drop-down card with 24px continuous corners sits 8px below it and hugs its rows: it is as tall as its results (up to eight rows of 44px) and never shorter than the preview needs. Both surfaces and the actions menu are translucent; `hyprland-quickshell.lua` adds a layer rule that blurs what is behind the `pentad-spotlight` namespace (`ignore_alpha` keeps the clear rest of the overlay and the shadows unblurred). Without that rule they stay readable as near-opaque surfaces.
+
+**Home.** With nothing typed, the card shows the first six home results (pins, then recent launches, then installed apps) as 92px tiles with 44px icons, the next three as rows, and chips for what can be typed: All apps, `=` calculate, `>` commands, games, `:` emoji and `?` web search. A chip types its prefix; All apps (also the first mode button, or ↓ on the last row) lists every app, and Esc or the back button returns home. ←/→ walk the tiles and ↓ goes from the tiles to the rows.
+
+**Results and preview.** Results are grouped under muted section titles and use full-colour icons; the selected row gets a tonal surface. A 288px preview pane on the right follows the selection: an app's open windows as pictures (click one to go to exactly that window) with their count and workspaces, or its icon and description; a picture thumbnail; a file's kind, size and modification date; the calculator result; clipboard text and images. The foot of the pane says what the keys do as clickable rows with keycaps: Enter, Shift+Enter (new window for an app that has one, copy or paste for the clipboard, show in folder for a file) and Tab for more actions. Outputs narrower than about 620px drop the pane; then the selected row shows its primary action with ↵. The emoji grid keeps its own preview.
+
+**Mouse.** Hover moves the selection only after the pointer itself moves, so rows sliding under a resting cursor never take it from the keyboard. The row under the pointer shows Pin (apps) and ⋯; ⋯, a right-click or Tab open the result's actions as a small menu at the pointer (beside the selection from the keyboard), and a press anywhere else closes it. A file row drags out into any app as a `text/uri-list`: while the compositor holds the drag the overlay lets the pointer through, and Spotlight closes once the drag ends.
+
+Surfaces use Pentad theme tokens and Geist, without outlines or accent fills. The workspace overview remains a separate feature.
 
 | Shortcut | Action |
 | --- | --- |
 | ↑ / ↓, Ctrl+N / Ctrl+P | Select a result or action |
 | Enter, click result | Run the primary action |
 | Alt+1…9 | Run a visible result by position |
-| Tab, Ctrl+K, right-click result | Open contextual actions |
+| Shift+Enter | New window (app with a window), the other clipboard choice, show a file in its folder |
+| Tab, Ctrl+K, right-click result, ⋯ | Open the actions menu |
+| ← / → (home) | Walk the pinned tiles |
 | Ctrl+Space | Open selected result details |
 | Ctrl+Shift+P | Pin/unpin an application |
 | Ctrl+C | Copy a supported result when no input or preview text is selected |

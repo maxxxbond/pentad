@@ -32,7 +32,8 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   const Qt = { ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
   for (const [, key] of handler.matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
   const moves = [];
-  const context = vm.createContext({ Qt, emojiMode: true,
+  const context = vm.createContext({ Qt, emojiMode: true, home: false, homeCount: 0, browseAll: false,
+    openMenu() { moves.push('menu'); },
     search: { cursorPosition: 3, length: 3, selectedText: '' },
     spotlight: { pending: false, page: 'results', move(delta) { moves.push(delta); } },
     emojiGrid: { move(direction) { moves.push(direction); } },
@@ -56,6 +57,19 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   context.spotlight.page = 'actions';
   key('Key_Down');
   assert.deepEqual(moves, ['down', 'right', 1], 'action-list navigation stays linear');
+  // Home: arrows walk the six tiles, ↓ drops to the rows, and ↓ on the last row opens all apps.
+  Object.assign(context, { home: true, homeCount: 9 });
+  context.spotlight.page = 'results';
+  context.spotlight.selectedIndex = 0;
+  assert.equal(key('Key_Right'), true);
+  assert.equal(context.spotlight.selectedIndex, 1);
+  key('Key_Down');
+  assert.equal(context.spotlight.selectedIndex, 6, 'from the tiles ↓ goes to the first row');
+  context.spotlight.selectedIndex = 8;
+  key('Key_Down');
+  assert.equal(context.browseAll, true, '↓ past the last row lists all apps');
+  assert.equal(key('Key_Tab'), true);
+  assert.equal(moves.at(-1), 'menu', 'Tab opens the actions menu');
 });
 
 test('intent precedence, clean queries and input length are bounded', () => {

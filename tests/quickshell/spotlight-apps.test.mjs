@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appWindow, iconCandidates, indexApplications } from '../../quickshell/logic/spotlight-apps.mjs';
+import { appWindow, appWindows, iconCandidates, indexApplications } from '../../quickshell/logic/spotlight-apps.mjs';
 import { searchIndexedApps } from '../../quickshell/logic/spotlight-providers.mjs';
 import { parseHistory, rankResults } from '../../quickshell/logic/spotlight-dispatch.mjs';
 
@@ -105,4 +105,8 @@ test('an app result finds its open window so the launcher switches to it instead
   assert.equal(appWindow(app('Files'), [{ address: '0xa', class: '', initialClass: 'org.gnome.Nautilus' }], apps).address, '0xa');
   assert.equal(appWindow(null, windows, apps), null);
   assert.equal(appWindow(app('Files'), null, apps), null);
+  assert.deepEqual(appWindows(app('Files'), windows, apps).map(window => window.address), ['0x2', '0x1'],
+    'every window of the app, most recently focused first');
+  assert.deepEqual(appWindows(app('Web app'), windows, apps), []);
+  assert.deepEqual(appWindows(null, windows, apps), []);
 });

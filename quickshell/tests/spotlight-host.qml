@@ -42,10 +42,13 @@ ShellRoot {
                 { id: 'delete', label: 'Delete', shortcut: 'Ctrl+Delete' }] : []),
             ...(selectedResult?.category === 'file' ? [{ id: 'reveal', label: 'Show in folder', shortcut: '' },
                 { id: 'copy-path', label: 'Copy path', shortcut: 'Ctrl+C' }] : []),
-            { id: 'details', label: 'Learn more', shortcut: 'Ctrl+Space' },
-            { id: 'mode-app', label: 'Apps', shortcut: '' },
-            { id: 'mode-clipboard', label: 'Clipboard', shortcut: 'cb' },
-            { id: 'mode-emoji', label: 'Emoji', shortcut: ':' }
+            { id: 'details', label: 'Learn more', shortcut: 'Ctrl+Space' }
+        ]
+        readonly property var hints: !selectedResult ? [] : [
+            { id: 'primary', label: primaryLabel(selectedResult), keys: '↵' },
+            ...(selectedResult.category === 'clipboard' ? [{ id: 'copy', label: 'Copy', keys: '⇧↵' }] : []),
+            ...(selectedResult.category === 'file' ? [{ id: 'reveal', label: 'Show in folder', keys: '⇧↵' }] : []),
+            { id: 'more', label: 'More actions', keys: 'Tab' }
         ]
         function group(result) {
             if (!result) return '';
@@ -62,6 +65,8 @@ ShellRoot {
         function showActions() { page = page === 'actions' ? 'results' : 'actions'; }
         function showDetails() {}
         function activate(index) { return false; }
+        function appWindowsFor(result) { return []; }
+        function switchToWindow(result, address) { return false; }
         function move(delta) {}
         function pin() {}
         function close() {}
@@ -110,13 +115,24 @@ ShellRoot {
             if (root.phase === 0) {
                 if (capsule) capsule.parent.parent = backdrop;
                 root.check('capsule-and-card-exist', !!capsule && !!card);
-                root.check('home-list-shows-all-rows', !!card && card.height >= 6 * 48, String(card?.height));
+                const homeView = root.find(host.contentItem, 'spotlight-home');
+                root.check('home-shows-tiles-and-chips', !!homeView && homeView.visible && !!root.find(host.contentItem, 'spotlight-tile-5')
+                    && !!root.find(host.contentItem, 'spotlight-chip-='));
+                root.check('home-has-no-preview', !root.find(host.contentItem, 'spotlight-preview').visible);
+                root.capture('', () => {
+                    host.browseAll = true;
+                    root.phase = 7; step.restart();
+                });
+            } else if (root.phase === 7) {
+                const card = root.find(host.contentItem, 'spotlight-card');
+                root.check('all-apps-list-shows-all-rows', !!card && card.height >= 6 * 44, String(card?.height));
                 const actions = root.find(host.contentItem, 'spotlight-pane-actions');
-                root.check('preview-pane-lists-the-selection-actions', !!actions && actions.visible && actions.children.length >= 2,
+                root.check('preview-pane-lists-the-key-hints', !!actions && actions.visible && actions.children.length >= 3,
                     String(actions?.children.length));
                 const pane = root.find(host.contentItem, 'spotlight-preview');
                 root.check('preview-pane-follows-selection', !!pane && pane.visible);
-                root.capture('', () => {
+                root.capture('.all-apps', () => {
+                    host.browseAll = false;
                     root.spotlight.query = '24*7';
                     root.spotlight.results = [
                         { id: 'math-24*7', category: 'calc', title: '168', subtitle: '24*7 = 168', preview: { content: '168' } },
@@ -151,6 +167,8 @@ ShellRoot {
                 root.spotlight.actionIndex = 1;
                 root.phase = 3; step.restart();
             } else if (root.phase === 3) {
+                const menu = root.find(host.contentItem, 'spotlight-menu');
+                root.check('actions-open-as-a-menu-over-the-list', !!menu && menu.visible && menu.width < 300, String(menu?.width));
                 root.spotlight.page = 'results';
                 root.spotlight.query = 'cb ';
                 const clip = (id, title, kind, extra) => Object.assign({ id: 'clip-' + id, category: 'clipboard', title: title,

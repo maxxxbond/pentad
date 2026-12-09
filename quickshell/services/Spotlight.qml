@@ -126,11 +126,16 @@ QtObject {
             { id: 'reveal', label: tr('Show in folder'), shortcut: '' },
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
         { id: 'details', label: tr('Show details'), shortcut: 'Ctrl+Space' }
-        ] : []),
-        { id: 'mode-app', label: tr('Apps'), shortcut: '' },
-        { id: 'mode-clipboard', label: tr('Clipboard'), shortcut: 'cb' },
-        { id: 'mode-emoji', label: 'Emoji', shortcut: ':' },
-        { id: 'mode-command', label: tr('Commands'), shortcut: '>' }
+        ] : [])
+    ]
+    // What Enter, Shift+Enter and Tab do for the selection, for the hints at the foot of the preview.
+    readonly property var hints: !selectedResult || pending ? [] : [
+        { id: 'primary', label: primaryLabel(selectedResult), keys: '↵' },
+        ...(appWindowFor(selectedResult) ? [{ id: 'new-window', label: tr('New window'), keys: '⇧↵' }]
+            : selectedResult.category === 'clipboard' && clipboardPastes ? [{ id: 'copy', label: tr('Copy'), keys: '⇧↵' }]
+            : selectedResult.category === 'clipboard' && pasteTarget ? [{ id: 'paste', label: tr('Paste'), keys: '⇧↵' }]
+            : selectedResult.category === 'file' ? [{ id: 'reveal', label: tr('Show in folder'), keys: '⇧↵' }] : []),
+        { id: 'more', label: tr('More actions'), keys: 'Tab' }
     ]
     onQueryChanged: {
         page = 'results'; previewImage = ''; error = ''; status = '';
@@ -296,6 +301,20 @@ QtObject {
         return services.hyprland.nativeClientRows().rows.filter(row => row.mapped !== false)
             .map(row => ({ address: row.address, title: row.title, class: row.class || row.initialClass,
                 initialClass: row.initialClass, focusHistoryID: row.focusHistoryID, workspace: row.workspace?.id ?? '' }));
+    }
+    // Every open window of an app result, most recently focused first.
+    function appWindowsFor(result) {
+        if (result?.category !== 'app' || !openWindows.length) return [];
+        const id = result.actions[0]?.data?.desktopId;
+        const app = catalog.find(entry => entry.id === id);
+        return app ? Apps.appWindows(app, openWindows, catalog) : [];
+    }
+    // A window picked in the preview of its app: counts as using the app, like Enter does.
+    function switchToWindow(result, address) {
+        if (services.preview || services.safeMode || pending || !/^0x[0-9a-fA-F]+$/.test(address)) return false;
+        if (result) remember(result);
+        close();
+        return focusWindow(address);
     }
     // The open window of an app result, or null.
     function appWindowFor(result) {
@@ -479,7 +498,10 @@ QtObject {
         else if (!pending) { moveDirection = delta < 0 ? -1 : 1; session.move(delta); selectedIndex = session.selected; }
     }
     function back() { if (page === 'results') return false; page = 'results'; previewImage = ''; return true; }
-    function showActions() { page = page === 'actions' ? 'results' : 'actions'; actionIndex = 0; }
+    function showActions() {
+        if (page !== 'actions' && !actions.length) return;
+        page = page === 'actions' ? 'results' : 'actions'; actionIndex = 0;
+    }
     function showDetails() {
         if (!selectedResult || pending) return;
         if (page === 'details') { back(); return; }

@@ -12,6 +12,14 @@ hl.layer_rule({
     blur = false,
     blur_popups = false,
 })
+-- Spotlight's search capsule, results and menu are translucent: the compositor blurs what is behind
+-- them, and ignore_alpha keeps the clear rest of the full-screen overlay and the soft shadows unblurred.
+hl.layer_rule({
+    name = "pentad-spotlight-glass",
+    match = { namespace = "^pentad-spotlight$" },
+    blur = true,
+    ignore_alpha = 0.5,
+})
 -- If the lock screen crashes, the session stays locked on a solid screen; this lets
 -- `pentad lock` start hyprlock to take over that lock instead of leaving only a TTY way back.
 hl.config({ misc = { allow_session_lock_restore = true } })
