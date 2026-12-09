@@ -29,12 +29,23 @@ Accent, status and artwork colours may still be weakened in place (`Qt.alpha(The
 ## Space, shape and type
 
 - **Spacing** is `Metrics.space1`–`space6`: 4, 8, 12, 16, 24, 32.
-- **Radii**: `radiusTag` 4, `radiusSmall` 6, `radiusMedium` 8, `radiusCard` 14, `radiusLarge` 16, `radiusPill` for capsules, plus the named surfaces (`radiusPopover`, `radiusRow`, `radiusBlock`, `attachedRadius`). Nested radii are concentric: inner = outer − padding.
+- **Radii**: `radiusTag` 4, `radiusSmall` 6, `radiusMedium` 8, `radiusCard` 14, `radiusLarge` 16, `radiusPill` for capsules, plus the named surfaces (`radiusPopover`, `radiusRow`, `radiusBlock`, `attachedRadius`). Nested and neighbouring corners are concentric; see [Concentric corners](#concentric-corners).
 - **Text** is `textCaption` 12, `textBody` 14, `textSection` 16, `textTitle` 20. An icon's `pixelSize` is an icon size (`panelIcon`, `statusIcon`, …), not a text role.
 - **A value between two steps goes to the larger one** (2 and 3 → 4, 6 → 8, 10 → 12, 14 → 16, 20 → 24), so a snap never takes air away. Secondary text (a monitor name, a page range, a hover time) is `textCaption`; a heading is `textTitle`. A circle or capsule takes `height / 2`, not a number.
 - **Unavailable is one strength.** A control that cannot be used fades to `Metrics.stateDisabled`, which is the strength of `textFaint` (45 % dark, 35 % light), and a label that is drawn apart from its fill takes `textFaint`. A control that is only busy keeps its strength.
 - **The keyboard focus ring** drawn as a border is `Metrics.focusRing` (2 px) wide on every control. A `ContinuousSurface` (fields, cards, rows) draws a 1 px edge by default; where that edge is the focus mark it passes `edgeWidth: Metrics.focusRing`, so the ring is the same width there.
 - **What keeps its own numbers:** drawings inside a small element (equaliser bars, signal bars, grip dots, calendar dots), 1–2 px insets that keep a fill inside its stroke, icon sizes, display text (the lock clock, the timer, emoji), and the bar's compact island, whose two lines are fitted to the bar's height.
+
+
+### Concentric corners
+
+A corner is drawn around what it bends around: its centre is the centre of the corner (or circle) it wraps, so two corners next to each other share **one centre** and the band between them keeps one width all the way round. Check the centres, not the numbers.
+
+1. **Nested: outer = inner + inset.** A shape in the corner of a container shares the centre of the container's corner. Work from the inside out: the inner shape's radius is fixed by what it is (a circle or capsule is `height / 2`, a field its own token), and the container's radius is that plus the inset. Example: a 32 px icon disc 12 px from a tile's edges gives the tile a radius of 16 + 12 = 28.
+2. **When the container's radius is a fixed token,** the inner radius is outer − inset. If that comes out at 0 or less, the inset is larger than the corner: the inner shape keeps its own token, and nothing claims to be concentric there.
+3. **Equal insets at a corner.** A shared centre needs the same inset on both sides of the corner. If the top and side insets differ, the corner cannot be concentric; make them equal before choosing radii.
+4. **Concave joins: radius = neighbour's radius + gap.** Where a surface flows out of one element into another (a tile opening into a panel below it, a tab into its sheet), the concave arc beside a neighbouring element shares the centre of that neighbour's convex corner. With 28 px tiles 12 px apart, the join is 28 + 12 = 40, so the 12 px gap does not widen at the corner.
+5. **Verify with the geometry overlay** (see [controls](controls.md)): `radius-mismatch` and `unequal-insets` are exactly these rules.
 
 ## Motion
 
