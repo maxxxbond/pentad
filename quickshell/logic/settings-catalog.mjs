@@ -289,20 +289,20 @@ export const pages = [
           visibleWhen: { key: 'sounds', equals: true },
           help: 'A share of the output volume, so the sounds follow your speakers.' },
         toggle('soundCapture', 'interface', 'soundCapture', 'Screenshots and copied text', true, {
-          keywords: ['screenshot', 'shutter', 'copy', 'ocr', 'text'], visibleWhen: { key: 'sounds', equals: true } }),
+          keywords: ['screenshot', 'shutter', 'copy', 'ocr', 'text'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true } }),
         toggle('soundRecording', 'interface', 'soundRecording', 'Recording starts and stops', true, {
-          keywords: ['recording', 'record', 'screen recording'], visibleWhen: { key: 'sounds', equals: true } }),
+          keywords: ['recording', 'record', 'screen recording'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true } }),
         toggle('soundNotifications', 'interface', 'soundNotifications', 'Notifications', true, {
-          keywords: ['notification', 'chime', 'alert', 'message'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['notification', 'chime', 'alert', 'message'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'Only for notifications that appear on screen: Do not disturb and games keep them quiet, as do updates to one already shown.' }),
         toggle('soundDevices', 'interface', 'soundDevices', 'Devices connect and disconnect', true, {
-          keywords: ['bluetooth', 'gamepad', 'controller', 'headphones', 'connect', 'device'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['bluetooth', 'gamepad', 'controller', 'headphones', 'connect', 'device'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'Bluetooth devices and gamepads. Quiet while you play.' }),
         toggle('soundErrors', 'interface', 'soundErrors', 'Errors', true, {
-          keywords: ['error', 'failed', 'warning'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['error', 'failed', 'warning'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'When a tool or a capture could not finish.' }),
         toggle('soundVolumeKeys', 'interface', 'soundVolumeKeys', 'Volume keys', false, {
-          keywords: ['volume', 'tick', 'keys', 'wheel'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['volume', 'tick', 'keys', 'wheel'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'A soft tick at each step, so you hear the new level.' }),
       ] },
     ],
@@ -391,7 +391,7 @@ export const pages = [
             options: searchEngines.map(engine => opt(engine.id, engine.name)),
             visibleWhen: { key: 'searchMode', equals: 'direct' } },
           ...searchEngines.map(engine => toggle('engine-' + engine.id, 'layout', 'barTools.search.engines.' + engine.id,
-            'Search: {name}', true, { labelArgs: { name: engine.name } })),
+            'Search: {name}', true, { labelArgs: { name: engine.name }, chipLabel: '{name}', chipGroup: 'Services in the menu' })),
         ] },
       { tab: 'tools', id: 'ocr', tool: 'ocr', label: 'Recognize text', items: [
         { key: 'ocrLanguages', kind: 'text', control: 'text', document: 'layout', path: 'barTools.ocr.languages', default: 'eng',

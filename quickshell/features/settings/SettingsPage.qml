@@ -8,6 +8,7 @@ import "../../logic/settings-catalog.mjs" as Catalog
 import "../../logic/settings-bindings.mjs" as Bindings
 import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/settings-state.mjs" as State
+import "../../logic/settings-groups.mjs" as Groups
 
 Item {
     id: root
@@ -463,7 +464,7 @@ Item {
                                                 y: Metrics.settingsTileHeight + tileGrid.spacing + Metrics.space2
                                                 width: tileRow.width
                                                 Repeater {
-                                                    model: tileRow.panelSection ? tileRow.panelSection.items : []
+                                                    model: tileRow.panelSection ? Groups.groupedItems(tileRow.panelSection.items) : []
                                                     delegate: SettingsField {
                                                         required property var modelData
                                                         width: panel.width
@@ -479,7 +480,7 @@ Item {
                                 }
                             }
                             Repeater {
-                                model: section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; })
+                                model: Groups.groupedItems(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
                                 delegate: SettingsField {
                                     required property var modelData
                                     width: section.width

@@ -21,7 +21,7 @@ SettingsRow {
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
     wideControl: isAction || control === "cards" || control === "palettes" || control === "pentads" || control === "framePreview"
-        || control === "list" || control === "chips" || fullBleed
+        || control === "list" || control === "chips" || control === "toggleChips" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
     labelOnFirstLine: control === "color"
@@ -144,6 +144,7 @@ SettingsRow {
             case "font": return fontControl;
             case "color": return colorControl;
             case "chips": return chipsControl;
+            case "toggleChips": return toggleChipsControl;
             case "catalog": return catalogControl;
             case "wallpapers": return wallpapersControl;
             case "panel": return panelControl;
@@ -409,6 +410,16 @@ SettingsRow {
             presets: field.item.swatches === "vivid" ? ColorLogic.vividSwatches : ColorLogic.defaultSwatches
             enabled: !field.blocked
             onCommitted: function(color) { field.change(color); }
+        }
+    }
+
+    Component {
+        id: toggleChipsControl
+        SettingsToggleChips {
+            items: field.item.items || []
+            controller: field.controller
+            documents: field.documents
+            services: field.services
         }
     }
 
