@@ -29,6 +29,11 @@ WIDTH, HEIGHT = 1080, 1920
 # and the right side; nothing of the mark goes there.
 SAFE_TOP, SAFE_BOTTOM = 220, 1600
 MOMENTS_LIMIT = 500
+# The layout's measures: one side margin for the stamp (the edge code needs room on the left), and
+# one gap between the header and the picture.
+MARGIN, EDGE_MARGIN = 56, 96
+GAP = 48
+FACT_GAP = 18
 
 HERE = Path(__file__).resolve().parent
 
@@ -209,37 +214,85 @@ def _shadow_text(cr, draw, alpha):
     draw()
 
 
-def _logo(cr, logo, x, y, max_w, max_h, alpha, anchor_bottom=False):
-    """The game's logo as a white silhouette (its own colours would shout over the game)."""
+def _logo_mask(logo):
+    """The game's logo as a cairo surface cut to what it draws: Steam's logo.png keeps the wordmark in
+    the middle of a wide transparent field, and that empty field must not count in the layout.
+    Returns (surface, x, y, width, height) of the drawn part, or None."""
     import cairo
     try:
         surface = cairo.ImageSurface.create_from_png(str(logo))
     except Exception:
-        return False
+        return None
     w, h = surface.get_width(), surface.get_height()
-    if w <= 0 or h <= 0:
-        return False
-    scale = min(max_w / w, max_h / h)
-    top = y - h * scale if anchor_bottom else y
+    if w <= 0 or h <= 0 or surface.get_format() not in (cairo.FORMAT_ARGB32, cairo.FORMAT_RGB24):
+        return None
+    if surface.get_format() == cairo.FORMAT_RGB24:
+        return surface, 0, 0, w, h
+    surface.flush()
+    data, stride = bytes(surface.get_data()), surface.get_stride()
+    alpha_at = 3 if sys.byteorder == 'little' else 0
+    rows = [y for y in range(h) if max(data[y * stride + alpha_at:y * stride + w * 4:4]) > 24]
+    if not rows:
+        return None
+    left, right = w, -1
+    for y in rows:
+        row = data[y * stride + alpha_at:y * stride + w * 4:4]
+        first = next((x for x in range(min(left, w)) if row[x] > 24), left)
+        last = next((x for x in range(w - 1, right, -1) if row[x] > 24), right)
+        left, right = min(left, first), max(right, last)
+    return surface, left, rows[0], right - left + 1, rows[-1] - rows[0] + 1
+
+
+# A logo is sized by the room it takes, not by a box: a long wordmark and a square emblem look
+# equally heavy when their areas match. Its height stays near the stamp's, so the two sit as a pair.
+LOGO_AREA = 260 * 54
+LOGO_MAX_W, LOGO_MAX_H = 280, 64
+
+
+def logo_size(width, height):
+    """The drawn size of a logo whose visible part is `width` × `height`."""
+    if width <= 0 or height <= 0:
+        return 0.0, 0.0
+    scale = min(math.sqrt(LOGO_AREA / (width * height)), LOGO_MAX_W / width, LOGO_MAX_H / height)
+    return width * scale, height * scale
+
+
+def _logo(cr, cut, x, axis, alpha):
+    """Draws the logo as a white silhouette (its own colours would shout over the game), its visible
+    part starting at `x` and centred on the line `axis`. Returns its height."""
+    surface, cx, cy, cw, ch = cut
+    width, height = logo_size(cw, ch)
+    scale = width / cw
+    top = axis - height / 2
     for dy, shade in ((2.0, (0, 0, 0, 0.22 * alpha)), (0.0, (1, 1, 1, alpha))):
         cr.save()
-        cr.translate(x, top + dy)
+        cr.translate(x - cx * scale, top - cy * scale + dy)
         cr.scale(scale, scale)
         cr.set_source_rgba(*shade)
         cr.mask_surface(surface, 0, 0)
         cr.restore()
-    return True
+    return height
 
 
-def _title(cr, title, x, y, alpha, anchor_bottom=False):
-    """The game's name where it has no logo picture."""
+def _title_cap(cr):
     _font(cr, 34, bold=True)
-    baseline = y if anchor_bottom else y + 34
+    return _cap_height(cr)
+
+
+def _cap_height(cr):
+    return -cr.text_extents('H').y_bearing
+
+
+def _title(cr, title, x, axis, alpha):
+    """The game's name where it has no logo picture, its capitals centred on `axis`. Returns their height."""
+    _font(cr, 34, bold=True)
+    cap = _cap_height(cr)
 
     def draw():
-        cr.move_to(x, baseline)
+        cr.move_to(x, axis + cap / 2)
         cr.show_text(title)
     _shadow_text(cr, draw, alpha)
+    return cap
 
 
 def _scrim(cr, top, bottom, strength, down=True):
@@ -252,12 +305,17 @@ def _scrim(cr, top, bottom, strength, down=True):
     cr.fill()
 
 
-def _hallmark(cr, right, baseline, system, alpha):
-    """The stamp, right-aligned at `right`: spaced PENTAD over the system's name, then the mark in a
-    hairline pentagon. Returns its left edge."""
-    size = 58
-    left = right - size
-    cx, cy, r = left + size / 2, baseline - 16, size / 2 - 1
+STAMP = 58
+
+
+def _hallmark(cr, right, axis, system, alpha):
+    """The stamp, ending at `right` and centred on the line `axis`: spaced PENTAD over the system's
+    name, then the mark in a hairline pentagon. Returns its left edge."""
+    left = right - STAMP
+    r = STAMP / 2 - 1
+    # A pentagon standing on its base reaches r above its centre and 0.81 r below it: lowering the
+    # centre by half the difference centres what is drawn.
+    cx, cy = left + STAMP / 2, axis + r * (1 - math.cos(math.pi / 5)) / 2
     cr.save()
     cr.set_line_width(1.6)
     cr.set_line_join(1)  # round
@@ -265,22 +323,31 @@ def _hallmark(cr, right, baseline, system, alpha):
         cr.new_path()
         for i in range(5):
             angle = -math.pi / 2 + i * 2 * math.pi / 5
-            (cr.move_to if i == 0 else cr.line_to)(cx + r * math.cos(angle), cy + offset + r * math.sin(angle) + 3)
+            (cr.move_to if i == 0 else cr.line_to)(cx + r * math.cos(angle), cy + offset + r * math.sin(angle))
         cr.close_path()
         cr.set_source_rgba(*shade)
         cr.stroke()
     cr.restore()
-    _draw_mark(cr, cx - 14, cy - 11, 28, alpha)
+    _draw_mark(cr, cx - 13, cy - 13, 26, alpha)
+    # The two lines of words, centred together on the same line as the pentagon.
+    _font(cr, 19)
+    big = _cap_height(cr)
+    _font(cr, 15)
+    small = _cap_height(cr) if system else 0
+    gap = 10 if system else 0
+    first = axis - (big + gap + small) / 2 + big
     _font(cr, 19)
     word = 'PENTAD'
     x = left - 18 - _spaced_width(cr, word, 6.5)
-    _shadow_text(cr, lambda: _spaced(cr, x, baseline - 22, word, 6.5), alpha)
+    _shadow_text(cr, lambda: _spaced(cr, x, first, word, 6.5), alpha)
+    edge = x
     if system:
         _font(cr, 15)
         line = system.upper()
         x2 = left - 18 - _spaced_width(cr, line, 4.5)
-        _shadow_text(cr, lambda: _spaced(cr, x2, baseline + 2, line, 4.5), alpha * 0.65)
-    return min(x, x2 if system else x)
+        _shadow_text(cr, lambda: _spaced(cr, x2, first + gap + small, line, 4.5), alpha * 0.65)
+        edge = min(x, x2)
+    return edge
 
 
 def _edge(cr, parts, alpha):
@@ -331,27 +398,36 @@ def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fac
     whole = shown < HEIGHT
     game, fact, system = clean_text(game, 60), clean_text(fact), clean_text(system, 40)
     alpha = 0.86
+    cut = _logo_mask(logo) if logo else None
+    # One header for both looks: the game's logo (or name) with the moment under it on the left and,
+    # for the stamp, the stamp on the right, the logo and the stamp centred on one line. Over a whole
+    # picture it ends GAP above the picture; over a cropped one it starts at the top of the free area.
+    margin = MARGIN if style == 'hallmark' else EDGE_MARGIN
+    stamped = style == 'hallmark'
+    mark_h = logo_size(*cut[3:])[1] if cut else (_title_cap(cr) if game else 0)
+    _font(cr, 24, italic=True)
+    fact_cap = _cap_height(cr)
+    # The moment hangs under the logo; with nothing to hang from it takes the logo's place.
+    fact_below = FACT_GAP + fact_cap if stamped and fact and mark_h else 0
+    row = max(mark_h, STAMP if stamped else 0, fact_cap if stamped and fact else 0)
+    above, below = row / 2, max(row / 2, mark_h / 2 + fact_below)
+    head_top = (top - GAP - above - below) if whole else SAFE_TOP + 24
+    axis = head_top + above
+    if not whole:
+        _scrim(cr, 0, head_top + above + below + 240, 0.38, down=False)
+    if cut:
+        _logo(cr, cut, margin, axis, alpha)
+    elif game:
+        _title(cr, game, margin, axis, alpha)
     if style == 'hallmark':
-        if not whole:
-            _scrim(cr, SAFE_BOTTOM - 560, HEIGHT, 0.42)
-        # The game's logo above the picture (or in the top corner of a cropped one), the moment and
-        # the stamp on one line below it.
-        logo_y = top - 40 if whole else SAFE_TOP + 16
-        if logo and _logo(cr, logo, 48, logo_y, 280, 112, alpha, anchor_bottom=whole):
-            pass
-        elif game:
-            _title(cr, game, 48, logo_y, alpha, anchor_bottom=whole)
-        baseline = min(top + shown + 64, SAFE_BOTTOM - 40) if whole else SAFE_BOTTOM - 90
-        stamp_left = _hallmark(cr, WIDTH - (48 if whole else 150), baseline, system, alpha)
+        stamp_left = _hallmark(cr, WIDTH - MARGIN, axis, system, alpha)
         if fact:
-            _font(cr, 26, italic=True)
-            while fact and cr.text_extents(fact).x_advance > stamp_left - 48 - 32:
+            _font(cr, 24, italic=True)
+            while fact and cr.text_extents(fact).x_advance > stamp_left - margin - 32:
                 fact = fact[:-2].rstrip() + '…'
-            _shadow_text(cr, lambda: (cr.move_to(48, baseline - 10), cr.show_text(fact)), alpha * 0.9)
+            baseline = axis + mark_h / 2 + fact_below if mark_h else axis + fact_cap / 2
+            _shadow_text(cr, lambda: (cr.move_to(margin, baseline), cr.show_text(fact)), alpha * 0.85)
     else:
-        logo_y = top - 40 if whole else SAFE_TOP + 16
-        if logo:
-            _logo(cr, logo, 96, logo_y, 300, 112, alpha, anchor_bottom=whole)
         stamp = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when else ''
         parts = [(' · '.join(filter(None, [game.upper(), fact.upper()])), 1.0)] if game or fact else []
         parts += [('/', 0.6), (' · '.join(filter(None, ['PENTAD', system.upper()])), 1.0)]
