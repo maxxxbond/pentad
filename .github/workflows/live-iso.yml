@@ -1,7 +1,8 @@
 # Builds the live ISO (packaging/live): EndeavourOS with Hyprland and Pentad from the [pentad] repository,
-# bootable from a USB stick without installing. Every build boots in QEMU and checks that Hyprland and Pentad
-# come up; the screenshots and logs are kept as a workflow artifact. The release workflow calls this with the
-# release tag, and then the ISO and its checksum are attached to that release.
+# bootable from a USB stick without installing. It runs only for releases: the release workflow calls it with
+# the new tag, and it can be run by hand (Actions → Live ISO) with an existing tag. Every build boots in QEMU
+# and checks that Hyprland and Pentad come up, then the ISO and its checksum are attached to that release;
+# the screenshots and logs of the check are kept as a workflow artifact.
 name: Live ISO
 
 on:
@@ -14,17 +15,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to attach the ISO to (empty builds it as a workflow artifact only)
-        required: false
-  push:
-    branches-ignore: [main]
-    paths:
-      - packaging/live/**
-      - .github/workflows/live-iso.yml
-  pull_request:
-    paths:
-      - packaging/live/**
-      - .github/workflows/live-iso.yml
+        description: Existing release tag to attach the ISO to (for example v0.3.0)
+        required: true
 
 permissions:
   contents: read
@@ -51,8 +43,8 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: |
-          version=${TAG#v}
-          [ -n "$version" ] || version=$(sed -n 's/^ *"version": "\([^"]*\)",$/\1/p' package.json)-$(git rev-parse --short HEAD)
+          [[ $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+          version=${BASH_REMATCH[1]}
           mkdir -p out
           sudo docker run --rm --privileged -v "$PWD:/src" -w /src -e PENTAD_LIVE_VERSION="$version" archlinux:latest \
             bash -euo pipefail -c 'packaging/live/prepare-host.sh && packaging/live/build.sh /src/out'
@@ -86,15 +78,7 @@ jobs:
           name: live-iso-smoke-test
           path: smoke/
           if-no-files-found: ignore
-      - if: ${{ !inputs.tag }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: live-iso
-          path: out/
-          retention-days: 7
-          compression-level: 0
-      - if: ${{ inputs.tag }}
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/pentad-live-*.iso out/pentad-live-*.iso.sha256
