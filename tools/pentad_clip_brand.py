@@ -33,7 +33,6 @@ MOMENTS_LIMIT = 500
 # one gap between the header and the picture.
 MARGIN, EDGE_MARGIN = 56, 96
 GAP = 48
-FACT_GAP = 18
 
 HERE = Path(__file__).resolve().parent
 
@@ -353,6 +352,8 @@ def _hallmark(cr, right, axis, system, alpha):
 # Only the game's logo leads; the stamp, the moment and the title stay a step back.
 QUIET = 0.72
 TITLE_SIZE, TITLE_LEADING, TITLE_LINES = 30, 40, 2
+# The moment over the title: small spaced capitals, like the stamp's.
+KICKER_SIZE, KICKER_SPACING, KICKER_GAP = 20, 4, 20
 
 
 def _title_lines(cr, text, width):
@@ -438,18 +439,14 @@ def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fac
     alpha = 0.86
     cut = _logo_mask(logo) if logo else None
     if style != 'off':
-        # One header for both looks: the game's logo (or name) with the moment under it on the left and,
+        # One header for both looks: the game's logo (or name) on the left and,
         # for the stamp, the stamp on the right, the logo and the stamp centred on one line. Over a whole
         # picture it ends GAP above the picture; over a cropped one it starts at the top of the free area.
         margin = MARGIN if style == 'hallmark' else EDGE_MARGIN
         stamped = style == 'hallmark'
         mark_h = logo_size(*cut[3:])[1] if cut else (_title_cap(cr) if game else 0)
-        _font(cr, 24, italic=True)
-        fact_cap = _cap_height(cr)
-        # The moment hangs under the logo; with nothing to hang from it takes the logo's place.
-        fact_below = FACT_GAP + fact_cap if stamped and fact and mark_h else 0
-        row = max(mark_h, STAMP if stamped else 0, fact_cap if stamped and fact else 0)
-        above, below = row / 2, max(row / 2, mark_h / 2 + fact_below)
+        row = max(mark_h, STAMP if stamped else 0)
+        above = below = row / 2
         head_top = (top - GAP - above - below) if whole else SAFE_TOP + 24
         axis = head_top + above
         if not whole:
@@ -459,13 +456,7 @@ def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fac
         elif game:
             _title(cr, game, margin, axis, alpha)
         if style == 'hallmark':
-            stamp_left = _hallmark(cr, WIDTH - MARGIN, axis, system, alpha * QUIET)
-            if fact:
-                _font(cr, 24, italic=True)
-                while fact and cr.text_extents(fact).x_advance > stamp_left - margin - 32:
-                    fact = fact[:-2].rstrip() + '…'
-                baseline = axis + mark_h / 2 + fact_below if mark_h else axis + fact_cap / 2
-                _shadow_text(cr, lambda: (cr.move_to(margin, baseline), cr.show_text(fact)), alpha * QUIET)
+            _hallmark(cr, WIDTH - MARGIN, axis, system, alpha * QUIET)
         else:
             stamp = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when else ''
             parts = [(' · '.join(filter(None, [game.upper(), fact.upper()])), 1.0)] if game or fact else []
@@ -473,17 +464,30 @@ def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fac
             if stamp:
                 parts.append((stamp, 0.6))
             _edge(cr, parts, alpha)
-    if title:
-        title = clean_text(title, 90)
+    # Under the picture, centred: what the game adapter caught as a small spaced line, and the
+    # person's title under it. The edge look carries the moment on its own line instead.
+    kicker = fact.upper() if style == 'hallmark' and fact else ''
+    title = clean_text(title, 90) if title else ''
+    if kicker or title:
+        _font(cr, KICKER_SIZE)
+        kicker_cap = _cap_height(cr) if kicker else 0
         _font(cr, TITLE_SIZE)
-        lines = len(_title_lines(cr, title, WIDTH - 2 * MARGIN))
-        height = _cap_height(cr) + (lines - 1) * TITLE_LEADING
+        lines = len(_title_lines(cr, title, WIDTH - 2 * MARGIN)) if title else 0
+        title_h = _cap_height(cr) + (lines - 1) * TITLE_LEADING if title else 0
+        height = kicker_cap + (KICKER_GAP if kicker and title else 0) + title_h
         # Under a whole picture, as far below it as the header is above; over a cropped one, as
         # high above the free area's end.
         start = top + shown + GAP if whole else SAFE_BOTTOM - GAP - height
         if not whole:
             _scrim(cr, start - 220, HEIGHT, 0.42)
-        _caption(cr, title, start, title_align, alpha * QUIET)
+        if kicker:
+            _font(cr, KICKER_SIZE)
+            while kicker and _spaced_width(cr, kicker, KICKER_SPACING) > WIDTH - 2 * MARGIN:
+                kicker = kicker[:-2].rstrip() + '…'
+            x = (WIDTH - _spaced_width(cr, kicker, KICKER_SPACING)) / 2
+            _shadow_text(cr, lambda: _spaced(cr, x, start + kicker_cap, kicker, KICKER_SPACING), alpha * QUIET)
+        if title:
+            _caption(cr, title, start + kicker_cap + (KICKER_GAP if kicker else 0), title_align, alpha * QUIET)
     surface.write_to_png(str(target))
     return True
 
