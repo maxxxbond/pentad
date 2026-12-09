@@ -158,6 +158,19 @@ Item {
     }
     // The tool whose options are open under its tile ("" for none); a page or tab change closes them.
     property string openTool: ""
+    // A search hit inside a tool's panel opens that panel once its page and tab are shown.
+    Connections {
+        target: root.pageOverride === null && root.services ? root.services.settings : null
+        ignoreUnknownSignals: true
+        function onToolRequestChanged() {
+            const settings = root.services.settings;
+            if (!settings.toolRequest) return;
+            Qt.callLater(function() {
+                root.openTool = settings.toolRequest;
+                settings.toolRequest = "";
+            });
+        }
+    }
     // The visible rows of the section holding a tool's options, or null.
     function toolSection(tool) {
         if (!page || tool === undefined || tool === "") return null;

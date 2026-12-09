@@ -31,7 +31,21 @@ Item {
     // The settings sheet of the tab in view (GameHubSettingsSheet.qml); Menu or ≡ opens it.
     property bool settingsOpen: false
     onTabChanged: settingsOpen = false
-    onPresentedChanged: if (!presented) settingsOpen = false
+    onPresentedChanged: {
+        if (!presented) settingsOpen = false;
+        else takeSettingsRequest();
+    }
+    // A Settings search hit asks for the sheet; it opens once the hub is on screen.
+    function takeSettingsRequest() {
+        if (!presented || !capture.hubSettingsRequested) return;
+        capture.hubSettingsRequested = false;
+        Qt.callLater(function() { root.settingsOpen = true; });
+    }
+    Connections {
+        target: root.capture
+        ignoreUnknownSignals: true
+        function onHubSettingsRequestedChanged() { root.takeSettingsRequest(); }
+    }
     readonly property var tabLabels: ({ now: t('Now'), games: t('Games'), replays: t('Replays'), stats: t('Stats') })
     readonly property var current: tab === 'now' ? nowTab : tab === 'games' ? gamesTab : tab === 'replays' ? replaysTab : statsTab
 

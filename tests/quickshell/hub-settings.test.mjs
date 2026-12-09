@@ -41,3 +41,13 @@ test('the Games page is a signpost to the hub and the gamepad rows live on Input
   assert.ok(input.sections.some(section => section.id === 'gamepad'));
   assert.ok(!games.sections.some(section => section.id === 'gamepad'));
 });
+
+test('search hits lead to the hub sheet, a tool panel or the page', async () => {
+  const { hitTarget } = await import('../../quickshell/logic/hub-settings.mjs');
+  const { pages } = await import('../../quickshell/logic/settings-catalog.mjs');
+  assert.deepEqual(hitTarget(pages, { pageId: 'games', sectionId: 'replay', key: 'replayLength' }), { kind: 'hub', tab: 'replays' });
+  assert.deepEqual(hitTarget(pages, { pageId: 'bar', sectionId: 'ocr', key: 'x' }), { kind: 'tool', tool: 'ocr' });
+  assert.deepEqual(hitTarget(pages, { pageId: 'notifications', sectionId: 'general', key: 'dnd' }), { kind: 'page' });
+  assert.deepEqual(hitTarget(pages, { pageId: 'nope' }), { kind: 'page' });
+  assert.deepEqual(hitTarget(null, null), { kind: 'page' });
+});

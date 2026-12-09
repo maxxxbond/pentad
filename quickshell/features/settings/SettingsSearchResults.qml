@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
+import "../../logic/hub-settings.mjs" as HubSettings
 import "../../logic/settings-catalog.mjs" as Catalog
 import "../../logic/settings-search.mjs" as Search
 
@@ -35,6 +36,17 @@ Item {
     function open(pageId, tabId) {
         services.settings.openPage(pageId, tabId);
         services.settings.setQuery("");
+    }
+    // A hit opens where its setting lives: the hub's sheet, a bar tool's panel or the page.
+    function openHit(hit) {
+        const target = HubSettings.hitTarget(Catalog.pages, hit);
+        if (target.kind === "hub" && services.instantReplay) {
+            services.settings.setQuery("");
+            services.instantReplay.openHubSettings(target.tab);
+            return;
+        }
+        open(hit.pageId, hit.tabId);
+        if (target.kind === "tool") services.settings.toolRequest = target.tool;
     }
 
     PentadIcon {
@@ -107,7 +119,7 @@ Item {
                             text: root.services.text(modelData.label, modelData.labelArgs)
                             Accessible.name: group.modelData.label + ": " + root.services.text(modelData.label, modelData.labelArgs)
                             Accessible.role: Accessible.Button
-                            onClicked: root.open(modelData.pageId, modelData.tabId)
+                            onClicked: root.openHit(modelData)
                             // The usual state layers, concentric with the card: its radius less the inset.
                             background: ContinuousSurface {
                                 fill: Qt.alpha(Theme.tokens.text, hit.down ? Metrics.statePressed
