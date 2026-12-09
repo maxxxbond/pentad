@@ -20,7 +20,7 @@ const withItem = (extra) => { const p = valid(); p[0].sections[0].items.push(ite
 
 test('exports', () => {
   assert.deepEqual([...groups], ['personalization', 'devices', 'shell', 'behavior', 'system']);
-  assert.equal(controls.length, 29);
+  assert.equal(controls.length, 30);
   assert.deepEqual([...modelControls], ['modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
   for (const name of modelControls) assert.ok(controls.includes(name) && fullBleedControls.includes(name), name);
   assert.deepEqual(framelessControls.filter(name => modelControls.includes(name)), ['modelsHero', 'modelProviders', 'modelRoles', 'installedModels']);

@@ -60,3 +60,4 @@ SettingsHero 1.0 SettingsHero.qml
 SettingsToggleTile 1.0 SettingsToggleTile.qml
 SettingsHotkeys 1.0 SettingsHotkeys.qml
 SettingsToggleChips 1.0 SettingsToggleChips.qml
+SettingsStepScale 1.0 SettingsStepScale.qml

@@ -21,7 +21,7 @@ SettingsRow {
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
     wideControl: isAction || control === "cards" || control === "palettes" || control === "pentads" || control === "framePreview"
-        || control === "list" || control === "chips" || control === "toggleChips" || fullBleed
+        || control === "list" || control === "chips" || control === "toggleChips" || control === "steps" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
     labelOnFirstLine: control === "color"
@@ -137,6 +137,7 @@ SettingsRow {
             switch (field.control) {
             case "toggle": return toggleControl;
             case "segmented": return segmentedControl;
+            case "steps": return stepsControl;
             case "dropdown": return dropdownControl;
             case "slider": return sliderControl;
             case "stepper": return stepperControl;
@@ -190,6 +191,17 @@ SettingsRow {
         PentadSegmented {
             implicitHeight: Metrics.controlSmall
             segmentMinimumWidth: Metrics.space6 * 2
+            options: field.optionList
+            value: field.displayed
+            accessibleName: field.labelText
+            enabled: !field.blocked
+            onActivated: function(value) { field.change(value); }
+        }
+    }
+
+    Component {
+        id: stepsControl
+        SettingsStepScale {
             options: field.optionList
             value: field.displayed
             accessibleName: field.labelText

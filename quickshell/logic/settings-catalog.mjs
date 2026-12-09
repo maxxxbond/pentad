@@ -326,7 +326,7 @@ export const pages = [
       { id: 'battery-care', half: true, label: 'Battery care', items: [
         toggle('batteryWarnings', 'interface', 'batteryWarnings', 'Warn when the battery runs low', true,
           { keywords: ['low battery', 'warning', 'critical'], help: 'A notification at 20%, 10% and 5% while on battery, once each time it discharges.' }),
-        { key: 'batteryScreenOff', kind: 'select', control: 'segmented', document: 'interface', path: 'batteryScreenOff', default: 'same',
+        { key: 'batteryScreenOff', kind: 'select', control: 'steps', document: 'interface', path: 'batteryScreenOff', default: 'same',
           label: 'Screen off on battery', keywords: ['idle', 'screen off', 'battery', 'ac'],
           options: [opt('same', 'As plugged in'), opt('1', '1 min'), opt('2', '2 min'), opt('5', '5 min'), opt('10', '10 min')],
           help: 'A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.' },
@@ -552,7 +552,7 @@ export const pages = [
           label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
       ] },
       { id: 'focus-sessions', half: true, label: 'Focus sessions', items: [
-        { key: 'focusLength', kind: 'select', control: 'segmented', document: 'interface', path: 'focusLength', default: 25,
+        { key: 'focusLength', kind: 'select', control: 'steps', document: 'interface', path: 'focusLength', default: 25,
           label: 'Session length', keywords: ['focus', 'pomodoro', 'timer', 'work', 'session'],
           options: [opt(15, '15 min'), opt(25, '25 min'), opt(50, '50 min'), opt(90, '90 min')],
           help: 'Start a session from the Focus tab under the calendar. Do not disturb stays on until it ends, then a 5-minute break follows.' },
@@ -621,11 +621,11 @@ export const pages = [
         toggle('gamePlayTime', 'interface', 'gamePlayTime', 'Count play time', true, {
           keywords: ['time', 'hours', 'break', 'late', 'reminder', 'health'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The island counts how long you play. Reminders show the bar for a moment, never a notification.' }),
-        { key: 'gameBreakAfter', kind: 'select', control: 'segmented', document: 'interface', path: 'gameBreakAfter', default: 120,
+        { key: 'gameBreakAfter', kind: 'select', control: 'steps', document: 'interface', path: 'gameBreakAfter', default: 120,
           label: 'Break reminder', keywords: ['break', 'rest', 'hours', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt(0, 'Off'), opt(60, '1 h'), opt(90, '1.5 h'), opt(120, '2 h'), opt(180, '3 h')],
           help: 'After this much play without a ten-minute pause, and again after each further stretch.' },
-        { key: 'gameLateAt', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'gameLateAt', default: 'off',
+        { key: 'gameLateAt', rare: true, kind: 'select', control: 'steps', document: 'interface', path: 'gameLateAt', default: 'off',
           label: 'Late reminder', keywords: ['late', 'night', 'sleep', 'bedtime', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt('off', 'Off'), opt('22:00', '22:00'), opt('23:00', '23:00'), opt('00:00', '00:00'), opt('01:00', '01:00')],
           help: 'Once a night, when you are still playing at this hour.' },
@@ -692,7 +692,7 @@ export const pages = [
         toggle('replayIndicator', 'interface', 'replayIndicator', 'Show in the bar', true, {
           keywords: ['replay', 'indicator', 'bar', 'icon', 'privacy', 'recording'], visibleWhen: { key: 'replayBuffer', equals: true },
           help: 'A replay mark next to the status icons while the buffer keeps the screen, so you always know. Click it for the overlay.' }),
-        { key: 'replayLength', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayLength', default: 30,
+        { key: 'replayLength', kind: 'select', control: 'steps', document: 'interface', path: 'replayLength', default: 30,
           label: 'Clip length', keywords: ['replay', 'seconds', 'minutes', 'length', 'duration', 'buffer'], visibleWhen: { key: 'replayBuffer', equals: true },
           options: [opt(15, '15 s'), opt(30, '30 s'), opt(60, '1 min'), opt(120, '2 min'), opt(300, '5 min'),
             opt(600, '10 min'), opt(1200, '20 min')],
@@ -722,7 +722,7 @@ export const pages = [
         toggle('replayPerGame', 'interface', 'replayPerGame', 'A folder for each game', true, {
           keywords: ['replay', 'folder', 'game', 'sort', 'organize'],
           help: 'Clips, recordings and screenshots made while a game is open go to a folder named after it.' }),
-        { key: 'replayFolderLimit', rare: true, kind: 'select', control: 'dropdown', document: 'interface', path: 'replayFolderLimit', default: 0,
+        { key: 'replayFolderLimit', rare: true, kind: 'select', control: 'steps', document: 'interface', path: 'replayFolderLimit', default: 0,
           label: 'Clips folder limit', keywords: ['replay', 'size', 'disk', 'space', 'limit', 'delete', 'cleanup'],
           options: [opt(0, 'No limit'), opt(10, '10 GB'), opt(25, '25 GB'), opt(50, '50 GB'), opt(100, '100 GB'), opt(200, '200 GB')],
           help: 'Above the limit the oldest clips, recordings and screenshots are deleted. Files you made or renamed yourself stay.' },
