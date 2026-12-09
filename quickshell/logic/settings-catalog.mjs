@@ -212,8 +212,8 @@ export const pages = [
   },
   {
     id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
-    summary: 'Keyboard layouts, mouse and touchpad',
-    keywords: ['keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
+    summary: 'Keyboard layouts, mouse, touchpad and gamepad',
+    keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
       'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
     sections: [
       { id: 'keyboard', label: 'Keyboard', items: [
@@ -224,6 +224,31 @@ export const pages = [
       ] },
       { id: 'touchpad', label: 'Touchpad', items: [
         { key: 'inputTouchpad', kind: 'text', control: 'panel', panel: 'input-touchpad', label: 'Touchpad' },
+      ] },
+      { id: 'gamepad', label: 'Gamepad', items: [
+        toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {
+          keywords: ['gamepad', 'controller', 'joystick', 'xbox', 'dualsense', 'playstation', 'big picture', 'couch', 'tv'],
+          help: 'The guide button, or View and Menu held together, opens the game hub: what runs now, your games, replays and stats. Over a game, View and Menu open it. LB and RB move between tabs and surfaces, A opens, B goes back. A game or a fullscreen window keeps every other button.' }),
+        { key: 'gamepadGuide', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadGuide', default: 'pentad',
+          label: 'Guide button', keywords: ['guide', 'xbox button', 'ps button', 'home', 'steam', 'big picture', 'hub'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          options: [opt('pentad', 'Pentad'), opt('steam', 'Steam')],
+          help: 'Pentad: a press opens the game hub, holding it opens Steam Big Picture. Turn off "Guide button focuses Steam" in Steam → Settings → Controller, or both open. Steam: the button stays Steam\'s, and View and Menu open the hub.' },
+        { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
+          keywords: ['battery', 'bluetooth', 'usb', 'dualsense', 'xbox', 'switch'],
+          visibleWhen: { key: 'gamepadShell', equals: true } },
+        toggle('gamepadRumble', 'interface', 'gamepadRumble', 'Vibrate on shell actions', true, {
+          keywords: ['rumble', 'vibration', 'haptic', 'feedback', 'force feedback'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          help: 'A short rumble when the game hub opens and when its tab changes. Games keep their own vibration.' }),
+        { key: 'gamepadLightbar', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadLightbar', default: 'accent',
+          label: 'DualSense light bar', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense', 'playstation', 'accent'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          options: [opt('accent', 'Accent color'), opt('custom', 'Own color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
+          help: 'The light bar of a DualSense glows in the accent color at full strength, in a color of your own, stays dark, or keeps what the system or a game set.' },
+        { key: 'gamepadLightbarColor', kind: 'color', control: 'color', swatches: 'vivid', document: 'interface', path: 'gamepadLightbarColor',
+          default: '#0A84FF', label: 'Light bar color', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense'],
+          visibleWhen: { key: 'gamepadLightbar', equals: 'custom' } },
       ] },
     ],
   },
@@ -537,6 +562,9 @@ export const pages = [
   },
   {
     id: 'games', group: 'behavior', icon: 'material/activity/sports-esports-symbolic.svg', label: 'Games',
+    // Lives in the game hub (logic/hub-settings.mjs): Settings shows a signpost that opens it.
+    opens: 'game-hub',
+    hero: 'game-hub',
     summary: 'What changes while a game has the screen',
     keywords: ['game', 'games', 'game mode', 'gaming', 'play', 'steam', 'proton', 'gamescope', 'lutris', 'heroic', 'fullscreen', 'performance', 'fps', 'fsr', 'upscaling'],
     sections: [
@@ -638,6 +666,12 @@ export const pages = [
           help: 'Fewer frames wait in line before the screen, so your input shows sooner. AMD and Intel: Anti-Lag where the driver has it. NVIDIA: Reflex, which you also turn on in the game.' }),
         { key: 'gameLaunch', kind: 'text', control: 'panel', panel: 'game-launch', label: 'Game launchers' },
       ] },
+      { id: 'library', label: 'Games shelf', items: [
+        { key: 'gameHubShelf', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHubShelf', default: 'covers',
+          label: 'Games in the hub', keywords: ['game hub', 'covers', 'box art', 'icons', 'tiles', 'library', 'shelf'],
+          options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
+          help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
+      ] },
       { id: 'profiles', label: 'Each game', items: [
         { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',
           keywords: ['profile', 'per game', 'fsr', 'fps', 'latency', 'steam', 'heroic', 'lutris'] },
@@ -710,35 +744,6 @@ export const pages = [
         { key: 'gameAdapters', kind: 'text', control: 'panel', panel: 'game-adapters', label: 'Game adapters',
           keywords: ['adapter', 'game adapter', 'extension', 'install', 'link', 'cs2', 'counter-strike', 'minecraft', 'gsi', 'highlight'] },
       ] },
-      { id: 'gamepad', label: 'Gamepad', items: [
-        toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {
-          keywords: ['gamepad', 'controller', 'joystick', 'xbox', 'dualsense', 'playstation', 'big picture', 'couch', 'tv'],
-          help: 'The guide button, or View and Menu held together, opens the game hub: what runs now, your games, replays and stats. Over a game, View and Menu open it. LB and RB move between tabs and surfaces, A opens, B goes back. A game or a fullscreen window keeps every other button.' }),
-        { key: 'gamepadGuide', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadGuide', default: 'pentad',
-          label: 'Guide button', keywords: ['guide', 'xbox button', 'ps button', 'home', 'steam', 'big picture', 'hub'],
-          visibleWhen: { key: 'gamepadShell', equals: true },
-          options: [opt('pentad', 'Pentad'), opt('steam', 'Steam')],
-          help: 'Pentad: a press opens the game hub, holding it opens Steam Big Picture. Turn off "Guide button focuses Steam" in Steam → Settings → Controller, or both open. Steam: the button stays Steam\'s, and View and Menu open the hub.' },
-        { key: 'gameHubShelf', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHubShelf', default: 'covers',
-          label: 'Games in the hub', keywords: ['game hub', 'covers', 'box art', 'icons', 'tiles', 'library', 'shelf'],
-          options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
-          help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
-        { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
-          keywords: ['battery', 'bluetooth', 'usb', 'dualsense', 'xbox', 'switch'],
-          visibleWhen: { key: 'gamepadShell', equals: true } },
-        toggle('gamepadRumble', 'interface', 'gamepadRumble', 'Vibrate on shell actions', true, {
-          keywords: ['rumble', 'vibration', 'haptic', 'feedback', 'force feedback'],
-          visibleWhen: { key: 'gamepadShell', equals: true },
-          help: 'A short rumble when the game hub opens and when its tab changes. Games keep their own vibration.' }),
-        { key: 'gamepadLightbar', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadLightbar', default: 'accent',
-          label: 'DualSense light bar', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense', 'playstation', 'accent'],
-          visibleWhen: { key: 'gamepadShell', equals: true },
-          options: [opt('accent', 'Accent color'), opt('custom', 'Own color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
-          help: 'The light bar of a DualSense glows in the accent color at full strength, in a color of your own, stays dark, or keeps what the system or a game set.' },
-        { key: 'gamepadLightbarColor', kind: 'color', control: 'color', swatches: 'vivid', document: 'interface', path: 'gamepadLightbarColor',
-          default: '#0A84FF', label: 'Light bar color', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense'],
-          visibleWhen: { key: 'gamepadLightbar', equals: 'custom' } },
-      ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
       ] },
@@ -746,6 +751,7 @@ export const pages = [
   },
   {
     id: 'screenshots', group: 'behavior', icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshots',
+    opens: 'screenshots',
     summary: 'Where captures go and the keys that take them',
     keywords: ['screenshot', 'capture'],
     sections: [

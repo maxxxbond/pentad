@@ -225,6 +225,7 @@ FocusScope {
                                 label: root.pageLabel(modelData)
                                 iconSource: root.iconRoot + modelData.icon
                                 badge: root.badges[modelData.id] !== undefined ? String(root.badges[modelData.id]) : ""
+                                elsewhere: modelData.opens !== undefined
                                 active: root.services.settings.pageId === modelData.id
                                     && root.services.settings.query === ""
                                 onClicked: root.select(modelData.id)

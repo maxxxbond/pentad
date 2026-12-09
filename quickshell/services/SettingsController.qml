@@ -222,6 +222,11 @@ QtObject {
 
     function runAction(name) {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
+        if (name === 'gamehub.open') {
+            if (!services.instantReplay) return false;
+            services.instantReplay.openHub("");
+            return true;
+        }
         if (name === 'welcome.open') return openWelcome();
         if (name === 'layout.edit') return openLayoutEdit();
         if (name === 'layout.edit.toggle') return toggleLayoutEdit();

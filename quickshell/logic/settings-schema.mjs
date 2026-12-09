@@ -13,7 +13,9 @@ export const fullBleedControls = Object.freeze(['catalog', 'wallpapers', 'panel'
 // ... and those that also bring their own cards, so a section made only of them draws none.
 export const framelessControls = Object.freeze(['catalog', 'wallpapers', 'panel', 'modelsHero', 'modelProviders', 'modelRoles', 'installedModels']);
 // The accent card a page may open with (`hero`), drawn by SettingsHero.qml.
-export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight']);
+export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight', 'game-hub']);
+// Where a page's settings live when not in the Settings window (`opens`): the sidebar marks it ↗.
+export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
@@ -94,6 +96,7 @@ export function validateCatalog(pages) {
     if (!Array.isArray(page.keywords)) errors.push(`${path}.keywords must be an array`);
     if (page.summary !== undefined && !nonEmpty(page.summary)) errors.push(`${path}.summary must be a non-empty string`);
     if (page.hero !== undefined && !heroes.includes(page.hero)) errors.push(`${path}.hero is not a known hero`);
+    if (page.opens !== undefined && !elsewhere.includes(page.opens)) errors.push(`${path}.opens is not a known place`);
     const tabs = new Set((Array.isArray(page.tabs) ? page.tabs : []).filter(object).map(tab => tab.id));
     if (!Array.isArray(page.sections)) { errors.push(`${path}.sections must be an array`); continue; }
     const keys = new Set();

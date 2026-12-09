@@ -70,6 +70,17 @@ Item {
         function onTabIdChanged() { if (root.pageOverride === null) root.resolveTab(); }
     }
 
+    // Scrolls the page so `item` (a control on it) is in view: keyboard focus follows it, and the game
+    // hub's settings sheet moves the focus with the d-pad.
+    function reveal(item) {
+        const flick = scroll.contentItem;
+        if (!flick || !item || flick.contentY === undefined) return;
+        const point = item.mapToItem(body, 0, 0);
+        const top = point.y - Metrics.space4;
+        const bottom = point.y + item.height + Metrics.space4;
+        if (top < flick.contentY) flick.contentY = Math.max(0, top);
+        else if (bottom > flick.contentY + flick.height) flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, bottom - flick.height));
+    }
     function findItem(key) {
         if (!page) return null;
         for (const section of page.sections)
@@ -85,6 +96,8 @@ Item {
     }
     readonly property var visibleSections: {
         if (!page) return [];
+        // A page that lives elsewhere (the game hub) and has a hero shows only the hero here.
+        if (page.opens !== undefined && page.hero !== undefined && pageOverride === null) return [];
         const result = [];
         for (const section of page.sections) {
             if (hasTabs && section.tab !== undefined && section.tab !== tabId) continue;

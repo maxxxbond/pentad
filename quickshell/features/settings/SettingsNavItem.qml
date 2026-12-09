@@ -11,6 +11,8 @@ Button {
     property bool collapsed: false
     // Optional count badge (for example the number of widgets). Empty hides it.
     property string badge: ""
+    // The page's settings live in another place (the game hub, the screenshot window): a ↗ after the label.
+    property bool elsewhere: false
     // The current page is the one accent capsule in the sidebar, with onAccent ink (bento layout,
     // user decision 2026-12-03); every other item rests without a box. Hover and press lay the usual
     // state layers over either, in the ink that sits on that fill.
@@ -59,7 +61,8 @@ Button {
             id: labelText
             visible: !control.collapsed
             readonly property real iconSpace: icon.visible ? icon.width + Metrics.space3 : 0
-            readonly property real badgeSpace: badgeTag.visible ? badgeTag.width + Metrics.space2 : 0
+            readonly property real badgeSpace: badgeTag.visible ? badgeTag.width + Metrics.space2
+                : outward.visible ? outward.width + Metrics.space2 : 0
             x: control.mirrored ? badgeSpace : iconSpace
             width: Math.max(0, parent.width - iconSpace - badgeSpace)
             height: parent.height
@@ -78,6 +81,16 @@ Button {
                     easing.type: Motion.easeStandard
                 }
             }
+        }
+        PentadIcon {
+            id: outward
+            objectName: "settings-nav-elsewhere"
+            visible: control.elsewhere && control.badge === "" && !control.collapsed
+            source: Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg")
+            pixelSize: Metrics.panelIcon
+            color: control.active ? control.foreground : Theme.tokens.textMuted
+            anchors.verticalCenter: parent.verticalCenter
+            x: control.mirrored ? 0 : parent.width - width
         }
         Rectangle {
             id: badgeTag

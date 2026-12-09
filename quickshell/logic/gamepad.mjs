@@ -193,7 +193,7 @@ export function nextSurface(current, step) {
 }
 
 // What one button press does in a context: a command for the service, or '' for nothing.
-//   home, up, down, left, right, previous, next, accept, back, secondary, actions,
+//   home, up, down, left, right, previous, next, accept, back, secondary, actions, settings,
 //   surface-previous, surface-next, tab-previous, tab-next
 // `guide` is guideOwner(); the guide button is Pentad's only while it is 'pentad'.
 export function gamepadCommand(context, button, { guide = 'pentad' } = {}) {
@@ -206,6 +206,8 @@ export function gamepadCommand(context, button, { guide = 'pentad' } = {}) {
     if (button === 'a') return 'accept';
     if (button === 'b') return 'back';
     if (button === 'x') return 'secondary';
+    // Menu opens the settings sheet of the tab in view (logic/hub-settings.mjs).
+    if (button === 'menu') return 'settings';
     return DIRECTIONS.includes(button) ? button : '';
   }
   if (button === 'lb') return 'surface-previous';

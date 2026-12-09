@@ -81,7 +81,7 @@ test('the game hub takes the pad over a game too: bumpers change tab, X is its s
   assert.equal(gamepadCommand('hub', 'x'), 'secondary');
   assert.equal(gamepadCommand('hub', 'left'), 'left');
   assert.equal(gamepadCommand('hub', 'guide'), 'home');
-  assert.equal(gamepadCommand('hub', 'menu'), '');
+  assert.equal(gamepadCommand('hub', 'menu'), 'settings');
   assert.equal(gamepadCommand('game', 'x'), '');
 });
 
