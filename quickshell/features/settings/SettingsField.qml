@@ -21,7 +21,7 @@ SettingsRow {
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
     wideControl: isAction || control === "cards" || control === "palettes" || control === "pentads" || control === "framePreview"
-        || control === "list" || control === "chips" || control === "toggleChips" || control === "steps" || control === "costCards" || fullBleed
+        || control === "list" || control === "chips" || control === "toggleChips" || control === "steps" || control === "costCards" || control === "dayBand" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
     labelOnFirstLine: control === "color"
@@ -147,6 +147,7 @@ SettingsRow {
             case "color": return colorControl;
             case "chips": return chipsControl;
             case "toggleChips": return toggleChipsControl;
+            case "dayBand": return dayBandControl;
             case "catalog": return catalogControl;
             case "wallpapers": return wallpapersControl;
             case "panel": return panelControl;
@@ -442,6 +443,16 @@ SettingsRow {
     Component {
         id: toggleChipsControl
         SettingsToggleChips {
+            items: field.item.items || []
+            controller: field.controller
+            documents: field.documents
+            services: field.services
+        }
+    }
+
+    Component {
+        id: dayBandControl
+        SettingsDayBand {
             items: field.item.items || []
             controller: field.controller
             documents: field.documents

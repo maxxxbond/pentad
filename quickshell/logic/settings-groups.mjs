@@ -1,4 +1,5 @@
-// Rows of one kind drawn as one control. Neighbouring switches that share a `chipGroup` label
+// Rows of one kind drawn as one control. A start time whose `bandTo` names the next row's key
+// joins it as one band over the day (SettingsDayBand.qml). Neighbouring switches that share a `chipGroup` label
 // become a single row of chips (SettingsToggleChips.qml): each chip still edits its own setting,
 // so search, reset and the config stay per setting. Everything else passes through unchanged.
 export function groupedItems(items) {
@@ -14,7 +15,20 @@ export function groupedItems(items) {
         help: item.chipGroupHelp, items: [item] });
       continue;
     }
+    if (item && typeof item.bandTo === 'string' && typeof item.bandLabel === 'string') {
+      out.push({ key: 'band-' + item.key, kind: 'group', control: 'dayBand', label: item.bandLabel,
+        help: item.bandHelp, visibleWhen: item.visibleWhen, items: [item], pendingTo: item.bandTo });
+      continue;
+    }
+    if (item && last && last.control === 'dayBand' && last.pendingTo === item.key) {
+      last.items.push(item);
+      delete last.pendingTo;
+      continue;
+    }
     out.push(item);
   }
+  // A start without its end stays an ordinary row.
+  for (let i = 0; i < out.length; i++)
+    if (out[i].control === 'dayBand' && out[i].pendingTo !== undefined) out[i] = out[i].items[0];
   return out;
 }
