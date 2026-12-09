@@ -148,6 +148,15 @@ Most of a working day is moving something from where it is to where it needs to 
 
 Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
 
+### Watch it first
+
+Each video starts from a USB stick with the installer and ends on a working Pentad desktop, with every step on screen. The written guides with every command are on [pentad.mbxnd.com](https://pentad.mbxnd.com/install/).
+
+| Arch Linux · 5:27 | EndeavourOS · 3:54 | CachyOS · 4:23 |
+| :---: | :---: | :---: |
+| [![Install Arch Linux + Pentad desktop, step by step](https://i.ytimg.com/vi/2jT5EWfsgKo/mqdefault.jpg)](https://youtu.be/2jT5EWfsgKo) | [![EndeavourOS + Pentad: a beautiful Hyprland desktop in minutes](https://i.ytimg.com/vi/wQq2hhNYdG4/mqdefault.jpg)](https://youtu.be/wQq2hhNYdG4) | [![CachyOS + Pentad: install a polished Hyprland desktop](https://i.ytimg.com/vi/NEpkprJBHDc/mqdefault.jpg)](https://youtu.be/NEpkprJBHDc) |
+| Step by step | Graphical installer | Tuned for speed |
+
 ### Quick start on Arch Linux
 
 One command installs Pentad from its own signed pacman repository, so `pacman -Syu` keeps it up to date with the rest of your system:
@@ -157,6 +166,8 @@ curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
 ```
 
 It shows what it is about to do and waits for your yes. It trusts the repository's signing key (it checks the fingerprint `17F12EB62F7BC091FE25022500326A8AA7050737` first), adds `[pentad]` to `/etc/pacman.conf` and installs `pentad` with `pentad-quickshell`. On a system with nothing but `base`, it also installs Hyprland, kitty (the terminal Hyprland's first config opens with Super+Q) and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). Running it again changes nothing.
+
+The same command works on EndeavourOS and CachyOS, which are built on Arch.
 
 `pentad-quickshell` is Quickshell rebuilt for every Qt release in Arch, usually within an hour or two of it. Quickshell uses private parts of Qt, so a build made for the previous Qt can crash the shell after a Qt update, and Arch's own `quickshell` package is rebuilt only some time later. `pentad-quickshell` replaces that package. Should Qt and Quickshell ever disagree anyway, pacman says so right after the update and tells you what to run.
 
