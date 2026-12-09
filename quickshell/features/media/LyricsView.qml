@@ -39,14 +39,17 @@ Column {
         return lines.filter(function(line) { return String(line.text || "").toLocaleLowerCase().indexOf(query) >= 0; });
     }
     property int activeIndex: LyricsLogic.activeLyric(lines, positionMicros / 1000000 + Number(services.lyrics.offsetMs || 0) / 1000)
-    // The three lines the sheet shows: around the one being sung, or the song's first three.
+    // The lines the sheet shows, as many as its room holds (three at least): around the one being
+    // sung, one before it, or the song's first lines.
+    readonly property int compactCount: Math.max(3, Math.floor(maximumListHeight / 26))
     readonly property var compactLines: {
+        var count = compactCount;
         if (lyricsMode === "plain")
             return String(lyricState.plain || "").split("\n").filter(function(line) { return line.trim() !== ""; })
-                .slice(0, 3).map(function(line) { return { text: line, current: false }; });
+                .slice(0, count).map(function(line) { return { text: line, current: false }; });
         if (lyricsMode !== "synced" || !lines.length) return [];
-        var start = Math.max(0, Math.min(lines.length - 3, activeIndex - 1));
-        return lines.slice(start, start + 3).map(function(line, offset) {
+        var start = Math.max(0, Math.min(lines.length - count, activeIndex - 1));
+        return lines.slice(start, start + count).map(function(line, offset) {
             return { text: line.text || "", current: start + offset === root.activeIndex };
         });
     }
@@ -212,7 +215,7 @@ Column {
         }
         MediaButton { text: "Close lyrics search"; glyph: "close"; accent: root.accent; onPressed: { lyricsSearch.clear(); searchBox.visible = false; } }
     }
-    // On the sheet: the line being sung between the one before and the one after, nothing to scroll.
+    // On the sheet: the line being sung after the one before it, then what comes next; nothing to scroll.
     Column {
         objectName: 'lyrics-compact-lines'
         visible: root.compact && (root.lyricsMode === "synced" || root.lyricsMode === "plain")

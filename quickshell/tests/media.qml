@@ -419,8 +419,8 @@ ShellRoot {
                 // organizer, sound roles or weather city): the player over the Stash shelf.
                 const current = root.fakeMedia.state.value.current;
                 root.checks.push({ name: 'center-panel-shows-only-cards-with-something-to-show', passed:
-                    menu.layout.shelf.height > 0 && !!menu.region('music') === !!current
-                    && !menu.boxOf('send') && !menu.region('agenda') && !menu.boxOf('weather')
+                    !!menu.card('stash') && !!menu.card('music') === !!current
+                    && !menu.card('send') && !menu.card('agenda') && !menu.card('weather')
                     && menu.implicitWidth === 420,
                     detail: JSON.stringify(menu.layout) });
                 root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
@@ -464,7 +464,7 @@ ShellRoot {
             } else if (step === 3) {
                 // Without a player its region leaves: the sheet is the Stash shelf alone.
                 root.checks.push({ name: 'center-panel-narrows-when-the-player-goes', passed:
-                    !menu.region('music') && menu.layout.regions.length === 0 && menu.implicitWidth === 420 });
+                    !menu.card('music') && menu.layout.cards.length === 1 && menu.implicitWidth === 420 });
                 root.fakeMedia.selectPlayer('fixture.a');
                 stop();
                 Qt.callLater(function() { menuSteps.step = 4; menuSteps.start(); });

@@ -44,8 +44,8 @@ Item {
     readonly property int stripPhotos: Math.min(photos.length, 4)
     // The room left for capsules between the photos and the count, and how many fit there at the
     // widest a capsule may be.
-    readonly property real stripRoom: width - shelfLabel.width - (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) - Metrics.controlLarge - Metrics.space5 - 2 * Metrics.space2
-    readonly property int stripChips: Math.max(0, Math.min(latest.length - photos.length, Math.floor((stripRoom + Metrics.space2) / (132 + Metrics.space2))))
+    readonly property real stripRoom: width - shelfLabel.width - (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) - 44 - 2 * Metrics.space2
+    readonly property int stripChips: Math.max(0, Math.min(latest.length - photos.length, Math.floor((stripRoom + Metrics.space2) / (44 + Metrics.space2))))
     readonly property var stripRows: latest.filter(entry => !root.isPhoto(entry)).slice(0, stripChips)
 
     implicitWidth: 392
@@ -261,6 +261,7 @@ Item {
             photos: root.photos.slice(0, root.stripPhotos)
             metadata: root.metadata
             tileHeight: 44
+            tileFill: Theme.tokens.surfaceOverlay
             slots: Math.max(1, root.stripPhotos)
             onOpened: id => root.openEntry(id)
         }
@@ -291,19 +292,59 @@ Item {
             renderType: Text.NativeRendering
         }
     }
-    PentadButton {
+    // The rest of the Stash: a square like the others, with how many more there are.
+    ContinuousSurface {
         id: moreButton
         objectName: 'stash-shelf-open-all'
         visible: root.strip && root.entries.length > 0
         anchors.right: parent.right
         anchors.verticalCenter: shelfRow.verticalCenter
-        controlHeight: Metrics.controlLarge
-        restFill: Theme.tokens.surfaceRaised
-        text: root.entries.length > root.stripPhotos + root.stripRows.length ? '+' + (root.entries.length - root.stripPhotos - root.stripRows.length) : root.services.text('Open')
+        width: shelfRow.height
+        height: shelfRow.height
+        extent: Metrics.radiusPopover - 6
+        clipContent: false
+        fill: moreHover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
         Accessible.name: root.services.text('All of Stash')
-        onClicked: {
+        Accessible.onPressAction: open()
+        Keys.onReturnPressed: open()
+        Keys.onSpacePressed: open()
+        function open() {
             root.stash.show();
             root.closeRequested();
+        }
+        HoverHandler {
+            id: moreHover
+            cursorShape: Qt.PointingHandCursor
+        }
+        TapHandler {
+            onTapped: moreButton.open()
+        }
+        readonly property int rest: root.entries.length - root.stripPhotos - root.stripRows.length
+        PentadText {
+            anchors.centerIn: parent
+            visible: moreButton.rest > 0
+            text: '+' + moreButton.rest
+            font.weight: Font.Medium
+            font.features: ({ tnum: 1 })
+            renderType: Text.NativeRendering
+        }
+        PentadIcon {
+            anchors.centerIn: parent
+            visible: moreButton.rest <= 0
+            source: Qt.resolvedUrl('../../assets/icons/material/window/arrow-forward-symbolic.svg')
+            pixelSize: Metrics.panelIcon
+            color: Theme.tokens.textMuted
+        }
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -Metrics.focusRing
+            radius: Metrics.radiusPopover - 6 + Metrics.focusRing
+            color: "transparent"
+            border.width: Metrics.focusRing
+            border.color: Theme.tokens.accent
+            visible: moreButton.activeFocus
         }
     }
     PentadText {

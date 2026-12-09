@@ -200,3 +200,48 @@ test('the band shows minutes as a share of its length', () => {
   assert.equal(Panel.pullShare(0), 0);
   assert.equal(Panel.pullShare(NaN), 0);
 });
+
+test('cards: content sets the size and the columns end on one line', async () => {
+  const { cardLayout, defaultSheet, listHeight, GAP } = await import('../../quickshell/logic/center-panel.mjs');
+  const byId = layout => Object.fromEntries(layout.cards.map(card => [card.id, card]));
+  // Song text on, empty calendar: two small widgets stand exactly beside the player, nothing stretched,
+  // and the empty calendar is a small widget in the row below.
+  const { LYRICS_HEIGHT, SMALL_HEIGHT } = await import('../../quickshell/logic/center-panel.mjs');
+  const lyrics = cardLayout(defaultSheet(), { 'sound-mix': false }, { lyricsHeight: LYRICS_HEIGHT, listRows: { agenda: 0 } });
+  const a = byId(lyrics);
+  assert.equal(a.focus.x, a.weather.x);
+  assert.equal(a.weather.y + a.weather.height, a.music.y + a.music.height);
+  assert.equal(a.focus.height, SMALL_HEIGHT, 'a small widget keeps its one size');
+  assert.equal(a.agenda.height, SMALL_HEIGHT);
+  assert.equal(a.agenda.width, a.send.width);
+  assert.equal(a.stash.width, lyrics.width);
+  // No song text: nothing fits beside the player, so the widgets make one row under it.
+  const plain = byId(cardLayout(defaultSheet(), { 'sound-mix': false }, { listRows: { agenda: 3 } }));
+  assert.equal(plain.agenda.height, plain.music.height);
+  assert.equal(plain.focus.y, plain.music.height + GAP);
+  // Many events show four rows at most.
+  assert.equal(listHeight(10), listHeight(4));
+  // Cards never overlap.
+  for (const layout of [lyrics, cardLayout(defaultSheet(), {}, { underHeight: 164, listRows: { agenda: 1 } })]) {
+    for (const p of layout.cards) for (const q of layout.cards) {
+      if (p === q) continue;
+      const apart = p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
+      assert.ok(apart, `${p.id} overlaps ${q.id}`);
+    }
+  }
+});
+
+test('cards: without music the list takes the player width', async () => {
+  const { cardLayout, defaultSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
+  const layout = cardLayout(defaultSheet(), { music: false, 'sound-mix': false }, { listRows: { agenda: 2 } });
+  assert.equal(layout.width, PLAYER_WIDTH);
+  assert.equal(layout.cards.find(card => card.id === 'agenda').width, PLAYER_WIDTH);
+});
+
+test('cards: with the song text on, no widget is left alone in a row', async () => {
+  const { cardLayout, defaultSheet, LYRICS_HEIGHT } = await import('../../quickshell/logic/center-panel.mjs');
+  const layout = cardLayout(defaultSheet(), { 'sound-mix': false, send: false }, { lyricsHeight: LYRICS_HEIGHT, listRows: { agenda: 0 } });
+  const byId = Object.fromEntries(layout.cards.map(card => [card.id, card]));
+  assert.deepEqual([byId.focus.x, byId.weather.x, byId.agenda.x], [byId.focus.x, byId.focus.x, byId.focus.x]);
+  assert.equal(byId.music.height, byId.agenda.y + byId.agenda.height, 'the player grows to the side column');
+});

@@ -20,7 +20,8 @@ Item {
     property string tab: "today"
     readonly property int padding: Metrics.space4 + Metrics.space1
     readonly property int rowHeight: 48
-    readonly property int maxRows: CenterLogic.listRows(height)
+    // A fixed number, so the panel can size the card from the count without waiting on the card.
+    readonly property int maxRows: CenterLogic.LIST_MAX_ROWS
     readonly property var tabs: [
         {
             id: "today",
@@ -47,7 +48,9 @@ Item {
             }) : "";
         if (tab === "soon")
             return text("7 days");
-        return events.length > 0 ? root.plural(events.length, "{count} event", "{count} events") : "";
+        // All of today's, not only the rows that fit.
+        const total = events.length < maxRows ? events.length : CenterLogic.agendaRows(organizer.events, now, tab, 1000).length;
+        return total > 0 ? root.plural(total, "{count} event", "{count} events") : "";
     }
     visible: !!box
     x: box ? box.x : 0
@@ -95,7 +98,7 @@ Item {
                 width: tabLabel.implicitWidth + 2 * Metrics.space2 + 4
                 height: tabRow.height
                 radius: height / 2
-                color: current ? Theme.tokens.surfaceRaised : tabHover.hovered ? Qt.alpha(Theme.tokens.surfaceRaised, 0.6) : "transparent"
+                color: current ? Theme.tokens.surfaceOverlay : tabHover.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.6) : "transparent"
                 activeFocusOnTab: true
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData.label

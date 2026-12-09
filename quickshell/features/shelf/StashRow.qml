@@ -18,7 +18,8 @@ Item {
     required property string sectionId
     property bool selected: false
     property bool compact: false
-    // A capsule on the island's shelf: the thumbnail and a short name; the rest is in the tooltip.
+    // A square on the island's shelf, the size of a photo there: the type's icon; the name is in the
+    // tooltip and the accessible name.
     property bool chip: false
     property var now: new Date()
     // What a drag exports; the view passes the whole selection when this row is part of it.
@@ -38,7 +39,7 @@ Item {
     signal copyRequested
 
     implicitHeight: 44
-    implicitWidth: chip ? lead.x + lead.width + Metrics.space2 + Math.min(78, Math.ceil(title.implicitWidth)) + 14 : 0
+    implicitWidth: chip ? implicitHeight : 0
     Accessible.role: Accessible.ListItem
     Accessible.name: title.text
     Accessible.description: subtitle.text
@@ -49,9 +50,9 @@ Item {
     ContinuousSurface {
         anchors.fill: parent
         extent: Metrics.radiusPopover - 6
-        capsule: row.chip
         clipContent: false
-        fill: row.selected || row.chip && hover.hovered ? Theme.tokens.surfaceOverlay : row.chip ? Theme.tokens.surfaceRaised
+        fill: row.chip ? (hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay)
+            : row.selected ? Theme.tokens.surfaceOverlay
             : hover.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.55) : 'transparent'
     }
     // The drag source takes the left button only; the right button falls through to the handler.
@@ -78,9 +79,9 @@ Item {
     ContinuousSurface {
         id: lead
         // A capsule's lead is its bare type icon; a row's is a tile with a preview or a badge.
-        x: row.chip ? Metrics.space3 : 6
+        x: row.chip ? Math.round((row.width - width) / 2) : 6
         anchors.verticalCenter: parent.verticalCenter
-        width: row.chip ? Metrics.statusIcon : 32
+        width: row.chip ? Metrics.panelIcon : 32
         height: width
         // Concentric with the row (radius 10, inset 6).
         extent: Metrics.radiusTag
@@ -121,7 +122,7 @@ Item {
         PentadIcon {
             anchors.centerIn: parent
             visible: !preview.visible && (row.chip || row.badge.text === '')
-            pixelSize: row.chip ? Metrics.statusIcon : Metrics.panelIcon
+            pixelSize: Metrics.panelIcon
             source: Qt.resolvedUrl('../../assets/icons/material/' + (lead.tone === 'note' ? 'stash/sticky-note-2-symbolic.svg'
                 : lead.tone === 'link' ? 'stash/link-symbolic.svg' : lead.tone === 'media' ? 'tools/image-symbolic.svg'
                 : row.info && row.info.folder ? 'tools/folder-open-symbolic.svg' : 'media/description-symbolic.svg'))
@@ -142,6 +143,7 @@ Item {
         }
     }
     Column {
+        visible: !row.chip
         anchors.left: lead.right
         anchors.leftMargin: row.chip ? Metrics.space2 : Metrics.space3
         anchors.right: trailing.left

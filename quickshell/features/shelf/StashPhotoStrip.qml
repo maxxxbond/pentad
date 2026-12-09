@@ -12,6 +12,8 @@ Item {
     required property var services
     required property var photos
     required property var metadata
+    // What a tile shows under a photo that has not loaded: one step above the surface it lies on.
+    property color tileFill: Theme.tokens.surfaceRaised
     property bool expanded: false
     property var selectedIds: []
     // 64 in the window; the quick tab passes 56.
@@ -64,7 +66,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: tile.selected ? 4 : 0
                     extent: tile.selected ? Metrics.radiusSmall : Metrics.radiusPopover - 6
-                    fill: Theme.tokens.surfaceRaised
+                    fill: root.tileFill
                     Image {
                         anchors.fill: parent
                         visible: tile.available

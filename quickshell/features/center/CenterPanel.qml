@@ -12,11 +12,11 @@ import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/phone.mjs" as PhoneLogic
 import "../../logic/shelf.mjs" as ShelfLogic
 
-// The island's menu: one sheet with no cards, divided by hairlines (logic/center-panel.mjs). The player
-// lies in the middle with the song text or the sound mix under it, the agenda stands beside it, a band
-// of small widgets runs below (focus, weather, sending files) and the Stash is the shelf at the bottom.
-// A widget with nothing to show (no player, nothing to send with, no weather city, no organizer) takes
-// no room, so the sheet narrows by whole regions and stays centred under the island.
+// The island's menu, built from the control center's own parts: one card per widget, 8 px apart, sized
+// by what it holds (logic/center-panel.mjs cardLayout). The player stands in the middle with its song
+// text inside it, the agenda beside it is as tall as its rows, small widgets fill the room left beside
+// the player and then make a row below, and the Stash runs along the bottom. A widget with nothing to
+// show (no player, nothing to send with, no weather city, no organizer) takes no room.
 Item {
     id: root
     // The activity facade: media, artwork, the karaoke switch.
@@ -87,11 +87,13 @@ Item {
     // Set from the player's own signals: bound straight to it, the sheet would wait on a player that
     // waits on the sheet for its box.
     property bool lyricsShown: false
-    // Set from the agenda's own count for the same reason: its rows depend on the box the sheet gives it.
-    property bool agendaEmpty: false
-    readonly property var layout: CenterLogic.sheetLayout(CenterLogic.defaultSheet(), available, {
-        lyrics: lyricsShown,
-        listsEmpty: agendaEmpty,
+    // Set from the agenda's own count, which does not depend on its box.
+    property int agendaCount: 0
+    readonly property var layout: CenterLogic.cardLayout(CenterLogic.defaultSheet(), available, {
+        lyricsHeight: lyricsShown ? CenterLogic.LYRICS_HEIGHT : 0,
+        listRows: {
+            agenda: agendaCount
+        },
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
         maxWidth: maxWidth
@@ -104,60 +106,12 @@ Item {
     function tr(source, args) {
         return stashServices.text(source, args);
     }
-    function cell(id) {
-        const cells = layout.band.cells;
-        for (let i = 0; i < cells.length; i++)
-            if (cells[i].id === id)
-                return Object.assign({
-                    y: layout.band.y,
-                    height: layout.band.height
-                }, cells[i]);
+    function card(id) {
+        const cards = layout.cards;
+        for (let i = 0; i < cards.length; i++)
+            if (cards[i].id === id)
+                return cards[i];
         return null;
-    }
-    function region(id) {
-        const regions = layout.regions;
-        for (let i = 0; i < regions.length; i++)
-            if (regions[i].id === id)
-                return regions[i];
-        return null;
-    }
-    // Small widgets that did not get a cell of their own share one as lines.
-    readonly property var folded: {
-        const cells = layout.band.cells;
-        for (let i = 0; i < cells.length; i++)
-            if (cells[i].id === "")
-                return Object.assign({
-                    y: layout.band.y,
-                    height: layout.band.height
-                }, cells[i]);
-        return null;
-    }
-    function foldedIndex(id) {
-        return folded ? folded.lines.indexOf(id) : -1;
-    }
-    // A folded widget keeps its place among the lines: a third of the cell each.
-    function boxOf(id) {
-        const under = layout.under;
-        if (under.kind === "cells")
-            for (let i = 0; i < under.cells.length; i++)
-                if (under.cells[i].id === id)
-                    return Object.assign({
-                        y: under.y,
-                        height: under.height
-                    }, under.cells[i]);
-        const own = cell(id);
-        if (own)
-            return own;
-        const index = foldedIndex(id);
-        if (index < 0)
-            return null;
-        const height = Math.floor(folded.height / CenterLogic.LINES_PER_CELL);
-        return {
-            x: folded.x,
-            y: folded.y + index * height,
-            width: folded.width,
-            height: height
-        };
     }
 
     // idle, working, done: the send card shows it after a drop.
@@ -267,36 +221,36 @@ Item {
         width: root.layout.width
         height: root.layout.height
 
-        // The hairlines run out to the panel's edge through the host's padding.
+        // One raised card under each widget, as the control center draws its own. The corners are
+        // concentric with the panel's: its radius less the padding between them.
         Repeater {
-            model: root.layout.dividers
+            model: root.layout.cards
             delegate: Rectangle {
                 required property var modelData
-                readonly property bool flat: modelData.height === 1
-                readonly property bool outer: flat && modelData.width === root.layout.width
-                x: modelData.x - (outer ? Metrics.activityPadding : 0)
-                y: modelData.y - (!flat && modelData.y === 0 ? Metrics.activityPadding : 0)
-                width: modelData.width + (outer ? 2 * Metrics.activityPadding : 0)
-                height: modelData.height + (!flat && modelData.y === 0 ? Metrics.activityPadding : 0) + (!flat && modelData.y + modelData.height === root.layout.height ? Metrics.activityPadding : 0)
-                color: Theme.tokens.text
-                opacity: 0.07
+                x: modelData.x
+                y: modelData.y
+                width: modelData.width
+                height: modelData.height
+                radius: Metrics.radiusBlock
+                color: Theme.tokens.surfaceRaised
             }
         }
-        // The full player, flat on the sheet: cover, seek, transport, and the song text under it.
+        // The full player on its card: cover, title, seek, transport, and the song text inside it.
         Item {
             id: musicBox
             objectName: "center-card-music"
-            readonly property var box: root.region("music")
+            readonly property var box: root.card("music")
             visible: !!box
             x: box ? box.x : 0
+            y: box ? box.y : 0
             width: box ? box.width : 0
-            height: box ? box.height + (root.layout.under.kind === "lyrics" ? root.layout.under.height : 0) : 0
+            height: box ? box.height : 0
             clip: true
             MusicCard {
                 id: musicPlayer
                 width: parent.width
                 sheet: true
-                lyricsRoom: CenterLogic.UNDER_HEIGHT - Metrics.space5
+                lyricsRoom: Math.max(0, musicBox.height - CenterLogic.PLAYER_HEIGHT - Metrics.space5)
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
@@ -347,6 +301,7 @@ Item {
                         PentadButton {
                             objectName: "center-music-open"
                             controlHeight: Metrics.controlSmall
+                            restFill: Theme.tokens.surfaceOverlay
                             enabled: !root.readOnly
                             text: root.tr("Music app")
                             onPressed: idlePlayer.run(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
@@ -356,6 +311,7 @@ Item {
                             objectName: "center-music-spotify"
                             visible: idlePlayer.prefs.idleSpotify !== false
                             controlHeight: Metrics.controlSmall
+                            restFill: Theme.tokens.surfaceOverlay
                             enabled: !root.readOnly
                             text: "Spotify"
                             onPressed: idlePlayer.run(["sh", "-c", 'gtk-launch spotify 2>/dev/null || gtk-launch com.spotify.Client 2>/dev/null || exec xdg-open https://open.spotify.com'])
@@ -364,6 +320,7 @@ Item {
                             objectName: "center-music-youtube"
                             visible: idlePlayer.prefs.idleYouTubeMusic !== false
                             controlHeight: Metrics.controlSmall
+                            restFill: Theme.tokens.surfaceOverlay
                             enabled: !root.readOnly
                             text: "YouTube Music"
                             onPressed: idlePlayer.run(["xdg-open", "https://music.youtube.com"])
@@ -376,12 +333,12 @@ Item {
         Item {
             id: mixCard
             objectName: "center-card-sound-mix"
-            readonly property var box: root.boxOf("sound-mix")
+            readonly property var box: root.card("sound-mix")
             visible: !!box
             x: box ? box.x : 0
-            y: root.layout.under.y
+            y: box ? box.y : 0
             width: box ? box.width : 0
-            height: root.layout.under.height
+            height: box ? box.height : 0
             clip: true
             Accessible.role: Accessible.Grouping
             Accessible.name: root.tr("Sound mix")
@@ -397,7 +354,7 @@ Item {
         }
         AgendaList {
             objectName: "center-card-agenda"
-            box: root.region("agenda")
+            box: root.card("agenda")
             organizer: root.organizer
             text: root.tr
             plural: function (count, one, other) {
@@ -405,19 +362,19 @@ Item {
             }
             now: root.now
             readOnly: root.readOnly
-            onCountChanged: root.agendaEmpty = count === 0
-            Component.onCompleted: root.agendaEmpty = count === 0
+            onCountChanged: root.agendaCount = count
+            Component.onCompleted: root.agendaCount = count
         }
         FocusTile {
             objectName: "center-card-focus"
-            box: root.boxOf("focus")
+            box: root.card("focus")
             sessions: root.stashServices.focusSessions || null
             text: root.tr
             enabled: !root.readOnly
         }
         WeatherTile {
             objectName: "center-card-weather"
-            box: root.boxOf("weather")
+            box: root.card("weather")
             weather: root.stashServices.weather || null
             settings: root.weatherSettings
             text: root.tr
@@ -426,7 +383,7 @@ Item {
         SendTile {
             id: sendCard
             objectName: "center-card-send"
-            box: root.boxOf("send")
+            box: root.card("send")
             target: root.sendTarget || "phone"
             phone: root.phone
             text: root.tr
@@ -449,10 +406,12 @@ Item {
         Item {
             id: stashCard
             objectName: "center-card-stash"
-            visible: root.layout.shelf.height > 0
-            y: root.layout.shelf.y
-            width: root.layout.shelf.width
-            height: root.layout.shelf.height
+            readonly property var box: root.card("stash")
+            visible: !!box
+            x: box ? box.x : 0
+            y: box ? box.y : 0
+            width: box ? box.width : 0
+            height: box ? box.height : 0
             StashQuick {
                 id: quick
                 objectName: "stash-quick"

@@ -277,3 +277,137 @@ export function pullShare(minutes) {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.max(0, Math.min(1, (value - PULL.min) / (PULL.max - PULL.min)));
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Cards (2026-12-09): the island's menu is built from the control center's own parts, one card per
+// widget on the panel, 8 px apart. The content sets the size instead of a fixed grid:
+// - the player card stands in the middle and grows by the song text when that is on;
+// - a list card is as tall as its rows (an empty list is its header and one line);
+// - small widgets first fill the room left beside the player under the lists, then make rows of up to
+//   four below; the last card of a side column grows to the player's bottom so the edges line up;
+// - the Stash runs along the bottom.
+// Nothing is shown for a widget with nothing to show, and the panel shrinks with it.
+export const GAP = 8;
+export const SMALL_HEIGHT = 124;
+export const LIST_EMPTY = LIST_HEADER + 40;
+export const LIST_MAX_ROWS = 4;
+// The song text inside the player: as tall as makes the player two small widgets high, so two of them
+// stand beside it exactly.
+export const LYRICS_HEIGHT = 2 * SMALL_HEIGHT + GAP - PLAYER_HEIGHT;
+export const BAND_COLUMNS = 4;
+
+export function listHeight(rows) {
+  const count = Math.max(0, Math.min(LIST_MAX_ROWS, Math.floor(Number(rows) || 0)));
+  return count ? LIST_HEADER + count * LIST_ROW : LIST_EMPTY;
+}
+
+// `available` and the sheet as for sheetLayout. options: `lyricsHeight` (the song text under the
+// player, 0 when off), `underHeight` (what the sound mix asks for), `listRows` (rows each list has to
+// show, by id), `maxWidth`. Returns { width, height, cards: [{ id, kind, x, y, width, height }] }.
+// Columns end on one line. A small widget keeps its one size, so the slack goes to the column's list
+// (more room for rows) or, in the player's column, to its last card.
+function lineUp(columns) {
+  if (!columns.length) return;
+  const top = Math.max(...columns.map(col => col.height));
+  for (const col of columns) {
+    const extra = top - col.height;
+    if (extra <= 0) continue;
+    const grow = col.cards.find(card => card.kind === 'list') || col.cards[col.cards.length - 1];
+    if (!grow) continue;
+    grow.height += extra;
+    col.cards.forEach(card => { if (card.y > grow.y) card.y += extra; });
+    col.height = top;
+  }
+}
+
+export function cardLayout(sheet, available, options) {
+  const opts = options || {};
+  const shown = id => !available || available[id] !== false;
+  const clean = normalizeSheet(sheet);
+  const player = shown('music');
+  const room = Number.isFinite(opts.maxWidth) && opts.maxWidth > 0 ? opts.maxWidth : Infinity;
+  const lists = fitLists(clean.left.filter(shown), clean.right.filter(shown), player ? PLAYER_WIDTH : 0, room);
+  const rowsOf = id => opts.listRows && Number.isFinite(opts.listRows[id]) ? opts.listRows[id] : LIST_MAX_ROWS;
+  const cards = [];
+  const columns = [];
+  let x = 0;
+  const column = (kind, width) => {
+    const item = { kind, x, width, height: 0, cards: [] };
+    columns.push(item);
+    x += width + GAP;
+    return item;
+  };
+  const put = (col, id, kind, height) => {
+    const card = { id, kind, x: col.x, y: col.height ? col.height + GAP : 0, width: col.width, height };
+    col.cards.push(card);
+    col.height = card.y + height;
+    cards.push(card);
+    return card;
+  };
+
+  // Small widgets in the order they are meant to appear: those placed under the player first. A list
+  // with nothing in it is a small widget too, after the others: its header and one line.
+  const empty = id => rowsOf(id) <= 0;
+  let small = clean.under.filter(shown).concat(clean.band.filter(shown));
+  small = small.concat(lists.left.filter(empty), lists.right.filter(empty));
+  lists.left = lists.left.filter(id => !empty(id));
+  lists.right = lists.right.filter(id => !empty(id));
+  const lone = !player && lists.left.length + lists.right.length === 1 && room >= PLAYER_WIDTH;
+  const listWidth = lone ? PLAYER_WIDTH : LIST_WIDTH;
+  const sides = [];
+  lists.left.forEach(id => { const col = column('list', listWidth); put(col, id, 'list', listHeight(rowsOf(id))); sides.push(col); });
+  let main = null;
+  if (player) {
+    main = column('player', PLAYER_WIDTH);
+    put(main, 'music', 'player', PLAYER_HEIGHT + Math.max(0, Number(opts.lyricsHeight) || 0));
+    // The sound mix stays with the player while the song text is off: it is about what plays.
+    if (!(opts.lyricsHeight > 0) && small.includes('sound-mix')) {
+      const wanted = Number.isFinite(opts.underHeight) ? opts.underHeight : 0;
+      put(main, 'sound-mix', 'small', Math.max(SMALL_HEIGHT, wanted));
+      small = small.filter(id => id !== 'sound-mix');
+    }
+  }
+  lists.right.forEach(id => { const col = column('list', listWidth); put(col, id, 'list', listHeight(rowsOf(id))); sides.push(col); });
+  // With no list beside the player, small widgets still get a column there when the panel has room.
+  if (main && !sides.length && small.some(id => id !== 'sound-mix') && x + LIST_WIDTH <= room) sides.push(column('side', LIST_WIDTH));
+
+  // Room beside the player: small widgets fill the side columns, nearest the player first.
+  if (main) {
+    const order = sides.slice().sort((a, b) => Math.abs(a.x - main.x) - Math.abs(b.x - main.x));
+    // With the song text on, the player grows with its column, so the side column also takes a widget
+    // that would otherwise stand alone in a row of its own.
+    const grows = opts.lyricsHeight > 0;
+    for (const col of order) {
+      while (small.length && (col.height + (col.height ? GAP : 0) + SMALL_HEIGHT <= main.height
+          || grows && small.length === 1 && small[0] !== 'sound-mix')) put(col, small.shift(), 'small', SMALL_HEIGHT);
+    }
+    // The edges line up: the last card of a shorter column reaches the player's bottom, and a taller
+    // column makes the player's last card grow instead.
+    for (const col of sides.filter(item => !item.cards.length)) {
+      columns.splice(columns.indexOf(col), 1);
+      x -= col.width + GAP;
+    }
+    lineUp(columns);
+  } else {
+    lineUp(sides);
+  }
+
+  let width = columns.length ? x - GAP : 0;
+  if (!width && (small.length || shown('stash'))) width = PLAYER_WIDTH;
+  let y = columns.length ? Math.max(...columns.map(col => col.height)) : 0;
+  // What is left makes rows of up to four equal cards across the whole width.
+  for (let start = 0; start < small.length; start += BAND_COLUMNS) {
+    const row = small.slice(start, start + BAND_COLUMNS);
+    const top = y ? y + GAP : 0;
+    const cardWidth = (width - GAP * (row.length - 1)) / row.length;
+    row.forEach((id, index) => cards.push({ id, kind: 'small', x: Math.round(index * (cardWidth + GAP)), y: top,
+      width: Math.round((index + 1) * (cardWidth + GAP) - GAP) - Math.round(index * (cardWidth + GAP)), height: SMALL_HEIGHT }));
+    y = top + SMALL_HEIGHT;
+  }
+  if (shown('stash') && width > 0) {
+    const top = y ? y + GAP : 0;
+    cards.push({ id: 'stash', kind: 'shelf', x: 0, y: top, width, height: SHELF_HEIGHT });
+    y = top + SHELF_HEIGHT;
+  }
+  return { width, height: y, cards };
+}

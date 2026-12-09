@@ -2,8 +2,8 @@ import QtQuick
 import qs.components
 import qs.theme
 
-// One small widget of the center panel's sheet: no surface of its own, just a header line (icon, name,
-// a trailing note) and its content, in the cell that logic/center-panel.mjs gives it. A widget that
+// One small widget of the center panel: a header line (icon, name, a trailing note) and its content, on
+// the card that logic/center-panel.mjs gives it (the panel draws the card under it). A widget that
 // does one thing on a press says so with `pressable`; the whole cell is then its button and lights up
 // under the pointer.
 Item {
@@ -23,8 +23,7 @@ Item {
     readonly property bool line: !!box && box.height < 60
     // The sheet's side inset and the room its header takes.
     readonly property int padding: Metrics.space4 + Metrics.space1
-    // 12 px under the floor's hairline, which takes the first pixel.
-    readonly property int topPadding: Metrics.space3 + 1
+    readonly property int topPadding: Metrics.space4
     readonly property int headerHeight: Metrics.space5
     readonly property int contentY: topPadding + (title !== "" ? headerHeight + 2 : 0)
     // A value's line and a caption's line, so every widget's words stand on the same lines.
@@ -44,6 +43,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        radius: Metrics.radiusBlock
         color: Theme.tokens.text
         opacity: card.highlighted || card.pressable && hover.hovered ? Metrics.stateHover : 0
         Behavior on opacity {

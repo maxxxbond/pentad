@@ -107,7 +107,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-to-phone"
             controlHeight: Metrics.controlSmall
-            restFill: Theme.tokens.surfaceRaised
+            restFill: Theme.tokens.surfaceOverlay
             visible: root.asking
             iconSource: root.icon("media/smartphone")
             text: root.phone ? root.text("Send to {name}", {
@@ -122,7 +122,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-to-localsend"
             controlHeight: Metrics.controlSmall
-            restFill: Theme.tokens.surfaceRaised
+            restFill: Theme.tokens.surfaceOverlay
             visible: root.asking
             iconSource: root.icon("activity/cast")
             text: root.text("Open in LocalSend")
@@ -135,7 +135,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-ring"
             controlHeight: Metrics.controlSmall
-            restFill: Theme.tokens.surfaceRaised
+            restFill: Theme.tokens.surfaceOverlay
             visible: !root.asking && root.target !== "localsend" && PhoneLogic.can(root.phone, "ring")
             iconSource: root.icon("phone/phonelink-ring")
             text: root.text("Find my phone")
@@ -149,7 +149,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-clipboard"
             controlHeight: Metrics.controlSmall
-            restFill: Theme.tokens.surfaceRaised
+            restFill: Theme.tokens.surfaceOverlay
             visible: !root.asking && root.target !== "localsend" && PhoneLogic.can(root.phone, "clipboard")
             iconSource: root.icon("phone/content-paste-go")
             text: root.text("Send clipboard")
@@ -163,7 +163,7 @@ CenterCard {
         PentadButton {
             objectName: "center-send-open-localsend"
             controlHeight: Metrics.controlSmall
-            restFill: Theme.tokens.surfaceRaised
+            restFill: Theme.tokens.surfaceOverlay
             visible: !root.asking && root.target === "localsend"
             iconSource: root.icon("stash/open-in-new")
             text: root.text("Open LocalSend")
