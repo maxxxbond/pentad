@@ -1,5 +1,84 @@
 # Changelog
 
+## [0.3.0](https://github.com/maxxxbond/pentad/compare/v0.2.0...v0.3.0) (2026-12-09)
+
+### Highlights
+
+* **Games feel at home.** A full-screen game hub opens with Alt+Z or the pad's guide button: your games as a console shelf, clips and screenshots you can watch and trim with the gamepad, per-game graphics profiles and play time.
+* **Instant replay and game capture.** Save the last moments of a game, record with Alt+F9, take a screenshot with Alt+F1; clips go to a folder per game and can be exported small enough for chat.
+* **The bar does more.** Click the window title for that app's menu: new window, its own actions, float or tile, move to a workspace, its shortcuts and quit. Any control center tile can sit in the bar: right-click it in the control center and turn on Show in bar.
+* **A new island and its menu.** The island is a compact disc with one fact and a ring for progress; hover it for a bubble, click it for a menu of cards with the player, your calendar, focus, weather and the Stash.
+* **Calmer Settings.** Every setting has one home, rare rows fold under More options, and lengths of time, time ranges, looks and switch groups get their own pictures instead of plain fields.
+
+### New
+
+**Games and gamepad**
+* Control the whole shell with a gamepad, with the pad's own button names, rumble and the DualSense light bar.
+* Game hub on Alt+Z or the guide button: Games shelf with covers or square tiles, clips and screenshots that open inside the hub, replays you can show in the folder.
+* Per-game graphics profiles and FSR upscaling for any game; NVIDIA support for launches and capture.
+* Games from Steam, Heroic and Lutris in Spotlight; its games mode lists only games.
+* Game adapters replace the built-in CS2 highlights: a game's events now come from a small manifest you can add yourself.
+* While you play: calm Alt+Tab, a list of what you missed, play time, and the island on other screens shows the game.
+* Vertical clip exports carry the game, the moment and the system under the picture.
+
+**Capture**
+* Instant replay from 15 seconds to 20 minutes, recordings, screenshots, and a clip editor.
+* Per-game folders with a size limit, 10 MB chat export, game-only sound and a mark in the bar while it records.
+* Choose the audio source for captures; the shortcut recorder works again.
+
+**Bar**
+* App menu on the window title (click the title).
+* Control center tiles in the bar: right-click a tile → Show in bar; left-click toggles it, right-click in the bar opens or removes it.
+* Focus and work sessions get widgets of their own instead of riding on the island.
+
+**Island and its menu**
+* A compact island: a disc with one fact, a capsule from the bar on hover, a card that drops below the bar on click.
+* Progress fills a ring with a glint; several jobs show as ring segments.
+* A second activity shows as a bubble beside it; connected devices and gamepads are announced inside it.
+* Sound mix: game, voice chat and music each with their own level and output device.
+* The island's menu is built from control center cards: the player with its song text, the calendar (Today, Tasks, Soon), focus with a band you pull to set the minutes, weather, sending files and the Stash.
+* With nothing playing, start music from the menu: your music app, Spotify or YouTube Music (Settings → Sound → Player).
+
+**Spotlight**
+* A search capsule with a drop-down that hugs it, a home view and full mouse use.
+* An app result switches to its open window; Shift+Enter opens a new one.
+
+**Notifications**
+* One card per app with a count, notices as capsules and an Open action; a stack folds into a deck of up to three sheets.
+
+**Settings**
+* One home per setting; Session folds into System, Language becomes Language & region, the control center is edited in place, game settings live in the game hub.
+* New field styles: a scale of stops for lengths of time, a band over the day for time ranges, picture cards for looks, chips for groups of switches, choices that say what they cost, More options for rare rows.
+* Shortcuts list only the keys you set; add the rest from chips.
+* Search opens a hit where its setting lives.
+* Bar tools open their options from the tool's tile.
+* Tiled or floating windows in Settings → Windows.
+* One Colors section in Appearance with one color picker, shell colors shown as two pictures of the desktop, and your own accent kept while you try wallpaper colors.
+
+**Look and feel**
+* Interface sounds for captures, notifications and devices, short and quiet, each with its own shape.
+* Palette changes fade through a blur.
+* Corners are drawn around what they bend around, across the shell.
+* A calmer lock screen built from the control center and Spotlight.
+
+**Install and updates**
+* The installer shows what it removes, installs and updates, with versions.
+* `pentad channel dev` follows the dev branch without sudo; `pentad channel stable` goes back.
+* The launcher starts the shell again when Quickshell dies.
+* The welcome tour recommends a bar menu mode from the computer's memory.
+
+### Faster
+* The lock screen blurs the wallpaper at a quarter of the screen size.
+
+### Fixes
+* Super+L locks the screen even when hypridle is not running.
+* Setup loads Pentad's keys when the replaced shell's bindings go through a Lua variable.
+* Bluetooth pads connected through uhid are found, and their connect sound plays once.
+* Notification and volume cards stay at the top edge while a game hides the bar.
+* A recoloured wallpaper changes together with the shell.
+* Spotlight's hover selects a row only after the pointer moves.
+* Old configs fold the area tools into Capture.
+
 ## [0.2.0](https://github.com/maxxxbond/pentad/compare/v0.1.0...v0.2.0) (2026-12-04)
 
 
