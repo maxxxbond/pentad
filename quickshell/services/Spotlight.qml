@@ -25,6 +25,8 @@ QtObject {
     property bool actionPending: false
     readonly property bool pending: searchPending || actionPending
     property var results: []
+    // The text the current results were ranked for.
+    property string rankedQuery: ''
     readonly property var selectedResult: results[selectedIndex] || null
     readonly property var catalog: Apps.indexApplications(DesktopEntries.applications.values,
         history.pinned.concat(history.recent.map(item => item.id)))
@@ -367,7 +369,7 @@ QtObject {
     }
     function close() {
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
-        query = ''; results = []; selectedIndex = 0; page = 'results';
+        query = ''; results = []; rankedQuery = ''; selectedIndex = 0; page = 'results';
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
         files = []; filesQuery = ''; sourceAnswered = ({}); windows = []; openWindows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
         selectionText = null; textCache.clear();
@@ -420,9 +422,13 @@ QtObject {
     function settleQuery(token) {
         dispatcher.query(query, true).then(items => {
             if (!session.accept(token, items)) return;
-            const previous = results[selectedIndex]?.id;
+            // A later wave for the same text (files, sources) keeps the selection; new text starts
+            // at the best match, or the list would stay scrolled to what was selected before.
+            const previous = rankedQuery === query ? results[selectedIndex]?.id : undefined;
+            rankedQuery = query;
             results = Dispatch.rankResults(items, history, !query.trim()).slice(0, 60);
             session.results = results; selectedIndex = Math.max(0, results.findIndex(item => item.id === previous));
+            session.selected = selectedIndex;
             searchPending = false;
         }).catch(failure => {
             // A failed search must not leave Spotlight pending: Enter and clicks wait for it.

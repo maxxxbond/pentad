@@ -751,6 +751,8 @@ PanelWindow {
                                 readonly property var appWindows: category === 'app' && typeof window.spotlight.appWindowsFor === 'function'
                                     ? window.spotlight.appWindowsFor(result) : []
                                 readonly property int thumbRows: appWindows.length > 2 ? 2 : 1
+                                // One window fills the width as a wide picture; two to four share it two by two.
+                                readonly property int shotHeight: appWindows.length === 1 ? 164 : 90
                                 // The height the pane needs: its facts at the top, the key hints at the foot.
                                 readonly property int need: facts.y + facts.height + Metrics.space4 + hints.height + Metrics.space2
                                 x: list.width + 13; width: body.paneWidth; height: parent.height
@@ -762,7 +764,7 @@ PanelWindow {
                                     Item {
                                         id: hero
                                         width: parent.width
-                                        height: pane.appWindows.length ? pane.thumbRows * (pane.thumbRows > 1 ? 68 : 96) + (pane.thumbRows - 1) * 8
+                                        height: pane.appWindows.length ? pane.thumbRows * pane.shotHeight + (pane.thumbRows - 1) * 8
                                             : pane.category === 'calc' ? 72 : pane.category === 'file' ? 120
                                             : pane.category === 'app' || pane.category === 'window' ? 80
                                             : pane.clipText && !pane.clipColor ? Math.min(200, Math.max(72, clipBody.implicitHeight + 24)) : 136
@@ -835,14 +837,14 @@ PanelWindow {
                                             objectName: 'spotlight-app-windows'
                                             anchors.fill: parent
                                             visible: pane.appWindows.length > 0
-                                            columns: 2; spacing: 8
+                                            columns: pane.appWindows.length === 1 ? 1 : 2; spacing: 8
                                             Repeater {
                                                 model: body.previewing ? pane.appWindows.slice(0, 4) : []
                                                 delegate: ItemDelegate {
                                                     id: shot
                                                     required property var modelData
-                                                    width: (hero.width - 8) / 2
-                                                    height: pane.thumbRows > 1 ? 68 : 96
+                                                    width: pane.appWindows.length === 1 ? hero.width : (hero.width - 8) / 2
+                                                    height: pane.shotHeight
                                                     hoverEnabled: true; focusPolicy: Qt.NoFocus; padding: 0
                                                     Accessible.name: modelData.title || ''
                                                     onClicked: window.spotlight.switchToWindow(pane.result, shot.modelData.address)
@@ -853,11 +855,14 @@ PanelWindow {
                                                             width: parent.width; height: parent.height - 20
                                                             extent: Metrics.radiusMedium
                                                             fill: shot.hovered ? Theme.tokens.layerPressed : Theme.tokens.layerHover
+                                                            clip: true
+                                                            // Fitted inside the frame at the window's own shape, never stretched.
                                                             ScreencopyView {
-                                                                anchors.fill: parent
+                                                                anchors.centerIn: parent
+                                                                width: implicitWidth; height: implicitHeight
                                                                 captureSource: window.toplevelFor(shot.modelData.address)
                                                                 live: false; paintCursor: false
-                                                                constraintSize: Qt.size(width * 2, height * 2)
+                                                                constraintSize: Qt.size(frame.width, frame.height)
                                                             }
                                                             Rectangle {
                                                                 anchors.fill: parent
@@ -868,6 +873,7 @@ PanelWindow {
                                                         PentadText {
                                                             y: frame.height + 2; width: parent.width; height: 18
                                                             verticalAlignment: Text.AlignVCenter
+                                                            horizontalAlignment: pane.appWindows.length === 1 ? Text.AlignHCenter : Text.AlignLeft
                                                             text: shot.modelData.title || ''
                                                             role: 'caption'
                                                             color: shot.hovered ? Theme.tokens.text : Theme.tokens.textMuted
