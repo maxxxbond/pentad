@@ -245,3 +245,15 @@ test('cards: with the song text on, no widget is left alone in a row', async () 
   assert.deepEqual([byId.focus.x, byId.weather.x, byId.agenda.x], [byId.focus.x, byId.focus.x, byId.focus.x]);
   assert.equal(byId.music.height, byId.agenda.y + byId.agenda.height, 'the player grows to the side column');
 });
+
+test('the panel by default shows what goes on now: no agenda and no Stash shelf', async () => {
+  const { cardLayout, nowSheet, normalizeSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
+  assert.deepEqual(normalizeSheet(nowSheet()), nowSheet());
+  const idle = cardLayout(nowSheet(), { focus: false, 'sound-mix': false, stash: false }, {});
+  assert.deepEqual(idle.cards.map(card => card.id), ['music', 'weather', 'send']);
+  assert.equal(idle.cards[0].width, PLAYER_WIDTH);
+  // A running focus session is a process: it takes the first place beside the player.
+  const focusing = cardLayout(nowSheet(), { focus: true, 'sound-mix': false, stash: false }, {});
+  assert.equal(focusing.cards[1].id, 'focus');
+  assert.ok(!focusing.cards.some(card => card.id === 'agenda' || card.id === 'stash'));
+});

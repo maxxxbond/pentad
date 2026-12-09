@@ -41,6 +41,13 @@ export function defaultSheet() {
   return { left: [], right: ['agenda'], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
 }
 
+// What the island's panel shows by default: what goes on now (the player, the sound mix, a running
+// focus session) and the small widgets beside it. The calendar and tasks live in the right panel and the
+// Stash in the left one, so the agenda is not on it; a sheet can still place it.
+export function nowSheet() {
+  return { left: [], right: [], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
+}
+
 // A stored sheet made safe: unknown widgets, widgets in a place of the wrong kind and repeats are
 // dropped. Anything that is not a sheet is the default sheet.
 export function normalizeSheet(value) {

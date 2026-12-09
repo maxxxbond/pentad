@@ -24,6 +24,8 @@ Item {
     property var pendingSidebarOffer: null
     // A drop that reached the bar before the drawer existed: it is handed over once the drawer is built.
     property var pendingSidebarDrop: null
+    // The same for a drop over the island, which goes to the drawer's Stash strip.
+    property var pendingStashDrop: null
     // The bar face, which owns the bar's shared tooltip; the refusal hint shows through it.
     property Item barFace: null
     // The left zone answers sooner than the center: its drawer is the usual target, while the center
@@ -48,9 +50,11 @@ Item {
         if (inside) leaveGrace.stop();
         else if (ownsSurface) leaveGrace.restart();
     }
+    // Both sides open the left drawer: over the left group the tools take the drop, over the island the
+    // Stash strip at the drawer's top keeps it. Things live on the left (docs/development/center-panel.md).
     function reveal() {
         if (!destination || !writable) return;
-        const name = destination === 'left' ? 'left' : 'activity';
+        const name = 'left';
         if (ownsSurface && openedSurface !== name) services.popups.closeSurface(openedSurface, outputId);
         if (!services.popups.isOpen(name, outputId)) {
             services.popups.open(name, outputId);
@@ -85,12 +89,18 @@ Item {
             if (root.openedSurface === 'left') root.openedSurface = '';
             return;
         } else {
-            const grid = root.surfaceHost.activityContent?.shelfGrid;
-            if (grid && grid.receiveDrop(drop)) {  }
+            const grid = root.leftHost.leftContent?.shelfGrid;
+            if (!root.leftHost.leftContent) {
+                root.pendingStashDrop = root.offerSnapshot(drop);
+                drop.accept(Qt.CopyAction);
+            } else if (grid && grid.receiveDrop(drop)) {  }
             else {
                 drop.accepted = false;
                 if (grid && !grid.message) grid.message = root.services.text('Could not save this content.');
             }
+            // Like a drop on the tools: the drawer now closes like one opened by hand, so the kept
+            // thing can be seen at the top.
+            if (root.openedSurface === 'left') root.openedSurface = '';
         }
         root.destination = '';
         if (!root.inside && root.ownsSurface) leaveGrace.restart();
@@ -150,7 +160,7 @@ Item {
             if (sidebar && typeof sidebar.enterDrag === 'function') sidebar.enterDrag(drag);
             else if (!sidebar) root.pendingSidebarOffer = root.offerSnapshot(drag);
         } else {
-            root.surfaceHost.prepareSide('activity');
+            root.leftHost.prepareSide('left');
             if (sidebar && typeof sidebar.clearDrag === 'function') sidebar.clearDrag();
         }
         root.destination = side;
@@ -190,6 +200,9 @@ Item {
             const drop = root.pendingSidebarDrop;
             root.pendingSidebarDrop = null;
             if (drop && typeof sidebar.handleDrop === 'function') sidebar.handleDrop(drop, '');
+            const kept = root.pendingStashDrop;
+            root.pendingStashDrop = null;
+            if (kept && sidebar.shelfGrid) sidebar.shelfGrid.receiveDrop(kept);
         }
         // A plain pointer in the drawer (hover is silent during a drag) means it is in use: it then
         // closes like one opened by hand, not when the pointer leaves it.
@@ -203,13 +216,13 @@ Item {
         ignoreUnknownSignals: true
         function onDropHandled() { if (root.openedSurface === 'left') root.openedSurface = ''; }
     }
-    // While a file the Stash takes is held over the bar's activity side, the panel's drop zones are
-    // already awake, so the target is visible before the pointer reaches it.
+    // While a file the Stash takes is held over the island, the drawer's Stash strip is already awake,
+    // so the target is visible before the drop.
     Binding {
-        target: root.surfaceHost.activityContent ?? null
-        property: "dragAwake"
+        target: root.leftHost.leftContent ?? null
+        property: "stashDragAwake"
         value: root.destination === 'activity'
-        when: !!root.surfaceHost.activityContent && root.surfaceHost.activityContent.dragAwake !== undefined
+        when: !!root.leftHost.leftContent && root.leftHost.leftContent.stashDragAwake !== undefined
         restoreMode: Binding.RestoreValue
     }
     // How far the bar's target capsule has risen, 0..1, for tests.

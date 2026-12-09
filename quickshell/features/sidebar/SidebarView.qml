@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import qs.components
+import qs.features.shelf
 import qs.plugins
 import qs.theme
 import '../../logic/sidebar.mjs' as Sidebar
@@ -57,6 +58,12 @@ Item {
     property var dragTarget: null
     property point dragTargetPoint: Qt.point(0, 0)
     readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
+    // The Stash strip at the top of the drawer. The bar's drag ingress hands it the drops released over
+    // the island, and wakes it (`stashDragAwake`) while a file the Stash takes is held there.
+    readonly property alias shelfGrid: stashQuick
+    property bool stashDragAwake: false
+    // The room the strip and its gap take above the widgets and the tools.
+    readonly property real stashBlock: stashSection.visible ? stashSection.height + Metrics.space3 : 0
     // Info widgets placed in the drawer; with none, the tools take the whole drawer.
     readonly property bool hasGlance: root.visiblePlacements.length > 0
     property string dragSignature: ''
@@ -409,16 +416,39 @@ Item {
             root.loadUris(parsed.items.map(item => item.uri || item.value), '');
         }
     }
+    // Things first: the newest kept things in one row, a drop in, a drag out, and the count that opens
+    // the whole Stash. It stays above the widgets, the tools sheet and an open tool.
+    Item {
+        id: stashSection
+        objectName: 'sidebar-stash'
+        visible: !!root.services.shelf
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
+        height: visible ? stashQuick.implicitHeight : 0
+        StashQuick {
+            id: stashQuick
+            objectName: 'sidebar-stash-quick'
+            width: parent.width
+            height: implicitHeight
+            strip: true
+            services: root.services
+            readOnly: root.services.preview === true || root.services.safeMode === true
+            dragAwake: root.stashDragAwake
+            onCloseRequested: root.services.popups.closeSurface('left', root.outputId)
+        }
+    }
     ToolCatalog {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { fill: parent; margins: Metrics.space4; bottomMargin: Metrics.space5 }
+        anchors { left: parent.left; right: parent.right; top: stashSection.bottom; bottom: parent.bottom
+            leftMargin: Metrics.space4; rightMargin: Metrics.space4; bottomMargin: Metrics.space5
+            topMargin: stashSection.visible ? Metrics.space3 : 0 }
     }
     Item {
         id: workspaceHeader
         visible: !!root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
+        anchors { left: parent.left; right: parent.right; top: stashSection.bottom; leftMargin: Metrics.space4; rightMargin: Metrics.space4
+            topMargin: stashSection.visible ? Metrics.space3 : 0 }
         height: visible ? 34 : 0
         SidebarButton {
             id: backButton
@@ -518,9 +548,9 @@ Item {
         objectName: 'sidebar-glance'
         visible: root.hasGlance && opacity > 0
         anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space4; rightMargin: Metrics.space4 }
-        y: toolMode ? root.height - height - (visible ? 16 : 0) : Metrics.space4
+        y: toolMode ? root.height - height - (visible ? 16 : 0) : Metrics.space4 + root.stashBlock
         height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
-            : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12)
+            : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12 - root.stashBlock)
         spacing: Metrics.space3
         opacity: covered ? 0 : 1
         scale: covered ? 0.94 : 1
