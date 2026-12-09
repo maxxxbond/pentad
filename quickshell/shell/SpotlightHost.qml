@@ -266,7 +266,7 @@ PanelWindow {
                         width: parent.width
                         height: body.height + 2 * pad + (message.visible ? message.height + 4 : 0)
                         fill: Theme.tokens.surfaceRaised
-                        extent: 24; clipContent: false
+                        extent: Metrics.attachedRadius; clipContent: false
                         castsShadow: true
                         Item {
                             id: body
@@ -429,7 +429,7 @@ PanelWindow {
                                             }
                                         }
                                         background: ContinuousSurface {
-                                            extent: Metrics.radiusRow; clipContent: false
+                                            extent: height / 2; clipContent: false
                                             fill: entry.selected ? Theme.tokens.surfaceOverlay : 'transparent'
                                         }
                                     }
@@ -538,7 +538,7 @@ PanelWindow {
                                             id: thumbnail
                                             anchors.fill: parent
                                             visible: pane.imageSource.length > 0
-                                            extent: Metrics.radiusRow
+                                            extent: Metrics.attachedRadius - card.pad
                                             fill: Qt.alpha(Theme.tokens.text, 0.06)
                                             Image {
                                                 id: picture
@@ -552,7 +552,7 @@ PanelWindow {
                                         ContinuousSurface {
                                             anchors.fill: parent
                                             visible: pane.clipText
-                                            extent: Metrics.radiusRow
+                                            extent: Metrics.attachedRadius - card.pad
                                             fill: pane.clipColor ? pane.preview.content.trim() : Qt.alpha(Theme.tokens.text, 0.06)
                                             PentadText {
                                                 id: clipBody
@@ -695,7 +695,7 @@ PanelWindow {
                                         }
                                     }
                                     background: ContinuousSurface {
-                                        extent: Metrics.radiusRow; clipContent: false
+                                        extent: Metrics.attachedRadius - card.pad; clipContent: false
                                         fill: action.selected ? Theme.tokens.surfaceOverlay : 'transparent'
                                     }
                                 }

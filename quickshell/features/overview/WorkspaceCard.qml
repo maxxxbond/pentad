@@ -165,7 +165,8 @@ Rectangle {
         objectName: 'overview-game-tag-' + root.workspaceId
         visible: root.play
         z: 5
-        x: Metrics.space3; y: Metrics.space3
+        // Inset as wide as the card corner, so the capsule keeps its own round (concentric rule 3).
+        x: Metrics.space4; y: Metrics.space4
         width: Math.min(root.width - 2 * x, gameIcon.width + gameTitle.implicitWidth + Metrics.space2 + 2 * Metrics.space3)
         height: Metrics.controlSmall
         capsule: true
@@ -191,7 +192,7 @@ Rectangle {
     ContinuousSurface {
         visible: root.play && root.width >= 200
         z: 5
-        x: root.width - width - Metrics.space3; y: root.height - height - Metrics.space3
+        x: root.width - width - Metrics.space4; y: root.height - height - Metrics.space4
         width: resumeLabel.implicitWidth + 2 * Metrics.space4; height: Metrics.controlSmall
         capsule: true
         fill: Theme.tokens.text

@@ -192,7 +192,8 @@ PanelWindow {
         objectName: 'level-card'
         x: Metrics.overlayShadowRoom; y: Metrics.overlayShadowRoom - (root.shown ? 0 : 8)
         width: parent.width - 2 * Metrics.overlayShadowRoom; height: 72
-        radius: 22
+        // Concentric with the ring: ring radius 24 + inset 12 = 36, a capsule.
+        radius: height / 2
         color: Theme.tokens.surfaceRaised
         opacity: root.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Motion.short } }
@@ -208,7 +209,7 @@ PanelWindow {
         Item {
             id: ring
             objectName: 'level-ring'
-            x: 16; width: 48; height: 48
+            x: (parent.height - height) / 2; width: 48; height: 48
             anchors.verticalCenter: parent.verticalCenter
             property real displayed: root.failed || root.muted || !root.known ? 0 : root.value
             // Smoothed rather than eased: each wheel step retargets mid-flight without restarting the curve.
@@ -274,7 +275,7 @@ PanelWindow {
             }
         }
         Column {
-            x: 76; width: parent.width - x - 16
+            x: ring.x + ring.width + Metrics.space3; width: parent.width - x - Metrics.space4
             anchors.verticalCenter: parent.verticalCenter
             PentadText {
                 objectName: 'level-value'

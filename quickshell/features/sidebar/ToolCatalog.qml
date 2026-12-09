@@ -168,7 +168,7 @@ Item {
                     visible: !!search.text
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
                     width: 32; text: ''; accessibleName: root.t('Clear search')
-                    background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusSmall }
+                    background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusTag }
                     Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
                     onClicked: { root.state.searchQuery = ''; search.forceActiveFocus(); }
                 }

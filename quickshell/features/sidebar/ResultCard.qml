@@ -112,7 +112,8 @@ Item {
 
         Row {
             objectName: 'result-badges'
-            x: Metrics.space3; y: Metrics.space3
+            // Inset as wide as the card corner, so the capsules keep their own round (concentric rule 3).
+            x: Metrics.space4; y: Metrics.space4
             spacing: Metrics.space2
             Rectangle {
                 width: doneRow.implicitWidth + 2 * Metrics.space3 - 2
@@ -154,7 +155,7 @@ Item {
         }
         PentadButton {
             objectName: 'result-dismiss'
-            anchors { right: parent.right; rightMargin: Metrics.space3; top: parent.top; topMargin: Metrics.space3 }
+            anchors { right: parent.right; rightMargin: Metrics.space4; top: parent.top; topMargin: Metrics.space4 }
             controlHeight: Metrics.controlSmall
             width: Metrics.controlSmall
             restFill: root.glass

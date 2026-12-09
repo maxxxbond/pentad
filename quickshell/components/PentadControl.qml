@@ -521,7 +521,8 @@ Item {
             fill: choiceButton.down || choiceButton.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
             edge: choiceButton.activeFocus ? Theme.tokens.accent : "transparent"
             edgeWidth: Metrics.focusRing
-            extent: Metrics.radiusMedium
+            // On a tile the button sits flush in the tile's bottom corners, so it takes the tile's radius.
+            extent: root.presentation === "tile" ? Metrics.radiusLarge : Metrics.radiusMedium
         }
         contentItem: Text {
             textFormat: Text.PlainText

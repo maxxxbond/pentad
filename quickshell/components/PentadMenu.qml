@@ -76,7 +76,8 @@ Menu {
 
             background: ContinuousSurface {
                 fill: !row.separator && row.highlighted ? Theme.tokens.layerHover : "transparent"
-                extent: Metrics.radiusMedium
+                // Concentric with the menu: its radius minus the padding round the items.
+                extent: Metrics.radiusLarge - control.padding
                 opacity: row.enabled ? 1 : Metrics.stateDisabled
             }
 

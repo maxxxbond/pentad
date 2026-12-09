@@ -60,7 +60,8 @@ Button {
             x: Metrics.space2
             anchors.verticalCenter: parent.verticalCenter
             width: 32; height: 32
-            radius: Metrics.radiusMedium
+            // Concentric with the tile: radius 14 - inset 8.
+            radius: Metrics.radiusSmall
             color: control.dropTarget ? Qt.alpha(Theme.tokens.accent, Metrics.stateSelected) : Theme.tokens.layerWell
         }
         PentadIcon {

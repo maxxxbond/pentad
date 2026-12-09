@@ -124,8 +124,9 @@ ContinuousSurface {
     MediaButton {
         id: exitButton
         objectName: 'island-focus-exit'
-        anchors.right: parent.right; anchors.rightMargin: Metrics.space2
-        y: 6
+        // Same corner centre as the card: inset = card extent - button radius, on both sides.
+        anchors.right: parent.right; anchors.rightMargin: root.extent - diameter / 2
+        y: root.extent - diameter / 2
         diameter: 20; glyphPixelSize: 14
         text: 'Disable karaoke'; glyph: 'close'
         foreground: hovered || down ? Theme.tokens.text : Theme.tokens.textFaint
@@ -133,8 +134,9 @@ ContinuousSurface {
     }
     Row {
         id: transport
-        anchors.right: parent.right; anchors.rightMargin: Metrics.space3
-        anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space2
+        // The Next button (radius 14) shares the card's bottom-right corner centre: inset = extent - 14 each way.
+        anchors.right: parent.right; anchors.rightMargin: root.extent - 14
+        anchors.bottom: parent.bottom; anchors.bottomMargin: root.extent - 14 - (height - 28) / 2
         spacing: Metrics.space2
         MediaButton {
             objectName: 'island-focus-previous'
@@ -152,7 +154,7 @@ ContinuousSurface {
             glyph: root.player && root.player.playback === 'playing' ? 'pause' : 'play_arrow'
             enabled: !!root.player && root.player.canPlayPause
             background: Rectangle {
-                radius: Metrics.radiusMedium
+                radius: height / 2
                 color: playButton.down ? Qt.darker(root.accent, 1.15)
                     : playButton.hovered ? Qt.lighter(root.accent, 1.15) : root.accent
                 opacity: playButton.enabled ? 1 : Metrics.stateDisabled

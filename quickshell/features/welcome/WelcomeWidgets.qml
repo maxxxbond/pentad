@@ -280,7 +280,8 @@ Column {
 
         Rectangle {
             anchors.fill: parent
-            radius: Metrics.radiusCard
+            // Concentric with the icon well: well radius 16 + inset 12 = half the tile height.
+            radius: height / 2
             color: tileArea.containsMouse ? Theme.tokens.layerHover : tile.on ? Theme.tokens.layerWell : Theme.tokens.surfaceRaised
             border.width: tile.activeFocus ? 2 : 0
             border.color: Theme.tokens.accent
@@ -326,7 +327,8 @@ Column {
         // The current choice is a filled accent disc with a check; off is an empty ring.
         Rectangle {
             id: disc
-            x: tile.width - width - Metrics.space3
+            // Same corner centre as the well: the disc sits as far in as the capsule end is round.
+            x: tile.width - tile.height / 2 - width / 2
             anchors.verticalCenter: parent.verticalCenter
             width: 20
             height: 20

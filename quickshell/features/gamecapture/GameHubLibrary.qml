@@ -453,7 +453,8 @@ HubTab {
                         Rectangle {
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            anchors.margins: Metrics.space3
+                            // Same corner centre as the tile (radius 20): inset = 20 - the capsule's radius.
+                            anchors.margins: Metrics.radiusLarge + Metrics.space1 - height / 2
                             visible: length.text !== ''
                             width: length.implicitWidth + 2 * Metrics.space3
                             height: Metrics.space6 - Metrics.space1

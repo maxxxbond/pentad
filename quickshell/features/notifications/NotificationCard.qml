@@ -236,7 +236,8 @@ FocusScope {
         width: root.width
         height: content.height + root.pad * 2
         opacity: 1 - Math.min(card.leaving ? 1 : 0.8, Math.max(0, card.x) / Math.max(1, card.width))
-        extent: root.compact ? card.height / 2 : root.bold || root.source ? Metrics.radiusLarge : Metrics.radiusCard
+        // Concentric with the icon well: its radius plus the inset, never past a capsule.
+        extent: root.compact ? card.height / 2 : Math.min(card.height / 2, root.iconSize / 2 + root.pad)
         castsShadow: root.popup
         fill: root.clickable || swipe.active ? Theme.tokens.surfaceOverlay
             : root.critical ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.error, 0.07))

@@ -82,7 +82,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: row.chip ? Metrics.statusIcon : 32
         height: width
-        extent: Metrics.radiusMedium
+        // Concentric with the row (radius 10, inset 6).
+        extent: Metrics.radiusTag
         capsule: row.chip
         readonly property string tone: row.badge.tone
         fill: row.chip ? 'transparent' : preview.visible ? Theme.tokens.surfaceRaised
