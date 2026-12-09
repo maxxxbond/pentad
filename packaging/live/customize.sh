@@ -41,8 +41,9 @@ fi
 cat /usr/share/pentad-live/hyprland-live.lua >> "$config"
 chown liveuser:liveuser "$config"
 if Hyprland --help 2>&1 | grep -q -- '--verify-config'; then
-  timeout 60 runuser -u liveuser -- env HOME=/home/liveuser XDG_RUNTIME_DIR=/tmp Hyprland --verify-config -c "$config" || \
-    echo 'Hyprland --verify-config reported problems (see above).' >&2
+  verify=$(timeout 60 runuser -u liveuser -- env HOME=/home/liveuser XDG_RUNTIME_DIR=/tmp Hyprland --verify-config -c "$config" 2>&1 || true)
+  printf '%s\n' "$verify"
+  grep -qx 'config ok' <<< "$verify" || { echo 'Hyprland rejects the live session config.' >&2; exit 1; }
 fi
 
 echo '---> Boot to the console; the live user starts the session on tty1'
@@ -51,7 +52,6 @@ systemctl set-default multi-user.target
 echo '---> Versions on this image'
 pacman -Q linux hyprland pentad pentad-quickshell mesa | tee /home/liveuser/iso_package_versions
 chown liveuser:liveuser /home/liveuser/iso_package_versions
-cat /usr/lib/endeavouros-release >> /etc/motd 2>/dev/null || true
 
 echo '---> Clean the package cache and the pacman log'
 rm -f /var/log/pacman.log
