@@ -141,6 +141,21 @@ Item {
             return item.control !== "panel" && Schema.framelessControls.indexOf(item.control) >= 0;
         });
     }
+    // Sections whose rare rows (`rare: true`) are unfolded under "More options", by section id.
+    property var unfolded: ({})
+    // A section's rows split into the ones always shown and the rare ones folded under "More
+    // options". A section of rare rows only shows them all (a fold with nothing above it hides the
+    // card), and so does one with a single rare row (folding one row saves nothing).
+    function splitRare(items) {
+        const common = items.filter(function(item) { return item.rare !== true; });
+        const rare = items.filter(function(item) { return item.rare === true; });
+        return common.length === 0 || rare.length < 2 ? { common: items, rare: [] } : { common: common, rare: rare };
+    }
+    function toggleFold(id) {
+        const next = Object.assign({}, unfolded);
+        next[id] = !next[id];
+        unfolded = next;
+    }
     // The tool whose options are open under its tile ("" for none); a page or tab change closes them.
     property string openTool: ""
     // The visible rows of the section holding a tool's options, or null.
@@ -176,6 +191,7 @@ Item {
 
     onModifiedCountChanged: if (modifiedCount === 0) confirmingReset = false
     onPageIdChanged: {
+        unfolded = ({});
         confirmingReset = false;
         revealBody();
     }
@@ -479,8 +495,65 @@ Item {
                                     }
                                 }
                             }
+                            readonly property var split: root.splitRare(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
+                            readonly property bool unfolded: root.unfolded[section.modelData.id] === true
                             Repeater {
-                                model: Groups.groupedItems(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
+                                model: Groups.groupedItems(section.split.common)
+                                delegate: SettingsField {
+                                    required property var modelData
+                                    width: section.width
+                                    item: modelData
+                                    controller: root.services.settings
+                                    documents: root.documents
+                                    services: root.services
+                                }
+                            }
+                            // Rare rows wait under one quiet row that names what it holds.
+                            SettingsRow {
+                                id: foldRow
+                                objectName: "settings-more-" + section.modelData.id
+                                visible: section.split.rare.length > 0
+                                width: section.width
+                                label: root.t("More options")
+                                activeFocusOnTab: visible
+                                Accessible.role: Accessible.Button
+                                Accessible.name: label
+                                Accessible.onPressAction: root.toggleFold(section.modelData.id)
+                                Keys.onPressed: function(event) {
+                                    if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        root.toggleFold(section.modelData.id);
+                                        event.accepted = true;
+                                    }
+                                }
+                                function click() { root.toggleFold(section.modelData.id); }
+                                Row {
+                                    spacing: Metrics.space2
+                                    PentadText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: !section.unfolded
+                                        width: Math.min(implicitWidth, section.width / 2)
+                                        role: "caption"
+                                        color: Theme.tokens.textMuted
+                                        elide: Text.ElideRight
+                                        wrapMode: Text.NoWrap
+                                        text: {
+                                            const names = section.split.rare.slice(0, 2).map(function(item) { return root.t(item.label, item.labelArgs); });
+                                            const more = section.split.rare.length - names.length;
+                                            return names.join(", ") + (more > 0 ? " +" + more : "");
+                                        }
+                                    }
+                                    PentadChevron {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        direction: section.unfolded ? "up" : "down"
+                                        engaged: foldHover.hovered || foldRow.activeFocus
+                                        pixelSize: Metrics.panelIcon
+                                    }
+                                }
+                                HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: { foldRow.forceActiveFocus(); root.toggleFold(section.modelData.id); } }
+                            }
+                            Repeater {
+                                model: section.unfolded ? Groups.groupedItems(section.split.rare) : []
                                 delegate: SettingsField {
                                     required property var modelData
                                     width: section.width
