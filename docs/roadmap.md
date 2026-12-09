@@ -6,11 +6,16 @@ Sizes: **S** a few evenings, **M** a week or two, **L** best split into smaller 
 
 ## 0.3 — The bar and control
 
-The bar's edges get more useful, and the whole shell works from the touchpad and the keyboard. The centre of the bar and the island stay as they are.
+The first steps on the bar's edges, released as 0.3.0.
 
-**Bar**
 - [Bar: app menu on the window title](https://github.com/maxxxbond/pentad/issues/56) **M**
 - [Bar: show any control center tile in the bar](https://github.com/maxxxbond/pentad/issues/57) **M**
+
+## 0.3.x — The bar and control, continued
+
+The bar's edges get more useful, and the whole shell works from the touchpad and the keyboard.
+
+**Bar**
 - [Bar: privacy indicator for camera, microphone and screen](https://github.com/maxxxbond/pentad/issues/58) **M**
 - [Bar: tray drawer for extra tray icons](https://github.com/maxxxbond/pentad/issues/59) **M**
 - [Bar: next meeting chip](https://github.com/maxxxbond/pentad/issues/60) **S** ⭐
