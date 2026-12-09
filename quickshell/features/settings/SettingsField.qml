@@ -481,10 +481,18 @@ SettingsRow {
             options: (field.item.options || []).map(function(option) {
                 return { value: option.value, label: field.t(option.label), art: option.art !== undefined ? option.art : field.item.art };
             })
+            artDelegate: pictureArt
             value: field.displayed
             accessibleName: field.labelText
             enabled: !field.blocked
             onActivated: function(value) { field.change(value); }
+        }
+    }
+    Component {
+        id: pictureArt
+        SettingsPictureArt {
+            art: parent && parent.option && parent.option.art !== undefined ? String(parent.option.art) : ""
+            selected: !!(parent && parent.selected)
         }
     }
 

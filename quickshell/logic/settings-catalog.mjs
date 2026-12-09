@@ -27,6 +27,8 @@ export const groupCaptions = Object.freeze({
 const opt = (value, label) => ({ value, label });
 // An option that says what picking it gives and what it takes.
 const costly = (value, label, cost) => ({ value, label, cost });
+// An option shown as a small picture (SettingsPictureArt.qml draws `art`).
+const pictured = (value, label, art) => ({ value, label, art });
 const toggle = (key, document, path, label, def, extra = {}) =>
   Object.assign({ key, kind: 'boolean', control: 'toggle', document, path, label, default: def }, extra);
 
@@ -362,10 +364,10 @@ export const pages = [
         { key: 'clockDate', kind: 'select', control: 'segmented', document: 'layout', path: 'clockDate', default: 'day-month',
           label: 'Date',
           options: [opt('day-month', 'DD.MM'), opt('month-day', 'MM/DD'), { value: 'hidden', label: 'None', context: 'date format' }] },
-        { key: 'clockLayout', rare: true, kind: 'select', control: 'segmented', document: 'layout', path: 'clockLayout', default: 'stacked',
+        { key: 'clockLayout', rare: true, kind: 'select', control: 'cards', document: 'layout', path: 'clockLayout', default: 'stacked',
           label: 'Arrangement',
-          options: [opt('stacked', 'Two lines'), opt('emphasis', 'Large time'),
-            opt('inline', 'One line')] },
+          options: [pictured('stacked', 'Two lines', 'clock-stacked'), pictured('emphasis', 'Large time', 'clock-emphasis'),
+            pictured('inline', 'One line', 'clock-inline')] },
         { key: 'clockSize', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
@@ -508,9 +510,9 @@ export const pages = [
     keywords: ['windows', 'tiling', 'tiled', 'tile', 'floating', 'float', 'layout', 'dwindle', 'master', 'kde', 'gnome', 'overlap', 'stacking'],
     sections: [
       { id: 'arrangement', label: 'Arrangement', items: [
-        { key: 'windowMode', kind: 'select', control: 'segmented', document: 'interface', path: 'windowMode', default: 'tile',
+        { key: 'windowMode', kind: 'select', control: 'cards', document: 'interface', path: 'windowMode', default: 'tile',
           label: 'New windows',
-          options: [opt('tile', 'Tiled'), opt('float', 'Floating')],
+          options: [pictured('tile', 'Tiled', 'windows-tile'), pictured('float', 'Floating', 'windows-float')],
           help: 'Tiled windows share the screen without overlapping. Floating windows open over each other, and the ones already open are lifted too. '
             + 'With Hyprland\'s usual mouse keys, hold Super and drag a window to move it, or drag with the right button to resize it. '
             + 'Pentad sets this in Hyprland while it runs; your Hyprland config is not changed.' },
@@ -526,10 +528,10 @@ export const pages = [
         toggle('dnd', 'notifications', 'dnd', 'Do not disturb', false),
       ] },
       { id: 'popups', label: 'Popups', items: [
-        { key: 'notificationStyle', kind: 'select', control: 'dropdown', document: 'interface', path: 'notificationStyle', default: 'toast',
+        { key: 'notificationStyle', kind: 'select', control: 'cards', document: 'interface', path: 'notificationStyle', default: 'toast',
           label: 'Style', keywords: ['look', 'card'],
-          options: [opt('toast', 'Compact'), opt('bold', 'Large'), opt('line', 'One line'),
-            opt('source', 'With source')],
+          options: [pictured('toast', 'Compact', 'notice-toast'), pictured('bold', 'Large', 'notice-bold'),
+            pictured('line', 'One line', 'notice-line'), pictured('source', 'With source', 'notice-source')],
           help: 'How notifications look on screen and in the notification center. One line shows a single row and opens under the pointer.' },
         { key: 'notificationTimeout', kind: 'integer', control: 'slider', document: 'interface', path: 'notificationTimeout', default: 7,
           min: 2, max: 30, step: 1, label: 'Duration, s',
