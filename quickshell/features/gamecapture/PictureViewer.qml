@@ -23,12 +23,14 @@ Item {
     // Another picture to show instead (its path).
     signal moveRequested(string path)
     signal closeRequested
+    // Moves the picture to the trash.
+    signal deleteRequested(string path)
 
     readonly property var replay: services.instantReplay
     readonly property string fileName: capture ? String(capture.path).split('/').pop() : ''
     readonly property var previous: capture ? Rules.neighbourCapture(captures, capture.path, -1) : null
     readonly property var next: capture ? Rules.neighbourCapture(captures, capture.path, 1) : null
-    readonly property var rows: [[back], [picture], [copyButton, folderButton, openButton]]
+    readonly property var rows: [[back], [picture], [copyButton, folderButton, openButton, trashButton]]
     readonly property Item firstStop: picture
     property bool copied: false
 
@@ -229,6 +231,41 @@ Item {
                     root.closeRequested();
                 }
                 HubFocusRing { shown: root.focusedItem === openButton }
+            }
+            // A second press within a few seconds moves the picture to the trash; the next one shows.
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: trashButton
+                property bool asking: false
+                variant: asking ? 'danger' : 'quiet'
+                leadingIcon: root.icon('tools/delete')
+                text: asking ? root.t('Move to trash?') : root.t('Delete')
+                accessibleName: asking ? root.t('Press again to move this file to the trash') : root.t('Delete')
+                enabled: !!root.capture && !!root.replay
+                onClicked: {
+                    if (!asking) {
+                        asking = true;
+                        return;
+                    }
+                    asking = false;
+                    const path = String(root.capture.path);
+                    const neighbour = root.next || root.previous;
+                    if (neighbour)
+                        root.moveRequested(neighbour.path);
+                    root.deleteRequested(path);
+                }
+                HubFocusRing { shown: root.focusedItem === trashButton }
+                Timer {
+                    running: trashButton.asking
+                    interval: 4000
+                    onTriggered: trashButton.asking = false
+                }
+                Connections {
+                    target: root
+                    function onCaptureChanged() {
+                        trashButton.asking = false;
+                    }
+                }
             }
         }
     }

@@ -508,6 +508,15 @@ QtObject {
     function openCapture(path) {
         if (path) Quickshell.execDetached(["xdg-open", path]);
     }
+    // Moves a capture to the trash (Rules.trashCommand) and lists the folder again; false when it cannot.
+    function trashCapture(path) {
+        const argv = Rules.trashCommand(path);
+        if (!live || !argv.length || trasher.running) return false;
+        trasher.path = path;
+        trasher.command = argv;
+        trasher.running = true;
+        return true;
+    }
     // The capture selected in the file manager (Rules.revealCommand).
     function revealCapture(path) {
         const argv = Rules.revealCommand(path);
@@ -750,6 +759,19 @@ QtObject {
         onExited: function(code) {
             const seconds = parseFloat(String(probeOut.text || "").trim());
             if (code === 0 && seconds > 0) root.durations = Object.assign({}, root.durations, { [path]: seconds });
+        }
+    }
+    property Process trasher: Process {
+        property string path: ""
+        stderr: StdioCollector { id: trashErrors }
+        onExited: function(code) {
+            if (code !== 0) {
+                console.warn("InstantReplay: could not move to the trash", trasher.path, String(trashErrors.text || "").trim());
+                Quickshell.execDetached(["notify-send", "-a", "Pentad", "--", root.t("Could not move to the trash"), trasher.path.split("/").pop()]);
+            } else if (root.editing === trasher.path) {
+                root.closeEditor();
+            }
+            root.refreshCaptures();
         }
     }
     property Process lister: Process {

@@ -26,9 +26,22 @@ Item {
     // A finished export: to watch here, or to show in the file manager.
     signal watchRequested(string path)
     signal folderRequested(string path)
+    // Another version of this clip (the original, a trimmed, vertical, 10 MB or GIF one) to open.
+    signal versionRequested(string path)
+    // Moves the open file to the trash.
+    signal deleteRequested(string path)
+    // The versions of this clip ({ path, … }, the original first) and how to name one.
+    property var versions: []
+    property var versionLabel: path => ''
 
-    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy, folder]
-    readonly property var rows: [[back], [screen], [trim.startHandle, trim.endHandle], exportButtons].concat(exports.stops)
+    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy, folder, trash]
+    readonly property var versionChips: {
+        const list = [];
+        for (let index = 0; index < versionRepeater.count; index++)
+            list.push(versionRepeater.itemAt(index));
+        return list.filter(Boolean);
+    }
+    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle], exportButtons]).concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -201,6 +214,29 @@ Item {
                     color: Theme.tokens.textMuted
                     elide: Text.ElideMiddle
                     wrapMode: Text.NoWrap
+                }
+            }
+        }
+
+        // The versions made of this clip, to switch between.
+        Flow {
+            width: parent.width
+            visible: root.versions.length > 1
+            spacing: Metrics.space2
+            Repeater {
+                id: versionRepeater
+                model: root.versions.length > 1 ? root.versions : []
+                delegate: PentadChip {
+                    id: versionChip
+                    required property var modelData
+                    text: root.versionLabel(modelData.path)
+                    checked: modelData.path === root.path
+                    onToggled: {
+                        checked = Qt.binding(() => versionChip.modelData.path === root.path);
+                        if (versionChip.modelData.path !== root.path)
+                            root.versionRequested(versionChip.modelData.path);
+                    }
+                    HubFocusRing { shown: root.focusedItem === versionChip }
                 }
             }
         }
@@ -405,6 +441,39 @@ Item {
                 enabled: root.path !== ''
                 onClicked: root.folderRequested(root.path)
                 HubFocusRing { shown: root.focusedItem === folder }
+            }
+            // A second press within a few seconds moves the file to the trash.
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: trash
+                property bool asking: false
+                variant: asking ? 'danger' : 'quiet'
+                leadingIcon: root.icon('tools/delete')
+                text: asking ? root.t('Move to trash?') : root.t('Delete')
+                accessibleName: asking ? root.t('Press again to move this file to the trash') : root.t('Delete')
+                enabled: root.path !== ''
+                onClicked: {
+                    if (!asking) {
+                        asking = true;
+                        return;
+                    }
+                    asking = false;
+                    if (root.player)
+                        root.player.pause();
+                    root.deleteRequested(root.path);
+                }
+                HubFocusRing { shown: root.focusedItem === trash }
+                Timer {
+                    running: trash.asking
+                    interval: 4000
+                    onTriggered: trash.asking = false
+                }
+                Connections {
+                    target: root
+                    function onPathChanged() {
+                        trash.asking = false;
+                    }
+                }
             }
         }
         // What is being made of this clip, and what is ready.

@@ -176,7 +176,12 @@ PanelWindow {
     implicitHeight: 72 + 2 * Metrics.overlayShadowRoom
     exclusiveZone: 0
     color: 'transparent'
-    visible: shown || card.opacity > 0
+    // The game hub covers the output and owns the input; a level card over it would sit on top of
+    // the hub without taking a click, so it waits until the hub closes.
+    readonly property bool hubOpen: !!services.instantReplay && services.instantReplay.overlayOpen
+    onHubOpenChanged: if (hubOpen)
+        shown = false
+    visible: (shown || card.opacity > 0) && !hubOpen
     mask: Region {}
     WlrLayershell.namespace: 'pentad-level'
     WlrLayershell.layer: WlrLayer.Overlay

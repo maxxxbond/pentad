@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
-  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, pruneList, sortedPlace, soundSource,
+  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
@@ -432,4 +432,35 @@ test('revealCommand selects the file in the file manager, else opens its folder'
   assert.equal(revealCommand('/Replay.mp4')[5], '/');
   assert.deepEqual(revealCommand(''), []);
   assert.deepEqual(revealCommand('relative.mp4'), []);
+});
+
+test('versionKey ties every export of a clip to that clip', () => {
+  for (const name of ['Replay_1.mp4', 'Replay_1-trimmed.mp4', 'Replay_1-vertical.mp4', 'Replay_1-10mb.mp4', 'Replay_1.gif',
+    'Replay_1-trimmed-vertical (2).mp4', 'Replay_1 (3).gif'])
+    assert.equal(versionKey('/c/CS2/' + name), '/c/CS2/Replay_1');
+  assert.notEqual(versionKey('/c/CS2/Replay_1.mp4'), versionKey('/c/Replay_1.mp4'));
+  assert.notEqual(versionKey('/c/Replay_10.mp4'), versionKey('/c/Replay_1.mp4'));
+});
+
+test('groupVersions folds versions into the clip, original first, newest member sets the order', () => {
+  const captures = [
+    { path: '/c/Replay_1.gif', kind: 'gif', modified: 6 },
+    { path: '/c/Replay_1-vertical.mp4', kind: 'clip', modified: 5 },
+    { path: '/c/Shot.png', kind: 'screenshot', modified: 4 },
+    { path: '/c/Replay_2.mp4', kind: 'clip', modified: 3 },
+    { path: '/c/Replay_1.mp4', kind: 'clip', modified: 1 },
+  ];
+  const groups = groupVersions(captures);
+  assert.deepEqual(groups.map(group => [group.lead.path, group.versions.length]),
+    [['/c/Replay_1.mp4', 3], ['/c/Shot.png', 1], ['/c/Replay_2.mp4', 1]]);
+  assert.deepEqual(versionsOf(captures, '/c/Replay_1.gif').map(item => item.path),
+    ['/c/Replay_1.mp4', '/c/Replay_1.gif', '/c/Replay_1-vertical.mp4']);
+  // The original gone: the newest version leads.
+  assert.equal(groupVersions(captures.filter(item => item.path !== '/c/Replay_1.mp4'))[0].lead.path, '/c/Replay_1.gif');
+  assert.deepEqual(versionsOf(captures, '/c/Shot.png'), []);
+});
+
+test('trashCommand moves only an absolute path to the trash', () => {
+  assert.deepEqual(trashCommand('/c/-x.mp4'), ['gio', 'trash', '--', '/c/-x.mp4']);
+  assert.deepEqual(trashCommand('x.mp4'), []);
 });

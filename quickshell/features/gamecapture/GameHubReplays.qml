@@ -17,6 +17,10 @@ HubTab {
     readonly property var capture: services.instantReplay
     readonly property var games: Library.captureGames(capture.captures)
     readonly property var shownCaptures: Library.capturesOf(capture.captures, game)
+    // One tile per clip: its trimmed, vertical, 10 MB and GIF versions fold into it (Rules.groupVersions).
+    readonly property var shownGroups: Rules.groupVersions(shownCaptures)
+    // The versions of the open clip, for the editor's switcher.
+    readonly property var editingVersions: editingPath ? Rules.versionsOf(capture.captures, editingPath) : []
     readonly property string editingPath: capture.editing
     readonly property var editingCapture: editingPath ? (capture.captures.find(item => item.path === editingPath) || {
             path: editingPath,
@@ -49,6 +53,16 @@ HubTab {
         const made = Rules.madeAs(path);
         return made === 'vertical' ? t('Vertical') : made === 'share' ? t('10 MB') : made === 'trim' ? t('Trimmed') : made === 'gif' ? t('GIF') : '';
     }
+    function plural(count, one, other) {
+        return typeof services.plural === 'function' ? services.plural(count, one, other, { count: count }) : (count === 1 ? one : other).replace('{count}', count);
+    }
+    // Moves a capture to the trash; the clip stays open on another of its versions when it has one.
+    function trashCapture(path) {
+        const others = Rules.versionsOf(capture.captures, path).filter(item => item.path !== path);
+        if (editingPath === path && others.length)
+            capture.editing = others[0].path;
+        capture.trashCapture(path);
+    }
     function whenLabel(modified) {
         if (!(modified > 0))
             return '';
@@ -66,7 +80,8 @@ HubTab {
         const path = editingPath;
         capture.closeEditor();
         Qt.callLater(() => {
-            const tile = tileItems.find(item => item.capture && item.capture.path === path);
+            const key = Rules.versionKey(path);
+            const tile = tileItems.find(item => item.capture && (item.capture.path === path || item.capture.kind !== 'screenshot' && Rules.versionKey(item.capture.path) === key));
             if (tile)
                 root.focusOn(tile);
         });
@@ -203,17 +218,18 @@ HubTab {
                 readonly property real tileWidth: Math.floor((width - (root.columns - 1) * spacing) / root.columns)
                 Repeater {
                     id: tiles
-                    model: root.shownCaptures
+                    model: root.shownGroups
                     delegate: Item {
                         id: tile
                         required property var modelData
-                        readonly property var capture: modelData
+                        readonly property var capture: modelData.lead
+                        readonly property int versionCount: modelData.versions.length
                         signal clicked
                         width: tileFlow.tileWidth
                         height: picture.height + Metrics.space2 + label.height
                         onClicked: root.openCapture(tile.capture)
                         Accessible.role: Accessible.Button
-                        Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified)
+                        Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified) + (tile.versionCount > 1 ? ', ' + root.plural(tile.versionCount, '{count} version', '{count} versions') : '')
                         ContinuousSurface {
                             rasterScale: root.zoom
                             id: picture
@@ -255,6 +271,26 @@ HubTab {
                                     solid: true
                                     color: Theme.tokens.onGlass
                                     text: root.madeLabel(tile.capture.path)
+                                    wrapMode: Text.NoWrap
+                                }
+                            }
+                            // How many versions were made of this clip.
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.bottom: parent.bottom
+                                anchors.margins: Metrics.space2
+                                visible: tile.versionCount > 1
+                                width: versionText.implicitWidth + 2 * Metrics.space3
+                                height: Metrics.controlSmall
+                                radius: height / 2
+                                color: Theme.tokens.glass
+                                PentadText {
+                                    id: versionText
+                                    anchors.centerIn: parent
+                                    role: 'caption'
+                                    solid: true
+                                    color: Theme.tokens.onGlass
+                                    text: root.plural(tile.versionCount, '{count} version', '{count} versions')
                                     wrapMode: Text.NoWrap
                                 }
                             }
@@ -325,9 +361,13 @@ HubTab {
             services: root.services
             zoom: root.zoom
             capture: root.editingCapture
+            versions: root.editingVersions
+            versionLabel: path => root.madeLabel(path) || (Rules.captureKind(path) === 'gif' ? root.t('GIF') : root.t('Original'))
             autoplay: root.capture.editingPlays
             focusedItem: root.focusedItem
             onBackRequested: root.closeViewer()
+            onVersionRequested: path => root.capture.watchCapture(path, root.capture.editingReturn)
+            onDeleteRequested: path => root.trashCapture(path)
             // The hub stays open while the video is made (ClipEditor lists it); a ready one plays here.
             onWatchRequested: path => root.capture.watchCapture(path, root.capture.editingReturn)
             onFolderRequested: path => {
@@ -346,6 +386,7 @@ HubTab {
             focusedItem: root.focusedItem
             onBackRequested: root.closeViewer()
             onMoveRequested: path => root.capture.editing = path
+            onDeleteRequested: path => root.trashCapture(path)
             onCloseRequested: root.closeRequested()
         }
     }

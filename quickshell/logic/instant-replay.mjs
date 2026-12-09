@@ -516,6 +516,67 @@ export function madeAs(path) {
   return '';
 }
 
+// The clip a file was made from in the hub, as a key shared by all its versions: its folder and the
+// name without the marks the exports add (…-trimmed, …-vertical, …-10mb, a GIF's own extension, a
+// " (2)" for a second copy), so a trimmed vertical cut of a clip still belongs to that clip.
+export function versionKey(path) {
+  const text = String(path || '');
+  const slash = text.lastIndexOf('/');
+  const folder = slash >= 0 ? text.slice(0, slash) : '';
+  let stem = text.slice(slash + 1).replace(/\.[^.]+$/, '');
+  for (let previous = ''; previous !== stem;) {
+    previous = stem;
+    stem = stem.replace(/ \(\d+\)$/, '').replace(/-(vertical|trimmed|\d+mb)$/, '');
+  }
+  return folder + '/' + stem;
+}
+
+// The versions of one clip among `captures`: the original first, then the newest.
+export function versionsOf(captures, path) {
+  const key = versionKey(path);
+  return (Array.isArray(captures) ? captures : [])
+    .filter(item => item && item.path && !Rules_isScreenshot(item) && versionKey(item.path) === key)
+    .sort((a, b) => (madeAs(a.path) === '' ? 0 : 1) - (madeAs(b.path) === '' ? 0 : 1) || b.modified - a.modified);
+}
+
+// The captures with the versions of a clip folded into one entry: `lead` is the original (or the
+// newest version when the original is gone), `versions` all of them; screenshots stand alone. The
+// entries keep the newest-first order of their newest member, so a fresh export brings its clip up.
+export function groupVersions(captures) {
+  const groups = new Map();
+  const out = [];
+  for (const item of Array.isArray(captures) ? captures : []) {
+    if (!item || !item.path) continue;
+    if (Rules_isScreenshot(item)) {
+      out.push({ lead: item, versions: [item] });
+      continue;
+    }
+    const key = versionKey(item.path);
+    let group = groups.get(key);
+    if (!group) {
+      group = { lead: item, versions: [] };
+      groups.set(key, group);
+      out.push(group);
+    }
+    group.versions.push(item);
+  }
+  for (const group of groups.values()) {
+    group.versions.sort((a, b) => (madeAs(a.path) === '' ? 0 : 1) - (madeAs(b.path) === '' ? 0 : 1) || b.modified - a.modified);
+    group.lead = group.versions[0];
+  }
+  return out;
+}
+function Rules_isScreenshot(item) {
+  return item.kind === 'screenshot';
+}
+
+// Moves a capture to the desktop's trash (GIO, which Qt's GLib brings along), so a deletion can be
+// undone from the file manager.
+export function trashCommand(path) {
+  const file = String(path || '');
+  return file.startsWith('/') ? ['gio', 'trash', '--', file] : [];
+}
+
 // How long a finished export of a clip stays under it in the hub, so the result can be watched.
 export const EXPORT_SHOWN_MS = 15 * 60 * 1000;
 

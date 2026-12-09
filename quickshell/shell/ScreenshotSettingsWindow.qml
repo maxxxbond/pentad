@@ -9,12 +9,18 @@ import "../logic/workspaces.mjs" as Workspaces
 PanelWindow {
     id: window
     required property var services
+    // Opens on the focused output and stays there while open, even when the pointer and the focus
+    // move to another output.
+    property var heldScreen: null
     screen: {
+        if (heldScreen && Quickshell.screens.indexOf(heldScreen) >= 0)
+            return heldScreen;
         const focused = Workspaces.focusedOutput(services.hyprland.state);
         return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
     }
     visible: services.screenshot.settingsOpen
     onVisibleChanged: {
+        heldScreen = visible ? screen : null;
         services.popups.hostVisibility('screenshot-settings', visible);
         if (visible) card.forceActiveFocus();
     }
