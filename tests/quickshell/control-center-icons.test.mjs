@@ -22,7 +22,7 @@ test('bundled Material packs match their recorded upstream hashes', async () => 
 // R6: one icon family per surface. The control center draws filled Material Symbols only;
 // stroked outline drawings and Fluent glyphs belong to other surfaces.
 test('control center icons come from one filled family', async () => {
-  const files = ['features/system/QuickSettingsGrid.qml', 'features/system/QuickSettingsEditBar.qml',
+  const files = ['features/system/QuickSettingsGrid.qml', 'features/system/QuickTiles.qml', 'features/system/QuickSettingsEditBar.qml',
     'features/system/QuickSettingsEditTray.qml', 'features/system/SessionHeader.qml',
     'features/system/BrightnessControls.qml', 'components/PentadControl.qml'];
   const used = new Set();
@@ -52,7 +52,8 @@ test('control center icons come from one filled family', async () => {
       assert.doesNotMatch(svg, /stroke-width/, `widgets/${entry} uses the stroked ${match[1]}`);
     }
   }
-  const grid = await read('features/system/QuickSettingsGrid.qml');
+  // The tiles' own list lives in QuickTiles, shared by the grid and the bar.
+  const grid = await read('features/system/QuickTiles.qml');
   const names = grid.split('\n').filter((line) => /\{ key: "(\w+)"/.test(line) && !line.includes('key: "tailscale"'))
     .flatMap((line) => [...line.matchAll(/"(controls\/[a-z0-9-]+\.svg)"/g)].map((match) => match[1]));
   assert.ok(names.length >= 10, names.join(', '));

@@ -1,0 +1,114 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs.components
+import qs.features.system
+import qs.theme
+import "../../logic/bar-tiles.mjs" as BarTilesLogic
+
+// Control center tiles pinned to the bar (layout.barTiles, pinned from a tile's right-click menu). Each
+// is a round button drawn like the bar's tool toggles: a faint glyph when off, a tonal accent disc with
+// an accent glyph when on. A press does what the tile does in the control center.
+Row {
+    id: root
+    required property var services
+    // A tile that only opens its details (Energy) asks for the control center instead.
+    signal detailsRequested()
+    spacing: Metrics.space1
+    readonly property var layout: services.config.documents.layout || ({})
+    readonly property var pinned: BarTilesLogic.parseBarTiles(layout.barTiles)
+    readonly property var entries: pinned.map(function(key) { return tileModel.tile(key); }).filter(Boolean)
+    visible: entries.length > 0
+    height: Metrics.panelControl
+
+    function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
+
+    function unpin(key) {
+        const current = services.config.documents.layout || ({});
+        services.config.save("layout", Object.assign({}, current, { barTiles: BarTilesLogic.toggleBarTile(current.barTiles, key) }));
+    }
+
+    QuickTiles {
+        id: tileModel
+        services: root.services
+        onDetailsRequested: function(section) { root.detailsRequested(); }
+    }
+
+    // The quick settings service reads Bluetooth, VPN, airplane and night light only while held.
+    property var heldService: null
+    readonly property bool wantsPolling: BarTilesLogic.needsPolling(pinned)
+    function hold(on) {
+        const service = on ? services.quickSettings : heldService;
+        if (!service || typeof service.acquire !== "function") return;
+        if (on) service.acquire(root);
+        else service.release(root);
+        heldService = on ? service : null;
+    }
+    onWantsPollingChanged: hold(wantsPolling)
+    Component.onCompleted: hold(wantsPolling)
+    Component.onDestruction: hold(false)
+
+    Repeater {
+        model: root.entries
+        delegate: Item {
+            id: cell
+            required property var modelData
+            readonly property bool on: modelData.active === true
+            readonly property bool usable: modelData.available === true && modelData.pending !== true
+            objectName: "bar-tile-" + modelData.key
+            width: 24
+            height: 24
+            anchors.verticalCenter: parent.verticalCenter
+            opacity: modelData.available === true ? 1 : Metrics.stateDisabled
+            Accessible.role: Accessible.Button
+            Accessible.checkable: true
+            Accessible.checked: on
+            Accessible.name: modelData.title
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: cell.on ? Qt.alpha(Theme.tokens.accent, pointer.containsMouse ? 0.28 : 0.2)
+                    : pointer.containsMouse || menu.opened ? Theme.tokens.surfaceOverlay : "transparent"
+                Behavior on color { PentadColorAnimation {} }
+            }
+            PentadIcon {
+                anchors.centerIn: parent
+                source: Qt.resolvedUrl("../../assets/icons/material/" + cell.modelData.icon)
+                pixelSize: Metrics.panelIcon
+                color: cell.on ? Theme.tokens.accent : pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint
+            }
+            PentadProgressRing {
+                anchors.centerIn: parent
+                width: parent.width + 2
+                height: parent.height + 2
+                visible: cell.modelData.pending === true
+                running: visible
+            }
+            MouseArea {
+                id: pointer
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onPressed: function(event) {
+                    if (event.button === Qt.RightButton) menu.open(false);
+                    else if (cell.usable) tileModel.activate(cell.modelData);
+                }
+            }
+            PentadToolTip {
+                visible: pointer.containsMouse && !menu.opened
+                text: cell.modelData.title
+                detail: cell.modelData.subtitle || ""
+            }
+            TrayContextMenu {
+                id: menu
+                anchorItem: cell
+                manager: root.services.popups || null
+                services: root.services
+                entriesOverride: [
+                    { text: root.text("Control center"), enabled: true, triggered: function() { root.detailsRequested(); } },
+                    { text: root.text("Remove from bar"), enabled: true, triggered: function() { root.unpin(cell.modelData.key); } }
+                ]
+            }
+        }
+    }
+}
