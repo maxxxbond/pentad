@@ -393,18 +393,6 @@ export const pages = [
     ],
   },
   {
-    id: 'control-center', group: 'shell', icon: 'material/speed-symbolic.svg', label: 'Control center',
-    summary: 'The tiles in the right-hand menu, in your order',
-    keywords: ['control center', 'quick settings', 'tiles', 'audio', 'osd', 'volume', 'brightness'],
-    sections: [
-      { id: 'items', label: 'Items', items: [
-        { key: 'controlCenterItems', kind: 'select', control: 'options', document: 'layout', path: 'controlCenter.items',
-          label: 'Order and visibility',
-          help: 'Drag to reorder; the switch hides an item.' },
-      ] },
-    ],
-  },
-  {
     id: 'widgets', group: 'shell', icon: 'material/extension-symbolic.svg', label: 'Widgets',
     summary: 'Pick what lives in your panels. Anyone can make one.',
     keywords: ['widgets', 'modules', 'slots', 'placement', 'install', 'git', 'github', 'link', 'plugin', 'update'],
