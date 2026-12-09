@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.theme
 import "../../logic/settings-bindings.mjs" as Bindings
+import "../../logic/game-library.mjs" as Library
 
 // The accent card at the top of a Settings page (`hero` in the catalog): the page's main thing,
 // large. Sound shows the output and its level, Power the battery, Bar a live preview of the bar
@@ -37,7 +38,8 @@ ContinuousSurface {
         sourceComponent: root.kind === "sound" ? soundHero
             : root.kind === "power" ? powerHero
             : root.kind === "bar" ? barHero
-            : root.kind === "spotlight" ? spotlightHero : null
+            : root.kind === "spotlight" ? spotlightHero
+            : root.kind === "game-hub" ? gameHubHero : null
     }
 
     // A round translucent well with a glyph: the device on the left of a hero.
@@ -204,6 +206,36 @@ ContinuousSurface {
                     radius: height / 2
                     color: root.ink
                 }
+            }
+        }
+    }
+
+    // The Games settings live in the game hub, beside what they change: this hero says what is on
+    // and opens the hub (logic/hub-settings.mjs).
+    Component {
+        id: gameHubHero
+        Column {
+            id: hub
+            readonly property var hubWeek: Library.weekStats(root.services.gameHub ? root.services.gameHub.playTime : ({ games: {} }),
+                Library.dayOf(new Date()))
+            readonly property bool gameMode: Bindings.readValue(root.documents, { document: "interface", path: "gameMode", default: true }) === true
+            readonly property bool replay: Bindings.readValue(root.documents, { document: "interface", path: "replayBuffer", default: false }) === true
+            spacing: Metrics.space4
+            Headline {
+                glyph: "material/activity/sports-esports-symbolic.svg"
+                caption: root.t("Game hub")
+                title: (hub.gameMode ? root.t("Game mode on") : root.t("Game mode off")) + " · "
+                    + (hub.replay ? root.t("Instant replay on") : root.t("Instant replay off"))
+                number: String(Math.round(hub.hubWeek.total / 360) / 10)
+                unit: root.t("h this week")
+            }
+            PentadButton {
+                objectName: "settings-hero-open-hub"
+                controlHeight: Metrics.controlLarge
+                restFill: root.well
+                ink: root.ink
+                text: root.t("Open game hub")
+                onClicked: root.services.settings.runAction("gamehub.open")
             }
         }
     }

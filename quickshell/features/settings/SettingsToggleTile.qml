@@ -7,12 +7,18 @@ import "../../logic/settings-bindings.mjs" as Bindings
 // A boolean setting drawn as a tile (sections with `tiles: true`): its icon in a round well,
 // its name under it and a check in the corner. On is an accent wash with a filled well; off is the
 // plain page tone. It commits through the settings controller exactly like the toggle row it replaces.
+// A tile with options of its own (`hasMore`) shows ⋯ in the corner instead of the check; the page
+// opens them in a panel that grows out of the tile (SettingsPage.qml). Corners are concentric: the
+// well and ⋯ (radius 16) sit 12 in, so the tile's radius is 28.
 AbstractButton {
     id: tile
     required property var item
     required property var controller
     property var documents: ({})
     property var services: null
+    property bool hasMore: false
+    property bool moreOpen: false
+    signal moreClicked
     objectName: "settings-tile-" + String(item.key)
     readonly property bool confirmed: !!Bindings.readValue(documents, item)
     property bool hasDesired: false
@@ -22,7 +28,7 @@ AbstractButton {
     readonly property bool blocked: controller.pendingId !== ""
     readonly property string labelText: services && services.text ? services.text(item.label) : item.label
     implicitHeight: Metrics.settingsTileHeight
-    padding: Metrics.space4
+    padding: Metrics.space3
     checkable: false
     focusPolicy: Qt.StrongFocus
     enabled: !blocked || requestId !== ""
@@ -52,13 +58,18 @@ AbstractButton {
         }
     }
 
+    // The tile's fill, which the page also gives the panel that grows out of it.
+    readonly property color restFill: tile.on ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, 2 * Metrics.stateSelected))
+        : Theme.tokens.surface
     background: ContinuousSurface {
+        // Open, the page draws the tile and its panel as one shape.
+        opacity: tile.moreOpen ? 0 : 1
         fill: tile.on ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent,
                 2 * Metrics.stateSelected + (tile.down ? Metrics.statePressed : tile.hovered ? Metrics.stateHover : 0)))
             : Qt.tint(Theme.tokens.surface, Qt.alpha(Theme.tokens.text, tile.down ? Metrics.statePressed : tile.hovered ? Metrics.stateHover : 0))
         edge: tile.visualFocus ? Theme.tokens.text : "transparent"
         edgeWidth: Metrics.focusRing
-        extent: Metrics.radiusCard
+        extent: well.width / 2 + tile.padding
         Behavior on fill {
             enabled: !Theme.tokens.reducedMotion
             ColorAnimation {
@@ -83,8 +94,23 @@ AbstractButton {
                 color: tile.on ? Theme.tokens.onAccent : Theme.tokens.textMuted
             }
         }
+        PentadButton {
+            id: more
+            objectName: "settings-tile-more-" + String(tile.item.key)
+            visible: tile.hasMore
+            x: parent.width - width
+            y: 0
+            width: well.width
+            controlHeight: well.width
+            iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/more-horiz-symbolic.svg")
+            restFill: tile.moreOpen ? Qt.alpha(Theme.tokens.text, Metrics.stateSelected + Metrics.stateHover) : "transparent"
+            ink: tile.moreOpen ? Theme.tokens.textStrong : Theme.tokens.textMuted
+            accessibleName: tile.services && tile.services.text ? tile.services.text("{name} options", { name: tile.labelText }) : tile.labelText
+            Accessible.checked: tile.moreOpen
+            onClicked: tile.moreClicked()
+        }
         PentadIcon {
-            visible: tile.on
+            visible: tile.on && !tile.hasMore
             x: parent.width - width
             y: 0
             source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")

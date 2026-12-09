@@ -422,6 +422,13 @@ QtObject {
         hubTab = Library.hubTab(tab) || Library.defaultTab(gameOpen);
         openOverlay("");
     }
+    // Opens the hub on `tab` with that tab's settings sheet out (a Settings search hit leads here).
+    property bool hubSettingsRequested: false
+    function openHubSettings(tab) {
+        hubTab = Library.hubTab(tab) || 'now';
+        hubSettingsRequested = true;
+        openOverlay("");
+    }
     // Whether the clip opened in the hub starts playing (Watch) or waits paused for trimming.
     property bool editingPlays: false
     onEditingChanged: if (editing && !Rules.isPicture(Rules.captureKind(editing)) && !(durations[editing] > 0) && !prober.running) {

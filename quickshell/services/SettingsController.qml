@@ -13,6 +13,8 @@ QtObject {
     required property var services
     property bool open: false
     property string pageId: Nav.initialNav(Catalog.pages).pageId
+    // A bar tool whose panel the page should open (a search hit inside that panel asks for it).
+    property string toolRequest: ""
     property string tabId: Nav.initialNav(Catalog.pages).tabId
     property string query: ''
     property string pendingId: ''
@@ -222,6 +224,11 @@ QtObject {
 
     function runAction(name) {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
+        if (name === 'gamehub.open') {
+            if (!services.instantReplay) return false;
+            services.instantReplay.openHub("");
+            return true;
+        }
         if (name === 'welcome.open') return openWelcome();
         if (name === 'layout.edit') return openLayoutEdit();
         if (name === 'layout.edit.toggle') return toggleLayoutEdit();

@@ -28,6 +28,25 @@ Item {
         services.spotlight ? Sources.gameApps(services.spotlight.catalog || [], services.gameLaunch ? services.gameLaunch.games : []) : [],
         playTime, capture.captures, today)
     readonly property var featured: Library.featuredGame(library, playTime)
+    // The settings sheet of the tab in view (GameHubSettingsSheet.qml); Menu or ≡ opens it.
+    property bool settingsOpen: false
+    onTabChanged: settingsOpen = false
+    onPresentedChanged: {
+        if (!presented) settingsOpen = false;
+        else takeSettingsRequest();
+    }
+    // A Settings search hit asks for the sheet; it opens once the hub is on screen.
+    function takeSettingsRequest() {
+        if (!presented || !capture.hubSettingsRequested) return;
+        capture.hubSettingsRequested = false;
+        Qt.callLater(function() { root.settingsOpen = true; });
+    }
+    Connections {
+        target: root.capture
+        ignoreUnknownSignals: true
+        function onHubSettingsRequestedChanged() { root.takeSettingsRequest(); }
+    }
+    readonly property var tabLabels: ({ now: t('Now'), games: t('Games'), replays: t('Replays'), stats: t('Stats') })
     readonly property var current: tab === 'now' ? nowTab : tab === 'games' ? gamesTab : tab === 'replays' ? replaysTab : statsTab
 
     function t(source, args) {
@@ -47,6 +66,19 @@ Item {
     }
     // One command from the gamepad or the keyboard.
     function command(name) {
+        if (settingsOpen) {
+            if (name === 'tab-previous' || name === 'tab-next') {
+                settingsOpen = false;
+            } else {
+                sheet.command(name);
+                return;
+            }
+        }
+        if (name === 'settings') {
+            if (!capture.editing)
+                settingsOpen = true;
+            return;
+        }
         if (name === 'tab-previous' || name === 'tab-next') {
             if (!capture.editing)
                 showTab(Library.stepTab(tab, name === 'tab-previous' ? -1 : 1));
@@ -66,7 +98,16 @@ Item {
     }
 
     focus: true
+    onSettingsOpenChanged: if (!settingsOpen) root.forceActiveFocus()
     Keys.onPressed: event => {
+        // The sheet's controls take the keys themselves; Esc closes it.
+        if (root.settingsOpen) {
+            if (event.key === Qt.Key_Escape) {
+                root.settingsOpen = false;
+                event.accepted = true;
+            }
+            return;
+        }
         if (typeof root.current.keyHandler === 'function' && root.current.keyHandler(event) === true) {
             event.accepted = true;
             return;
@@ -222,6 +263,27 @@ Item {
                     zoom: stage.zoom
                     onClicked: root.command('tab-next')
                 }
+                // The settings of the tab in view: a round button beside the tabs.
+                PentadButton {
+                    id: settingsButton
+                    objectName: 'game-hub-settings'
+                    anchors.verticalCenter: parent.verticalCenter
+                    controlHeight: Metrics.controlLarge
+                    width: Metrics.controlLarge
+                    iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/settings-symbolic.svg')
+                    iconRasterScale: stage.zoom
+                    accessibleName: root.t('{tab} settings', { tab: root.tabLabels[root.tab] || '' })
+                    checked: root.settingsOpen
+                    onClicked: root.settingsOpen = !root.settingsOpen
+                }
+                HubButtonHint {
+                    family: root.padFamily
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.padConnected
+                    button: 'menu'
+                    zoom: stage.zoom
+                    onClicked: root.command('settings')
+                }
             }
             Row {
                 anchors.right: parent.right
@@ -312,6 +374,22 @@ Item {
             }
         }
 
+        // ---- the settings of the tab in view ----
+        GameHubSettingsSheet {
+            id: sheet
+            anchors.top: header.bottom
+            anchors.bottom: root.padConnected ? footer.top : parent.bottom
+            anchors.bottomMargin: root.padConnected ? -Metrics.space3 : 0
+            anchors.left: parent.left
+            anchors.right: parent.right
+            services: root.services
+            tab: root.tab
+            tabLabel: root.tabLabels[root.tab] || ''
+            open: root.settingsOpen && root.presented
+            zoom: stage.zoom
+            onCloseRequested: root.settingsOpen = false
+        }
+
         // ---- what the buttons do here ----
         Row {
             id: footer
@@ -326,7 +404,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'a'
                 zoom: stage.zoom
-                label: root.focusHint === 'none' ? '' : root.focusHint ? root.hintText(root.focusHint) : root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
+                label: root.settingsOpen ? root.t('Select') : root.focusHint === 'none' ? '' : root.focusHint ? root.hintText(root.focusHint) : root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
                 onClicked: root.command('accept')
                 visible: label !== ''
             }
@@ -336,7 +414,7 @@ Item {
                 button: 'x'
                 zoom: stage.zoom
                 onClicked: root.command('secondary')
-                label: root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
+                label: root.settingsOpen ? '' : root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
             }
             HubButtonHint {
@@ -344,7 +422,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'b'
                 zoom: stage.zoom
-                label: root.capture.editing ? root.t('Back') : root.t('Close')
+                label: root.capture.editing || root.settingsOpen ? root.t('Back') : root.t('Close')
                 onClicked: root.command('back')
             }
         }

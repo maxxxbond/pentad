@@ -59,3 +59,9 @@ SettingsWidgetSources 1.0 SettingsWidgetSources.qml
 SettingsHero 1.0 SettingsHero.qml
 SettingsToggleTile 1.0 SettingsToggleTile.qml
 SettingsHotkeys 1.0 SettingsHotkeys.qml
+SettingsToggleChips 1.0 SettingsToggleChips.qml
+SettingsStepScale 1.0 SettingsStepScale.qml
+SettingsCostCards 1.0 SettingsCostCards.qml
+SettingsDayBand 1.0 SettingsDayBand.qml
+SettingsPictureArt 1.0 SettingsPictureArt.qml
+SettingsAppIcon 1.0 SettingsAppIcon.qml

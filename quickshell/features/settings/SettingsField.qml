@@ -21,7 +21,7 @@ SettingsRow {
     // Editors that own the whole page width and bring their own chrome.
     readonly property bool fullBleed: Schema.fullBleedControls.indexOf(control) >= 0
     wideControl: isAction || control === "cards" || control === "palettes" || control === "pentads" || control === "framePreview"
-        || control === "list" || control === "chips" || fullBleed
+        || control === "list" || control === "chips" || control === "toggleChips" || control === "steps" || control === "costCards" || control === "dayBand" || fullBleed
         || (control === "options" && Array.isArray(displayed))
     bare: fullBleed
     labelOnFirstLine: control === "color"
@@ -137,6 +137,8 @@ SettingsRow {
             switch (field.control) {
             case "toggle": return toggleControl;
             case "segmented": return segmentedControl;
+            case "steps": return stepsControl;
+            case "costCards": return costCardsControl;
             case "dropdown": return dropdownControl;
             case "slider": return sliderControl;
             case "stepper": return stepperControl;
@@ -144,6 +146,8 @@ SettingsRow {
             case "font": return fontControl;
             case "color": return colorControl;
             case "chips": return chipsControl;
+            case "toggleChips": return toggleChipsControl;
+            case "dayBand": return dayBandControl;
             case "catalog": return catalogControl;
             case "wallpapers": return wallpapersControl;
             case "panel": return panelControl;
@@ -190,6 +194,30 @@ SettingsRow {
             implicitHeight: Metrics.controlSmall
             segmentMinimumWidth: Metrics.space6 * 2
             options: field.optionList
+            value: field.displayed
+            accessibleName: field.labelText
+            enabled: !field.blocked
+            onActivated: function(value) { field.change(value); }
+        }
+    }
+
+    Component {
+        id: stepsControl
+        SettingsStepScale {
+            options: field.optionList
+            value: field.displayed
+            accessibleName: field.labelText
+            enabled: !field.blocked
+            onActivated: function(value) { field.change(value); }
+        }
+    }
+
+    Component {
+        id: costCardsControl
+        SettingsCostCards {
+            options: (field.item.options || []).map(function(option) {
+                return { value: option.value, label: field.t(option.label), cost: option.cost !== undefined ? field.t(option.cost) : "" };
+            })
             value: field.displayed
             accessibleName: field.labelText
             enabled: !field.blocked
@@ -413,6 +441,26 @@ SettingsRow {
     }
 
     Component {
+        id: toggleChipsControl
+        SettingsToggleChips {
+            items: field.item.items || []
+            controller: field.controller
+            documents: field.documents
+            services: field.services
+        }
+    }
+
+    Component {
+        id: dayBandControl
+        SettingsDayBand {
+            items: field.item.items || []
+            controller: field.controller
+            documents: field.documents
+            services: field.services
+        }
+    }
+
+    Component {
         id: chipsControl
         SettingsChipSet {
             choices: (field.item.choices || []).map(function(choice) {
@@ -433,10 +481,18 @@ SettingsRow {
             options: (field.item.options || []).map(function(option) {
                 return { value: option.value, label: field.t(option.label), art: option.art !== undefined ? option.art : field.item.art };
             })
+            artDelegate: pictureArt
             value: field.displayed
             accessibleName: field.labelText
             enabled: !field.blocked
             onActivated: function(value) { field.change(value); }
+        }
+    }
+    Component {
+        id: pictureArt
+        SettingsPictureArt {
+            art: parent && parent.option && parent.option.art !== undefined ? String(parent.option.art) : ""
+            selected: !!(parent && parent.selected)
         }
     }
 

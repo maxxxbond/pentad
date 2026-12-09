@@ -21,7 +21,9 @@ Item {
     property int disc: Metrics.space6 + Metrics.space2
     // A pointer can press the hint too: it does what the button would.
     signal clicked
-    readonly property bool bumper: button === 'lb' || button === 'rb'
+    // Bumpers and the small View and Menu buttons are capsules with a short word.
+    readonly property bool bumper: button === 'lb' || button === 'rb' || button === 'view' || button === 'menu'
+    readonly property bool word: button === 'view' || button === 'menu'
     property color hue: button === 'a' ? Theme.tokens.accent : button === 'b' ? Theme.tokens.error : Theme.tokens.textStrong
     property color wellColor: bumper ? (hover.hovered && !labelled ? Theme.tokens.layerHover : Theme.tokens.layerWell) : Qt.alpha(hue, hover.hovered && !labelled ? 0.28 : 0.18)
     readonly property string shape: Pad.buttonShape(family, button)
@@ -51,7 +53,7 @@ Item {
         Rectangle {
             id: well
             anchors.verticalCenter: parent.verticalCenter
-            width: hint.bumper ? hint.disc + Metrics.space4 : hint.disc
+            width: hint.word ? Math.max(hint.disc + Metrics.space4, glyphText.implicitWidth + 2 * Metrics.space3) : hint.bumper ? hint.disc + Metrics.space4 : hint.disc
             height: hint.disc
             radius: height / 2
             color: hint.wellColor
@@ -66,6 +68,7 @@ Item {
                 color: hint.hue
             }
             HubCentredText {
+                id: glyphText
                 anchors.fill: parent
                 visible: hint.shape === ''
                 byInk: true

@@ -1,4 +1,4 @@
-const GROUP_ORDER = ['personalization', 'shell', 'behavior', 'system'];
+const GROUP_ORDER = ['personalization', 'devices', 'shell', 'behavior', 'system'];
 
 export function flatPages(pages) {
   const rank = (group) => {

@@ -3,7 +3,7 @@ import { conditionKeys } from './settings-bindings.mjs';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 export const groups = Object.freeze(['personalization', 'devices', 'shell', 'behavior', 'system']);
-export const controls = Object.freeze(['toggle', 'segmented', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
+export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
   'modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
 // The Models page's editors (features/settings/SettingsModel*.qml): each edits a part of the
 // `models` document through services.modelSettings and lives only on that document.
@@ -13,7 +13,9 @@ export const fullBleedControls = Object.freeze(['catalog', 'wallpapers', 'panel'
 // ... and those that also bring their own cards, so a section made only of them draws none.
 export const framelessControls = Object.freeze(['catalog', 'wallpapers', 'panel', 'modelsHero', 'modelProviders', 'modelRoles', 'installedModels']);
 // The accent card a page may open with (`hero`), drawn by SettingsHero.qml.
-export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight']);
+export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight', 'game-hub']);
+// Where a page's settings live when not in the Settings window (`opens`): the sidebar marks it ↗.
+export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
@@ -40,12 +42,14 @@ function itemErrors(item, path, keys, errors) {
     if (!nonEmpty(item.path)) errors.push(`${path}.path is required`);
   }
   if (item.control === 'toggle' && item.kind !== 'boolean') errors.push(`${path} toggle requires kind boolean`);
-  if (['segmented', 'dropdown', 'palettes'].includes(item.control) && (!Array.isArray(item.options) || !item.options.length)) errors.push(`${path} ${item.control} requires options`);
+  if (['segmented', 'steps', 'costCards', 'dropdown', 'palettes'].includes(item.control) && (!Array.isArray(item.options) || !item.options.length)) errors.push(`${path} ${item.control} requires options`);
   if (Array.isArray(item.options) && item.options.some(option => !object(option) || !own(option, 'value') || !labelled(option))) errors.push(`${path}.options must contain {value,label}`);
   if (item.control === 'slider') {
     if (!(typeof item.min === 'number' && typeof item.max === 'number' && item.min < item.max)) errors.push(`${path} slider requires min < max`);
     if (!(typeof item.step === 'number' && item.step > 0)) errors.push(`${path} slider requires step > 0`);
   }
+  if (item.control === 'costCards' && Array.isArray(item.options) && item.options.some(option => !nonEmpty(option && option.cost)))
+    errors.push(`${path} costCards options need a cost`);
   if (item.control === 'cards') {
     if (!Array.isArray(item.options) || !item.options.length) errors.push(`${path} cards requires options`);
     if (item.kind !== 'select') errors.push(`${path} cards requires kind select`);
@@ -94,6 +98,7 @@ export function validateCatalog(pages) {
     if (!Array.isArray(page.keywords)) errors.push(`${path}.keywords must be an array`);
     if (page.summary !== undefined && !nonEmpty(page.summary)) errors.push(`${path}.summary must be a non-empty string`);
     if (page.hero !== undefined && !heroes.includes(page.hero)) errors.push(`${path}.hero is not a known hero`);
+    if (page.opens !== undefined && !elsewhere.includes(page.opens)) errors.push(`${path}.opens is not a known place`);
     const tabs = new Set((Array.isArray(page.tabs) ? page.tabs : []).filter(object).map(tab => tab.id));
     if (!Array.isArray(page.sections)) { errors.push(`${path}.sections must be an array`); continue; }
     const keys = new Set();

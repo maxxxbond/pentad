@@ -14,3 +14,4 @@ HubButtonHint 1.0 HubButtonHint.qml
 PictureViewer 1.0 PictureViewer.qml
 HubActionButton 1.0 HubActionButton.qml
 HubCentredText 1.0 HubCentredText.qml
+GameHubSettingsSheet 1.0 GameHubSettingsSheet.qml

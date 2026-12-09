@@ -7,17 +7,24 @@ import qs.theme
 // records a key, clears it (the action then has none) and goes back to the default; the line under
 // the label says when a key is not working and why: Hyprland already uses it, or another Pentad
 // action has it. Fixed keys (the window switcher) are shown and not editable.
+// Only actions with a key are listed; the rest wait as chips under "Add a shortcut", and picking
+// one adds its row and starts recording.
 Item {
     id: root
     required property var services
     required property string group
     readonly property var hotkeys: services.hotkeys || null
-    readonly property var rows: hotkeys ? hotkeys.actions.filter(item => item.group === root.group) : []
+    readonly property var all: hotkeys ? hotkeys.actions.filter(item => item.group === root.group) : []
+    // Actions added from the chips in this visit keep their row even while they have no key yet.
+    property var added: []
+    readonly property var rows: all.filter(item => item.fixed || added.indexOf(item.id) >= 0 || (hotkeys && hotkeys.keyFor(item.id) !== ''))
+    readonly property var spare: all.filter(item => rows.indexOf(item) < 0)
+    property string recordNext: ''
     // The action whose key moved here from another one, and that one's name, until the next edit.
     property string movedId: ''
     property string movedFrom: ''
     objectName: "settings-panel-hotkeys-" + group
-    implicitHeight: rows.length ? column.implicitHeight : empty.implicitHeight
+    implicitHeight: rows.length || spare.length ? column.implicitHeight : empty.implicitHeight
 
     function t(source, args) {
         return services.text(source, args);
@@ -67,7 +74,7 @@ Item {
 
     PentadText {
         id: empty
-        visible: root.rows.length === 0
+        visible: root.rows.length === 0 && root.spare.length === 0
         width: parent.width
         padding: Metrics.settingsRowInset
         text: root.t('No tools yet.')
@@ -98,7 +105,12 @@ Item {
                     root.hotkeys.reset(modelData.id);
                 }
                 SettingsShortcutField {
+                    id: shortcutField
                     objectName: "settings-hotkey-field-" + row.modelData.id
+                    Component.onCompleted: if (root.recordNext === row.modelData.id) {
+                        root.recordNext = '';
+                        Qt.callLater(shortcutField.start);
+                    }
                     value: row.combo
                     enabled: !row.modelData.fixed && !!root.hotkeys && root.hotkeys.enabled
                     accessibleName: row.label
@@ -115,6 +127,36 @@ Item {
                         const from = root.hotkeys.set(row.modelData.id, shortcut);
                         root.movedId = from ? row.modelData.id : '';
                         root.movedFrom = from;
+                    }
+                }
+            }
+        }
+        // The actions without a key, as chips: one press adds the row and listens for the key.
+        SettingsRow {
+            id: addRow
+            objectName: "settings-hotkey-add-" + root.group
+            visible: root.spare.length > 0
+            width: column.width
+            label: root.t('Add a shortcut')
+            wideControl: true
+            Flow {
+                width: addRow.innerWidth
+                spacing: Metrics.space1
+                Repeater {
+                    model: root.spare
+                    delegate: PentadButton {
+                        required property var modelData
+                        objectName: "settings-hotkey-add-" + modelData.id
+                        controlHeight: Metrics.controlSmall
+                        // A chip on the card: the well tone, so it reads as something to press.
+                        restFill: Theme.tokens.layerWash
+                        leadingIcon: Qt.resolvedUrl('../../assets/icons/material/controls/add-symbolic.svg')
+                        text: modelData.group === 'tools' ? modelData.label : root.t(modelData.label)
+                        enabled: !!root.hotkeys && root.hotkeys.enabled
+                        onClicked: {
+                            root.recordNext = modelData.id;
+                            root.added = root.added.concat([modelData.id]);
+                        }
                     }
                 }
             }

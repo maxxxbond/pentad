@@ -25,6 +25,10 @@ export const groupCaptions = Object.freeze({
 });
 
 const opt = (value, label) => ({ value, label });
+// An option that says what picking it gives and what it takes.
+const costly = (value, label, cost) => ({ value, label, cost });
+// An option shown as a small picture (SettingsPictureArt.qml draws `art`).
+const pictured = (value, label, art) => ({ value, label, art });
 const toggle = (key, document, path, label, def, extra = {}) =>
   Object.assign({ key, kind: 'boolean', control: 'toggle', document, path, label, default: def }, extra);
 
@@ -39,7 +43,7 @@ export const pages = [
         { key: 'appearance', kind: 'select', control: 'segmented', document: 'theme', path: 'appearance', default: 'dark',
           label: 'Mode', options: [opt('dark', 'Dark'), opt('light', 'Light'), opt('auto', 'Automatic')] },
         { key: 'lightFrom', kind: 'text', control: 'text', document: 'theme', path: 'lightFrom', default: '07:00',
-          label: 'Light from', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
+          label: 'Light from', bandTo: 'darkFrom', bandLabel: 'Light during', bandHelp: 'Drag either end, or focus it and use the arrow keys. The rest of the day is dark.', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         { key: 'darkFrom', kind: 'text', control: 'text', document: 'theme', path: 'darkFrom', default: '19:00',
           label: 'Dark from', help: 'Local time, 24-hour, for example 19:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
@@ -66,12 +70,12 @@ export const pages = [
       ] },
       { id: 'apps', half: true, label: 'Apps', items: [
         toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
-          { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty and fish the Pentad colors.' }),
+          { rare: true, help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty and fish the Pentad colors.' }),
       ] },
       { id: 'motion', half: true, label: 'Motion', items: [
         toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,
           { help: 'Turns off most shell transitions.' }),
-        { key: 'motionStyle', kind: 'select', control: 'segmented', document: 'theme', path: 'motionStyle', default: 'jelly',
+        { key: 'motionStyle', rare: true, kind: 'select', control: 'segmented', document: 'theme', path: 'motionStyle', default: 'jelly',
           label: 'Panel motion', options: [opt('jelly', 'Jelly'), opt('smooth', 'Smooth')],
           help: 'How panels come out of the bar. Jelly is soft and springs back when it lands; Smooth glides into place without a bounce.',
           visibleWhen: { key: 'reducedMotion', equals: false } },
@@ -113,9 +117,9 @@ export const pages = [
     ],
   },
   {
-    id: 'language', group: 'personalization', icon: 'tabler/scale-symbolic.svg', label: 'Language',
-    summary: 'The language of the shell and how dates are written',
-    keywords: ['language', 'locale', 'translation', 'english', 'week', 'calendar'],
+    id: 'language', group: 'personalization', icon: 'tabler/scale-symbolic.svg', label: 'Language & region',
+    summary: 'The language of the shell and how dates and times are written',
+    keywords: ['language', 'locale', 'translation', 'english', 'week', 'calendar', 'region', 'format', 'clock', '12-hour', '24-hour'],
     sections: [
       { id: 'interface', half: true, label: 'Interface', items: [
         { key: 'language', kind: 'select', control: 'segmented', document: 'interface', path: 'language', default: 'auto',
@@ -125,6 +129,9 @@ export const pages = [
           help: 'Emoji languages are set in Spotlight.' },
       ] },
       { id: 'formats', half: true, label: 'Formats', items: [
+        { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
+          label: 'Time format', keywords: ['clock', '12-hour', '24-hour', 'am', 'pm'],
+          options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
         { key: 'firstDayOfWeek', kind: 'select', control: 'dropdown', document: 'interface', path: 'firstDayOfWeek', default: 'auto',
           label: 'First day of week',
           options: [opt('auto', 'System default'), opt('monday', 'Monday'),
@@ -209,8 +216,8 @@ export const pages = [
   },
   {
     id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
-    summary: 'Keyboard layouts, mouse and touchpad',
-    keywords: ['keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
+    summary: 'Keyboard layouts, mouse, touchpad and gamepad',
+    keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
       'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
     sections: [
       { id: 'keyboard', label: 'Keyboard', items: [
@@ -221,6 +228,31 @@ export const pages = [
       ] },
       { id: 'touchpad', label: 'Touchpad', items: [
         { key: 'inputTouchpad', kind: 'text', control: 'panel', panel: 'input-touchpad', label: 'Touchpad' },
+      ] },
+      { id: 'gamepad', label: 'Gamepad', items: [
+        toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {
+          keywords: ['gamepad', 'controller', 'joystick', 'xbox', 'dualsense', 'playstation', 'big picture', 'couch', 'tv'],
+          help: 'The guide button, or View and Menu held together, opens the game hub: what runs now, your games, replays and stats. Over a game, View and Menu open it. LB and RB move between tabs and surfaces, A opens, B goes back. A game or a fullscreen window keeps every other button.' }),
+        { key: 'gamepadGuide', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadGuide', default: 'pentad',
+          label: 'Guide button', keywords: ['guide', 'xbox button', 'ps button', 'home', 'steam', 'big picture', 'hub'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          options: [opt('pentad', 'Pentad'), opt('steam', 'Steam')],
+          help: 'Pentad: a press opens the game hub, holding it opens Steam Big Picture. Turn off "Guide button focuses Steam" in Steam → Settings → Controller, or both open. Steam: the button stays Steam\'s, and View and Menu open the hub.' },
+        { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
+          keywords: ['battery', 'bluetooth', 'usb', 'dualsense', 'xbox', 'switch'],
+          visibleWhen: { key: 'gamepadShell', equals: true } },
+        toggle('gamepadRumble', 'interface', 'gamepadRumble', 'Vibrate on shell actions', true, { rare: true,
+          keywords: ['rumble', 'vibration', 'haptic', 'feedback', 'force feedback'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          help: 'A short rumble when the game hub opens and when its tab changes. Games keep their own vibration.' }),
+        { key: 'gamepadLightbar', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadLightbar', default: 'accent',
+          label: 'DualSense light bar', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense', 'playstation', 'accent'],
+          visibleWhen: { key: 'gamepadShell', equals: true },
+          options: [opt('accent', 'Accent color'), opt('custom', 'Own color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
+          help: 'The light bar of a DualSense glows in the accent color at full strength, in a color of your own, stays dark, or keeps what the system or a game set.' },
+        { key: 'gamepadLightbarColor', rare: true, kind: 'color', control: 'color', swatches: 'vivid', document: 'interface', path: 'gamepadLightbarColor',
+          default: '#0A84FF', label: 'Light bar color', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense'],
+          visibleWhen: { key: 'gamepadLightbar', equals: 'custom' } },
       ] },
     ],
   },
@@ -261,20 +293,20 @@ export const pages = [
           visibleWhen: { key: 'sounds', equals: true },
           help: 'A share of the output volume, so the sounds follow your speakers.' },
         toggle('soundCapture', 'interface', 'soundCapture', 'Screenshots and copied text', true, {
-          keywords: ['screenshot', 'shutter', 'copy', 'ocr', 'text'], visibleWhen: { key: 'sounds', equals: true } }),
+          keywords: ['screenshot', 'shutter', 'copy', 'ocr', 'text'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true } }),
         toggle('soundRecording', 'interface', 'soundRecording', 'Recording starts and stops', true, {
-          keywords: ['recording', 'record', 'screen recording'], visibleWhen: { key: 'sounds', equals: true } }),
+          keywords: ['recording', 'record', 'screen recording'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true } }),
         toggle('soundNotifications', 'interface', 'soundNotifications', 'Notifications', true, {
-          keywords: ['notification', 'chime', 'alert', 'message'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['notification', 'chime', 'alert', 'message'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'Only for notifications that appear on screen: Do not disturb and games keep them quiet, as do updates to one already shown.' }),
         toggle('soundDevices', 'interface', 'soundDevices', 'Devices connect and disconnect', true, {
-          keywords: ['bluetooth', 'gamepad', 'controller', 'headphones', 'connect', 'device'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['bluetooth', 'gamepad', 'controller', 'headphones', 'connect', 'device'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'Bluetooth devices and gamepads. Quiet while you play.' }),
         toggle('soundErrors', 'interface', 'soundErrors', 'Errors', true, {
-          keywords: ['error', 'failed', 'warning'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['error', 'failed', 'warning'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'When a tool or a capture could not finish.' }),
         toggle('soundVolumeKeys', 'interface', 'soundVolumeKeys', 'Volume keys', false, {
-          keywords: ['volume', 'tick', 'keys', 'wheel'], visibleWhen: { key: 'sounds', equals: true },
+          keywords: ['volume', 'tick', 'keys', 'wheel'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'A soft tick at each step, so you hear the new level.' }),
       ] },
     ],
@@ -298,13 +330,10 @@ export const pages = [
       { id: 'battery-care', half: true, label: 'Battery care', items: [
         toggle('batteryWarnings', 'interface', 'batteryWarnings', 'Warn when the battery runs low', true,
           { keywords: ['low battery', 'warning', 'critical'], help: 'A notification at 20%, 10% and 5% while on battery, once each time it discharges.' }),
-        { key: 'batteryScreenOff', kind: 'select', control: 'segmented', document: 'interface', path: 'batteryScreenOff', default: 'same',
+        { key: 'batteryScreenOff', kind: 'select', control: 'steps', document: 'interface', path: 'batteryScreenOff', default: 'same',
           label: 'Screen off on battery', keywords: ['idle', 'screen off', 'battery', 'ac'],
           options: [opt('same', 'As plugged in'), opt('1', '1 min'), opt('2', '2 min'), opt('5', '5 min'), opt('10', '10 min')],
           help: 'A shorter delay used only on battery, on top of the timers above. Apps that keep the screen awake still do.' },
-      ] },
-      { id: 'bar', half: true, label: 'Bar', items: [
-        toggle('showBatteryPercent', 'layout', 'showBatteryPercent', 'Battery percentage in bar', false),
       ] },
     ],
   },
@@ -326,38 +355,36 @@ export const pages = [
           { help: 'Shows the charge next to the battery icon, when there is one.' }),
         toggle('showDeviceBattery', 'layout', 'showDeviceBattery', 'Gamepad and headset battery', true,
           { help: 'Shows the charge of a connected gamepad or headset next to the status icons.' }),
-        { key: 'trayIcons', kind: 'select', control: 'segmented', document: 'layout', path: 'trayIcons', default: 'soft',
+        { key: 'trayIcons', rare: true, kind: 'select', control: 'segmented', document: 'layout', path: 'trayIcons', default: 'soft',
           label: 'Tray icons',
           options: [opt('soft', 'Soft'), opt('color', 'Color'), opt('monochrome', 'Monochrome')] },
       ] },
       { tab: 'layout', id: 'clock', half: true, label: 'Clock', items: [
-        { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
-          label: 'Time format',
-          options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
         toggle('showSeconds', 'layout', 'showSeconds', 'Seconds in clock', false),
         { key: 'clockDate', kind: 'select', control: 'segmented', document: 'layout', path: 'clockDate', default: 'day-month',
           label: 'Date',
           options: [opt('day-month', 'DD.MM'), opt('month-day', 'MM/DD'), { value: 'hidden', label: 'None', context: 'date format' }] },
-        { key: 'clockLayout', kind: 'select', control: 'segmented', document: 'layout', path: 'clockLayout', default: 'stacked',
+        { key: 'clockLayout', rare: true, kind: 'select', control: 'cards', document: 'layout', path: 'clockLayout', default: 'stacked',
           label: 'Arrangement',
-          options: [opt('stacked', 'Two lines'), opt('emphasis', 'Large time'),
-            opt('inline', 'One line')] },
-        { key: 'clockSize', kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
+          options: [pictured('stacked', 'Two lines', 'clock-stacked'), pictured('emphasis', 'Large time', 'clock-emphasis'),
+            pictured('inline', 'One line', 'clock-inline')] },
+        { key: 'clockSize', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
       { tab: 'layout', id: 'size', label: 'Size', items: [
-        { key: 'barHeight', kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
+        { key: 'barHeight', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
           min: 28, max: 40, step: 2, label: 'Bar height' },
       ] },
       { tab: 'tools', id: 'toggles', tiles: true, label: 'Toggles',
         help: 'What the left pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'toggle').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon, tool: tool.id })) },
       { tab: 'tools', id: 'actions', tiles: true, label: 'Tools',
         help: 'What the right pill on the bar shows.',
         items: barTools.filter(tool => tool.kind === 'action').map(tool =>
-          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon })) },
-      { tab: 'tools', id: 'image-search', half: true, label: 'Image search',
+          toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon, tool: tool.id })) },
+      // The sections below open under their tool's tile, from its ⋯ button (`tool`).
+      { tab: 'tools', id: 'image-search', tool: 'imageSearch', label: 'Search by image',
         help: 'The snippet goes to the clipboard; press Ctrl+V on the search page.',
         items: [
           { key: 'searchMode', kind: 'select', control: 'segmented', document: 'layout', path: 'barTools.search.mode', default: 'ask',
@@ -368,46 +395,34 @@ export const pages = [
             options: searchEngines.map(engine => opt(engine.id, engine.name)),
             visibleWhen: { key: 'searchMode', equals: 'direct' } },
           ...searchEngines.map(engine => toggle('engine-' + engine.id, 'layout', 'barTools.search.engines.' + engine.id,
-            'Search: {name}', true, { labelArgs: { name: engine.name } })),
+            'Search: {name}', true, { labelArgs: { name: engine.name }, chipLabel: '{name}', chipGroup: 'Services in the menu' })),
         ] },
-      { tab: 'tools', id: 'text', half: true, label: 'Text and color', items: [
+      { tab: 'tools', id: 'ocr', tool: 'ocr', label: 'Recognize text', items: [
         { key: 'ocrLanguages', kind: 'text', control: 'text', document: 'layout', path: 'barTools.ocr.languages', default: 'eng',
           label: 'Recognition languages',
           help: 'Tesseract codes joined by “+”, for example eng+deu. Language packs must be installed.' },
+      ] },
+      { tab: 'tools', id: 'picker', tool: 'picker', label: 'Color picker', items: [
         { key: 'pickerFormat', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.picker.format', default: 'hex',
           label: 'Color format',
           options: colorFormats.map(format => opt(format, format.toUpperCase(), format.toUpperCase())) },
+      ] },
+      { tab: 'tools', id: 'magnifier', tool: 'magnifier', label: 'Magnifier', items: [
         { key: 'magnifierZoom', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.magnifier.zoom', default: 3,
           label: 'Magnifier zoom',
           options: magnifierZooms.map(zoom => opt(zoom, '×' + zoom)) },
       ] },
-      { tab: 'tools', id: 'translation', label: 'Translation', items: [
+      { tab: 'tools', id: 'translation', tool: 'translate', label: 'Translate text', items: [
         { key: 'translateProvider', kind: 'select', control: 'segmented', document: 'layout', path: 'barTools.translate.provider', default: 'deepl',
           label: 'Service',
           options: [opt('deepl', 'DeepL'), opt('google', 'trans')] },
         { key: 'translateTarget', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.translate.target', default: 'EN-US',
           label: 'Target language',
           options: deeplTargets.map(code => opt(code, code)) },
-        { key: 'translateKeyFile', kind: 'text', control: 'text', document: 'layout', path: 'barTools.translate.keyFile', default: '',
+        { key: 'translateKeyFile', rare: true, kind: 'text', control: 'text', document: 'layout', path: 'barTools.translate.keyFile', default: '',
           label: 'DeepL key file',
           help: 'Path to a file holding the API key (for example ~/.config/deepl.key). The key never enters the config.',
           visibleWhen: { key: 'translateProvider', equals: 'deepl' } },
-      ] },
-    ],
-  },
-  {
-    id: 'control-center', group: 'shell', icon: 'material/speed-symbolic.svg', label: 'Control center',
-    summary: 'The tiles in the right-hand menu, in your order',
-    keywords: ['control center', 'quick settings', 'tiles', 'audio', 'osd', 'volume', 'brightness'],
-    sections: [
-      { id: 'items', label: 'Items', items: [
-        { key: 'controlCenterItems', kind: 'select', control: 'options', document: 'layout', path: 'controlCenter.items',
-          label: 'Order and visibility',
-          help: 'Drag to reorder; the switch hides an item.' },
-      ] },
-      { id: 'indicators', label: 'Indicators', items: [
-        toggle('levelOverlay', 'interface', 'levelOverlay', 'Volume and brightness popup', true,
-          { help: 'Briefly shows the level after a volume, microphone, brightness or keyboard-layout change. Errors always show.' }),
       ] },
     ],
   },
@@ -495,9 +510,9 @@ export const pages = [
     keywords: ['windows', 'tiling', 'tiled', 'tile', 'floating', 'float', 'layout', 'dwindle', 'master', 'kde', 'gnome', 'overlap', 'stacking'],
     sections: [
       { id: 'arrangement', label: 'Arrangement', items: [
-        { key: 'windowMode', kind: 'select', control: 'segmented', document: 'interface', path: 'windowMode', default: 'tile',
+        { key: 'windowMode', kind: 'select', control: 'cards', document: 'interface', path: 'windowMode', default: 'tile',
           label: 'New windows',
-          options: [opt('tile', 'Tiled'), opt('float', 'Floating')],
+          options: [pictured('tile', 'Tiled', 'windows-tile'), pictured('float', 'Floating', 'windows-float')],
           help: 'Tiled windows share the screen without overlapping. Floating windows open over each other, and the ones already open are lifted too. '
             + 'With Hyprland\'s usual mouse keys, hold Super and drag a window to move it, or drag with the right button to resize it. '
             + 'Pentad sets this in Hyprland while it runs; your Hyprland config is not changed.' },
@@ -513,10 +528,10 @@ export const pages = [
         toggle('dnd', 'notifications', 'dnd', 'Do not disturb', false),
       ] },
       { id: 'popups', label: 'Popups', items: [
-        { key: 'notificationStyle', kind: 'select', control: 'dropdown', document: 'interface', path: 'notificationStyle', default: 'toast',
+        { key: 'notificationStyle', kind: 'select', control: 'cards', document: 'interface', path: 'notificationStyle', default: 'toast',
           label: 'Style', keywords: ['look', 'card'],
-          options: [opt('toast', 'Compact'), opt('bold', 'Large'), opt('line', 'One line'),
-            opt('source', 'With source')],
+          options: [pictured('toast', 'Compact', 'notice-toast'), pictured('bold', 'Large', 'notice-bold'),
+            pictured('line', 'One line', 'notice-line'), pictured('source', 'With source', 'notice-source')],
           help: 'How notifications look on screen and in the notification center. One line shows a single row and opens under the pointer.' },
         { key: 'notificationTimeout', kind: 'integer', control: 'slider', document: 'interface', path: 'notificationTimeout', default: 7,
           min: 2, max: 30, step: 1, label: 'Duration, s',
@@ -526,22 +541,22 @@ export const pages = [
           help: 'Older popups move to the notification center.' },
       ] },
       { id: 'focus', half: true, label: 'Automatic Do not disturb', items: [
-        toggle('focusFullscreen', 'interface', 'focusFullscreen', 'While a window is fullscreen', true, {
+        toggle('focusFullscreen', 'interface', 'focusFullscreen', 'While a window is fullscreen', true, { rare: true,
           keywords: ['game', 'video', 'film', 'presentation', 'focus'],
           help: 'Games, films and slides are not interrupted. Critical notifications still appear.' }),
-        toggle('focusScreenShare', 'interface', 'focusScreenShare', 'While sharing the screen', true, {
+        toggle('focusScreenShare', 'interface', 'focusScreenShare', 'While sharing the screen', true, { rare: true,
           keywords: ['screen share', 'call', 'meeting', 'presentation', 'privacy'],
           help: 'Nobody watching your screen sees your messages. Critical notifications still appear.' }),
         toggle('focusSchedule', 'interface', 'focusSchedule', 'On a schedule', false, {
           keywords: ['night', 'evening', 'schedule', 'time'],
           help: 'Every day between the two times. A range that passes midnight runs overnight.' }),
         { key: 'focusFrom', kind: 'text', control: 'text', document: 'interface', path: 'focusFrom', default: '22:00',
-          label: 'From', help: 'Local time, 24-hour, for example 22:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
+          label: 'From', bandTo: 'focusTo', bandLabel: 'Quiet during', bandHelp: 'Drag either end, or focus it and use the arrow keys. Ranges can cross midnight.', help: 'Local time, 24-hour, for example 22:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
         { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
           label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
       ] },
       { id: 'focus-sessions', half: true, label: 'Focus sessions', items: [
-        { key: 'focusLength', kind: 'select', control: 'segmented', document: 'interface', path: 'focusLength', default: 25,
+        { key: 'focusLength', kind: 'select', control: 'steps', document: 'interface', path: 'focusLength', default: 25,
           label: 'Session length', keywords: ['focus', 'pomodoro', 'timer', 'work', 'session'],
           options: [opt(15, '15 min'), opt(25, '25 min'), opt(50, '50 min'), opt(90, '90 min')],
           help: 'Start a session from the Focus tab under the calendar. Do not disturb stays on until it ends, then a 5-minute break follows.' },
@@ -556,6 +571,9 @@ export const pages = [
   },
   {
     id: 'games', group: 'behavior', icon: 'material/activity/sports-esports-symbolic.svg', label: 'Games',
+    // Lives in the game hub (logic/hub-settings.mjs): Settings shows a signpost that opens it.
+    opens: 'game-hub',
+    hero: 'game-hub',
     summary: 'What changes while a game has the screen',
     keywords: ['game', 'games', 'game mode', 'gaming', 'play', 'steam', 'proton', 'gamescope', 'lutris', 'heroic', 'fullscreen', 'performance', 'fps', 'fsr', 'upscaling'],
     sections: [
@@ -582,16 +600,16 @@ export const pages = [
         toggle('gamePerformance', 'interface', 'gamePerformance', 'Use the performance power mode', true, {
           keywords: ['power', 'profile', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Only where the computer offers this mode. The mode you had returns when the game closes.' }),
-        toggle('gameGamemode', 'interface', 'gameGamemode', 'Tune the system with GameMode', true, {
+        toggle('gameGamemode', 'interface', 'gameGamemode', 'Tune the system with GameMode', true, { rare: true,
           keywords: ['gamemode', 'feral', 'cpu', 'governor', 'performance', 'fps'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Feral GameMode sets the processor to full speed and raises the game\'s priority. Needs the gamemode package; without it nothing changes.' }),
         toggle('gameHideBar', 'interface', 'gameHideBar', 'Hide the bar', true, {
           keywords: ['bar', 'panel', 'top bar', 'hide', 'distraction'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Only on the game\'s screen. The bar is not drawn and takes no clicks until you leave the game.' }),
-        toggle('gameAdaptiveSync', 'interface', 'gameAdaptiveSync', 'Turn on adaptive sync', true, {
+        toggle('gameAdaptiveSync', 'interface', 'gameAdaptiveSync', 'Turn on adaptive sync', true, { rare: true,
           keywords: ['vrr', 'freesync', 'g-sync', 'gsync', 'adaptive sync', 'refresh', 'stutter'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Variable refresh rate for the game in fullscreen, on screens that support FreeSync or G-Sync. It stays while the game is open, so switching windows does not make the screen flicker.' }),
-        toggle('gameTearing', 'interface', 'gameTearing', 'Allow tearing for lower latency', false, {
+        toggle('gameTearing', 'interface', 'gameTearing', 'Allow tearing for lower latency', false, { rare: true,
           keywords: ['tearing', 'latency', 'immediate', 'vsync', 'input lag'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Frames appear the moment they are ready, at the cost of visible tear lines. Only the game\'s window.' }),
       ] },
@@ -599,7 +617,7 @@ export const pages = [
         toggle('gameAwayQuiet', 'interface', 'gameAwayQuiet', 'Turn the game down', true, {
           keywords: ['sound', 'volume', 'audio', 'mute', 'alt tab', 'background'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Its sound drops to a fifth while you use another window and comes back as it was.' }),
-        toggle('gameAwayPause', 'interface', 'gameAwayPause', 'Freeze the game', false, {
+        toggle('gameAwayPause', 'interface', 'gameAwayPause', 'Freeze the game', false, { rare: true,
           keywords: ['pause', 'freeze', 'stop', 'fps', 'cpu', 'gpu', 'alt tab', 'background'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The game stops completely until you go back to it, so it uses no processor or graphics. For single-player games: online games may disconnect.' }),
       ] },
@@ -607,11 +625,11 @@ export const pages = [
         toggle('gamePlayTime', 'interface', 'gamePlayTime', 'Count play time', true, {
           keywords: ['time', 'hours', 'break', 'late', 'reminder', 'health'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The island counts how long you play. Reminders show the bar for a moment, never a notification.' }),
-        { key: 'gameBreakAfter', kind: 'select', control: 'segmented', document: 'interface', path: 'gameBreakAfter', default: 120,
+        { key: 'gameBreakAfter', kind: 'select', control: 'steps', document: 'interface', path: 'gameBreakAfter', default: 120,
           label: 'Break reminder', keywords: ['break', 'rest', 'hours', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt(0, 'Off'), opt(60, '1 h'), opt(90, '1.5 h'), opt(120, '2 h'), opt(180, '3 h')],
           help: 'After this much play without a ten-minute pause, and again after each further stretch.' },
-        { key: 'gameLateAt', kind: 'select', control: 'segmented', document: 'interface', path: 'gameLateAt', default: 'off',
+        { key: 'gameLateAt', rare: true, kind: 'select', control: 'steps', document: 'interface', path: 'gameLateAt', default: 'off',
           label: 'Late reminder', keywords: ['late', 'night', 'sleep', 'bedtime', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt('off', 'Off'), opt('22:00', '22:00'), opt('23:00', '23:00'), opt('00:00', '00:00'), opt('01:00', '01:00')],
           help: 'Once a night, when you are still playing at this hour.' },
@@ -620,7 +638,7 @@ export const pages = [
         toggle('gameStayOn', 'interface', 'gameStayOn', 'Stay awake for games', true, {
           keywords: ['sleep', 'suspend', 'steam', 'download', 'update', 'idle'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The computer does not go to sleep while a game is open or Steam is downloading one.' }),
-        toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, {
+        toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, { rare: true,
           keywords: ['updates', 'wallpaper', 'background', 'stutter', 'download', 'steam'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Update checks and wallpaper changes wait while a game is open or Steam is downloading.' }),
         toggle('gameDownloads', 'interface', 'gameDownloads', 'Steam downloads on the island', true, {
@@ -644,7 +662,7 @@ export const pages = [
           visibleWhen: { key: 'gameUpscale', equals: true },
           options: [opt('ultra', 'Ultra quality'), opt('quality', 'Quality'), opt('balanced', 'Balanced'), opt('performance', 'Performance')],
           help: 'Quality renders at two thirds of your resolution, Performance at half for the most frames.' },
-        { key: 'gameUpscaleSharpness', kind: 'integer', control: 'slider', document: 'interface', path: 'gameUpscaleSharpness', default: 50,
+        { key: 'gameUpscaleSharpness', rare: true, kind: 'integer', control: 'slider', document: 'interface', path: 'gameUpscaleSharpness', default: 50,
           min: 0, max: 100, step: 10, unit: '%', label: 'Sharpness', keywords: ['fsr', 'sharpen', 'sharpness', 'rcas'],
           visibleWhen: { key: 'gameUpscale', equals: true } },
         { key: 'gameFpsLimit', kind: 'select', control: 'dropdown', document: 'interface', path: 'gameFpsLimit', default: 0,
@@ -656,6 +674,12 @@ export const pages = [
           keywords: ['latency', 'input lag', 'anti-lag', 'antilag', 'reflex', 'responsive'],
           help: 'Fewer frames wait in line before the screen, so your input shows sooner. AMD and Intel: Anti-Lag where the driver has it. NVIDIA: Reflex, which you also turn on in the game.' }),
         { key: 'gameLaunch', kind: 'text', control: 'panel', panel: 'game-launch', label: 'Game launchers' },
+      ] },
+      { id: 'library', label: 'Games shelf', items: [
+        { key: 'gameHubShelf', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHubShelf', default: 'covers',
+          label: 'Games in the hub', keywords: ['game hub', 'covers', 'box art', 'icons', 'tiles', 'library', 'shelf'],
+          options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
+          help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
       ] },
       { id: 'profiles', label: 'Each game', items: [
         { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',
@@ -672,21 +696,23 @@ export const pages = [
         toggle('replayIndicator', 'interface', 'replayIndicator', 'Show in the bar', true, {
           keywords: ['replay', 'indicator', 'bar', 'icon', 'privacy', 'recording'], visibleWhen: { key: 'replayBuffer', equals: true },
           help: 'A replay mark next to the status icons while the buffer keeps the screen, so you always know. Click it for the overlay.' }),
-        { key: 'replayLength', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayLength', default: 30,
+        { key: 'replayLength', kind: 'select', control: 'steps', document: 'interface', path: 'replayLength', default: 30,
           label: 'Clip length', keywords: ['replay', 'seconds', 'minutes', 'length', 'duration', 'buffer'], visibleWhen: { key: 'replayBuffer', equals: true },
           options: [opt(15, '15 s'), opt(30, '30 s'), opt(60, '1 min'), opt(120, '2 min'), opt(300, '5 min'),
             opt(600, '10 min'), opt(1200, '20 min')],
           help: 'Up to about 1.5 GB stays in memory; a longer buffer is kept on the disk instead.' },
-        { key: 'replayQuality', kind: 'select', control: 'segmented', document: 'interface', path: 'replayQuality', default: 'high',
+        { key: 'replayQuality', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'replayQuality', default: 'high',
           label: 'Quality', keywords: ['replay', 'quality', 'bitrate', 'size'],
           options: [opt('standard', 'Standard'), opt('high', 'High'), opt('ultra', 'Ultra')],
           help: 'Higher quality makes larger clips. The bitrate follows the size of your screen.' },
-        { key: 'replayFps', kind: 'select', control: 'segmented', document: 'interface', path: 'replayFps', default: 60,
+        { key: 'replayFps', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'replayFps', default: 60,
           label: 'Frame rate', keywords: ['replay', 'fps', 'frame rate', 'smooth'],
           options: [opt(30, '30'), opt(60, '60'), opt(120, '120')] },
-        { key: 'replayCodec', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayCodec', default: 'h264',
+        { key: 'replayCodec', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayCodec', default: 'h264',
           label: 'Video format', keywords: ['replay', 'codec', 'h264', 'hevc', 'h265', 'av1', 'format'],
-          options: [opt('h264', 'H.264'), opt('hevc', 'HEVC'), opt('av1', 'AV1')],
+          options: [costly('h264', 'H.264', 'Plays everywhere. Largest files.'),
+            costly('hevc', 'HEVC', 'Smaller files. Some browsers and chats cannot play it.'),
+            costly('av1', 'AV1', 'Smallest files. Needs a recent graphics card.')],
           help: 'H.264 plays everywhere, also in browsers and chat apps. HEVC and AV1 make smaller files; a card that cannot encode the one you pick records H.264 instead (AV1 needs an NVIDIA RTX 40, a Radeon RX 7000 or newer).' },
         toggle('replayAudio', 'interface', 'replayAudio', 'Record sound', true, {
           keywords: ['replay', 'audio', 'sound'],
@@ -694,29 +720,30 @@ export const pages = [
         toggle('replayMic', 'interface', 'replayMic', 'Record the microphone', false, {
           keywords: ['replay', 'microphone', 'mic', 'voice', 'track'],
           help: 'On its own audio track, so a video editor can turn your voice down or remove it.' }),
-        { key: 'replayAudioSource', kind: 'select', control: 'segmented', document: 'interface', path: 'replayAudioSource', default: 'everything',
+        { key: 'replayAudioSource', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayAudioSource', default: 'everything',
           label: 'Sound in clips', keywords: ['replay', 'audio', 'game sound', 'discord', 'music', 'app audio'],
           visibleWhen: { key: 'replayAudio', equals: true },
-          options: [opt('everything', 'Everything'), opt('game', 'Game only')],
+          options: [costly('everything', 'Everything', 'Voice chat and music are in the clip too.'),
+            costly('game', 'Game only', 'Only the game and your microphone.')],
           help: 'Game only leaves out voice chat, music and the browser. Outside games the clip then has no sound except the microphone.' },
         toggle('replayPerGame', 'interface', 'replayPerGame', 'A folder for each game', true, {
           keywords: ['replay', 'folder', 'game', 'sort', 'organize'],
           help: 'Clips, recordings and screenshots made while a game is open go to a folder named after it.' }),
-        { key: 'replayFolderLimit', kind: 'select', control: 'dropdown', document: 'interface', path: 'replayFolderLimit', default: 0,
+        { key: 'replayFolderLimit', rare: true, kind: 'select', control: 'steps', document: 'interface', path: 'replayFolderLimit', default: 0,
           label: 'Clips folder limit', keywords: ['replay', 'size', 'disk', 'space', 'limit', 'delete', 'cleanup'],
           options: [opt(0, 'No limit'), opt(10, '10 GB'), opt(25, '25 GB'), opt(50, '50 GB'), opt(100, '100 GB'), opt(200, '200 GB')],
           help: 'Above the limit the oldest clips, recordings and screenshots are deleted. Files you made or renamed yourself stay.' },
-        toggle('replaySound', 'interface', 'replaySound', 'Sound when saved', true, {
+        toggle('replaySound', 'interface', 'replaySound', 'Sound when saved', true, { rare: true,
           keywords: ['replay', 'sound', 'click', 'shutter', 'feedback'],
           help: 'A short sound when a clip, recording or screenshot is saved, also while the bar is hidden. Its level follows Sound > Interface sounds.' }),
-        toggle('replayCopy', 'interface', 'replayCopy', 'Copy new clips', false, {
+        toggle('replayCopy', 'interface', 'replayCopy', 'Copy new clips', false, { rare: true,
           keywords: ['replay', 'clipboard', 'copy', 'paste', 'discord', 'share'],
           help: 'Every new clip and recording goes on the clipboard as a file, ready to paste into a chat.' }),
-        { key: 'replayBrand', kind: 'select', control: 'segmented', document: 'interface', path: 'replayBrand', default: 'hallmark',
+        { key: 'replayBrand', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'replayBrand', default: 'hallmark',
           label: 'Mark on vertical videos', keywords: ['brand', 'watermark', 'logo', 'vertical', 'shorts', 'reels', 'tiktok', 'credit', 'distro'],
           options: [opt('hallmark', 'Stamp'), opt('edge', 'Film edge'), opt('off', 'Off')],
           help: 'Vertical videos from the clip editor get a small white mark: the game\'s logo, the moment a game adapter caught, and Pentad with the name of your system. Stamp sits under the picture like a maker\'s mark; Film edge runs up the left side like the code on a strip of film.' },
-        toggle('replayPrivacy', 'interface', 'replayPrivacy', 'Blur notifications in clips', true, {
+        toggle('replayPrivacy', 'interface', 'replayPrivacy', 'Blur notifications in clips', true, { rare: true,
           keywords: ['privacy', 'private', 'blur', 'notification', 'password', 'popup', 'hide', 'stream'],
           help: 'A notification or password prompt that appeared while a clip or recording was made is blurred out of it before you see it. Takes a few seconds longer to save.' }),
       ] },
@@ -729,35 +756,6 @@ export const pages = [
         { key: 'gameAdapters', kind: 'text', control: 'panel', panel: 'game-adapters', label: 'Game adapters',
           keywords: ['adapter', 'game adapter', 'extension', 'install', 'link', 'cs2', 'counter-strike', 'minecraft', 'gsi', 'highlight'] },
       ] },
-      { id: 'gamepad', label: 'Gamepad', items: [
-        toggle('gamepadShell', 'interface', 'gamepadShell', 'Control the shell with a gamepad', true, {
-          keywords: ['gamepad', 'controller', 'joystick', 'xbox', 'dualsense', 'playstation', 'big picture', 'couch', 'tv'],
-          help: 'The guide button, or View and Menu held together, opens the game hub: what runs now, your games, replays and stats. Over a game, View and Menu open it. LB and RB move between tabs and surfaces, A opens, B goes back. A game or a fullscreen window keeps every other button.' }),
-        { key: 'gamepadGuide', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadGuide', default: 'pentad',
-          label: 'Guide button', keywords: ['guide', 'xbox button', 'ps button', 'home', 'steam', 'big picture', 'hub'],
-          visibleWhen: { key: 'gamepadShell', equals: true },
-          options: [opt('pentad', 'Pentad'), opt('steam', 'Steam')],
-          help: 'Pentad: a press opens the game hub, holding it opens Steam Big Picture. Turn off "Guide button focuses Steam" in Steam → Settings → Controller, or both open. Steam: the button stays Steam\'s, and View and Menu open the hub.' },
-        { key: 'gameHubShelf', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHubShelf', default: 'covers',
-          label: 'Games in the hub', keywords: ['game hub', 'covers', 'box art', 'icons', 'tiles', 'library', 'shelf'],
-          options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
-          help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
-        { key: 'gamepadStatus', kind: 'text', control: 'panel', panel: 'gamepad', label: 'Connected',
-          keywords: ['battery', 'bluetooth', 'usb', 'dualsense', 'xbox', 'switch'],
-          visibleWhen: { key: 'gamepadShell', equals: true } },
-        toggle('gamepadRumble', 'interface', 'gamepadRumble', 'Vibrate on shell actions', true, {
-          keywords: ['rumble', 'vibration', 'haptic', 'feedback', 'force feedback'],
-          visibleWhen: { key: 'gamepadShell', equals: true },
-          help: 'A short rumble when the game hub opens and when its tab changes. Games keep their own vibration.' }),
-        { key: 'gamepadLightbar', kind: 'select', control: 'segmented', document: 'interface', path: 'gamepadLightbar', default: 'accent',
-          label: 'DualSense light bar', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense', 'playstation', 'accent'],
-          visibleWhen: { key: 'gamepadShell', equals: true },
-          options: [opt('accent', 'Accent color'), opt('custom', 'Own color'), opt('off', 'Off'), opt('keep', 'Leave as is')],
-          help: 'The light bar of a DualSense glows in the accent color at full strength, in a color of your own, stays dark, or keeps what the system or a game set.' },
-        { key: 'gamepadLightbarColor', kind: 'color', control: 'color', swatches: 'vivid', document: 'interface', path: 'gamepadLightbarColor',
-          default: '#0A84FF', label: 'Light bar color', keywords: ['light bar', 'lightbar', 'led', 'color', 'dualsense'],
-          visibleWhen: { key: 'gamepadLightbar', equals: 'custom' } },
-      ] },
       { id: 'apps', label: 'Which apps are games', items: [
         { key: 'gameApps', kind: 'text', control: 'panel', panel: 'game-apps', label: 'Which apps are games' },
       ] },
@@ -765,6 +763,7 @@ export const pages = [
   },
   {
     id: 'screenshots', group: 'behavior', icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshots',
+    opens: 'screenshots',
     summary: 'Where captures go and the keys that take them',
     keywords: ['screenshot', 'capture'],
     sections: [
@@ -772,31 +771,6 @@ export const pages = [
         { key: 'openScreenshotSettings', kind: 'text', control: 'link', action: 'screenshots.open',
           icon: 'material/screenshot-region-symbolic.svg', label: 'Screenshot settings',
           help: 'Folder, saving and the editor keys' },
-      ] },
-    ],
-  },
-  {
-    id: 'session', group: 'behavior', icon: 'material/lock-symbolic.svg', label: 'Session',
-    summary: 'The lock screen, what reopens after login, and passwords',
-    keywords: ['session', 'lock', 'media', 'weather', 'player', 'polkit', 'password', 'administrator', 'restore', 'reopen', 'apps'],
-    sections: [
-      { id: 'lock', label: 'Lock screen', items: [
-        toggle('showMediaOnLock', 'session', 'showMediaOnLock', 'Media on lock screen', false),
-        toggle('showWeatherOnLock', 'session', 'showWeatherOnLock', 'Weather on lock screen', false),
-        { key: 'preferredPlayerId', kind: 'text', control: 'text', document: 'session', path: 'preferredPlayerId', default: '',
-          label: 'Preferred player',
-          help: 'MPRIS player id; empty means any.' },
-      ] },
-      { id: 'restore', half: true, label: 'Restore apps', items: [
-        { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
-          label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
-          options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
-          help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
-      ] },
-      { id: 'admin', half: true, label: 'Administrator rights', items: [
-        toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
-          keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
-          help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
       ] },
     ],
   },
@@ -845,15 +819,6 @@ export const pages = [
     sections: [
       { id: 'zone', label: 'Time', items: [
         { key: 'datetimePanel', kind: 'text', control: 'panel', panel: 'datetime', label: 'Zone and sync' },
-      ] },
-      { id: 'formats', half: true, label: 'Formats', items: [
-        { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
-          label: 'Time format',
-          options: [opt('24h', '24-hour'), opt('12h', '12-hour')] },
-        { key: 'firstDayOfWeek', kind: 'select', control: 'dropdown', document: 'interface', path: 'firstDayOfWeek', default: 'auto',
-          label: 'First day of week',
-          options: [opt('auto', 'System default'), opt('monday', 'Monday'),
-            opt('sunday', 'Sunday'), opt('saturday', 'Saturday')] },
       ] },
       { id: 'reminders', half: true, label: 'Reminders', items: [
         toggle('calendarReminders', 'calendars', 'reminders', 'Remind me of events', true,
@@ -910,7 +875,7 @@ export const pages = [
           icon: 'material/controls/restart-alt-symbolic.svg', tone: 'danger', help: 'Every shortcut goes back to the one Pentad ships' },
       ] },
       { id: 'keycaps', label: 'Key appearance', items: [
-        { key: 'superKeyLogo', kind: 'select', control: 'dropdown', document: 'interface', path: 'superKeyLogo', default: 'pentad',
+        { key: 'superKeyLogo', rare: true, kind: 'select', control: 'dropdown', document: 'interface', path: 'superKeyLogo', default: 'pentad',
           label: 'Super key symbol',
           keywords: ['logo', 'tux', 'penguin', 'linux', 'meta', 'windows key', 'cheatsheet', 'submap'],
           options: [opt('pentad', 'Pentad logo'), opt('tux', 'Tux penguin'),
@@ -921,13 +886,26 @@ export const pages = [
   },
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
-    summary: 'Memory use and checkpoints you can go back to',
-    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental'],
+    summary: 'Apps after login, passwords, memory use and checkpoints',
+    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental',
+      'session', 'login', 'reopen', 'apps', 'polkit', 'password', 'administrator'],
     sections: [
+      { id: 'restore', half: true, label: 'Restore apps', items: [
+        { key: 'sessionRestore', kind: 'select', control: 'segmented', document: 'interface', path: 'sessionRestore', default: 'ask',
+          label: 'Reopen apps after login', keywords: ['restore', 'session', 'reopen', 'apps', 'workspaces', 'login'],
+          options: [opt('off', 'Off'), opt('ask', 'Ask'), opt('auto', 'Always')],
+          help: 'Pentad remembers which apps were open on which workspace. After the next login it can start them again and put their windows back.' },
+      ] },
+      { id: 'admin', half: true, label: 'Administrator rights', items: [
+        toggle('polkitAgent', 'interface', 'polkitAgent', 'Ask for the password in Pentad', true, {
+          keywords: ['polkit', 'password', 'administrator', 'admin', 'root', 'sudo', 'authentication', 'agent'],
+          help: 'When an app or a setting needs administrator rights, Pentad asks for your password. Turn it off to use another polkit agent; only one can serve the session.' }),
+      ] },
       { id: 'performance', half: true, label: 'Performance', items: [
-        { key: 'barMenus', kind: 'select', control: 'segmented', document: 'interface', path: 'barMenus', default: 'speed',
+        { key: 'barMenus', kind: 'select', control: 'costCards', document: 'interface', path: 'barMenus', default: 'speed',
           label: 'Bar menus',
-          options: [opt('speed', 'Speed'), opt('memory', 'Save memory')],
+          options: [costly('speed', 'Speed', 'Menus open at once. About 100 MB more memory.'),
+            costly('memory', 'Save memory', 'A short wait the first time a menu opens.')],
           help: 'Build bar menus ahead of time so they open instantly. Uses more memory. '
             + 'After switching to Save memory, menus that are already built are released when the shell restarts.' },
       ] },

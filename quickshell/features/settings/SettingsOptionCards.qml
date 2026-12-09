@@ -14,6 +14,7 @@ FocusScope {
     property int columns: Math.max(1, options.length)
     property Component artDelegate: null
     readonly property int cardArtHeight: 64
+    readonly property real checkSize: Metrics.space4 + Metrics.space1
     readonly property int currentIndex: indexOf(value)
     readonly property alias repeater: cards
     signal activated(var value)
@@ -75,10 +76,11 @@ FocusScope {
                 ContinuousSurface {
                     anchors.fill: parent
                     // Selection is tonal elevation plus the check mark; only keyboard focus draws an edge.
-                    fill: card.selected || area.containsMouse ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+                    fill: card.selected ? Theme.tokens.surfaceOverlay : area.containsMouse ? Theme.tokens.layerHover : Theme.tokens.layerWash
                     edge: card.visualFocus ? Theme.tokens.accent : "transparent"
                     edgeWidth: Metrics.focusRing
-                    extent: Metrics.radiusMedium
+                    // Concentric with the check disc in the picture's corner.
+                    extent: root.checkSize / 2 + Metrics.space2
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -92,16 +94,26 @@ FocusScope {
                         Loader {
                             anchors.fill: parent
                             property var option: card.modelData
+                            property bool selected: card.selected
                             sourceComponent: root.artDelegate ? root.artDelegate : placeholder
                         }
-                        PentadIcon {
+                        // The chosen card carries the accent disc with a check, like an on tile.
+                        Rectangle {
                             objectName: "optionCardCheck"
                             visible: card.selected
                             anchors.top: parent.top
                             anchors.right: parent.right
-                            source: Qt.resolvedUrl("../../assets/icons/material/radio-button-checked-symbolic.svg")
-                            pixelSize: Metrics.panelIcon
+                            width: root.checkSize
+                            height: width
+                            radius: width / 2
                             color: Theme.tokens.accent
+                            PentadIcon {
+                                anchors.centerIn: parent
+                                source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
+                                pixelSize: Metrics.panelIcon
+                                color: Theme.tokens.onAccent
+                                Accessible.ignored: true
+                            }
                         }
                     }
                     PentadText {
