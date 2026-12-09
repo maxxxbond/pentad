@@ -16,6 +16,11 @@ PanelWindow {
     readonly property var spotlight: services.spotlight
     readonly property bool emojiMode: spotlight.page === 'results' && /^\s*:/.test(spotlight.query)
     property int focusGeneration: 0
+    // Hover picks a row only after the pointer itself moved. Rows scrolling or appearing under a
+    // resting cursor (typing, arrow keys, new results) must not steal the keyboard's selection.
+    property bool pointerSelects: false
+    readonly property point pointerPosition: pointer.point.position
+    onPointerPositionChanged: if (window.visible) window.pointerSelects = true
     readonly property var search: content.item ? content.item.searchField : null
     readonly property var emojiGrid: content.item ? content.item.emojiPicker : null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
@@ -29,6 +34,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     onVisibleChanged: {
         services.popups.hostVisibility('spotlight', visible);
+        pointerSelects = false;
         const generation = ++focusGeneration;
         if (visible) Qt.callLater(() => {
             if (window.visible && generation === window.focusGeneration && window.search) window.search.forceActiveFocus();
@@ -52,6 +58,7 @@ PanelWindow {
         const ctrl = !!(event.modifiers & Qt.ControlModifier);
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
+        pointerSelects = false;
         if (event.key === Qt.Key_Escape) { if (!spotlight.back()) spotlight.close(); }
         // Tab opens the selected result's actions, as in Raycast; Ctrl+K stays for muscle memory.
         else if ((ctrl && event.key === Qt.Key_K) || ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !ctrl && !alt))
@@ -152,7 +159,7 @@ PanelWindow {
         const language = services.config.documents.interface?.language;
         return new Date(ms).toLocaleDateString(language ? Qt.locale(language) : Qt.locale(), Locale.ShortFormat);
     }
-    HoverHandler { onHoveredChanged: window.spotlight.pointerHover(hovered) }
+    HoverHandler { id: pointer; onHoveredChanged: window.spotlight.pointerHover(hovered) }
     // The search UI exists only while Spotlight is shown; its query and results live in the service.
     Loader {
         id: content
@@ -281,6 +288,7 @@ PanelWindow {
                                 visible: window.emojiMode
                                 spotlight: window.spotlight
                                 services: window.services
+                                pointerSelects: window.pointerSelects
                             }
                             ListView {
                                 id: list
@@ -326,10 +334,9 @@ PanelWindow {
                                         Accessible.name: entry.modelData.title
                                         Accessible.description: (entry.pinned ? window.services.text('Pinned. ') : '')
                                             + (entry.modelData.subtitle || '')
-                                        enabled: !window.spotlight.pending
                                         leftPadding: Metrics.space2; rightPadding: Metrics.space3; topPadding: 0; bottomPadding: 0
                                         onClicked: window.spotlight.activate(entry.index)
-                                        onHoveredChanged: if (hovered && !window.spotlight.pending) window.spotlight.selectedIndex = entry.index
+                                        onHoveredChanged: if (hovered && window.pointerSelects && !window.spotlight.pending) window.spotlight.selectedIndex = entry.index
                                         TapHandler {
                                             acceptedButtons: Qt.RightButton
                                             onTapped: { window.spotlight.selectedIndex = entry.index; window.spotlight.showActions(); search.forceActiveFocus(); }
@@ -668,7 +675,7 @@ PanelWindow {
                                     enabled: !window.spotlight.pending || modelData.id.startsWith('mode-')
                                     leftPadding: Metrics.space3; rightPadding: Metrics.space3; topPadding: 0; bottomPadding: 0
                                     onClicked: window.spotlight.runAction(modelData.id)
-                                    onHoveredChanged: if (hovered) window.spotlight.actionIndex = index
+                                    onHoveredChanged: if (hovered && window.pointerSelects) window.spotlight.actionIndex = index
                                     contentItem: Item {
                                         PentadText {
                                             anchors.verticalCenter: parent.verticalCenter

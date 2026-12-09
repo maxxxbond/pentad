@@ -10,6 +10,8 @@ Item {
     objectName: 'spotlight-emoji-grid'
     required property var spotlight
     required property var services
+    // Set by the host: hover selects only after the pointer itself moved, not when cells move under it.
+    property bool pointerSelects: true
     readonly property bool emojiResults: spotlight.results.length > 0 && spotlight.results[0].category === 'emoji'
     readonly property bool wide: width >= 480
     readonly property bool showPreview: spotlight.selectedResult?.category === 'emoji' && height >= (wide ? 280 : 250)
@@ -57,7 +59,7 @@ Item {
                 text: cell.modelData.subtitle || cell.modelData.title
                 shown: cell.hovered && !root.showPreview
             }
-            onHoveredChanged: if (hovered && !root.spotlight.pending) root.spotlight.selectedIndex = index
+            onHoveredChanged: if (hovered && root.pointerSelects && !root.spotlight.pending) root.spotlight.selectedIndex = index
             onClicked: root.spotlight.activate(index)
             TapHandler {
                 acceptedButtons: Qt.RightButton
