@@ -64,3 +64,4 @@ SettingsStepScale 1.0 SettingsStepScale.qml
 SettingsCostCards 1.0 SettingsCostCards.qml
 SettingsDayBand 1.0 SettingsDayBand.qml
 SettingsPictureArt 1.0 SettingsPictureArt.qml
+SettingsAppIcon 1.0 SettingsAppIcon.qml
