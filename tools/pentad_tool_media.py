@@ -91,9 +91,9 @@ def _picture_size(job, name):
 
 def _brand(job, path, name, options, fit):
     """The mark over the vertical frame (tools/pentad_clip_brand.py) as a PNG in the work folder, or
-    None for `brand` "off", without pycairo, or when it cannot be drawn."""
+    None for `brand` "off" without a title, without pycairo, or when it cannot be drawn."""
     brand = choice(options, 'brand', ('hallmark', 'edge', 'off'), 'off')
-    if brand == 'off':
+    if brand == 'off' and not str(options.get('title') or '').strip():
         return None
     import pentad_clip_brand as mark
     game = str(options.get('game') or '')
@@ -106,7 +106,8 @@ def _brand(job, path, name, options, fit):
         when = None
     try:
         drawn = mark.render(target, brand, fit, _picture_size(job, name), game=game, logo=mark.game_art(game),
-                            fact=mark.moment(path), system=mark.system_name(), when=when)
+                            fact=mark.moment(path), system=mark.system_name(), when=when,
+                            title=str(options.get('title') or ''))
     except Exception:  # the mark is decoration: a clip without it beats no clip
         return None
     return target if drawn else None
@@ -117,7 +118,8 @@ def media_vertical(job, options):
     since those apps play only the first. `fit` is "crop" (the middle of a wide picture fills the
     frame) or "blur" (the whole picture over a blurred copy of itself). `brand` "hallmark" or "edge"
     lays a small mark over it (the game's logo, what a game adapter caught, Pentad and the system;
-    tools/pentad_clip_brand.py), "off" (the default) none; `game` names the game's clips folder."""
+    tools/pentad_clip_brand.py), "off" (the default) none; `game` names the game's clips folder and
+    `title` puts the person's own words under the picture."""
     window = _window(options)
     fit = choice(options, 'fit', ('crop', 'blur'), 'crop')
     graph = VERTICAL_BLUR if fit == 'blur' else "crop='min(iw\\,ih*9/16)':ih,scale=1080:1920:flags=lanczos,setsar=1"

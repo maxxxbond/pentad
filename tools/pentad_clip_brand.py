@@ -350,6 +350,44 @@ def _hallmark(cr, right, axis, system, alpha):
     return edge
 
 
+# Only the game's logo leads; the stamp, the moment and the title stay a step back.
+QUIET = 0.72
+TITLE_SIZE, TITLE_LEADING, TITLE_LINES = 30, 40, 2
+
+
+def _title_lines(cr, text, width):
+    """`text` broken into at most TITLE_LINES lines of `width`, the last cut with an ellipsis."""
+    words, lines = text.split(' '), []
+    while words and len(lines) < TITLE_LINES:
+        line = words.pop(0)
+        while words and cr.text_extents(line + ' ' + words[0]).x_advance <= width:
+            line += ' ' + words.pop(0)
+        lines.append(line)
+    if words:
+        lines[-1] += ' ' + ' '.join(words)
+    last = lines[-1] if lines else ''
+    while last and cr.text_extents(last).x_advance > width:
+        last = last[:-2].rstrip() + '…'
+    if lines:
+        lines[-1] = last
+    return lines
+
+
+def _caption(cr, text, top, align, alpha):
+    """The person's own title as plain words: from `top` (the cap line of its first line) down, at the
+    left margin or centred. Returns where its last line sits."""
+    if not text:
+        return top
+    _font(cr, TITLE_SIZE)
+    cap = _cap_height(cr)
+    lines = _title_lines(cr, text, WIDTH - 2 * MARGIN)
+    for index, line in enumerate(lines):
+        baseline = top + cap + index * TITLE_LEADING
+        x = MARGIN if align == 'left' else (WIDTH - cr.text_extents(line).x_advance) / 2
+        _shadow_text(cr, lambda: (cr.move_to(x, baseline), cr.show_text(line)), alpha)
+    return top + cap + (len(lines) - 1) * TITLE_LEADING
+
+
 def _edge(cr, parts, alpha):
     """One line of edge code read upwards along the left side, with a tick for each of 14 seconds."""
     cr.save()
@@ -382,10 +420,10 @@ def picture_box(fit, width, height):
     return (HEIGHT - shown) // 2, shown
 
 
-def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fact='', system='', when=None):
+def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fact='', system='', when=None, title='', title_align='center'):
     """Draws the mark into the PNG `target` (1080 × 1920, transparent). False when there is nothing to
-    draw or pycairo is missing."""
-    if style not in STYLES or style == 'off':
+    draw or pycairo is missing. With `style` "off" only the title is drawn."""
+    if style not in STYLES or (style == 'off' and not str(title or '').strip()):
         return False
     try:
         import cairo
@@ -399,41 +437,53 @@ def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fac
     game, fact, system = clean_text(game, 60), clean_text(fact), clean_text(system, 40)
     alpha = 0.86
     cut = _logo_mask(logo) if logo else None
-    # One header for both looks: the game's logo (or name) with the moment under it on the left and,
-    # for the stamp, the stamp on the right, the logo and the stamp centred on one line. Over a whole
-    # picture it ends GAP above the picture; over a cropped one it starts at the top of the free area.
-    margin = MARGIN if style == 'hallmark' else EDGE_MARGIN
-    stamped = style == 'hallmark'
-    mark_h = logo_size(*cut[3:])[1] if cut else (_title_cap(cr) if game else 0)
-    _font(cr, 24, italic=True)
-    fact_cap = _cap_height(cr)
-    # The moment hangs under the logo; with nothing to hang from it takes the logo's place.
-    fact_below = FACT_GAP + fact_cap if stamped and fact and mark_h else 0
-    row = max(mark_h, STAMP if stamped else 0, fact_cap if stamped and fact else 0)
-    above, below = row / 2, max(row / 2, mark_h / 2 + fact_below)
-    head_top = (top - GAP - above - below) if whole else SAFE_TOP + 24
-    axis = head_top + above
-    if not whole:
-        _scrim(cr, 0, head_top + above + below + 240, 0.38, down=False)
-    if cut:
-        _logo(cr, cut, margin, axis, alpha)
-    elif game:
-        _title(cr, game, margin, axis, alpha)
-    if style == 'hallmark':
-        stamp_left = _hallmark(cr, WIDTH - MARGIN, axis, system, alpha)
-        if fact:
-            _font(cr, 24, italic=True)
-            while fact and cr.text_extents(fact).x_advance > stamp_left - margin - 32:
-                fact = fact[:-2].rstrip() + '…'
-            baseline = axis + mark_h / 2 + fact_below if mark_h else axis + fact_cap / 2
-            _shadow_text(cr, lambda: (cr.move_to(margin, baseline), cr.show_text(fact)), alpha * 0.85)
-    else:
-        stamp = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when else ''
-        parts = [(' · '.join(filter(None, [game.upper(), fact.upper()])), 1.0)] if game or fact else []
-        parts += [('/', 0.6), (' · '.join(filter(None, ['PENTAD', system.upper()])), 1.0)]
-        if stamp:
-            parts.append((stamp, 0.6))
-        _edge(cr, parts, alpha)
+    if style != 'off':
+        # One header for both looks: the game's logo (or name) with the moment under it on the left and,
+        # for the stamp, the stamp on the right, the logo and the stamp centred on one line. Over a whole
+        # picture it ends GAP above the picture; over a cropped one it starts at the top of the free area.
+        margin = MARGIN if style == 'hallmark' else EDGE_MARGIN
+        stamped = style == 'hallmark'
+        mark_h = logo_size(*cut[3:])[1] if cut else (_title_cap(cr) if game else 0)
+        _font(cr, 24, italic=True)
+        fact_cap = _cap_height(cr)
+        # The moment hangs under the logo; with nothing to hang from it takes the logo's place.
+        fact_below = FACT_GAP + fact_cap if stamped and fact and mark_h else 0
+        row = max(mark_h, STAMP if stamped else 0, fact_cap if stamped and fact else 0)
+        above, below = row / 2, max(row / 2, mark_h / 2 + fact_below)
+        head_top = (top - GAP - above - below) if whole else SAFE_TOP + 24
+        axis = head_top + above
+        if not whole:
+            _scrim(cr, 0, head_top + above + below + 240, 0.38, down=False)
+        if cut:
+            _logo(cr, cut, margin, axis, alpha)
+        elif game:
+            _title(cr, game, margin, axis, alpha)
+        if style == 'hallmark':
+            stamp_left = _hallmark(cr, WIDTH - MARGIN, axis, system, alpha * QUIET)
+            if fact:
+                _font(cr, 24, italic=True)
+                while fact and cr.text_extents(fact).x_advance > stamp_left - margin - 32:
+                    fact = fact[:-2].rstrip() + '…'
+                baseline = axis + mark_h / 2 + fact_below if mark_h else axis + fact_cap / 2
+                _shadow_text(cr, lambda: (cr.move_to(margin, baseline), cr.show_text(fact)), alpha * QUIET)
+        else:
+            stamp = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when else ''
+            parts = [(' · '.join(filter(None, [game.upper(), fact.upper()])), 1.0)] if game or fact else []
+            parts += [('/', 0.6), (' · '.join(filter(None, ['PENTAD', system.upper()])), 1.0)]
+            if stamp:
+                parts.append((stamp, 0.6))
+            _edge(cr, parts, alpha)
+    if title:
+        title = clean_text(title, 90)
+        _font(cr, TITLE_SIZE)
+        lines = len(_title_lines(cr, title, WIDTH - 2 * MARGIN))
+        height = _cap_height(cr) + (lines - 1) * TITLE_LEADING
+        # Under a whole picture, as far below it as the header is above; over a cropped one, as
+        # high above the free area's end.
+        start = top + shown + GAP if whole else SAFE_BOTTOM - GAP - height
+        if not whole:
+            _scrim(cr, start - 220, HEIGHT, 0.42)
+        _caption(cr, title, start, title_align, alpha * QUIET)
     surface.write_to_png(str(target))
     return True
 
