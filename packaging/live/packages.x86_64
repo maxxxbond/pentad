@@ -1,0 +1,225 @@
+# Packages of the Pentad live image. The BASE, HARDWARE, SOFTWARE and ISO parts follow
+# EndeavourOS-ISO (see eos-ref); the desktop part is Hyprland with Pentad instead of Plasma.
+
+# BASE
+
+## Base system
+iptables
+base
+archlinux-keyring
+endeavouros-mirrorlist
+endeavouros-keyring
+cryptsetup
+device-mapper
+diffutils
+dracut
+edk2-shell
+inetutils
+less
+linux
+linux-firmware
+logrotate
+lsb-release
+mdadm
+nano
+nano-syntax-highlighting
+perl
+sudo
+sysfsutils
+systemd-sysvcompat
+vi
+which
+xterm
+
+## Filesystem
+btrfs-progs
+dosfstools
+e2fsprogs
+exfatprogs
+f2fs-tools
+lvm2
+mtools
+ntfs-3g
+xfsprogs
+
+## Boot
+efibootmgr
+efitools
+
+# HARDWARE
+
+## CPU
+amd-ucode
+intel-ucode
+
+## GPU-VM
+vulkan-nouveau
+mesa
+mesa-utils
+vulkan-intel
+intel-media-driver
+gst-plugin-va
+vpl-gpu-rt
+libva-intel-driver
+open-vm-tools
+xf86-input-vmmouse
+gtkmm3
+vulkan-swrast
+virtualbox-guest-utils
+spice-vdagent
+qemu-guest-agent
+vulkan-virtio
+vulkan-radeon
+eos-hwtool
+
+## Network hardware
+b43-fwcutter
+
+## General hardware
+lsscsi
+sg3_utils
+smartmontools
+usbutils
+
+## Audio hardware
+alsa-firmware
+alsa-plugins
+alsa-utils
+gst-plugin-pipewire
+pavucontrol
+pipewire-alsa
+pipewire-jack
+pipewire-pulse
+rtkit
+sof-firmware
+wireplumber
+
+# SOFTWARE
+
+## General system
+bash-completion
+dmidecode
+dialog
+dmraid
+fakeroot
+freetype2
+git
+python-packaging
+python-jinja
+gpm
+gptfdisk
+haveged
+hwdetect
+ntp
+pacman-contrib
+poppler-glib
+power-profiles-daemon
+pv
+reflector
+rsync
+unrar
+unzip
+wget
+xdg-user-dirs
+xdg-utils
+xz
+
+## Network
+bind
+dnsmasq
+ethtool
+iwd
+modemmanager
+net-tools
+netctl
+networkmanager
+nss-mdns
+usb_modeswitch
+whois
+wireless-regdb
+wpa_supplicant
+
+## Bluetooth
+bluez
+bluez-utils
+
+## Firewall
+firewalld
+
+# ISO
+
+## Live iso specific
+arch-install-scripts
+iso-create-ml
+memtest86+
+memtest86+-efi
+mkinitcpio-archiso
+pv
+syslinux
+python-toml
+
+## Live iso tools
+efitools
+hdparm
+
+
+# DESKTOP
+
+## Compositor and session
+hyprland
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+hyprpolkitagent
+hyprlock
+hypridle
+hyprpicker
+hyprsunset
+qt6-wayland
+
+## Pentad (from the [pentad] repository) and what it uses
+pentad
+pentad-quickshell
+qt6-5compat
+qt6-svg
+python
+python-cairo
+python-gobject
+grim
+slurp
+wl-clipboard
+cliphist
+brightnessctl
+ddcutil
+upower
+libnotify
+imagemagick
+qrencode
+jq
+curl
+cava
+gtk3
+libpulse
+libsecret
+
+## Applications
+foot
+nautilus
+loupe
+gnome-text-editor
+firefox
+pavucontrol
+
+## Fonts
+cantarell-fonts
+noto-fonts
+noto-fonts-emoji
+ttf-dejavu
+ttf-liberation
+
+# ENDEAVOUROS REPO
+endeavouros-branding
+eos-hooks
+eos-rankmirrors
+rate-mirrors
+yay
+ckbcomp
