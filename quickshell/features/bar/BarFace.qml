@@ -288,6 +288,7 @@ Item {
             height: parent.height
             anchors.verticalCenter: parent.verticalCenter
             spacing: right.spacing
+            BarTiles { objectName: "bar-pinned-tiles"; services: root.services; anchors.verticalCenter: parent.verticalCenter; onDetailsRequested: root.sideRequested('right') }
             TrayWidget { id: tray; objectName: "bar-tray-widget"; services: root.services; outputId: root.outputId; mode: root.layout.trayIcons; anchors.verticalCenter: parent.verticalCenter }
             Item {
                 objectName: "tray-status-divider"

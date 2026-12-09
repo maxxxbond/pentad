@@ -20,6 +20,7 @@ function method(text, pattern) {
 }
 const desktop = source('services/Desktop.qml');
 const grid = source('features/system/QuickSettingsGrid.qml');
+const tiles = source('features/system/QuickTiles.qml');
 const control = source('components/PentadControl.qml');
 
 function harness({ available = true, preview = false, safeMode = false } = {}) {
@@ -41,8 +42,8 @@ function harness({ available = true, preview = false, safeMode = false } = {}) {
   };
   state.root = state;
   const g = vm.createContext(state);
-  vm.runInContext(method(grid, /function openTailscale\(/) + '\n' + method(grid, /function activate\(/) + '\n'
-    + method(grid, /function onCommandFinished\(/), g, { timeout: 1000 });
+  vm.runInContext(method(tiles, /function openTailscale\(/) + '\n' + method(tiles, /function activate\(/) + '\n'
+    + method(tiles, /function onCommandFinished\(/), g, { timeout: 1000 });
   service.commandFinished = (id, result) => {
     events.push(result.reason);
     state.onCommandFinished(id, result);

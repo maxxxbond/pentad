@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.theme
 import "../../logic/control-model.mjs" as Controls
+import "../../logic/bar-tiles.mjs" as BarTiles
 
 // The right-click menu of one grid control: details, edit mode, look and size.
 AttachedPopover {
@@ -57,6 +58,24 @@ AttachedPopover {
             visible: !!menu.contextInfo.section
             text: menu.services.text("Details")
             onPressed: { menu.close(); menu.detailsRequested(menu.contextInfo.section); }
+        }
+        // Pins the tile to the bar, next to the tray (features/bar/BarTiles.qml).
+        PentadToggle {
+            objectName: "control-center-context-bar"
+            readonly property var layout: menu.services.config.documents.layout || ({})
+            width: parent.width
+            visible: BarTiles.canPin(menu.contextInfo.key)
+            text: menu.services.text("Show in bar")
+            accessibleName: text
+            readonly property bool pinned: BarTiles.parseBarTiles(layout.barTiles).indexOf(menu.contextInfo.key) >= 0
+            checked: pinned
+            requestedEnabled: pinned || BarTiles.parseBarTiles(layout.barTiles).length < BarTiles.MAX_TILES
+            onToggled: {
+                menu.services.config.save("layout", Object.assign({}, layout,
+                    { barTiles: BarTiles.toggleBarTile(layout.barTiles, menu.contextInfo.key) }));
+                // The saved file answers through `pinned`; the press must not cut that binding.
+                checked = Qt.binding(function() { return pinned; });
+            }
         }
         PentadButton {
             objectName: "control-center-context-edit"
