@@ -37,8 +37,10 @@ export const WIDGETS = Object.freeze({
   'sound-mix': 'small',
 });
 
+// The island's menu shows what is happening now; the calendar, tasks and focus live in the right
+// panel's organizer (2026-12-10), so the default sheet has no list and no focus widget.
 export function defaultSheet() {
-  return { left: [], right: ['agenda'], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
+  return { left: [], right: [], band: ['weather', 'send'], under: ['sound-mix'] };
 }
 
 // A stored sheet made safe: unknown widgets, widgets in a place of the wrong kind and repeats are
@@ -156,85 +158,12 @@ export function sheetLayout(sheet, available, options) {
   };
 }
 
-const pad2 = value => String(value).padStart(2, '0');
-
-// The agenda list, tab by tab. Today: the timed events still ahead today (the running one first) and
-// the day's all-day events. Soon: what starts within a week, today included. Each row is
-// `{ id, title, start, end, allDay, next }`; `next` marks the one to notice.
-export function agendaRows(events, now, tab, limit) {
-  const at = now instanceof Date ? now : new Date(now);
-  const dayStart = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
-  const span = tab === 'soon' ? 7 : 1;
-  const until = new Date(at.getFullYear(), at.getMonth(), at.getDate() + span).getTime();
-  const rows = (Array.isArray(events) ? events : [])
-    .filter(event => event && typeof event === 'object')
-    .map(event => ({ id: String(event.id || event.title || ''), title: String(event.title || ''), allDay: event.allDay === true,
-      start: eventTime(event.start, event.allDay === true), end: eventTime(event.end, event.allDay === true) }))
-    .filter(row => Number.isFinite(row.start) && Number.isFinite(row.end) && row.start < until
-      && (row.allDay ? row.end > dayStart : row.end > at.getTime()))
-    .sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay));
-  const first = rows.find(row => !row.allDay);
-  const count = Number.isFinite(limit) && limit > 0 ? limit : rows.length;
-  return rows.slice(0, count).map(row => Object.assign(row, { next: row === first }));
-}
-
-// What stands in a row's time column: `{ source, args }` for the shell's text(), or an empty source
-// with the clock time in `args.time`. The clock time today, the weekday on another day, "All day" for
-// an all-day event of today.
-export const WEEKDAYS = Object.freeze(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
-export function agendaTime(row, now) {
-  const at = now instanceof Date ? now : new Date(now);
-  const start = new Date(row.start);
-  const today = start.getFullYear() === at.getFullYear() && start.getMonth() === at.getMonth() && start.getDate() === at.getDate();
-  if (!today && row.start > at.getTime()) return { source: WEEKDAYS[start.getDay()], args: {} };
-  if (row.allDay) return { source: 'All day', args: {} };
-  return { source: '', args: { time: pad2(start.getHours()) + ':' + pad2(start.getMinutes()) } };
-}
-
 // The weather card follows the first weather widget the user placed: its settings carry the city.
 export function weatherSettings(layoutDocument) {
   const widgets = layoutDocument && Array.isArray(layoutDocument.widgets) ? layoutDocument.widgets : [];
   const item = widgets.find(widget => widget && widget.moduleId === 'pentad.weather' && widget.enabled !== false
     && widget.settings && typeof widget.settings === 'object');
   return item ? item.settings : null;
-}
-
-function eventTime(value, allDay) {
-  if (allDay && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const parts = value.split('-').map(Number);
-    return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
-  }
-  const time = new Date(value).getTime();
-  return Number.isFinite(time) ? time : NaN;
-}
-
-// The event the event card shows: the one going on now, else the next one that starts today or
-// tomorrow. All-day events never take the card. `null` when there is none.
-export function nextEvent(events, now) {
-  const at = now instanceof Date ? now : new Date(now);
-  const limit = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 2).getTime();
-  const timed = (Array.isArray(events) ? events : [])
-    .filter(event => event && !event.allDay)
-    .map(event => ({ event, start: eventTime(event.start, false), end: eventTime(event.end, false) }))
-    .filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > at.getTime() && item.start < limit)
-    .sort((a, b) => a.start - b.start);
-  if (!timed.length) return null;
-  const item = timed[0];
-  return { title: String(item.event.title || ''), start: item.start, end: item.end,
-    running: item.start <= at.getTime(), url: typeof item.event.url === 'string' ? item.event.url : '' };
-}
-
-// How the event card says when its event is: `{ source, args }` for the shell's text(), so the words
-// stay translatable. Going on now, within the hour in minutes, later today at its time, else tomorrow.
-export function eventWhen(event, now) {
-  if (!event) return { source: '', args: {} };
-  const at = now instanceof Date ? now : new Date(now);
-  if (event.running) return { source: 'Now', args: {} };
-  const minutes = Math.max(1, Math.ceil((event.start - at.getTime()) / 60000));
-  if (minutes < 60) return { source: 'In {count} min', args: { count: minutes } };
-  const start = new Date(event.start);
-  const time = String(start.getHours()).padStart(2, '0') + ':' + String(start.getMinutes()).padStart(2, '0');
-  return start.getDate() === at.getDate() ? { source: 'At {time}', args: { time } } : { source: 'Tomorrow, {time}', args: { time } };
 }
 
 // How files dropped on the send card leave the computer (interface.sendFiles).
@@ -254,28 +183,6 @@ export function sendTarget(method, phoneCanShare, localSendInstalled) {
   if (chosen === 'kdeconnect' && phone) return 'phone';
   if (phone) return 'phone';
   return local ? 'localsend' : '';
-}
-
-// The focus widget's band: pulling its knob to the right picks a length, a tick for every step.
-export const PULL = Object.freeze({ min: 5, max: 90, step: 5, slack: 6 });
-export const PULL_TICKS = (PULL.max - PULL.min) / PULL.step + 1;
-
-// The minutes a pull of `distance` pixels along a band of `travel` pixels picks, or 0 when the knob
-// barely moved: that is a press, and a press starts the usual length.
-export function pullMinutes(distance, travel) {
-  const moved = Number(distance), room = Number(travel);
-  if (!(moved > PULL.slack) || !(room > 0)) return 0;
-  const share = Math.min(1, (moved - PULL.slack) / Math.max(1, room - PULL.slack));
-  const steps = Math.round(share * (PULL_TICKS - 1));
-  return PULL.min + steps * PULL.step;
-}
-
-// Where along the band `minutes` stand, 0 to 1: the knob's place while pulling, and the lit part of
-// the band while the session runs down.
-export function pullShare(minutes) {
-  const value = Number(minutes);
-  if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.max(0, Math.min(1, (value - PULL.min) / (PULL.max - PULL.min)));
 }
 
 // ---------------------------------------------------------------------------------------------------

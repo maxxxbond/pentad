@@ -13,15 +13,16 @@ import "../../logic/phone.mjs" as PhoneLogic
 import "../../logic/shelf.mjs" as ShelfLogic
 
 // The island's menu, built from the control center's own parts: one card per widget, 8 px apart, sized
-// by what it holds (logic/center-panel.mjs cardLayout). The player stands in the middle with its song
-// text inside it, the agenda beside it is as tall as its rows, small widgets fill the room left beside
-// the player and then make a row below, and the Stash runs along the bottom. A widget with nothing to
-// show (no player, nothing to send with, no weather city, no organizer) takes no room.
+// by what it holds (logic/center-panel.mjs cardLayout). It shows what is happening now: the player
+// stands in the middle with its song text inside it, small widgets fill the room left beside the player
+// and then make a row below, and the Stash runs along the bottom. The calendar, tasks and focus live in
+// the right panel's organizer. A widget with nothing to show (no player, nothing to send with, no
+// weather city) takes no room.
 Item {
     id: root
     // The activity facade: media, artwork, the karaoke switch.
     required property var services
-    // The full shell services: Stash, phone, focus, weather, organizer, audio, text.
+    // The full shell services: Stash, phone, weather, audio, text.
     required property var stashServices
     property string outputId: "default"
     property bool readOnly: true
@@ -71,14 +72,10 @@ Item {
     // What the send card says once the files are on their way.
     property string sendDoneText: ""
 
-    readonly property var organizer: stashServices ? stashServices.organizer || null : null
-    readonly property date now: stashServices && stashServices.clock ? stashServices.clock.date : new Date()
     readonly property var weatherSettings: stashServices && stashServices.config ? CenterLogic.weatherSettings(stashServices.config.documents.layout) : null
     readonly property var available: ({
             // With nothing playing the player keeps its place to start music, unless that is switched off.
             music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
-            agenda: !!organizer,
-            focus: !!stashServices.focusSessions,
             weather: !!weatherSettings && !!stashServices.weather,
             send: sendTarget !== "",
             "sound-mix": soundMix.groups.length > 0
@@ -87,13 +84,8 @@ Item {
     // Set from the player's own signals: bound straight to it, the sheet would wait on a player that
     // waits on the sheet for its box.
     property bool lyricsShown: false
-    // Set from the agenda's own count, which does not depend on its box.
-    property int agendaCount: 0
     readonly property var layout: CenterLogic.cardLayout(CenterLogic.defaultSheet(), available, {
         lyricsHeight: lyricsShown ? CenterLogic.LYRICS_HEIGHT : 0,
-        listRows: {
-            agenda: agendaCount
-        },
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
         maxWidth: maxWidth
@@ -351,26 +343,6 @@ Item {
                 consumerId: "center-sound-mix:" + root.outputId
                 presented: root.presented
             }
-        }
-        AgendaList {
-            objectName: "center-card-agenda"
-            box: root.card("agenda")
-            organizer: root.organizer
-            text: root.tr
-            plural: function (count, one, other) {
-                return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
-            }
-            now: root.now
-            readOnly: root.readOnly
-            onCountChanged: root.agendaCount = count
-            Component.onCompleted: root.agendaCount = count
-        }
-        FocusTile {
-            objectName: "center-card-focus"
-            box: root.card("focus")
-            sessions: root.stashServices.focusSessions || null
-            text: root.tr
-            enabled: !root.readOnly
         }
         WeatherTile {
             objectName: "center-card-weather"
