@@ -34,14 +34,23 @@ test('meetingLink reads the event links first, then the location and description
   assert.equal(meetingLink(null), null);
 });
 
-test('nextMeeting shows an event in the last fifteen minutes before it starts', () => {
+test('nextMeeting shows an event on the chip from fifteen to two minutes before it starts', () => {
   const events = [event('Standup', 10, 0)];
   assert.equal(nextMeeting(events, at(9, 44)), null);
   const soon = nextMeeting(events, at(9, 52));
   assert.equal(soon.phase, 'soon');
   assert.equal(soon.minutes, 8);
   assert.equal(soon.title, 'Standup');
+  assert.equal(nextMeeting(events, at(9, 58) - 1).phase, 'soon');
+});
+
+test('two minutes before the start the meeting moves up to the island', () => {
+  const events = [event('Standup', 10, 0)];
+  const due = nextMeeting(events, at(9, 58));
+  assert.equal(due.phase, 'live');
+  assert.equal(due.minutes, 2);
   assert.equal(nextMeeting(events, at(9, 59) + 30000).minutes, 1);
+  assert.equal(nextMeeting(events, at(10, 0)).minutes, 0);
 });
 
 test('after the start the meeting is live for ten minutes, or until it ends', () => {
@@ -69,13 +78,15 @@ test('all-day, broken and dismissed events never show; the earliest wins, then o
 test('nextCheck wakes at the next minute or when an event changes phase', () => {
   assert.equal(nextCheck([], at(9, 0) + 15000), 45000);
   assert.equal(nextCheck([event('A', 9, 15)], at(9, 0) - 10000), 10000);
+  assert.equal(nextCheck([event('A', 9, 15)], at(9, 12) + 50000), 10000);
   assert.ok(nextCheck([event('A', 9, 15)], at(9, 0) - 500) >= 1000);
 });
 
 test('texts: the chip time, the caption span and the menu rows', () => {
   const soon = nextMeeting([event('Standup', 10, 0, 30, { location: 'Room 2 https://zoom.us/j/9' })], at(9, 52));
   assert.equal(meetingWhen(soon), '8 min');
-  assert.equal(meetingWhen({ phase: 'live' }), 'Now');
+  assert.equal(meetingWhen({ phase: 'live', minutes: 0 }), 'Now');
+  assert.equal(meetingWhen({ phase: 'live', minutes: 2 }), '2 min');
   assert.equal(meetingWhen(null), '');
   assert.equal(meetingSpan(soon), '10:00 – 10:30');
   assert.equal(meetingSpan(soon, true), '10:00 AM – 10:30 AM');

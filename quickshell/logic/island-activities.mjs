@@ -155,7 +155,7 @@ export function opensActivity(activity) {
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), new colours still on their
 // way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a meeting
-// that just started (`meeting`: logic/meetings.mjs nextMeeting in its 'live' phase), a focus
+// about to start or just started (`meeting`: logic/meetings.mjs nextMeeting in its 'live' phase), a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
 // (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
@@ -175,7 +175,8 @@ export function islandActivities({ now = 0, transient = null, recording = false,
   if (recoloring) list.push({ kind: 'recolor' });
   if (screenShare) list.push({ kind: 'screen-share' });
   if (meeting && meeting.phase === 'live' && typeof meeting.title === 'string')
-    list.push({ kind: 'meeting', title: meeting.title, service: meeting.link ? String(meeting.link.service || '') : '' });
+    list.push({ kind: 'meeting', title: meeting.title, service: meeting.link ? String(meeting.link.service || '') : '',
+      minutes: Math.max(0, Math.floor(meeting.minutes || 0)) });
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     list.push({ kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)),
       totalSeconds: Math.max(0, Math.floor(focus.totalSeconds || 0)) });
@@ -361,7 +362,8 @@ function capsuleText(activity, view, text) {
       return join(parts);
     }
     case 'game-missed': return activity.apps.slice(0, 3).join(', ');
-    case 'meeting': return activity.service ? text('On {service}', { service: activity.service }) : '';
+    case 'meeting': return [activity.minutes > 0 ? text('In {count} min', { count: activity.minutes }) : '',
+      activity.service ? text('On {service}', { service: activity.service }) : ''].filter(Boolean).join(' · ');
     case 'game-summary': {
       const parts = [activity.title, text('Played {time}', { time: duration(activity.played, text) })];
       if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
@@ -389,7 +391,8 @@ function describe(activity, text, plural) {
     case 'screen-share':
       return { icon: 'activity/cast', tone: 'warning', title: text('Sharing screen'), detail: '', value: text('Live') };
     case 'meeting': {
-      const view = { icon: 'videocam', tone: 'accent', title: activity.title, detail: text('Started') };
+      const view = { icon: 'videocam', tone: 'accent', title: activity.title,
+        detail: activity.minutes > 0 ? text('In {count} min', { count: activity.minutes }) : text('Started') };
       return activity.service ? Object.assign(view, { hoverIcon: 'videocam', hoverTitle: text('Join') }) : view;
     }
     case 'focus':

@@ -40,7 +40,7 @@ Item {
     onAreaRecordingChanged: { areaRecordingSince = areaRecording ? Date.now() : 0; activityNow = Date.now() }
     onGameRecordingChanged: activityNow = Date.now()
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
-    // A meeting from the calendars in its first minutes (logic/meetings.mjs); before it starts the bar's chip shows it.
+    // A meeting from the calendars about to start or in its first minutes (logic/meetings.mjs); earlier the bar's chip shows it.
     readonly property var meeting: services.calendars && services.calendars.meeting && services.calendars.meeting.phase === 'live'
         ? services.calendars.meeting : null
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0

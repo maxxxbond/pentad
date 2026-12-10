@@ -303,4 +303,7 @@ test('a meeting that just started sits on the island with Join when it has a lin
   assert.equal(plain.action, '');
   assert.equal(plain.drops, false);
   assert.equal(islandActivity({ meeting: { phase: 'soon', title: 'Later' } }), null);
+  const due = activityPresentation(islandActivity({ meeting: { ...live, minutes: 2 } }));
+  assert.equal(due.detail, 'In 2 min');
+  assert.equal(due.more, 'In 2 min · On Meet');
 });

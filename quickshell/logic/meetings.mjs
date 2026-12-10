@@ -2,6 +2,7 @@
 // Pure rules; services/Calendars.qml supplies the events and the bar asks these functions every minute.
 
 export const LEAD_MINUTES = 15;   // the chip appears this long before the start
+export const ESCALATE_MINUTES = 2; // this long before the start the meeting moves from the chip to the island
 export const LIVE_MINUTES = 10;   // after the start the meeting sits on the island this long, or until it ends
 
 // Known meeting services by host, in the order they are tried. The path test keeps a plain link to a
@@ -52,8 +53,10 @@ export function meetingLink(event) {
 }
 
 // The meeting to show at `now` (ms): { phase: 'soon' | 'live', event, start, end, minutes, link } or
-// null. 'soon' is the last LEAD_MINUTES before the start (minutes = whole minutes left, at least 1);
-// 'live' is the first LIVE_MINUTES after it, while the event lasts. All-day events never count. Of
+// null. 'soon' is the chip's time, from LEAD_MINUTES to ESCALATE_MINUTES before the start; 'live' is the
+// island's, from ESCALATE_MINUTES before the start to LIVE_MINUTES after it, while the event lasts: the
+// meeting moves up once it is about to need the user. `minutes` = whole minutes left before the start
+// (at least 1), 0 once it has started. All-day events never count. Of
 // several, the one starting first wins; at the same start one with a meeting link, then the title.
 // `dismissed` holds keys (meetingKey) the user put away.
 export function nextMeeting(events, now, dismissed) {
@@ -65,14 +68,14 @@ export function nextMeeting(events, now, dismissed) {
     const end = eventTime(event.end, false);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
     let phase = '';
-    if (now < start && start - now <= LEAD_MINUTES * 60000) phase = 'soon';
-    else if (now >= start && now < end && now - start < LIVE_MINUTES * 60000) phase = 'live';
+    if (start - now > ESCALATE_MINUTES * 60000 && start - now <= LEAD_MINUTES * 60000) phase = 'soon';
+    else if (start - now <= ESCALATE_MINUTES * 60000 && now < end && now - start < LIVE_MINUTES * 60000) phase = 'live';
     if (!phase) continue;
     const key = meetingKey(event);
     if (away.has(key)) continue;
     const link = meetingLink(event);
     const candidate = { phase, key, event, title: event.title.trim() || 'Untitled event', start, end, link,
-      minutes: phase === 'soon' ? Math.max(1, Math.ceil((start - now) / 60000)) : 0 };
+      minutes: now < start ? Math.max(1, Math.ceil((start - now) / 60000)) : 0 };
     if (!best || start < best.start || (start === best.start && (!!link > !!best.link
       || (!!link === !!best.link && candidate.title < best.title)))) best = candidate;
   }
@@ -91,7 +94,7 @@ export function nextCheck(events, now) {
     if (!event || event.allDay === true) continue;
     const start = eventTime(event.start, false);
     const end = eventTime(event.end, false);
-    for (const moment of [start - LEAD_MINUTES * 60000, start, start + LIVE_MINUTES * 60000, end])
+    for (const moment of [start - LEAD_MINUTES * 60000, start - ESCALATE_MINUTES * 60000, start, start + LIVE_MINUTES * 60000, end])
       if (Number.isFinite(moment) && moment > now) next = Math.min(next, moment - now);
   }
   return Math.max(1000, next);
@@ -101,11 +104,11 @@ function translate(text) {
   return typeof text === 'function' ? text : (source, args) => String(source).replace(/\{(\w+)\}/g, (_, key) => (args && key in args ? args[key] : ''));
 }
 
-// The chip's time: "8 min" before the start, "Now" after it.
+// The time left: "8 min" before the start, "Now" after it.
 export function meetingWhen(meeting, text) {
   const t = translate(text);
   if (!meeting) return '';
-  return meeting.phase === 'live' ? t('Now') : t('{count} min', { count: meeting.minutes });
+  return meeting.minutes > 0 ? t('{count} min', { count: meeting.minutes }) : t('Now');
 }
 
 function clock(ms, hour12) {

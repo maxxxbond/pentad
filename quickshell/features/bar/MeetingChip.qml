@@ -5,8 +5,8 @@ import qs.theme
 import "../../logic/meetings.mjs" as Meetings
 
 // The next meeting from the user's calendars, fifteen minutes before it starts: "Standup · 8 min" in a
-// small capsule beside the clock (logic/meetings.mjs). Once it starts it moves to the island, so the
-// chip shows only the 'soon' phase. A press opens its menu (Join, Open calendar, Hide).
+// small capsule beside the clock (logic/meetings.mjs). Two minutes before the start it moves to the
+// island, so the chip shows only the 'soon' phase. A press opens its menu (Join, Open calendar, Hide).
 Item {
     id: root
     objectName: "bar-meeting-chip"
