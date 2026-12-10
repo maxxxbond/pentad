@@ -14,6 +14,7 @@ ToolsWidget 1.0 ToolsWidget.qml
 RecordingControls 1.0 RecordingControls.qml
 KaraokeLine 1.0 KaraokeLine.qml
 KaraokeFocusCard 1.0 KaraokeFocusCard.qml
+KaraokeNotch 1.0 KaraokeNotch.qml
 TrayContextMenu 1.0 TrayContextMenu.qml
 TrayIconCell 1.0 TrayIconCell.qml
 TrayMenuLevel 1.0 TrayMenuLevel.qml

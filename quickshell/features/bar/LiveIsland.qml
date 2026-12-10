@@ -295,7 +295,17 @@ Item {
     // depth and the cross-fade, so the island and the overhang grow as one shape.
     property real expandProgress: expanded ? 1 : 0
     Behavior on expandProgress { PentadSpatialAnimation {} }
-    readonly property real expandedWidth: 360
+    // Karaoke is a small notch: the song's item in the bar is a tab, and a card hangs from it with the
+    // line being sung and the next one, in the cover's colour, inside the bar's colour (the same two
+    // layers and outline as the centre's notch, continuous-corners.mjs notchGeometry).
+    readonly property real karaokeCardWidth: 352
+    readonly property real expandedWidth: karaokeCardWidth + 2 * (Metrics.attachedShoulder + Metrics.activityPadding)
+    // The tab's top in the overhang window (the island's place in the bar) and the card's top under it.
+    readonly property real karaokeTabTop: (barHeight - CenterLogic.TAB_HEIGHT) / 2
+    readonly property real karaokeCardTop: karaokeTabTop + CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP
+    // The card holds the two lines, and grows to hold the player while the pointer is on it.
+    readonly property real karaokeLinesHeight: karaokeNotch.linesHeight
+    readonly property real karaokeCardHeight: karaokeLinesHeight + (karaokeNotch.focusHeight - karaokeLinesHeight) * hoverProgress
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
@@ -325,7 +335,8 @@ Item {
         for (let item = root; item; item = item.parent) offsets += item.x + item.y;
         return isFinite(offsets) ? root.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
-    readonly property real overhangHeight: focusCard.implicitHeight + 2 * Metrics.attachedRim
+    readonly property real overhangHeight: karaokeCardTop + Math.max(karaokeLinesHeight, karaokeNotch.focusHeight) + Metrics.activityPadding
+    readonly property real karaokeShownHeight: karaokeCardTop + karaokeCardHeight + Metrics.activityPadding
     readonly property var playbackClock: PlaybackClock.createPlaybackClock()
     property double now: Date.now()
     readonly property real position: playbackClock.at(now) / 1000000
@@ -940,7 +951,7 @@ Item {
             x: (overhang.width - width) / 2
             y: 0
             width: root.mainWidth
-            height: root.barHeight + (root.overhangHeight - root.barHeight) * root.expandProgress
+            height: root.barHeight + (root.karaokeShownHeight - root.barHeight) * root.expandProgress
             extent: Metrics.attachedRadius
             concaveShoulder: Metrics.attachedShoulder
             joinOffset: root.barHeight
@@ -976,63 +987,25 @@ Item {
                 onPressed: root.activated()
                 onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
             }
-            Column {
-                id: lyricColumn
-                objectName: 'island-lyrics'
-                x: expandedSurface.cornerGeometry.shoulder + 12
-                y: Math.max(0, (parent.height - implicitHeight) / 2)
-                width: parent.width - 2 * x
-                spacing: Metrics.space1
-                opacity: (1 - root.hoverProgress) * Math.max(0, 2 * root.expandProgress - 1)
-                visible: opacity > 0
-                transform: Translate { y: -4 * root.hoverProgress }
-                Text {
-                    textFormat: Text.PlainText
-                    visible: root.lineIndex > 0
-                    width: parent.width
-                    text: root.lineIndex > 0 ? root.lines[root.lineIndex - 1].text : ''
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: 10
-                    renderType: Text.NativeRendering
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.tokens.textMuted; opacity: 0.4
-                    elide: Text.ElideRight
-                    layer.enabled: true
-                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 4; blur: 0.65 }
-                }
-                KaraokeLine {
-                    objectName: 'island-karaoke-line'
-                    width: parent.width
-                    text: root.gap > 0 ? '♪ ' + root.gap : root.lineIndex >= 0 ? root.lines[root.lineIndex].text : ''
-                    progress: root.gap > 0 ? 0 : LyricsLogic.lyricProgress(root.lines, root.position, root.services.lyrics.offsetMs)
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    visible: root.lineIndex + 1 < root.lines.length
-                    width: parent.width
-                    text: root.lineIndex + 1 < root.lines.length ? root.lines[root.lineIndex + 1].text : ''
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: 13
-                    renderType: Text.NativeRendering
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.tokens.text; opacity: 0.68
-                    elide: Text.ElideRight
-                    layer.enabled: true
-                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 2; blur: 0.625 }
-                }
-            }
-            KaraokeFocusCard {
-                id: focusCard
-                objectName: 'island-focus-card'
-                opacity: root.hoverProgress * Math.max(0, 2 * root.expandProgress - 1)
-                visible: opacity > 0
-                scale: 0.97 + 0.03 * root.hoverProgress
-                x: expandedSurface.cornerGeometry.shoulder + Metrics.attachedRim
-                y: Metrics.attachedRim
-                width: expandedSurface.cornerGeometry.bodyWidth - 2 * Metrics.attachedRim
-                height: implicitHeight
-                extent: Math.max(0, expandedSurface.cornerGeometry.radius - Metrics.attachedRim)
+            // Layer 2: the song's item as a tab and the card under it, one shape in the cover's colour.
+            KaraokeNotch {
+                id: karaokeNotch
+                objectName: 'island-karaoke-notch'
+                x: (parent.width - width) / 2
+                y: root.karaokeTabTop
+                width: root.karaokeCardWidth
+                cardHeight: root.karaokeCardHeight
+                progress: root.expandProgress
+                hover: root.hoverProgress
                 services: root.services
                 player: root.player
                 consumerId: root.consumerId
+                lines: root.lines
+                lineIndex: root.lineIndex
+                gap: root.gap
+                position: root.position
+                text: root.text
+                plural: root.plural
             }
         }
     }
