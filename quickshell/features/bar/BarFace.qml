@@ -50,14 +50,14 @@ Item {
     readonly property real titleRoom: center.x - Metrics.statusGap - left.x - leftRestingWidth - (leftRestingWidth > 0 ? left.spacing : 0)
     property bool telemetryShown: false
     property bool toolsShown: false
-    // The right side as planning sees it: the microphone icon counts whether it shows or not, so a
-    // push-to-talk press never changes which wings fit; at rest its room stays empty. Screen recording
+    // The right side as planning sees it: the privacy capsule's one-dot room counts whether it shows or
+    // not, so a push-to-talk press never changes which wings fit; at rest its room stays empty. Screen recording
     // is rare, so its icon counts only while recording, as a Row would lay it out. Every input here is
     // an item's own width or the recording state, never the outer Row's laid-out width, so planning
     // never sees a state between the icon's change and the Row's next relayout.
     readonly property bool recordingShown: desktopState.kind === 'ready' && !!desktopState.value.recording
     // The replay mark counts while it shows: it changes when replay starts or stops, not mid-game.
-    readonly property real rightPlannedWidth: Density.rowWidth([replay.visible ? replay.width : 0, microphone.width,
+    readonly property real rightPlannedWidth: Density.rowWidth([replay.visible ? replay.width : 0, privacy.plannedWidth,
         recordingShown ? recording.width : 0, steadyRight.width], right.spacing)
     readonly property var wingInputs: ({ width: width, inset: horizontalInset, gap: Metrics.centerGap,
         spacing: Metrics.statusGap, island: activity.width, left: leftRestingWidth, right: rightPlannedWidth,
@@ -327,7 +327,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.statusGap
         ReplayIndicator { id: replay; services: root.services; anchors.verticalCenter: parent.verticalCenter }
-        MicrophoneIndicator { id: microphone; services: root.services; anchors.verticalCenter: parent.verticalCenter }
+        PrivacyIndicator {
+            id: privacy
+            services: root.services
+            anchors.verticalCenter: parent.verticalCenter
+            onMenuRequested: privacyMenu.open(false)
+            PrivacyMenu { id: privacyMenu; services: root.services; anchorItem: privacy }
+        }
         PentadIcon {
             id: recording
             visible: root.recordingShown

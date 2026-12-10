@@ -179,10 +179,10 @@ ShellRoot {
             TelemetryWidget { id: telemetryProbe; x: 24; y: 6; width: 260; services: root.fixtureServices }
             StatusCluster { id: audioProbe; x: 600; services: root.audioProbeServices }
             StatusCluster { id: batteryProbe; x: 760; services: root.batteryProbeServices }
-            Row { id: microphoneRow; x: 900; y: 10; MicrophoneIndicator { id: microphoneProbe; services: root.microphoneProbeServices } }
+            Row { id: microphoneRow; x: 900; y: 10; PrivacyIndicator { id: microphoneProbe; services: root.microphoneProbeServices } }
         }
     }
-    // The preview audio service is unavailable, so the microphone indicator reads a fake capture state.
+    // The preview audio and privacy services are unavailable, so the privacy dots read fake states.
     property QtObject microphoneProbeServices: QtObject {
         function text(source, args) { return I18nLogic.english.text(source, args); }
         function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
@@ -193,6 +193,12 @@ ShellRoot {
             property var apps: [{ key: 'handy', label: 'Handy', icon: '' }]
             readonly property var state: ({ kind: 'ready', value: omitMicrophone ? {}
                 : { microphone: { active: active, muted: muted, apps: apps } } })
+        }
+        readonly property QtObject privacy: QtObject {
+            property var cameraApps: []
+            property bool screen: false
+            readonly property var state: ({ kind: 'ready', value: { camera: { active: false, apps: cameraApps },
+                screen: { active: screen, apps: [] }, screenSources: [] } })
         }
     }
     // A 1080 px portrait bar whose microphone and screen-recording icons the test switches on and off.
@@ -604,62 +610,50 @@ ShellRoot {
                     return opened && listed === 'Headphones | Speakers*' && chosen === 'output:1'
                         && !indicator.menu.opened && inputOpened;
                 })() },
-                { name: 'microphone-indicator-names-capturing-apps', passed: (function() {
-                    const tooltip = root.findNamedItem(microphoneProbe, 'microphone-tooltip');
-                    const icon = root.findNamedItem(microphoneProbe, 'bar-microphone-icon');
-                    if (!tooltip || !icon) return false;
+                { name: 'privacy-indicator-names-capturing-apps', passed: (function() {
+                    const tooltip = root.findNamedItem(microphoneProbe, 'privacy-tooltip');
+                    const dot = root.findNamedItem(microphoneProbe, 'bar-privacy-dot-microphone');
+                    if (!tooltip || !dot) return false;
                     root.pointer.mouseMove(microphoneProbe, microphoneProbe.width / 2, microphoneProbe.height / 2, 0, Qt.NoButton, Qt.NoModifier);
                     const hovered = tooltip.visible;
                     root.pointer.mouseMove(microphoneRow, -40, microphoneProbe.height / 2, 0, Qt.NoButton, Qt.NoModifier);
-                    return microphoneProbe.objectName === 'bar-microphone-indicator' && microphoneProbe.visible
-                        && microphoneRow.width === Metrics.statusIcon && microphoneProbe.height === Metrics.statusIcon
-                        && tooltip.text === 'Microphone: Handy' && icon.accessibleName === tooltip.text
-                        && icon.source.endsWith('/material/media/mic-symbolic.svg')
-                        && Qt.colorEqual(icon.color, Theme.tokens.warning) && icon.pixelSize === Metrics.statusIcon
+                    return microphoneProbe.objectName === 'bar-privacy-indicator' && microphoneProbe.visible
+                        && microphoneProbe.dots.length === 1 && microphoneProbe.height === Metrics.statusIcon
+                        && microphoneRow.width === microphoneProbe.dotSize + microphoneProbe.inset * 2
+                        && tooltip.text === 'Microphone: Handy' && microphoneProbe.Accessible.name === tooltip.text
+                        && Qt.colorEqual(dot.children[0].color, Theme.tokens.warning)
                         && hovered && !tooltip.visible;
                 })(), detail: (function() {
-                    const tooltip = root.findNamedItem(microphoneProbe, 'microphone-tooltip');
+                    const tooltip = root.findNamedItem(microphoneProbe, 'privacy-tooltip');
                     return JSON.stringify({ visible: microphoneProbe.visible, width: microphoneRow.width, text: tooltip ? tooltip.text : null });
                 })() },
-                { name: 'microphone-indicator-muted-lists-every-app', passed: (function() {
+                // Camera, microphone, screen: always in this order, a muted microphone as a ring in its place.
+                { name: 'privacy-indicator-dots-in-order-and-muted-ring', passed: (function() {
                     const audio = root.microphoneProbeServices.audio;
-                    const tooltip = root.findNamedItem(microphoneProbe, 'microphone-tooltip');
-                    const icon = root.findNamedItem(microphoneProbe, 'bar-microphone-icon');
-                    if (!tooltip || !icon) return false;
-                    audio.apps = [{ key: 'discord', label: 'Discord', icon: '' }, { key: 'handy', label: 'Handy', icon: '' }];
-                    const both = tooltip.text;
+                    const privacy = root.microphoneProbeServices.privacy;
+                    const tooltip = root.findNamedItem(microphoneProbe, 'privacy-tooltip');
+                    if (!tooltip) return false;
+                    privacy.cameraApps = [{ key: 'firefox', label: 'Firefox' }];
+                    privacy.screen = true;
                     audio.muted = true;
-                    const muted = tooltip.text;
-                    const mutedIcon = icon.source;
+                    const kinds = microphoneProbe.dots.map(function(dot) { return dot.kind; }).join(' ');
+                    const text = tooltip.text;
+                    const ring = root.findNamedItem(microphoneProbe, 'bar-privacy-dot-microphone');
+                    const camera = root.findNamedItem(microphoneProbe, 'bar-privacy-dot-camera');
+                    const screen = root.findNamedItem(microphoneProbe, 'bar-privacy-dot-screen');
+                    const shapes = !!ring && !!camera && !!screen
+                        && Qt.colorEqual(ring.children[0].color, 'transparent') && ring.children[0].border.width > 0
+                        && Qt.colorEqual(camera.children[0].color, Theme.tokens.success)
+                        && Qt.colorEqual(screen.children[0].color, Theme.tokens.error);
+                    privacy.cameraApps = [];
+                    privacy.screen = false;
                     audio.muted = false;
-                    audio.apps = [{ key: 'handy', label: 'Handy', icon: '' }];
-                    return both === 'Microphone: Discord, Handy' && muted === 'Microphone muted: Discord, Handy'
-                        && icon.accessibleName === 'Microphone: Handy'
-                        && mutedIcon.endsWith('/material/media/mic-off-symbolic.svg')
-                        && icon.source.endsWith('/material/media/mic-symbolic.svg');
+                    return kinds === 'camera microphone screen' && shapes
+                        && text === 'Camera: Firefox\nMicrophone muted: Handy\nScreen is being shared';
                 })() },
-                // The icon is bundled, so it is drawn whatever icon theme the display has.
-                { name: 'microphone-indicator-uses-bundled-icons', passed: (function() {
+                { name: 'privacy-indicator-hidden-when-idle', passed: (function() {
                     const audio = root.microphoneProbeServices.audio;
-                    const icon = root.findNamedItem(microphoneProbe, 'bar-microphone-icon');
-                    if (!icon) return false;
-                    const activeSource = microphoneProbe.iconSource;
-                    const activeShown = icon.visible && icon.source === activeSource && icon.imageStatus === Image.Ready;
-                    audio.muted = true;
-                    const mutedSource = microphoneProbe.iconSource;
-                    const mutedShown = icon.visible && icon.source === mutedSource && icon.imageStatus === Image.Ready;
-                    audio.muted = false;
-                    return microphoneProbe.visible && activeShown && mutedShown
-                        && activeSource.endsWith('/material/media/mic-symbolic.svg')
-                        && mutedSource.endsWith('/material/media/mic-off-symbolic.svg')
-                        && !root.findNamedItem(microphoneProbe, 'bar-microphone-glyph');
-                })(), detail: (function() {
-                    const icon = root.findNamedItem(microphoneProbe, 'bar-microphone-icon');
-                    return JSON.stringify({ source: microphoneProbe.iconSource, icon: !!icon && icon.visible, status: icon ? icon.imageStatus : null });
-                })() },
-                { name: 'microphone-indicator-hidden-when-idle', passed: (function() {
-                    const audio = root.microphoneProbeServices.audio;
-                    // A Row lays out once per frame; force it so the width reflects the hidden icon now.
+                    // A Row lays out once per frame; force it so the width reflects the hidden capsule now.
                     audio.active = false;
                     microphoneRow.forceLayout();
                     const idle = !microphoneProbe.visible && microphoneRow.width === 0;
@@ -669,11 +663,11 @@ ShellRoot {
                     const missing = !microphoneProbe.visible && microphoneRow.width === 0;
                     audio.omitMicrophone = false;
                     microphoneRow.forceLayout();
-                    return idle && missing && microphoneProbe.visible && microphoneRow.width === Metrics.statusIcon;
+                    return idle && missing && microphoneProbe.visible && microphoneRow.width > 0;
                 })() },
-                // The preview audio service is unavailable, so every bar keeps the icon hidden; it sits before the recording icon.
-                { name: 'bar-microphone-indicator-hidden-without-audio', passed: [wide, compact, widthProbe].every(function(bar) {
-                    const indicator = root.findNamedItem(bar, 'bar-microphone-indicator');
+                // The preview audio and privacy services are unavailable, so every bar keeps the dots hidden; they sit before the recording icon.
+                { name: 'bar-privacy-indicator-hidden-without-audio', passed: [wide, compact, widthProbe].every(function(bar) {
+                    const indicator = root.findNamedItem(bar, 'bar-privacy-indicator');
                     if (!indicator || indicator.visible) return false;
                     const siblings = indicator.parent.children;
                     for (let i = 0; i < siblings.length - 1; i++)
@@ -685,7 +679,7 @@ ShellRoot {
                 { name: 'privacy-icons-keep-portrait-wings-steady', passed: (function() {
                     const bar = privacyProbe;
                     const services = root.privacyProbeServices;
-                    const indicator = root.findNamedItem(bar, 'bar-microphone-indicator');
+                    const indicator = root.findNamedItem(bar, 'bar-privacy-indicator');
                     if (!indicator) return false;
                     const row = indicator.parent;
                     // Spare room the tools wing has beyond fitting its half, as planning measures it.

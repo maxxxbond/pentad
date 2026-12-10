@@ -23,6 +23,12 @@ QtObject {
         overviewDemanded: !!container.navigation && container.navigation.active
     }
     readonly property Audio audio: Audio { preview: container.preview; safeMode: container.safeMode }
+    readonly property Privacy privacy: Privacy {
+        preview: container.preview
+        safeMode: container.safeMode
+        config: container.config
+        hyprland: container.hyprland
+    }
     readonly property Power power: Power { preview: container.preview; safeMode: container.safeMode }
     readonly property Network network: Network { preview: container.preview; safeMode: container.safeMode }
     readonly property Session session: Session { preview: container.preview; safeMode: container.safeMode; settled: container.config.settled }
