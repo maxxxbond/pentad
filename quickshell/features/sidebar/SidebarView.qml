@@ -420,7 +420,8 @@ Item {
         }
     }
     // Things first: the Stash stands at the top of the drawer (its newest photos and entries, a drop
-    // in, a drag out, All of Stash), the widgets under it and the tools sheet rests at the bottom.
+    // in, a drag out, All of Stash) with the Send to row under it, the widgets below and the tools sheet
+    // rests at the bottom.
     // Like the widgets, it gives way when the sheet opens or a tool is open.
     Item {
         id: stashSection
@@ -429,7 +430,7 @@ Item {
         readonly property bool covered: catalog.covering && root.sheetRests
         visible: shown && opacity > 0
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
-        height: shown ? stashQuick.implicitHeight : 0
+        height: shown ? stashQuick.implicitHeight + (sendRow.visible ? Metrics.space3 + sendRow.implicitHeight : 0) : 0
         opacity: covered ? 0 : 1
         scale: covered ? 0.94 : 1
         transformOrigin: Item.Top
@@ -445,6 +446,17 @@ Item {
             readOnly: root.services.preview === true || root.services.safeMode === true
             dragAwake: root.stashDragAwake
             onCloseRequested: root.services.popups.closeSurface('left', root.outputId)
+        }
+        // Then where a thing goes: the phone and LocalSend take a drop from the Stash or from anywhere.
+        SendRow {
+            id: sendRow
+            y: stashQuick.height + Metrics.space3
+            width: parent.width
+            services: root.services
+            outputId: root.outputId
+            presented: !!root.services.popups && root.services.popups.isOpen('left', root.outputId)
+            readOnly: root.services.preview === true || root.services.safeMode === true
+            dragAwake: root.stashDragAwake
         }
     }
     ToolCatalog {
