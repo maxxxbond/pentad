@@ -1,22 +1,20 @@
 # Center panel
 
-A click on the island opens the center panel: one sheet, the
+A click on the island (or a file held over the bar's centre) opens the center panel: one sheet, the
 island unfolded. It has no cards: hairlines divide it into regions, and every hairline runs through
 from the top to the bottom. It replaces the activity menu's tabs (Media, LocalSend or Phone, Stash,
 Cloud).
 
 The panel shows what is happening now. The calendar, tasks and focus are not part of it: they live in
 the right panel's organizer (Calendar, Tasks, Focus tabs at its bottom edge), and a running focus
-session shows on the island. The Stash is not part of it either: it sits at the top of the left
-drawer, and a file held over the bar's centre opens that drawer (see
-[drag-and-drop](drag-and-drop.md)).
+session shows on the island.
 
 ## Sheet
 
 `quickshell/logic/center-panel.mjs` lays the sheet out; `tests/quickshell/center-panel.test.mjs` covers it.
 
 - Three floors. The top floor holds the regions: list widgets (290 px wide) and the player (420 px)
-  between them. The second floor is the band of small widgets. The bottom floor holds what sits under the player.
+  between them. The second floor is the band of small widgets. The bottom floor is the Stash shelf.
 - Under the player sits the song text while it is switched on and the track has some; otherwise up to
   two small widgets (the sound mix by default). The floor grows when they need more room.
 - The band's cells follow the regions above them, so a divider below continues one above: a list
@@ -25,7 +23,8 @@ drawer, and a file held over the bar's centre opens that drawer (see
   value), three to a cell.
 - A widget with nothing to show takes no room: the player without a player, the send widget without a paired phone in reach or LocalSend, the sound mix without a
   game, voice chat or music stream, the weather widget without a weather widget whose city it can
-  follow. The sheet narrows by whole regions and stays centred under the island.
+  follow. The sheet narrows by whole regions and stays centred under the island; with nothing but the
+  Stash it is as wide as the player.
 - Without the player, a list standing alone takes the player's width, so the band under it keeps two
   whole cells instead of folding its widgets into lines. A list with no rows in its open tab stands as
   low as its header and two rows.
@@ -40,6 +39,7 @@ drawer, and a file held over the bar's centre opens that drawer (see
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
 | Weather | band | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
 | Send | band | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
+| Stash | shelf | `StashQuick` with `strip`: the newest photos as bare thumbnails, other entries as capsules that drag out, and a count that opens the whole Stash. The whole shelf takes drops. |
 
 Each widget holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
 Text uses the contract's roles only: values are `title` (20 px), names `body`, notes `caption`.

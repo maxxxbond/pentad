@@ -12,9 +12,7 @@ Item {
     required property string outputId
     property real sidebarWidth: 0
     // The bar's center group ends here; past it (the right side, which owns no drop target) a drag
-    // goes nowhere. Up to it, the left group and the center both lead to the left drawer: things you
-    // keep or process live there (the Stash at its top, the tools below), the center panel only shows
-    // what is happening now.
+    // goes nowhere instead of falling through to the Stash. The center does the same during a Stash drag-out.
     property real centerRight: width
     // The left group's content, which the left zone's rim hugs.
     property real leftContentStart: 0
@@ -28,8 +26,10 @@ Item {
     property var pendingSidebarDrop: null
     // The bar face, which owns the bar's shared tooltip; the refusal hint shows through it.
     property Item barFace: null
-    // How long a drag rests over the bar before the drawer opens.
+    // The left zone answers sooner than the center: its drawer is the usual target, while the center
+    // is crossed on the way there and must not flash the Stash.
     readonly property int leftDwell: 150
+    readonly property int centerDwell: 300
     // The drag is over the bar but over nothing that takes it: the dead right side, or a zone that
     // cannot use this content. It then counts as outside, so a drag-opened panel closes after the grace.
     property bool offZone: false
@@ -38,6 +38,9 @@ Item {
     property bool refusing: false
     property bool refused: false
     readonly property bool writable: !services.preview && !services.safeMode
+    // A Stash row or photo is being dragged out. Dropping it back on the Stash is a no-op, so the
+    // activity side then takes nothing, silently; the left side still takes the file.
+    readonly property bool stashExporting: !!services.stash && services.stash.exporting === true
     readonly property bool inside: (target.containsDrag && !offZone) || surfaceHost.dragHovered || surfaceHost.pointerHovered || !!surfaceHost.dragOutActive
         || leftHost.dragHovered || leftHost.pointerHovered || !!leftHost.dragOutActive
     readonly property bool ownsSurface: openedSurface !== '' && services.popups.isOpen(openedSurface, outputId)
@@ -47,16 +50,14 @@ Item {
     }
     function reveal() {
         if (!destination || !writable) return;
-        const name = 'left';
+        const name = destination === 'left' ? 'left' : 'activity';
         if (ownsSurface && openedSurface !== name) services.popups.closeSurface(openedSurface, outputId);
         if (!services.popups.isOpen(name, outputId)) {
             services.popups.open(name, outputId);
             openedSurface = name;
         }
     }
-    // A Stash item being dragged out never lands back in the Stash through the bar.
-    readonly property bool stashExporting: !!services.stash && services.stash.exporting === true
-    function sideAt(x) { return x <= centerRight && !stashExporting ? 'left' : ''; }
+    function sideAt(x) { return x < sidebarWidth ? 'left' : x <= centerRight && !stashExporting ? 'activity' : ''; }
     function stopRefusing() {
         refuseDwell.stop();
         refusing = false;
@@ -67,19 +68,32 @@ Item {
         root.stopRefusing();
         root.offZone = false;
         root.pendingSidebarOffer = null;
-        if (!writable || !destination || stashExporting) { drop.accepted = false; return; }
+        if (!writable || !destination) { drop.accepted = false; return; }
+        if (destination === 'activity' && stashExporting) { drop.accepted = false; destination = ''; return; }
         root.reveal();
-        if (root.leftHost.leftContent) root.leftHost.leftContent.handleDrop(drop, '');
-        else {
-            // Opening builds the drawer at once; one that is still missing gets a copy of the drop
-            // (the event does not outlive this handler) as soon as it exists.
-            root.pendingSidebarDrop = root.offerSnapshot(drop);
-            drop.accept(Qt.CopyAction);
+        if (root.destination === 'left') {
+            if (root.leftHost.leftContent) root.leftHost.leftContent.handleDrop(drop, '');
+            else {
+                // Opening builds the drawer at once; one that is still missing gets a copy of the drop
+                // (the event does not outlive this handler) as soon as it exists.
+                root.pendingSidebarDrop = root.offerSnapshot(drop);
+                drop.accept(Qt.CopyAction);
+            }
+            // A drop is a decision to use the drawer, and a refused one leaves its reason there to
+            // read: from here on the drawer closes like one opened by hand.
+            root.destination = '';
+            if (root.openedSurface === 'left') root.openedSurface = '';
+            return;
+        } else {
+            const grid = root.surfaceHost.activityContent?.shelfGrid;
+            if (grid && grid.receiveDrop(drop)) {  }
+            else {
+                drop.accepted = false;
+                if (grid && !grid.message) grid.message = root.services.text('Could not save this content.');
+            }
         }
-        // A drop is a decision to use the drawer, and a refused one leaves its reason there to
-        // read: from here on the drawer closes like one opened by hand.
         root.destination = '';
-        if (root.openedSurface === 'left') root.openedSurface = '';
+        if (!root.inside && root.ownsSurface) leaveGrace.restart();
     }
     function offerSnapshot(drag) {
         const offer = DropLogic.readOffer(drag);
@@ -90,12 +104,14 @@ Item {
     Timer {
         id: dwell
         objectName: 'bar-drag-dwell'
-        interval: root.leftDwell
+        interval: root.destination === 'left' ? root.leftDwell : root.centerDwell
         onTriggered: if (root.destination) root.reveal()
     }
     Timer { id: refuseDwell; interval: root.leftDwell; onTriggered: if (root.refusing) root.refused = true }
-    // Moves the hover onto the bar. The left drawer enters drag mode at once (still hidden, or as soon
-    // as it is built) so it shows quick actions the moment the dwell reveals it.
+    // Moves the hover to a side of the bar. The left drawer enters drag mode at once (still hidden,
+    // or as soon as it is built) so it shows quick actions the moment the dwell reveals it. Over the
+    // center, the activity menu (whose Stash tab takes the drop) starts building during the dwell; a
+    // drop that comes first opens it, which finishes the build before the drop is handed over.
     // A refused enter ends the tracking of that drag, so the entering event is always accepted and
     // only later moves are refused: a drag that starts over the dead right side, or over a zone that
     // cannot use it, still reaches the other zones.
@@ -103,7 +119,7 @@ Item {
         const mime = DropLogic.offerMime(drag.formats);
         const side = root.sideAt(drag.x);
         const sidebar = root.leftHost.leftContent;
-        const taken = root.writable && side === 'left' && !!mime;
+        const taken = root.writable && (side === 'left' ? !!mime : side === 'activity' && DropLogic.supportsShelfOffer(drag.formats));
         if (!taken) {
             drag.accepted = !!entering && root.writable;
             root.offZone = true;
@@ -129,9 +145,14 @@ Item {
         drag.accept(Qt.CopyAction);
         if (root.destination === side) return;
         root.pendingSidebarOffer = null;
-        root.leftHost.prepareSide('left');
-        if (sidebar && typeof sidebar.enterDrag === 'function') sidebar.enterDrag(drag);
-        else if (!sidebar) root.pendingSidebarOffer = root.offerSnapshot(drag);
+        if (side === 'left') {
+            root.leftHost.prepareSide('left');
+            if (sidebar && typeof sidebar.enterDrag === 'function') sidebar.enterDrag(drag);
+            else if (!sidebar) root.pendingSidebarOffer = root.offerSnapshot(drag);
+        } else {
+            root.surfaceHost.prepareSide('activity');
+            if (sidebar && typeof sidebar.clearDrag === 'function') sidebar.clearDrag();
+        }
         root.destination = side;
         dwell.restart();
     }
@@ -182,17 +203,27 @@ Item {
         ignoreUnknownSignals: true
         function onDropHandled() { if (root.openedSurface === 'left') root.openedSurface = ''; }
     }
+    // While a file the Stash takes is held over the bar's activity side, the panel's drop zones are
+    // already awake, so the target is visible before the pointer reaches it.
+    Binding {
+        target: root.surfaceHost.activityContent ?? null
+        property: "dragAwake"
+        value: root.destination === 'activity'
+        when: !!root.surfaceHost.activityContent && root.surfaceHost.activityContent.dragAwake !== undefined
+        restoreMode: Binding.RestoreValue
+    }
     // How far the bar's target capsule has risen, 0..1, for tests.
     readonly property real zoneLift: zoneLiftSpring.value
-    // The left group wears a soft tinted capsule with no rim, rising on the drop zones' hover spring,
-    // wherever on the bar the drag rests: the drawer under it is where the drop goes. A refused drag
+    // The target group wears a soft tinted capsule with no rim, rising on the drop zones' hover
+    // spring and gliding between the left group and the center on the soft preset. A refused drag
     // gets a fainter capsule that stays still, with the reason in the bar's tooltip.
     Item {
         id: zone
         objectName: 'bar-drag-zone'
         readonly property real pad: 8
-        readonly property real targetX: Math.max(2, root.leftContentStart - pad)
-        readonly property real targetWidth: Math.max(0, Math.min(root.width - 2, root.leftContentEnd + pad) - targetX)
+        readonly property bool leftZone: root.destination === 'left' || root.refused
+        readonly property real targetX: Math.max(2, (leftZone ? root.leftContentStart : root.sidebarWidth) - pad)
+        readonly property real targetWidth: Math.max(0, Math.min(root.width - 2, (leftZone ? root.leftContentEnd : root.centerRight) + pad) - targetX)
         readonly property real lift: Math.max(0, Math.min(1, zoneLiftSpring.value))
         // While the capsule is hidden it jumps to the new side instead of gliding there.
         readonly property bool shown: lift > 0.02 || root.refused

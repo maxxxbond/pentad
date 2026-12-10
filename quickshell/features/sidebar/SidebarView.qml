@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import qs.components
-import qs.features.shelf
 import qs.plugins
 import qs.theme
 import '../../logic/sidebar.mjs' as Sidebar
@@ -68,7 +67,7 @@ Item {
     property bool droppedInput: false
     // A drop was released on the drawer and handled, taken or refused.
     signal dropHandled()
-    readonly property bool dragOutActive: toolState.exports > 0 || !!stashLoader.item && stashLoader.item.exportInProgress
+    readonly property bool dragOutActive: toolState.exports > 0
     readonly property var toolIds: toolEntries.map(entry => entry.manifest.id)
     width: 390
     implicitWidth: width
@@ -410,41 +409,11 @@ Item {
             root.loadUris(parsed.items.map(item => item.uri || item.value), '');
         }
     }
-    // The Stash heads the drawer: what you keep stands above what you can do with it. The newest
-    // photos and entries drag out, a drop saves, and the count opens the whole Stash.
-    Item {
-        id: stashSection
-        objectName: 'sidebar-stash'
-        visible: !root.toolState.selectedTool && stashLoader.status === Loader.Ready
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
-        height: visible ? stashLoader.height + 2 * Metrics.space3 : 0
-        Rectangle {
-            anchors.fill: parent
-            radius: Metrics.radiusCard
-            color: Theme.tokens.surfaceRaised
-        }
-        // Built only with a Stash service: a drawer without one (tests, safe setups) shows the tools alone.
-        Loader {
-            id: stashLoader
-            x: Metrics.space3
-            y: Metrics.space3
-            width: parent.width - 2 * x
-            height: item ? item.implicitHeight : 0
-            active: !!root.services.shelf
-            sourceComponent: StashQuick {
-                objectName: 'sidebar-stash-strip'
-                strip: true
-                services: root.services
-                readOnly: root.services.preview || root.services.safeMode
-            }
-        }
-    }
     ToolCatalog {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: stashSection.visible ? stashSection.bottom : parent.top; bottom: parent.bottom
-            margins: Metrics.space4; topMargin: stashSection.visible ? Metrics.space3 : Metrics.space4; bottomMargin: Metrics.space5 }
+        anchors { fill: parent; margins: Metrics.space4; bottomMargin: Metrics.space5 }
     }
     Item {
         id: workspaceHeader
@@ -549,9 +518,9 @@ Item {
         objectName: 'sidebar-glance'
         visible: root.hasGlance && opacity > 0
         anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space4; rightMargin: Metrics.space4 }
-        y: toolMode ? root.height - height - (visible ? 16 : 0) : catalog.y
+        y: toolMode ? root.height - height - (visible ? 16 : 0) : Metrics.space4
         height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
-            : Math.max(0, catalog.height - catalog.restingHeight - 12)
+            : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12)
         spacing: Metrics.space3
         opacity: covered ? 0 : 1
         scale: covered ? 0.94 : 1
