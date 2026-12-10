@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/maxxxbond/pentad/compare/v0.3.2...v0.3.3) (2026-12-10)
+
+
+### Fixes
+
+* **packaging:** keep the live ISO under the 2 GiB release asset limit ([#103](https://github.com/maxxxbond/pentad/issues/103)) ([77d5068](https://github.com/maxxxbond/pentad/commit/77d50685911a33af9e8327f5f409b3e70d3e6b99))
+
 ## [0.3.2](https://github.com/maxxxbond/pentad/compare/v0.3.1...v0.3.2) (2026-12-10)
 
 ### Highlights
