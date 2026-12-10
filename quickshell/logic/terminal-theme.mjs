@@ -67,6 +67,8 @@ export function terminalPalette(tokens, appearance) {
     muted,
     faint: composite(tokens.text, 0.45, background),
     accent: readableOn(tokens.accent, background, light, contrastLevels.content),
+    // The accent eased toward the text: strings and escapes, a second step of the same hue.
+    accentSoft: composite(readableOn(tokens.accent, background, light, contrastLevels.content), 0.55, tokens.text),
     cursor: tokens.accent,
     cursorText: tokens.onAccent,
     selectionBackground: tokens.surfaceOverlay,
@@ -112,21 +114,23 @@ const bare = hex => hex.slice(1).toLowerCase();
 
 function fishSection(palette, section = palette.appearance) {
   const c = name => bare(palette[name]);
-  const [, red, green, yellow, , magenta, cyan] = palette.ansi.map(bare);
+  // One hue for the command line: the accent, a softer accent for strings, muted text for options and
+  // punctuation. Red stays for errors only; the other ANSI colours are for programs' own output.
+  const [, red, , yellow] = palette.ansi.map(bare);
   const selection = `${c("selectionForeground")} --background=${c("selectionBackground")}`;
   return [
     `[${section}]`,
     `# preferred_background: ${c("background")}`,
     `fish_color_normal ${c("foreground")}`,
     `fish_color_command ${c("accent")}`,
-    `fish_color_keyword ${magenta}`,
+    `fish_color_keyword ${c("accent")}`,
     `fish_color_param ${c("foreground")}`,
-    `fish_color_option ${cyan}`,
-    `fish_color_quote ${green}`,
-    `fish_color_redirection ${cyan}`,
-    `fish_color_end ${magenta}`,
-    `fish_color_operator ${cyan}`,
-    `fish_color_escape ${magenta}`,
+    `fish_color_option ${c("muted")}`,
+    `fish_color_quote ${c("accentSoft")}`,
+    `fish_color_redirection ${c("muted")}`,
+    `fish_color_end ${c("muted")}`,
+    `fish_color_operator ${c("muted")}`,
+    `fish_color_escape ${c("accentSoft")}`,
     `fish_color_error ${red}`,
     `fish_color_comment ${c("muted")} --italics`,
     `fish_color_autosuggestion ${c("faint")}`,
@@ -137,7 +141,7 @@ function fishSection(palette, section = palette.appearance) {
     `fish_color_cancel --reverse`,
     `fish_color_cwd ${c("accent")}`,
     `fish_color_cwd_root ${red}`,
-    `fish_color_user ${green}`,
+    `fish_color_user ${c("accent")}`,
     `fish_color_host ${c("foreground")}`,
     `fish_color_host_remote ${yellow}`,
     `fish_color_status ${red}`,

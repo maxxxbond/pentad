@@ -137,7 +137,7 @@ mv "$staging" "$share/quickshell"
 rm -rf "$staging.old"
 install -Dm755 "$script_dir/scripts/pentad" "$launcher"
 remove_legacy_helper
-# Geist Mono as a system font, for the kitty.conf Pentad writes. Links, so the font follows the runtime.
+# Geist Mono as a system font, for terminals and editors. Links, so the font follows the runtime.
 mkdir -p "$fonts"
 for font in GeistMono-Variable.ttf GeistMono-Italic-Variable.ttf; do
   ln -sfn "$prefix/share/pentad/quickshell/assets/fonts/$font" "$fonts/$font"

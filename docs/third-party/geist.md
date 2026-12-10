@@ -3,7 +3,7 @@
 Source: https://github.com/vercel/geist-font, tag `v1.9.2` (commit `ef2597cfc42f4797676df105517ccc0a1cfa6569`), files `fonts/Geist/variable/Geist[wght].ttf`, `fonts/Geist/variable/Geist-Italic[wght].ttf`, `fonts/GeistMono/variable/GeistMono[wght].ttf` and `fonts/GeistMono/variable/GeistMono-Italic[wght].ttf`.
 Copyright 2024–2026 The Geist Project Authors, SIL Open Font License 1.1. License: `LICENSES/geist-OFL-1.1.txt`.
 
-Pentad ships the two variable fonts unmodified as `quickshell/assets/fonts/Geist-Variable.ttf` and `Geist-Italic-Variable.ttf` (only the file names changed). `quickshell/theme/Theme.qml` loads them with `FontLoader`, so the default `Geist` family works without a system font. Geist Mono ships the same way as `GeistMono-Variable.ttf` and `GeistMono-Italic-Variable.ttf`. `packaging/install.sh` links them into `share/fonts/pentad` of the install prefix, so terminals can use them: the `kitty.conf` that `tools/pentad_terminal_theme.py` writes asks for `Geist Mono`. The fonts are not sold on their own and keep their names and copyright notices, as the license asks.
+Pentad ships the two variable fonts unmodified as `quickshell/assets/fonts/Geist-Variable.ttf` and `Geist-Italic-Variable.ttf` (only the file names changed). `quickshell/theme/Theme.qml` loads them with `FontLoader`, so the default `Geist` family works without a system font. Geist Mono ships the same way as `GeistMono-Variable.ttf` and `GeistMono-Italic-Variable.ttf`. `packaging/install.sh` links them into `share/fonts/pentad` of the install prefix, so terminals and editors can use them. The fonts are not sold on their own and keep their names and copyright notices, as the license asks.
 
 SHA-256:
 

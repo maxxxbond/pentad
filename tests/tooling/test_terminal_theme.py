@@ -50,7 +50,7 @@ class TerminalThemeTests(unittest.TestCase):
         self.apply(files())
         conf = (self.config / "kitty/kitty.conf").read_text()
         self.assertTrue(conf.startswith(MARK + "\n"))
-        self.assertIn('font_family family="Geist Mono"', conf)
+        self.assertIn('font_family JetBrainsMono Nerd Font', conf)
         self.assertIn("window_padding_width", conf)
         # Colours belong to the theme files, which follow the light or dark theme.
         self.assertNotRegex(conf, r"(?m)^(foreground|background|color\d+) ")

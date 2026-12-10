@@ -60,9 +60,9 @@ main() {
     gpg --homedir /etc/pacman.d/gnupg --batch --list-keys "$fingerprint" >/dev/null 2>&1 && trusts_key=1
   fi
   packages='pentad pentad-quickshell'
-  # A bare system gets a compositor, a terminal for Hyprland's Super+Q with Pentad's shell, prompt and
-  # file icons, and fonts for applications.
-  pacman -Qq hyprland >/dev/null 2>&1 || packages="$packages hyprland kitty fish starship eza noto-fonts"
+  # A bare system gets a compositor, eza for file icons and fonts for applications; pentad itself
+  # brings kitty for Hyprland's Super+Q with fish, starship and its font.
+  pacman -Qq hyprland >/dev/null 2>&1 || packages="$packages hyprland eza noto-fonts"
 
   # The versions the repository offers now, as "name version conflict..." lines.
   offered="$work/offered"
