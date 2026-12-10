@@ -133,3 +133,36 @@ test('a clip tile says when the clip was saved and what it is', async () => {
   assert.equal(clipFacts(null, { kind: 'recording', bytes: 1.2e9 }), 'Recording · 1.2 GB');
   assert.equal(clipFacts(null, { kind: 'clip', bytes: 0 }), 'Replay');
 });
+
+test('a missing Epic launcher stands on the shelf as a tile that installs it', async () => {
+  const { storeTiles, isStoreTile } = await import('../../quickshell/logic/game-library.mjs');
+  assert.deepEqual(storeTiles(null), []);
+  assert.deepEqual(storeTiles({ installed: true }), []);
+  const [tile] = storeTiles({ installed: false });
+  assert.equal(tile.title, 'Epic Games');
+  assert.ok(isStoreTile(tile));
+  assert.deepEqual(launchCommand(tile), []);
+  assert.ok(!isStoreTile({ launch: { kind: 'open', target: 'steam://rungameid/1' } }));
+});
+
+test('Fortnite names what Easy Anti-Cheat misses, Secure Boot first', async () => {
+  const { anticheatProblem, needsAnticheat } = await import('../../quickshell/logic/game-library.mjs');
+  const fortnite = { title: 'Fortnite' };
+  const report = { ready: false, checks: [
+    { id: 'tpm', state: 'ok', label: 'TPM 2.0 chip' },
+    { id: 'lockdown', state: 'missing', label: 'Kernel lockdown' },
+    { id: 'kernel', state: 'missing', label: 'Kernel signed for Easy Anti-Cheat' },
+    { id: 'secure-boot', state: 'missing', label: 'Secure Boot' }] };
+  assert.ok(needsAnticheat({ title: 'FORTNITE' }));
+  assert.ok(!needsAnticheat({ title: 'Hades II' }));
+  assert.equal(anticheatProblem(null, fortnite, report),
+    "Fortnite can't start yet. Missing: Secure Boot, Kernel signed for Easy Anti-Cheat");
+  assert.equal(anticheatProblem(null, { title: 'Hades II' }, report), '');
+  assert.equal(anticheatProblem(null, fortnite, { ready: true, checks: [] }), '');
+  assert.equal(anticheatProblem(null, fortnite, { ready: null, checks: [{ id: 'lockdown', state: 'unknown', label: 'x' }] }), '');
+  const kernelOnly = { ready: false, checks: [{ id: 'kexec', state: 'missing', label: 'kexec switched off' },
+    { id: 'lockdown', state: 'missing', label: 'Kernel lockdown' }] };
+  assert.equal(anticheatProblem(null, fortnite, kernelOnly), "Fortnite can't start yet. Missing: kexec switched off");
+  const many = { ready: false, checks: ['uefi', 'secure-boot', 'tpm', 'iommu', 'kexec'].map(id => ({ id, state: 'missing', label: id })) };
+  assert.equal(anticheatProblem(null, fortnite, many), "Fortnite can't start yet. Missing: secure-boot, uefi, tpm +2 more");
+});

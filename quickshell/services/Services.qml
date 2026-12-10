@@ -171,6 +171,7 @@ QtObject {
         config: container.config
         settled: container.config.settled
         helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_play.py')
+        i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode
     }

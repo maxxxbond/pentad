@@ -49,7 +49,8 @@ class DoctorTests(unittest.TestCase):
                     self.fake(need.name)
         self.fake("busctl", 'echo "b false"')
         self.fake("hyprctl", "echo '{}'")
-        self.env = {"PATH": str(self.bin), "LANG": "en_US.UTF-8", "HYPRLAND_INSTANCE_SIGNATURE": "test"}
+        self.env = {"PATH": str(self.bin), "LANG": "en_US.UTF-8", "HYPRLAND_INSTANCE_SIGNATURE": "test",
+                    "XDG_DATA_HOME": str(self.temp / "data"), "XDG_DATA_DIRS": str(self.system / "usr/share")}
         self.proc(1500, "hyprpolkitagent", ["/usr/lib/hyprpolkitagent/hyprpolkitagent"])
         modules = patch.object(doctor.importlib.util, "find_spec", return_value=object())
         modules.start()
@@ -118,6 +119,18 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(status, 0, output)
         self.assertNotIn("Heads-up", output)
         self.assertNotIn("Could not check", output)
+
+    def test_easy_anti_cheat_is_checked_only_once_epics_launcher_is_installed(self):
+        output, _ = self.run_doctor()
+        self.assertNotIn("Easy Anti-Cheat", output)
+        write(self.temp / "data/applications/pentad-epic-games-launcher.desktop", "[Desktop Entry]\n")
+        write(self.temp / "data/pentad/apps/epic-games/EpicGamesLauncher.AppImage")
+        write(self.system / ("sys/firmware/efi/efivars/SecureBoot-" + doctor.anticheat.EFI_GLOBAL), "\x06\x00\x00\x00\x00")
+        output, status = self.run_doctor()
+        self.assertEqual(status, 0, output)
+        self.assertIn("Games with Easy Anti-Cheat (Fortnite)", output)
+        self.assertIn("missing  Secure Boot: Secure Boot is off.", output)
+        self.assertIn("Step by step: " + doctor.anticheat.GUIDE, output)
 
     def test_a_missing_polkit_agent_is_named_with_its_package(self):
         shutil.rmtree(self.system / "proc/1500")
