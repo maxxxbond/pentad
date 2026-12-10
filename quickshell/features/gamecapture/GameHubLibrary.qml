@@ -29,7 +29,8 @@ HubTab {
     readonly property var capture: services.instantReplay
     readonly property var launcher: services.gameLaunch || null
     readonly property bool storeShown: Library.isStoreTile(shown)
-    readonly property string problem: launcher ? Library.anticheatProblem(services.i18n, shown, launcher.anticheat) : ''
+    readonly property string problem: launcher ? Library.anticheatMissing(services.i18n, shown, launcher.anticheat) : ''
+    readonly property bool blocked: problem !== ''
     // The line over the buttons: what the store tile brings, why its install failed, or why the
     // game cannot start yet.
     readonly property string note: {
@@ -43,7 +44,7 @@ HubTab {
                 return t('The download was not the launcher. Try again later.');
             return t('Fortnite and your Epic library. Pentad downloads the launcher from Epic.');
         }
-        return problem;
+        return '';
     }
     readonly property string installLabel: {
         if (!launcher || !launcher.installingEpic)
@@ -103,10 +104,10 @@ HubTab {
     // because the shown game follows the focus.
     property var actionButtons: []
     function collectActions() {
-        actionButtons = [playButton, storeShown ? null : clipsButton, problem !== '' ? guideButton : null];
+        actionButtons = blocked ? [guideButton, playButton, clipsButton] : [playButton, storeShown ? null : clipsButton];
     }
     onStoreShownChanged: Qt.callLater(collectActions)
-    onProblemChanged: Qt.callLater(collectActions)
+    onBlockedChanged: Qt.callLater(collectActions)
     Component.onCompleted: collectActions()
 
     rows: [tiles, actionButtons, clipTiles]
@@ -171,6 +172,8 @@ HubTab {
                     readonly property var game: modelData
                     readonly property bool focused: root.focusedItem === tile
                     readonly property var made: Library.coverTitle(game.title)
+                    // Easy Anti-Cheat would close it at start: a red lock on the cover says so.
+                    readonly property bool blocked: !!root.launcher && Library.anticheatMissing(null, game, root.launcher.anticheat) !== ''
                     signal clicked
                     // The focused game is the large one; while the focus is on the row the others step back.
                     opacity: focused || root.focusRow !== 0 ? 1 : 0.8
@@ -252,6 +255,25 @@ HubTab {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             sourceSize.height: Math.ceil(shelf.bigHeight * root.zoom)
+                        }
+                    }
+                    Rectangle {
+                        objectName: 'game-hub-cover-lock'
+                        visible: tile.blocked
+                        // Concentric with the cover's corner: inset = the corner's radius minus the disc's.
+                        anchors.right: face.right
+                        anchors.top: face.top
+                        anchors.margins: Math.max(Metrics.space2, face.extent - width / 2)
+                        width: Metrics.space6 + Metrics.space1
+                        height: width
+                        radius: width / 2
+                        color: Theme.tokens.error
+                        PentadIcon {
+                            anchors.centerIn: parent
+                            source: root.icon('controls/lock')
+                            pixelSize: Metrics.space4 + Metrics.space1
+                            rasterScale: root.zoom
+                            color: Theme.tokens.onAccent
                         }
                     }
                     MouseArea {
@@ -388,16 +410,84 @@ HubTab {
             width: 1
             height: Metrics.space4
         }
+        // A game that Easy Anti-Cheat would close at start: a red block that cannot be missed,
+        // and How to fix becomes the first button.
+        Rectangle {
+            id: blockedCard
+            objectName: 'game-hub-blocked'
+            visible: root.blocked
+            width: Math.min(parent.width, blockedRow.implicitWidth + 2 * Metrics.space4)
+            height: blockedRow.implicitHeight + 2 * Metrics.space4
+            radius: Metrics.radiusLarge + Metrics.space1
+            color: Qt.alpha(Theme.tokens.error, 0.2)
+            Row {
+                id: blockedRow
+                x: Metrics.space4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space4
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.controlLarge + Metrics.space2
+                    height: width
+                    radius: width / 2
+                    color: Theme.tokens.error
+                    PentadIcon {
+                        anchors.centerIn: parent
+                        source: root.icon('controls/lock')
+                        pixelSize: Metrics.space5 + Metrics.space1
+                        rasterScale: root.zoom
+                        color: Theme.tokens.onAccent
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space1
+                    PentadText {
+                        solid: true
+                        font.pixelSize: Metrics.textTitle + Metrics.space1
+                        font.weight: Font.DemiBold
+                        color: Qt.alpha(Theme.tokens.textStrong, 1)
+                        text: root.t("Can't play yet")
+                    }
+                    PentadText {
+                        solid: true
+                        font.pixelSize: Metrics.textSection
+                        color: Qt.alpha(Theme.tokens.textStrong, 0.8)
+                        text: root.t('Easy Anti-Cheat will close the game. Missing: {list}', {
+                            list: root.problem
+                        })
+                    }
+                }
+            }
+        }
+        Item {
+            visible: root.blocked
+            width: 1
+            height: Metrics.space5
+        }
         Row {
             spacing: Metrics.space3
             HubActionButton {
-                id: playButton
-                objectName: 'game-hub-play'
+                id: guideButton
+                objectName: 'game-hub-guide'
+                visible: root.blocked
                 primary: true
                 zoom: root.zoom
-                icon: root.storeShown ? root.icon('activity/download') : root.icon('media/play-arrow')
-                text: root.storeShown ? root.installLabel : root.t('Play game')
+                icon: root.icon('updates/open-in-new')
+                text: root.t('How to fix')
                 padButton: root.padConnected ? 'a' : ''
+                padFamily: root.padFamily
+                onClicked: root.guideRequested()
+                HubFocusRing { shown: root.focusedItem === guideButton }
+            }
+            HubActionButton {
+                id: playButton
+                objectName: 'game-hub-play'
+                primary: !root.blocked
+                zoom: root.zoom
+                icon: root.storeShown ? root.icon('activity/download') : root.icon('media/play-arrow')
+                text: root.storeShown ? root.installLabel : root.blocked ? root.t('Play anyway') : root.t('Play game')
+                padButton: root.padConnected && !root.blocked ? 'a' : ''
                 padFamily: root.padFamily
                 onClicked: root.launchRequested(root.shown)
                 HubFocusRing { shown: root.focusedItem === playButton }
@@ -411,16 +501,6 @@ HubTab {
                 count: root.shown && root.shown.clips > 0 ? String(root.shown.clips) : ''
                 onClicked: root.clipsRequested(root.shown ? root.shown.title : '')
                 HubFocusRing { shown: root.focusedItem === clipsButton }
-            }
-            HubActionButton {
-                id: guideButton
-                objectName: 'game-hub-guide'
-                visible: root.problem !== ''
-                zoom: root.zoom
-                icon: root.icon('updates/open-in-new')
-                text: root.t('How to fix')
-                onClicked: root.guideRequested()
-                HubFocusRing { shown: root.focusedItem === guideButton }
             }
         }
     }
