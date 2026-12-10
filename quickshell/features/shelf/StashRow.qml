@@ -22,6 +22,9 @@ Item {
     // tooltip and the accessible name.
     property bool chip: false
     property var now: new Date()
+    // The row's corner: 10 px, concentric with the 16 px Stash surface at the list's 6 px inset. The
+    // lead tile keeps the 6 px inset and stays concentric with it.
+    property real surfaceExtent: Metrics.radiusPopover - 6
     // What a drag exports; the view passes the whole selection when this row is part of it.
     property var dragUris: dragUri ? [dragUri] : []
     readonly property string localUri: ShelfLogic.shelfLocalUri(entry)
@@ -49,7 +52,7 @@ Item {
     // Concentric with the 16 px Stash surface at the list's 6 px inset: a 10 px row.
     ContinuousSurface {
         anchors.fill: parent
-        extent: Metrics.radiusPopover - 6
+        extent: row.surfaceExtent
         clipContent: false
         fill: row.chip ? (hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay)
             : row.selected ? Theme.tokens.surfaceOverlay
@@ -83,8 +86,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: row.chip ? Metrics.panelIcon : 32
         height: width
-        // Concentric with the row (radius 10, inset 6).
-        extent: Metrics.radiusTag
+        // Concentric with the row at its 6 px inset (radius 10 → 4).
+        extent: row.chip ? Metrics.radiusTag : Math.max(Metrics.radiusTag, row.surfaceExtent - 6)
         capsule: row.chip
         readonly property string tone: row.badge.tone
         fill: row.chip ? 'transparent' : preview.visible ? Theme.tokens.surfaceRaised

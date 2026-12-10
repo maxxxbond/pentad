@@ -154,25 +154,31 @@ export function opensActivity(activity) {
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), new colours still on their
-// way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a focus
+// way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a meeting
+// about to start or just started (`meeting`: logic/meetings.mjs nextMeeting in its 'live' phase), a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
 // (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
 // without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
 // leaves the island to the player or the idle logo.
 // `elsewhere` lists the kinds a bar widget of their own shows (widgetKinds), so the island leaves them out.
-export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  recoloring = false, screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
+export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
+  recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
   downloads = null, elsewhere = [] } = {}) {
   const list = [];
   if (transient && transient.until > now) list.push(transient);
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
-    list.push({ kind: 'recording', elapsedSeconds: elapsed });
+    // What is recorded (the screen or a game) and its sound (capture.mjs recordingAudioModes), for the scene.
+    list.push({ kind: 'recording', elapsedSeconds: elapsed, source: recordingSource === 'game' ? 'game' : 'screen',
+      audio: ['system', 'microphone', 'both', 'none'].includes(recordingAudio) ? recordingAudio : '' });
   }
   if (tool) list.push({ kind: 'tool', tool: String(tool) });
   if (recoloring) list.push({ kind: 'recolor' });
   if (screenShare) list.push({ kind: 'screen-share' });
+  if (meeting && meeting.phase === 'live' && typeof meeting.title === 'string')
+    list.push({ kind: 'meeting', title: meeting.title, service: meeting.link ? String(meeting.link.service || '') : '',
+      minutes: Math.max(0, Math.floor(meeting.minutes || 0)) });
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     list.push({ kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)),
       totalSeconds: Math.max(0, Math.floor(focus.totalSeconds || 0)) });
@@ -197,7 +203,10 @@ export function islandActivities({ now = 0, transient = null, recording = false,
   if (downloads && downloads.title !== undefined && (downloads.count > 0))
     list.push({ kind: 'downloads', title: String(downloads.title || ''), count: Math.floor(downloads.count), shaders: downloads.shaders === true,
       progress: Number.isFinite(downloads.progress) ? Math.max(0, Math.min(1, downloads.progress)) : null,
-      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0) });
+      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0),
+      // Bytes a second over the last samples (game-hub.mjs downloadRate) and the game's art on disk.
+      rate: Number.isFinite(downloads.rate) && downloads.rate > 0 ? downloads.rate : 0,
+      art: typeof downloads.art === 'string' && downloads.art.startsWith('/') ? downloads.art : '' });
   if (jobs && jobs.count > 0)
     list.push({ kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
       progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null });
@@ -342,6 +351,8 @@ export function compactValue(activity) {
     // The device's battery is the rim of its disc; the name is the fact.
     case 'device': return String(activity.label || '') || (activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`);
     case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
+    // The meeting's name is the fact; a long one is cut so the island stays narrow.
+    case 'meeting': return activity.title.length > 20 ? activity.title.slice(0, 19).replace(/\s+$/, '') + '…' : activity.title;
     default: return '';
   }
 }
@@ -356,6 +367,8 @@ function capsuleText(activity, view, text) {
       return join(parts);
     }
     case 'game-missed': return activity.apps.slice(0, 3).join(', ');
+    case 'meeting': return [activity.minutes > 0 ? text('In {count} min', { count: activity.minutes }) : '',
+      activity.service ? text('On {service}', { service: activity.service }) : ''].filter(Boolean).join(' · ');
     case 'game-summary': {
       const parts = [activity.title, text('Played {time}', { time: duration(activity.played, text) })];
       if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
@@ -382,6 +395,11 @@ function describe(activity, text, plural) {
         detail: formatTimer(activity.elapsedSeconds), hoverIcon: 'activity/stop-circle', hoverTitle: text('Stop recording') };
     case 'screen-share':
       return { icon: 'activity/cast', tone: 'warning', title: text('Sharing screen'), detail: '', value: text('Live') };
+    case 'meeting': {
+      const view = { icon: 'videocam', tone: 'accent', title: activity.title,
+        detail: activity.minutes > 0 ? text('In {count} min', { count: activity.minutes }) : text('Started') };
+      return activity.service ? Object.assign(view, { hoverIcon: 'videocam', hoverTitle: text('Join') }) : view;
+    }
     case 'focus':
       return { icon: 'activity/target', tone: 'accent', title: text('Focus'), detail: formatTimer(activity.remainingSeconds),
         hoverIcon: 'activity/stop-circle', hoverTitle: text('End focus session') };
@@ -428,6 +446,11 @@ function describe(activity, text, plural) {
       if (activity.title) parts.push(activity.title);
       if (!activity.shaders && activity.total > 0) parts.push(text('{done} of {total}', { done: bytes(activity.done), total: bytes(activity.total) }));
       if (Number.isFinite(activity.progress)) parts.push(`${Math.round(activity.progress * 100)}%`);
+      if (!activity.shaders && activity.rate > 0) {
+        parts.push(text('{rate}/s', { rate: bytes(activity.rate) }));
+        if (activity.total > activity.done)
+          parts.push(text('{time} left', { time: duration(Math.ceil((activity.total - activity.done) / activity.rate), text) }));
+      }
       return { icon: 'activity/download', tone: 'text', busy: true, title, detail: parts.join(' · '), segments: activity.count,
         progress: Number.isFinite(activity.progress) ? activity.progress : null };
     }

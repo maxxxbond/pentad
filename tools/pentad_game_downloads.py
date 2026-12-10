@@ -2,7 +2,7 @@
 """Whether Steam is downloading a game, for game mode (quickshell/services/GameMode.qml).
 
 Prints one JSON object: {"steam": true|false, "downloading": [{"appid": "620", "title": "Portal 2",
-"done": 1048576, "total": 4194304, "phase": "download"|"install"|"update"}], "shaders": [{"appid": "620",
+"done": 1048576, "total": 4194304, "phase": "download"|"install"|"update", "art": "/…/library_600x900.jpg"}], "shaders": [{"appid": "620",
 "title": "Portal 2"}]}. `steam` says whether the Steam client runs; the library is read only then. A
 game counts while its app manifest says an update or download is running and not paused; `done` and
 `total` are the bytes Steam has written to its manifest so far (it does so every few seconds), and
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pentad_sources import HOME, STEAM_ROOTS, STEAM_TOOLS, vdf  # noqa: E402
+from pentad_sources import HOME, STEAM_ROOTS, STEAM_TOOLS, steam_art, vdf  # noqa: E402
 
 # Steam's AppState StateFlags bits.
 UPDATE_RUNNING = 256
@@ -94,8 +94,23 @@ def downloading():
             flags = int(state['StateFlags']) if str(state.get('StateFlags', '')).isdigit() else 0
             if not appid.isdigit() or STEAM_TOOLS.match(title) or flags & UPDATE_PAUSED or not flags & BUSY:
                 continue
-            games.append(dict(appid=appid, title=title, **progress(state, flags)))
+            games.append(dict(appid=appid, title=title, art=art(appid), **progress(state, flags)))
     return games
+
+
+def art(appid):
+    """The game's cover (or its wide header) from Steam's library cache, or "" when there is none."""
+    for name in STEAM_ROOTS:
+        try:
+            cache = (HOME / name).resolve(strict=True) / 'appcache' / 'librarycache'
+        except OSError:
+            continue
+        if not cache.is_dir():
+            continue
+        wide, _icon, cover, _hero, _logo = steam_art(cache, appid)
+        if cover or wide:
+            return str(cover or wide)
+    return ''
 
 
 def number(state, key):

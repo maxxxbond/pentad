@@ -27,6 +27,16 @@ Column {
     // side, the wheel or the arrow keys switch) instead of a row above the player. Always so on the sheet.
     property bool coverSources: sheet
     property real lyricsRoom: 180
+    // A fixed height for the song text and its tools (0: as tall as the lines); see LyricsView.steadyHeight.
+    property real lyricsSteadyHeight: 0
+    // The cover's corner, read against the card's: a continuous corner looks tighter than a round one of
+    // the same size, so the card's corner less the 12 px inset (8) read as a nearly square cover. 12 reads
+    // as the same curve as the card's corner, 12 px further in.
+    readonly property real coverRadius: Metrics.radiusBlock - Metrics.space2
+    // The card's own fill. Inside the centre notch the notch is the card, so it draws none and the live
+    // sound wave lies straight on the notch's colour, fading out before the song text.
+    property color cardFill: sheet ? "transparent" : Theme.tokens.surface
+    readonly property bool onNotch: !sheet && cardFill.a === 0
     signal karaokeChanged(bool enabled)
     property var mediaState: services.media.state
     property var mediaValue: mediaState && mediaState.kind === "ready" ? mediaState.value : ({ players: [], current: null, selectedId: "" })
@@ -77,7 +87,8 @@ Column {
         // is deepened until it reads there.
         return Theme.readable(tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e");
     }
-    spacing: sheet ? Metrics.space2 + 2 : Metrics.space3
+    // In the notch the song text follows the player closely: no card edge stands between them.
+    spacing: sheet ? Metrics.space2 + 2 : onNotch ? Metrics.space1 : Metrics.space3
     width: 420
     visible: !!player
 
@@ -149,11 +160,12 @@ Column {
         width: parent.width
         height: root.sheet ? 138 : 143
         extent: Metrics.radiusBlock
-        fill: root.sheet ? "transparent" : Theme.tokens.surface
+        fill: root.cardFill
         clipContent: true
         AudioWave {
             anchors.fill: parent
             visible: !root.sheet
+            backdrop: !root.onNotch
             services: root.services
             consumerId: root.mediaConsumerId + "-visualizer"
             playing: root.player && root.player.playback === "playing"
@@ -174,7 +186,7 @@ Column {
                 objectName: 'music-player-cover'
                 width: root.sheet ? 104 : 112; height: width
                 anchors.verticalCenter: parent.verticalCenter
-                ContinuousSurface { id: coverMask; anchors.fill: parent; extent: Math.max(0, Metrics.radiusBlock - 12); fill: "white"; visible: false }
+                ContinuousSurface { id: coverMask; anchors.fill: parent; extent: root.coverRadius; fill: "white"; visible: false }
                 ShaderEffectSource { id: coverMaskTexture; anchors.fill: parent; sourceItem: coverMask; hideSource: true; live: true; visible: false }
                 Item {
                     id: coverSource
@@ -203,7 +215,7 @@ Column {
                 }
                 ContinuousSurface {
                     anchors.fill: parent
-                    extent: Math.max(0, Metrics.radiusBlock - 12)
+                    extent: root.coverRadius
                     fill: Theme.tokens.layerWell
                     z: 2
                     visible: cover.status !== Image.Ready
@@ -232,7 +244,7 @@ Column {
                     readonly property bool switchable: root.coverSources && root.players.length > 1
                     readonly property bool shown: switchable && (coverHover.hovered || coverKeys.activeFocus)
                     anchors.fill: parent
-                    extent: Math.max(0, Metrics.radiusBlock - 12)
+                    extent: root.coverRadius
                     fill: Theme.tokens.surface
                     z: 3
                     visible: opacity > 0
@@ -323,7 +335,7 @@ Column {
                     Keys.onSpacePressed: root.cyclePlayer(1)
                     ContinuousSurface {
                         anchors.fill: parent
-                        extent: Math.max(0, Metrics.radiusBlock - 12)
+                        extent: root.coverRadius
                         fill: "transparent"
                         edge: Theme.tokens.accent
                         edgeWidth: Metrics.focusRing
@@ -466,8 +478,6 @@ Column {
                 spacing: Metrics.space1
                 Column {
                     width: parent.width
-                    // The title is centred in the 26 px button row; pull the artist up under it.
-                    spacing: -5
                     Row {
                         width: parent.width
                         height: 26
@@ -479,7 +489,8 @@ Column {
                             text: root.player ? root.player.title || "Untitled" : ""
                             xAlign: 0
                             fontSize: Metrics.textSection
-                            color: Theme.tokens.text
+                            fontWeight: Font.DemiBold
+                            color: Theme.tokens.textStrong
                         }
                         MediaButton {
                             text: "Song lyrics"
@@ -506,11 +517,14 @@ Column {
                             onPressed: root.karaokeChanged(!root.karaokeEnabled)
                         }
                     }
+                    // Artist and album on one quiet line, a full line under the title so neither touches.
                     Text {
+                        objectName: 'music-player-artist'
                         textFormat: Text.PlainText
                         width: parent.width - 52 - 16
-                        height: 13
-                        text: root.player ? root.player.artist || "Unknown artist" : ""
+                        height: 16
+                        text: root.player ? [root.player.artist || "Unknown artist", root.player.album || ""]
+                            .filter(function(part) { return part !== ""; }).join(" · ") : ""
                         color: Theme.tokens.textMuted
                         font.family: Theme.tokens.fontFamily
                         renderType: Text.NativeRendering
@@ -525,19 +539,31 @@ Column {
                     width: parent.width
                     height: 44
                     spacing: Metrics.space2
-                    Text {
-                        textFormat: Text.PlainText
+                    Row {
+                        objectName: 'music-player-time'
                         width: parent.width - timeRow.spacing - playButton.width
                         height: parent.height
-                        text: root.formatTime(root.positionMicros) + " / " + root.formatTime(root.player ? root.player.lengthMicros || 0 : 0)
-                        color: Theme.tokens.textMuted
-                        font.family: Theme.tokens.fontFamily
-                        renderType: Text.NativeRendering
-                        font.pixelSize: Metrics.textBody
-                        font.features: ({ tnum: 1 })
-                        font.capitalization: Font.MixedCase
-                        verticalAlignment: Text.AlignBottom
-                        bottomPadding: Metrics.space1
+                        spacing: Metrics.space1
+                        // The time played reads first; the track's length sits beside it, quieter.
+                        PentadText {
+                            height: parent.height
+                            role: "body"
+                            text: root.formatTime(root.positionMicros, true)
+                            color: Theme.tokens.text
+                            font.weight: Font.Medium
+                            font.features: ({ tnum: 1 })
+                            verticalAlignment: Text.AlignBottom
+                            bottomPadding: Metrics.space1
+                        }
+                        PentadText {
+                            height: parent.height
+                            role: "body"
+                            text: "/ " + root.formatTime(root.player ? root.player.lengthMicros || 0 : 0, true)
+                            color: Theme.tokens.textMuted
+                            font.features: ({ tnum: 1 })
+                            verticalAlignment: Text.AlignBottom
+                            bottomPadding: Metrics.space1
+                        }
                     }
                     MediaButton {
                         id: playButton
@@ -596,8 +622,12 @@ Column {
         x: root.sheet ? Metrics.space4 + Metrics.space1 : 12
         width: parent.width - 2 * x
         visible: root.lyricsOpen
-        compact: root.sheet
-        maximumListHeight: root.sheet ? root.lyricsRoom : 180
+        // Three short lines, the sung one larger in the cover's colour; the full player keeps the
+        // sing-along, search and timing row above them.
+        compact: true
+        tools: !root.sheet
+        maximumListHeight: root.sheet ? root.lyricsRoom : 3 * 26
+        steadyHeight: root.sheet ? 0 : root.lyricsSteadyHeight
         services: root.services
         player: root.player
         positionMicros: root.positionMicros

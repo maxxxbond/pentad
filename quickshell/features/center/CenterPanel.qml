@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import qs.components
@@ -8,6 +9,7 @@ import qs.features.shelf
 import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic
+import "../../logic/continuous-corners.mjs" as CornerGeometry
 import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/firewall.mjs" as FirewallLogic
 import "../../logic/phone.mjs" as PhoneLogic
@@ -107,7 +109,12 @@ Item {
         if (presented && !localSendProbe.running)
             localSendProbe.running = true;
     }
-    onPresentedChanged: probeLocalSend()
+    onPresentedChanged: {
+        probeLocalSend();
+        // A fresh press on the island asks for its scene again; nothing is remembered between openings.
+        if (!presented && services.activity)
+            services.activity.scene = "";
+    }
     Component.onCompleted: probeLocalSend()
     // What the send card says once the files are on their way.
     property string sendDoneText: ""
@@ -143,13 +150,137 @@ Item {
         },
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
-        processRows: nowCard.rowCount,
-        statusLine: nowCard.lineShown,
-        maxWidth: maxWidth
+        maxWidth: maxWidth,
+        playerWidth: rowWidth
     })
     readonly property string shownMessage: message
-    implicitWidth: layout.width
-    implicitHeight: layout.height + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0)
+
+    // The notch: the island's row lists what runs now (the music first, then the processes most
+    // urgent first) and one of them is shown here. The island asks for a scene when it is pressed
+    // (services.activity.scene); the row switches it in place. With only one thing there is no row.
+    readonly property var processes: services.activity && services.activity.processes ? services.activity.processes : []
+    // Important notifications wait as the row's last item (logic/important.mjs importantLight).
+    readonly property var importantLight: stashServices && stashServices.notifications && stashServices.notifications.importantLight
+        ? stashServices.notifications.importantLight : null
+    readonly property var tabs: CenterLogic.notchTabs(processes, available.music, importantLight)
+    readonly property string requestedScene: services.activity && services.activity.scene ? services.activity.scene : ""
+    readonly property string sceneKey: CenterLogic.notchScene(tabs, requestedScene)
+    readonly property bool musicScene: sceneKey === "music"
+    readonly property bool importantScene: sceneKey === "important"
+    readonly property var sceneActivity: {
+        for (let i = 0; i < tabs.length; i++)
+            if (tabs[i].key === sceneKey)
+                return tabs[i].activity;
+        return null;
+    }
+    // Two layers and no more: SurfaceHost wraps the panel in the bar's colour, and inside it one card
+    // hangs from the island's lit item like a folder from its tab (continuous-corners.mjs
+    // notchGeometry). The item, its joins and the card are one colour (`notchFill`, published for the
+    // island), tinted by the cover or the process's state. The island draws the row and that outline
+    // down to the bar's edge and says where its lit item stands (services.activity.notchTabX,
+    // notchTabWidth, notchTabRise); the panel draws the same outline from the edge down, so the lines
+    // meet. The row's items stand `NOTCH_GAP` apart and the card as far under their feet.
+    readonly property bool drawsOwnSurface: true
+    readonly property real tabRise: services.activity && services.activity.notchTabRise > 0 ? services.activity.notchTabRise : CenterLogic.TAB_HEIGHT + Metrics.space1
+    readonly property real rowWidth: services.activity && services.activity.notchRowWidth > 0 ? Math.ceil(services.activity.notchRowWidth) : 0
+    // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
+    readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
+    readonly property real tabsHeight: neck
+    readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
+    onNotchFillChanged: if (services.activity && services.activity.notchFill !== undefined)
+        services.activity.notchFill = notchFill
+    readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
+    readonly property real contentHeight: musicScene ? layout.height : importantScene ? importantView.implicitHeight : processScene.implicitHeight
+    function pickScene(key) {
+        if (services.activity)
+            services.activity.scene = key;
+    }
+    implicitWidth: contentWidth
+    readonly property real notchWidth: presented ? implicitWidth : 0
+    onNotchWidthChanged: if (services.activity && services.activity.notchWidth !== undefined)
+        services.activity.notchWidth = notchWidth
+    readonly property url notchCover: presented && musicPlayer.artState && musicPlayer.artState.kind === "ready" ? musicPlayer.artState.source : ""
+    onNotchCoverChanged: if (services.activity && services.activity.notchCover !== undefined)
+        services.activity.notchCover = notchCover
+    implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? Metrics.space3 : 0)
+    // How much of the panel its host shows while it opens or closes (-1: all). The card ends there with
+    // its own corners, so it grows out of the bar instead of sliding.
+    property real revealHeight: -1
+    readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
+    readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
+        services.activity && services.activity.notchTabX !== undefined ? services.activity.notchTabX : 0,
+        services.activity && services.activity.notchTabWidth !== undefined ? services.activity.notchTabWidth : 0,
+        CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
+    Shape {
+        objectName: "center-notch-surface"
+        // From the tab's top, which the bar covers: only what lies under the bar's edge shows.
+        y: -root.tabRise
+        width: root.width
+        height: root.tabRise + root.shownHeight
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            // The island's part is the colour itself; from the card's top it deepens to the bottom.
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: root.notchShape.cardTop
+                x2: 0
+                y2: root.tabRise + root.height
+                GradientStop {
+                    position: 0
+                    color: root.notchFill
+                }
+                GradientStop {
+                    position: 1
+                    color: Theme.tokens.surfaceRaised
+                }
+            }
+            PathSvg {
+                path: root.notchShape.path || "M 0 0"
+            }
+        }
+    }
+
+    // What a scene's buttons can reach in this shell, and what they do.
+    readonly property var replay: stashServices ? stashServices.instantReplay || null : null
+    readonly property var sceneAbilities: ({
+            stopRecording: !!(replay && replay.recording) || !!(stashServices && stashServices.desktop),
+            replay: !!replay && replay.active === true,
+            resume: !!(stashServices && stashServices.gameMode),
+            timer: !!services.activity && typeof services.activity.timerCommand === "function",
+            activity: !!(stashServices && stashServices.toolWorkspace && stashServices.popups),
+            notifications: !!(stashServices && stashServices.popups),
+            steam: !!(stashServices && stashServices.gameHub)
+        })
+    function runSceneAction(id) {
+        if (readOnly)
+            return;
+        if (id === "stop-recording") {
+            if (replay && replay.recording)
+                replay.toggleRecording();
+            else if (stashServices.desktop)
+                stashServices.desktop.command("record");
+        } else if (id === "save-replay" && replay) {
+            if (typeof replay.saveLast === "function")
+                replay.saveLast(30, "");
+            else
+                replay.save();
+        } else if (id === "open-steam-downloads") {
+            Quickshell.execDetached(["xdg-open", "steam://open/downloads"]);
+        } else if (id === "resume-game" && stashServices.gameMode) {
+            stashServices.gameMode.resume();
+            closeRequested();
+        } else if (id.indexOf("timer-") === 0 && services.activity) {
+            services.activity.timerCommand(id.slice(6));
+        } else if (id === "show-notifications" && stashServices.popups) {
+            stashServices.popups.open("right", outputId);
+            if (stashServices.gameMode)
+                stashServices.gameMode.clearMissed();
+        } else if (id === "show-activity" && stashServices.toolWorkspace) {
+            stashServices.toolWorkspace.showActivity();
+            stashServices.popups.open("left", outputId);
+        }
+    }
 
     // The activity facade has no text(); the full services carry the shell language.
     function tr(source, args) {
@@ -263,18 +394,48 @@ Item {
         sendCard.waiting = [];
     }
 
+    ProcessScene {
+        id: processScene
+        y: root.tabsHeight
+        width: root.width
+        visible: !root.musicScene && !root.importantScene && !!scene
+        activity: root.sceneActivity
+        can: root.sceneAbilities
+        visualizer: root.services.visualizer || null
+        text: root.tr
+        plural: function (count, one, other) {
+            return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
+        }
+        onActionRequested: id => root.runSceneAction(id)
+    }
+
+    ImportantScene {
+        id: importantView
+        y: root.tabsHeight
+        width: root.width
+        visible: root.importantScene
+        services: root.stashServices
+        outputId: root.outputId
+        shown: root.presented && root.importantScene
+        onCloseRequested: root.closeRequested()
+    }
+
     Item {
         id: grid
         objectName: "center-grid"
         x: Math.round((root.width - width) / 2)
+        y: root.tabsHeight
         width: root.layout.width
         height: root.layout.height
+        // The player and its widgets are the music's scene; a process's scene stands in their place.
+        visible: root.musicScene
 
         // One raised card under each widget, as the control center draws its own. The corners are
         // concentric with the panel's: its radius less the padding between them.
         Repeater {
             model: root.layout.cards
-            delegate: Rectangle {
+            // The same continuous corners as the player's own card and the panel, not round ones.
+            delegate: ContinuousSurface {
                 required property var modelData
                 // The playing player draws its own card in the cover's colour.
                 visible: modelData.id !== "music" || !musicPlayer.player
@@ -282,8 +443,9 @@ Item {
                 y: modelData.y
                 width: modelData.width
                 height: modelData.height
-                radius: Metrics.radiusBlock
-                color: Theme.tokens.surfaceRaised
+                extent: Metrics.radiusBlock
+                fill: Theme.tokens.surface
+                clipContent: false
             }
         }
         // The full player on its card: cover, title, seek, transport, and the song text inside it.
@@ -300,11 +462,16 @@ Item {
             MusicCard {
                 id: musicPlayer
                 width: parent.width
+                // The notch is the player's card: no second fill inside it.
+                cardFill: "transparent"
                 // The full player: its card takes the cover's colour with the live sound wave behind
                 // the controls, the source on top, the song text with its search and timing below.
                 sheet: false
                 // No source row above it: the sources show over the cover on hover.
                 coverSources: true
+                // The song text keeps one room from track to track (its tools, then three lines), so the
+                // panel does not jump while it loads or between songs.
+                lyricsSteadyHeight: 36 + Metrics.space1 + 3 * 26
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
@@ -406,21 +573,6 @@ Item {
                 presented: root.presented
             }
         }
-        // What runs now and the quiet line of batteries and weather, under the player.
-        ProcessCard {
-            id: nowCard
-            box: root.card("now")
-            activities: root.services.activity && root.services.activity.processes ? root.services.activity.processes : []
-            phone: root.phone
-            devices: root.stashServices && root.stashServices.deviceBatteries && root.stashServices.deviceBatteries.state && root.stashServices.deviceBatteries.state.kind === "ready" ? root.stashServices.deviceBatteries.state.value.devices || [] : []
-            weather: root.stashServices ? root.stashServices.weather || null : null
-            weatherSettings: root.weatherSettings
-            presented: root.presented
-            text: root.tr
-            plural: function (count, one, other) {
-                return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
-            }
-        }
         AgendaList {
             objectName: "center-card-agenda"
             box: root.card("agenda")
@@ -476,7 +628,7 @@ Item {
     }
     PentadText {
         id: messageText
-        y: grid.height + Metrics.space2
+        y: root.tabsHeight + root.contentHeight + Metrics.space2
         x: grid.x
         width: grid.width
         visible: !!root.shownMessage

@@ -28,4 +28,11 @@ QtObject {
         }
         return null
     }
+
+    // The app says its icon carries important news (StatusNotifierItem NeedsAttention): the bar takes it
+    // out of the drawer while it lasts.
+    function needsAttention(id) {
+        var item = nativeItemFor(id)
+        return !!item && item.status === Status.NeedsAttention
+    }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addPlayTime, addSession, dayOf, downloadActivity, highlightSeconds, hubDefaults, hubSettings,
+  addPlayTime, addSession, dayOf, downloadActivity, downloadRate, highlightSeconds, hubDefaults, hubSettings,
   keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseKeys, parsePlayTime,
   playTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
 } from '../../quickshell/logic/game-hub.mjs';
@@ -132,14 +132,28 @@ test('finished sessions are kept for the hub, the newest 40', () => {
 
 test('Steam downloads show their progress on the island', () => {
   const progress = parseDownloadProgress(JSON.stringify({ steam: true,
-    downloading: [{ appid: '730', title: 'Counter-Strike 2', done: 25, total: 100, phase: 'update' }, { appid: 'x' }],
+    downloading: [{ appid: '730', title: 'Counter-Strike 2', done: 25, total: 100, phase: 'update', art: '/steam/730/library_600x900.jpg' }, { appid: 'x' }],
     shaders: [{ appid: '570', title: 'Dota 2' }] }));
   assert.equal(progress.downloading.length, 1);
-  assert.deepEqual(downloadActivity(progress), { title: 'Counter-Strike 2', count: 1, progress: 0.25, shaders: false, done: 25, total: 100 });
+  assert.deepEqual(downloadActivity(progress), { title: 'Counter-Strike 2', count: 1, progress: 0.25, shaders: false, done: 25, total: 100,
+    rate: 0, art: '/steam/730/library_600x900.jpg' });
+  assert.equal(downloadActivity(progress, 40).rate, 40);
   assert.deepEqual(downloadActivity({ downloading: [], shaders: progress.shaders }),
     { title: 'Dota 2', count: 1, progress: null, shaders: true, done: 0, total: 0 });
   assert.equal(downloadActivity({ downloading: [], shaders: [] }), null);
   assert.deepEqual(parseDownloadProgress('x'), { steam: false, downloading: [], shaders: [] });
+});
+
+test('the download speed comes from two samples and starts over when the games change', () => {
+  const at = n => ({ downloading: [{ appid: '730', phase: 'download', done: n, total: 1000 }] });
+  let sample = downloadRate(null, at(100), 0);
+  assert.equal(sample.rate, 0);
+  sample = downloadRate(sample, at(300), 4000);
+  assert.equal(sample.rate, 50);
+  sample = downloadRate(sample, at(700), 8000);
+  assert.equal(sample.rate, 75);
+  assert.equal(downloadRate(sample, at(600), 12000).rate, 0);
+  assert.equal(downloadRate(sample, { downloading: [{ appid: '570', phase: 'download', done: 900, total: 1000 }] }, 12000).rate, 0);
 });
 
 test('the highlights of the day join today\'s clips in order', () => {

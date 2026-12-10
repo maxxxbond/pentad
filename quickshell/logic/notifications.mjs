@@ -324,6 +324,14 @@ export function createNotificationController(sessionId, scheduler, effects) {
         publish();
       } else visibleCenters.delete(outputId);
     },
+    // Marks these records read: the notch sheet showed them (logic/important.mjs reads `read` as seen).
+    markRead: function(keys) {
+      const wanted = new Set((Array.isArray(keys) ? keys : []).map(String));
+      if (!state.history.some((record) => !record.read && wanted.has(record.key))) return;
+      state = Object.assign({}, state, { history: state.history.map((record) =>
+        record.read || !wanted.has(record.key) ? record : Object.assign({}, record, { read: true })) });
+      publish();
+    },
     setPresented: function(key, isPresented) {
       if (!hasLivePopup(key)) return;
       if (!isPresented) {

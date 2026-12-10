@@ -102,7 +102,27 @@ ComboBox {
             });
         }
     }
+    // A list wider than the box starts at the box's leading edge. Where that would run past the
+    // window (a narrow box at the end of a settings row), it lines up with the trailing edge
+    // instead, and either way it stays a small gap inside the window.
+    property real listX: mirroredLayout ? width - popup.width : 0
+    function fitListX() {
+        const listWidth = popup.width;
+        const leading = mirroredLayout ? width - listWidth : 0;
+        const trailing = mirroredLayout ? 0 : width - listWidth;
+        const window = Window.window;
+        if (!window || window.width <= 0) {
+            listX = leading;
+            return;
+        }
+        const left = mapToItem(null, 0, 0).x;
+        const inset = Metrics.space2;
+        const fits = x => left + x >= inset && left + x + listWidth <= window.width - inset;
+        const x = fits(leading) || !fits(trailing) ? leading : trailing;
+        listX = Math.min(Math.max(x, inset - left), window.width - inset - left - listWidth);
+    }
     function showList() {
+        fitListX();
         listOpen = true;
         listShown = true;
         pickPending = false;
@@ -514,7 +534,7 @@ ComboBox {
         id: list
         y: control.height + control.listGap
         width: Math.max(control.width, 180)
-        x: control.mirroredLayout ? control.width - width : 0
+        x: control.listX
         height: Math.max(0, menuSpring.value)
         padding: control.listPadding
         opacity: control.clamp01(fadeSpring.value)

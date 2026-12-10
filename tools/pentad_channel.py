@@ -44,6 +44,9 @@ TIMER_INTERVAL = "10min"
 GIT_TIMEOUT = 300
 BUILD_TIMEOUT = 1800
 STOP_TIMEOUT = 5.0
+NOTIFY_TIMEOUT = 10.0  # one notify-send attempt
+NOTIFY_AFTER_RESTART = 30.0  # how long a restarted shell gets to take notifications again
+NOTIFY_RETRY = 1.0
 GAME_MARKERS = ("SteamLaunch", "gamescope")
 
 
@@ -275,10 +278,28 @@ def busy() -> str | None:
     return None
 
 
-def notify(summary: str, body: str) -> None:
-    if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "--app-name=Pentad", summary, body], capture_output=True, timeout=10,
-                       check=False, stdin=subprocess.DEVNULL)
+def notify(summary: str, body: str, wait: float = 0.0) -> bool:
+    """Show a desktop notification; never fails or blocks the caller for long.
+
+    Pentad itself is the notification server, so right after a restart nobody may own the name yet and
+    notify-send fails or hangs on D-Bus until the new shell answers. `wait` is how long to keep trying
+    for the shell to come back; a notification that cannot be shown is dropped, the update stands.
+    """
+    if not shutil.which("notify-send"):
+        return False
+    deadline = time.monotonic() + max(wait, NOTIFY_TIMEOUT)
+    while True:
+        remaining = deadline - time.monotonic()
+        try:
+            done = subprocess.run(["notify-send", "--app-name=Pentad", summary, body], capture_output=True,
+                                  timeout=max(remaining, 1.0), check=False, stdin=subprocess.DEVNULL)
+        except (subprocess.TimeoutExpired, OSError):
+            return False
+        if done.returncode == 0:
+            return True
+        if time.monotonic() + NOTIFY_RETRY > deadline or wait <= 0:
+            return False
+        time.sleep(NOTIFY_RETRY)
 
 
 def timer_paths() -> tuple[Path, Path]:
@@ -394,7 +415,8 @@ def update(out, automatic: bool, force: bool = False) -> int:
     out(f"Dev updated to {commit[:9]} {subject}")
     if not started:
         out("Pentad is stopped; start it with: pentad start")
-    notify("Pentad dev updated", subject)
+    # The shell was just restarted and is the notification server: give it time to come back.
+    notify("Pentad dev updated", subject, wait=NOTIFY_AFTER_RESTART if started else 0.0)
     return 0
 
 

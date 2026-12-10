@@ -9,6 +9,9 @@ Item {
     property bool playing: false
     property color accent: Theme.tokens.accent
     property string artworkSource: ""
+    // The wave's own backdrop (tint, blurred cover, veil). Off when it lies on a surface that already
+    // carries the colour, such as the centre notch: then only the hills draw, fading out at the foot.
+    property bool backdrop: true
     property int bandCount: 12
     property var bands: []
     property var targetBands: []
@@ -119,12 +122,14 @@ Item {
     readonly property color ground: light ? Theme.tokens.surfaceRaised : Qt.rgba(20 / 255, 21 / 255, 24 / 255, 1)
     Rectangle {
         anchors.fill: parent
+        visible: root.backdrop
         color: Qt.rgba(root.accent.r * 0.12 + root.ground.r * 0.88,
             root.accent.g * 0.12 + root.ground.g * 0.88,
             root.accent.b * 0.12 + root.ground.b * 0.88, 1)
     }
     Shape {
         anchors.fill: parent
+        visible: root.backdrop
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: 'transparent'
@@ -149,14 +154,14 @@ Item {
         cache: false
         sourceSize.width: 512
         sourceSize.height: 512
-        visible: String(source) !== ""
+        visible: root.backdrop && String(source) !== ""
         opacity: 0.42
         layer.enabled: visible
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 48; blur: 0.82 }
     }
     Rectangle {
         anchors.fill: parent
-        visible: root.artworkSource !== ""
+        visible: root.backdrop && root.artworkSource !== ""
         gradient: Gradient {
             orientation: Gradient.Horizontal
             // A veil in the card's own tone keeps the blurred cover behind the text quiet.
@@ -171,7 +176,14 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         layer.enabled: true
         layer.smooth: true
-        layer.effect: MultiEffect { blurEnabled: true; blurMax: 4; blur: 0.4 }
+        layer.effect: MultiEffect {
+            blurEnabled: true; blurMax: 4; blur: 0.4
+            // Without a backdrop the hills fade out towards the foot, so nothing ends in a hard line.
+            maskEnabled: !root.backdrop
+            maskSource: footFade
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+        }
         ShapePath {
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 0; y2: root.height
@@ -198,6 +210,20 @@ Item {
             }
             strokeColor: "transparent"
             PathPolyline { path: root.hillPoints(0.56, 4.2) }
+        }
+    }
+    Item {
+        id: footFade
+        anchors.fill: parent
+        visible: false
+        layer.enabled: !root.backdrop
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.tokens.text }
+                GradientStop { position: 0.45; color: Theme.tokens.text }
+                GradientStop { position: 1; color: Qt.alpha(Theme.tokens.text, 0) }
+            }
         }
     }
 }

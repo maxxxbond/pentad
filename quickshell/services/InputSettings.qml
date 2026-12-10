@@ -30,9 +30,12 @@ QtObject {
     property string lastError: ''
     readonly property var document: config && config.documents && config.documents.input ? config.documents.input : ({})
     readonly property var overrides: document.overrides || ({})
+    // Each touchpad gesture's switch (logic/input-settings.mjs `gestures`), fallbacks filled in.
+    readonly property var gestures: Rules.gestureStates(document.gestures)
     readonly property bool ready: !!config && !!config.documentStates && !!config.documentStates.input && config.documentStates.input.kind === 'ready'
     // What was last sent to Hyprland, to tell a removed override from an unchanged one.
     property var applied: ({})
+    property var appliedGestures: ({})
 
     function value(key) {
         return Rules.valueOf(key, root.overrides, root.live);
@@ -54,15 +57,23 @@ QtObject {
             next = Rules.withOverride(next, key, undefined);
         return root.save(next);
     }
-    function save(overrides) {
+    function save(overrides, gestures) {
         if (!root.config || root.preview) {
             root.live = Object.assign({}, root.live, overrides);
             return '';
         }
         return root.config.save('input', {
             schemaVersion: 1,
-            overrides: overrides
+            overrides: overrides,
+            gestures: gestures === undefined ? (root.document.gestures || {}) : gestures
         });
+    }
+    function setGesture(id, on) {
+        if (!Rules.gesture(id))
+            return '';
+        const next = Object.assign({}, root.document.gestures || {});
+        next[id] = on === true;
+        return root.save(root.overrides, next);
     }
 
     // ---- applying ----
@@ -74,7 +85,11 @@ QtObject {
         const current = root.overrides;
         root.applied = current;
         const removed = Object.keys(previous).some(key => !(key in current));
-        if (removed) {
+        const gesturesBefore = root.appliedGestures;
+        const gesturesNow = root.gestures;
+        root.appliedGestures = gesturesNow;
+        const gestureOff = Object.keys(gesturesBefore).some(key => gesturesBefore[key] && !gesturesNow[key]);
+        if (removed || gestureOff) {
             // Hyprland's own values come back with a reload; configreloaded applies the rest again.
             root.queue = root.queue.concat([['hyprctl', 'reload']]);
         } else {
@@ -83,6 +98,11 @@ QtObject {
                 if (previous[key] !== current[key])
                     changed[key] = current[key];
             root.queue = root.queue.concat(Rules.commands(changed, !!Hyprland.usingLua));
+            const added = {};
+            for (const key in gesturesNow)
+                if (gesturesNow[key] && !gesturesBefore[key])
+                    added[key] = true;
+            root.queue = root.queue.concat(Rules.gestureCommands(added, !!Hyprland.usingLua));
         }
         root.next();
     }
@@ -90,11 +110,14 @@ QtObject {
         if (!root.ready || root.preview || root.safeMode)
             return;
         root.applied = root.overrides;
-        root.queue = root.queue.concat(Rules.commands(root.overrides, !!Hyprland.usingLua));
+        root.appliedGestures = root.gestures;
+        root.queue = root.queue.concat(Rules.commands(root.overrides, !!Hyprland.usingLua))
+            .concat(Rules.gestureCommands(root.gestures, !!Hyprland.usingLua));
         root.next();
     }
 
     onOverridesChanged: Qt.callLater(root.sync)
+    onGesturesChanged: Qt.callLater(root.sync)
     onReadyChanged: if (ready)
         Qt.callLater(root.applyAll)
 

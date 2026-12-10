@@ -81,6 +81,7 @@ PanelWindow {
     readonly property int shadowRoom: Metrics.overlayShadowRoom
     readonly property int bottomRoom: !sideSurface || sideSurfaceHeightOverride > 0 ? shadowRoom : 0
     // The center panel sets its own width in whole cells (features/center); the shoulders and padding go around it.
+    readonly property bool ownSurface: !sideSurface && !!body.item && body.item.drawsOwnSurface === true
     readonly property real activityWidth: body.item && body.item.implicitWidth > 0 ? body.item.implicitWidth : 420
     implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + shadowRoom
         : activityWidth + 2 * (shoulder + Metrics.activityPadding) + 2 * shadowRoom
@@ -89,7 +90,7 @@ PanelWindow {
             ? Math.min(sideSurfaceHeightOverride, barWindow.screen ? barWindow.screen.height : 800) + bottomRoom
             : 0)
         : Math.min(Math.max(0, (barWindow.screen ? barWindow.screen.height : 800) - services.config.documents.layout.barHeight - 48),
-            Math.max(128, body.implicitHeight + 2 * Metrics.activityPadding)) + bottomRoom
+            Math.max(128, body.implicitHeight + (ownSurface ? 1 : 2) * Metrics.activityPadding)) + bottomRoom
     anchors.top: true
     anchors.bottom: !parked && sideSurface && sideSurfaceHeightOverride <= 0
     anchors.left: shownSurface === 'left'
@@ -270,23 +271,41 @@ PanelWindow {
             across: jellyScale.across
             neck: spread
             visible: !popup.sideSurface
+            // In the bar's colour: the bar wraps what opens from it. A body that draws its own card (the
+            // centre's notch, hanging from the island's lit item) sits right under the bar's edge.
             enabled: popup.surface !== ''
-            PentadScrollView {
-                id: scroller
-                x: outline.shoulder + Metrics.activityPadding
-                y: Metrics.activityPadding - outline.baseHeight * (1 - popup.travel) + outline.tucked
-                width: parent.width - 2 * x
-                height: Math.max(0, outline.baseHeight - 2 * Metrics.activityPadding)
-                contentWidth: availableWidth
-                opacity: popup.contentReveal
-                Loader {
-                    id: body
-                    width: scroller.availableWidth
-                    sourceComponent: popup.activityComponent || popup.shownComponent
-                    active: popup.activityComponent ? popup.activityPrepared : popup.open && !popup.sideSurface
-                    asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'activity')
-                    visible: popup.open && popup.shownSurface === 'activity'
-                    height: item ? item.implicitHeight : 0
+            // What of the content shows: all of it, or for a body with its own card, as much as the
+            // surface has grown, less the inset under it; the body is told so its card ends there too.
+            Item {
+                id: reveal
+                width: parent.width
+                height: popup.ownSurface ? Math.max(0, outline.tucked + outline.grown - Metrics.activityPadding) : parent.height
+                clip: popup.ownSurface
+                Binding {
+                    when: popup.ownSurface && !!body.item && body.item.revealHeight !== undefined
+                    target: body.item
+                    property: "revealHeight"
+                    value: reveal.height - scroller.y
+                }
+                PentadScrollView {
+                    id: scroller
+                    x: outline.shoulder + Metrics.activityPadding
+                    // A body with its own card does not slide: it hangs from the bar and is uncovered as the
+                    // surface grows, so it never parts from what it hangs from.
+                    y: popup.ownSurface ? outline.tucked : Metrics.activityPadding - outline.baseHeight * (1 - popup.travel) + outline.tucked
+                    width: parent.width - 2 * x
+                    height: Math.max(0, outline.baseHeight - (popup.ownSurface ? 1 : 2) * Metrics.activityPadding)
+                    contentWidth: availableWidth
+                    opacity: popup.contentReveal
+                    Loader {
+                        id: body
+                        width: scroller.availableWidth
+                        sourceComponent: popup.activityComponent || popup.shownComponent
+                        active: popup.activityComponent ? popup.activityPrepared : popup.open && !popup.sideSurface
+                        asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'activity')
+                        visible: popup.open && popup.shownSurface === 'activity'
+                        height: item ? item.implicitHeight : 0
+                    }
                 }
             }
         }

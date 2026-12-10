@@ -4,6 +4,7 @@ import Quickshell
 import qs.components
 import qs.theme
 import "../../logic/notifications.mjs" as Policy
+import "../../logic/important.mjs" as Important
 
 FocusScope {
     id: root
@@ -38,13 +39,25 @@ FocusScope {
     // The one-line look opens to the full card while the pointer or focus is on it.
     // A notice says it all in its title (see Policy.isNotice) and rests as a one-line capsule in every look.
     readonly property bool notice: groupCount <= 1 && message.detail === "" && Policy.isNotice(record)
-    readonly property bool compact: notice || (variant === "line" && !engaged && !expanded && !replyOpen)
+    readonly property bool compact: !markOpen && (notice || (variant === "line" && !engaged && !expanded && !replyOpen))
     // Cards without app buttons get one Open button, so a request can be answered without reading it all.
     // A desktop entry is only launched outside preview and safe mode, so the button needs a live default there.
     readonly property bool offersOpen: !notice && Policy.offersOpen(record)
         && (Policy.hasDefaultAction(record) || !(services.preview || services.safeMode))
     // The close button and the expand chevron appear on hover or focus; at rest the card shows its time.
     readonly property bool showControls: engaged
+    // The star was pressed and the record has more than one thing to mark: the action row offers them
+    // (its sender, its whole app) in place of its buttons, so nothing covers the card.
+    property bool markOpen: false
+    readonly property var markOptions: markOpen ? Important.markChoices(record) : []
+    onEngagedChanged: if (!engaged) markOpen = false
+    // Why the record is important (logic/important.mjs), and whether its star can change that: calls and
+    // critical records are always important, and hidden or preview cards keep their rules as they are.
+    readonly property var importance: services.notifications && typeof services.notifications.importanceOf === "function"
+        ? services.notifications.importanceOf(record) : null
+    readonly property bool markable: !hidden && !services.preview && !services.safeMode && !!services.notifications
+        && typeof services.notifications.setImportant === "function"
+        && !(importance && (importance.reason === "call" || importance.reason === "critical"))
     readonly property int pad: notice ? 8 : bold ? 20 : 12
     // The app icon holds the left column in every look, so the sender reads first.
     readonly property int iconSize: notice ? 24 : bold ? 44 : variant === "line" ? 32 : 36
@@ -80,6 +93,10 @@ FocusScope {
     // otherwise read its children as invisible and keep the body hidden after the window shows.
     readonly property bool hasBody: message.detail !== "" || hasImage
     readonly property bool hasActions: buttons.length > 0 || (canReply && !replyOpen) || offersOpen
+    // A folded stack with nothing to press keeps its unfold chevron at the end of the last text line
+    // instead of on a row of its own, so the stack is no taller than one card.
+    readonly property bool inlineUnfold: groupCount > 1 && !compact && !hasActions && !hasImage
+    readonly property int inlineUnfoldRoom: Metrics.controlSmall + Metrics.space2
     readonly property var timeLabels: ({
         now: services.text("now"), minutes: services.text("min"),
         hours: services.text("h"), yesterday: services.text("Yesterday"),
@@ -102,6 +119,10 @@ FocusScope {
     Keys.onReturnPressed: root.activate()
     Keys.onEnterPressed: root.activate()
     Keys.onDeletePressed: root.dismiss()
+    Keys.onEscapePressed: function(event) {
+        event.accepted = root.markOpen;
+        root.markOpen = false;
+    }
 
     function dismiss() {
         if (groupKey !== "") services.notifications.clearGroup(groupKey);
@@ -303,7 +324,7 @@ FocusScope {
                 readonly property Item topLine: root.source && !root.compact ? appLabel : headlineLabel
                 // The time slot keeps one width at rest and on hover, so nothing beside it moves.
                 readonly property real slot: Math.max(timeLabel.implicitWidth + (unreadDot.visible ? unreadDot.width + 6 : 0),
-                    clearButton.width)
+                    clearButton.width + (root.markable ? starButton.width : 0))
                 readonly property real chipRoom: repeatChip.visible ? repeatChip.width + Metrics.space2 : 0
                 // What the first text line may use, left of the count and the time slot.
                 readonly property real lineRoom: Math.max(0, lead.width - root.indent - lead.trailInset - slot - Metrics.space2 - chipRoom)
@@ -335,7 +356,8 @@ FocusScope {
                         width: Math.max(height, groupBadgeLabel.implicitWidth + 10)
                         height: 20
                         radius: Math.min(width, height) / 2
-                        color: root.groupUnread > 0 ? Theme.tokens.accent : Theme.tokens.layerHover
+                        // Read: an opaque chip a clear step above the icon well, not a wash that muddies it.
+                        color: root.groupUnread > 0 ? Theme.tokens.accent : Qt.tint(card.fill, Theme.tokens.layerTrack)
                         // A ring of the card's own colour cuts the badge out of the icon well.
                         border.width: 2
                         border.color: card.fill
@@ -398,9 +420,10 @@ FocusScope {
                     y: root.compact ? Math.round((root.band - root.titleLine) / 2)
                         : root.source ? root.metaLine : 0
                     // On one line the title keeps its natural width while the detail still gets a readable share.
-                    width: root.compact && root.message.detail !== ""
+                    width: (root.compact && root.message.detail !== ""
                         ? Math.min(Math.ceil(headlineNatural.advanceWidth), Math.max(lead.lineRoom * 0.5, lead.lineRoom - 96))
-                        : root.source && !root.compact ? lead.width - root.indent : lead.lineRoom
+                        : root.source && !root.compact ? lead.width - root.indent : lead.lineRoom)
+                        - (root.inlineUnfold && !root.hasBody ? root.inlineUnfoldRoom : 0)
                     text: root.message.headline
                     textFormat: Text.PlainText
                     role: root.bold && !root.notice ? "section" : "body"
@@ -471,6 +494,30 @@ FocusScope {
                     Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
                 }
 
+                // Mark as important: the sender or the app joins the list, so it lights the notch until
+                // seen. The star is accent while the record is important, and then takes it off the list.
+                HeaderButton {
+                    id: starButton
+                    objectName: "notification-important-button"
+                    anchors.right: clearButton.left
+                    anchors.verticalCenter: timeLabel.verticalCenter
+                    opacity: root.showControls && root.markable ? 1 : 0
+                    visible: opacity > 0
+                    ink: root.importance ? Theme.tokens.accent : Theme.tokens.textMuted
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/notifications/star-symbolic.svg")
+                    accessibleName: root.importance ? root.services.text("Not important") : root.services.text("Mark as important")
+                    onClicked: {
+                        if (root.importance) {
+                            root.services.notifications.setImportant(root.record, false);
+                            return;
+                        }
+                        const choices = Important.markChoices(root.record);
+                        if (choices.length === 1) root.services.notifications.setImportant(root.record, true, choices[0].kind);
+                        else root.markOpen = !root.markOpen;
+                    }
+                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
+                }
+
                 // The same notification sent again folds into this card and counts here.
                 Rectangle {
                     id: repeatChip
@@ -496,6 +543,21 @@ FocusScope {
                         wrapMode: Text.NoWrap
                     }
                 }
+                HeaderButton {
+                    id: inlineUnfoldButton
+                    objectName: "notification-inline-unfold"
+                    readonly property real lastLineCentre: root.message.detail !== ""
+                        ? bodyRow.y + bodyRow.height - root.detailLine / 2
+                        : headlineLabel.y + headlineLabel.height - root.titleLine / 2
+                    anchors.right: parent.right
+                    y: Math.round(lastLineCentre - height / 2)
+                    width: Metrics.controlSmall
+                    controlHeight: Metrics.controlSmall
+                    visible: root.inlineUnfold
+                    chevron: "down"
+                    accessibleName: root.services.text("Show all {count}", { count: root.groupCount })
+                    onClicked: root.groupExpandRequested()
+                }
                 // The detail sits under the title; a picture the app sent becomes a thumbnail beside it.
                 Item {
                     id: bodyRow
@@ -507,7 +569,8 @@ FocusScope {
                     PentadText {
                         id: detailLabel
                         objectName: "notification-detail"
-                        width: Math.max(0, bodyRow.width - (root.hasImage ? thumbnail.width + 8 : 0))
+                        width: Math.max(0, bodyRow.width - (root.hasImage ? thumbnail.width + 8 : 0)
+                            - (root.inlineUnfold ? root.inlineUnfoldRoom : 0))
                         visible: text !== ""
                         text: root.message.detail
                         textFormat: Text.PlainText
@@ -552,7 +615,7 @@ FocusScope {
                 x: root.indent - (root.bold ? 10 : 0)
                 width: content.width - x
                 height: Math.max(actions.height, canExpand ? expandButton.height : 0)
-                visible: !root.compact && (root.hasActions || canExpand)
+                visible: !root.compact && (root.hasActions || root.markOpen || (canExpand && !root.inlineUnfold))
                 HeaderButton {
                     id: expandButton
                     anchors.right: parent.right
@@ -570,7 +633,7 @@ FocusScope {
                     objectName: "notification-actions-flow"
                     width: parent.width - (actionRow.canExpand ? expandButton.width + Metrics.space2 : 0)
                     spacing: root.bold ? 4 : 8
-                    visible: root.hasActions
+                    visible: root.hasActions && !root.markOpen
                     Repeater {
                         model: root.buttons
                         delegate: ActionPill {
@@ -603,6 +666,32 @@ FocusScope {
                         text: root.services.text("Open")
                         accessibleName: root.services.text("Open {name}", { name: root.appName })
                         onClicked: root.activate()
+                    }
+                }
+                // Mark as important: the sender, or everything from the app.
+                Flow {
+                    id: markRow
+                    objectName: "notification-mark-choices"
+                    width: actions.width
+                    spacing: root.bold ? 4 : 8
+                    visible: root.markOpen
+                    Repeater {
+                        model: root.markOptions
+                        delegate: ActionPill {
+                            required property var modelData
+                            required property int index
+                            width: Math.min(implicitWidth, markRow.width)
+                            primary: index === 0
+                            quiet: root.bold
+                            glyph: Qt.resolvedUrl("../../assets/icons/material/notifications/star-symbolic.svg")
+                            text: modelData.kind === "person" ? modelData.name : root.services.text("All from {app}", { app: modelData.name })
+                            accessibleName: modelData.kind === "person" ? root.services.text("Mark {name} as important", { name: modelData.name })
+                                : root.services.text("Mark everything from {app} as important", { app: modelData.name })
+                            onClicked: {
+                                root.services.notifications.setImportant(root.record, true, modelData.kind);
+                                root.markOpen = false;
+                            }
+                        }
                     }
                 }
             }

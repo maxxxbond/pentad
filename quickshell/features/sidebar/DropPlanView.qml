@@ -437,12 +437,13 @@ Item {
         }
     }
 
-    // The Stash keeps anything, so a drag always has somewhere to go.
+    // The Stash keeps anything, so a drag always has somewhere to go. With the Stash card above the
+    // plan, that card is the target and this row is not needed.
     Item {
         id: stash
         objectName: 'sidebar-drop-stash'
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: root.sidebar.stashWritable ? 56 : 0
+        height: root.sidebar.stashWritable && !root.sidebar.stashCardShown ? 56 : 0
         visible: height > 0
         transform: Arrival { order: 4 }
         ContinuousSurface {

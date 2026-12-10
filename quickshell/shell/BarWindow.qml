@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import "../services"
 import "../features/bar"
 import '../features/center'
@@ -9,6 +10,7 @@ import '../features/notifications'
 import '../features/sidebar'
 import qs.components
 import qs.theme
+import "../logic/bar-behaviour.mjs" as Behaviour
 
 PanelWindow {
     id: window
@@ -39,6 +41,9 @@ PanelWindow {
         function onChanged() {
             if (window.services.popups.outputId === window.outputId && window.services.popups.surface)
                 window.lastSurface = window.services.popups.surface;
+            // A menu takes the keyboard from here on.
+            if (window.services.popups.surface || window.services.popups.children.length > 0)
+                window.leaveKeyboard();
         }
     }
     readonly property alias barFace: bar
@@ -46,8 +51,77 @@ PanelWindow {
     // input. The window and its reserved space stay, so nothing behind the game moves.
     readonly property bool gameHidden: !!services.gameMode && services.gameMode.barHiddenOn !== ""
         && services.gameMode.barHiddenOn === outputId
+    // Settings → Bar → Hide automatically (logic/bar-behaviour.mjs). Game mode's own hide wins on the
+    // game's screen.
+    readonly property bool autoHide: window.services.config.documents.layout.barAutoHide === true && !window.gameHidden
+    readonly property bool menuOpenHere: {
+        const popups = window.services.popups;
+        if (!popups) return false;
+        return popups.surfaces.some(entry => entry.output === window.outputId) || popups.children.length > 0;
+    }
+    property bool edgeHovered: false
+    property bool dragAtEdge: false
+    readonly property bool revealWanted: Behaviour.shown(window.autoHide, {
+        pointer: stageHover.hovered,
+        edge: window.edgeHovered,
+        menu: window.menuOpenHere,
+        superHeld: window.services.workspaceHeld && !window.services.navigation.active,
+        keyboard: window.keyboardActive,
+        drag: window.dragAtEdge || dragIngress.inside
+    })
+    // Lags revealWanted by a moment when it ends, so a pointer that slips off does not flicker the bar.
+    property bool revealed: true
+    onRevealWantedChanged: {
+        if (window.revealWanted) {
+            hideTimer.stop();
+            window.revealed = true;
+        } else {
+            hideTimer.restart();
+        }
+    }
+    onAutoHideChanged: {
+        hideTimer.stop();
+        window.revealed = window.revealWanted;
+    }
+    Timer {
+        id: hideTimer
+        interval: Behaviour.hideDelay
+        onTriggered: window.revealed = window.revealWanted
+    }
+    readonly property bool barHidden: window.gameHidden || (window.autoHide && !window.revealed)
+    // The edge strip goes away once the bar is out; the bar's own hover takes over from there.
+    onBarHiddenChanged: if (!window.barHidden) window.edgeHovered = false
     // Where cards that sit under the bar start: below the bar, or at the top edge while it is hidden.
-    readonly property int belowBar: gameHidden ? 0 : services.config.documents.layout.barHeight
+    readonly property int belowBar: window.barHidden ? 0 : window.services.config.documents.layout.barHeight
+
+    // ---- keyboard (Settings → Shortcuts → Focus the bar, Super+F2) ----
+    // The bar takes the keyboard until Escape, an activation, a click elsewhere or a menu opening.
+    property bool keyboardActive: false
+    function enterKeyboard() {
+        if (window.services.preview || window.gameHidden) return;
+        window.keyboardActive = true;
+        hideTimer.stop();
+        window.revealed = true;
+        Qt.callLater(function() { if (window.keyboardActive) bar.focusKeyboard('first'); });
+    }
+    function leaveKeyboard() {
+        if (!window.keyboardActive) return;
+        window.keyboardActive = false;
+        bar.clearKeyboardFocus();
+    }
+    Connections {
+        target: window.services
+        function onBarFocusRequested(output) {
+            if (output !== window.outputId) return;
+            if (window.keyboardActive) window.leaveKeyboard();
+            else window.enterKeyboard();
+        }
+    }
+    HyprlandFocusGrab {
+        active: window.keyboardActive
+        windows: [window]
+        onCleared: window.leaveKeyboard()
+    }
     readonly property var activityController: {
         var selectedId = services.popups.instanceFor('activity', outputId);
         if (!selectedId) {
@@ -71,16 +145,56 @@ PanelWindow {
     anchors { top: true; left: true; right: true }
     implicitHeight: bar.renderedHeight
     margins.top: 0
-    exclusiveZone: services.preview ? 0 : services.config.documents.layout.barHeight
+    exclusiveZone: Behaviour.reservedHeight(window.autoHide, window.services.config.documents.layout.barHeight, window.services.preview)
     color: "transparent"
     WlrLayershell.namespace: "pentad-bar"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: window.keyboardActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // While hidden, a strip along the top edge brings the bar back: the pointer touching it, or a drag
+    // reaching it.
+    Item {
+        id: edgeStrip
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: Behaviour.edgeStrip
+        visible: window.autoHide && window.barHidden
+        HoverHandler { onHoveredChanged: window.edgeHovered = hovered }
+        DropArea {
+            anchors.fill: parent
+            onEntered: window.dragAtEdge = true
+            onExited: dragReleaseTimer.restart()
+            onDropped: window.dragAtEdge = false
+        }
+    }
+    Timer {
+        id: dragReleaseTimer
+        interval: 600
+        onTriggered: window.dragAtEdge = false
+    }
+    // The bar and anything hanging from it (the island's card) slide up together.
+    Item {
+        id: stage
+        anchors { left: parent.left; right: parent.right }
+        height: bar.renderedHeight
+        y: window.barHidden && window.autoHide && !Theme.tokens.reducedMotion ? -bar.renderedHeight : 0
+        // Reduced motion fades in place instead of sliding.
+        opacity: window.barHidden && window.autoHide && Theme.tokens.reducedMotion ? 0 : 1
+        // Out of sight it draws nothing and does no work.
+        visible: !window.gameHidden && !(window.barHidden && (y <= -height + 0.5 || opacity === 0))
+        HoverHandler { id: stageHover; enabled: window.autoHide }
+        Behavior on y {
+            enabled: window.autoHide
+            PentadSpatialAnimation {}
+        }
+        Behavior on opacity {
+            enabled: window.autoHide
+            NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard }
+        }
     BarFace {
         id: bar
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: services.config.documents.layout.barHeight
-        visible: !window.gameHidden
+        keyboardActive: window.keyboardActive
+        onKeyboardLeaveRequested: window.leaveKeyboard()
         services: window.services
         outputId: window.outputId
         // The layout editor reads the live bar of its screen through this.
@@ -118,14 +232,18 @@ PanelWindow {
             else window.services.desktop.command(action);
         }
     }
+    }
     // A palette change fades through a blur instead of snapping (components/PentadRecolorVeil.qml).
     PentadRecolorVeil { source: bar }
     mask: Region {
-        regions: window.gameHidden ? [] : [barRegion].concat(bar.inputRegions)
+        regions: window.gameHidden ? [] : window.barHidden ? [edgeRegion] : [barRegion].concat(bar.inputRegions)
     }
+    property Region edgeRegion: Region { width: window.width; height: Behaviour.edgeStrip }
     property Region barRegion: Region { width: window.width; height: window.services.config.documents.layout.barHeight }
     DragIngress {
-        anchors.fill: bar
+        id: dragIngress
+        anchors { top: stage.top; left: stage.left; right: stage.right }
+        height: bar.height
         services: window.services
         surfaceHost: surface
         leftHost: leftSurface

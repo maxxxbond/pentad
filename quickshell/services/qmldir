@@ -74,3 +74,4 @@ DragMotion 1.0 DragMotion.qml
 Gamepad 1.0 Gamepad.qml
 WindowMode 1.0 WindowMode.qml
 Sounds 1.0 Sounds.qml
+Privacy 1.0 Privacy.qml

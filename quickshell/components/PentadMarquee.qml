@@ -9,6 +9,7 @@ Item {
     property real xAlign: 0.5
     property real offset: 0
     property real fontSize: Metrics.panelFont
+    property int fontWeight: Font.Normal
     property color color: Theme.tokens.text
     // How long the text rests at its start before each pass; a resting long text ends in an ellipsis.
     property int restDuration: 1200
@@ -43,7 +44,7 @@ Item {
         color: root.color
         font.family: Theme.tokens.fontFamily
         font.pixelSize: root.fontSize
-        font.weight: Font.Normal
+        font.weight: root.fontWeight
         horizontalAlignment: Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
         elide: root.overflow > 0 && !root.moving ? Text.ElideRight : Text.ElideNone

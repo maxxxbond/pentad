@@ -72,3 +72,44 @@ class ChannelLauncherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChannelNotifyTests(unittest.TestCase):
+    """A notification must never crash an update: Pentad is the notification server and was just restarted."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("pentad_channel", ROOT / "tools/pentad_channel.py")
+        self.channel = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.channel)
+        self.channel.NOTIFY_TIMEOUT = 0.5
+        self.channel.NOTIFY_RETRY = 0.05
+        temp = tempfile.TemporaryDirectory(prefix="pentad-notify-test-")
+        self.addCleanup(temp.cleanup)
+        self.bin = Path(temp.name)
+        path = os.environ.get("PATH", "/usr/bin")
+        os.environ["PATH"] = f"{self.bin}:{path}"
+        self.addCleanup(os.environ.__setitem__, "PATH", path)
+
+    def fake_notify_send(self, script: str) -> None:
+        write(self.bin / "notify-send", "#!/bin/sh\n" + script, 0o755)
+
+    def test_a_hanging_notify_send_is_dropped_without_raising(self):
+        self.fake_notify_send("exec sleep 30\n")
+        self.assertFalse(self.channel.notify("Pentad dev updated", "subject"))
+
+    def test_a_hanging_notify_send_does_not_outlast_the_wait(self):
+        self.fake_notify_send("exec sleep 30\n")
+        self.assertFalse(self.channel.notify("Pentad dev updated", "subject", wait=0.8))
+
+    def test_notify_retries_until_the_restarted_shell_takes_notifications(self):
+        attempts = self.bin / "attempts"
+        self.fake_notify_send(f'echo x >> "{attempts}"\n[ "$(wc -l < "{attempts}")" -ge 3 ]\n')
+        self.assertTrue(self.channel.notify("Pentad dev updated", "subject", wait=5))
+        self.assertEqual(len(attempts.read_text().splitlines()), 3)
+
+    def test_without_wait_a_failed_notification_is_tried_once(self):
+        attempts = self.bin / "attempts"
+        self.fake_notify_send(f'echo x >> "{attempts}"\nexit 1\n')
+        self.assertFalse(self.channel.notify("Pentad dev update failed", "subject"))
+        self.assertEqual(len(attempts.read_text().splitlines()), 1)

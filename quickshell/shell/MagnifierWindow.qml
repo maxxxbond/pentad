@@ -1,11 +1,13 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.theme
 import qs.components
 import "../logic/workspaces.mjs" as Workspaces
 
-// Shows the enlarged capture made by the magnifier tool. Escape, a click or the close hint dismisses it.
+// Shows the enlarged capture made by the magnifier tool. Escape, a click, a click on another output
+// or the close hint dismisses it.
 PanelWindow {
     id: window
     objectName: "magnifier-window"
@@ -39,6 +41,14 @@ PanelWindow {
     WlrLayershell.namespace: 'pentad-magnifier'
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // It takes the keyboard, so a click anywhere else (another output included) closes it rather
+    // than leave it holding the keys while the user types into a window it does not cover.
+    HyprlandFocusGrab {
+        active: window.visible
+        windows: [window]
+        onCleared: if (window.visible)
+            window.services.desktop.closeMagnifier()
+    }
     Rectangle {
         id: stage
         objectName: "magnifier-stage"

@@ -51,6 +51,8 @@ ContinuousSurface {
         playing: !!root.player && root.player.playback === 'playing'
         accent: root.accent
         artworkSource: cover.status === Image.Ready ? cover.source : ''
+        // On the karaoke notch the card has no fill of its own: the wave keeps to its hills.
+        backdrop: root.fill.a > 0
     }
     Item {
         x: 8; y: 8; width: 64; height: 64

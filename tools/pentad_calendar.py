@@ -10,7 +10,9 @@ One JSON request line on stdin, one JSON reply line on stdout (the operation may
 A source is {"id", "kind": "ics" | "caldav", "url", "user"}. A CalDAV password lives in the desktop
 keyring (secret://pentad/calendars/<id>, through pentad_secrets) and only ever travels on stdin.
 `fetch` replies {"ok": true, "sources": {"<id>": {"ok": true, "events": [...]} | {"ok": false, "reason"}}}.
-An event is {"uid", "title", "location", "start", "end", "allDay", "alarms": [minutes before]}:
+An event is {"uid", "title", "location", "start", "end", "allDay", "alarms": [minutes before], "links"}:
+"links" holds up to five https links from URL, the conference fields (CONFERENCE, X-GOOGLE-CONFERENCE,
+X-MICROSOFT-ONLINEMEETINGURL) and DESCRIPTION, in that order, for the bar's Join button;
 all-day events use YYYY-MM-DD with an exclusive end, timed ones ISO 8601 with the local offset.
 Recurring events (RRULE with DAILY, WEEKLY, MONTHLY or YEARLY, INTERVAL, COUNT, UNTIL, BYDAY and
 BYMONTHDAY, plus EXDATE and RECURRENCE-ID overrides) are expanded inside the requested range.
@@ -289,6 +291,27 @@ def iso(value, local) -> str:
     return value.isoformat()
 
 
+LINK_FIELDS = ("URL", "CONFERENCE", "X-GOOGLE-CONFERENCE", "X-MICROSOFT-ONLINEMEETINGURL", "X-MICROSOFT-SKYPETEAMSMEETINGURL")
+LINK_PATTERN = re.compile(r"https://[^\s<>\"'()\[\]]+", re.IGNORECASE)
+MAX_LINKS = 5
+
+
+def links_of(props) -> list[str]:
+    """Https links an event carries: its URL and conference fields first, then those in DESCRIPTION.
+    Which of them is a meeting is the bar's call (logic/meetings.mjs)."""
+    found: list[str] = []
+    texts = [value for key, _, value in props if key in LINK_FIELDS and value]
+    texts += [unescape(value) for key, _, value in props if key == "DESCRIPTION" and value]
+    for text in texts:
+        for link in LINK_PATTERN.findall(text):
+            link = link.rstrip(".,;:!?")[:500]
+            if link not in found:
+                found.append(link)
+            if len(found) >= MAX_LINKS:
+                return found
+    return found
+
+
 def events_from_ics(text: str, start: datetime, end: datetime, local=None) -> list[dict]:
     local = local or datetime.now().astimezone().tzinfo
     events, overrides = [], {}
@@ -318,6 +341,7 @@ def events_from_ics(text: str, start: datetime, end: datetime, local=None) -> li
             "title": unescape(first(props, "SUMMARY")[1] or "").strip()[:300],
             "location": unescape(first(props, "LOCATION")[1] or "").strip()[:300],
             "alarms": alarms_of(component), "rrule": first(props, "RRULE")[1],
+            "links": links_of(props),
             "cancelled": (status or "").upper() == "CANCELLED",
             "exdates": set(),
         }
@@ -355,7 +379,7 @@ def events_from_ics(text: str, start: datetime, end: datetime, local=None) -> li
                 finish = moment + timedelta(days=1)
             events.append({"uid": item["uid"], "title": item["title"] or "(untitled)", "location": item["location"],
                            "start": iso(moment, local), "end": iso(finish, local), "allDay": all_day,
-                           "alarms": item["alarms"]})
+                           "alarms": item["alarms"], "links": item["links"]})
             if len(events) >= MAX_INSTANCES:
                 return events
     return events

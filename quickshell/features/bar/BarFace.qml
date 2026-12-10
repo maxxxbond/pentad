@@ -4,6 +4,7 @@ import qs.theme
 import qs.components
 import '../../logic/bar-density.mjs' as Density
 import '../../logic/workspaces.mjs' as Workspaces
+import '../../logic/bar-behaviour.mjs' as Behaviour
 
 Item {
     id: root
@@ -49,14 +50,14 @@ Item {
     readonly property real titleRoom: center.x - Metrics.statusGap - left.x - leftRestingWidth - (leftRestingWidth > 0 ? left.spacing : 0)
     property bool telemetryShown: false
     property bool toolsShown: false
-    // The right side as planning sees it: the microphone icon counts whether it shows or not, so a
-    // push-to-talk press never changes which wings fit; at rest its room stays empty. Screen recording
+    // The right side as planning sees it: the privacy capsule's one-dot room counts whether it shows or
+    // not, so a push-to-talk press never changes which wings fit; at rest its room stays empty. Screen recording
     // is rare, so its icon counts only while recording, as a Row would lay it out. Every input here is
     // an item's own width or the recording state, never the outer Row's laid-out width, so planning
     // never sees a state between the icon's change and the Row's next relayout.
     readonly property bool recordingShown: desktopState.kind === 'ready' && !!desktopState.value.recording
     // The replay mark counts while it shows: it changes when replay starts or stops, not mid-game.
-    readonly property real rightPlannedWidth: Density.rowWidth([replay.visible ? replay.width : 0, microphone.width,
+    readonly property real rightPlannedWidth: Density.rowWidth([replay.visible ? replay.width : 0, privacy.plannedWidth,
         recordingShown ? recording.width : 0, steadyRight.width], right.spacing)
     readonly property var wingInputs: ({ width: width, inset: horizontalInset, gap: Metrics.centerGap,
         spacing: Metrics.statusGap, island: activity.width, left: leftRestingWidth, right: rightPlannedWidth,
@@ -94,6 +95,59 @@ Item {
     signal activityHovered()
     signal activityRequested(string instanceId)
     signal actionRequested(string action)
+
+    // ---- keyboard (BarWindow.keyboardActive) ----
+    // Left/Right (and Tab) step through every focusable part of the bar in reading order, Home/End
+    // jump to the ends, Enter or Space opens what has focus, Escape gives the keyboard back.
+    property bool keyboardActive: false
+    signal keyboardLeaveRequested()
+    function text(source, args) { return typeof services.text === 'function' ? services.text(source, args) : source; }
+    function inBar(item) {
+        for (let node = item; node; node = node.parent)
+            if (node === root) return true;
+        return false;
+    }
+    function isAncestor(item, other) {
+        for (let node = other ? other.parent : null; node; node = node.parent)
+            if (node === item) return true;
+        return false;
+    }
+    // Focusable parts in reading order. A part that holds focusable parts of its own (the workspace
+    // capsule around its workspaces) gives way to them.
+    function keyboardStops() {
+        const found = [];
+        const first = root.nextItemInFocusChain(true);
+        let item = first;
+        for (let guard = 0; item && guard < 400; guard++) {
+            if (item !== root && inBar(item) && item.visible && item.enabled && item.width >= 1 && found.indexOf(item) < 0)
+                found.push(item);
+            item = item.nextItemInFocusChain(true);
+            if (item === first) break;
+        }
+        const leaves = found.filter(item => !found.some(other => other !== item && isAncestor(item, other)));
+        const boxes = leaves.map(item => { const at = item.mapToItem(root, 0, 0); return { x: at.x, width: item.width }; });
+        return Behaviour.readingOrder(boxes, root.width).map(index => leaves[index]);
+    }
+    function focusedStop(stops) {
+        const current = Window.activeFocusItem;
+        return stops.findIndex(stop => stop === current || isAncestor(stop, current));
+    }
+    function focusKeyboard(where) {
+        const stops = keyboardStops();
+        const index = Behaviour.step(stops.length, focusedStop(stops), where === 'first' ? 'home' : where);
+        if (index >= 0) stops[index].forceActiveFocus(Qt.TabFocusReason);
+        focusRing.refresh();
+    }
+    function clearKeyboardFocus() {
+        const current = Window.activeFocusItem;
+        if (current && inBar(current)) current.focus = false;
+        focusRing.refresh();
+    }
+    Shortcut { enabled: root.keyboardActive; sequences: ["Right", "Tab"]; onActivated: root.focusKeyboard('next') }
+    Shortcut { enabled: root.keyboardActive; sequences: ["Left", "Backtab"]; onActivated: root.focusKeyboard('previous') }
+    Shortcut { enabled: root.keyboardActive; sequence: "Home"; onActivated: root.focusKeyboard('home') }
+    Shortcut { enabled: root.keyboardActive; sequence: "End"; onActivated: root.focusKeyboard('end') }
+    Shortcut { enabled: root.keyboardActive; sequence: "Escape"; onActivated: root.keyboardLeaveRequested() }
     implicitHeight: layout.barHeight
 
     // What a widget in a bar section asks for: 'left' and 'right' open that side's menu, the rest is a desktop action.
@@ -204,6 +258,7 @@ Item {
                 services: root.services
                 anchorItem: windowTitle
             }
+
             Row {
                 id: desktopIdentity
                 objectName: "empty-desktop-identity"
@@ -272,7 +327,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.statusGap
         ReplayIndicator { id: replay; services: root.services; anchors.verticalCenter: parent.verticalCenter }
-        MicrophoneIndicator { id: microphone; services: root.services; anchors.verticalCenter: parent.verticalCenter }
+        PrivacyIndicator {
+            id: privacy
+            services: root.services
+            anchors.verticalCenter: parent.verticalCenter
+            onMenuRequested: privacyMenu.open(false)
+            PrivacyMenu { id: privacyMenu; services: root.services; anchorItem: privacy }
+        }
         PentadIcon {
             id: recording
             visible: root.recordingShown
@@ -310,7 +371,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             UpdatesIndicator { services: root.services; anchors.verticalCenter: parent.verticalCenter }
-            StatusCluster { objectName: "bar-status-cluster"; services: root.services; onActivated: root.sideRequested('right') }
+            StatusCluster { id: statusCluster; objectName: "bar-status-cluster"; services: root.services; onActivated: root.sideRequested('right') }
             Item {
                 objectName: "clock-status-divider"
                 width: 10; height: Metrics.panelControl
@@ -318,7 +379,57 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: Theme.tokens.textMuted; opacity: 0.9 }
             }
+            MeetingChip {
+                id: meetingChip
+                services: root.services
+                anchors.verticalCenter: parent.verticalCenter
+                onMenuRequested: meetingMenu.open(false)
+                MeetingMenu { id: meetingMenu; services: root.services; anchorItem: meetingChip; onCalendarRequested: root.sideRequested('right') }
+            }
             BarSlot { id: system; objectName: "bar-system-slot"; services: root.services; slot: 'system'; outputId: root.outputId; height: parent.height; anchors.verticalCenter: parent.verticalCenter; onActivated: function(action) { if (action === 'left' || action === 'right') root.sideRequested(action) } }
+        }
+    }
+    // Keyboard stops for the parts without a control of their own, in no particular order: the bar
+    // sorts every stop by position.
+    BarKeyStop { cover: navigation; armed: root.keyboardActive; name: root.text('Tools panel'); onTriggered: root.sideRequested('left') }
+    BarKeyStop { cover: activeTitle; armed: root.keyboardActive && !activeTitle.desktop; name: root.text('App menu'); onTriggered: appMenu.open(true) }
+    BarKeyStop { cover: activity; armed: root.keyboardActive; name: root.text('Activity'); onTriggered: root.activityRequested('') }
+    BarKeyStop { cover: statusCluster; armed: root.keyboardActive; name: root.text('Control center'); onTriggered: root.sideRequested('right') }
+    BarKeyStop { cover: system; armed: root.keyboardActive; name: root.text('Clock'); onTriggered: root.sideRequested('right') }
+    // One focus ring for the whole bar, drawn only while the bar has the keyboard: a capsule edge just
+    // outside whatever has focus. The parts keep their own look; nothing is drawn for the pointer.
+    Rectangle {
+        id: focusRing
+        objectName: "bar-keyboard-focus-ring"
+        property Item target: null
+        function refresh() {
+            const current = root.keyboardActive ? Window.activeFocusItem : null;
+            target = current && root.inBar(current) && current !== root ? current : null;
+            if (!target) return;
+            const at = target.mapToItem(root, 0, 0);
+            const inset = Metrics.focusRing + 1;
+            x = Math.round(at.x) - inset;
+            y = Math.max(0, Math.round(at.y) - inset);
+            width = Math.round(target.width) + 2 * inset;
+            height = Math.min(root.height - y, Math.round(target.height) + 2 * inset);
+        }
+        visible: root.keyboardActive && target !== null
+        z: 100
+        radius: height / 2
+        color: "transparent"
+        border.width: Metrics.focusRing
+        border.color: Theme.tokens.accent
+        Connections {
+            target: root.Window.window
+            enabled: root.keyboardActive
+            function onActiveFocusItemChanged() { focusRing.refresh() }
+        }
+        // Parts move as the bar relayouts (a wing appears, the island grows); follow them while shown.
+        Timer {
+            interval: 120
+            repeat: true
+            running: focusRing.visible
+            onTriggered: focusRing.refresh()
         }
     }
 }

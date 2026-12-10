@@ -31,6 +31,11 @@ Item {
     property bool pointerDismissEnabled: true
     property bool pointerIntentDebug: false
     property string placement: "below"
+    // The neck that joins a popover without a bar to its trigger: its height and the radius of its shoulders.
+    property real neckHeight: 12
+    property real neckShoulder: 10
+    // Moves the seam up into the trigger, so a body can begin beside the trigger rather than under it.
+    property real seamOffset: 0
     readonly property bool opened: popup.visible
     readonly property alias surface: surfaceItem
     readonly property alias window: popup
@@ -252,7 +257,7 @@ Item {
             while (item) { item.x; item.y; item.width; item.height; item = item.parent; }
             const transform = root.ownerWindow ? root.ownerWindow.windowTransform : null;
             return pointerIntent.globalPoint(edge, { x: 0, y: edge.height }).y
-                + (pointerIntent.coordinateItem ? pointerIntent.coordinateOrigin.y : 0);
+                + (pointerIntent.coordinateItem ? pointerIntent.coordinateOrigin.y : 0) - root.seamOffset;
         }
         readonly property var placementRect: PopoverGeometry.popoverPlacement(anchorRect,
             { x: sourceScreen ? sourceScreen.x : 0, y: sourceScreen ? sourceScreen.y : 0,
@@ -275,7 +280,8 @@ Item {
             }
             if (!root.attachedBar)
                 return PopoverGeometry.attachedPopoverGeometry(
-                    surfaceWidth, surfaceHeight, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40);
+                    surfaceWidth, surfaceHeight, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40,
+                    root.neckHeight, 20, root.neckShoulder);
             const contour = CornerGeometry.surfaceGeometry(
                 surfaceWidth, surfaceHeight, Metrics.attachedRadius, Metrics.attachedShoulder);
             return { path: contour.path, contentLeft: contour.shoulder,

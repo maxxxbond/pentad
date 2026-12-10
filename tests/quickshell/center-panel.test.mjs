@@ -264,7 +264,7 @@ test('the panel by default shows what goes on now: no agenda and no Stash shelf'
   assert.ok(!focusing.cards.some(card => card.id === 'agenda' || card.id === 'stash'));
 });
 
-test('what runs now lists under the player, most urgent first, with a quiet status line', async () => {
+test('the notch lists what runs now, music first, and shows one scene with its actions', async () => {
   const logic = await import('../../quickshell/logic/center-panel.mjs');
   const list = logic.centerProcesses([
     { kind: 'downloads', count: 1 }, { kind: 'focus' }, { kind: 'recording', elapsedSeconds: 4 },
@@ -272,28 +272,47 @@ test('what runs now lists under the player, most urgent first, with a quiet stat
     { kind: 'tool', tool: 'ocr' }]);
   assert.deepEqual(list.map(item => item.kind), ['recording', 'timer', 'tool', 'downloads']);
   assert.deepEqual(logic.centerProcesses(null), []);
+  assert.equal(logic.opensScene({ kind: 'recording' }), true);
+  assert.equal(logic.opensScene({ kind: 'tool-result' }), false);
 
-  const parts = logic.statusParts({ phone: { battery: { percent: 64 } },
-    devices: [{ id: 'a', kind: 'headset', label: 'Arctis', percent: 12 }, { id: 'b', kind: 'mouse' }],
-    weather: { temperature: -3.4, code: 3 } });
-  assert.deepEqual(parts.map(part => part.text), ['64%', '12%', '−3°']);
-  assert.equal(parts[1].low, true);
-  assert.deepEqual(logic.statusParts({}), []);
+  const tabs = logic.notchTabs([{ kind: 'downloads', progress: 0.5 }, { kind: 'recording', elapsedSeconds: 9 }], true);
+  assert.deepEqual(tabs.map(tab => tab.key), ['music', 'recording', 'downloads']);
+  assert.deepEqual(logic.notchTabs([], false), []);
+  const light = { visible: true, count: 2, tone: 3, critical: false };
+  const lit = logic.notchTabs([{ kind: 'recording', elapsedSeconds: 9 }], true, light);
+  assert.deepEqual(lit.map(tab => tab.key), ['music', 'recording', 'important'], 'the light is always the last item');
+  assert.equal(lit[2].light, light);
+  assert.deepEqual(logic.notchTabs([], false, light).map(tab => tab.key), ['important']);
+  assert.deepEqual(logic.notchTabs([], true, { visible: false, count: 0 }).map(tab => tab.key), ['music']);
+  assert.equal(logic.notchScene(lit, 'important'), 'important');
+  assert.equal(logic.notchScene(tabs, 'downloads'), 'downloads');
+  assert.equal(logic.notchScene(tabs, 'timer'), 'music', 'a finished scene falls back to the music');
+  assert.equal(logic.notchScene(tabs.slice(1), ''), 'recording');
+  assert.equal(logic.notchScene([], ''), 'music');
 
-  assert.equal(logic.processCardHeight(0, false), 0);
-  assert.equal(logic.processCardHeight(0, true), 2 * logic.PROCESS_INSET + logic.STATUS_LINE);
-  assert.equal(logic.processCardHeight(9, false), 2 * logic.PROCESS_INSET + logic.PROCESS_MAX * logic.PROCESS_ROW);
-
-  const sheet = logic.nowSheet();
-  const calm = logic.cardLayout(sheet, { music: true, focus: false, 'sound-mix': false }, { statusLine: true });
-  const now = calm.cards.find(card => card.id === 'now');
-  const music = calm.cards.find(card => card.id === 'music');
-  assert.ok(now, 'the status line has a card');
-  assert.equal(now.x, music.x);
-  assert.equal(now.width, music.width);
-  assert.equal(now.y, music.y + music.height + logic.GAP);
-  const quiet = logic.cardLayout(sheet, { music: true, focus: false, 'sound-mix': false }, {});
-  assert.equal(quiet.cards.some(card => card.id === 'now'), false);
-  const busy = logic.cardLayout(sheet, { music: false, focus: false, 'sound-mix': false }, { processRows: 2 });
-  assert.equal(busy.cards.find(card => card.id === 'now').width, logic.PLAYER_WIDTH);
+  const rec = logic.sceneView({ kind: 'recording', elapsedSeconds: 754, source: 'screen', audio: 'both' }, { stopRecording: true });
+  assert.equal(rec.hero, '12:34');
+  assert.equal(rec.title, 'Recording the screen');
+  assert.equal(rec.detail, 'With the system sound and the microphone');
+  assert.equal(rec.wave, true);
+  assert.equal(logic.sceneView({ kind: 'recording', elapsedSeconds: 1, source: 'game', audio: 'none' }).wave, false);
+  assert.deepEqual(rec.actions.map(action => [action.id, action.tone]), [['stop-recording', 'danger']]);
+  const download = logic.sceneView({ kind: 'downloads', count: 1, title: 'Cyberpunk 2077', art: '/c.jpg', progress: 0.624 }, {});
+  assert.equal(download.hero, '62%');
+  assert.equal(download.progress, 0.624);
+  assert.equal(download.title, 'Cyberpunk 2077');
+  assert.equal(download.art, '/c.jpg');
+  assert.deepEqual(download.actions, []);
+  assert.deepEqual(logic.sceneView({ kind: 'downloads', count: 1, title: 'X', progress: 0.1 }, { steam: true }).actions.map(a => a.id), ['open-steam-downloads']);
+  const timer = logic.sceneView({ kind: 'timer', status: 'paused', remainingSeconds: 300, totalSeconds: 600 }, { timer: true });
+  assert.equal(timer.progress, 0.5);
+  assert.equal(timer.layout, 'ring');
+  assert.deepEqual(timer.actions.map(action => action.id), ['timer-resume', 'timer-reset']);
+  const game = logic.sceneView({ kind: 'game', elapsedSeconds: 3725 }, { replay: true, resume: true });
+  assert.equal(game.hero, '01:02:05');
+  assert.deepEqual(game.actions.map(action => action.tone), ['primary', '']);
+  assert.equal(game.layout, 'centre');
+  assert.equal(game.actions[0].label, 'Save last 30 s');
+  assert.equal(logic.sceneView({ kind: 'charging' }), null);
+  assert.equal(logic.nowSheet().band.includes('now'), false);
 });

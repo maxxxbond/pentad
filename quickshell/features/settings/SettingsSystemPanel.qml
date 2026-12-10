@@ -139,6 +139,27 @@ Item {
             readonly property var reply: root.system ? root.system.defaultApps : null
             readonly property var categories: reply && reply.ok && Array.isArray(reply.categories) ? reply.categories : []
             Component.onCompleted: if (root.system) root.system.refreshDefaultApps()
+            // Every box on this card takes one width, the one its longest app name needs, so the
+            // boxes line up on the trailing edge and each list opens exactly under its box. The
+            // list's rows need more room than the box (row padding and the check mark), and 180
+            // is the narrowest list PentadComboBox opens.
+            readonly property real boxWidth: {
+                let widest = Math.max(appMetrics.advanceWidth(root.t("No apps")), appMetrics.advanceWidth(root.t("Not set")));
+                for (let i = 0; i < categories.length; i++) {
+                    const options = SystemText.appOptions(categories[i]);
+                    for (let j = 0; j < options.length; j++)
+                        widest = Math.max(widest, appMetrics.advanceWidth(options[j].label));
+                }
+                // List padding, row padding, the gap before the check, the 24 px check, some spare.
+                const rowChrome = 2 * Metrics.space1 + 2 * Metrics.space3 + Metrics.space2 + 24 + Metrics.space2;
+                return Math.max(180, Math.ceil(widest) + rowChrome);
+            }
+            FontMetrics {
+                id: appMetrics
+                font.family: Theme.tokens.fontFamily
+                font.pixelSize: Metrics.textBody
+                font.weight: Font.Medium
+            }
 
             ValueRow {
                 visible: appsCard.categories.length === 0
@@ -162,8 +183,8 @@ Item {
                     PentadComboBox {
                         objectName: "settings-default-app-" + appRow.modelData.category
                         width: parent ? parent.width : 240
+                        implicitWidth: appsCard.boxWidth
                         implicitHeight: Metrics.controlSmall
-                        fitContent: true
                         fill: Theme.tokens.surfaceOverlay
                         model: appRow.options
                         textRole: "label"
