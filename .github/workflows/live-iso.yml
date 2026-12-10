@@ -15,6 +15,8 @@ on:
     secrets:
       PENTAD_SITE_DEPLOY_HOOK:
         required: false
+      MBXND_DEPLOY_HOOK:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -85,12 +87,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/pentad-live-*.iso out/pentad-live-*.iso.sha256
-      - name: Rebuild pentad.mbxnd.com
-        # The site reads the newest release with an ISO at build time. PENTAD_SITE_DEPLOY_HOOK is the Workers
-        # Builds deploy hook URL of the pentad-site Worker (Cloudflare → pentad-site → Settings → Builds →
-        # Deploy Hooks); without the secret this step does nothing.
+      - name: Rebuild pentad.mbxnd.com and mbxnd.com
+        # Both sites read the newest release at build time. Each secret is the Workers Builds deploy hook URL
+        # of that site's Worker (Cloudflare → Worker → Settings → Builds → Deploy Hooks): PENTAD_SITE_DEPLOY_HOOK
+        # for pentad-site, MBXND_DEPLOY_HOOK for mbxnd. A missing secret skips that site.
         env:
-          HOOK: ${{ secrets.PENTAD_SITE_DEPLOY_HOOK }}
+          PENTAD_SITE_DEPLOY_HOOK: ${{ secrets.PENTAD_SITE_DEPLOY_HOOK }}
+          MBXND_DEPLOY_HOOK: ${{ secrets.MBXND_DEPLOY_HOOK }}
         run: |
-          if [ -z "$HOOK" ]; then echo "PENTAD_SITE_DEPLOY_HOOK is not set; the site keeps its last build."; exit 0; fi
-          curl -fsS -X POST "$HOOK" > /dev/null && echo "pentad.mbxnd.com rebuild started" || echo "::warning::The site deploy hook failed; rebuild pentad-site by hand."
+          for name in PENTAD_SITE_DEPLOY_HOOK MBXND_DEPLOY_HOOK; do
+            hook="${!name}"
+            if [ -z "$hook" ]; then echo "$name is not set; that site keeps its last build."; continue; fi
+            curl -fsS -X POST "$hook" > /dev/null && echo "$name: rebuild started" || echo "::warning::$name failed; rebuild that site by hand."
+          done
