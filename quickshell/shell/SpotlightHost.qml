@@ -27,6 +27,9 @@ PanelWindow {
     property bool browseAll: false
     readonly property bool home: spotlight.page !== 'details' && !emojiMode && !browseAll
         && !spotlight.query.trim() && spotlight.results.length > 0
+    // Every state shares one sheet height, so typing, switching modes or an empty answer never
+    // makes the drop-down jump: eight rows and their section titles.
+    readonly property int sheetHeight: 8 * 44 + 32
     readonly property int homeCount: Math.min(9, spotlight.results.length)
     // Result indices of the home screen's rows, after the six tiles.
     readonly property var homeRows: {
@@ -51,6 +54,7 @@ PanelWindow {
         revealAnimation.duration = shown ? Motion.defaultSpatial : Motion.state;
         revealAnimation.easing.bezierCurve = shown ? Motion.curveDefaultSpatial : Motion.curveFastEffects;
         revealAnimation.start();
+        if (revealAnimation.duration <= 0) reveal = revealAnimation.to;
     }
     Component.onCompleted: if (shown) reveal = 1
     NumberAnimation {
@@ -65,7 +69,7 @@ PanelWindow {
     color: 'transparent'
     WlrLayershell.namespace: 'pentad-spotlight'
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: shown && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible && shown && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // A file dragged out of a row: while the compositor holds the drag, the overlay lets the pointer
     // through to the window under it, and Spotlight closes once the file was handed over.
     property bool dragOut: false
@@ -592,7 +596,7 @@ PanelWindow {
                         readonly property int pad: 6
                         y: capsule.height + 8
                         width: parent.width
-                        height: body.height + 2 * pad + (message.visible ? message.height + 4 : 0)
+                        height: body.height + 2 * pad
                         fill: window.glassFill
                         extent: Metrics.attachedRadius; clipContent: false
                         castsShadow: true
@@ -609,11 +613,8 @@ PanelWindow {
                                 && !!window.spotlight.selectedResult && width >= 600
                             readonly property int paneWidth: 288
                             x: card.pad; y: card.pad; width: Math.max(0, parent.width - 2 * x)
-                            height: Math.max(0, Math.min(window.height - dock.y - card.y - 2 * card.pad - (message.visible ? 24 : 0) - 16,
-                                window.spotlight.page === 'details' ? 320
-                                : window.emojiMode ? emojiGrid.implicitHeight
-                                : window.home ? homeView.implicitHeight
-                                : list.count === 0 ? 96 : Math.max(previewing ? pane.need : 0, Math.min(8 * 44 + 32, list.contentHeight))))
+                            height: Math.max(0, Math.min(window.height - dock.y - card.y - 2 * card.pad - 16,
+                                window.sheetHeight))
                             SpotlightEmojiGrid {
                                 id: emojiGrid
                                 anchors.fill: parent
@@ -695,10 +696,13 @@ PanelWindow {
                                     model: window.home ? window.homeRows : []
                                     delegate: resultRow
                                 }
-                                Item { width: 1; height: Metrics.space2 }
-                                // What can be typed: a click starts that mode.
-                                Flow {
+                            }
+                            // What can be typed: a click starts that mode. It rests at the foot of the sheet.
+                            Flow {
+                                    id: chips
+                                    visible: homeView.visible; opacity: homeView.opacity
                                     x: 6; width: parent.width - 12
+                                    y: parent.height - height - Metrics.space2
                                     spacing: 6
                                     Repeater {
                                         model: [
@@ -739,8 +743,6 @@ PanelWindow {
                                             }
                                         }
                                     }
-                                }
-                                Item { width: 1; height: Metrics.space2 }
                             }
                             ListView {
                                 id: list
@@ -768,12 +770,28 @@ PanelWindow {
                                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                 delegate: resultRow
-                                PentadText {
+                                // An empty answer, or a first search still running, says so in the middle of the sheet.
+                                Column {
+                                    objectName: 'spotlight-empty'
                                     anchors.centerIn: parent; width: parent.width - 48
-                                    horizontalAlignment: Text.AlignHCenter
-                                    visible: list.count === 0 && !window.spotlight.searchPending
-                                    text: window.services.text('No results')
-                                    color: Theme.tokens.textMuted
+                                    spacing: Metrics.space2
+                                    visible: list.count === 0
+                                    ContinuousSurface {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 48; height: 48; extent: height / 2
+                                        fill: Theme.tokens.layerHover
+                                        PentadIcon {
+                                            anchors.centerIn: parent; pixelSize: Metrics.menuActionIcon
+                                            source: Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
+                                            color: Theme.tokens.textMuted
+                                        }
+                                    }
+                                    PentadText {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: window.spotlight.searchPending ? window.services.text('Searching…') : window.services.text('No results')
+                                        color: Theme.tokens.textMuted
+                                    }
                                 }
                             }
                             Rectangle {
@@ -1086,15 +1104,40 @@ PanelWindow {
                                 }
                             }
                         }
-                        PentadText {
+                        // An error or a confirmation floats at the foot of the sheet as a small notice,
+                        // over the list, so the sheet keeps its size.
+                        ContinuousSurface {
                             id: message
-                            x: body.x + 12; y: body.y + body.height + 4; width: body.width - 24
-                            height: visible ? 20 : 0
-                            visible: !!(window.spotlight.error || window.spotlight.status)
-                            verticalAlignment: Text.AlignVCenter
-                            text: window.spotlight.error || window.spotlight.status
-                            role: 'caption'; color: window.spotlight.error ? Theme.tokens.error : Theme.tokens.textMuted
-                            wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            objectName: 'spotlight-notice'
+                            readonly property string text: window.spotlight.error || window.spotlight.status
+                            readonly property bool failed: !!window.spotlight.error
+                            visible: text.length > 0
+                            width: Math.min((list.visible ? list.width : body.width) - 32, noticeRow.implicitWidth + 2 * Metrics.space4)
+                            height: 36
+                            // Under the list, clear of the preview's key hints.
+                            x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2
+                            extent: height / 2; clipContent: false
+                            fill: Theme.tokens.surfaceOverlay
+                            castsShadow: true
+                            Row {
+                                id: noticeRow
+                                anchors.centerIn: parent
+                                spacing: Metrics.space2
+                                PentadIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: message.failed
+                                    pixelSize: Metrics.panelIcon
+                                    source: Qt.resolvedUrl('../assets/icons/material/activity/error-symbolic.svg')
+                                    color: Theme.tokens.error
+                                }
+                                PentadText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, body.width - 48 - 2 * Metrics.space4 - Metrics.panelIcon - Metrics.space2)
+                                    text: message.text
+                                    role: 'caption'; color: Theme.tokens.text
+                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                }
+                            }
                         }
                     }
                 }
@@ -1179,7 +1222,9 @@ PanelWindow {
         }
     }
     HyprlandFocusGrab {
-        active: window.shown && !window.dragOut; windows: [window]
-        onCleared: if (window.shown) window.spotlight.close()
+        // Only once the window is mapped: a grab taken before its surface exists is cleared at once,
+        // and onCleared would close Spotlight the moment it opened.
+        active: window.visible && window.shown && !window.dragOut; windows: [window]
+        onCleared: if (window.visible && window.shown) window.spotlight.close()
     }
 }
