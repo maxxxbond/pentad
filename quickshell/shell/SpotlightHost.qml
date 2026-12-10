@@ -21,7 +21,7 @@ PanelWindow {
     // resting cursor (typing, arrow keys, new results) must not steal the keyboard's selection.
     property bool pointerSelects: false
     readonly property point pointerPosition: pointer.point.position
-    onPointerPositionChanged: if (window.shown) window.pointerSelects = true
+    onPointerPositionChanged: if (window.visible) window.pointerSelects = true
     // The home screen (nothing typed): pinned apps as tiles, a few recent ones, prefix chips.
     // "All apps" (the apps button, a chip, or ↓ past the last row) lists every app instead.
     property bool browseAll: false
@@ -39,37 +39,18 @@ PanelWindow {
     readonly property var search: content.item ? content.item.searchField : null
     readonly property var emojiGrid: content.item ? content.item.emojiPicker : null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
-    // Opening drops the capsule in and lets the drop-down follow; closing fades both out quickly.
-    // The window stays mapped until the fade ends, so `shown` (not `visible`) means "open".
-    readonly property bool shown: spotlight.visible
-    property real reveal: 0
-    readonly property bool settled: shown && reveal === 1
-    visible: shown || reveal > 0
-    onShownChanged: {
-        revealAnimation.stop();
-        revealAnimation.to = shown ? 1 : 0;
-        revealAnimation.duration = shown ? Motion.defaultSpatial : Motion.state;
-        revealAnimation.easing.bezierCurve = shown ? Motion.curveDefaultSpatial : Motion.curveFastEffects;
-        revealAnimation.start();
-    }
-    Component.onCompleted: if (shown) reveal = 1
-    NumberAnimation {
-        id: revealAnimation
-        target: window; property: 'reveal'
-        duration: Motion.defaultSpatial
-        easing.type: Easing.BezierSpline
-    }
+    visible: spotlight.visible
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore
     color: 'transparent'
     WlrLayershell.namespace: 'pentad-spotlight'
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: shown && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // A file dragged out of a row: while the compositor holds the drag, the overlay lets the pointer
     // through to the window under it, and Spotlight closes once the file was handed over.
     property bool dragOut: false
-    onDragOutChanged: if (!dragOut && shown) spotlight.close()
+    onDragOutChanged: if (!dragOut && visible) spotlight.close()
     mask: Region {
         width: window.dragOut ? 0 : window.width
         height: window.dragOut ? 0 : window.height
@@ -486,7 +467,7 @@ PanelWindow {
                             }
                             background: ContinuousSurface {
                                 extent: height / 2; clipContent: false
-                                fill: entry.selected && !entry.ListView.view ? Theme.tokens.surfaceOverlay : 'transparent'
+                                fill: entry.selected ? Theme.tokens.surfaceOverlay : 'transparent'
                             }
                         }
                     }
@@ -499,14 +480,8 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.min(window.height / 8, Math.max(12, window.services.config.documents.layout.barHeight + 24))
                     Keys.onPressed: event => window.handleKey(event)
-                    // Opacity reaches 1 early; the overshoot of the spatial curve shows only in the drop.
-                    opacity: Math.min(1, window.reveal * 2) * dragFade
-                    property real dragFade: window.dragOut ? 0.15 : 1
-                    Behavior on dragFade { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
-                    transform: [
-                        Translate { y: -Metrics.space3 * (1 - window.reveal) },
-                        Scale { origin.x: dock.width / 2; origin.y: 0; xScale: 0.97 + 0.03 * window.reveal; yScale: xScale }
-                    ]
+                    opacity: window.dragOut ? 0.15 : 1
+                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
                     MouseArea { anchors.fill: parent; onClicked: search.forceActiveFocus() }
                     // The search capsule: the field, then the mode buttons at its end.
                     ContinuousSurface {
@@ -596,14 +571,8 @@ PanelWindow {
                         fill: window.glassFill
                         extent: Metrics.attachedRadius; clipContent: false
                         castsShadow: true
-                        // The drop-down follows the capsule a moment later.
-                        readonly property real follow: Math.max(0, Math.min(1, (window.reveal - 0.2) / 0.8))
-                        opacity: Math.min(1, follow * 1.5)
-                        transform: Translate { y: -Metrics.space2 * (1 - card.follow) }
-                        Behavior on height { enabled: window.settled; PentadEffectsAnimation { speed: 'default' } }
                         Item {
                             id: body
-                            clip: true
                             // The preview pane follows the selected result, as in macOS Spotlight; narrow outputs drop it.
                             readonly property bool previewing: window.spotlight.page !== 'details' && !window.emojiMode && !window.home
                                 && !!window.spotlight.selectedResult && width >= 600
@@ -627,9 +596,7 @@ PanelWindow {
                                 id: homeView
                                 objectName: 'spotlight-home'
                                 width: parent.width
-                                opacity: window.home ? 1 : 0
-                                visible: opacity > 0
-                                Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
+                                visible: window.home
                                 PentadText {
                                     x: 12; width: parent.width - 24; height: 24
                                     verticalAlignment: Text.AlignVCenter
@@ -649,10 +616,6 @@ PanelWindow {
                                             readonly property bool selected: index === window.spotlight.selectedIndex
                                             objectName: 'spotlight-tile-' + index
                                             width: tiles.width / 6; height: 92
-                                            // On opening the tiles arrive one after another, left to right.
-                                            readonly property real arrive: Math.max(0, Math.min(1, card.follow * 1.6 - tile.index * 0.1))
-                                            opacity: arrive
-                                            transform: Translate { y: Metrics.space2 * (1 - tile.arrive) }
                                             hoverEnabled: true; focusPolicy: Qt.NoFocus
                                             Accessible.name: result.title || ''
                                             padding: 0
@@ -746,24 +709,9 @@ PanelWindow {
                                 id: list
                                 width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
                                 height: parent.height; clip: true
-                                visible: opacity > 0 && window.spotlight.page !== 'details' && !window.emojiMode
-                                opacity: window.home ? 0 : 1
-                                Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
+                                visible: window.spotlight.page !== 'details' && !window.emojiMode && !window.home
                                 model: window.spotlight.results.length
                                 currentIndex: window.spotlight.selectedIndex
-                                // One highlight glides from row to row instead of each row lighting up on its own.
-                                // A child of the ListView lives in its content item, under the rows (z 1).
-                                ContinuousSurface {
-                                    objectName: 'spotlight-highlight'
-                                    readonly property var item: list.currentItem
-                                    z: -1
-                                    width: list.width; height: 44
-                                    visible: !!item
-                                    y: item ? item.y + item.height - height : 0
-                                    extent: height / 2; clipContent: false
-                                    fill: Theme.tokens.surfaceOverlay
-                                    Behavior on y { enabled: window.settled; PentadSpatialAnimation { speed: 'fast' } }
-                                }
                                 boundsBehavior: Flickable.StopAtBounds
                                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -809,17 +757,8 @@ PanelWindow {
                                 readonly property int need: facts.y + facts.height + Metrics.space4 + hints.height + Metrics.space2
                                 x: list.width + 13; width: body.paneWidth; height: parent.height
                                 visible: body.previewing
-                                // A new selection eases in instead of swapping in place.
-                                readonly property string resultId: result?.id || ''
-                                onResultIdChanged: if (window.settled && body.previewing) paneIn.restart()
-                                ParallelAnimation {
-                                    id: paneIn
-                                    PentadEffectsAnimation { target: facts; property: 'opacity'; from: 0.3; to: 1; speed: 'fast' }
-                                    PentadSpatialAnimation { target: factsShift; property: 'y'; from: Metrics.space1; to: 0; speed: 'fast' }
-                                }
                                 Column {
                                     id: facts
-                                    transform: Translate { id: factsShift }
                                     x: 8; y: 8; width: parent.width - 16
                                     spacing: 0
                                     Item {
@@ -1123,15 +1062,6 @@ PanelWindow {
                         fill: window.glassFill
                         extent: Metrics.radiusLarge; clipContent: false
                         castsShadow: true
-                        // Grows out of the point it was opened at.
-                        property real pop: menuLayer.visible ? 1 : 0
-                        Behavior on pop { PentadSpatialAnimation { speed: 'fast' } }
-                        opacity: Math.min(1, pop * 2)
-                        transform: Scale {
-                            origin.x: Math.max(0, Math.min(menu.width, menu.at.x - menu.x))
-                            origin.y: Math.max(0, Math.min(menu.height, menu.at.y - menu.y))
-                            xScale: 0.92 + 0.08 * menu.pop; yScale: xScale
-                        }
                         Column {
                             id: menuColumn
                             x: 6; y: 6; width: parent.width - 12
@@ -1179,7 +1109,7 @@ PanelWindow {
         }
     }
     HyprlandFocusGrab {
-        active: window.shown && !window.dragOut; windows: [window]
-        onCleared: if (window.shown) window.spotlight.close()
+        active: window.visible && !window.dragOut; windows: [window]
+        onCleared: if (window.visible) window.spotlight.close()
     }
 }

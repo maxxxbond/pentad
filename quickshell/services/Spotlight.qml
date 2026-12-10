@@ -279,7 +279,6 @@ QtObject {
         const screen = Quickshell.screens.find(screen => focused && screen.name === focused.name) || Quickshell.screens[0];
         if (!screen) return;
         services.navigation.cancel(); services.popups.close();
-        if (resetTimer.running) reset();
         query = initialQuery; page = 'results'; selectedIndex = 0; actionIndex = 0;
         error = ''; status = ''; previewImage = '';
         layoutsLoaded = false;
@@ -368,15 +367,8 @@ QtObject {
             });
         }
     }
-    // The overlay fades out after close(), so what it shows stays until the fade is over.
-    property Timer resetTimer: Timer { interval: 250; onTriggered: if (!root.visible) root.reset() }
     function close() {
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
-        searchPending = false; actionPending = false;
-        resetTimer.restart();
-    }
-    function reset() {
-        resetTimer.stop();
         query = ''; results = []; rankedQuery = ''; selectedIndex = 0; page = 'results';
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
         files = []; filesQuery = ''; sourceAnswered = ({}); windows = []; openWindows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
