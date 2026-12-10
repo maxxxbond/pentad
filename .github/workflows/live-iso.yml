@@ -12,6 +12,9 @@ on:
         description: Release tag to attach the ISO to
         type: string
         required: true
+    secrets:
+      PENTAD_SITE_DEPLOY_HOOK:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -82,3 +85,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/pentad-live-*.iso out/pentad-live-*.iso.sha256
+      - name: Rebuild pentad.mbxnd.com
+        # The site reads the newest release with an ISO at build time. PENTAD_SITE_DEPLOY_HOOK is the Workers
+        # Builds deploy hook URL of the pentad-site Worker (Cloudflare → pentad-site → Settings → Builds →
+        # Deploy Hooks); without the secret this step does nothing.
+        env:
+          HOOK: ${{ secrets.PENTAD_SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "PENTAD_SITE_DEPLOY_HOOK is not set; the site keeps its last build."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "pentad.mbxnd.com rebuild started" || echo "::warning::The site deploy hook failed; rebuild pentad-site by hand."

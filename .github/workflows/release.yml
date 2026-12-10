@@ -172,6 +172,9 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/live-iso.yml
+    # Only PENTAD_SITE_DEPLOY_HOOK is read there: it rebuilds pentad.mbxnd.com once the ISO is attached.
+    secrets:
+      PENTAD_SITE_DEPLOY_HOOK: ${{ secrets.PENTAD_SITE_DEPLOY_HOOK }}
     with:
       tag: ${{ needs.version.outputs.tag }}
 
