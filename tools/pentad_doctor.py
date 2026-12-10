@@ -59,6 +59,8 @@ FEATURES = (
     Feature("Opening apps and links",
             (program("gtk-launch", "gtk3"), program("xdg-open", "xdg-utils"))),
     Feature("Emoji", (font("Noto Color Emoji", "noto-fonts-emoji"),)),
+    Feature("Terminal look",
+            (program("kitty"), program("fish"), program("starship"), program("eza"))),
     Feature("Volume", (program("wpctl", "wireplumber"),)),
     Feature("Switching audio output", (program("pactl", "libpulse"),)),
     Feature("Audio visualizer", (program("cava"),)),

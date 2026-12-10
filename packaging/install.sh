@@ -38,6 +38,7 @@ case "$prefix" in
 esac
 launcher=$destdir$prefix/bin/pentad
 share=$destdir$prefix/share/pentad
+fonts=$destdir$prefix/share/fonts/pentad
 legacy_helper=$destdir$prefix/lib/pentad/tools/recolor_wallpaper.py
 
 # Replacing or removing files under a running shell breaks it; staged installs (DESTDIR) are never live.
@@ -88,7 +89,7 @@ if [ "$action" = uninstall ]; then
     grep -q 'pentad start' "$launcher" || fail "$launcher is not the Pentad launcher; leaving it in place."
     rm -f "$launcher"
   fi
-  rm -rf "$share"
+  rm -rf "$share" "$fonts"
   remove_legacy_helper
   printf 'Removed Pentad from %s%s.\n' "$destdir" "$prefix"
   printf 'Your settings and state stay in ~/.config/pentad and ~/.local/state/pentad; delete them if you no longer need them.\n'
@@ -136,6 +137,11 @@ mv "$staging" "$share/quickshell"
 rm -rf "$staging.old"
 install -Dm755 "$script_dir/scripts/pentad" "$launcher"
 remove_legacy_helper
+# Geist Mono as a system font, for the kitty.conf Pentad writes. Links, so the font follows the runtime.
+mkdir -p "$fonts"
+for font in GeistMono-Variable.ttf GeistMono-Italic-Variable.ttf; do
+  ln -sfn "$prefix/share/pentad/quickshell/assets/fonts/$font" "$fonts/$font"
+done
 
 printf 'Installed Pentad in %s%s.\n' "$destdir" "$prefix"
 [ -z "$destdir" ] || exit 0
