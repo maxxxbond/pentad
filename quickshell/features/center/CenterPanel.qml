@@ -45,6 +45,7 @@ Item {
     // waits on the sheet for its box.
     property bool lyricsShown: false
     readonly property var layout: CenterLogic.cardLayout(CenterLogic.defaultSheet(), available, {
+        sourcesHeight: musicPlayer.sourcesHeight,
         lyricsHeight: lyricsShown ? CenterLogic.LYRICS_HEIGHT : 0,
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
@@ -106,7 +107,7 @@ Item {
                 id: musicPlayer
                 width: parent.width
                 sheet: true
-                lyricsRoom: Math.max(0, musicBox.height - CenterLogic.PLAYER_HEIGHT - Metrics.space5)
+                lyricsRoom: Math.max(0, musicBox.height - CenterLogic.PLAYER_HEIGHT - sourcesHeight - Metrics.space5)
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false

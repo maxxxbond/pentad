@@ -36,7 +36,7 @@ drawer, and a file held over the bar's centre opens that drawer (see
 
 | Widget | Place | What it does |
 | --- | --- | --- |
-| Player | middle region | The full player (`MusicCard` with `sheet`): flat on the sheet in an arrangement of its own: the cover, the title on up to two lines with the artist under it, the play button at the top right in the cover's colour, the time with the lyrics and karaoke toggles on one line, the seek wave along the bottom. With several audio sources, their names and a dot for each show over the cover only while the pointer or the keyboard is on it; a press on a side, the wheel or the arrow keys switch. The song text under it is three lines, the one being sung bright between its neighbours; offset and search stay in the sidebar's player. |
+| Player | middle region | The full player (`MusicCard` with `sheet`): flat on the sheet in an arrangement of its own: the cover, the title on up to two lines with the artist under it, the play button at the top right in the cover's colour, the time with the lyrics and karaoke toggles on one line, the seek wave along the bottom. With several audio sources, the source carousel (`MediaSourceSelector`, as in the sidebar's player) stands above it and the card grows by its row; with one source there is no row. The song text under it is three lines, the one being sung bright between its neighbours; offset and search stay in the sidebar's player. |
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
 | Weather | band | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
 

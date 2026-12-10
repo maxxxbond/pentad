@@ -190,8 +190,8 @@ export function listHeight(rows) {
   return count ? LIST_HEADER + count * LIST_ROW : LIST_EMPTY;
 }
 
-// `available` and the sheet as for sheetLayout. options: `lyricsHeight` (the song text under the
-// player, 0 when off), `underHeight` (what the sound mix asks for), `listRows` (rows each list has to
+// `available` and the sheet as for sheetLayout. options: `sourcesHeight` (the source carousel above
+// the player, 0 with one source), `lyricsHeight` (the song text under the player, 0 when off), `underHeight` (what the sound mix asks for), `listRows` (rows each list has to
 // show, by id), `maxWidth`. Returns { width, height, cards: [{ id, kind, x, y, width, height }] }.
 // Columns end on one line. A small widget keeps its one size, so the slack goes to the column's list
 // (more room for rows) or, in the player's column, to its last card.
@@ -248,7 +248,7 @@ export function cardLayout(sheet, available, options) {
   let main = null;
   if (player) {
     main = column('player', PLAYER_WIDTH);
-    put(main, 'music', 'player', PLAYER_HEIGHT + Math.max(0, Number(opts.lyricsHeight) || 0));
+    put(main, 'music', 'player', PLAYER_HEIGHT + Math.max(0, Number(opts.sourcesHeight) || 0) + Math.max(0, Number(opts.lyricsHeight) || 0));
     // The sound mix stays with the player while the song text is off: it is about what plays.
     if (!(opts.lyricsHeight > 0) && small.includes('sound-mix')) {
       const wanted = Number.isFinite(opts.underHeight) ? opts.underHeight : 0;

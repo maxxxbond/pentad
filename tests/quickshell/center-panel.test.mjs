@@ -165,3 +165,9 @@ test('cards: with the song text on, no widget is left alone in a row', async () 
   assert.deepEqual([byId.focus.x, byId.weather.x, byId.agenda.x], [byId.focus.x, byId.focus.x, byId.focus.x]);
   assert.equal(byId.music.height, byId.agenda.y + byId.agenda.height, 'the player grows to the side column');
 });
+
+test('the source carousel above the player makes the player card taller', () => {
+  const plain = Panel.cardLayout(Panel.defaultSheet(), { 'sound-mix': false, weather: false }, {}).cards.find(card => card.id === 'music');
+  const sources = Panel.cardLayout(Panel.defaultSheet(), { 'sound-mix': false, weather: false }, { sourcesHeight: 38 }).cards.find(card => card.id === 'music');
+  assert.equal(sources.height, plain.height + 38);
+});
