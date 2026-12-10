@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.2](https://github.com/maxxxbond/pentad/compare/v0.3.1...v0.3.2) (2026-12-10)
+
+### Highlights
+
+* **A notch that grows from the island.** Click the island: what runs now (the player, a recording, downloads with speed and time left, the timer, a game) sits in a row on the bar, and the card for the lit item hangs from it as one shape. Karaoke hangs from the song's tab as a small notch with the line being sung and the next one; hover it to grow it into the full player.
+* **Important notifications.** Choose people, words and apps in Settings → Notifications → Important, or press the star on a notification card. Calls and critical notifications count too. While one waits, the island ends with a small light; press it to read them, or Mark all as read. Names are hidden while you share the screen.
+* **A bar that gets out of the way.** Settings → Bar → Behavior → Hide automatically lets the bar slide away; it comes back at the top edge, while Super is held or while a menu is open. Super+F2 gives the bar the keyboard: arrows move, Enter opens, Escape leaves (change the key in Settings → Shortcuts).
+* **Who is using your camera and microphone.** A small capsule on the bar shows a green dot for the camera, orange for the microphone and red for screen sharing. Hover it to see the apps; press it to mute the microphone or stop sharing.
+* **Never late for a meeting.** Fifteen minutes before a calendar event a chip beside the clock counts down. Two minutes before it starts, the meeting moves to the island with Join for Meet, Zoom, Teams and other calls.
+* **A terminal that looks like Pentad.** Pentad now comes with kitty, fish, starship and fastfetch, styled to match the desktop: capsule prompt, calm colours, file icons and the Pentad mark in fastfetch. Your own config files always win.
+
+### New
+
+* **Tray drawer.** Right-click a tray icon you rarely need and choose Move to drawer. It hides behind a small arrow on the bar; Keep in bar brings it back. A hidden app that needs attention still shows up.
+* **Touchpad gestures.** Three fingers up open the Board, three down close it. Three fingers sideways switch workspaces (off by default). Turn each one on or off in Settings → Input → Touchpad.
+* **Spotlight.** The sheet keeps one height while you type, errors and "Copied" show as a small notice, and opening, closing and moving between results are animated.
+* **Left drawer.** The Stash, widgets and tools are three cards; the Stash keeps its card on top while you drag and says Keep in Stash. Files go out through the island's Send card.
+
+### Fixes
+
+* Pentad starts again after the update that broke the plugin host.
+* Settings and other Pentad windows no longer keep the keyboard after you click into a window on another screen.
+* The island's player keeps one size from song to song, and its song text fades at the edges.
+* `pentad update` no longer ends with an error when its own notification hangs.
+* The live session and `pentad doctor` say when the graphics card is too old for Hyprland, and the live session says why it ended. The README lists the hardware Pentad needs.
+* Dropdown lists stay inside their window, the Default apps boxes share one width, and notification stacks fold more neatly.
+
 ## [0.3.1](https://github.com/maxxxbond/pentad/compare/v0.3.0...v0.3.1) (2026-12-10)
 
 ### Highlights
