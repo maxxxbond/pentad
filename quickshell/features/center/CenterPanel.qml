@@ -134,7 +134,8 @@ Item {
     // Set from the agenda's own count, which does not depend on its box.
     property int agendaCount: 0
     readonly property var layout: CenterLogic.cardLayout(CenterLogic.nowSheet(), available, {
-        lyricsHeight: lyricsShown ? CenterLogic.LYRICS_HEIGHT : 0,
+        // Nothing playing: no song text either, so the idle player stays short.
+        lyricsHeight: lyricsShown && !!musicPlayer.player ? CenterLogic.LYRICS_HEIGHT : 0,
         listRows: {
             agenda: agendaCount
         },

@@ -122,7 +122,8 @@ Item {
                     }
                     PentadText {
                         width: parent.width
-                        visible: text !== ""
+                        // The detail only when it says more than the value at the right.
+                        visible: text !== "" && text !== value.text
                         text: row.view ? row.view.detail || "" : ""
                         role: "caption"
                         color: Theme.tokens.textMuted
