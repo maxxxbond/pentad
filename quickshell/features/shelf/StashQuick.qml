@@ -230,7 +230,7 @@ Item {
             }
             awake: root.dropHeld
             active: root.dropHere
-            title: root.dropHere ? root.services.text('Release here') : root.services.text('Drop here')
+            title: root.dropHere ? root.services.text('Release here') : root.services.text('Keep in Stash')
         }
         PentadText {
             objectName: 'stash-quick-message'
@@ -421,7 +421,7 @@ Item {
     PentadText {
         anchors.centerIn: parent
         visible: root.strip && root.dropHeld
-        text: root.dropHere ? root.services.text('Release here') : root.services.text('Drop here')
+        text: root.dropHere ? root.services.text('Release here') : root.services.text('Keep in Stash')
         font.weight: Font.Medium
         renderType: Text.NativeRendering
     }
