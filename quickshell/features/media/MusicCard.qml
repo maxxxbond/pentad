@@ -20,9 +20,8 @@ Column {
     property bool mediaConsumerAcquired: false
     property bool mediaLifecycleReady: false
     property bool karaokeEnabled: false
-    // On the island's sheet the player lies flat: no surface of its own, the source carousel above it
-    // only while there is more than one source, and the song text is the lines only, in the room
-    // `lyricsRoom` leaves under the player.
+    // On the island's sheet the player lies flat: no surface of its own, no source row above it, and
+    // the song text is the lines only, in the room `lyricsRoom` leaves under the player.
     property bool sheet: false
     property real lyricsRoom: 180
     signal karaokeChanged(bool enabled)
@@ -133,12 +132,9 @@ Column {
     onPlayerChanged: { playbackClock.sync(player, Date.now()); tickPosition(); }
     onArtChanged: syncArtwork()
 
-    // What the source carousel takes above the player on the sheet, so the island's menu can make room.
-    readonly property real sourcesHeight: sourceSelector.visible && root.sheet ? sourceSelector.height + spacing : 0
     MediaSourceSelector {
-        id: sourceSelector
         width: parent.width
-        visible: !root.sheet || root.players.length > 1
+        visible: !root.sheet
         services: root.services
         players: root.players
         currentId: root.player ? String(root.player.id) : String(root.mediaValue.selectedId || "")
@@ -224,6 +220,113 @@ Column {
                     maskEnabled: true
                     maskSource: coverMaskTexture
                     visible: cover.status === Image.Ready
+                }
+                // On the sheet the sources have no row of their own: they show over the cover, and only
+                // while the pointer or the keyboard is on it. A press on a side or the wheel switches.
+                ContinuousSurface {
+                    id: sourceVeil
+                    objectName: 'music-cover-sources'
+                    readonly property bool switchable: root.sheet && root.players.length > 1
+                    readonly property bool shown: switchable && (coverHover.hovered || coverKeys.activeFocus)
+                    anchors.fill: parent
+                    extent: Math.max(0, Metrics.radiusBlock - 12)
+                    fill: Theme.tokens.surface
+                    z: 3
+                    visible: opacity > 0
+                    opacity: shown ? 0.88 : 0
+                    Behavior on opacity {
+                        enabled: !Theme.tokens.reducedMotion
+                        NumberAnimation { duration: Motion.stateDuration }
+                    }
+                    PentadIcon {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Metrics.space1
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Qt.resolvedUrl('../../assets/icons/material/media/arrow-back-symbolic.svg')
+                        pixelSize: Metrics.panelIcon
+                        color: Theme.tokens.textMuted
+                    }
+                    PentadIcon {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Metrics.space1
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Qt.resolvedUrl('../../assets/icons/material/media/arrow-forward-symbolic.svg')
+                        pixelSize: Metrics.panelIcon
+                        color: Theme.tokens.textMuted
+                    }
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 2 * (Metrics.panelIcon + Metrics.space2)
+                        spacing: Metrics.space2
+                        PentadText {
+                            width: parent.width
+                            text: root.player ? Artwork.formatPlayerName(root.player.name) : ""
+                            font.weight: Font.Medium
+                            renderType: Text.NativeRendering
+                            horizontalAlignment: Text.AlignHCenter
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        // One dot for every source, the one on the card lit; a source that plays
+                        // behind it keeps its dot in the playing colour.
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: Metrics.space1
+                            Repeater {
+                                model: sourceVeil.switchable ? root.players : []
+                                Rectangle {
+                                    required property var modelData
+                                    readonly property bool current: !!root.player && modelData.id === root.player.id
+                                    width: Metrics.radiusSmall
+                                    height: width
+                                    radius: width / 2
+                                    color: current ? root.artAccent : modelData.playback === "playing" ? Theme.tokens.success : Theme.tokens.text
+                                    opacity: current || modelData.playback === "playing" ? 1 : Metrics.trackRest
+                                }
+                            }
+                        }
+                    }
+                }
+                HoverHandler {
+                    id: coverHover
+                    enabled: sourceVeil.switchable
+                    cursorShape: Qt.PointingHandCursor
+                }
+                TapHandler {
+                    enabled: sourceVeil.switchable
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: function (point) {
+                        root.cyclePlayer(point.position.x < parent.width / 2 ? -1 : 1);
+                    }
+                }
+                WheelHandler {
+                    enabled: sourceVeil.switchable
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: function (event) {
+                        root.cyclePlayer(event.angleDelta.y + event.angleDelta.x < 0 ? 1 : -1);
+                    }
+                }
+                Item {
+                    id: coverKeys
+                    anchors.fill: parent
+                    activeFocusOnTab: sourceVeil.switchable
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.player ? "Audio source: " + Artwork.formatPlayerName(root.player.name) : "Audio source"
+                    Accessible.ignored: !sourceVeil.switchable
+                    Accessible.onPressAction: root.cyclePlayer(1)
+                    Keys.onLeftPressed: root.cyclePlayer(-1)
+                    Keys.onRightPressed: root.cyclePlayer(1)
+                    Keys.onReturnPressed: root.cyclePlayer(1)
+                    Keys.onSpacePressed: root.cyclePlayer(1)
+                    ContinuousSurface {
+                        anchors.fill: parent
+                        extent: Math.max(0, Metrics.radiusBlock - 12)
+                        fill: "transparent"
+                        edge: Theme.tokens.accent
+                        edgeWidth: Metrics.focusRing
+                        visible: coverKeys.activeFocus
+                        z: 4
+                    }
                 }
             }
             // The sheet's own arrangement: the title on up to two lines with the artist under it, the
