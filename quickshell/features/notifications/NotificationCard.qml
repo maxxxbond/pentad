@@ -80,6 +80,10 @@ FocusScope {
     // otherwise read its children as invisible and keep the body hidden after the window shows.
     readonly property bool hasBody: message.detail !== "" || hasImage
     readonly property bool hasActions: buttons.length > 0 || (canReply && !replyOpen) || offersOpen
+    // A folded stack with nothing to press keeps its unfold chevron at the end of the last text line
+    // instead of on a row of its own, so the stack is no taller than one card.
+    readonly property bool inlineUnfold: groupCount > 1 && !compact && !hasActions && !hasImage
+    readonly property int inlineUnfoldRoom: Metrics.controlSmall + Metrics.space2
     readonly property var timeLabels: ({
         now: services.text("now"), minutes: services.text("min"),
         hours: services.text("h"), yesterday: services.text("Yesterday"),
@@ -335,7 +339,8 @@ FocusScope {
                         width: Math.max(height, groupBadgeLabel.implicitWidth + 10)
                         height: 20
                         radius: Math.min(width, height) / 2
-                        color: root.groupUnread > 0 ? Theme.tokens.accent : Theme.tokens.layerHover
+                        // Read: an opaque chip a clear step above the icon well, not a wash that muddies it.
+                        color: root.groupUnread > 0 ? Theme.tokens.accent : Qt.tint(card.fill, Theme.tokens.layerTrack)
                         // A ring of the card's own colour cuts the badge out of the icon well.
                         border.width: 2
                         border.color: card.fill
@@ -398,9 +403,10 @@ FocusScope {
                     y: root.compact ? Math.round((root.band - root.titleLine) / 2)
                         : root.source ? root.metaLine : 0
                     // On one line the title keeps its natural width while the detail still gets a readable share.
-                    width: root.compact && root.message.detail !== ""
+                    width: (root.compact && root.message.detail !== ""
                         ? Math.min(Math.ceil(headlineNatural.advanceWidth), Math.max(lead.lineRoom * 0.5, lead.lineRoom - 96))
-                        : root.source && !root.compact ? lead.width - root.indent : lead.lineRoom
+                        : root.source && !root.compact ? lead.width - root.indent : lead.lineRoom)
+                        - (root.inlineUnfold && !root.hasBody ? root.inlineUnfoldRoom : 0)
                     text: root.message.headline
                     textFormat: Text.PlainText
                     role: root.bold && !root.notice ? "section" : "body"
@@ -496,6 +502,21 @@ FocusScope {
                         wrapMode: Text.NoWrap
                     }
                 }
+                HeaderButton {
+                    id: inlineUnfoldButton
+                    objectName: "notification-inline-unfold"
+                    readonly property real lastLineCentre: root.message.detail !== ""
+                        ? bodyRow.y + bodyRow.height - root.detailLine / 2
+                        : headlineLabel.y + headlineLabel.height - root.titleLine / 2
+                    anchors.right: parent.right
+                    y: Math.round(lastLineCentre - height / 2)
+                    width: Metrics.controlSmall
+                    controlHeight: Metrics.controlSmall
+                    visible: root.inlineUnfold
+                    chevron: "down"
+                    accessibleName: root.services.text("Show all {count}", { count: root.groupCount })
+                    onClicked: root.groupExpandRequested()
+                }
                 // The detail sits under the title; a picture the app sent becomes a thumbnail beside it.
                 Item {
                     id: bodyRow
@@ -507,7 +528,8 @@ FocusScope {
                     PentadText {
                         id: detailLabel
                         objectName: "notification-detail"
-                        width: Math.max(0, bodyRow.width - (root.hasImage ? thumbnail.width + 8 : 0))
+                        width: Math.max(0, bodyRow.width - (root.hasImage ? thumbnail.width + 8 : 0)
+                            - (root.inlineUnfold ? root.inlineUnfoldRoom : 0))
                         visible: text !== ""
                         text: root.message.detail
                         textFormat: Text.PlainText
@@ -552,7 +574,7 @@ FocusScope {
                 x: root.indent - (root.bold ? 10 : 0)
                 width: content.width - x
                 height: Math.max(actions.height, canExpand ? expandButton.height : 0)
-                visible: !root.compact && (root.hasActions || canExpand)
+                visible: !root.compact && (root.hasActions || (canExpand && !root.inlineUnfold))
                 HeaderButton {
                     id: expandButton
                     anchors.right: parent.right
