@@ -61,7 +61,7 @@ export const defaults = {
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [],
-    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [] },
+    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
@@ -137,7 +137,7 @@ export function parseDocument(name, text) {
     } else if (name === 'layout') {
       if (value.schemaVersion !== 1 || !Number.isInteger(value.barHeight) || value.barHeight < 28 || value.barHeight > 40)
         throw new Error('Invalid layout version or bar height');
-      for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery'])
+      for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery', 'barAutoHide'])
         if (typeof value[key] !== 'boolean') throw new Error('Invalid layout toggle');
       if (!['stacked', 'emphasis', 'inline'].includes(value.clockLayout)) throw new Error('Invalid clock layout');
       if (!Number.isInteger(value.clockSize) || value.clockSize < 14 || value.clockSize > 22) throw new Error('Invalid clock size');

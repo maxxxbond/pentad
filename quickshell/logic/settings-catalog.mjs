@@ -374,9 +374,14 @@ export const pages = [
         { key: 'clockSize', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
-      { tab: 'layout', id: 'size', label: 'Size', items: [
+      { tab: 'layout', id: 'size', half: true, label: 'Size', items: [
         { key: 'barHeight', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
           min: 28, max: 40, step: 2, label: 'Bar height' },
+      ] },
+      { tab: 'layout', id: 'behavior', half: true, label: 'Behavior', items: [
+        toggle('barAutoHide', 'layout', 'barAutoHide', 'Hide automatically', false, {
+          keywords: ['auto-hide', 'autohide', 'hide', 'slide', 'full screen', 'more room', 'reveal'],
+          help: 'Windows use the whole screen. The bar comes back when the pointer touches the top edge, while Super is held, and while one of its menus is open.' }),
       ] },
       { tab: 'tools', id: 'toggles', tiles: true, label: 'Toggles',
         help: 'What the left pill on the bar shows.',

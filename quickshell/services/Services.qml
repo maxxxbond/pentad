@@ -81,6 +81,8 @@ QtObject {
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
     readonly property CapturePins capturePins: CapturePins { services: container }
     property bool workspaceHeld: false
+    // Settings → Shortcuts → Focus the bar: the bar of that output takes the keyboard (shell/BarWindow.qml).
+    signal barFocusRequested(string outputId)
     readonly property QtObject activity: QtObject { property bool karaoke: false; property var processes: [] }
     readonly property QtObject clock: QtObject {
         // Dates follow the interface language, so they never mix with other text.
