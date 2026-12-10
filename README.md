@@ -27,7 +27,7 @@ You pick the pieces; Pentad keeps them consistent and pleasant to use.
 
 <p align="center">A notification that pulls you out of work, an app you open for a five-second job, a setting that needs a forum thread: each takes a few minutes, many times a day. Pentad is built to hand those minutes back.</p>
 
-Pentad replaces the pieces a bare Hyprland session is missing with one consistent shell: the bar, launcher, control center, notifications, wallpaper, on-screen displays, the administrator password dialog and a screenshot editor. It never changes your Hyprland configuration unless you run `pentad setup` and confirm the changes it shows, and every program it calls is optional, so a missing one only turns off the feature that uses it. Pentad is young (version 0.1); expect changes, especially in the widget API.
+Pentad replaces the pieces a bare Hyprland session is missing with one consistent shell: the bar, launcher, control center, notifications, wallpaper, on-screen displays, the administrator password dialog and a screenshot editor. It never changes your Hyprland configuration unless you run `pentad setup` and confirm the changes it shows, and every program it calls is optional, so a missing one only turns off the feature that uses it. Pentad is early in development; expect changes, especially in the widget API.
 
 ## Highlights
 
@@ -147,17 +147,19 @@ Most of a working day is moving something from where it is to where it needs to 
 
 ## Install
 
+[Latest release](https://github.com/maxxxbond/pentad/releases/latest) · [Try from a live USB (ISO and SHA-256)](https://github.com/maxxxbond/pentad/releases/expanded_assets/v0.3.1)
+
 Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
 
 ### Quick start on Arch Linux
 
-One command installs Pentad from its own signed pacman repository, so `pacman -Syu` keeps it up to date with the rest of your system:
+The installer shows its plan and waits for confirmation. If you proceed, it adds Pentad's signed repository to `/etc/pacman.conf`, runs a full system update with `pacman -Syu`, and replaces Arch's stock `quickshell` with `pentad-quickshell` if installed. Pentad then updates alongside the rest of your system.
 
 ```sh
 curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
 ```
 
-It shows what it is about to do and waits for your yes. It trusts the repository's signing key (it checks the fingerprint `17F12EB62F7BC091FE25022500326A8AA7050737` first), adds `[pentad]` to `/etc/pacman.conf` and installs `pentad` with `pentad-quickshell`. On a system with nothing but `base`, it also installs Hyprland, eza for file icons in the terminal and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). `pentad` itself brings kitty (the terminal Hyprland's first config opens with Super+Q), fish, starship and JetBrains Mono Nerd Font for Pentad's terminal look. Running it again changes nothing.
+The installer checks the signing key fingerprint (`17F12EB62F7BC091FE25022500326A8AA7050737`) before trusting it. On a system with nothing but `base`, it also installs Hyprland, eza for file icons in the terminal and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). `pentad` itself brings kitty (the terminal Hyprland's first config opens with Super+Q), fish, starship and JetBrains Mono Nerd Font for Pentad's terminal look. Running it again changes nothing.
 
 `pentad-quickshell` is Quickshell rebuilt for every Qt release in Arch, usually within an hour or two of it. Quickshell uses private parts of Qt, so a build made for the previous Qt can crash the shell after a Qt update, and Arch's own `quickshell` package is rebuilt only some time later. `pentad-quickshell` replaces that package. Should Qt and Quickshell ever disagree anyway, pacman says so right after the update and tells you what to run.
 
