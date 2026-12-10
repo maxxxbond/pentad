@@ -7,6 +7,7 @@ import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settin
 import { parseEmojiPreferences, parseSpotlightOptions, spotlightOptionDefaults } from './spotlight-providers.mjs';
 import { barToolsDefaults, parseBarTools } from './bar-tools.mjs';
 import { parseBarTiles } from './bar-tiles.mjs';
+import { parseTrayHidden } from './tray.mjs';
 import { wallpaperDefaults, parseWallpaper } from './wallpaper.mjs';
 import { defaultQuickMenu, validateMenuLayout, supportsTemplate, builtinDefinitions } from './control-model.mjs';
 import { barMenuModes } from './menu-prebuild.mjs';
@@ -60,7 +61,7 @@ export const defaults = {
   theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, motionStyle: 'jelly', palette: 'pentad', ownAccent: '', notificationColors: {},
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
-    controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [],
+    controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
     clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
@@ -156,6 +157,7 @@ export function parseDocument(name, text) {
       value.controlCenter = menu.value;
       value.barTools = parseBarTools(input.barTools);
       value.barTiles = parseBarTiles(input.barTiles);
+      value.trayHidden = parseTrayHidden(input.trayHidden);
       if (!supportsTemplate(builtinDefinitions['audio-output'], value.audioPresentation))
         throw new Error('Invalid audio presentation');
       value.presets = parseSaved(input.presets);

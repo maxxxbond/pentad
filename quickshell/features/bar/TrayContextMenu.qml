@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.theme
 
 Item {
     id: root
@@ -12,6 +13,10 @@ Item {
     property var menuHandle: null
     property bool grabFocus: true
     property var entriesOverride: null
+    // Rows of the shell's own, shown under the app's menu (or alone when the app has none).
+    property var extraEntries: []
+    property string placement: "below"
+    property color fill: Theme.tokens.surface
     readonly property bool opened: menuLevel.opened
     readonly property alias surface: menuLevel.surface
     readonly property alias rowRepeater: menuLevel.rowRepeater
@@ -21,7 +26,7 @@ Item {
     readonly property var focusWindows: menuLevel.branchWindows
 
     function open(viaKeyboard) {
-        if (!anchorItem || (entriesOverride === null && !menuHandle)) return
+        if (!anchorItem || (entriesOverride === null && !menuHandle && !extraEntries.length)) return
         if (manager && typeof manager.registerChild === "function") manager.registerChild(root)
         menuLevel.open(viaKeyboard === true)
         if (!menuLevel.opened && manager && typeof manager.unregisterChild === "function")
@@ -43,6 +48,9 @@ Item {
         services: root.services
         menuHandle: root.menuHandle
         entriesOverride: root.entriesOverride
+        extraEntries: root.extraEntries
+        placement: root.placement
+        fill: root.fill
         ownerMenu: root
         grabFocus: root.grabFocus
     }
