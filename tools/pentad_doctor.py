@@ -1028,7 +1028,7 @@ def firewall_state(env) -> dict | None:
 
 def firewall_notes(state: dict | None, installed, text) -> list[str]:
     """A note for each installed app the running firewall keeps out on the current network."""
-    if not state or state.get("running") is not True:
+    if not state or state.get("running") is not True or state.get("rules") is False:
         return []
     services, ports, available = state.get("services", []), state.get("ports", []), state.get("available", [])
     notes = []
