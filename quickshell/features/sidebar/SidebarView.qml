@@ -149,7 +149,9 @@ Item {
         hoverClear.stop();
         trackDrag(drag, area);
         const info = dragInfo(drag);
-        const signature = [info.mime, info.deferredFileCheck ? 1 : 0, info.compatibleIds.join(','),
+        // Another app moves its own picture with the pointer; a card of ours beside it would be a second one.
+        info.external = !drag.source;
+        const signature = [info.mime, info.external ? 1 : 0, info.deferredFileCheck ? 1 : 0, info.compatibleIds.join(','),
             info.items.map(item => (item.uri || item.name || '') + ':' + String(item.value || '').length).join(',')].join('|');
         if (signature !== dragSignature || !dragHover.mime) {
             dragSignature = signature;
@@ -634,6 +636,6 @@ Item {
         point: root.dragPoint
         attractor: root.dragTargetPoint
         pull: root.dragTarget && !Theme.tokens.reducedMotion ? 0.28 : 0
-        items: root.dragHover.items || []
+        items: root.dragHover.external ? [] : root.dragHover.items || []
     }
 }
