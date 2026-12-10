@@ -7,6 +7,7 @@ import "../logic/overview-layout.mjs" as OverviewLayout
 import "../logic/hyprland-preview.mjs" as HyprlandPreview
 import "../logic/notification-focus.mjs" as NotificationFocus
 import "../logic/app-menu.mjs" as AppMenuLogic
+import "../logic/screencast.mjs" as ScreencastLogic
 
 QtObject {
     id: root
@@ -61,7 +62,22 @@ QtObject {
     // Whether the focused workspace shows a fullscreen window, and whether the screen or a window
     // is being shared. Automatic Do not disturb (services.notificationFocus) follows both.
     property bool activeFullscreen: false
+    // A share only: the shell's own window previews start short capture sessions that Hyprland
+    // reports as screencasts too, and they must not light "Sharing screen" (logic/screencast.mjs).
     property bool screencasting: false
+    property var screencastState: null
+    property Timer screencastSettle: Timer {
+        onTriggered: root.updateScreencasting()
+    }
+    function updateScreencasting() {
+        const now = Date.now();
+        screencasting = ScreencastLogic.screencastSharing(screencastState, now);
+        const wait = ScreencastLogic.screencastSettleIn(screencastState, now);
+        if (wait >= 0) {
+            screencastSettle.interval = wait + 20;
+            screencastSettle.restart();
+        } else screencastSettle.stop();
+    }
     property Connections focusedWorkspaceConnections: Connections {
         target: root.preview ? null : Hyprland.focusedWorkspace
         ignoreUnknownSignals: true
@@ -107,10 +123,12 @@ QtObject {
         onTriggered: root.resolveActiveFullscreen()
     }
 
-    // Hyprland reports "fullscreen>>1|0" for the focused window and "screencast>>STATE,OWNER".
+    // Hyprland reports "fullscreen>>1|0" for the focused window and "screencast(v2)>>STATE,TYPE[,NAME]".
     function noteFocusEvent(name, data) {
-        if (name === 'screencast') screencasting = data.split(',')[0] === '1';
-        else if (name === 'fullscreen' || name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
+        if (name === 'screencast' || name === 'screencastv2') {
+            screencastState = ScreencastLogic.screencastEvent(screencastState, name, data, Date.now());
+            updateScreencasting();
+        } else if (name === 'fullscreen' || name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
             || name === 'movewindowv2') Qt.callLater(root.readActiveFullscreen);
     }
 
