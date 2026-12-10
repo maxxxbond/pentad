@@ -426,11 +426,10 @@ ShellRoot {
                 root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
                     !current || menu.musicCard.player.title === current.title
                     && root.fakeMedia.consumers.includes(menu.musicCard.mediaConsumerId) });
-                const readOnlyDrop = { formats: ['text/uri-list'], accepted: false,
-                    getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
-                root.checks.push({ name: 'read-only-menu-does-not-send-files', passed:
-                    !menu.sendToPhone(['file:///tmp/ignored.txt']) && !menu.openLocalSend([])
-                    && !readOnlyDrop.accepted && root.fakeShelf.entries.length === 3 && menu.shelfGrid === undefined });
+                // Sending is a destination in the left drawer and the Stash lives there too (2026-12-10).
+                root.checks.push({ name: 'center-menu-neither-sends-nor-keeps-files', passed:
+                    menu.sendToPhone === undefined && menu.openLocalSend === undefined
+                    && root.fakeShelf.entries.length === 3 && menu.shelfGrid === undefined });
                 stop();
                 Qt.callLater(function() { menuSteps.start(); });
             } else if (step === 2) {

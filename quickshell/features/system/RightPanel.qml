@@ -136,6 +136,8 @@ Item {
                 DeviceBatteryList {
                     width: controls.width
                     services: root.services
+                    outputId: root.outputId
+                    presented: root.presented
                 }
                 Column {
                     id: rightWidgets

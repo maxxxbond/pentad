@@ -22,7 +22,7 @@ import { appearanceDefaults, appearances, isTime as isClockTime } from './appear
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
 import { MODES as windowModes, DEFAULT_MODE as windowModeDefault } from './window-mode.mjs';
-import { SEND_METHODS as sendMethods, SEND_DEFAULT as sendDefault } from './center-panel.mjs';
+import { SEND_METHODS as sendMethods, SEND_DEFAULT as sendDefault } from './send-files.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
 import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { careDefaults, validCareChoices } from './game-care.mjs';

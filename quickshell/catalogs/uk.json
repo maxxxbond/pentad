@@ -2257,6 +2257,10 @@
     "Sent to {name}": "Надіслано на {name}",
     "Sending…": "Надсилання…",
     "Release to send": "Відпустіть для надсилання",
+    "Clipboard sent": "Буфер обміну надіслано",
+    "A copy goes to the phone": "Копія піде на телефон",
+    "You pick the device there": "Пристрій оберете там",
+    "Nothing is moved": "Нічого не переміщується",
     "They go to {name} through KDE Connect": "Їх буде надіслано на {name} через KDE Connect",
     "{count} update": {
       "one": "{count} оновлення",

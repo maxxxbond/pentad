@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import qs.components
+import qs.features.send
 import qs.features.shelf
 import qs.plugins
 import qs.theme
@@ -54,7 +55,7 @@ Item {
         ? Plan.dropPlan(root.dragHover.items || [], root.toolEntries, { symbols: root.toolSymbols, names: root.toolNames })
         : ({ best: [], tools: [], hidden: 0, unknown: false })
     // The target under the held item, as the header previews it: { kind: 'action', tile },
-    // { kind: 'tool', toolId } or { kind: 'stash' }; its middle pulls the held card in.
+    // { kind: 'tool', toolId }, { kind: 'stash' } or { kind: 'send', target }; its middle pulls the held card in.
     property var dragTarget: null
     property point dragTargetPoint: Qt.point(0, 0)
     readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
@@ -168,7 +169,7 @@ Item {
         if (!target) return '';
         const tile = target.tile || {};
         const options = tile.options || {};
-        return [target.kind, target.toolId || tile.toolId || '', tile.actionId || '',
+        return [target.kind, target.toolId || tile.toolId || target.target || '', tile.actionId || '',
             Object.keys(options).sort().map(key => key + '=' + options[key]).join(',')].join('|');
     }
     function aimAway(target) {
@@ -192,6 +193,30 @@ Item {
             drop.accepted = false;
             ingressError = root.tr('Could not keep this in Stash.');
         }
+        dropHandled();
+    }
+    // Sending is a destination: while something is dragged, the plan offers the phone or LocalSend
+    // beside the Stash (logic/send-files.mjs). The phone itself, as a device, lives in the right panel.
+    readonly property alias fileSender: sender
+    FileSender {
+        id: sender
+        services: root.services
+        consumer: 'sidebar-send:' + root.outputId
+        active: root.visible
+        readOnly: !!root.services.preview || !!root.services.safeMode
+        onFinished: function(ok, message) {
+            if (ok) { root.ingressError = ''; root.dropNotice = message; noticeHold.restart(); }
+            else root.ingressError = message;
+        }
+    }
+    // A release on a send target hands the files to the phone or to LocalSend.
+    function dropOnSend(drop, target, area) {
+        clearDrag();
+        if (area && typeof drop.x === 'number' && typeof drop.y === 'number') noticePoint = area.mapToItem(root, drop.x, drop.y);
+        droppedInput = true;
+        ingressError = '';
+        if (sender.sendDrop(drop, target)) drop.accept(Qt.CopyAction);
+        else drop.accepted = false;
         dropHandled();
     }
     Timer { id: hoverClear; interval: 120; onTriggered: root.clearDrag() }

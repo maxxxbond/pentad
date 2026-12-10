@@ -1,79 +1,41 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.components
 import qs.features.media
 import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic
-import "../../logic/drag-drop.mjs" as DropLogic
-import "../../logic/phone.mjs" as PhoneLogic
-import "../../logic/shelf.mjs" as ShelfLogic
 
 // The island's menu, built from the control center's own parts: one card per widget, 8 px apart, sized
 // by what it holds (logic/center-panel.mjs cardLayout). It shows what is happening now: the player
 // stands in the middle with its song text inside it, small widgets fill the room left beside the player
 // and then make a row below. Things you keep are not here: the Stash lives at the top of the left
-// drawer, and the calendar, tasks and focus in the right panel's organizer. A widget with nothing to show (no player, nothing to send with, no
-// weather city) takes no room.
+// drawer, the calendar, tasks and focus in the right panel's organizer,
+// and the phone with the other devices there too; sending files is a destination in the left drawer.
+// A widget with nothing to show (no player, no weather city) takes no room.
 Item {
     id: root
     // The activity facade: media, artwork, the karaoke switch.
     required property var services
-    // The full shell services: phone, weather, audio, text.
+    // The full shell services: weather, audio, text.
     required property var stashServices
     property string outputId: "default"
     property bool readOnly: true
     // The widest the sheet may grow, in pixels; outer lists drop first beyond it.
     property real maxWidth: Infinity
     property string message: ""
-    // The send card's drop target is awake before the pointer arrives.
-    property bool dragAwake: false
     signal closeRequested
     readonly property alias musicCard: musicPlayer
-    readonly property bool dragHovered: sendCard.dragHovered
     readonly property bool presented: visible && !readOnly
-
-    readonly property var phoneService: stashServices && stashServices.phone ? stashServices.phone : null
-    readonly property var phone: phoneService ? phoneService.primary : null
-    readonly property string phoneConsumer: "center-phone:" + outputId
-    readonly property bool phoneWanted: presented && !!phoneService
-    onPhoneWantedChanged: if (phoneService) {
-        if (phoneWanted)
-            phoneService.acquire(phoneConsumer);
-        else
-            phoneService.release(phoneConsumer);
-    }
-    Component.onDestruction: if (phoneService)
-        phoneService.release(phoneConsumer)
-
-    // How a drop on the send card leaves: Settings → Network → Sending files, or the way that works.
-    readonly property string sendMethod: stashServices && stashServices.config && stashServices.config.documents.interface ? stashServices.config.documents.interface.sendFiles || CenterLogic.SEND_DEFAULT : CenterLogic.SEND_DEFAULT
-    property bool localSendInstalled: false
-    property string localSendExecutable: "localsend"
-    readonly property string sendTarget: CenterLogic.sendTarget(sendMethod, PhoneLogic.can(phone, "share"), localSendInstalled)
-    // LocalSend is looked up each time the panel opens, so installing it needs no restart.
-    Process {
-        id: localSendProbe
-        command: ["sh", "-c", "command -v \"$1\" >/dev/null", "pentad", root.localSendExecutable]
-        onExited: code => root.localSendInstalled = code === 0
-    }
-    function probeLocalSend() {
-        if (presented && !localSendProbe.running)
-            localSendProbe.running = true;
-    }
-    onPresentedChanged: probeLocalSend()
-    Component.onCompleted: probeLocalSend()
-    // What the send card says once the files are on their way.
-    property string sendDoneText: ""
 
     readonly property var weatherSettings: stashServices && stashServices.config ? CenterLogic.weatherSettings(stashServices.config.documents.layout) : null
     readonly property var available: ({
             // With nothing playing the player keeps its place to start music, unless that is switched off.
             music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
             weather: !!weatherSettings && !!stashServices.weather,
-            send: sendTarget !== "",
+            // Sending is a destination in the left drawer, and the phone a device in the right panel.
+            send: false,
             "sound-mix": soundMix.groups.length > 0,
             // The Stash moved to the left drawer (2026-12-10).
             stash: false
@@ -104,105 +66,9 @@ Item {
         return null;
     }
 
-    // idle, working, done: the send card shows it after a drop.
-    property string sendPhase: "idle"
-    function sendToPhone(uris) {
-        if (readOnly || !phone || !PhoneLogic.can(phone, "share") || sendPhase === "working")
-            return false;
-        const checked = PhoneLogic.shareableUris(uris);
-        if (!checked.ok) {
-            message = tr("Only files and links can go to the phone.");
-            return false;
-        }
-        message = "";
-        sendPhase = "working";
-        const name = phone.name;
-        phoneService.share(phone.id, checked.uris, function (result) {
-            root.sendDoneText = root.tr("Sent");
-            root.sendPhase = result && result.ok ? "done" : "idle";
-            if (result && result.ok)
-                sendDoneShown.restart();
-            else
-                root.message = root.tr("Could not send to {name}.", {
-                    name: name
-                });
-        });
-        return true;
-    }
-    function phoneAction(action) {
-        if (readOnly || !phone || !PhoneLogic.can(phone, action))
-            return;
-        const name = phone.name;
-        const done = function (result) {
-            if (!result || !result.ok)
-                root.message = root.tr("Could not reach {name}.", {
-                    name: name
-                });
-        };
-        message = "";
-        if (action === "ring")
-            phoneService.ring(phone.id, done);
-        else if (action === "clipboard")
-            phoneService.sendClipboard(phone.id, done);
-    }
-    // LocalSend opens with the files as separate decoded paths; the user picks the device there.
-    function openLocalSend(uris) {
-        if (readOnly || !localSendInstalled)
-            return false;
-        let paths = [];
-        if (uris && uris.length) {
-            const parsed = ShelfLogic.localFilePaths(uris);
-            if (!parsed.ok) {
-                message = tr("Only local files can go to LocalSend.");
-                return false;
-            }
-            paths = parsed.paths;
-        }
-        message = "";
-        Quickshell.execDetached([localSendExecutable].concat(paths));
-        sendDoneText = tr("Opened in LocalSend");
-        sendPhase = "done";
-        sendDoneShown.restart();
-        return true;
-    }
-    function sendWith(target, uris) {
-        return target === "localsend" ? openLocalSend(uris) : sendToPhone(uris);
-    }
-    function receiveSendDrop(drop) {
-        const offer = DropLogic.readOffer(drop, true);
-        const parsed = offer.ok ? ShelfLogic.parseUriList(offer.value) : {
-            ok: false
-        };
-        if (!parsed.ok || readOnly) {
-            drop.accepted = false;
-            return;
-        }
-        if (sendTarget === "ask") {
-            sendCard.waiting = parsed.uris;
-            askExpiry.restart();
-            drop.accept(Qt.CopyAction);
-            return;
-        }
-        if (sendWith(sendTarget, parsed.uris))
-            drop.accept(Qt.CopyAction);
-        else
-            drop.accepted = false;
-    }
-    // Files left waiting for a choice are let go after a while, and when the panel closes.
-    Timer {
-        id: askExpiry
-        interval: 20000
-        onTriggered: sendCard.waiting = []
-    }
-    Timer {
-        id: sendDoneShown
-        interval: 2600
-        onTriggered: root.sendPhase = "idle"
-    }
-    onVisibleChanged: if (!visible) {
-        message = "";
-        sendCard.waiting = [];
-    }
+    onVisibleChanged: if (!visible)
+        message = ""
+
 
     Item {
         id: grid
@@ -349,28 +215,6 @@ Item {
             settings: root.weatherSettings
             text: root.tr
             presented: root.presented && !!root.weatherSettings
-        }
-        SendTile {
-            id: sendCard
-            objectName: "center-card-send"
-            box: root.card("send")
-            target: root.sendTarget || "phone"
-            phone: root.phone
-            text: root.tr
-            readOnly: root.readOnly
-            dragAwake: root.dragAwake
-            phase: root.sendPhase
-            doneText: root.sendDoneText
-            onAction: name => root.phoneAction(name)
-            onFilesDropped: drop => root.receiveSendDrop(drop)
-            onChosen: target => {
-                const uris = sendCard.waiting;
-                sendCard.waiting = [];
-                askExpiry.stop();
-                root.sendWith(target, uris);
-            }
-            onLocalSendRequested: if (root.openLocalSend([]))
-                root.closeRequested()
         }
     }
     PentadText {

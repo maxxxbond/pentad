@@ -23,7 +23,7 @@ drawer, and a file held over the bar's centre opens that drawer (see
   region gives one cell, the player gives two halves. With fewer widgets than cells the last widget
   takes the rest; with more, the extra ones fold into the last cell as one-line rows (icon, name,
   value), three to a cell.
-- A widget with nothing to show takes no room: the player without a player, the send widget without a paired phone in reach or LocalSend, the sound mix without a
+- A widget with nothing to show takes no room: the player without a player, the sound mix without a
   game, voice chat or music stream, the weather widget without a weather widget whose city it can
   follow. The sheet narrows by whole regions and stays centred under the island.
 - Without the player, a list standing alone takes the player's width, so the band under it keeps two
@@ -39,25 +39,9 @@ drawer, and a file held over the bar's centre opens that drawer (see
 | Player | middle region | The full player (`MusicCard` with `sheet`): flat on the sheet in an arrangement of its own: the cover, the title on up to two lines with the artist under it, the play button at the top right in the cover's colour, the time with the lyrics and karaoke toggles on one line, the seek wave along the bottom. With several audio sources, their names and a dot for each show over the cover only while the pointer or the keyboard is on it; a press on a side, the wheel or the arrow keys switch. The song text under it is three lines, the one being sung bright between its neighbours; offset and search stay in the sidebar's player. |
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
 | Weather | band | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
-| Send | band | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
 
-Each widget holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
+Each widget holds its services (media, artwork, mixer, weather) only while the panel is shown.
 Text uses the contract's roles only: values are `title` (20 px), names `body`, notes `caption`.
-
-## Sending files
-
-Settings → Network → Sending files → "Send files with" (`interface.sendFiles`): Automatic (default),
-KDE Connect, LocalSend or Ask each time. `sendTarget` in `logic/center-panel.mjs` turns the choice into
-where a drop goes, falling back to the way that works right now, so a drop never lands nowhere:
-
-- Automatic: a paired phone in reach that takes files gets them through KDE Connect, else LocalSend
-  opens with them (the user picks the device there).
-- KDE Connect or LocalSend: that way while it works, else the other.
-- Ask each time: with both available the files wait on the card for one of two buttons (20 s, or
-  until the panel closes); with one available it is used.
-
-LocalSend counts as available when `localsend` is on `PATH`, checked each time the panel opens. It gets
-the files as separate decoded absolute paths, never a shell string.
 
 ## Not yet
 

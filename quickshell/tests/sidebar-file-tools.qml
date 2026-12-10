@@ -33,6 +33,16 @@ ShellRoot {
             helperPath: decodeURIComponent(Qt.resolvedUrl('tests/fixtures/file-tools/fake-picker.py').toString().replace(/^file:\/\//, ''))
             workspace: root.fakeServices.toolWorkspace
         }
+        // A paired phone in reach, so the drop plan offers it as a destination.
+        readonly property var phone: QtObject {
+            property var primary: ({ id: 'fixture_phone', name: 'Pixel 9', type: 'phone', reachable: true,
+                battery: { percent: 76, charging: false }, actions: ['ring', 'clipboard', 'share'] })
+            property var holders: []
+            property var shared: []
+            function acquire(id) { holders = holders.concat([id]); }
+            function release(id) { holders = holders.filter(item => item !== id); }
+            function share(deviceId, uris, done) { shared = uris; done({ ok: true }); }
+        }
     }
     property Plugins registry: Plugins { safeMode: true; services: root.fakeServices }
     readonly property var newTools: ['pdf', 'images', 'image-text', 'media', 'archive', 'checksum', 'translate',
@@ -336,6 +346,26 @@ ShellRoot {
             root.check('drop-plan-previews-the-result', !!result && result.text === 'pages-compressed.pdf', result ? result.text : 'no preview');
             sidebar.aimAway({ kind: 'action', tile: tile });
             root.check('leaving-a-target-clears-the-preview', !sidebar.dragTarget);
+            // Sending is a destination along the bottom, beside the Stash when there is one.
+            const send = root.findNamed(plan, 'sidebar-drop-send-phone');
+            root.check('drop-plan-offers-the-phone-as-a-destination', !!send && send.visible && send.width > 0
+                && send.title === 'Pixel 9' && root.fakeServices.phone.holders.indexOf('sidebar-send:fixture-output') >= 0,
+                send ? JSON.stringify({ visible: send.visible, width: send.width, title: send.title }) : 'no send target');
+            sidebar.aimAt({ kind: 'send', target: 'phone', name: 'Pixel 9' }, null);
+            const sendResult = root.findNamed(plan, 'sidebar-drop-result');
+            root.check('drop-plan-previews-sending-to-the-phone', !!sendResult && sendResult.text === 'Pixel 9', sendResult ? sendResult.text : 'no preview');
+            sidebar.aimAway({ kind: 'send', target: 'phone', name: 'Pixel 9' });
+            return true;
+        },
+        // A release on the phone sends a copy there and says so where it was released.
+        function() {
+            sidebar.fileSender.readOnly = false;
+            const drop = root.offer('text/uri-list', root.fixture('photo.png') + '\n');
+            sidebar.dropOnSend(drop, 'phone', null);
+            root.check('drop-on-the-phone-sends-a-copy', drop.accepted && root.fakeServices.phone.shared.length === 1
+                && sidebar.dropNotice === 'Sent to Pixel 9', JSON.stringify({ accepted: drop.accepted,
+                shared: root.fakeServices.phone.shared, notice: sidebar.dropNotice }));
+            sidebar.fileSender.readOnly = true;
             return true;
         },
         function() {

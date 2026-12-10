@@ -80,6 +80,10 @@ test('the preview names what a release produces', () => {
   assert.equal(dropPreview(items, { kind: 'stash' }).release.source, 'Release to keep');
   assert.deepEqual(dropPreview(items, { kind: 'tool', toolId: 'pentad.checksum' }, { 'pentad.checksum': 'Checksum' }).to.title.args, { name: 'Checksum' });
   assert.equal(dropPreview([], { kind: 'stash' }), null);
+  const phone = dropPreview(items, { kind: 'send', target: 'phone', name: 'Pixel 9' });
+  assert.deepEqual(phone.to.title.args, { name: 'Pixel 9' });
+  assert.equal(phone.release.source, 'Release to send');
+  assert.equal(dropPreview(items, { kind: 'send', target: 'localsend' }).release.source, 'Release to open');
   const many = dropPreview(files('a.png', 'b.png'), { kind: 'action', tile }, {});
   assert.deepEqual(many.to.title, { source: '{count} files', args: { count: 2 } });
 });
