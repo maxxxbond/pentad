@@ -415,12 +415,12 @@ ShellRoot {
         onTriggered: {
             step++;
             if (step === 1) {
-                // The fixture has a player and nothing else the panel shows (no phone, focus service,
-                // organizer, sound roles or weather city): the player over the Stash shelf.
+                // The fixture has a player and nothing else the panel shows (no phone, sound roles or
+                // weather city): the player alone. The Stash lives in the left drawer now.
                 const current = root.fakeMedia.state.value.current;
                 root.checks.push({ name: 'center-panel-shows-only-cards-with-something-to-show', passed:
-                    !!menu.card('stash') && !!menu.card('music') === !!current
-                    && !menu.card('send') && !menu.card('agenda') && !menu.card('weather')
+                    !menu.card('stash') && !!menu.card('music') === !!current
+                    && !menu.card('send') && !menu.card('agenda') && !menu.card('focus') && !menu.card('weather')
                     && menu.implicitWidth === 420,
                     detail: JSON.stringify(menu.layout) });
                 root.checks.push({ name: 'center-music-card-shows-the-current-track', passed:
@@ -428,43 +428,18 @@ ShellRoot {
                     && root.fakeMedia.consumers.includes(menu.musicCard.mediaConsumerId) });
                 const readOnlyDrop = { formats: ['text/uri-list'], accepted: false,
                     getDataAsString: () => 'file:///tmp/ignored.txt', accept: function() { this.accepted = true; } };
-                root.checks.push({ name: 'read-only-menu-does-not-send-or-save-files', passed:
-                    !menu.sendToPhone(['file:///tmp/ignored.txt']) && !menu.openLocalSend([]) && !menu.shelfGrid.receiveDrop(readOnlyDrop)
-                    && !readOnlyDrop.accepted && root.fakeShelf.entries.length === 3 });
+                root.checks.push({ name: 'read-only-menu-does-not-send-files', passed:
+                    !menu.sendToPhone(['file:///tmp/ignored.txt']) && !menu.openLocalSend([])
+                    && !readOnlyDrop.accepted && root.fakeShelf.entries.length === 3 && menu.shelfGrid === undefined });
                 stop();
                 Qt.callLater(function() { menuSteps.start(); });
             } else if (step === 2) {
-                const thumbnail = root.findImage(root.findNamedItem(menu, 'stash-photo-image'), root.fakeShelf.entries[0].uri);
-                root.checks.push({ name: 'shelf-loads-native-file-thumbnail', passed: !!thumbnail && thumbnail.status === Image.Ready
-                    && menu.shelfGrid.objectName === 'stash-quick' && menu.shelfGrid.rows.length === 2 });
-                // A file held over the bar's activity side wakes the Stash zone before the pointer arrives.
-                const quickZone = root.findNamedItem(menu, 'stash-quick-drop-zone');
-                menu.dragAwake = true;
-                const awake = quickZone.awake;
-                menu.dragAwake = false;
-                root.checks.push({ name: 'held-file-wakes-the-stash-zone', passed: awake && !quickZone.awake });
-                menu.readOnly = false;
-                const addDrop = { formats: ['text/uri-list'], accepted: false,
-                    getDataAsString: () => 'file:///tmp/Added.txt\r\n', accept: function() { this.accepted = true; } };
-                root.checks.push({ name: 'embedded-stash-drop-adds-via-existing-service', passed:
-                    menu.shelfGrid.receiveDrop(addDrop) && addDrop.accepted && root.fakeShelf.entries.length === 4
-                    && menu.shelfGrid.rows[0].id === 'added' });
-                root.fakeShelf.remove('added');
-                menu.readOnly = true;
-                stop();
-                Qt.callLater(function() {
-                    const openAll = root.findNamedItem(menu, 'stash-shelf-open-all');
-                    if (openAll) root.pointer.mouseClick(openAll, openAll.width / 2, openAll.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-                    root.checks.push({ name: 'stash-open-all-shows-window-and-closes-menu', passed: !!openAll
-                        && root.nativeServices.stash.visible && menu.closeRequests === 1 });
-                    root.nativeServices.stash.hide();
-                    root.fakeMedia.selectPlayer('');
-                    menuSteps.start();
-                });
+                root.fakeMedia.selectPlayer('');
             } else if (step === 3) {
-                // Without a player its region leaves: the sheet is the Stash shelf alone.
-                root.checks.push({ name: 'center-panel-narrows-when-the-player-goes', passed:
-                    !menu.card('music') && menu.layout.cards.length === 1 && menu.implicitWidth === 420 });
+                // Without a player the idle player keeps its place to start music, and nothing else joins it.
+                root.checks.push({ name: 'center-panel-keeps-the-idle-player-when-music-stops', passed:
+                    !!menu.card('music') && menu.layout.cards.length === 1 && menu.implicitWidth === 420,
+                    detail: JSON.stringify(menu.layout.cards.map(card => card.id)) });
                 root.fakeMedia.selectPlayer('fixture.a');
                 stop();
                 Qt.callLater(function() { menuSteps.step = 4; menuSteps.start(); });

@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Io
 import qs.components
 import qs.features.media
-import qs.features.shelf
 import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic
@@ -15,28 +14,25 @@ import "../../logic/shelf.mjs" as ShelfLogic
 // The island's menu, built from the control center's own parts: one card per widget, 8 px apart, sized
 // by what it holds (logic/center-panel.mjs cardLayout). It shows what is happening now: the player
 // stands in the middle with its song text inside it, small widgets fill the room left beside the player
-// and then make a row below, and the Stash runs along the bottom. The calendar, tasks and focus live in
-// the right panel's organizer. A widget with nothing to show (no player, nothing to send with, no
+// and then make a row below. Things you keep are not here: the Stash lives at the top of the left
+// drawer, and the calendar, tasks and focus in the right panel's organizer. A widget with nothing to show (no player, nothing to send with, no
 // weather city) takes no room.
 Item {
     id: root
     // The activity facade: media, artwork, the karaoke switch.
     required property var services
-    // The full shell services: Stash, phone, weather, audio, text.
+    // The full shell services: phone, weather, audio, text.
     required property var stashServices
     property string outputId: "default"
     property bool readOnly: true
     // The widest the sheet may grow, in pixels; outer lists drop first beyond it.
     property real maxWidth: Infinity
     property string message: ""
-    // The bar holds a file over the activity side: the drop targets are awake before the pointer arrives.
+    // The send card's drop target is awake before the pointer arrives.
     property bool dragAwake: false
     signal closeRequested
-    // The bar's drag ingress hands drops over the activity side to this.
-    readonly property alias shelfGrid: quick
     readonly property alias musicCard: musicPlayer
-    readonly property bool dragHovered: quick.dragHovered || sendCard.dragHovered
-    readonly property bool dragOutActive: quick.exportInProgress
+    readonly property bool dragHovered: sendCard.dragHovered
     readonly property bool presented: visible && !readOnly
 
     readonly property var phoneService: stashServices && stashServices.phone ? stashServices.phone : null
@@ -78,7 +74,9 @@ Item {
             music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
             weather: !!weatherSettings && !!stashServices.weather,
             send: sendTarget !== "",
-            "sound-mix": soundMix.groups.length > 0
+            "sound-mix": soundMix.groups.length > 0,
+            // The Stash moved to the left drawer (2026-12-10).
+            stash: false
         })
     // The song text takes the room under the player while it is switched on and there is some.
     // Set from the player's own signals: bound straight to it, the sheet would wait on a player that
@@ -90,7 +88,7 @@ Item {
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
         maxWidth: maxWidth
     })
-    readonly property string shownMessage: message || quick.message
+    readonly property string shownMessage: message
     implicitWidth: layout.width
     implicitHeight: layout.height + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0)
 
@@ -373,30 +371,6 @@ Item {
             }
             onLocalSendRequested: if (root.openLocalSend([]))
                 root.closeRequested()
-        }
-        // The Stash, a shelf along the bottom: drop something in, grab something recent out.
-        Item {
-            id: stashCard
-            objectName: "center-card-stash"
-            readonly property var box: root.card("stash")
-            visible: !!box
-            x: box ? box.x : 0
-            y: box ? box.y : 0
-            width: box ? box.width : 0
-            height: box ? box.height : 0
-            StashQuick {
-                id: quick
-                objectName: "stash-quick"
-                x: Metrics.space4 + Metrics.space1
-                y: Metrics.space3
-                width: parent.width - 2 * x
-                height: implicitHeight
-                strip: true
-                services: root.stashServices
-                readOnly: root.readOnly
-                dragAwake: root.dragAwake || root.dragHovered
-                onCloseRequested: root.closeRequested()
-            }
         }
     }
     PentadText {
