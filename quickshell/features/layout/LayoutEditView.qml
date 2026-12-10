@@ -22,6 +22,8 @@ FocusScope {
     // Asks the live bar to open room for the carried widget: called with { slot: { instanceId: width } }
     // ('' for the end of a slot), and with null once nothing is carried.
     property var barGaps: null
+    // Whether the editor is on screen. Off screen it builds no widget previews.
+    property bool active: true
     signal done
 
     // { left, center, right }, each { x, width, entries: [{ instanceId, x, width }], gaps: [{ slot, before, x, width }] }.
@@ -115,13 +117,25 @@ FocusScope {
     }
     // A free place on the bar is a small disc; the pointed one grows to the widget's own capsule.
     readonly property int placeSize: Metrics.space5
-    readonly property real ghostWidth: Metrics.space2 + Metrics.panelIcon + Metrics.space2 + Math.ceil(ghostMeter.implicitWidth) + Metrics.space3
-    PentadText {
+    // The room the pointed place on the bar opens: the carried widget's own width there, measured
+    // on a preview nobody sees.
+    readonly property string measureZone: held && ["left", "center", "right"].indexOf(hoverZone) >= 0 && verdict.ok ? hoverZone : ""
+    readonly property real ghostWidth: Math.max(placeSize, Math.ceil(ghostMeter.item ? (ghostMeter.item as WidgetPreview).implicitWidth : 0) + Metrics.space3)
+    Loader {
         id: ghostMeter
         visible: false
-        text: root.held ? root.tr(root.held.name) : ""
-        font.weight: Font.Medium
-        wrapMode: Text.NoWrap
+        active: root.active && root.measureZone !== ""
+        sourceComponent: WidgetPreview {
+            services: root.services
+            moduleId: root.held ? root.held.moduleId : ""
+            instanceId: root.held ? root.lendFor(root.held) : ""
+            settings: root.held ? root.settingsOf(root.lendFor(root.held), root.held.moduleId) : ({})
+            zone: root.measureZone
+            slot: root.places && root.places[root.measureZone] ? root.places[root.measureZone].slot : ""
+            size: Edit.dropSize(root.measureZone)
+            name: root.held ? root.tr(root.held.name) : ""
+            iconSource: root.held ? root.iconUrl(root.held.icon) : ""
+        }
     }
     readonly property var gapRequest: {
         if (!places)
@@ -147,7 +161,35 @@ FocusScope {
         barGaps(gapRequest)
 
     readonly property int inset: Metrics.space4
-    readonly property int menuWidth: 320
+    // The menus open as wide as the real ones (shell/SurfaceHost.qml panelWidth), each card with
+    // the left menu's corner, and a free place is one row tall until a widget is pointed at it.
+    readonly property int panelWidth: Math.min(390, Math.floor((width - 4 * inset) / 3))
+    readonly property real panelCardRadius: Metrics.radiusCard + Metrics.space2
+    readonly property int placeRow: 48
+    // A tray preview: room for a bar widget at its size, or the top of a menu widget scaled down.
+    readonly property int tileWidth: 168
+    readonly property int tileHeight: 112
+
+    // The placed instance a preview of this widget borrows: the carried one, else the first one in
+    // the layout, else none (the preview makes its own).
+    function lendFor(item) {
+        if (item.instanceId)
+            return item.instanceId;
+        const widgets = layout && Array.isArray(layout.widgets) ? layout.widgets : [];
+        for (let i = 0; i < widgets.length; i++)
+            if (widgets[i] && widgets[i].moduleId === item.moduleId && widgets[i].enabled === true)
+                return widgets[i].instanceId;
+        return "";
+    }
+    // A widget's settings for its preview: the placed instance's, else its manifest's defaults.
+    function settingsOf(instanceId, moduleId) {
+        const widgets = layout && Array.isArray(layout.widgets) ? layout.widgets : [];
+        for (let i = 0; i < widgets.length; i++)
+            if (widgets[i] && widgets[i].instanceId === instanceId && instanceId !== "")
+                return widgets[i].settings || {};
+        const entry = catalog[moduleId];
+        return entry && entry.manifest && entry.manifest.defaults ? entry.manifest.defaults : {};
+    }
 
     function tr(source, args) {
         return typeof services.text === "function" ? services.text(source, args) : source;
@@ -352,127 +394,130 @@ FocusScope {
         }
     }
 
-    // One widget inside a section: a capsule on the bar, a row in a menu. Pressing selects it,
-    // dragging carries it.
-    component Entry: Item {
+    // Carries a widget: a press that moves past the drag distance picks it up, follows the pointer
+    // and drops it on release; a press that stays put is a tap. It sits above the widget's own view
+    // and takes the press, so nothing under it reacts while the layout is being edited.
+    component Carry: MouseArea {
+        id: carry
+        // What root.grab() receives once the press turns into a drag.
+        property var carried: null
+        property point origin: Qt.point(0, 0)
+        property bool dragging: false
+        signal tapped
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        function finish() {
+            if (!dragging)
+                return false;
+            dragging = false;
+            root.release();
+            return true;
+        }
+        onPressed: function (mouse) {
+            origin = Qt.point(mouse.x, mouse.y);
+            dragging = false;
+        }
+        onPositionChanged: function (mouse) {
+            if (!pressed)
+                return;
+            if (!dragging && !root.readOnly && carried && Math.hypot(mouse.x - origin.x, mouse.y - origin.y) >= Application.styleHints.startDragDistance) {
+                dragging = true;
+                root.grab(carried);
+            }
+            if (dragging)
+                root.track(carry.mapToItem(null, mouse.x, mouse.y));
+        }
+        onReleased: if (!finish())
+            tapped()
+        onCanceled: finish()
+        Component.onDestruction: finish()
+    }
+
+    // One widget in a menu, drawn as it is: its own view on the menu's card. Pressing selects it,
+    // dragging carries it. While it is carried it folds away, and the menu shows the free place.
+    component PanelEntry: Item {
         id: entry
+        objectName: "layout-edit-entry-" + modelData.instanceId
         required property var modelData
         required property int index
         required property string zone
-        required property bool menu
+        // Room held above it for the carried widget (the free place, or the widget itself).
+        property real lead: 0
         readonly property bool current: !!root.selected && root.selected.instanceId === modelData.instanceId && root.selected.zone === zone
         readonly property bool lifted: !!root.held && root.held.instanceId === modelData.instanceId && root.held.zone === zone
-        implicitWidth: menu ? 0 : Metrics.space2 + Metrics.panelIcon + Metrics.space2 + Math.ceil(name.implicitWidth) + Metrics.space3
-        implicitHeight: menu ? 48 : Metrics.controlMedium
-        width: implicitWidth
-        height: implicitHeight
-        opacity: lifted ? Metrics.stateDisabled : 1
-        activeFocusOnTab: true
+        readonly property real cardHeight: preview.implicitHeight + 2 * Metrics.space3
+        height: lifted ? 0 : lead + cardHeight
+        opacity: lifted ? 0 : 1
+        activeFocusOnTab: !lifted
         Accessible.role: Accessible.Button
         Accessible.name: root.tr("{name} in {section}", {
-            name: name.text,
+            name: root.tr(modelData.name),
             section: root.zoneLabel(zone)
         })
-        Accessible.onPressAction: root.selected = {
-            instanceId: modelData.instanceId,
-            zone: zone
-        }
+        Accessible.onPressAction: root.choose(modelData.instanceId, zone)
         Keys.onPressed: function (event) {
             if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space)
                 return;
-            root.selected = {
-                instanceId: entry.modelData.instanceId,
-                zone: entry.zone
-            };
+            root.choose(entry.modelData.instanceId, entry.zone);
             event.accepted = true;
         }
-        Rectangle {
-            anchors.fill: parent
-            radius: entry.menu ? Metrics.radiusCard - Metrics.space1 : height / 2
-            color: entry.current ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, Metrics.stateSelected)) : Theme.tokens.surfaceRaised
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: press.pressed ? Theme.tokens.layerPressed : hover.hovered ? Theme.tokens.layerHover : "transparent"
+        Behavior on lead {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation {
+                duration: Motion.short
+                easing.type: Motion.easeStandard
+            }
+        }
+        PentadCard {
+            id: plate
+            y: entry.lead
+            width: parent.width
+            height: entry.cardHeight
+            extent: root.panelCardRadius
+            fill: Theme.tokens.surfaceRaised
+            WidgetPreview {
+                id: preview
+                objectName: "layout-edit-preview-" + entry.modelData.instanceId
+                x: Metrics.space3
+                y: Metrics.space3
+                width: parent.width - 2 * Metrics.space3
+                services: root.services
+                moduleId: entry.modelData.moduleId
+                instanceId: entry.modelData.instanceId
+                settings: root.settingsOf(entry.modelData.instanceId, entry.modelData.moduleId)
+                zone: entry.zone
+                slot: entry.modelData.slot
+                size: entry.modelData.size
+                name: root.tr(entry.modelData.name)
+                iconSource: root.iconUrl(entry.modelData.icon)
             }
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: -Metrics.focusRing
-                radius: entry.menu ? parent.radius + Metrics.focusRing : height / 2
-                color: "transparent"
-                border.width: Metrics.focusRing
-                border.color: Theme.tokens.accent
-                visible: entry.activeFocus
+                radius: root.panelCardRadius
+                color: carry.pressed && !carry.dragging ? Theme.tokens.layerPressed : carry.containsMouse && !root.held ? Theme.tokens.layerHover : "transparent"
             }
         }
         Rectangle {
-            id: well
-            visible: entry.menu
-            x: Metrics.space2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 32
-            height: 32
-            radius: Metrics.radiusMedium
-            color: Theme.tokens.layerWell
+            anchors.fill: plate
+            anchors.margins: -Metrics.focusRing
+            radius: root.panelCardRadius + Metrics.focusRing
+            color: "transparent"
+            border.width: Metrics.focusRing
+            border.color: Theme.tokens.accent
+            visible: entry.current || entry.activeFocus
         }
-        PentadIcon {
-            x: entry.menu ? well.x + (well.width - width) / 2 : Metrics.space2
-            anchors.verticalCenter: parent.verticalCenter
-            source: root.iconUrl(entry.modelData.icon)
-            pixelSize: entry.menu ? Metrics.statusIcon : Metrics.panelIcon
-        }
-        PentadText {
-            id: name
-            x: entry.menu ? well.x + well.width + Metrics.space3 : Metrics.space2 + Metrics.panelIcon + Metrics.space2
-            width: entry.menu ? Math.max(0, parent.width - x - sizeNote.width - 2 * Metrics.space3) : implicitWidth
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.tr(entry.modelData.name)
-            font.weight: entry.current ? Font.Medium : Font.Normal
-            wrapMode: Text.NoWrap
-            elide: entry.menu ? Text.ElideRight : Text.ElideNone
-        }
-        PentadText {
-            id: sizeNote
-            visible: entry.menu && entry.modelData.sizes.length > 0
-            anchors.right: parent.right
-            anchors.rightMargin: Metrics.space3
-            anchors.verticalCenter: parent.verticalCenter
-            text: visible ? root.sizeLabel(entry.modelData.size) : ""
-            role: "caption"
-            color: Theme.tokens.textMuted
-            wrapMode: Text.NoWrap
-        }
-        HoverHandler {
-            id: hover
-            cursorShape: Qt.OpenHandCursor
-        }
-        TapHandler {
-            id: press
-            onTapped: {
-                root.selected = {
+        Carry {
+            id: carry
+            anchors.fill: plate
+            carried: ({
+                    moduleId: entry.modelData.moduleId,
                     instanceId: entry.modelData.instanceId,
-                    zone: entry.zone
-                };
-                root.forceActiveFocus();
-            }
-        }
-        DragHandler {
-            target: null
-            enabled: !root.readOnly
-            onActiveChanged: {
-                if (active)
-                    root.grab({
-                        moduleId: entry.modelData.moduleId,
-                        instanceId: entry.modelData.instanceId,
-                        zone: entry.zone,
-                        name: entry.modelData.name,
-                        icon: entry.modelData.icon
-                    });
-                else
-                    root.release();
-            }
-            onCentroidChanged: if (active)
-                root.track(centroid.scenePosition)
+                    zone: entry.zone,
+                    name: entry.modelData.name,
+                    icon: entry.modelData.icon
+                })
+            onTapped: root.choose(entry.modelData.instanceId, entry.zone)
         }
     }
 
@@ -660,11 +705,12 @@ FocusScope {
             color: parent.pointed ? Theme.tokens.onAccent : Theme.tokens.accent
         }
     }
-    // The carried widget where it would land: its icon and name on a faint accent capsule (a row in a menu).
+    // The carried widget where it would land on the bar: the widget itself, as the bar will draw
+    // it, on a faint accent capsule.
     component Ghost: Rectangle {
         id: ghost
-        property bool menu: false
-        radius: menu ? Metrics.radiusCard - Metrics.space1 : height / 2
+        required property string zone
+        radius: height / 2
         color: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, Metrics.stateSelected))
         clip: true
         Behavior on opacity {
@@ -673,32 +719,21 @@ FocusScope {
                 duration: Motion.short
             }
         }
-        Rectangle {
-            id: ghostWell
-            visible: ghost.menu
-            x: Metrics.space2
-            anchors.verticalCenter: parent.verticalCenter
-            width: 32
-            height: 32
-            radius: Metrics.radiusMedium
-            color: Theme.tokens.layerWell
-        }
-        PentadIcon {
-            x: ghost.menu ? ghostWell.x + (ghostWell.width - width) / 2 : Metrics.space2
-            anchors.verticalCenter: parent.verticalCenter
-            source: root.held ? root.iconUrl(root.held.icon) : ""
-            pixelSize: ghost.menu ? Metrics.statusIcon : Metrics.panelIcon
-            color: Theme.tokens.accent
-        }
-        PentadText {
-            x: ghost.menu ? ghostWell.x + ghostWell.width + Metrics.space3 : Metrics.space2 + Metrics.panelIcon + Metrics.space2
-            width: Math.max(0, parent.width - x - Metrics.space3)
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.held ? root.tr(root.held.name) : ""
-            color: Theme.tokens.accent
-            font.weight: Font.Medium
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
+        Loader {
+            anchors.centerIn: parent
+            active: !!root.held && ghost.opacity > 0
+            sourceComponent: WidgetPreview {
+                height: root.barHeight
+                services: root.services
+                moduleId: root.held ? root.held.moduleId : ""
+                instanceId: root.held ? root.lendFor(root.held) : ""
+                settings: root.held ? root.settingsOf(root.lendFor(root.held), root.held.moduleId) : ({})
+                zone: ghost.zone
+                slot: root.places && root.places[ghost.zone] ? root.places[ghost.zone].slot : ""
+                size: Edit.dropSize(ghost.zone)
+                name: root.held ? root.tr(root.held.name) : ""
+                iconSource: root.held ? root.iconUrl(root.held.icon) : ""
+            }
         }
     }
 
@@ -804,7 +839,7 @@ FocusScope {
                     radius: height / 2
                     // A carried widget fades where it stood, and so do the widgets of a section
                     // that will not take it: only the widgets, the bar itself stays as it is.
-                    color: cover.lifted || live.refuses ? Qt.alpha(Theme.tokens.surface, 1 - Metrics.stateDisabled) : coverPress.pressed ? Theme.tokens.layerPressed : coverHover.hovered ? Theme.tokens.layerHover : "transparent"
+                    color: cover.lifted || live.refuses ? Qt.alpha(Theme.tokens.surface, 1 - Metrics.stateDisabled) : coverCarry.pressed && !coverCarry.dragging ? Theme.tokens.layerPressed : coverCarry.containsMouse && !root.held ? Theme.tokens.layerHover : "transparent"
                 }
                 Rectangle {
                     anchors.fill: plate
@@ -814,31 +849,17 @@ FocusScope {
                     border.color: Theme.tokens.accent
                     visible: cover.current || cover.activeFocus
                 }
-                HoverHandler {
-                    id: coverHover
-                    cursorShape: Qt.OpenHandCursor
-                }
-                TapHandler {
-                    id: coverPress
+                Carry {
+                    id: coverCarry
+                    anchors.fill: parent
+                    carried: ({
+                            moduleId: cover.entry.moduleId,
+                            instanceId: cover.entry.instanceId,
+                            zone: live.zone,
+                            name: cover.entry.name,
+                            icon: cover.entry.icon
+                        })
                     onTapped: root.choose(cover.entry.instanceId, live.zone)
-                }
-                DragHandler {
-                    target: null
-                    enabled: !root.readOnly
-                    onActiveChanged: {
-                        if (active)
-                            root.grab({
-                                moduleId: cover.entry.moduleId,
-                                instanceId: cover.entry.instanceId,
-                                zone: live.zone,
-                                name: cover.entry.name,
-                                icon: cover.entry.icon
-                            });
-                        else
-                            root.release();
-                    }
-                    onCentroidChanged: if (active)
-                        root.track(centroid.scenePosition)
                 }
             }
         }
@@ -862,6 +883,7 @@ FocusScope {
                     scale: Math.min(1, spot.width / root.placeSize)
                 }
                 Ghost {
+                    zone: live.zone
                     anchors.centerIn: parent
                     width: spot.modelData.own ? spot.width : Math.min(root.ghostWidth, Math.max(spot.width, root.placeSize))
                     height: Metrics.controlMedium
@@ -899,19 +921,20 @@ FocusScope {
         }
     }
 
-    // A menu: its name, then its widgets as rows, on one card. While a widget is carried the card
-    // holds one free row for it: at the end, or where the pointer is, with the rows parting.
+    // A menu, open where it opens: its widgets as they really look, on cards. While a widget is
+    // carried the menu holds one free place for it, at the end or where the pointer is, and the
+    // pointed place shows the widget itself as it will look in this menu.
     component MenuZone: Item {
         id: card
+        objectName: "layout-edit-menu-" + zone
         required property string zone
         readonly property var entries: root.model[zone] || []
         readonly property var found: root.places ? root.places[zone] : null
         readonly property bool accepting: !!found && found.ok
         readonly property bool target: root.hoverZone === zone && accepting
         readonly property bool refuses: !!root.held && !accepting
-        readonly property int rowHeight: 48
-        readonly property int step: rowHeight + column.spacing
-        // The row the carried widget would take: the pointed one, else the one it holds, else the end.
+        // The free place's rank among the menu's other widgets: the pointed one, else the one the
+        // carried widget holds, else the end.
         readonly property int at: {
             if (!accepting)
                 return -1;
@@ -924,24 +947,36 @@ FocusScope {
             }
             return rest;
         }
-        width: root.menuWidth
-        implicitHeight: column.y + column.implicitHeight + Metrics.space3
-        height: implicitHeight
+        // Each widget's rank among the ones that stay (the carried widget counts none).
+        function rankOf(i) {
+            let rank = 0;
+            for (let j = 0; j < i; j++)
+                if (!(accepting && entries[j].instanceId === found.own))
+                    rank++;
+            return rank;
+        }
+        readonly property int stays: accepting && found.own !== "" ? entries.length - 1 : entries.length
+        // The free place: a row with a plus, or the carried widget itself once it is pointed at.
+        readonly property real freeHeight: target && ghost.item ? (ghost.item as WidgetPreview).implicitHeight + 2 * Metrics.space3 : root.placeRow
+        width: root.panelWidth
         function indexAt(point) {
             if (!accepting)
                 return entries.length;
-            const row = Math.max(0, Math.min(found.places.length - 1, Math.floor((point.y - column.y) / step)));
-            return found.places[row].index;
-        }
-        // The row a widget takes while another is carried over the card.
-        function rowOf(index) {
-            if (!accepting)
-                return index;
+            const y = column.mapFromItem(card, point).y;
+            // The pointed place keeps the pointer while it stays over it.
+            if (target && y >= free.y - column.y - Metrics.space2 && y <= free.y - column.y + free.height + Metrics.space2)
+                for (let i = 0; i < found.places.length; i++)
+                    if (found.places[i].index === root.hoverIndex)
+                        return root.hoverIndex;
             let rank = 0;
-            for (let i = 0; i < index; i++)
-                if (entries[i].instanceId !== found.own)
+            for (let i = 0; i < repeater.count; i++) {
+                const item = repeater.itemAt(i) as PanelEntry;
+                if (!item || item.lifted)
+                    continue;
+                if (y > item.y + item.lead + item.cardHeight / 2)
                     rank++;
-            return rank + (rank >= at ? 1 : 0);
+            }
+            return found.places[Math.max(0, Math.min(found.places.length - 1, rank))].index;
         }
         ContinuousSurface {
             anchors.fill: parent
@@ -956,96 +991,102 @@ FocusScope {
             verticalAlignment: Text.AlignVCenter
             text: root.zoneNote(card.zone)
             role: "caption"
-            color: card.target ? Theme.tokens.accent : Theme.tokens.textMuted
+            color: card.target ? Theme.tokens.accent : card.refuses ? Theme.tokens.textFaint : Theme.tokens.textMuted
             font.weight: Font.Medium
             wrapMode: Text.NoWrap
         }
-        Column {
-            id: column
+        Flickable {
+            id: scroller
             x: Metrics.space3
             y: label.y + label.height + Metrics.space2
             width: parent.width - 2 * x
-            spacing: Metrics.space2
-            // A menu that will not take the carried widget fades its rows and keeps the reason readable.
-            opacity: card.refuses ? Metrics.stateDisabled : 1
-            Behavior on opacity {
-                enabled: !Theme.tokens.reducedMotion
-                NumberAnimation {
-                    duration: Motion.short
-                }
-            }
-            Repeater {
-                id: repeater
-                model: card.entries
-                delegate: Entry {
-                    id: row
-                    zone: card.zone
-                    menu: true
-                    width: column.width
-                    // The carried widget's own row gives way to the free row.
-                    opacity: card.accepting && modelData.instanceId === card.found.own ? 0 : 1
-                    transform: Translate {
-                        y: (card.rowOf(row.index) - row.index) * card.step
-                        Behavior on y {
-                            enabled: !Theme.tokens.reducedMotion
-                            NumberAnimation {
-                                duration: Motion.short
-                                easing.type: Motion.easeStandard
-                            }
-                        }
-                    }
-                }
-            }
-            // Room for the free row when the widget comes from elsewhere.
-            Item {
-                visible: card.accepting && card.found.own === ""
-                width: 1
-                height: card.rowHeight
-            }
-            PentadText {
-                visible: card.entries.length === 0 && !card.accepting
-                width: parent.width
-                height: card.rowHeight
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: root.tr("Drop a widget here")
-                color: Theme.tokens.textFaint
-                wrapMode: Text.NoWrap
-            }
-        }
-        // The free row: a plus, or the widget itself, faint, once it is pointed at.
-        Item {
-            visible: card.accepting
-            x: column.x
-            y: column.y + Math.max(0, card.at) * card.step
-            width: column.width
-            height: card.rowHeight
-            Behavior on y {
-                enabled: !Theme.tokens.reducedMotion && card.accepting
-                NumberAnimation {
-                    duration: Motion.short
-                    easing.type: Motion.easeStandard
-                }
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: Metrics.radiusCard - Metrics.space1
-                color: Theme.tokens.layerWell
-                opacity: card.target ? 0 : 1
+            height: parent.height - y - Metrics.space3
+            contentWidth: width
+            contentHeight: column.implicitHeight
+            clip: true
+            interactive: !root.held
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: column
+                width: scroller.width
+                spacing: Metrics.space2
+                // A menu that will not take the carried widget fades its widgets; the reason stays readable.
+                opacity: card.refuses ? Metrics.stateDisabled : 1
                 Behavior on opacity {
                     enabled: !Theme.tokens.reducedMotion
                     NumberAnimation {
                         duration: Motion.short
                     }
                 }
-                PlaceMark {
-                    anchors.centerIn: parent
+                Repeater {
+                    id: repeater
+                    model: root.active ? card.entries : []
+                    delegate: PanelEntry {
+                        zone: card.zone
+                        width: column.width
+                        lead: card.accepting && !lifted && card.rankOf(index) === card.at ? card.freeHeight + column.spacing : 0
+                    }
+                }
+                // Room for the free place at the end.
+                Item {
+                    width: 1
+                    height: card.accepting && card.at >= card.stays ? card.freeHeight : 0
+                }
+                PentadText {
+                    visible: card.entries.length === 0 && !card.accepting
+                    width: parent.width
+                    height: root.placeRow
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: root.tr("Drop a widget here")
+                    color: Theme.tokens.textFaint
+                    wrapMode: Text.NoWrap
                 }
             }
-            Ghost {
-                anchors.fill: parent
-                menu: true
-                opacity: card.target ? 1 : 0
+            // The free place, over the room the widgets left for it.
+            Item {
+                id: free
+                visible: card.accepting
+                y: {
+                    for (let i = 0; i < repeater.count; i++) {
+                        const item = repeater.itemAt(i) as PanelEntry;
+                        if (item && item.lead > 0)
+                            return item.y;
+                    }
+                    return column.implicitHeight - card.freeHeight;
+                }
+                width: column.width
+                height: card.freeHeight
+                Rectangle {
+                    anchors.fill: parent
+                    radius: root.panelCardRadius
+                    color: card.target ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, Metrics.stateSelected)) : Theme.tokens.layerWell
+                }
+                PlaceMark {
+                    anchors.centerIn: parent
+                    visible: !card.target
+                }
+                Loader {
+                    id: ghost
+                    objectName: "layout-edit-ghost-" + card.zone
+                    x: Metrics.space3
+                    y: Metrics.space3
+                    width: parent.width - 2 * Metrics.space3
+                    active: card.accepting && !!root.held
+                    visible: card.target
+                    opacity: 0.72
+                    sourceComponent: WidgetPreview {
+                        services: root.services
+                        moduleId: root.held ? root.held.moduleId : ""
+                        instanceId: root.held ? root.lendFor(root.held) : ""
+                        settings: root.held ? root.settingsOf(root.lendFor(root.held), root.held.moduleId) : ({})
+                        zone: card.zone
+                        slot: card.found && card.found.slot ? card.found.slot : ""
+                        size: Edit.dropSize(card.zone)
+                        name: root.held ? root.tr(root.held.name) : ""
+                        iconSource: root.held ? root.iconUrl(root.held.icon) : ""
+                    }
+                }
             }
         }
     }
@@ -1068,20 +1109,22 @@ FocusScope {
         id: leftMenu
         zone: "left-menu"
         x: root.inset
-        y: root.barHeight + Metrics.space3
+        y: root.barHeight + Metrics.space6
+        height: Math.max(0, trayCard.y - y - Metrics.space3)
     }
     MenuZone {
         id: rightMenu
         zone: "right-menu"
         x: root.width - root.inset - width
-        y: root.barHeight + Metrics.space3
+        y: root.barHeight + Metrics.space6
+        height: Math.max(0, trayCard.y - y - Metrics.space3)
     }
 
     // The tray: every widget, and the pressed widget's choices.
     ContinuousSurface {
         id: trayCard
         readonly property int padding: Metrics.space4
-        width: Math.max(760, Math.min(tiles.contentWidth + 2 * trayCard.padding, root.width - 2 * (root.inset + root.menuWidth + Metrics.space5)))
+        width: Math.min(root.width - 2 * root.inset, Math.max(760, tiles.contentWidth + 2 * trayCard.padding))
         height: trayColumn.implicitHeight + 2 * padding
         x: Math.round((root.width - width) / 2)
         y: root.height - height - Metrics.space5
@@ -1283,16 +1326,19 @@ FocusScope {
             SectionLabel {
                 text: root.tr("Widgets")
             }
-            // One row; the wheel moves it when there are more widgets than fit.
+            // One row of previews, each widget as it looks where it goes; the wheel moves the row
+            // when there are more widgets than fit.
             ListView {
                 id: tiles
                 width: parent.width
-                height: 72
+                height: root.tileHeight
                 orientation: ListView.Horizontal
-                spacing: Metrics.space1
+                spacing: Metrics.space2
                 clip: true
                 interactive: false
-                model: root.tray
+                // Every preview stays built, so a carried tile keeps its press while the row scrolls.
+                cacheBuffer: 100000
+                model: root.active ? root.tray : []
                 WheelHandler {
                     onWheel: function (event) {
                         const step = event.angleDelta.y || event.angleDelta.x;
@@ -1301,10 +1347,22 @@ FocusScope {
                 }
                 delegate: Item {
                     id: tile
+                    objectName: "layout-edit-tile-" + modelData.moduleId
                     required property var modelData
                     readonly property bool placed: modelData.placed.length > 0
                     readonly property bool lifted: !!root.held && !root.held.instanceId && root.held.moduleId === modelData.moduleId
-                    width: Math.max(80, Math.ceil(tileName.implicitWidth) + 2 * Metrics.space2)
+                    // Where the preview shows it: where it stands now, else the first bar section
+                    // it fits, else its first section.
+                    readonly property string home: {
+                        if (placed)
+                            return modelData.placed[0];
+                        for (let i = 0; i < modelData.zones.length; i++)
+                            if (["left", "center", "right"].indexOf(modelData.zones[i]) >= 0)
+                                return modelData.zones[i];
+                        return modelData.zones[0] || "left-menu";
+                    }
+                    readonly property bool menu: home === "left-menu" || home === "right-menu"
+                    width: root.tileWidth
                     height: tiles.height
                     opacity: lifted ? Metrics.stateDisabled : 1
                     Accessible.role: Accessible.Button
@@ -1321,51 +1379,80 @@ FocusScope {
                         if (entry)
                             root.choose(entry.instanceId, zone);
                     }
+                    // The preview: the widget at its real size, scaled down to fit when it is wider.
                     Rectangle {
-                        anchors.fill: parent
+                        id: stage
+                        width: parent.width
+                        height: parent.height - tileName.height - Metrics.space1
                         radius: Metrics.radiusCard
-                        color: tileHover.hovered ? Theme.tokens.layerHover : "transparent"
-                    }
-                    Rectangle {
-                        id: disc
-                        y: Metrics.space1
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 40
-                        height: 40
-                        radius: width / 2
                         color: Theme.tokens.layerWell
-                        PentadIcon {
-                            anchors.centerIn: parent
-                            source: root.iconUrl(tile.modelData.icon)
-                            pixelSize: Metrics.statusIcon
+                        clip: true
+                        Item {
+                            readonly property real natural: tile.menu ? root.panelWidth - 2 * Metrics.space6 : Math.max(1, view.implicitWidth)
+                            readonly property real fit: Math.min(1, (stage.width - 2 * Metrics.space2) / natural, (stage.height - 2 * Metrics.space2) / Math.max(1, view.implicitHeight))
+                            width: natural
+                            height: view.implicitHeight
+                            scale: tile.menu ? Math.min(1, (stage.width - 2 * Metrics.space2) / natural) : fit
+                            transformOrigin: tile.menu ? Item.Top : Item.Center
+                            x: Math.round((stage.width - width) / 2)
+                            y: tile.menu ? Metrics.space2 : Math.round((stage.height - height) / 2)
+                            WidgetPreview {
+                                id: view
+                                width: parent.width
+                                height: tile.menu ? implicitHeight : root.barHeight
+                                services: root.services
+                                moduleId: tile.modelData.moduleId
+                                instanceId: root.lendFor({
+                                    moduleId: tile.modelData.moduleId,
+                                    instanceId: ""
+                                })
+                                settings: root.settingsOf(instanceId, tile.modelData.moduleId)
+                                zone: tile.home
+                                slot: Pentads.slotIn(root.catalog[tile.modelData.moduleId] ? root.catalog[tile.modelData.moduleId].manifest : null, tile.home) || ""
+                                size: Edit.dropSize(tile.home)
+                                name: root.tr(tile.modelData.name)
+                                iconSource: root.iconUrl(tile.modelData.icon)
+                            }
                         }
                         // Already somewhere in the layout.
                         Rectangle {
                             visible: tile.placed
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            width: Metrics.space2 + 2
+                            x: parent.width - width - Metrics.space2
+                            y: Metrics.space2
+                            width: Metrics.space2
                             height: width
                             radius: width / 2
                             color: Theme.tokens.accent
-                            border.width: 2
-                            border.color: Theme.tokens.surface
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            color: tileCarry.pressed && !tileCarry.dragging ? Theme.tokens.layerPressed : tileCarry.containsMouse && !root.held ? Theme.tokens.layerHover : "transparent"
                         }
                     }
                     PentadText {
                         id: tileName
-                        anchors.top: disc.bottom
-                        anchors.topMargin: Metrics.space1
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
                         text: root.tr(tile.modelData.name)
                         role: "caption"
                         wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
                     }
-                    HoverHandler {
-                        id: tileHover
-                        cursorShape: Qt.OpenHandCursor
-                        onHoveredChanged: {
-                            if (hovered) {
+                    Carry {
+                        id: tileCarry
+                        anchors.fill: parent
+                        carried: ({
+                                moduleId: tile.modelData.moduleId,
+                                instanceId: "",
+                                zone: "",
+                                name: tile.modelData.name,
+                                icon: tile.modelData.icon
+                            })
+                        onTapped: tile.choosePlaced()
+                        onContainsMouseChanged: {
+                            if (containsMouse) {
                                 describe.entry = tile.modelData;
                                 describe.at = tile.mapToItem(root, tile.width / 2, 0).x;
                                 describe.restart();
@@ -1374,27 +1461,6 @@ FocusScope {
                                 root.described = null;
                             }
                         }
-                    }
-                    TapHandler {
-                        onTapped: tile.choosePlaced()
-                    }
-                    DragHandler {
-                        target: null
-                        enabled: !root.readOnly
-                        onActiveChanged: {
-                            if (active)
-                                root.grab({
-                                    moduleId: tile.modelData.moduleId,
-                                    instanceId: "",
-                                    zone: "",
-                                    name: tile.modelData.name,
-                                    icon: tile.modelData.icon
-                                });
-                            else
-                                root.release();
-                        }
-                        onCentroidChanged: if (active)
-                            root.track(centroid.scenePosition)
                     }
                 }
             }
