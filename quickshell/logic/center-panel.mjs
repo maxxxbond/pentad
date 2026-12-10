@@ -413,7 +413,10 @@ export function cardLayout(sheet, available, options) {
   let main = null;
   if (player) {
     main = column('player', PLAYER_WIDTH);
-    put(main, 'music', 'player', PLAYER_HEIGHT + Math.max(0, Number(opts.lyricsHeight) || 0));
+    // The full player sets its own height (its card, the song text and its tools); the compact one
+    // is PLAYER_HEIGHT and the song text under it.
+    const fullHeight = Number(opts.playerHeight);
+    put(main, 'music', 'player', fullHeight > 0 ? fullHeight : PLAYER_HEIGHT + Math.max(0, Number(opts.lyricsHeight) || 0));
     // The sound mix stays with the player while the song text is off: it is about what plays.
     if (!(opts.lyricsHeight > 0) && small.includes('sound-mix')) {
       const wanted = Number.isFinite(opts.underHeight) ? opts.underHeight : 0;

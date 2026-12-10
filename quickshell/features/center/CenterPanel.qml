@@ -135,7 +135,9 @@ Item {
     property int agendaCount: 0
     readonly property var layout: CenterLogic.cardLayout(CenterLogic.nowSheet(), available, {
         // Nothing playing: no song text either, so the idle player stays short.
-        lyricsHeight: lyricsShown && !!musicPlayer.player ? CenterLogic.LYRICS_HEIGHT : 0,
+        lyricsHeight: 0,
+        // The full player with its own card, wave and song text sets its height; idle, the short row.
+        playerHeight: musicPlayer.player ? Math.ceil(musicPlayer.implicitHeight) : CenterLogic.PLAYER_HEIGHT,
         listRows: {
             agenda: agendaCount
         },
@@ -274,6 +276,8 @@ Item {
             model: root.layout.cards
             delegate: Rectangle {
                 required property var modelData
+                // The playing player draws its own card in the cover's colour.
+                visible: modelData.id !== "music" || !musicPlayer.player
                 x: modelData.x
                 y: modelData.y
                 width: modelData.width
@@ -296,8 +300,9 @@ Item {
             MusicCard {
                 id: musicPlayer
                 width: parent.width
-                sheet: true
-                lyricsRoom: Math.max(0, musicBox.height - CenterLogic.PLAYER_HEIGHT - Metrics.space5)
+                // The full player: its card takes the cover's colour with the live sound wave behind
+                // the controls, the source on top, the song text with its search and timing below.
+                sheet: false
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
