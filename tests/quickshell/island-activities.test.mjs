@@ -289,3 +289,18 @@ test('focus and work widgets take their activities off the island while they are
   assert.deepEqual(widgetActivities('pentad.work', {}), [], 'nothing running: the widget has nothing to show');
   assert.deepEqual(widgetActivities('someone.else', input), []);
 });
+
+test('a meeting that just started sits on the island with Join when it has a link', () => {
+  const live = { phase: 'live', title: 'Standup', link: { url: 'https://meet.google.com/abc-defg-hij', service: 'Meet' } };
+  const list = islandActivities({ screenShare: true, meeting: live, game: { title: 'Game', elapsedSeconds: 60 } });
+  assert.deepEqual(list.map(item => item.kind), ['screen-share', 'meeting', 'game']);
+  const view = activityPresentation(list[1]);
+  assert.equal(view.value, 'Standup');
+  assert.equal(view.action, 'Join');
+  assert.equal(view.more, 'On Meet');
+  const plain = activityPresentation(islandActivity({ meeting: { phase: 'live', title: 'Quarterly planning with the design team' } }));
+  assert.equal(plain.value, 'Quarterly planning …'.replace(' …', '…'));
+  assert.equal(plain.action, '');
+  assert.equal(plain.drops, false);
+  assert.equal(islandActivity({ meeting: { phase: 'soon', title: 'Later' } }), null);
+});

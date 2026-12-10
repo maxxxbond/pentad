@@ -3,6 +3,7 @@ import QtQuick
 import QtQml
 import Quickshell
 import "../logic/calendars.mjs" as Rules
+import "../logic/meetings.mjs" as Meetings
 
 // Calendar subscriptions from calendars.json: ICS links and CalDAV accounts.
 //
@@ -243,6 +244,40 @@ QtObject {
                     }, event));
         return Rules.reminderMoments(events, root.document.defaultReminder);
     }
+    // ---- the next meeting (the bar's chip and the island) ----
+
+    // Every fetched event of the enabled sources, with its calendar's colour.
+    readonly property var upcomingEvents: {
+        const events = [];
+        for (const source of root.enabledSources) {
+            const result = root.results[source.id];
+            if (result && Array.isArray(result.events))
+                for (const event of result.events)
+                    events.push(Object.assign({ source: source.id, color: source.color }, event));
+        }
+        return events;
+    }
+    property real meetingNow: Date.now()
+    // Meetings put away from the chip's menu, by Meetings.meetingKey; forgotten with the shell.
+    property var dismissedMeetings: []
+    readonly property var meeting: {
+        const found = Meetings.nextMeeting(root.upcomingEvents, root.meetingNow, root.dismissedMeetings);
+        return found ? Object.assign({ color: found.event.color || '' }, found) : null;
+    }
+    function dismissMeeting(key) {
+        if (typeof key === 'string' && key && root.dismissedMeetings.indexOf(key) < 0)
+            root.dismissedMeetings = root.dismissedMeetings.concat([key]).slice(-50);
+    }
+    // Wakes at the next minute or the next phase change; a new interval restarts the timer.
+    property Timer meetingTimer: Timer {
+        interval: Meetings.nextCheck(root.upcomingEvents, root.meetingNow)
+        repeat: true
+        running: root.ready && !root.preview && root.upcomingEvents.length > 0
+        onRunningChanged: if (running)
+            root.meetingNow = Date.now()
+        onTriggered: root.meetingNow = Date.now()
+    }
+
     property real lastCheck: Date.now()
     property var fired: ({})
     property Timer reminderTimer: Timer {

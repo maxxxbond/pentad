@@ -154,7 +154,8 @@ export function opensActivity(activity) {
 
 // What the island shows besides music, most important first: a passing event for a moment, then a
 // screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), new colours still on their
-// way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a focus
+// way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a meeting
+// that just started (`meeting`: logic/meetings.mjs nextMeeting in its 'live' phase), a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
 // (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
@@ -162,7 +163,7 @@ export function opensActivity(activity) {
 // leaves the island to the player or the idle logo.
 // `elsewhere` lists the kinds a bar widget of their own shows (widgetKinds), so the island leaves them out.
 export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
-  recoloring = false, screenShare = false, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
+  recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
   downloads = null, elsewhere = [] } = {}) {
   const list = [];
   if (transient && transient.until > now) list.push(transient);
@@ -173,6 +174,8 @@ export function islandActivities({ now = 0, transient = null, recording = false,
   if (tool) list.push({ kind: 'tool', tool: String(tool) });
   if (recoloring) list.push({ kind: 'recolor' });
   if (screenShare) list.push({ kind: 'screen-share' });
+  if (meeting && meeting.phase === 'live' && typeof meeting.title === 'string')
+    list.push({ kind: 'meeting', title: meeting.title, service: meeting.link ? String(meeting.link.service || '') : '' });
   if (focus && (focus.phase === 'focus' || focus.phase === 'break'))
     list.push({ kind: focus.phase === 'focus' ? 'focus' : 'focus-break', remainingSeconds: Math.max(0, Math.floor(focus.remainingSeconds || 0)),
       totalSeconds: Math.max(0, Math.floor(focus.totalSeconds || 0)) });
@@ -342,6 +345,8 @@ export function compactValue(activity) {
     // The device's battery is the rim of its disc; the name is the fact.
     case 'device': return String(activity.label || '') || (activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`);
     case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
+    // The meeting's name is the fact; a long one is cut so the island stays narrow.
+    case 'meeting': return activity.title.length > 20 ? activity.title.slice(0, 19).replace(/\s+$/, '') + '…' : activity.title;
     default: return '';
   }
 }
@@ -356,6 +361,7 @@ function capsuleText(activity, view, text) {
       return join(parts);
     }
     case 'game-missed': return activity.apps.slice(0, 3).join(', ');
+    case 'meeting': return activity.service ? text('On {service}', { service: activity.service }) : '';
     case 'game-summary': {
       const parts = [activity.title, text('Played {time}', { time: duration(activity.played, text) })];
       if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
@@ -382,6 +388,10 @@ function describe(activity, text, plural) {
         detail: formatTimer(activity.elapsedSeconds), hoverIcon: 'activity/stop-circle', hoverTitle: text('Stop recording') };
     case 'screen-share':
       return { icon: 'activity/cast', tone: 'warning', title: text('Sharing screen'), detail: '', value: text('Live') };
+    case 'meeting': {
+      const view = { icon: 'videocam', tone: 'accent', title: activity.title, detail: text('Started') };
+      return activity.service ? Object.assign(view, { hoverIcon: 'videocam', hoverTitle: text('Join') }) : view;
+    }
     case 'focus':
       return { icon: 'activity/target', tone: 'accent', title: text('Focus'), detail: formatTimer(activity.remainingSeconds),
         hoverIcon: 'activity/stop-circle', hoverTitle: text('End focus session') };

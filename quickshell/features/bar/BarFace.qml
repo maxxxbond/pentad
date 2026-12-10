@@ -379,6 +379,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: Theme.tokens.textMuted; opacity: 0.9 }
             }
+            MeetingChip {
+                id: meetingChip
+                services: root.services
+                anchors.verticalCenter: parent.verticalCenter
+                onMenuRequested: meetingMenu.open(false)
+                MeetingMenu { id: meetingMenu; services: root.services; anchorItem: meetingChip; onCalendarRequested: root.sideRequested('right') }
+            }
             BarSlot { id: system; objectName: "bar-system-slot"; services: root.services; slot: 'system'; outputId: root.outputId; height: parent.height; anchors.verticalCenter: parent.verticalCenter; onActivated: function(action) { if (action === 'left' || action === 'right') root.sideRequested(action) } }
         }
     }

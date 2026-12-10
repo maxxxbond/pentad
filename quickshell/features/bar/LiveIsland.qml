@@ -40,6 +40,9 @@ Item {
     onAreaRecordingChanged: { areaRecordingSince = areaRecording ? Date.now() : 0; activityNow = Date.now() }
     onGameRecordingChanged: activityNow = Date.now()
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
+    // A meeting from the calendars in its first minutes (logic/meetings.mjs); before it starts the bar's chip shows it.
+    readonly property var meeting: services.calendars && services.calendars.meeting && services.calendars.meeting.phase === 'live'
+        ? services.calendars.meeting : null
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
     // Sidebar tool jobs (services.jobs): the island names the job and fills its ring, and shows the
     // result for a moment when one ends. Pressing it opens the Activity list.
@@ -170,13 +173,13 @@ Item {
     property var transientActivity: null
     property double activityNow: Date.now()
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
+        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
     // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
     // centerProcesses picks and orders them); passing notices stay on the island.
     readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
+        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null })
     function publishProcesses() {
@@ -354,6 +357,8 @@ Item {
         else if (kind === 'recording' && services.desktop) services.desktop.command('record');
         else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
         else if (kind === 'game' && gameMode) gameMode.resume();
+        // The link was checked to be https on a known meeting host (logic/meetings.mjs).
+        else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
         else if (IslandLogic.opensNotifications(activity)) openMissed();
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
         else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
