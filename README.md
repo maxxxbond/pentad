@@ -157,7 +157,7 @@ One command installs Pentad from its own signed pacman repository, so `pacman -S
 curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
 ```
 
-It shows what it is about to do and waits for your yes. It trusts the repository's signing key (it checks the fingerprint `17F12EB62F7BC091FE25022500326A8AA7050737` first), adds `[pentad]` to `/etc/pacman.conf` and installs `pentad` with `pentad-quickshell`. On a system with nothing but `base`, it also installs Hyprland, kitty (the terminal Hyprland's first config opens with Super+Q) with fish, starship and eza for Pentad's prompt and file icons, and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). Running it again changes nothing.
+It shows what it is about to do and waits for your yes. It trusts the repository's signing key (it checks the fingerprint `17F12EB62F7BC091FE25022500326A8AA7050737` first), adds `[pentad]` to `/etc/pacman.conf` and installs `pentad` with `pentad-quickshell`. On a system with nothing but `base`, it also installs Hyprland, eza for file icons in the terminal and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). `pentad` itself brings kitty (the terminal Hyprland's first config opens with Super+Q), fish, starship and JetBrains Mono Nerd Font for Pentad's terminal look. Running it again changes nothing.
 
 `pentad-quickshell` is Quickshell rebuilt for every Qt release in Arch, usually within an hour or two of it. Quickshell uses private parts of Qt, so a build made for the previous Qt can crash the shell after a Qt update, and Arch's own `quickshell` package is rebuilt only some time later. `pentad-quickshell` replaces that package. Should Qt and Quickshell ever disagree anyway, pacman says so right after the update and tells you what to run.
 
@@ -196,7 +196,7 @@ Server = https://maxxxbond.github.io/pentad/$arch
 Then install, and answer yes when pacman offers to replace `quickshell`:
 
 ```sh
-sudo pacman -Syu --needed pentad pentad-quickshell hyprland kitty fish starship eza noto-fonts
+sudo pacman -Syu --needed pentad pentad-quickshell hyprland eza noto-fonts
 ```
 
 The repository has `x86_64` packages of each release.
