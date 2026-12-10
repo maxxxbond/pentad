@@ -2809,7 +2809,10 @@
     "Installing…": "Встановлення…",
     "Installing… {percent}%": "Встановлення… {percent}%",
     "How to fix": "Як виправити",
-    "Not installed yet": "Ще не встановлено"
+    "Not installed yet": "Ще не встановлено",
+    "Can't play yet": "Поки не зіграти",
+    "Easy Anti-Cheat will close the game. Missing: {list}": "Easy Anti-Cheat закриє гру. Бракує: {list}",
+    "Play anyway": "Все одно грати"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

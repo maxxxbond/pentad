@@ -206,9 +206,10 @@ const ANTICHEAT_GAMES = new Set(['fortnite']);
 const KERNEL_CHECKS = new Set(['kernel', 'lockdown', 'module-signatures', 'kexec']);
 export const needsAnticheat = game => isObject(game) && ANTICHEAT_GAMES.has(normalTitle(game.title));
 
-// Why such a game cannot start yet, in one line, or '' when nothing is known to be missing.
+// What such a game is missing, as a short list ("Secure Boot, Kernel signed for Easy Anti-Cheat"),
+// or '' when nothing is known to be missing.
 // `report` is the helper's JSON: { ready, checks: [{ id, state, label, detail }] }.
-export function anticheatProblem(tr, game, report) {
+export function anticheatMissing(tr, game, report) {
   if (!needsAnticheat(game) || !isObject(report) || report.ready !== false || !Array.isArray(report.checks)) return '';
   let missing = report.checks.filter(check => isObject(check) && check.state === 'missing');
   // Lockdown, signed modules and kexec all come with the kernel made for Easy Anti-Cheat: one item.
@@ -223,7 +224,13 @@ export function anticheatProblem(tr, game, report) {
   missing = missing.filter(check => check.id === 'secure-boot').concat(missing.filter(check => check.id !== 'secure-boot'));
   const names = missing.slice(0, 3).map(check => text(check.label, 60)).join(', ');
   const more = missing.length > 3 ? ' ' + t.text('+{count} more', { count: missing.length - 3 }) : '';
-  return t.text("{game} can't start yet. Missing: {list}", { game: text(game.title, 120), list: names + more });
+  return names + more;
+}
+
+// Why such a game cannot start yet, in one line, or ''.
+export function anticheatProblem(tr, game, report) {
+  const list = anticheatMissing(tr, game, report);
+  return list ? orEnglish(tr).text("{game} can't start yet. Missing: {list}", { game: text(game.title, 120), list }) : '';
 }
 
 // A title split for a made cover: { name, detail }, "World of Tanks (Main)" → "World of Tanks", "Main".
