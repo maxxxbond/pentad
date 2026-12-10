@@ -48,6 +48,22 @@ export function selectedIndex(identities, selected) {
   return Math.max(0, identities.findIndex(identity => sameIdentity(identity, selected)));
 }
 
+// pam_faillock's notice after too many wrong passwords: "(9 minutes left to unlock)" gives the
+// minutes; "The account is locked due to 3 failed logins." gives 0 (locked, time unknown). null when
+// the text is no lockout. While locked, PAM still asks but refuses even the right password.
+export function lockoutMinutes(text) {
+  const value = String(text || '');
+  const minutes = /(\d+)\s*minutes?\s+left\s+to\s+unlock/i.exec(value);
+  if (minutes) return Math.max(1, Number(minutes[1]));
+  return /account (?:is )?locked/i.test(value) ? 0 : null;
+}
+
+// "9:41" for the seconds left of a lockout.
+export function countdown(seconds) {
+  const left = Math.max(0, Math.ceil(Number(seconds) || 0));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
 // The dialog's state. `flow` is a plain snapshot of AuthFlow; `submitted` is true from the moment
 // the user sent an answer until PAM asks again or the request ends.
 export function dialogView(flow, submitted = false) {
@@ -64,6 +80,11 @@ export function dialogView(flow, submitted = false) {
     notice = 'wrong-password';
     noticeIsError = true;
   }
+  const lockMinutes = lockoutMinutes(supplementary);
+  if (lockMinutes !== null) {
+    notice = 'locked';
+    noticeIsError = true;
+  }
   return {
     active: !flow.isCompleted,
     message: cleanText(flow.message) || 'An app wants to make a change that needs administrator rights.',
@@ -77,6 +98,7 @@ export function dialogView(flow, submitted = false) {
     placeholder: placeholder(flow.inputPrompt),
     notice,
     noticeIsError,
+    lockMinutes,
     busy,
     canSubmit: !!flow.isResponseRequired && !busy,
   };
