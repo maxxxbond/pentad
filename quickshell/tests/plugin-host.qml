@@ -140,11 +140,17 @@ ShellRoot {
                 root.widthDetail = JSON.stringify(delegates.map(function(child) { return [child.width, child.frameInset]; }));
                 var frameAddsSpace = delegates.length === 2 && delegates[0].frameInset === 0 && delegates[1].frameInset === 12
                     && Math.abs((delegates[1].width - delegates[0].width) - 24) < 0.5;
+                // A placement reaches its host through the Repeater's modelData, where a stored _zones
+                // list is a Qt sequence: the widget must still load, not show a settings error.
+                var hosts = delegates.map(function(child) { return child.children.find(function(item) { return item.diagnostic !== undefined; }); });
+                var zonesRender = hosts.length === 2 && hosts.every(function(host) { return host && host.diagnostic === '' && !!host.view; });
+                root.zonesDetail = JSON.stringify(hosts.map(function(host) { return host ? host.diagnostic : 'no host'; }));
                 systemSlot.destroy(); centerSlot.destroy();
                 const facadePassed = root.facadeChecks.length === 8 && root.facadeChecks.every(function(item) { return item.passed; });
-                var passed = facadePassed && placementApplied && frameAddsSpace && root.checkShared && root.controllerShared && disposed && settingsValid && root.fakeServices.media.producerCount === 1;
+                var passed = facadePassed && placementApplied && frameAddsSpace && zonesRender && root.checkShared && root.controllerShared && disposed && settingsValid && root.fakeServices.media.producerCount === 1;
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: passed ? 'pass' : 'fail', checks: [
                     { name: 'shared-media-state-and-command', passed: root.checkShared },
+                    { name: 'stored-sections-render-without-settings-error', passed: zonesRender, detail: root.zonesDetail },
                     { name: 'one-controller-per-placement-shares-timer-state-across-output-views', passed: root.controllerShared },
                     { name: 'controller-disposed-on-disable', passed: disposed },
                     { name: 'generated-settings-retain-default-and-reject-out-of-bounds', passed: settingsValid },
@@ -213,6 +219,7 @@ ShellRoot {
     }
     property bool checkShared: false
     property string widthDetail: ''
+    property string zonesDetail: ''
     property bool disposed: false
     property bool settingsValid: false
     property var systemSlot: null

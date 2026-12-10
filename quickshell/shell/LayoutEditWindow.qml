@@ -48,6 +48,7 @@ PanelWindow {
         id: editor
         anchors.fill: parent
         services: window.services
+        active: window.visible
         focus: true
         // Both windows start at the screen's top left corner, so the bar's window coordinates are
         // this window's too.
