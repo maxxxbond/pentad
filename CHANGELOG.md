@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.1](https://github.com/maxxxbond/pentad/compare/v0.3.0...v0.3.1) (2026-12-10)
+
+### Highlights
+
+* **The island's menu shows what goes on now.** Click the island: the full player stands on top in the cover's colours, with the live sound wave behind its controls and the song text with search and timing below. Hover the cover to see the other players and switch with a click on a side, the wheel or the arrow keys. Under the player Pentad lists what runs right now (a recording, the timer, a match, downloads, a tool at work) and a quiet line with your phone's and headset's charge and the weather. The calendar and tasks stay at the bottom of the right panel.
+* **Things live on the left.** The Stash now opens at the top of the left drawer, with a Send to row under it: drop a file or a Stash entry on your phone or on LocalSend to send it. A file dropped on the bar opens the drawer and is kept in the Stash.
+* **Your phone in the control center.** A paired phone shows under the accessory batteries with its charge, Find my phone and Send clipboard.
+* **Firewall settings.** Settings → Network has a firewall card, and a phone link blocked by the firewall gets a one-click Allow.
+* **Try Pentad from a USB stick.** Releases now come with a live ISO that boots straight into Pentad.
+
+### New
+
+* Spotlight opens, selects and resizes with motion, and its menu pops from where you opened it.
+* The password dialog says plainly when too many wrong passwords locked the account.
+
+### Fixes
+
+* A link or file dragged from another app no longer shows a second card next to that app's own drag picture.
+* The firewall page and `pentad doctor` read the firewall without asking for a password.
+* Spotlight matches descriptions by whole words and starts new text at the best match.
+* The karaoke switch shows a singer's microphone.
+* The live session starts with a Pentad greeting and a plain background.
+
 ## [0.3.0](https://github.com/maxxxbond/pentad/compare/v0.2.0...v0.3.0) (2026-12-09)
 
 ### Highlights
