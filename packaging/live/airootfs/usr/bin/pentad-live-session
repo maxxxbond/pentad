@@ -8,6 +8,18 @@ export GDK_BACKEND=wayland,x11
 export QT_QPA_PLATFORM='wayland;xcb'
 
 echo "==== Pentad live session $(date) ====" >> "$log"
+
+# Hyprland draws with OpenGL ES 3.0 or newer. Graphics older than that (Intel GMA, GeForce 7 and older,
+# Radeon X1000 and older) cannot run it, so say so instead of failing silently.
+gles=$(eglinfo -B -p gbm 2>/dev/null | sed -n 's/^ *OpenGL ES profile version: OpenGL ES \([0-9]*\)\.\([0-9]*\).*/\1.\2/p' | head -n 1)
+if [ -n "$gles" ] && [ "${gles%%.*}" -lt 3 ]; then
+  printf '\nThis graphics card supports OpenGL ES %s only. Hyprland, and so Pentad, needs OpenGL ES 3.0 or newer:\n' "$gles"
+  printf 'Intel HD Graphics 2000 or newer, NVIDIA GeForce 8 or newer, AMD Radeon HD 2000 or newer.\n\n'
+  lspci -nn 2>/dev/null | grep -E 'VGA|3D|Display' | sed 's/^/  /'
+  echo "Graphics too old: OpenGL ES $gles" >> "$log"
+  exit 1
+fi
+
 started=$(date +%s)
 if command -v start-hyprland >/dev/null 2>&1; then
   start-hyprland >> "$log" 2>&1
