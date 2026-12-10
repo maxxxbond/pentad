@@ -195,14 +195,19 @@ QtObject {
     // Nodes whose native volume and mute signals are trusted: every device, plus playback
     // streams while a mixer consumer is visible. The same list keeps them bound.
     readonly property var watchedNodes: active && backend.nodes ? backend.nodes.values.filter(function(node) {
-        return node && (!node.isStream || (mixerConsumersCount && !node.isSink));
+        return node && (!node.isStream || (mixerConsumersCount && root.isPlaybackStream(node)));
     }) : []
     // Audio input streams. They are bound by their own tracker, so their properties stay live
     // without entering the volume and mute trust logic of watchedNodes.
     readonly property var captureStreams: active && backend.nodes ? backend.nodes.values.filter(function(node) {
-        return node && node.isStream && node.isSink;
+        return root.isCaptureStream(node);
     }) : []
 
+    // Quickshell sets the Sink flag on a playback stream (Stream/Output/Audio: it takes a program's
+    // sound in) and the Source flag on a capture stream (Stream/Input/Audio: it hands recorded
+    // sound to a program). Capture streams, like the visualizer's cava, never get a volume row.
+    function isPlaybackStream(node) { return !!node && node.isStream && node.isSink; }
+    function isCaptureStream(node) { return !!node && node.isStream && !node.isSink; }
     function requestId() { return `audio-${nextRequestId++}`; }
     function finishLater(id, result) {
         Qt.callLater(function() { root.commandFinished(id, result); });
@@ -260,7 +265,7 @@ QtObject {
         if (mixerConsumersCount) {
             for (let i = 0; i < nodes.length; ++i) {
                 const node = nodes[i];
-                if (node && node.isStream && !node.isSink) identity(node);
+                if (isPlaybackStream(node)) identity(node);
             }
         }
     }
@@ -284,7 +289,7 @@ QtObject {
         for (let i = 0; i < groups.length; ++i) {
             const group = groups[i];
             if (!group || !group.source || !group.target) continue;
-            if (!group.source.isStream || group.source.isSink || group.target.isStream || !group.target.isSink) continue;
+            if (!isPlaybackStream(group.source) || group.target.isStream || !group.target.isSink) continue;
             outputs[nodeId(group.source)] = nodeId(group.target);
         }
         return outputs;
@@ -293,7 +298,7 @@ QtObject {
         if (!active || !mixerConsumersCount || !backend.nodes) return [];
         const outputs = streamOutputs();
         return backend.nodes.values.filter(function(node) {
-            return node && node.ready && node.isStream && !node.isSink && node.audio;
+            return isPlaybackStream(node) && node.ready && node.audio;
         }).map(function(node) {
             const id = existingIdentity(node), key = `stream:${id}`;
             const volumeOperation = operations[`volume:${key}`];
@@ -455,7 +460,7 @@ QtObject {
     // success would otherwise never reach the confirmed state.
     function startProbe(node) {
         if (!active || !containsNode(node) || !node.audio) return;
-        if (node.isStream && (node.isSink || !mixerConsumersCount)) return;
+        if (node.isStream && (!isPlaybackStream(node) || !mixerConsumersCount)) return;
         const id = audioKey(node);
         const writing = operations[operationKey(node, "volume")]
             || operations[operationKey(node, "mute")];
@@ -576,7 +581,7 @@ QtObject {
     function streamNode(streamId) {
         if (!active || !mixerConsumersCount || typeof streamId !== "string") return null;
         return backend.nodes.values.find(function(node) {
-            return node && node.ready && node.isStream && !node.isSink && node.audio
+            return isPlaybackStream(node) && node.ready && node.audio
                 && existingIdentity(node) === streamId;
         }) || null;
     }
