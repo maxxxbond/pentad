@@ -2,48 +2,30 @@
 
 ## [0.3.2](https://github.com/maxxxbond/pentad/compare/v0.3.1...v0.3.2) (2026-12-10)
 
+### Highlights
 
-### Features
+* **A notch that grows from the island.** Click the island: what runs now (the player, a recording, downloads with speed and time left, the timer, a game) sits in a row on the bar, and the card for the lit item hangs from it as one shape. Karaoke hangs from the song's tab as a small notch with the line being sung and the next one; hover it to grow it into the full player.
+* **Important notifications.** Choose people, words and apps in Settings → Notifications → Important, or press the star on a notification card. Calls and critical notifications count too. While one waits, the island ends with a small light; press it to read them, or Mark all as read. Names are hidden while you share the screen.
+* **A bar that gets out of the way.** Settings → Bar → Behavior → Hide automatically lets the bar slide away; it comes back at the top edge, while Super is held or while a menu is open. Super+F2 gives the bar the keyboard: arrows move, Enter opens, Escape leaves (change the key in Settings → Shortcuts).
+* **Who is using your camera and microphone.** A small capsule on the bar shows a green dot for the camera, orange for the microphone and red for screen sharing. Hover it to see the apps; press it to mute the microphone or stop sharing.
+* **Never late for a meeting.** Fifteen minutes before a calendar event a chip beside the clock counts down. Two minutes before it starts, the meeting moves to the island with Join for Meet, Zoom, Teams and other calls.
+* **A terminal that looks like Pentad.** Pentad now comes with kitty, fish, starship and fastfetch, styled to match the desktop: capsule prompt, calm colours, file icons and the Pentad mark in fastfetch. Your own config files always win.
 
-* **appearance:** kitty, fish prompt and file icons look like Pentad ([4c7cd74](https://github.com/maxxxbond/pentad/commit/4c7cd7483dfd34850b688cda74bd17cdf85afe1e))
-* **bar:** a meeting moves to the island two minutes before it starts ([c80d2c1](https://github.com/maxxxbond/pentad/commit/c80d2c1e2f2143227c29c191d5081253dcce6f5d))
-* **bar:** auto-hide and keyboard control ([f683435](https://github.com/maxxxbond/pentad/commit/f6834350bda8e3bc92820553510faeb57f0cedfa))
-* **bar:** next meeting chip beside the clock ([a73dea6](https://github.com/maxxxbond/pentad/commit/a73dea6aa1045a0ec3b943f3697fe5929a8902ff))
-* **bar:** privacy dots for the camera, microphone and screen sharing ([cbb548f](https://github.com/maxxxbond/pentad/commit/cbb548f67137d699fa6f74831645ca6823aeecdb))
-* **bar:** tray drawer for the tray icons you rarely need ([7bbfecf](https://github.com/maxxxbond/pentad/commit/7bbfecf0fcea06d41e6584c03ab0be76b44716c2))
-* **center:** notch that grows from the island into one scene ([b4cb3be](https://github.com/maxxxbond/pentad/commit/b4cb3be9e9f33400c9368a14ee0903ee351dc7a6))
-* **input:** touchpad gestures for the Board and workspaces ([1cbafe1](https://github.com/maxxxbond/pentad/commit/1cbafe198e198c7f6e30272dcead65727000090f))
-* **island:** karaoke hangs from the song's tab as a small notch ([4d53da4](https://github.com/maxxxbond/pentad/commit/4d53da4bc37bc8b1f9d83635fa40b3930a5dafaa))
-* **notifications:** choose important people, words and apps in Settings, star a card to mark it ([3100610](https://github.com/maxxxbond/pentad/commit/3100610c15a7a5a4a7c5d5b93dd1ab1b7927fff5))
-* **notifications:** important notifications light the notch's last cell ([3065c11](https://github.com/maxxxbond/pentad/commit/3065c113e7bfed068455ddfee7182372b63d66cc))
-* **spotlight:** one sheet height in every state, a notice for errors, motion ([01f73f0](https://github.com/maxxxbond/pentad/commit/01f73f0796cfa80f8de396b4a96fa15fe20ca374))
-* **terminal:** fastfetch shows the Pentad mark written in letters ([69f96da](https://github.com/maxxxbond/pentad/commit/69f96daa873490658cf3268b9676d31bdc969b1d))
-* **terminal:** kitty, fish and starship come with Pentad, calmer fish colours ([0fb7fea](https://github.com/maxxxbond/pentad/commit/0fb7feaca86fdf8133523083f74c20ee79602633))
-* **terminal:** styled kitty with fish and starship, fish theme fix, fastfetch logo in letters ([#99](https://github.com/maxxxbond/pentad/issues/99)) ([30b673d](https://github.com/maxxxbond/pentad/commit/30b673d9c5b9f5cfc15645c7ad0b2e18e9895d3a))
+### New
 
+* **Tray drawer.** Right-click a tray icon you rarely need and choose Move to drawer. It hides behind a small arrow on the bar; Keep in bar brings it back. A hidden app that needs attention still shows up.
+* **Touchpad gestures.** Three fingers up open the Board, three down close it. Three fingers sideways switch workspaces (off by default). Turn each one on or off in Settings → Input → Touchpad.
+* **Spotlight.** The sheet keeps one height while you type, errors and "Copied" show as a small notice, and opening, closing and moving between results are animated.
+* **Left drawer.** The Stash, widgets and tools are three cards; the Stash keeps its card on top while you drag and says Keep in Stash. Files go out through the island's Send card.
 
 ### Fixes
 
-* **bar:** the island's panel cards take the same continuous corners as the player ([3952c49](https://github.com/maxxxbond/pentad/commit/3952c49eceb30825b3adee42bc77e26db22b7c1d))
-* **center:** notch closes on its lit item, grows out of the bar, quiet island under it ([93726da](https://github.com/maxxxbond/pentad/commit/93726da8eb5af77c18e35aa00c68756a0c4226ff))
-* **channel:** a notification can no longer crash pentad update ([8a85eda](https://github.com/maxxxbond/pentad/commit/8a85eda00ed183e5b343cce537694942aa608688))
-* **combobox:** keep the list inside the window ([956eec6](https://github.com/maxxxbond/pentad/commit/956eec6e1268f5e1256016094d9c90bca6ccdde2))
-* **notifications:** stack sheets sink behind the card, solid read badge, shorter folded stacks ([9b7f47b](https://github.com/maxxxbond/pentad/commit/9b7f47b68837217f4053308f8d475932332cf888))
-* **packaging:** say when the graphics card is too old for Hyprland ([c989213](https://github.com/maxxxbond/pentad/commit/c989213e96219aee01d3f571b5773fb3e5d4b2b4))
-* **packaging:** show why the live session ended ([a9a3fad](https://github.com/maxxxbond/pentad/commit/a9a3fadc4947733ce71a3d0741ac4247c7fefdd2))
-* **player:** the cover's corner follows the card's corner ([b3c3b6e](https://github.com/maxxxbond/pentad/commit/b3c3b6e70225d2dbb1673a98c44856d2d05f7373))
-* **player:** the island's player keeps one size, its song text fades at the edges ([17c9ca7](https://github.com/maxxxbond/pentad/commit/17c9ca72addcb1d774f5d8fda08a509fb8553afe))
-* **plugins:** restore the real PluginHost, the shell starts again ([9e95098](https://github.com/maxxxbond/pentad/commit/9e950987266374bb35c1aeac9a2bb80270f7adb1))
-* **settings:** Default apps boxes share one width ([c835178](https://github.com/maxxxbond/pentad/commit/c8351788f58c4d2ff8c28631e30ee6b73e3bc68b))
-* **shell:** Settings and other work windows stop holding the keyboard ([387b2fa](https://github.com/maxxxbond/pentad/commit/387b2fa87a264a5e27ebbffae115fc226983a975))
-* **sidebar:** the drawer is three cards, the tools follow the Stash, no Send to row ([5199fc2](https://github.com/maxxxbond/pentad/commit/5199fc2baba59bf8859693e70af74ba5e8ecc959))
-* **sidebar:** the Stash card stays on top while something is dragged, the drop plan follows it ([b38676c](https://github.com/maxxxbond/pentad/commit/b38676c2ad00491adc4e7d9d66a7e4f9f4430b76))
-* **stash:** the Stash's drop zone says Keep in Stash instead of Drop here ([a94d7c4](https://github.com/maxxxbond/pentad/commit/a94d7c4fda0c871bbab3accd6ac86f1abc9cebc5))
-
-
-### Chores
-
-* release 0.3.2 ([cfee8f2](https://github.com/maxxxbond/pentad/commit/cfee8f2eb7929adb2a873ccba54739faf87b9c56))
+* Pentad starts again after the update that broke the plugin host.
+* Settings and other Pentad windows no longer keep the keyboard after you click into a window on another screen.
+* The island's player keeps one size from song to song, and its song text fades at the edges.
+* `pentad update` no longer ends with an error when its own notification hangs.
+* The live session and `pentad doctor` say when the graphics card is too old for Hyprland, and the live session says why it ended. The README lists the hardware Pentad needs.
+* Dropdown lists stay inside their window, the Default apps boxes share one width, and notification stacks fold more neatly.
 
 ## [0.3.1](https://github.com/maxxxbond/pentad/compare/v0.3.0...v0.3.1) (2026-12-10)
 
