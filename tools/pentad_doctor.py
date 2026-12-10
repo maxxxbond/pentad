@@ -17,7 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))  # the lexer ships next to this file; appended so stdlib wins
+import pentad_anticheat as anticheat  # noqa: E402
 import pentad_emoji as emoji  # noqa: E402
+import pentad_epic as epic  # noqa: E402
 import pentad_firewall as firewall  # noqa: E402
 import pentad_lua as lua  # noqa: E402
 from pentad_i18n import Text  # noqa: E402
@@ -1230,6 +1232,15 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         for warning in warnings:
             for line in warning.split("\n"):
                 report.note(line)
+
+    # Only for players: a PC without Epic's launcher never sees Secure Boot named as missing.
+    if epic.status(env)["installed"]:
+        report.heading(text("Games with Easy Anti-Cheat (Fortnite)"))
+        found = anticheat.describe(anticheat.checks(system_root), text, system_root)
+        for item in found:
+            report.row(item["state"], item["label"], item["detail"])
+        if anticheat.ready(found) is not True:
+            report.note(text("Step by step: {guide}", guide=anticheat.GUIDE))
 
     if arch and (required_packages or optional_packages):
         report.heading(text("Install (Arch)"))

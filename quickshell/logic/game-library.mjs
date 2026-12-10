@@ -185,6 +185,47 @@ export function libraryGames(items, apps, playTime, captures, today) {
   return games;
 }
 
+// --- Stores and anti-cheat ------------------------------------------------------------------------
+
+// A store whose launcher is missing stands at the end of the shelf as a tile that installs it
+// (tools/pentad_epic.py through services/GameLaunch.qml). `epic` is the helper's status,
+// { installed }, or null while unknown: nothing is offered before the status is read.
+export function storeTiles(epic) {
+  if (!isObject(epic) || epic.installed !== false) return [];
+  return [{
+    id: 'store-epic', key: '', title: 'Epic Games', store: 'Epic Games', cover: '', hero: '', logo: '', image: '',
+    icon: '', iconName: '', launch: { kind: 'install', store: 'epic' }, total: 0, week: 0, today: 0, clips: 0,
+  }];
+}
+
+export const isStoreTile = game => isObject(game) && isObject(game.launch) && game.launch.kind === 'install';
+
+// Games protected by Easy Anti-Cheat for Linux (version 2), which closes them at start on a PC
+// that misses one of its boot requirements (tools/pentad_anticheat.py).
+const ANTICHEAT_GAMES = new Set(['fortnite']);
+const KERNEL_CHECKS = new Set(['kernel', 'lockdown', 'module-signatures', 'kexec']);
+export const needsAnticheat = game => isObject(game) && ANTICHEAT_GAMES.has(normalTitle(game.title));
+
+// Why such a game cannot start yet, in one line, or '' when nothing is known to be missing.
+// `report` is the helper's JSON: { ready, checks: [{ id, state, label, detail }] }.
+export function anticheatProblem(tr, game, report) {
+  if (!needsAnticheat(game) || !isObject(report) || report.ready !== false || !Array.isArray(report.checks)) return '';
+  let missing = report.checks.filter(check => isObject(check) && check.state === 'missing');
+  // Lockdown, signed modules and kexec all come with the kernel made for Easy Anti-Cheat: one item.
+  const kernel = missing.filter(check => KERNEL_CHECKS.has(check.id));
+  if (kernel.length) {
+    const named = kernel.find(check => check.id === 'kernel') || kernel[0];
+    missing = missing.filter(check => !KERNEL_CHECKS.has(check.id) || check === named);
+  }
+  if (!missing.length) return '';
+  const t = orEnglish(tr);
+  // Secure Boot first: it is the one a player hears about, and the step in the firmware settings.
+  missing = missing.filter(check => check.id === 'secure-boot').concat(missing.filter(check => check.id !== 'secure-boot'));
+  const names = missing.slice(0, 3).map(check => text(check.label, 60)).join(', ');
+  const more = missing.length > 3 ? ' ' + t.text('+{count} more', { count: missing.length - 3 }) : '';
+  return t.text("{game} can't start yet. Missing: {list}", { game: text(game.title, 120), list: names + more });
+}
+
 // A title split for a made cover: { name, detail }, "World of Tanks (Main)" → "World of Tanks", "Main".
 export function coverTitle(title) {
   const text = String(title || '').trim();

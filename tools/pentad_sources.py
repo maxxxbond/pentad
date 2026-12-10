@@ -7,7 +7,8 @@ source protocol (see packages/widget-api/v1/README.md, "Spotlight sources"):
   tmux      running tmux sessions
   obsidian  notes in the Obsidian vaults the app knows
   captures  saved screenshots, found by the text recognised in them
-  games     games installed through Steam, Heroic (Epic, GOG, Amazon) and Lutris, with their art
+  games     games installed through Steam, Epic's own launcher, Heroic (Epic, GOG, Amazon) and Lutris,
+            with their art
 
 A source that finds nothing (the program is not installed, no config) prints an empty list.
 """
@@ -400,6 +401,42 @@ def heroic():
     return games
 
 
+EPIC_SCHEME = 'com.epicgames.launcher://apps/'
+
+
+def epic_manifest_dirs():
+    """Where Epic's launcher keeps one `.item` manifest per installed game. The Windows launcher uses
+    Data/Manifests; the Linux launcher is looked for in the same shape under its config and data folders."""
+    folders = []
+    for base in (CONFIG, DATA):
+        for root in sorted(base.glob('Epic*'))[:8]:
+            folders += sorted(root.glob('**/Data/Manifests'))[:8] + sorted(root.glob('Manifests'))
+    return folders
+
+
+def epic():
+    games, seen = [], set()
+    for folder in epic_manifest_dirs():
+        for path in sorted(folder.glob('*.item'))[:1024]:
+            item = read_json(path)
+            if not isinstance(item, dict):
+                continue
+            app, title = item.get('AppName'), item.get('DisplayName')
+            namespace, catalog = item.get('CatalogNamespace') or item.get('MainGameCatalogNamespace'), \
+                item.get('CatalogItemId') or item.get('MainGameCatalogItemId')
+            if not all(isinstance(value, str) and value for value in (app, title, namespace, catalog)) \
+                    or not title.strip() or app in seen or item.get('bIsIncompleteInstall') is True:
+                continue
+            seen.add(app)
+            target = EPIC_SCHEME + quote(f'{namespace}:{catalog}:{app}', safe='') + '?action=launch&silent=true'
+            folder_path = item.get('InstallLocation')
+            games.append(dict(key=f'epic-{app}', title=title.strip(), store='Epic Games', played=0,
+                              launch=dict(open=target), image=None, icon=None, cover=None, hero=None, logo=None,
+                              folder=Path(folder_path) if isinstance(folder_path, str) and folder_path.startswith('/') else None,
+                              extra=[]))
+    return games
+
+
 def lutris_rows(database):
     uri = 'file:' + quote(str(database)) + '?mode=ro&immutable=1'
     try:
@@ -479,7 +516,7 @@ def hours(seconds):
 def games():
     found = []
     played = play_time()
-    for listing in (steam, heroic, lutris):
+    for listing in (steam, heroic, epic, lutris):
         try:
             found += listing()
         except Exception:  # one broken launcher must not hide the others' games

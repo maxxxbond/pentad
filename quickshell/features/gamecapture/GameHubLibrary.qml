@@ -14,15 +14,46 @@ import "../../logic/game-hub.mjs" as Hub
 // (`shown`). Games come from Steam, Heroic and Lutris (tools/pentad_sources.py games) and the
 // desktop entries that are games; hours from the play-time record (services/GameHub.qml). A game
 // with no art gets a cover made from its name (Library.coverTitle) in the theme's accent.
+// A store whose launcher is missing (Epic) stands last as a tile whose button installs it
+// (Library.storeTiles); a game that Easy Anti-Cheat would close at start says what the PC misses,
+// with a way to the steps (Library.anticheatProblem).
 HubTab {
     id: root
     property var library: []
     property var featured: null
     signal launchRequested(var game)
+    signal guideRequested
     signal clipsRequested(string game)
     signal closeRequested
 
     readonly property var capture: services.instantReplay
+    readonly property var launcher: services.gameLaunch || null
+    readonly property bool storeShown: Library.isStoreTile(shown)
+    readonly property string problem: launcher ? Library.anticheatProblem(services.i18n, shown, launcher.anticheat) : ''
+    // The line over the buttons: what the store tile brings, why its install failed, or why the
+    // game cannot start yet.
+    readonly property string note: {
+        if (storeShown) {
+            const error = launcher ? launcher.epicError : '';
+            if (error === 'network')
+                return t("Epic's server could not be reached. Check the connection and try again.");
+            if (error === 'disk')
+                return t('There is not enough room on the disk for the launcher.');
+            if (error !== '')
+                return t('The download was not the launcher. Try again later.');
+            return t('Fortnite and your Epic library. Pentad downloads the launcher from Epic.');
+        }
+        return problem;
+    }
+    readonly property string installLabel: {
+        if (!launcher || !launcher.installingEpic)
+            return launcher && launcher.epicError !== '' ? t('Try again') : t('Install Epic Games');
+        if (launcher.epicProgress < 0 || launcher.epicProgress >= 1)
+            return t('Installing…');
+        return t('Installing… {percent}%', {
+            percent: Math.round(launcher.epicProgress * 100)
+        });
+    }
     readonly property bool squares: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null).shelf === 'icons'
     readonly property bool padConnected: !!services.gamepad && services.gamepad.connected.length > 0
     readonly property string padFamily: services.gamepad ? services.gamepad.family || 'xbox' : 'xbox'
@@ -68,7 +99,17 @@ HubTab {
         return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
     }
 
-    rows: [tiles, [playButton, clipsButton], clipTiles]
+    // The buttons follow the shown game; like the clips they are filled afterwards, not bound,
+    // because the shown game follows the focus.
+    property var actionButtons: []
+    function collectActions() {
+        actionButtons = [playButton, storeShown ? null : clipsButton, problem !== '' ? guideButton : null];
+    }
+    onStoreShownChanged: Qt.callLater(collectActions)
+    onProblemChanged: Qt.callLater(collectActions)
+    Component.onCompleted: collectActions()
+
+    rows: [tiles, actionButtons, clipTiles]
     focusRow: 0
     onFocusedItemChanged: {
         if (focusedItem && focusedItem.game) {
@@ -78,7 +119,7 @@ HubTab {
     }
     onLibraryChanged: if (picked && !library.some(game => game.id === picked.id))
         picked = null
-    onSecondary: if (root.shown)
+    onSecondary: if (root.shown && !root.storeShown)
         root.clipsRequested(root.shown.title)
 
     // ---- the shelf ----
@@ -248,7 +289,7 @@ HubTab {
             solid: true
             font.pixelSize: Metrics.textSection + Metrics.space1 / 2
             color: Qt.alpha(Theme.tokens.textStrong, 0.68)
-            text: root.shown ? root.storeName(root.shown) + (root.shown.today > 0 ? '  ·  ' + root.t('Played today') : '') : ''
+            text: root.storeShown ? root.t('Not installed yet') : root.shown ? root.storeName(root.shown) + (root.shown.today > 0 ? '  ·  ' + root.t('Played today') : '') : ''
         }
         Item {
             width: 1
@@ -297,6 +338,7 @@ HubTab {
         }
         // Its numbers: this week, all the time, clips.
         Row {
+            visible: !root.storeShown
             spacing: Metrics.space6 + Metrics.space2
             Repeater {
                 model: !root.shown ? [] : [
@@ -329,6 +371,23 @@ HubTab {
             width: 1
             height: Metrics.space6
         }
+        PentadText {
+            objectName: 'game-hub-note'
+            width: parent.width
+            visible: root.note !== ''
+            solid: true
+            font.pixelSize: Metrics.textSection
+            color: Qt.alpha(Theme.tokens.textStrong, 0.8)
+            text: root.note
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
+        Item {
+            visible: root.note !== ''
+            width: 1
+            height: Metrics.space4
+        }
         Row {
             spacing: Metrics.space3
             HubActionButton {
@@ -336,8 +395,8 @@ HubTab {
                 objectName: 'game-hub-play'
                 primary: true
                 zoom: root.zoom
-                icon: root.icon('media/play-arrow')
-                text: root.t('Play game')
+                icon: root.storeShown ? root.icon('activity/download') : root.icon('media/play-arrow')
+                text: root.storeShown ? root.installLabel : root.t('Play game')
                 padButton: root.padConnected ? 'a' : ''
                 padFamily: root.padFamily
                 onClicked: root.launchRequested(root.shown)
@@ -345,12 +404,23 @@ HubTab {
             }
             HubActionButton {
                 id: clipsButton
+                visible: !root.storeShown
                 zoom: root.zoom
                 icon: root.icon('tools/movie')
                 text: root.t('Clips')
                 count: root.shown && root.shown.clips > 0 ? String(root.shown.clips) : ''
                 onClicked: root.clipsRequested(root.shown ? root.shown.title : '')
                 HubFocusRing { shown: root.focusedItem === clipsButton }
+            }
+            HubActionButton {
+                id: guideButton
+                objectName: 'game-hub-guide'
+                visible: root.problem !== ''
+                zoom: root.zoom
+                icon: root.icon('updates/open-in-new')
+                text: root.t('How to fix')
+                onClicked: root.guideRequested()
+                HubFocusRing { shown: root.focusedItem === guideButton }
             }
         }
     }

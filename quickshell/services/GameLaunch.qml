@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
+import Quickshell
 import Quickshell.Io
 import "../logic/game-graphics.mjs" as Graphics
 
@@ -14,6 +15,10 @@ import "../logic/game-graphics.mjs" as Graphics
 // service asks again every minute until it is closed. `launchers` holds the last report for Settings.
 // `games` lists the installed games for the per-game profiles (Spotlight's games source), read when
 // Settings asks for it with loadGames().
+// `epic` is whether Epic's own launcher is installed (tools/pentad_epic.py), so the hub can offer to
+// install it (installEpic); `anticheat` is what Easy Anti-Cheat for Linux finds missing on this PC
+// (tools/pentad_anticheat.py), so the hub can say why Fortnite would not start. Both are read with
+// the games and again after an install.
 QtObject {
     id: root
 
@@ -22,6 +27,21 @@ QtObject {
     readonly property string sourcesPath: helperPath.replace(/pentad_play\.py$/, "pentad_sources.py")
     property var games: []
     readonly property bool loadingGames: gameReader.running
+    readonly property string epicPath: helperPath.replace(/pentad_play\.py$/, "pentad_epic.py")
+    readonly property string anticheatPath: helperPath.replace(/pentad_play\.py$/, "pentad_anticheat.py")
+    // null while unknown, else { installed, ours, path }.
+    property var epic: null
+    // null while unknown, else { ready, guide, checks: [{ id, state, label, detail }] }.
+    property var anticheat: null
+    readonly property bool installingEpic: epicInstaller.running
+    // 0–1 while the download runs, -1 when its size is unknown.
+    property real epicProgress: 0
+    // Why the last install failed: "network", "size", "not-appimage", "disk", "failed"; "" after none.
+    property string epicError: ""
+    property var i18n: null
+    function text(source, args) {
+        return i18n && typeof i18n.text === "function" ? i18n.text(source, args) : source;
+    }
     property bool settled: true
     property bool preview: false
     property bool safeMode: false
@@ -57,6 +77,27 @@ QtObject {
         if (root.preview || root.helperPath === "" || gameReader.running)
             return;
         gameReader.running = true;
+        if (!epicReader.running && !epicInstaller.running)
+            epicReader.running = true;
+        if (!anticheatReader.running)
+            anticheatReader.running = true;
+    }
+
+    function installEpic() {
+        if (root.preview || root.safeMode || root.helperPath === "" || epicInstaller.running)
+            return;
+        root.epicError = "";
+        root.epicProgress = 0;
+        epicInstaller.running = true;
+    }
+
+    // A notice when a game that Easy Anti-Cheat guards is started on a PC it would refuse; the game
+    // still starts, since the check cannot see everything (the kernel's signature needs root).
+    function warnAnticheat(problem) {
+        if (!problem || root.preview || root.safeMode)
+            return;
+        const guide = root.anticheat && typeof root.anticheat.guide === "string" ? root.anticheat.guide : "";
+        Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=dialog-warning", "--", problem, root.text("Easy Anti-Cheat closes it at start. Run pentad doctor to see each step.") + (guide ? "\n" + guide : "")]);
     }
 
     onWantedChanged: debounce.restart()
@@ -115,6 +156,69 @@ QtObject {
                 found = [];
             }
             root.games = Array.isArray(found) ? found : [];
+        }
+    }
+    property Process epicReader: Process {
+        command: ["python3", root.epicPath, "status"]
+        stdout: StdioCollector {
+            id: epicOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            try {
+                const found = code === 0 ? JSON.parse(epicOut.text) : null;
+                root.epic = found && typeof found.installed === "boolean" ? found : null;
+            } catch (error) {
+                root.epic = null;
+            }
+        }
+    }
+    property Process anticheatReader: Process {
+        command: ["python3", root.anticheatPath, "--json"]
+        stdout: StdioCollector {
+            id: anticheatOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            try {
+                const found = code === 0 ? JSON.parse(anticheatOut.text) : null;
+                root.anticheat = found && Array.isArray(found.checks) ? found : null;
+            } catch (error) {
+                root.anticheat = null;
+            }
+        }
+    }
+    // One JSON line per step (tools/pentad_epic.py install).
+    property Process epicInstaller: Process {
+        property string outcome: ""
+        command: ["python3", root.epicPath, "install"]
+        onStarted: outcome = ""
+        stdout: SplitParser {
+            onRead: function (line) {
+                let step = null;
+                try {
+                    step = JSON.parse(line);
+                } catch (error) {
+                    return;
+                }
+                if (!step || typeof step.step !== "string")
+                    return;
+                if (step.step === "download")
+                    root.epicProgress = step.total > 0 ? Math.min(1, step.done / step.total) : -1;
+                else if (step.step === "menu")
+                    root.epicProgress = 1;
+                else if (step.step === "failed")
+                    epicInstaller.outcome = typeof step.reason === "string" ? step.reason : "failed";
+                else if (step.step === "done")
+                    epicInstaller.outcome = "done";
+            }
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            root.epicError = code === 0 && outcome === "done" ? "" : (outcome && outcome !== "done" ? outcome : "failed");
+            epicReader.running = true;
+            if (root.epicError === "")
+                Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=applications-games", "--", root.text("Epic Games Launcher is installed"), root.text("Sign in there and install Fortnite or any Epic game.")]);
         }
     }
 }
