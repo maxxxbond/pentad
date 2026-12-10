@@ -27,6 +27,10 @@ Column {
     // side, the wheel or the arrow keys switch) instead of a row above the player. Always so on the sheet.
     property bool coverSources: sheet
     property real lyricsRoom: 180
+    // The cover's corner, read against the card's: a continuous corner looks tighter than a round one of
+    // the same size, so the card's corner less the 12 px inset (8) read as a nearly square cover. 12 reads
+    // as the same curve as the card's corner, 12 px further in.
+    readonly property real coverRadius: Metrics.radiusBlock - Metrics.space2
     signal karaokeChanged(bool enabled)
     property var mediaState: services.media.state
     property var mediaValue: mediaState && mediaState.kind === "ready" ? mediaState.value : ({ players: [], current: null, selectedId: "" })
@@ -174,7 +178,7 @@ Column {
                 objectName: 'music-player-cover'
                 width: root.sheet ? 104 : 112; height: width
                 anchors.verticalCenter: parent.verticalCenter
-                ContinuousSurface { id: coverMask; anchors.fill: parent; extent: Math.max(0, Metrics.radiusBlock - 12); fill: "white"; visible: false }
+                ContinuousSurface { id: coverMask; anchors.fill: parent; extent: root.coverRadius; fill: "white"; visible: false }
                 ShaderEffectSource { id: coverMaskTexture; anchors.fill: parent; sourceItem: coverMask; hideSource: true; live: true; visible: false }
                 Item {
                     id: coverSource
@@ -203,7 +207,7 @@ Column {
                 }
                 ContinuousSurface {
                     anchors.fill: parent
-                    extent: Math.max(0, Metrics.radiusBlock - 12)
+                    extent: root.coverRadius
                     fill: Theme.tokens.layerWell
                     z: 2
                     visible: cover.status !== Image.Ready
@@ -232,7 +236,7 @@ Column {
                     readonly property bool switchable: root.coverSources && root.players.length > 1
                     readonly property bool shown: switchable && (coverHover.hovered || coverKeys.activeFocus)
                     anchors.fill: parent
-                    extent: Math.max(0, Metrics.radiusBlock - 12)
+                    extent: root.coverRadius
                     fill: Theme.tokens.surface
                     z: 3
                     visible: opacity > 0
@@ -323,7 +327,7 @@ Column {
                     Keys.onSpacePressed: root.cyclePlayer(1)
                     ContinuousSurface {
                         anchors.fill: parent
-                        extent: Math.max(0, Metrics.radiusBlock - 12)
+                        extent: root.coverRadius
                         fill: "transparent"
                         edge: Theme.tokens.accent
                         edgeWidth: Metrics.focusRing
