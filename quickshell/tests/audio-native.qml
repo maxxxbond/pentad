@@ -98,7 +98,7 @@ ShellRoot {
         property string name: "stream-one"
         property string description: "Editor"
         property bool ready: true
-        property bool isSink: false
+        property bool isSink: true
         property bool isStream: true
         property var properties: ({ "application.name": "Editor", "media.name": "Preview" })
         property var audio: streamAudio
@@ -109,7 +109,7 @@ ShellRoot {
         property string name: "stream-two"
         property string description: "Browser"
         property bool ready: true
-        property bool isSink: false
+        property bool isSink: true
         property bool isStream: true
         property var properties: ({ "application.name": "Browser", "application.icon-name": "web-browser" })
         property var audio: streamAudio2
@@ -119,7 +119,7 @@ ShellRoot {
         property string id: "33"
         property string name: "recording"
         property bool ready: true
-        property bool isSink: true
+        property bool isSink: false
         property bool isStream: true
         property var audio: recordingAudio
     }
@@ -134,7 +134,7 @@ ShellRoot {
         property string name: "replacement"
         property string description: "Replacement"
         property bool ready: false
-        property bool isSink: false
+        property bool isSink: true
         property bool isStream: true
         property var properties: ({ "application.name": "Replacement" })
         property var audio: replacementAudio
@@ -145,7 +145,7 @@ ShellRoot {
         property string id: "40"
         property string name: "alsa_capture.handy"
         property bool ready: true
-        property bool isSink: true
+        property bool isSink: false
         property bool isStream: true
         property var properties: ({ "media.class": "Stream/Input/Audio", "application.name": "PipeWire ALSA [handy]" })
     }
@@ -154,7 +154,7 @@ ShellRoot {
         property string id: "41"
         property string name: "cava"
         property bool ready: true
-        property bool isSink: true
+        property bool isSink: false
         property bool isStream: true
         property var properties: ({ "media.class": "Stream/Input/Audio", "application.process.binary": "cava" })
     }
@@ -182,7 +182,7 @@ ShellRoot {
         property string id: "51"
         property string name: "echo-cancel-capture"
         property bool ready: true
-        property bool isSink: true
+        property bool isSink: false
         property bool isStream: true
         property var properties: ({ "media.class": "Stream/Input/Audio", "application.name": "PipeWire", "client.id": "57" })
     }
@@ -191,7 +191,7 @@ ShellRoot {
         property string id: "52"
         property string name: "discord-capture"
         property bool ready: true
-        property bool isSink: true
+        property bool isSink: false
         property bool isStream: true
         property var properties: ({ "media.class": "Stream/Input/Audio", "application.process.binary": "Discord", "client.id": "90" })
     }
