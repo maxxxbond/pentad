@@ -14,9 +14,8 @@ import "../../logic/game-hub.mjs" as Hub
 // (`shown`). Games come from Steam, Heroic and Lutris (tools/pentad_sources.py games) and the
 // desktop entries that are games; hours from the play-time record (services/GameHub.qml). A game
 // with no art gets a cover made from its name (Library.coverTitle) in the theme's accent.
-// A store whose launcher is missing (Epic) stands last as a tile whose button installs it
-// (Library.storeTiles); a game that Easy Anti-Cheat would close at start says what the PC misses,
-// with a way to the steps (Library.anticheatProblem).
+// A game that Easy Anti-Cheat would close at start says what the PC misses, with a way to the steps
+// (Library.anticheatMissing). Epic's launcher is installed from Settings → Games → Game stores.
 HubTab {
     id: root
     property var library: []
@@ -28,33 +27,8 @@ HubTab {
 
     readonly property var capture: services.instantReplay
     readonly property var launcher: services.gameLaunch || null
-    readonly property bool storeShown: Library.isStoreTile(shown)
     readonly property string problem: launcher ? Library.anticheatMissing(services.i18n, shown, launcher.anticheat) : ''
     readonly property bool blocked: problem !== ''
-    // The line over the buttons: what the store tile brings, why its install failed, or why the
-    // game cannot start yet.
-    readonly property string note: {
-        if (storeShown) {
-            const error = launcher ? launcher.epicError : '';
-            if (error === 'network')
-                return t("Epic's server could not be reached. Check the connection and try again.");
-            if (error === 'disk')
-                return t('There is not enough room on the disk for the launcher.');
-            if (error !== '')
-                return t('The download was not the launcher. Try again later.');
-            return t('Fortnite and your Epic library. Pentad downloads the launcher from Epic.');
-        }
-        return '';
-    }
-    readonly property string installLabel: {
-        if (!launcher || !launcher.installingEpic)
-            return launcher && launcher.epicError !== '' ? t('Try again') : t('Install Epic Games');
-        if (launcher.epicProgress < 0 || launcher.epicProgress >= 1)
-            return t('Installing…');
-        return t('Installing… {percent}%', {
-            percent: Math.round(launcher.epicProgress * 100)
-        });
-    }
     readonly property bool squares: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null).shelf === 'icons'
     readonly property bool padConnected: !!services.gamepad && services.gamepad.connected.length > 0
     readonly property string padFamily: services.gamepad ? services.gamepad.family || 'xbox' : 'xbox'
@@ -104,9 +78,8 @@ HubTab {
     // because the shown game follows the focus.
     property var actionButtons: []
     function collectActions() {
-        actionButtons = blocked ? [guideButton, playButton, clipsButton] : [playButton, storeShown ? null : clipsButton];
+        actionButtons = blocked ? [guideButton, playButton, clipsButton] : [playButton, clipsButton];
     }
-    onStoreShownChanged: Qt.callLater(collectActions)
     onBlockedChanged: Qt.callLater(collectActions)
     Component.onCompleted: collectActions()
 
@@ -120,7 +93,7 @@ HubTab {
     }
     onLibraryChanged: if (picked && !library.some(game => game.id === picked.id))
         picked = null
-    onSecondary: if (root.shown && !root.storeShown)
+    onSecondary: if (root.shown)
         root.clipsRequested(root.shown.title)
 
     // ---- the shelf ----
@@ -311,7 +284,7 @@ HubTab {
             solid: true
             font.pixelSize: Metrics.textSection + Metrics.space1 / 2
             color: Qt.alpha(Theme.tokens.textStrong, 0.68)
-            text: root.storeShown ? root.t('Not installed yet') : root.shown ? root.storeName(root.shown) + (root.shown.today > 0 ? '  ·  ' + root.t('Played today') : '') : ''
+            text: root.shown ? root.storeName(root.shown) + (root.shown.today > 0 ? '  ·  ' + root.t('Played today') : '') : ''
         }
         Item {
             width: 1
@@ -360,7 +333,6 @@ HubTab {
         }
         // Its numbers: this week, all the time, clips.
         Row {
-            visible: !root.storeShown
             spacing: Metrics.space6 + Metrics.space2
             Repeater {
                 model: !root.shown ? [] : [
@@ -392,23 +364,6 @@ HubTab {
         Item {
             width: 1
             height: Metrics.space6
-        }
-        PentadText {
-            objectName: 'game-hub-note'
-            width: parent.width
-            visible: root.note !== ''
-            solid: true
-            font.pixelSize: Metrics.textSection
-            color: Qt.alpha(Theme.tokens.textStrong, 0.8)
-            text: root.note
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-        }
-        Item {
-            visible: root.note !== ''
-            width: 1
-            height: Metrics.space4
         }
         // A game that Easy Anti-Cheat would close at start: a red block that cannot be missed,
         // and How to fix becomes the first button.
@@ -485,8 +440,8 @@ HubTab {
                 objectName: 'game-hub-play'
                 primary: !root.blocked
                 zoom: root.zoom
-                icon: root.storeShown ? root.icon('activity/download') : root.icon('media/play-arrow')
-                text: root.storeShown ? root.installLabel : root.blocked ? root.t('Play anyway') : root.t('Play game')
+                icon: root.icon('media/play-arrow')
+                text: root.blocked ? root.t('Play anyway') : root.t('Play game')
                 padButton: root.padConnected && !root.blocked ? 'a' : ''
                 padFamily: root.padFamily
                 onClicked: root.launchRequested(root.shown)
@@ -494,7 +449,6 @@ HubTab {
             }
             HubActionButton {
                 id: clipsButton
-                visible: !root.storeShown
                 zoom: root.zoom
                 icon: root.icon('tools/movie')
                 text: root.t('Clips')

@@ -2805,14 +2805,18 @@
     "There is not enough room on the disk for the launcher.": "На диску не вистачає місця для лаунчера.",
     "The download was not the launcher. Try again later.": "Завантажився не лаунчер. Спробуйте пізніше.",
     "Fortnite and your Epic library. Pentad downloads the launcher from Epic.": "Fortnite і ваша бібліотека Epic. Pentad завантажить лаунчер із сайту Epic.",
-    "Install Epic Games": "Встановити Epic Games",
     "Installing…": "Встановлення…",
     "Installing… {percent}%": "Встановлення… {percent}%",
     "How to fix": "Як виправити",
-    "Not installed yet": "Ще не встановлено",
     "Can't play yet": "Поки не зіграти",
     "Easy Anti-Cheat will close the game. Missing: {list}": "Easy Anti-Cheat закриє гру. Бракує: {list}",
-    "Play anyway": "Все одно грати"
+    "Play anyway": "Все одно грати",
+    "Game stores": "Магазини ігор",
+    "Epic Games Launcher": "Epic Games Launcher",
+    "Installed": "Встановлено",
+    "Easy Anti-Cheat (Fortnite)": "Easy Anti-Cheat (Fortnite)",
+    "Fortnite and some other games check how the PC started and close at start when something is missing.": "Fortnite та деякі інші ігри перевіряють, як запустився ПК, і закриваються на старті, якщо чогось бракує.",
+    "Can't play yet. Missing: {list}": "Поки не зіграти. Бракує: {list}"
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",
