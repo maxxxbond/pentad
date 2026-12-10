@@ -10,7 +10,8 @@
 
 One JSON request line on stdin, one JSON reply line on stdout.
 
-Reads go through `firewall-cmd`, `nmcli`, `ip` and `systemctl` as the user. Changes need an
+Reads go through firewalld's D-Bus methods that need no password (busctl), `nmcli`, `ip` and
+`systemctl` as the user, never through firewall-cmd (see `bus`). Changes need an
 administrator, so firewalld and systemd ask polkit, and the desktop's polkit agent (Pentad's own
 password dialog) asks for the password; nothing here runs sudo. A rule is changed both for now and
 permanently, in the zone of the connection that carries the default route, so it survives a reboot
@@ -151,12 +152,53 @@ def connection_of(device: str) -> dict | None:
     return None
 
 
+FIREWALLD = 'org.fedoraproject.FirewallD1'
+ZONE_INTERFACE = FIREWALLD + '.zone'
+
+
+def bus(interface: str, method: str, signature: str = '', *args: str):
+    """One call to firewalld over D-Bus; the reply's values. Only methods firewalld's policy allows
+    without a password are read this way: firewall-cmd itself reads a D-Bus property on start, which
+    firewalld 2.5 guards with the "change the configuration" action, so every firewall-cmd run would
+    open a password dialog."""
+    argv = ['busctl', '--system', '--json=short', '--allow-interactive-authorization=no', 'call',
+            FIREWALLD, '/org/fedoraproject/FirewallD1', interface, method]
+    if signature:
+        argv += [signature, *args]
+    done = run(argv)
+    if done.returncode != 0:
+        text = (done.stderr or '').strip()
+        if 'NotAuthorized' in text or 'Access denied' in text or 'Interactive authentication' in text:
+            raise FirewallError('denied')
+        raise FirewallError('failed', text.splitlines()[-1][:200] if text else '')
+    try:
+        return json.loads(done.stdout).get('data', [])
+    except (ValueError, AttributeError) as error:
+        raise FirewallError('failed') from error
+
+
+def first(values, default=None):
+    return values[0] if isinstance(values, list) and values else default
+
+
+def is_running() -> bool:
+    try:
+        return run(['systemctl', 'is-active', 'firewalld.service']).stdout.strip() == 'active'
+    except FirewallError:
+        return False
+
+
 def zone_of(device: str) -> str:
     if device:
-        done = run(['firewall-cmd', f'--get-zone-of-interface={device}'])
-        if done.returncode == 0 and SERVICE.match(done.stdout.strip()):
-            return done.stdout.strip()
-    return firewall('--get-default-zone')
+        zone = first(bus(ZONE_INTERFACE, 'getZoneOfInterface', 's', device), '')
+        if isinstance(zone, str) and SERVICE.match(zone):
+            return zone
+    zone = first(bus(FIREWALLD, 'getDefaultZone'), '')
+    return zone if isinstance(zone, str) else ''
+
+
+def available_services() -> list[str]:
+    return [item for item in first(bus(FIREWALLD, 'listServices'), []) if isinstance(item, str)]
 
 
 def enabled_at_boot() -> bool:
@@ -181,29 +223,34 @@ def can_read_rules() -> bool:
 def status() -> dict:
     if shutil.which('firewall-cmd') is None:
         return {'ok': True, 'installed': False}
-    state = run(['firewall-cmd', '--state'])
-    if state.returncode != 0 or state.stdout.strip() != 'running':
+    if not is_running():
         return {'ok': True, 'installed': True, 'running': False, 'enabled': enabled_at_boot()}
     device = default_device()
-    zone = zone_of(device)
+    try:
+        zone = zone_of(device)
+    except FirewallError:
+        # systemd says active but firewalld is not answering yet (starting or stopping).
+        return {'ok': True, 'installed': True, 'running': False, 'enabled': enabled_at_boot()}
     connection = connection_of(device)
     reply = {
         'ok': True, 'installed': True, 'running': True, 'enabled': enabled_at_boot(),
         'zone': zone, 'interface': device,
         'connection': connection['name'] if connection else '',
-        'available': words(firewall('--get-services')),
+        'available': available_services(),
         'rules': can_read_rules(),
     }
     if reply['rules'] and zone:
-        reply['services'] = words(firewall(f'--zone={zone}', '--list-services'))
-        reply['ports'] = [port for port in words(firewall(f'--zone={zone}', '--list-ports')) if PORT.match(port)]
+        reply['services'] = [item for item in first(bus(ZONE_INTERFACE, 'getServices', 's', zone), []) if isinstance(item, str)]
+        pairs = first(bus(ZONE_INTERFACE, 'getPorts', 's', zone), [])
+        ports = [f'{pair[0]}/{pair[1]}' for pair in pairs if isinstance(pair, list) and len(pair) == 2]
+        reply['ports'] = [port for port in ports if PORT.match(port)]
     else:
         reply['rules'] = False
     return reply
 
 
 def current_zone() -> str:
-    if run(['firewall-cmd', '--state']).stdout.strip() != 'running':
+    if not is_running():
         raise FirewallError('not-running')
     return zone_of(default_device())
 
@@ -266,7 +313,7 @@ def set_service(request: dict) -> dict:
     if not isinstance(service, str) or not SERVICE.match(service):
         raise FirewallError('invalid-service')
     zone = current_zone()
-    if service not in words(firewall('--get-services')):
+    if service not in available_services():
         raise FirewallError('unknown-service')
     change(zone, 'add' if request.get('enabled') is True else 'remove', 'service', service, client())
     return {'ok': True, 'zone': zone}
@@ -288,7 +335,7 @@ def set_zone(request: dict) -> dict:
     zone = request.get('zone')
     if zone not in ZONES:
         raise FirewallError('invalid-zone')
-    if run(['firewall-cmd', '--state']).stdout.strip() != 'running':
+    if not is_running():
         raise FirewallError('not-running')
     device = default_device()
     if not device:

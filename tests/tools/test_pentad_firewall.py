@@ -49,19 +49,24 @@ class FakeSystem:
         if program == 'nmcli':
             return done()
         if program == 'systemctl':
+            if args[0] == 'is-active':
+                return done('active\n') if self.running else done('inactive\n', 3)
             return done('enabled\n') if args[0] == 'is-enabled' else done()
-        if args == ['--state']:
-            return done('running\n') if self.running else done('not running\n', 252)
-        if args[0].startswith('--get-zone-of-interface'):
-            return done(self.zone_of_interface + '\n') if self.zone_of_interface else done('', 2, 'no zone')
-        if args == ['--get-default-zone']:
-            return done('public\n')
-        if args == ['--get-services']:
-            return done(self.available + '\n')
-        if args[-1] == '--list-services':
-            return done(self.services + '\n')
-        if args[-1] == '--list-ports':
-            return done(self.ports + '\n')
+        if program == 'busctl':
+            method, rest = args[7], args[9:]
+            if method == 'getZoneOfInterface':
+                return done(json.dumps({'type': 's', 'data': [self.zone_of_interface]}))
+            if method == 'getDefaultZone':
+                return done(json.dumps({'type': 's', 'data': ['public']}))
+            if method == 'listServices':
+                return done(json.dumps({'type': 'as', 'data': [self.available.split()]}))
+            if method == 'getServices':
+                return done(json.dumps({'type': 'as', 'data': [self.services.split()]}))
+            if method == 'getPorts':
+                return done(json.dumps({'type': 'aas', 'data': [[port.split('/') for port in self.ports.split()]]}))
+            return done('', 1, 'unknown method')
+        if args == ['--state'] or args[0].startswith('--get') or args[-1].startswith('--list'):
+            raise AssertionError('firewall-cmd must not be used to read: ' + ' '.join(argv))
         if self.deny:
             return done('', 11, 'Authorization failed.')
         return done()
@@ -100,7 +105,7 @@ class Status(unittest.TestCase):
         self.assertTrue(reply['running'])
         self.assertIs(reply['rules'], False)
         self.assertNotIn('services', reply)
-        self.assertFalse([call for call in system.calls if '--list-services' in call or '--list-ports' in call])
+        self.assertFalse([call for call in system.calls if 'getServices' in call or 'getPorts' in call])
         self.assertIs(ask({'operation': 'status'}, FakeSystem())['rules'], True)
 
     def test_interface_without_zone_uses_the_default_zone(self):
