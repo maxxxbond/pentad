@@ -6,3 +6,4 @@ WeatherTile 1.0 WeatherTile.qml
 AgendaList 1.0 AgendaList.qml
 ProcessScene 1.0 ProcessScene.qml
 NotchTabs 1.0 NotchTabs.qml
+ImportantScene 1.0 ImportantScene.qml

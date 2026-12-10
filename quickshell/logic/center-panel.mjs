@@ -333,9 +333,12 @@ export function opensScene(activity) {
 export const TAB_HEIGHT = 32;
 // The room between the notch's row items and between an item's foot and the card under it.
 export const NOTCH_GAP = 8;
-export function notchTabs(activities, music) {
+// `important` is the light of important notifications (logic/important.mjs importantLight): while
+// something waits it is the row's last item, after everything that runs, and opens its own scene.
+export function notchTabs(activities, music, important) {
   const tabs = music ? [{ key: 'music', kind: 'music', activity: null }] : [];
   for (const item of centerProcesses(activities)) tabs.push({ key: item.kind, kind: item.kind, activity: item });
+  if (important && important.visible) tabs.push({ key: 'important', kind: 'important', activity: null, light: important });
   return tabs;
 }
 // Which scene the notch shows: the one asked for while it still runs, else the music, else the most

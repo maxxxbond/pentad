@@ -15,6 +15,7 @@ import { modelsDefaults, parseModels } from './models.mjs';
 import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
+import { validImportant } from './important.mjs';
 import { validProfiles } from './display-layout.mjs';
 import { parseSaved } from './layout-saved.mjs';
 import { validOverrides as validInputOverrides, keptGestures } from './input-settings.mjs';
@@ -232,6 +233,7 @@ export function parseDocument(name, text) {
       if (typeof value.polkitAgent !== 'boolean') throw new Error('Invalid polkit agent toggle');
       if (value.welcomed !== undefined && typeof value.welcomed !== 'boolean') throw new Error('Invalid welcome flag');
       if (!validRules(value.notificationRules)) throw new Error('Invalid notification rules');
+      if (!validImportant(value.importantNotifications)) throw new Error('Invalid important notification rules');
       for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');

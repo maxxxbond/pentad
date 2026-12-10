@@ -159,10 +159,14 @@ Item {
     // urgent first) and one of them is shown here. The island asks for a scene when it is pressed
     // (services.activity.scene); the row switches it in place. With only one thing there is no row.
     readonly property var processes: services.activity && services.activity.processes ? services.activity.processes : []
-    readonly property var tabs: CenterLogic.notchTabs(processes, available.music)
+    // Important notifications wait as the row's last item (logic/important.mjs importantLight).
+    readonly property var importantLight: stashServices && stashServices.notifications && stashServices.notifications.importantLight
+        ? stashServices.notifications.importantLight : null
+    readonly property var tabs: CenterLogic.notchTabs(processes, available.music, importantLight)
     readonly property string requestedScene: services.activity && services.activity.scene ? services.activity.scene : ""
     readonly property string sceneKey: CenterLogic.notchScene(tabs, requestedScene)
     readonly property bool musicScene: sceneKey === "music"
+    readonly property bool importantScene: sceneKey === "important"
     readonly property var sceneActivity: {
         for (let i = 0; i < tabs.length; i++)
             if (tabs[i].key === sceneKey)
@@ -182,11 +186,11 @@ Item {
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
     readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
     readonly property real tabsHeight: neck
-    readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : processScene.toneColor, 0.24))
+    readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
     onNotchFillChanged: if (services.activity && services.activity.notchFill !== undefined)
         services.activity.notchFill = notchFill
-    readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(processScene.implicitWidth, rowWidth))
-    readonly property real contentHeight: musicScene ? layout.height : processScene.implicitHeight
+    readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
+    readonly property real contentHeight: musicScene ? layout.height : importantScene ? importantView.implicitHeight : processScene.implicitHeight
     function pickScene(key) {
         if (services.activity)
             services.activity.scene = key;
@@ -394,7 +398,7 @@ Item {
         id: processScene
         y: root.tabsHeight
         width: root.width
-        visible: !root.musicScene && !!scene
+        visible: !root.musicScene && !root.importantScene && !!scene
         activity: root.sceneActivity
         can: root.sceneAbilities
         visualizer: root.services.visualizer || null
@@ -403,6 +407,17 @@ Item {
             return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
         }
         onActionRequested: id => root.runSceneAction(id)
+    }
+
+    ImportantScene {
+        id: importantView
+        y: root.tabsHeight
+        width: root.width
+        visible: root.importantScene
+        services: root.stashServices
+        outputId: root.outputId
+        shown: root.presented && root.importantScene
+        onCloseRequested: root.closeRequested()
     }
 
     Item {

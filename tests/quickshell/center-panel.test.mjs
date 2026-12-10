@@ -278,6 +278,13 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   const tabs = logic.notchTabs([{ kind: 'downloads', progress: 0.5 }, { kind: 'recording', elapsedSeconds: 9 }], true);
   assert.deepEqual(tabs.map(tab => tab.key), ['music', 'recording', 'downloads']);
   assert.deepEqual(logic.notchTabs([], false), []);
+  const light = { visible: true, count: 2, tone: 3, critical: false };
+  const lit = logic.notchTabs([{ kind: 'recording', elapsedSeconds: 9 }], true, light);
+  assert.deepEqual(lit.map(tab => tab.key), ['music', 'recording', 'important'], 'the light is always the last item');
+  assert.equal(lit[2].light, light);
+  assert.deepEqual(logic.notchTabs([], false, light).map(tab => tab.key), ['important']);
+  assert.deepEqual(logic.notchTabs([], true, { visible: false, count: 0 }).map(tab => tab.key), ['music']);
+  assert.equal(logic.notchScene(lit, 'important'), 'important');
   assert.equal(logic.notchScene(tabs, 'downloads'), 'downloads');
   assert.equal(logic.notchScene(tabs, 'timer'), 'music', 'a finished scene falls back to the music');
   assert.equal(logic.notchScene(tabs.slice(1), ''), 'recording');

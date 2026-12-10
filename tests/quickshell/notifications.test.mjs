@@ -393,3 +393,17 @@ test('a title-only notice becomes a capsule and a card without buttons offers Op
   assert.equal(offersOpen(record({ ...asks, wireId: null, actions: [{ key: 'default', label: '' }] })), false);
   assert.equal(offersOpen(record({ ...asks, wireId: null, desktopEntry: 'kitty' })), true);
 });
+
+test('markRead marks only the given records and leaves the rest unread', () => {
+  const { controller, notify } = harness();
+  notify({ title: 'Mom' });
+  notify({ title: 'Oleh', body: 'Other' });
+  const [first, second] = controller.read().history;
+  controller.markRead([first.key, 'missing']);
+  const state = controller.read();
+  assert.equal(state.history.find(record => record.key === first.key).read, true);
+  assert.equal(state.history.find(record => record.key === second.key).read, false);
+  assert.equal(state.unread, 1);
+  controller.markRead([first.key]);
+  assert.equal(controller.read().unread, 1);
+});

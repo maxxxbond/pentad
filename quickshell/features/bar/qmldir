@@ -28,3 +28,4 @@ PrivacyIndicator 1.0 PrivacyIndicator.qml
 MeetingChip 1.0 MeetingChip.qml
 PrivacyMenu 1.0 PrivacyMenu.qml
 MeetingMenu 1.0 MeetingMenu.qml
+ImportantLight 1.0 ImportantLight.qml

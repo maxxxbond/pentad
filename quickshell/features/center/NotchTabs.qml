@@ -21,6 +21,8 @@ Item {
     property string current: ""
     // The player's track for the music tab: its cover (a url or "") and title.
     property url musicCover: ""
+    // While the screen is shared the important light is neutral (logic/important.mjs sheetRowsFor).
+    property bool sharing: false
     property string musicTitle: ""
     property var text: function (source) {
         return source;
@@ -92,11 +94,13 @@ Item {
                 id: tab
                 required property var modelData
                 readonly property bool music: modelData.kind === "music"
+                // The light of important notifications: always the last item, its disc alone.
+                readonly property bool important: modelData.kind === "important"
                 readonly property bool lit: modelData.key === root.current
-                readonly property var view: music ? null : IslandLogic.activityPresentation(modelData.activity, root.text, root.plural)
+                readonly property var view: music || important ? null : IslandLogic.activityPresentation(modelData.activity, root.text, root.plural)
                 // A process says only its number (time, share done); one without (a game) is its disc alone,
                 // so the row stays as narrow as the scene below. Its name is in the accessible name.
-                readonly property string label: music ? (root.musicTitle || root.text("Music")) : !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
+                readonly property string label: music ? (root.musicTitle || root.text("Music")) : important || !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
                 readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
                 objectName: "center-notch-tab"
                 implicitHeight: CenterLogic.TAB_HEIGHT
@@ -106,7 +110,7 @@ Item {
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.PageTab
-                Accessible.name: music ? label : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
+                Accessible.name: music ? label : important ? root.plural(modelData.light.count, "{count} important notification", "{count} important notifications") : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
                 Accessible.checked: lit
                 onClicked: root.picked(modelData.key)
                 background: Rectangle {
@@ -118,7 +122,7 @@ Item {
                 contentItem: Item {
                     Item {
                         id: lead
-                        width: Metrics.space5
+                        width: tab.important ? importantLight.width : Metrics.space5
                         height: Metrics.space5
                         anchors.verticalCenter: parent.verticalCenter
                         // The music tab leads with the cover, round like the island's.
@@ -157,9 +161,16 @@ Item {
                             pixelSize: Metrics.space4
                             color: tab.lit ? Theme.tokens.text : Theme.tokens.textMuted
                         }
+                        ImportantLight {
+                            id: importantLight
+                            anchors.centerIn: parent
+                            visible: tab.important
+                            light: tab.important ? tab.modelData.light : null
+                            hidden: root.sharing
+                        }
                         IslandBadge {
                             anchors.centerIn: parent
-                            visible: !tab.music
+                            visible: !tab.music && !tab.important
                             size: Metrics.space5
                             presentation: tab.view
                         }

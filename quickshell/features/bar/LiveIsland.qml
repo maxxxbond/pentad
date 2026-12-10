@@ -275,7 +275,12 @@ Item {
     Behavior on notchProgress { PentadSpatialAnimation {} }
     readonly property bool musicAvailable: !!player || !(services.config && services.config.documents.interface
         && services.config.documents.interface.idlePlayer === false)
-    readonly property var notchTabs: CenterLogic.notchTabs(panelActivities, musicAvailable)
+    // Important notifications (logic/important.mjs): their light is the island's last cell and the
+    // notch row's last item; a press on it opens their scene.
+    readonly property var importantLight: services.notifications && services.notifications.importantLight
+        ? services.notifications.importantLight : null
+    readonly property bool importantHidden: !!services.notifications && services.notifications.importantHidden === true
+    readonly property var notchTabs: CenterLogic.notchTabs(panelActivities, musicAvailable, importantLight)
     readonly property string notchScene: CenterLogic.notchScene(notchTabs, services.activity ? services.activity.scene || '' : '')
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
@@ -455,7 +460,13 @@ Item {
     readonly property real sideRoom: (sideGap + sideWidth) * sideProgress
     readonly property real mainX: 0
     readonly property real sideX: mainX + mainWidth + sideGap
-    implicitWidth: mainWidth + sideRoom
+    // The light stands after everything else, at the island's end; while the notch is open its row holds it.
+    property real lightProgress: !!importantLight && importantLight.visible && !notchOpen ? 1 : 0
+    Behavior on lightProgress { PentadSpatialAnimation {} }
+    readonly property real lightWidth: Math.max(Metrics.space6, lightCell.width + Metrics.space1 * 2)
+    readonly property real lightRoom: (sideGap + lightWidth) * lightProgress
+    readonly property real lightX: mainX + mainWidth + sideRoom + sideGap
+    implicitWidth: mainWidth + sideRoom + lightRoom
     implicitHeight: player ? restHeight + (barHeight - restHeight) * expandProgress : restHeight
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
@@ -808,6 +819,45 @@ Item {
         }
         HoverHandler { id: sideHover; blocking: false; enabled: !!root.sideActivity }
     }
+    // The light of important notifications: its own small capsule at the island's end, its own button.
+    Item {
+        id: lightArea
+        objectName: 'island-important'
+        x: root.lightX
+        width: root.lightWidth
+        height: Metrics.space6
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: root.lightProgress
+        visible: opacity > 0
+        transform: Scale {
+            origin.x: 0
+            origin.y: lightArea.height / 2
+            xScale: 0.6 + 0.4 * root.lightProgress
+            yScale: 0.6 + 0.4 * root.lightProgress
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: Metrics.radiusPill
+            color: lightHover.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            Behavior on color { ColorAnimation { duration: Motion.state } }
+        }
+        ImportantLight {
+            id: lightCell
+            anchors.centerIn: parent
+            light: root.importantLight
+            hidden: root.importantHidden
+        }
+        MouseArea {
+            anchors.fill: parent
+            objectName: 'island-important-trigger'
+            enabled: root.lightProgress > 0
+            acceptedButtons: Qt.LeftButton
+            Accessible.role: Accessible.Button
+            Accessible.name: root.importantLight ? root.plural(root.importantLight.count, '{count} important notification', '{count} important notifications') : ''
+            onPressed: root.openScene('important')
+        }
+        HoverHandler { id: lightHover; blocking: false; enabled: root.lightProgress > 0 }
+    }
     // The island grown into the notch's top: the island's colour from its top to the bar's lower edge,
     // where the panel's own surface carries on, and in it the row of what runs now. A click on the row
     // shows that scene in the panel; the rest of the island stays the island (a press closes the panel).
@@ -839,6 +889,7 @@ Item {
             current: root.notchScene
             musicCover: root.services.activity && root.services.activity.notchCover ? root.services.activity.notchCover : ''
             musicTitle: root.player ? root.player.title || '' : ''
+            sharing: root.importantHidden
             text: root.text
             plural: root.plural
             // Another item switches the scene in place; the lit one again closes the notch.

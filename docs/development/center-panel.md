@@ -19,7 +19,7 @@ The panel is a notch: it shows one scene at a time, and the island grows into it
 every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`), and
 `notchTabs()` makes the row (`features/center/NotchTabs.qml`): the music first (also idle, while the
 player is kept), then the recording, shared screen, match, timer, tools, colours, downloads and file jobs,
-most urgent first (`centerProcesses()`, at most four). While the notch is open the island widens to the
+most urgent first (`centerProcesses()`, at most four). Important notifications (`logic/important.mjs`: listed people, apps and words, calls, critical ones) that are still unread add one more item at the row's end, and while the notch is closed the island shows them as its last cell, a toned disc with a dot or their count (`features/bar/ImportantLight.qml`). Its scene (`features/center/ImportantScene.qml`) lists them with the notification center's own cards; rows in view for a second are read when the scene is left, and while the screen is shared the rows say only that something waits. While the notch is open the island widens to the
 notch (`services.activity.notchWidth`, published by `CenterPanel`) and draws that row in the bar itself:
 the items stand on the bar and the lit one is the top of a tab. The notch has two layers:
 `SurfaceHost` wraps the panel in the bar's colour (the attached surface, 12 px around the card), and the

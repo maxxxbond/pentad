@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import "../logic/notifications.mjs" as Policy
 import "../logic/notification-focus.mjs" as Focus
+import "../logic/important.mjs" as Important
 import "../logic/sounds.mjs" as Sounds
 
 QtObject {
@@ -195,6 +196,8 @@ QtObject {
     }
     function setCenterPresented(outputId, shown) { if (controller) controller.setCenterPresented(outputId, shown); }
     function setPresented(key, shown) { if (controller) controller.setPresented(key, shown); }
+    // The notch sheet showed these important rows; their light goes out.
+    function markRead(keys) { if (controller) controller.markRead(keys); }
     function setHovered(key, hovered) { if (controller) controller.setHovered(key, hovered); }
     function recoverInvalidStorage() {
         if (config.documentStates.notifications.kind !== "invalid" && config.documentStates.notifications.kind !== "error") return false;
@@ -377,6 +380,15 @@ QtObject {
         closed: function(id, reason) { root.closeNative(id, reason); },
         action: function(id, key) { root.invokeNative(id, key); },
         reply: function(id, text) { root.replyNative(id, text); } })
+    // Important notifications (logic/important.mjs): unread ones from listed people, apps and words,
+    // calls and critical ones, as rows for the notch sheet and the light at the notch's end.
+    readonly property var importantSettings: Important.importantSettings(config.documents.interface)
+    readonly property var importantQueue: Important.importantQueue(state.history || [], importantSettings)
+    readonly property var importantLight: Important.lightAllowed(importantSettings, state.dnd === true || state.focus === true)
+        ? Important.importantLight(importantQueue) : Important.importantLight([])
+    // While the screen is shared, important rows and the light carry no names, text or colours.
+    readonly property bool importantHidden: !!hyprland && hyprland.screencasting === true && importantSettings.hideWhileSharing
+    readonly property var importantRows: Important.sheetRowsFor(importantQueue, { sharing: importantHidden, settings: importantSettings })
     // Per-app rules and automatic Do not disturb (logic/notification-focus.mjs).
     readonly property var rules: config.documents.interface.notificationRules || ({})
     readonly property var focusSettings: Focus.focusSettings(config.documents.interface)
