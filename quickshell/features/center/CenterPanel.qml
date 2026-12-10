@@ -274,7 +274,8 @@ Item {
         // concentric with the panel's: its radius less the padding between them.
         Repeater {
             model: root.layout.cards
-            delegate: Rectangle {
+            // The same continuous corners as the player's own card and the panel, not round ones.
+            delegate: ContinuousSurface {
                 required property var modelData
                 // The playing player draws its own card in the cover's colour.
                 visible: modelData.id !== "music" || !musicPlayer.player
@@ -282,8 +283,9 @@ Item {
                 y: modelData.y
                 width: modelData.width
                 height: modelData.height
-                radius: Metrics.radiusBlock
-                color: Theme.tokens.surfaceRaised
+                extent: Metrics.radiusBlock
+                fill: Theme.tokens.surfaceRaised
+                clipContent: false
             }
         }
         // The full player on its card: cover, title, seek, transport, and the song text inside it.
