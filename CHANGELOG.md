@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.3.1](https://github.com/maxxxbond/pentad/compare/v0.3.0...v0.3.1) (2026-12-10)
+
+
+### Features
+
+* **bar:** the island's panel lists what runs now under the player ([31237ef](https://github.com/maxxxbond/pentad/commit/31237ef2f629c33eb1369ae0929f6c93b8b0c1ea))
+* **bar:** the island's panel shows what goes on now, the Stash moves to the left drawer ([ae76d7e](https://github.com/maxxxbond/pentad/commit/ae76d7e4e0c7cd530eaa082879d6a6766a635290))
+* **bar:** the phone sits in the control center, files go out from a Send to row in the left drawer ([84b3090](https://github.com/maxxxbond/pentad/commit/84b3090c171c09d87057e0558f7dbd88d7a72c13))
+* **network:** firewall settings and a one-click fix for a blocked phone ([b221385](https://github.com/maxxxbond/pentad/commit/b221385c2f48e03dca7e87c8ed91990857e76bf9))
+* **packaging:** live ISO to try Pentad from a USB stick ([77081b6](https://github.com/maxxxbond/pentad/commit/77081b6aa46563fd8864e4b908a54a07584387da))
+* **packaging:** live ISO to try Pentad from a USB stick ([e531d90](https://github.com/maxxxbond/pentad/commit/e531d90cde552a681962455ea4a5eadd84d255b5))
+* **polkit:** the password dialog says plainly when too many wrong passwords locked the account ([ef61627](https://github.com/maxxxbond/pentad/commit/ef6162771d525d31213ec3c87664253eecff4da1))
+* **spotlight:** motion for opening, selection, size and the menu ([bb4c2c4](https://github.com/maxxxbond/pentad/commit/bb4c2c45ef81972a75c5378be10049883debfc2c))
+
+
+### Fixes
+
+* **bar:** a short idle player and no repeated value in the island's panel rows ([683f22c](https://github.com/maxxxbond/pentad/commit/683f22cf4889d17d756db1fc59478529d6e8162a))
+* **bar:** the tools rest at the bottom under the Stash, the island's panel shows only what goes on now ([8078d8d](https://github.com/maxxxbond/pentad/commit/8078d8d3b6f88418941b599fd6b58866a3f766cd))
+* **doctor:** no firewall notes when the rules cannot be read without a password ([6b6f96f](https://github.com/maxxxbond/pentad/commit/6b6f96f7b1e270bc9a0b4b8558daf0aed735c31d))
+* **drag:** no second card beside another app's drag picture ([c61cf41](https://github.com/maxxxbond/pentad/commit/c61cf4177a0c8e58aabb57101845ddb27a86b2d0))
+* **network:** read the firewall over D-Bus instead of firewall-cmd, which asks for a password ([f0cbbee](https://github.com/maxxxbond/pentad/commit/f0cbbee75c885750133a2a333c0c9eefcbe2cf07))
+* **network:** the firewall page no longer asks for a password on every read ([0c7edc7](https://github.com/maxxxbond/pentad/commit/0c7edc79286f96d77ccbef8c7000baac0cc8b6b0))
+* **packaging:** Pentad greeting and a plain start in the live session ([2a2813c](https://github.com/maxxxbond/pentad/commit/2a2813c2ee86ab1abf05a43b031a32aebe9aed73))
+* **player:** sources over the cover in the island's full player, a karaoke mic for karaoke ([3afba51](https://github.com/maxxxbond/pentad/commit/3afba51a42af85b5e968ae4d1f388a21555cc99f))
+* **player:** the island's panel shows the full player again ([9f8fa81](https://github.com/maxxxbond/pentad/commit/9f8fa81854e07ccdd81ba5a300c7e5f412b00a15))
+* **player:** the island's player takes the cover's colour again and its title has two lines ([6163f35](https://github.com/maxxxbond/pentad/commit/6163f353ec67c8448db58fd17afcca3189f17b53))
+* **spotlight:** match descriptions by word, start new text at the best match ([a2a735d](https://github.com/maxxxbond/pentad/commit/a2a735dae8e6068ab5f75494357fd44ec828d668))
+
+
+### Chores
+
+* release 0.3.1 ([168b118](https://github.com/maxxxbond/pentad/commit/168b1186f333bae55afb03315216c55d8a81fd3e))
+
 ## [0.3.0](https://github.com/maxxxbond/pentad/compare/v0.2.0...v0.3.0) (2026-12-09)
 
 ### Highlights
