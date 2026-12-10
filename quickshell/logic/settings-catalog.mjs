@@ -695,7 +695,7 @@ export const pages = [
       ] },
       { id: 'stores', label: 'Game stores', items: [
         { key: 'gameStores', kind: 'text', control: 'panel', panel: 'game-stores', label: 'Game stores',
-          keywords: ['epic', 'epic games', 'fortnite', 'launcher', 'store', 'install', 'anti-cheat', 'easy anti-cheat', 'eac', 'secure boot'] },
+          keywords: ['steam', 'heroic', 'gog', 'amazon', 'lutris', 'epic', 'epic games', 'fortnite', 'launcher', 'store', 'install', 'anti-cheat', 'easy anti-cheat', 'eac', 'secure boot'] },
       ] },
       { id: 'profiles', label: 'Each game', items: [
         { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',
