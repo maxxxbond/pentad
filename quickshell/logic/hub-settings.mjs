@@ -5,7 +5,7 @@
 // The sections of the `games` page on each hub tab, in the order the sheet shows them.
 export const HUB_SHEETS = Object.freeze({
   now: Object.freeze(['mode', 'effects', 'background', 'stay-on', 'summary']),
-  games: Object.freeze(['library', 'profiles', 'graphics', 'apps']),
+  games: Object.freeze(['library', 'stores', 'profiles', 'graphics', 'apps']),
   replays: Object.freeze(['replay', 'highlights']),
   stats: Object.freeze(['playtime']),
 });

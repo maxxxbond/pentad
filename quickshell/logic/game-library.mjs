@@ -187,19 +187,6 @@ export function libraryGames(items, apps, playTime, captures, today) {
 
 // --- Stores and anti-cheat ------------------------------------------------------------------------
 
-// A store whose launcher is missing stands at the end of the shelf as a tile that installs it
-// (tools/pentad_epic.py through services/GameLaunch.qml). `epic` is the helper's status,
-// { installed }, or null while unknown: nothing is offered before the status is read.
-export function storeTiles(epic) {
-  if (!isObject(epic) || epic.installed !== false) return [];
-  return [{
-    id: 'store-epic', key: '', title: 'Epic Games', store: 'Epic Games', cover: '', hero: '', logo: '', image: '',
-    icon: '', iconName: '', launch: { kind: 'install', store: 'epic' }, total: 0, week: 0, today: 0, clips: 0,
-  }];
-}
-
-export const isStoreTile = game => isObject(game) && isObject(game.launch) && game.launch.kind === 'install';
-
 // Games protected by Easy Anti-Cheat for Linux (version 2), which closes them at start on a PC
 // that misses one of its boot requirements (tools/pentad_anticheat.py).
 const ANTICHEAT_GAMES = new Set(['fortnite']);

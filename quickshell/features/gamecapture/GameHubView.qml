@@ -27,8 +27,6 @@ Item {
     readonly property var library: Library.libraryGames(services.gameLaunch ? services.gameLaunch.games : [],
         services.spotlight ? Sources.gameApps(services.spotlight.catalog || [], services.gameLaunch ? services.gameLaunch.games : []) : [],
         playTime, capture.captures, today)
-    // The Games shelf also offers to install a missing store launcher (Library.storeTiles).
-    readonly property var shelf: library.concat(Library.storeTiles(services.gameLaunch ? services.gameLaunch.epic : null))
     readonly property var featured: Library.featuredGame(library, playTime)
     // The settings sheet of the tab in view (GameHubSettingsSheet.qml); Menu or ≡ opens it.
     property bool settingsOpen: false
@@ -92,12 +90,6 @@ Item {
             closeRequested();
     }
     function launch(game) {
-        // The store tile installs its launcher; the hub stays open to show how far it got.
-        if (Library.isStoreTile(game)) {
-            if (services.gameLaunch && !services.preview && !services.safeMode)
-                services.gameLaunch.installEpic();
-            return;
-        }
         const argv = Library.launchCommand(game);
         if (!argv.length || services.preview || services.safeMode)
             return;
@@ -363,8 +355,8 @@ Item {
                 visible: root.tab === 'games'
                 services: root.services
                 presented: root.presented && visible
-                library: root.shelf
-                featured: root.featured || root.shelf[0] || null
+                library: root.library
+                featured: root.featured
                 onLaunchRequested: game => root.launch(game)
                 onGuideRequested: root.openGuide()
                 onCloseRequested: root.closeRequested()

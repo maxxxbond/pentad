@@ -6,8 +6,8 @@ when something is missing. This page says what it checks, how Pentad shows it, a
 
 ## 1. Install the Epic Games Launcher
 
-Open the game hub (Alt+Z, or the gamepad's guide button), go to **Games** and pick the **Epic Games** tile at the
-end of the row, then **Install Epic Games**. Pentad downloads Epic's official Linux launcher (an AppImage) from
+Open **Settings → Games → Game stores** (in the game hub: **Games**, then ≡) and press **Install** next to
+Epic Games Launcher. Pentad downloads Epic's official Linux launcher (an AppImage) from
 Epic's server, checks that it really is one, and adds it to your apps. Nothing needs a password.
 
 The launcher is also on [launcher.epicgames.com](https://launcher.epicgames.com/). Epic tests it on Ubuntu, Debian
@@ -15,8 +15,9 @@ and Fedora; other distributions, Arch among them, may work but are not supported
 
 ## 2. See what your PC is missing
 
-Run `pentad doctor`. Once the launcher is installed, it lists **Games with Easy Anti-Cheat (Fortnite)**. The game hub
-says the same on Fortnite's page, and Pentad shows a notice if you start Fortnite while something is missing.
+Once the launcher is installed, **Game stores** shows an **Easy Anti-Cheat (Fortnite)** row, and `pentad doctor`
+lists **Games with Easy Anti-Cheat (Fortnite)**. In the game hub, Fortnite's cover carries a red lock and its page a red
+**Can't play yet** block, and Pentad shows a notice if you start it anyway.
 
 | Check | What it needs | Where to change it |
 | --- | --- | --- |

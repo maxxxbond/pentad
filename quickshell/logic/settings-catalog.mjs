@@ -693,6 +693,10 @@ export const pages = [
           options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
           help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
       ] },
+      { id: 'stores', label: 'Game stores', items: [
+        { key: 'gameStores', kind: 'text', control: 'panel', panel: 'game-stores', label: 'Game stores',
+          keywords: ['epic', 'epic games', 'fortnite', 'launcher', 'store', 'install', 'anti-cheat', 'easy anti-cheat', 'eac', 'secure boot'] },
+      ] },
       { id: 'profiles', label: 'Each game', items: [
         { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',
           keywords: ['profile', 'per game', 'fsr', 'fps', 'latency', 'steam', 'heroic', 'lutris'] },

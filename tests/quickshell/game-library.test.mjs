@@ -134,17 +134,6 @@ test('a clip tile says when the clip was saved and what it is', async () => {
   assert.equal(clipFacts(null, { kind: 'clip', bytes: 0 }), 'Replay');
 });
 
-test('a missing Epic launcher stands on the shelf as a tile that installs it', async () => {
-  const { storeTiles, isStoreTile } = await import('../../quickshell/logic/game-library.mjs');
-  assert.deepEqual(storeTiles(null), []);
-  assert.deepEqual(storeTiles({ installed: true }), []);
-  const [tile] = storeTiles({ installed: false });
-  assert.equal(tile.title, 'Epic Games');
-  assert.ok(isStoreTile(tile));
-  assert.deepEqual(launchCommand(tile), []);
-  assert.ok(!isStoreTile({ launch: { kind: 'open', target: 'steam://rungameid/1' } }));
-});
-
 test('Fortnite names what Easy Anti-Cheat misses, Secure Boot first', async () => {
   const { anticheatProblem, needsAnticheat } = await import('../../quickshell/logic/game-library.mjs');
   const fortnite = { title: 'Fortnite' };
