@@ -15,6 +15,19 @@ of the left drawer, with the tools sheet resting at the bottom under it. A file 
 the Stash strip (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
 can place.
 
+Under the player one card (`features/center/ProcessCard.qml`, layout id `now`) lists what runs now: the
+island publishes every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`,
+also those a bar widget shows), and `centerProcesses()` keeps the recording, shared screen, match, timer,
+tools, colours, downloads and file jobs, most urgent first, at most four rows of 44 px drawn with the
+island's own disc. Focus keeps its card, music its player, passing notices stay on the island. Below the
+rows a quiet 32 px line (`statusParts()`) shows the phone's charge, each accessory's and the weather.
+With nothing running the line stands alone under the player; with nothing known the card takes no room.
+
+The phone itself lives in the right panel under the accessory batteries (`features/system/PhoneDevice.qml`:
+charge, Find my phone, Send clipboard), and sending files lives in the left drawer: a Send to row under
+the Stash (`features/shelf/SendRow.qml`) with a capsule for the phone and one for LocalSend that take a
+drop from the Stash or from anywhere.
+
 ## Sheet
 
 `quickshell/logic/center-panel.mjs` lays the sheet out; `tests/quickshell/center-panel.test.mjs` covers it.
