@@ -28,6 +28,8 @@ Column {
     property bool following: true
     property bool programmaticScroll: false
     property string searchQuery: ""
+    // The search field stands in the toolbar, between the search button and the timing, while open.
+    property bool searching: false
     property string consumerId: "media-card-" + (outputId || "default") + "-lyrics"
     property string outputId: "default"
     readonly property string lyricTrackKey: player ? JSON.stringify([
@@ -59,11 +61,11 @@ Column {
         if (lyricsMode !== "synced" || !lines.length) return [];
         // A search shows the first lines that match; a press on one goes there.
         if (searchQuery.trim()) return displayLines.slice(0, count).map(function(line) {
-            return { text: line.text || "", current: false, at: line.at };
+            return { text: line.text || "", current: false, at: line.at, line: line };
         });
         var start = Math.max(0, Math.min(lines.length - count, activeIndex - 1));
         return lines.slice(start, start + count).map(function(line, offset) {
-            return { text: line.text || "", current: start + offset === root.activeIndex, at: line.at };
+            return { text: line.text || "", current: start + offset === root.activeIndex, at: line.at, line: line };
         });
     }
     spacing: Metrics.space1
@@ -121,7 +123,7 @@ Column {
     function resetForTrack() {
         searchQuery = "";
         lyricsSearch.clear();
-        searchBox.visible = false;
+        searching = false;
         following = true;
         lyricsFlick.contentY = 0;
     }
@@ -135,7 +137,7 @@ Column {
     onLyricTrackKeyChanged: Qt.callLater(resetForTrack)
     onLyricsModeChanged: if (lyricsMode !== "synced") {
         searchQuery = "";
-        Qt.callLater(function() { lyricsSearch.clear(); searchBox.visible = false; });
+        Qt.callLater(function() { lyricsSearch.clear(); root.searching = false; });
     }
     onOutputIdChanged: sync()
     onActiveIndexChanged: Qt.callLater(centerActive)
@@ -157,21 +159,38 @@ Column {
             onPressed: root.singalong = !root.singalong
         }
         MediaButton {
-            text: root.searchQuery.length ? "Clear lyrics search" : "Search lyrics"
-            glyph: root.searchQuery.length ? "close" : "search"
+            text: root.searching ? "Close lyrics search" : "Search lyrics"
+            glyph: root.searching ? "close" : "search"
             accent: root.accent
             diameter: 32
             onPressed: {
-                if (root.searchQuery.length) {
-                    root.searchQuery = "";
-                    searchBox.visible = false;
+                if (root.searching) {
+                    lyricsSearch.clear();
+                    root.searching = false;
                 } else {
-                    searchBox.visible = !searchBox.visible;
-                    if (searchBox.visible) Qt.callLater(function() { lyricsSearch.forceActiveFocus(); });
+                    root.searching = true;
+                    Qt.callLater(function() { lyricsSearch.forceActiveFocus(); });
                 }
             }
         }
-        Item { width: Math.max(0, parent.width - 214 - (root.following ? 0 : 104)); height: 1 }
+        // The room between the search and the timing; the search field fills it while open.
+        Item {
+            width: Math.max(0, parent.width - 214 - (root.following ? 0 : 104))
+            height: parent.height
+            PentadTextField {
+                id: lyricsSearch
+                visible: root.searching
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - Metrics.space2
+                height: Metrics.controlSmall
+                capsule: true
+                fill: Theme.tokens.surfaceOverlay
+                placeholderText: "Search lyrics…"
+                accessibleName: "Search lyrics"
+                onTextChanged: root.searchQuery = text
+                Keys.onEscapePressed: { clear(); root.searching = false; }
+            }
+        }
         MediaButton { text: "Earlier by 250 milliseconds"; glyph: "remove"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.max(-10000, root.services.lyrics.offsetMs - 250) }
         Button {
             id: offsetReset
@@ -214,20 +233,6 @@ Column {
             }
         }
     }
-    Row {
-        id: searchBox
-        visible: false
-        width: parent.width
-        spacing: Metrics.space1
-        TextField {
-            id: lyricsSearch
-            width: parent.width - 36
-            placeholderText: "Search lyrics…"
-            Accessible.name: "Search lyrics"
-            onTextChanged: root.searchQuery = text
-        }
-        MediaButton { text: "Close lyrics search"; glyph: "close"; accent: root.accent; onPressed: { lyricsSearch.clear(); searchBox.visible = false; } }
-    }
     // On the sheet: the line being sung after the one before it, then what comes next; nothing to scroll.
     Column {
         objectName: 'lyrics-compact-lines'
@@ -236,18 +241,39 @@ Column {
         Repeater {
             model: root.compact ? root.compactLines : []
             delegate: PentadText {
+                id: compactLine
                 required property var modelData
+                // Sing-along: the line being sung fills with the cover's colour as it is sung.
+                readonly property real sung: root.singalong && compactLine.modelData.current && compactLine.modelData.line ? root.lyricProgressFor(compactLine.modelData.line) : -1
                 width: parent ? parent.width : 0
                 height: 26
                 text: modelData.text
                 // The line being sung larger in the cover's colour, the ones around it small and quiet.
                 role: modelData.current ? "section" : "caption"
                 font.weight: modelData.current ? Font.DemiBold : Font.Normal
-                color: modelData.current ? root.accent : Theme.tokens.textMuted
+                color: modelData.current && !root.singalong ? root.accent : Theme.tokens.textMuted
                 verticalAlignment: Text.AlignVCenter
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 renderType: Text.NativeRendering
+                Item {
+                    width: compactLine.sung > 0 ? Math.min(compactLine.paintedWidth, compactLine.width) * compactLine.sung : 0
+                    height: compactLine.height
+                    clip: true
+                    visible: width > 0
+                    PentadText {
+                        width: compactLine.width
+                        height: compactLine.height
+                        text: compactLine.text
+                        role: "section"
+                        font.weight: Font.DemiBold
+                        color: root.accent
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
+                    }
+                }
                 MouseArea {
                     anchors.fill: parent
                     enabled: modelData.at !== undefined && !!root.player && !!root.player.canSeek && !!root.player.trackId && Number(root.player.lengthMicros || 0) > 0

@@ -370,6 +370,8 @@ Item {
     // `direct` (the card's own button) runs the activity's action instead of opening its scene.
     function press(button, part, direct) {
         if (button === Qt.RightButton) { activated(); return; }
+        // While the notch is open the island is its row: a press beside the items closes it.
+        if (notchOpen && !direct) { activated(); return; }
         const activity = part === 'side' ? sideActivity : root.activity;
         const kind = activity ? activity.kind : '';
         // What runs (a recording, a game, a download, the timer) opens its own scene in the notch, and
@@ -550,6 +552,12 @@ Item {
     Item {
         id: face
         objectName: 'island-face'
+        // Under the notch's row the island's own controls must not answer, though they are not seen.
+        enabled: !root.notchOpen
+        // The island's own face gives way in the first half of the notch's change and the row comes in
+        // the second, so the two never show through each other.
+        opacity: Math.max(0, 1 - 2 * root.notchProgress)
+        visible: opacity > 0
         x: root.mainX
         width: root.mainWidth
         height: root.height
@@ -692,8 +700,8 @@ Item {
             anchors.rightMargin: Metrics.space2
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            opacity: root.hoverProgress * (1 - root.expandProgress)
-            visible: !!root.player && !root.expanded && opacity > 0
+            opacity: root.hoverProgress * (1 - root.expandProgress) * (1 - root.notchProgress)
+            visible: !!root.player && !root.expanded && !root.notchOpen && opacity > 0
             transform: Translate { x: 8 * (1 - root.hoverProgress) }
             MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Previous'; glyph: 'skip_previous'; enabled: !!root.player && root.player.canPrevious; onClicked: root.services.media.command(root.player.id, 'previous') }
             MediaButton {
@@ -809,8 +817,8 @@ Item {
         x: root.mainX
         width: root.mainWidth
         height: Math.max(root.height, root.barHeight - root.windowOrigin.y)
-        opacity: root.notchProgress
-        visible: opacity > 0
+        opacity: Math.max(0, 2 * root.notchProgress - 1)
+        visible: root.notchProgress > 0
         // The tab's outline goes on past the bar's edge; the panel under the bar draws that part.
         clip: true
         // The row stands on the bar: the island's own pill gives way to the bar's colour, and only the lit
@@ -833,7 +841,8 @@ Item {
             musicTitle: root.player ? root.player.title || '' : ''
             text: root.text
             plural: root.plural
-            onPicked: key => { if (root.services.activity) root.services.activity.scene = key; }
+            // Another item switches the scene in place; the lit one again closes the notch.
+            onPicked: key => root.openScene(key)
             onLitXChanged: if (root.services.activity && root.services.activity.notchTabX !== undefined) root.services.activity.notchTabX = litX
             onLitWidthChanged: if (root.services.activity && root.services.activity.notchTabWidth !== undefined) root.services.activity.notchTabWidth = litWidth
         }

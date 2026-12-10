@@ -199,7 +199,11 @@ Item {
     onNotchCoverChanged: if (services.activity && services.activity.notchCover !== undefined)
         services.activity.notchCover = notchCover
     implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? Metrics.space3 : 0)
-    readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + height, Metrics.radiusBlock,
+    // How much of the panel its host shows while it opens or closes (-1: all). The card ends there with
+    // its own corners, so it grows out of the bar instead of sliding.
+    property real revealHeight: -1
+    readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
+    readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
         services.activity && services.activity.notchTabX !== undefined ? services.activity.notchTabX : 0,
         services.activity && services.activity.notchTabWidth !== undefined ? services.activity.notchTabWidth : 0,
         CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
@@ -208,7 +212,7 @@ Item {
         // From the tab's top, which the bar covers: only what lies under the bar's edge shows.
         y: -root.tabRise
         width: root.width
-        height: root.tabRise + root.height
+        height: root.tabRise + root.shownHeight
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: "transparent"

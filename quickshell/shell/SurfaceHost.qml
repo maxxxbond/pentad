@@ -274,22 +274,38 @@ PanelWindow {
             // In the bar's colour: the bar wraps what opens from it. A body that draws its own card (the
             // centre's notch, hanging from the island's lit item) sits right under the bar's edge.
             enabled: popup.surface !== ''
-            PentadScrollView {
-                id: scroller
-                x: outline.shoulder + Metrics.activityPadding
-                y: (popup.ownSurface ? 0 : Metrics.activityPadding) - outline.baseHeight * (1 - popup.travel) + outline.tucked
-                width: parent.width - 2 * x
-                height: Math.max(0, outline.baseHeight - (popup.ownSurface ? 1 : 2) * Metrics.activityPadding)
-                contentWidth: availableWidth
-                opacity: popup.contentReveal
-                Loader {
-                    id: body
-                    width: scroller.availableWidth
-                    sourceComponent: popup.activityComponent || popup.shownComponent
-                    active: popup.activityComponent ? popup.activityPrepared : popup.open && !popup.sideSurface
-                    asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'activity')
-                    visible: popup.open && popup.shownSurface === 'activity'
-                    height: item ? item.implicitHeight : 0
+            // What of the content shows: all of it, or for a body with its own card, as much as the
+            // surface has grown, less the inset under it; the body is told so its card ends there too.
+            Item {
+                id: reveal
+                width: parent.width
+                height: popup.ownSurface ? Math.max(0, outline.tucked + outline.grown - Metrics.activityPadding) : parent.height
+                clip: popup.ownSurface
+                Binding {
+                    when: popup.ownSurface && !!body.item && body.item.revealHeight !== undefined
+                    target: body.item
+                    property: "revealHeight"
+                    value: reveal.height - scroller.y
+                }
+                PentadScrollView {
+                    id: scroller
+                    x: outline.shoulder + Metrics.activityPadding
+                    // A body with its own card does not slide: it hangs from the bar and is uncovered as the
+                    // surface grows, so it never parts from what it hangs from.
+                    y: popup.ownSurface ? outline.tucked : Metrics.activityPadding - outline.baseHeight * (1 - popup.travel) + outline.tucked
+                    width: parent.width - 2 * x
+                    height: Math.max(0, outline.baseHeight - (popup.ownSurface ? 1 : 2) * Metrics.activityPadding)
+                    contentWidth: availableWidth
+                    opacity: popup.contentReveal
+                    Loader {
+                        id: body
+                        width: scroller.availableWidth
+                        sourceComponent: popup.activityComponent || popup.shownComponent
+                        active: popup.activityComponent ? popup.activityPrepared : popup.open && !popup.sideSurface
+                        asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'activity')
+                        visible: popup.open && popup.shownSurface === 'activity'
+                        height: item ? item.implicitHeight : 0
+                    }
                 }
             }
         }
