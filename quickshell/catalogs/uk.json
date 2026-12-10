@@ -2816,7 +2816,13 @@
     "Installed": "Встановлено",
     "Easy Anti-Cheat (Fortnite)": "Easy Anti-Cheat (Fortnite)",
     "Fortnite and some other games check how the PC started and close at start when something is missing.": "Fortnite та деякі інші ігри перевіряють, як запустився ПК, і закриваються на старті, якщо чогось бракує.",
-    "Can't play yet. Missing: {list}": "Поки не зіграти. Бракує: {list}"
+    "Can't play yet. Missing: {list}": "Поки не зіграти. Бракує: {list}",
+    "Valve's store, with Proton for Windows games. Opens a terminal: type your password there.": "Магазин Valve, з Proton для ігор з Windows. Відкриє термінал: введіть там пароль.",
+    "Epic, GOG and Amazon games in one app. Games with Easy Anti-Cheat for Linux, like Fortnite, need Epic's own launcher above.": "Ігри з Epic, GOG і Amazon в одному застосунку. Ігри з Easy Anti-Cheat для Linux, як Fortnite, потребують лаунчера Epic вище.",
+    "Install scripts for games from Battle.net, EA, Ubisoft and other stores.": "Скрипти встановлення ігор з Battle.net, EA, Ubisoft та інших магазинів.",
+    "Pentad can't install it on this system. Install it with your package manager.": "Пентад не може встановити його в цій системі. Встановіть через менеджер пакетів.",
+    "No terminal app was found to install it in.": "Не знайдено термінала, щоб його встановити.",
+    "It was not installed. Try again.": "Не встановилося. Спробуйте ще раз."
   },
   "keywords": {
     "page:appearance": "тема, акцент, шрифт, анімація",

@@ -18,7 +18,9 @@ import "../logic/game-graphics.mjs" as Graphics
 // `epic` is whether Epic's own launcher is installed (tools/pentad_epic.py), so the hub can offer to
 // install it (installEpic); `anticheat` is what Easy Anti-Cheat for Linux finds missing on this PC
 // (tools/pentad_anticheat.py), so the hub can say why Fortnite would not start. Both are read with
-// the games and again after an install.
+// the games and again after an install. `stores` says which of Steam, Heroic and Lutris are installed
+// and how this PC would install the others (tools/pentad_stores.py); installStore(id) opens a terminal
+// for it, since pacman needs the person's password, and reads the stores again once it closes.
 QtObject {
     id: root
 
@@ -29,6 +31,13 @@ QtObject {
     readonly property bool loadingGames: gameReader.running
     readonly property string epicPath: helperPath.replace(/pentad_play\.py$/, "pentad_epic.py")
     readonly property string anticheatPath: helperPath.replace(/pentad_play\.py$/, "pentad_anticheat.py")
+    readonly property string storesPath: helperPath.replace(/pentad_play\.py$/, "pentad_stores.py")
+    // [] while unknown, else [{ id: "steam"|"heroic"|"lutris", installed, way: "pacman"|"aur"|"flatpak"|"" }].
+    property var stores: []
+    // The store whose install terminal is open, "" when none.
+    readonly property string installingStore: storeInstaller.running ? storeInstaller.store : ""
+    // Why the last store install could not start: "no-way", "no-terminal", "failed"; "" after none.
+    property string storeError: ""
     // null while unknown, else { installed, ours, path }.
     property var epic: null
     // null while unknown, else { ready, guide, checks: [{ id, state, label, detail }] }.
@@ -81,6 +90,17 @@ QtObject {
             epicReader.running = true;
         if (!anticheatReader.running)
             anticheatReader.running = true;
+        if (!storesReader.running && !storeInstaller.running)
+            storesReader.running = true;
+    }
+
+    function installStore(id) {
+        if (root.preview || root.safeMode || root.helperPath === "" || storeInstaller.running)
+            return;
+        root.storeError = "";
+        storeInstaller.store = id;
+        storeInstaller.command = ["python3", root.storesPath, "install", id];
+        storeInstaller.running = true;
     }
 
     function installEpic() {
@@ -219,6 +239,41 @@ QtObject {
             epicReader.running = true;
             if (root.epicError === "")
                 Quickshell.execDetached(["notify-send", "--app-name=Pentad", "--icon=applications-games", "--", root.text("Epic Games Launcher is installed"), root.text("Sign in there and install Fortnite or any Epic game.")]);
+        }
+    }
+    property Process storesReader: Process {
+        command: ["python3", root.storesPath, "status"]
+        stdout: StdioCollector {
+            id: storesOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            try {
+                const found = code === 0 ? JSON.parse(storesOut.text) : null;
+                root.stores = found && Array.isArray(found.stores) ? found.stores : [];
+            } catch (error) {
+                root.stores = [];
+            }
+        }
+    }
+    // Runs while the install terminal is open; replies { ok, reason?, installed } when it closes.
+    property Process storeInstaller: Process {
+        property string store: ""
+        stdout: StdioCollector {
+            id: storeOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            let reply = null;
+            try {
+                reply = code === 0 ? JSON.parse(storeOut.text) : null;
+            } catch (error) {
+                reply = null;
+            }
+            root.storeError = reply && reply.ok === true ? "" : (reply && typeof reply.reason === "string" ? reply.reason : "failed");
+            storesReader.running = true;
+            if (reply && reply.installed === true && !gameReader.running)
+                gameReader.running = true;
         }
     }
 }

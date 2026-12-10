@@ -3,10 +3,11 @@ import QtQuick
 import qs.components
 import qs.theme
 
-// Settings → Games → Game stores (also the hub's Games sheet): installs Epic's own launcher
-// (services/GameLaunch.qml, tools/pentad_epic.py), and says whether this PC is ready for games
+// Settings → Games → Game stores (also the hub's Games sheet): installs Steam, Heroic and Lutris
+// through a terminal (tools/pentad_stores.py; pacman asks for the password there) and Epic's own
+// launcher (services/GameLaunch.qml, tools/pentad_epic.py), and says whether this PC is ready for games
 // guarded by Easy Anti-Cheat for Linux, such as Fortnite (tools/pentad_anticheat.py), with a way to
-// the steps. Installing needs no password; the check only reads.
+// the steps. Epic's launcher needs no password; the check only reads.
 Item {
     id: root
     required property var services
@@ -34,6 +35,54 @@ Item {
             percent: Math.round(launch.epicProgress * 100)
         });
     }
+    function store(id) {
+        const list = launch && Array.isArray(launch.stores) ? launch.stores : [];
+        return list.find(entry => entry && entry.id === id) || null;
+    }
+    function storeErrorText(id) {
+        const found = store(id);
+        if (found && !found.installed && found.way === "")
+            return t("Pentad can't install it on this system. Install it with your package manager.");
+        if (!launch || launch.installingStore !== "" || launch.storeError === "" || storeTried !== id)
+            return "";
+        if (launch.storeError === "no-terminal")
+            return t("No terminal app was found to install it in.");
+        return t("It was not installed. Try again.");
+    }
+    // The store whose install was asked last, so an error shows on its row only.
+    property string storeTried: ""
+
+    component StoreRow: SettingsRow {
+        id: row
+        required property string storeId
+        readonly property var entry: root.store(storeId)
+        readonly property bool busy: !!root.launch && root.launch.installingStore === storeId
+        visible: entry !== null
+        width: column.width
+        error: root.storeErrorText(storeId) !== ""
+        errorText: root.storeErrorText(storeId)
+        PentadText {
+            visible: !!row.entry && row.entry.installed
+            width: parent ? parent.width : implicitWidth
+            text: root.t("Installed")
+            color: Theme.tokens.textMuted
+            horizontalAlignment: Text.AlignRight
+        }
+        PentadButton {
+            objectName: "settings-game-store-" + row.storeId + "-install"
+            visible: !!row.entry && !row.entry.installed && row.entry.way !== ""
+            anchors.right: parent ? parent.right : undefined
+            controlHeight: Metrics.controlSmall
+            pending: row.busy
+            requestedEnabled: !!root.launch && root.launch.installingStore === "" && !root.services.preview
+            text: row.busy ? root.t("Installing…") : root.t("Install")
+            onClicked: {
+                root.storeTried = row.storeId;
+                root.launch.installStore(row.storeId);
+            }
+        }
+    }
+
     function errorText() {
         if (error === "network")
             return t("Epic's server could not be reached. Check the connection and try again.");
@@ -46,6 +95,12 @@ Item {
         id: column
         objectName: "settings-section-fields"
         width: parent.width
+        StoreRow {
+            objectName: "settings-game-store-steam"
+            storeId: "steam"
+            label: root.t("Steam")
+            helpText: root.t("Valve's store, with Proton for Windows games. Opens a terminal: type your password there.")
+        }
         SettingsRow {
             objectName: "settings-game-store-epic"
             width: column.width
@@ -98,6 +153,18 @@ Item {
                 onClicked: if (root.report && typeof root.report.guide === "string" && root.report.guide.indexOf("https://") === 0)
                     Qt.openUrlExternally(root.report.guide)
             }
+        }
+        StoreRow {
+            objectName: "settings-game-store-heroic"
+            storeId: "heroic"
+            label: root.t("Heroic Games Launcher")
+            helpText: root.t("Epic, GOG and Amazon games in one app. Games with Easy Anti-Cheat for Linux, like Fortnite, need Epic's own launcher above.")
+        }
+        StoreRow {
+            objectName: "settings-game-store-lutris"
+            storeId: "lutris"
+            label: root.t("Lutris")
+            helpText: root.t("Install scripts for games from Battle.net, EA, Ubisoft and other stores.")
         }
     }
 }
