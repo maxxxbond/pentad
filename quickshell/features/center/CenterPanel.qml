@@ -15,8 +15,9 @@ import "../../logic/shelf.mjs" as ShelfLogic
 
 // The island's menu, built from the control center's own parts: one card per widget, 8 px apart, sized
 // by what it holds (logic/center-panel.mjs cardLayout). It shows what goes on now: the player stands in
-// the middle with its song text inside it, a running focus session and the small widgets fill the room
-// left beside the player and then make a row below. The calendar and tasks are in the right panel and
+// the middle with its song text inside it; under it one card lists what runs now (a recording, a match,
+// a download) with a quiet line of batteries and weather; a running focus session and the small widgets
+// fill the room left beside the player and then make a row below. The calendar and tasks are in the right panel and
 // the Stash in the left one. A widget with nothing to show (no player, nothing to send with, no weather
 // city, no focus session running) takes no room.
 Item {
@@ -139,6 +140,8 @@ Item {
         },
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
+        processRows: nowCard.rowCount,
+        statusLine: nowCard.lineShown,
         maxWidth: maxWidth
     })
     readonly property string shownMessage: message
@@ -393,6 +396,21 @@ Item {
                 services: root.stashServices
                 consumerId: "center-sound-mix:" + root.outputId
                 presented: root.presented
+            }
+        }
+        // What runs now and the quiet line of batteries and weather, under the player.
+        ProcessCard {
+            id: nowCard
+            box: root.card("now")
+            activities: root.services.activity && root.services.activity.processes ? root.services.activity.processes : []
+            phone: root.phone
+            devices: root.stashServices && root.stashServices.deviceBatteries && root.stashServices.deviceBatteries.state && root.stashServices.deviceBatteries.state.kind === "ready" ? root.stashServices.deviceBatteries.state.value.devices || [] : []
+            weather: root.stashServices ? root.stashServices.weather || null : null
+            weatherSettings: root.weatherSettings
+            presented: root.presented
+            text: root.tr
+            plural: function (count, one, other) {
+                return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
             }
         }
         AgendaList {

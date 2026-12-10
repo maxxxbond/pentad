@@ -4,3 +4,4 @@ FocusTile 1.0 FocusTile.qml
 SendTile 1.0 SendTile.qml
 WeatherTile 1.0 WeatherTile.qml
 AgendaList 1.0 AgendaList.qml
+ProcessCard 1.0 ProcessCard.qml

@@ -97,6 +97,8 @@ QtObject {
     }
     readonly property QtObject activity: QtObject {
         property bool karaoke: false
+        // What runs now, as the island lists it (LiveIsland panelActivities); the island's panel shows it.
+        property var processes: []
         readonly property var timerState: root.timerState
         function timerCommand(action) { return root.timerCommand(action); }
     }

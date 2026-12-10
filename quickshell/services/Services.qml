@@ -81,7 +81,7 @@ QtObject {
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
     readonly property CapturePins capturePins: CapturePins { services: container }
     property bool workspaceHeld: false
-    readonly property QtObject activity: QtObject { property bool karaoke: false }
+    readonly property QtObject activity: QtObject { property bool karaoke: false; property var processes: [] }
     readonly property QtObject clock: QtObject {
         // Dates follow the interface language, so they never mix with other text.
         readonly property var locale: container.i18n.locale

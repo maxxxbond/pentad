@@ -305,6 +305,51 @@ export const LIST_MAX_ROWS = 4;
 export const LYRICS_HEIGHT = 2 * SMALL_HEIGHT + GAP - PLAYER_HEIGHT;
 export const BAND_COLUMNS = 4;
 
+// The process rows under the player: one 44 px row each, at most four, and a 32 px status line below
+// them, inside the card's 12 px inset.
+export const PROCESS_ROW = 44;
+export const PROCESS_MAX = 4;
+export const STATUS_LINE = 32;
+export const PROCESS_INSET = 12;
+export function processCardHeight(rows, statusLine) {
+  const count = Math.max(0, Math.min(PROCESS_MAX, Math.floor(Number(rows) || 0)));
+  const line = statusLine === true;
+  if (!count && !line) return 0;
+  return 2 * PROCESS_INSET + count * PROCESS_ROW + (line ? STATUS_LINE : 0);
+}
+
+// The island's activities as the panel lists them, most urgent first: what needs you, then a recording
+// or a shared screen, a running game, the timer, then work (a tool, colours, downloads, file jobs). Focus
+// has its own card, music its player, and passing notices (a result, a device) stay on the island.
+const PROCESS_ORDER = Object.freeze(['game-missed', 'recording', 'screen-share', 'game', 'timer', 'tool', 'recolor',
+  'downloads', 'file-jobs']);
+export function centerProcesses(activities) {
+  const list = Array.isArray(activities) ? activities : [];
+  return list.filter(item => item && PROCESS_ORDER.includes(item.kind))
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => PROCESS_ORDER.indexOf(a.item.kind) - PROCESS_ORDER.indexOf(b.item.kind) || a.index - b.index)
+    .slice(0, PROCESS_MAX)
+    .map(entry => entry.item);
+}
+
+// The quiet line under the processes: the phone's charge, each connected accessory's, and the weather,
+// as { id, icon, text } parts. Only what is known shows; with nothing known there is no line.
+export function statusParts({ phone, devices, weather } = {}) {
+  const parts = [];
+  if (phone && phone.battery && Number.isFinite(phone.battery.percent))
+    parts.push({ id: 'phone', icon: 'devices/smartphone', text: `${Math.round(phone.battery.percent)}%`, low: phone.battery.percent <= 20 });
+  for (const device of Array.isArray(devices) ? devices : []) {
+    if (!device || !Number.isFinite(device.percent)) continue;
+    parts.push({ id: `device:${device.id || device.label || parts.length}`, kind: String(device.kind || ''), label: String(device.label || ''),
+      text: `${Math.round(device.percent)}%`, low: device.percent <= 20 });
+  }
+  if (weather && Number.isFinite(weather.temperature)) {
+    const rounded = Math.round(weather.temperature);
+    parts.push({ id: 'weather', weatherCode: weather.code, text: `${rounded < 0 ? '−' : ''}${Math.abs(rounded)}°` });
+  }
+  return parts;
+}
+
 export function listHeight(rows) {
   const count = Math.max(0, Math.min(LIST_MAX_ROWS, Math.floor(Number(rows) || 0)));
   return count ? LIST_HEADER + count * LIST_ROW : LIST_EMPTY;
@@ -376,6 +421,11 @@ export function cardLayout(sheet, available, options) {
       small = small.filter(id => id !== 'sound-mix');
     }
   }
+  // What runs now (a recording, a download, a timer) and the quiet line of batteries and weather, one
+  // card under the player.
+  const nowHeight = processCardHeight(opts.processRows, opts.statusLine);
+  if (main && nowHeight > 0) put(main, 'now', 'rows', nowHeight);
+  else if (nowHeight > 0) put(column('player', PLAYER_WIDTH), 'now', 'rows', nowHeight);
   lists.right.forEach(id => { const col = column('list', listWidth); put(col, id, 'list', listHeight(rowsOf(id))); sides.push(col); });
   // With no list beside the player, small widgets still get a column there when the panel has room.
   if (main && !sides.length && small.some(id => id !== 'sound-mix') && x + LIST_WIDTH <= room) sides.push(column('side', LIST_WIDTH));
