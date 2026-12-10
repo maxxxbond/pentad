@@ -57,6 +57,8 @@ Item {
     // { kind: 'tool', toolId } or { kind: 'stash' }; its middle pulls the held card in.
     property var dragTarget: null
     property point dragTargetPoint: Qt.point(0, 0)
+    // The Stash card stands at the top of the drawer, also during a drag.
+    readonly property bool stashCardShown: stashSection.shown
     readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
     // The Stash strip at the top of the drawer. The bar's drag ingress hands it the drops released over
     // the island, and wakes it (`stashDragAwake`) while a file the Stash takes is held there.
@@ -433,7 +435,8 @@ Item {
         id: stashSection
         objectName: 'sidebar-stash'
         readonly property bool shown: !!root.services.shelf && !root.toolState.selectedTool
-        readonly property bool covered: catalog.dragging || catalog.covering && root.sheetRests
+        // A drag keeps it in view: the Stash takes a drop like any tool, so it stays on top of the plan.
+        readonly property bool covered: root.sheetRests && catalog.open && !catalog.dragging
         visible: shown && opacity > 0
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
         height: shown ? stashQuick.implicitHeight : 0
@@ -458,6 +461,8 @@ Item {
             services: root.services
             readOnly: root.services.preview === true || root.services.safeMode === true
             dragAwake: root.stashDragAwake
+            // Over the Stash card the drag is still the drawer's: the plan under it stays.
+            onDragHoveredChanged: if (dragHovered) hoverClear.stop(); else root.leaveDrag()
             onCloseRequested: root.services.popups.closeSurface('left', root.outputId)
         }
     }
@@ -465,8 +470,8 @@ Item {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        // Without widgets the catalog follows the Stash card; a drag takes the whole drawer for the drop plan.
-        readonly property bool underStash: !root.sheetRests && !catalog.dragging
+        // Without widgets the catalog follows the Stash card, and so does the drop plan during a drag.
+        readonly property bool underStash: !root.sheetRests || catalog.dragging
         anchors { fill: parent; margins: Metrics.space4 }
         anchors.topMargin: Metrics.space4 + (underStash ? root.stashBlock : 0)
         Behavior on anchors.topMargin { PentadSpatialAnimation {} }
