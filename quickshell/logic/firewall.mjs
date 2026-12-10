@@ -36,8 +36,11 @@ export function parseStatus(reply) {
     zone: typeof reply.zone === 'string' ? reply.zone : '',
     interface: typeof reply.interface === 'string' ? reply.interface : '',
     connection: typeof reply.connection === 'string' ? reply.connection : '',
-    services: words(reply.services),
-    ports: words(reply.ports).filter(port => PORT.test(port)),
+    // False when reading the zone's rules would ask for a password; services and ports are then
+    // unknown, not empty, so nothing is reported as blocked or allowed.
+    rules: reply.rules !== false,
+    services: reply.rules === false ? [] : words(reply.services),
+    ports: reply.rules === false ? [] : words(reply.ports).filter(port => PORT.test(port)),
     available: words(reply.available),
   };
 }
@@ -53,7 +56,7 @@ export function apps(state) {
 }
 
 export function allowed(entry, state) {
-  if (!entry || !state || state.kind !== 'running') return false;
+  if (!entry || !state || state.kind !== 'running' || state.rules === false) return false;
   if (entry.service) return state.services.indexOf(entry.service) >= 0;
   return entry.ports.every(port => state.ports.indexOf(port) >= 0);
 }
@@ -65,7 +68,7 @@ export function allowedCount(state) {
 // True when a running firewall keeps the app out on the current network.
 export function blocks(state, id) {
   const entry = app(id);
-  return !!entry && !!state && state.kind === 'running' && apps(state).indexOf(entry) >= 0 && !allowed(entry, state);
+  return !!entry && !!state && state.kind === 'running' && state.rules !== false && apps(state).indexOf(entry) >= 0 && !allowed(entry, state);
 }
 
 // 'home' or 'public' when the connection sits in one of those zones, else ''.
@@ -76,7 +79,7 @@ export function zoneChoice(state) {
 // What the zone lets in besides the listed apps: services and ports someone opened by hand.
 // Each rule is { kind: 'service' | 'port', value }.
 export function otherRules(state) {
-  if (!state || state.kind !== 'running') return [];
+  if (!state || state.kind !== 'running' || state.rules === false) return [];
   const listed = apps(state);
   const services = state.services.filter(name => BUILT_IN.indexOf(name) < 0 && !listed.some(item => item.service === name));
   const ports = state.ports.filter(port => !listed.some(item => item.ports && item.ports.indexOf(port) >= 0));

@@ -94,6 +94,8 @@ QtObject {
     function setPorts(ports, enabled) { return write({ operation: "ports", ports: ports, enabled: enabled }); }
     function setZone(zone) { return write({ operation: "zone", zone: zone }); }
     function setRunning(enabled) { return write({ operation: "running", enabled: enabled }); }
+    // Installs the polkit rule that lets the user read the rules, so reading stops needing a password.
+    function reveal() { return write({ operation: "reveal" }); }
 
     property Timer poll: Timer {
         interval: 30000

@@ -32,3 +32,15 @@ firewall breaks one of its own features. Nothing is needed beyond firewalld itse
   blocked, and parses a typed port. Tests: `tests/quickshell/firewall.test.mjs`.
 
 Other firewalls (ufw, plain nftables) are not supported yet: without firewalld the card says so.
+
+## Reading without a password
+
+firewalld's stock polkit policy (the "server" choice, which Arch keeps) wants an administrator even to
+list a zone's services and ports (`org.fedoraproject.FirewallD1.config.info`). A status poll through
+`firewall-cmd --list-services` therefore opened a password dialog every 30 seconds. The helper now
+asks polkit first, with `pkcheck` and no dialog, and leaves the rules out (`"rules": false`) when the
+answer is no; the panel then shows **Show rules**, which installs
+`packaging/polkit/49-pentad-firewall.rules` into `/etc/polkit-1/rules.d/` with one `pkexec` password.
+The packages ship the same rule in `/usr/share/polkit-1/rules.d/`. It grants reading only, as
+firewalld's own "desktop" policy does; every change still asks. The on/off switch runs systemctl
+through one `pkexec`, since plain systemctl asks once for the unit files and again for the unit.

@@ -17,6 +17,8 @@ Item {
             reason: "unavailable"
         })
     readonly property bool running: status.kind === "running"
+    // Running, and the rules are readable without a password (see tools/pentad_firewall.py).
+    readonly property bool known: running && status.rules !== false
     readonly property bool canWrite: !!firewall && !services.safeMode && pendingRequest === ""
     readonly property var apps: Rules.apps(status)
     readonly property var others: Rules.otherRules(status)
@@ -45,6 +47,8 @@ Item {
             return t("Off");
         if (!running)
             return "";
+        if (!known)
+            return t("On");
         const count = Rules.allowedCount(status);
         return count === 0 ? t("On · nothing let in") : services.plural(count, "On · {count} app or port let in", "On · {count} apps or ports let in", {
             count: count
@@ -182,8 +186,31 @@ Item {
             }
         }
 
+        // The rules can't be read without a password yet: one password installs a rule that lets
+        // this user read them from now on.
+        Line {
+            visible: root.running && !root.known
+            PentadListRow {
+                objectName: "firewall-reveal"
+                width: parent.width
+                iconSource: root.icon("material/tools/key-symbolic.svg")
+                iconWell: Theme.tokens.surfaceOverlay
+                title: root.t("What is let in")
+                subtitle: root.t("Reading the rules needs your password once")
+                PentadButton {
+                    objectName: "firewall-reveal-button"
+                    restFill: Theme.tokens.surfaceOverlay
+                    controlHeight: Metrics.controlSmall
+                    text: root.t("Show rules")
+                    pending: root.pendingKey === "reveal"
+                    requestedEnabled: root.canWrite
+                    onClicked: root.run("reveal", root.firewall.reveal())
+                }
+            }
+        }
+
         PentadText {
-            visible: root.running && root.apps.length > 0
+            visible: root.known && root.apps.length > 0
             x: Metrics.space4
             topPadding: Metrics.space3
             bottomPadding: Metrics.space1
@@ -194,7 +221,7 @@ Item {
         // Apps, in two columns when the card is wide enough.
         Grid {
             id: appGrid
-            visible: root.running
+            visible: root.known
             width: parent.width
             columns: root.columns
             readonly property real cellWidth: width / columns
@@ -236,7 +263,7 @@ Item {
         }
         // Rules someone opened by hand: services Pentad has no row for, and ports.
         Repeater {
-            model: root.running ? root.others : []
+            model: root.known ? root.others : []
             delegate: Line {
                 id: ruleLine
                 required property var modelData
@@ -263,7 +290,7 @@ Item {
         }
         // One more port.
         Item {
-            visible: root.running
+            visible: root.known
             width: parent.width
             implicitHeight: addRow.height + 2 * Metrics.space3
             Row {

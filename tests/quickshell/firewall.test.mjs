@@ -59,3 +59,13 @@ test('every failure has words', () => {
   for (const reason of ['denied', 'timeout', 'whatever']) assert.ok(Firewall.errorText(reason).length > 0);
   assert.equal(Firewall.sampleState().kind, 'running');
 });
+
+test('rules that cannot be read without a password are unknown, never blocked', () => {
+  const state = running({ rules: false, services: ['ssh'] });
+  assert.equal(state.rules, false);
+  assert.deepEqual(state.services, []);
+  assert.equal(Firewall.blocks(state, 'kdeconnect'), false);
+  assert.equal(Firewall.allowed(Firewall.app('ssh'), state), false);
+  assert.deepEqual(Firewall.otherRules(state), []);
+  assert.equal(running().rules, true);
+});

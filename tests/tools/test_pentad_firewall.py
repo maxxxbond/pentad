@@ -20,18 +20,27 @@ class FakeSystem:
     """Answers firewall-cmd, ip, nmcli and systemctl the way they print."""
 
     def __init__(self, running=True, zone_of_interface='public', services='dhcpv6-client ssh',
-                 ports='53317/tcp', available='ssh kdeconnect mdns syncthing', deny=False):
+                 ports='53317/tcp', available='ssh kdeconnect mdns syncthing', deny=False, readable=True):
         self.running = running
         self.zone_of_interface = zone_of_interface
         self.services = services
         self.ports = ports
         self.available = available
         self.deny = deny
+        self.readable = readable
         self.calls = []
 
     def __call__(self, argv, timeout=fw.TIMEOUT):
         self.calls.append(list(argv))
         program, args = argv[0], argv[1:]
+        if program == 'pkcheck':
+            return done() if self.readable else done('', 2, 'Authorization requires authentication')
+        if program == 'pkexec':
+            if self.deny:
+                return done('', 126)
+            program, args = args[0], args[1:]
+            if program == 'install':
+                return done()
         if program == 'ip':
             return done(json.dumps([{'dst': 'default', 'dev': 'enp9s0'}]))
         if program == 'nmcli' and 'show' in args:
@@ -85,6 +94,15 @@ class Status(unittest.TestCase):
         self.assertEqual(reply['ports'], ['53317/tcp'])
         self.assertIn('kdeconnect', reply['available'])
 
+    def test_rules_are_not_read_when_that_would_ask_for_a_password(self):
+        system = FakeSystem(readable=False)
+        reply = ask({'operation': 'status'}, system)
+        self.assertTrue(reply['running'])
+        self.assertIs(reply['rules'], False)
+        self.assertNotIn('services', reply)
+        self.assertFalse([call for call in system.calls if '--list-services' in call or '--list-ports' in call])
+        self.assertIs(ask({'operation': 'status'}, FakeSystem())['rules'], True)
+
     def test_interface_without_zone_uses_the_default_zone(self):
         reply = ask({'operation': 'status'}, FakeSystem(zone_of_interface=''))
         self.assertEqual(reply['zone'], 'public')
@@ -132,7 +150,20 @@ class Changes(unittest.TestCase):
     def test_running_switch_uses_systemd(self):
         system = FakeSystem(running=False)
         self.assertTrue(ask({'operation': 'running', 'enabled': True}, system)['ok'])
-        self.assertIn(['systemctl', 'enable', '--now', 'firewalld.service'], system.calls)
+        self.assertIn(['pkexec', 'systemctl', 'enable', '--now', 'firewalld.service'], system.calls)
+        self.assertEqual(ask({'operation': 'running', 'enabled': False}, FakeSystem(deny=True))['reason'], 'denied')
+
+    def test_reveal_installs_the_read_rule_with_one_password(self):
+        system = FakeSystem(readable=False)
+        self.assertTrue(ask({'operation': 'reveal'}, system)['ok'])
+        install = [call for call in system.calls if call[:2] == ['pkexec', 'install']]
+        self.assertEqual(len(install), 1)
+        self.assertEqual(install[0][-1], fw.RULE_PATH)
+        self.assertEqual(ask({'operation': 'reveal'}, FakeSystem(deny=True))['reason'], 'denied')
+
+    def test_rule_matches_the_packaged_file(self):
+        packaged = MODULE.parents[1] / 'packaging/polkit/49-pentad-firewall.rules'
+        self.assertEqual(packaged.read_text(), fw.RULE)
 
 
 class Client(unittest.TestCase):

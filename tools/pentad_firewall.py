@@ -6,6 +6,7 @@
   ports         {"operation": "ports", "ports": ["53317/tcp", "53317/udp"], "enabled": true}
   zone          {"operation": "zone", "zone": "home" | "public"}
   running       {"operation": "running", "enabled": true}
+  reveal        {"operation": "reveal"}
 
 One JSON request line on stdin, one JSON reply line on stdout.
 
@@ -18,17 +19,27 @@ this one process, so polkit asks once for the whole change instead of once per f
 without it they fall back to firewall-cmd.
 
 `status` replies {"ok": true, "installed", "running", "enabled", "zone", "interface", "connection",
-"services": [...], "ports": ["53317/tcp", ...], "available": [...]}; without firewalld it replies
-{"ok": true, "installed": false}.
+"rules": true, "services": [...], "ports": ["53317/tcp", ...], "available": [...]}; without firewalld it
+replies {"ok": true, "installed": false}.
+
+A read never asks for a password. firewalld's stock polkit policy (the "server" choice most
+distributions keep) wants an administrator even to list a zone's services and ports, and a poll that
+asked every 30 seconds would bury the desktop in password dialogs. So `status` first asks polkit,
+without any dialog, whether it may read the rules; when not, it replies "rules": false and leaves the
+lists out. `reveal` installs a polkit rule (RULE, the same file the packages ship) that lets the
+active local user read the firewall's rules, as firewalld's own "desktop" policy does; changing them
+still asks for the password.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 TIMEOUT = 8
 # A write may wait on the polkit password dialog.
@@ -39,6 +50,17 @@ DEVICE = re.compile(r'^[A-Za-z0-9_.:@-]{1,32}$')
 UUID = re.compile(r'^[0-9a-fA-F-]{8,64}$')
 ZONES = ('home', 'public')
 MAX_PORTS = 16
+READ_ACTION = 'org.fedoraproject.FirewallD1.config.info'
+RULE_PATH = '/etc/polkit-1/rules.d/49-pentad-firewall.rules'
+# Keep equal to packaging/polkit/49-pentad-firewall.rules (a test checks).
+RULE = """// Pentad: the signed-in user may read the firewall's rules (not change them), as firewalld's
+// own desktop policy allows. Settings -> Network -> Firewall shows what is let in from this.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.fedoraproject.FirewallD1.config.info" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});
+"""
 
 
 class FirewallError(Exception):
@@ -145,6 +167,17 @@ def enabled_at_boot() -> bool:
     return done.stdout.strip() == 'enabled'
 
 
+def can_read_rules() -> bool:
+    """Whether firewalld would list a zone's rules for us without a password dialog."""
+    if shutil.which('pkcheck') is None:
+        return False
+    try:
+        done = run(['pkcheck', '--action-id', READ_ACTION, '--process', str(os.getpid())])
+    except FirewallError:
+        return False
+    return done.returncode == 0
+
+
 def status() -> dict:
     if shutil.which('firewall-cmd') is None:
         return {'ok': True, 'installed': False}
@@ -154,14 +187,19 @@ def status() -> dict:
     device = default_device()
     zone = zone_of(device)
     connection = connection_of(device)
-    return {
+    reply = {
         'ok': True, 'installed': True, 'running': True, 'enabled': enabled_at_boot(),
         'zone': zone, 'interface': device,
         'connection': connection['name'] if connection else '',
-        'services': words(firewall(f'--zone={zone}', '--list-services')),
-        'ports': [port for port in words(firewall(f'--zone={zone}', '--list-ports')) if PORT.match(port)],
         'available': words(firewall('--get-services')),
+        'rules': can_read_rules(),
     }
+    if reply['rules'] and zone:
+        reply['services'] = words(firewall(f'--zone={zone}', '--list-services'))
+        reply['ports'] = [port for port in words(firewall(f'--zone={zone}', '--list-ports')) if PORT.match(port)]
+    else:
+        reply['rules'] = False
+    return reply
 
 
 def current_zone() -> str:
@@ -276,13 +314,37 @@ def set_zone(request: dict) -> dict:
 
 def set_running(request: dict) -> dict:
     verb = 'enable' if request.get('enabled') is True else 'disable'
-    done = run(['systemctl', verb, '--now', 'firewalld.service'], WRITE_TIMEOUT)
+    # systemd asks polkit once per action (unit files, then the unit), so a plain systemctl would
+    # show two password dialogs; one pkexec covers both.
+    argv = ['systemctl', verb, '--now', 'firewalld.service']
+    done = run((['pkexec'] if shutil.which('pkexec') else []) + argv, WRITE_TIMEOUT)
+    if done.returncode in (126, 127) and shutil.which('pkexec'):
+        raise FirewallError('denied')
     if done.returncode != 0:
         raise failure(done)
     return {'ok': True}
 
 
-OPERATIONS = {'service': set_service, 'ports': set_ports, 'zone': set_zone, 'running': set_running}
+def reveal(_request: dict) -> dict:
+    """Install RULE with one password, so reads stop needing one."""
+    if shutil.which('pkexec') is None:
+        raise FirewallError('unavailable')
+    with tempfile.NamedTemporaryFile('w', suffix='.rules', delete=False) as handle:
+        handle.write(RULE)
+        source = handle.name
+    try:
+        os.chmod(source, 0o644)
+        done = run(['pkexec', 'install', '-D', '-m', '0644', source, RULE_PATH], WRITE_TIMEOUT)
+    finally:
+        os.unlink(source)
+    if done.returncode in (126, 127):
+        raise FirewallError('denied')
+    if done.returncode != 0:
+        raise failure(done)
+    return {'ok': True}
+
+
+OPERATIONS = {'service': set_service, 'ports': set_ports, 'zone': set_zone, 'running': set_running, 'reveal': reveal}
 
 
 def handle(request: dict) -> dict:
