@@ -1,4 +1,5 @@
 import { clamp, hexToOklch, oklchToHex } from "./oklab.mjs";
+import { asciiLogo, asciiLogoColours } from "./ascii-logo.mjs";
 import { composite, contrastLevels, deepenedOn, raisedOn, resolveTheme } from "./theme.mjs";
 
 // Terminal colours in the Pentad palette: kitty's automatic light and dark themes and a fish theme
@@ -224,6 +225,32 @@ export function starshipConfig(palette) {
   ].join("\n") + "\n";
 }
 
+// fastfetch with the Pentad mark drawn in text characters, the keys in the accent and an arrow between
+// key and value. The mark keeps its emerald facets; on the light theme they are deepened until they read.
+export const fastfetchMark = "// " + generatedMark.slice(2);
+
+export function fastfetchConfig(palette) {
+  const light = palette.appearance === "light";
+  const color = {};
+  asciiLogoColours.forEach((hex, index) => {
+    color[String(index + 1)] = light ? deepenedOn(hex, palette.background, contrastLevels.secondary, 1) : hex;
+  });
+  const config = {
+    $schema: "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    logo: { type: "data", source: asciiLogo, color, padding: { top: 1, left: 1, right: 4 } },
+    display: { separator: " \u279C ", color: { keys: palette.accent, separator: palette.muted } },
+    modules: [
+      { type: "os", key: "OS" }, { type: "kernel", key: "Kernel" }, { type: "uptime", key: "Uptime" },
+      { type: "packages", key: "Pkgs" }, "break",
+      { type: "wm", key: "WM" }, { type: "shell", key: "Shell" }, { type: "terminal", key: "Term" }, "break",
+      { type: "cpu", key: "CPU" }, { type: "gpu", key: "GPU" }, { type: "memory", key: "RAM" }, { type: "disk", key: "Disk" },
+      "break", { type: "colors", symbol: "circle" },
+    ],
+  };
+  return [fastfetchMark, `// Pentad's fastfetch in the ${palette.appearance} palette, rewritten when the palette changes.`,
+    JSON.stringify(config, null, 2)].join("\n") + "\n";
+}
+
 // What the helper writes, as one JSON-ready object: kitty's three automatic theme files and the fish theme.
 // kitty takes the no-preference file whenever nothing tells it the desktop's color scheme, as on a
 // Hyprland without the Settings portal, and GNOME reports its light style that way too: it carries the
@@ -239,5 +266,6 @@ export function terminalThemeFiles(themeDocument, appearance) {
     },
     fish: fishTheme(palettes, current),
     starship: starshipConfig(palettes[current]),
+    fastfetch: fastfetchConfig(palettes[current]),
   };
 }

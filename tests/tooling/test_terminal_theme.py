@@ -98,5 +98,20 @@ class TerminalThemeTests(unittest.TestCase):
         self.assertEqual(terminal.main(["x", json.dumps(broken)], self.env), 2)
 
 
+    def test_writes_fastfetch_with_the_json_mark_and_keeps_the_users_own(self):
+        data = files()
+        data["fastfetch"] = terminal.JSON_MARK + "\n{}\n"
+        (self.config / "fastfetch").mkdir()
+        self.apply(data)
+        target = self.config / "fastfetch/config.jsonc"
+        self.assertEqual(target.read_text(), data["fastfetch"])
+        target.write_text('{"logo": "arch"}\n')
+        result = self.apply(data)
+        self.assertEqual(target.read_text(), '{"logo": "arch"}\n')
+        self.assertIn(str(target), result["kept"])
+        data["fastfetch"] = "{}\n"
+        self.assertFalse(terminal.valid(data))
+
+
 if __name__ == "__main__":
     unittest.main()

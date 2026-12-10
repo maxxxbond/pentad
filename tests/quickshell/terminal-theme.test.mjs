@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contrastLc, contrastLevels } from '../../quickshell/logic/theme.mjs';
-import { fishTheme, generatedMark, kittyTheme, terminalPalettes, terminalThemeFiles } from '../../quickshell/logic/terminal-theme.mjs';
+import { asciiLogoColours } from '../../quickshell/logic/ascii-logo.mjs';
+import { fastfetchMark, fishTheme, generatedMark, kittyTheme, terminalPalettes, terminalThemeFiles } from '../../quickshell/logic/terminal-theme.mjs';
 
 const theme = { appearance: 'auto', accent: '#869677', fontFamily: 'Geist', reducedMotion: false };
 const hex = /^#[0-9A-F]{6}$/;
@@ -51,4 +52,20 @@ test('kitty gets three automatic theme files and fish one theme with light, dark
   assert.equal(new Set(dark).size, dark.length);
   assert.equal(kittyTheme(terminalPalettes(theme).dark), files.kitty.dark);
   assert.equal(fishTheme(terminalPalettes(theme), 'dark'), files.fish);
+});
+
+test('fastfetch shows the mark in text with its emerald facets and the keys in the accent', () => {
+  const dark = terminalThemeFiles(theme, 'dark').fastfetch;
+  assert.ok(dark.startsWith(fastfetchMark + '\n'));
+  const config = JSON.parse(dark.split('\n').filter(line => !line.startsWith('//')).join('\n'));
+  assert.equal(config.logo.type, 'data');
+  assert.match(config.logo.source, /\$1/);
+  assert.match(config.logo.source, /pentad/);
+  assert.equal(Object.keys(config.logo.color).length, asciiLogoColours.length);
+  assert.ok(asciiLogoColours.length <= 9);
+  assert.equal(config.display.color.keys, terminalPalettes(theme).dark.accent);
+  // On the light theme the lightest facet is deepened until it reads on the light surface.
+  const light = JSON.parse(terminalThemeFiles(theme, 'light').fastfetch.split('\n').filter(line => !line.startsWith('//')).join('\n'));
+  const last = String(asciiLogoColours.length);
+  assert.ok(contrastLc(light.logo.color[last], terminalPalettes(theme).light.background) >= contrastLevels.secondary - 1);
 });
