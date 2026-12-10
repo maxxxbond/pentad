@@ -173,6 +173,17 @@ Item {
         recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
+    // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
+    // centerProcesses picks and orders them); passing notices stay on the island.
+    readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
+        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
+        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
+        downloads: gameHub ? gameHub.downloadActivity : null })
+    function publishProcesses() {
+        if (services.activity && services.activity.processes !== undefined)
+            services.activity.processes = panelActivities;
+    }
+    onPanelActivitiesChanged: publishProcesses()
     // Focus and the timer, downloads and file jobs have bar widgets of their own; while one is placed,
     // what it shows stays off the island.
     readonly property var kindsElsewhere: services.config && services.config.documents && services.config.documents.layout
@@ -447,7 +458,7 @@ Item {
     onServicesChanged: sync()
     onConsumerIdChanged: sync()
     Connections { target: Theme; function onTokensChanged() { root.sync() } }
-    Component.onCompleted: { initialized = true; sync(); }
+    Component.onCompleted: { initialized = true; sync(); publishProcesses(); }
     Component.onDestruction: releaseAll()
     // Karaoke lines follow the playback clock every frame; otherwise a coarse tick is enough.
     FrameAnimation {

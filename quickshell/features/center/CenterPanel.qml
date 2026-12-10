@@ -9,14 +9,17 @@ import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic
 import "../../logic/drag-drop.mjs" as DropLogic
+import "../../logic/firewall.mjs" as FirewallLogic
 import "../../logic/phone.mjs" as PhoneLogic
 import "../../logic/shelf.mjs" as ShelfLogic
 
 // The island's menu, built from the control center's own parts: one card per widget, 8 px apart, sized
-// by what it holds (logic/center-panel.mjs cardLayout). The player stands in the middle with its song
-// text inside it, the agenda beside it is as tall as its rows, small widgets fill the room left beside
-// the player and then make a row below, and the Stash runs along the bottom. A widget with nothing to
-// show (no player, nothing to send with, no weather city, no organizer) takes no room.
+// by what it holds (logic/center-panel.mjs cardLayout). It shows what goes on now: the player stands in
+// the middle with its song text inside it; under it one card lists what runs now (a recording, a match,
+// a download) with a quiet line of batteries and weather; a running focus session and the small widgets
+// fill the room left beside the player and then make a row below. The calendar and tasks are in the right panel and
+// the Stash in the left one. A widget with nothing to show (no player, nothing to send with, no weather
+// city, no focus session running) takes no room.
 Item {
     id: root
     // The activity facade: media, artwork, the karaoke switch.
@@ -31,11 +34,9 @@ Item {
     // The bar holds a file over the activity side: the drop targets are awake before the pointer arrives.
     property bool dragAwake: false
     signal closeRequested
-    // The bar's drag ingress hands drops over the activity side to this.
-    readonly property alias shelfGrid: quick
     readonly property alias musicCard: musicPlayer
-    readonly property bool dragHovered: quick.dragHovered || sendCard.dragHovered
-    readonly property bool dragOutActive: quick.exportInProgress
+    readonly property bool dragHovered: sendCard.dragHovered
+    readonly property bool dragOutActive: false
     readonly property bool presented: visible && !readOnly
 
     readonly property var phoneService: stashServices && stashServices.phone ? stashServices.phone : null
@@ -48,14 +49,54 @@ Item {
         else
             phoneService.release(phoneConsumer);
     }
-    Component.onDestruction: if (phoneService)
-        phoneService.release(phoneConsumer)
+    Component.onDestruction: {
+        if (phoneService)
+            phoneService.release(phoneConsumer);
+        if (firewallService)
+            firewallService.release(firewallConsumer);
+    }
+
+    // With KDE Connect running and no phone in reach, a firewall that keeps KDE Connect out is the
+    // likely reason; the firewall is read only then, while the panel is open.
+    readonly property var firewallService: stashServices && stashServices.firewall ? stashServices.firewall : null
+    readonly property string firewallConsumer: "center-firewall:" + outputId
+    readonly property bool firewallWanted: presented && !!firewallService && !!phoneService && phoneService.state.kind === "ready" && !phone
+    onFirewallWantedChanged: if (firewallService) {
+        if (firewallWanted)
+            firewallService.acquire(firewallConsumer);
+        else
+            firewallService.release(firewallConsumer);
+    }
+    readonly property bool phoneBlocked: firewallWanted && FirewallLogic.blocks(firewallService.state, "kdeconnect")
+    property string firewallRequest: ""
+    Connections {
+        target: root.firewallService
+        function onCommandFinished(requestId, result) {
+            if (requestId !== root.firewallRequest)
+                return;
+            root.firewallRequest = "";
+            if (result.ok) {
+                // Ask KDE Connect to look for phones again now that they can answer.
+                if (root.phoneService)
+                    root.phoneService.discover();
+            } else if (result.reason !== "denied") {
+                root.sendDoneText = root.tr(FirewallLogic.errorText(result.reason));
+                root.sendPhase = "done";
+                sendDoneShown.restart();
+            }
+        }
+    }
+    function allowPhone() {
+        if (readOnly || !firewallService || firewallRequest !== "")
+            return;
+        firewallRequest = firewallService.allow("kdeconnect");
+    }
 
     // How a drop on the send card leaves: Settings → Network → Sending files, or the way that works.
     readonly property string sendMethod: stashServices && stashServices.config && stashServices.config.documents.interface ? stashServices.config.documents.interface.sendFiles || CenterLogic.SEND_DEFAULT : CenterLogic.SEND_DEFAULT
     property bool localSendInstalled: false
     property string localSendExecutable: "localsend"
-    readonly property string sendTarget: CenterLogic.sendTarget(sendMethod, PhoneLogic.can(phone, "share"), localSendInstalled)
+    readonly property string sendTarget: CenterLogic.sendTarget(sendMethod, PhoneLogic.can(phone, "share"), localSendInstalled, phoneBlocked)
     // LocalSend is looked up each time the panel opens, so installing it needs no restart.
     Process {
         id: localSendProbe
@@ -78,7 +119,10 @@ Item {
             // With nothing playing the player keeps its place to start music, unless that is switched off.
             music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
             agenda: !!organizer,
-            focus: !!stashServices.focusSessions,
+            // Focus is a process here: it shows while a session or its break runs, and starts from the
+            // right panel.
+            focus: !!stashServices.focusSessions && stashServices.focusSessions.phase !== "idle",
+            stash: false,
             weather: !!weatherSettings && !!stashServices.weather,
             send: sendTarget !== "",
             "sound-mix": soundMix.groups.length > 0
@@ -89,16 +133,21 @@ Item {
     property bool lyricsShown: false
     // Set from the agenda's own count, which does not depend on its box.
     property int agendaCount: 0
-    readonly property var layout: CenterLogic.cardLayout(CenterLogic.defaultSheet(), available, {
-        lyricsHeight: lyricsShown ? CenterLogic.LYRICS_HEIGHT : 0,
+    readonly property var layout: CenterLogic.cardLayout(CenterLogic.nowSheet(), available, {
+        // Nothing playing: no song text either, so the idle player stays short.
+        lyricsHeight: 0,
+        // The full player with its own card, wave and song text sets its height; idle, the short row.
+        playerHeight: musicPlayer.player ? Math.ceil(musicPlayer.implicitHeight) : CenterLogic.PLAYER_HEIGHT,
         listRows: {
             agenda: agendaCount
         },
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
+        processRows: nowCard.rowCount,
+        statusLine: nowCard.lineShown,
         maxWidth: maxWidth
     })
-    readonly property string shownMessage: message || quick.message
+    readonly property string shownMessage: message
     implicitWidth: layout.width
     implicitHeight: layout.height + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0)
 
@@ -227,6 +276,8 @@ Item {
             model: root.layout.cards
             delegate: Rectangle {
                 required property var modelData
+                // The playing player draws its own card in the cover's colour.
+                visible: modelData.id !== "music" || !musicPlayer.player
                 x: modelData.x
                 y: modelData.y
                 width: modelData.width
@@ -249,8 +300,11 @@ Item {
             MusicCard {
                 id: musicPlayer
                 width: parent.width
-                sheet: true
-                lyricsRoom: Math.max(0, musicBox.height - CenterLogic.PLAYER_HEIGHT - Metrics.space5)
+                // The full player: its card takes the cover's colour with the live sound wave behind
+                // the controls, the source on top, the song text with its search and timing below.
+                sheet: false
+                // No source row above it: the sources show over the cover on hover.
+                coverSources: true
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
@@ -352,6 +406,21 @@ Item {
                 presented: root.presented
             }
         }
+        // What runs now and the quiet line of batteries and weather, under the player.
+        ProcessCard {
+            id: nowCard
+            box: root.card("now")
+            activities: root.services.activity && root.services.activity.processes ? root.services.activity.processes : []
+            phone: root.phone
+            devices: root.stashServices && root.stashServices.deviceBatteries && root.stashServices.deviceBatteries.state && root.stashServices.deviceBatteries.state.kind === "ready" ? root.stashServices.deviceBatteries.state.value.devices || [] : []
+            weather: root.stashServices ? root.stashServices.weather || null : null
+            weatherSettings: root.weatherSettings
+            presented: root.presented
+            text: root.tr
+            plural: function (count, one, other) {
+                return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
+            }
+        }
         AgendaList {
             objectName: "center-card-agenda"
             box: root.card("agenda")
@@ -391,7 +460,9 @@ Item {
             dragAwake: root.dragAwake
             phase: root.sendPhase
             doneText: root.sendDoneText
+            allowing: root.firewallRequest !== ""
             onAction: name => root.phoneAction(name)
+            onAllowRequested: root.allowPhone()
             onFilesDropped: drop => root.receiveSendDrop(drop)
             onChosen: target => {
                 const uris = sendCard.waiting;
@@ -401,30 +472,6 @@ Item {
             }
             onLocalSendRequested: if (root.openLocalSend([]))
                 root.closeRequested()
-        }
-        // The Stash, a shelf along the bottom: drop something in, grab something recent out.
-        Item {
-            id: stashCard
-            objectName: "center-card-stash"
-            readonly property var box: root.card("stash")
-            visible: !!box
-            x: box ? box.x : 0
-            y: box ? box.y : 0
-            width: box ? box.width : 0
-            height: box ? box.height : 0
-            StashQuick {
-                id: quick
-                objectName: "stash-quick"
-                x: Metrics.space4 + Metrics.space1
-                y: Metrics.space3
-                width: parent.width - 2 * x
-                height: implicitHeight
-                strip: true
-                services: root.stashServices
-                readOnly: root.readOnly
-                dragAwake: root.dragAwake || root.dragHovered
-                onCloseRequested: root.closeRequested()
-            }
         }
     }
     PentadText {

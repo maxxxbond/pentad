@@ -73,6 +73,15 @@ QtObject {
         if (root.preview) { Qt.callLater(() => finish({ ok: true })); return; }
         root.request(Object.assign({ operation: operation, device: deviceId }, extra || {}), finish);
     }
+    // Asks KDE Connect to look for devices again, then reads the list after it had time to answer.
+    function discover() {
+        if (!root.active) return;
+        root.request({ operation: 'discover' }, function () { rediscovered.restart(); });
+    }
+    property Timer rediscovered: Timer {
+        interval: 3000
+        onTriggered: root.refresh()
+    }
     function ring(deviceId, done) { run('ring', deviceId, null, done); }
     function sendClipboard(deviceId, done) { run('clipboard', deviceId, null, done); }
     function share(deviceId, uris, done) {

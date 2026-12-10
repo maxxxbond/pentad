@@ -23,6 +23,9 @@ Column {
     // On the island's sheet the player lies flat: no surface of its own, no source row above it, and
     // the song text is the lines only, in the room `lyricsRoom` leaves under the player.
     property bool sheet: false
+    // The sources show over the cover on hover or keyboard focus (name, dots, side arrows; a press on a
+    // side, the wheel or the arrow keys switch) instead of a row above the player. Always so on the sheet.
+    property bool coverSources: sheet
     property real lyricsRoom: 180
     signal karaokeChanged(bool enabled)
     property var mediaState: services.media.state
@@ -74,9 +77,6 @@ Column {
         // is deepened until it reads there.
         return Theme.readable(tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e");
     }
-    // On the island's sheet colour means state, as in the control center: the cover's colour stays in
-    // the cover, the seek and the switched-on toggles take the accent, and play is a neutral disc.
-    readonly property color tone: sheet ? Theme.tokens.accent : artAccent
     spacing: sheet ? Metrics.space2 + 2 : Metrics.space3
     width: 420
     visible: !!player
@@ -137,7 +137,7 @@ Column {
 
     MediaSourceSelector {
         width: parent.width
-        visible: !root.sheet
+        visible: !root.sheet && !root.coverSources
         services: root.services
         players: root.players
         currentId: root.player ? String(root.player.id) : String(root.mediaValue.selectedId || "")
@@ -224,12 +224,12 @@ Column {
                     maskSource: coverMaskTexture
                     visible: cover.status === Image.Ready
                 }
-                // On the sheet the sources have no row of their own: they show over the cover, and only
+                // With coverSources the sources have no row of their own: they show over the cover, and only
                 // while the pointer or the keyboard is on it. A press on a side or the wheel switches.
                 ContinuousSurface {
                     id: sourceVeil
                     objectName: 'music-cover-sources'
-                    readonly property bool switchable: root.sheet && root.players.length > 1
+                    readonly property bool switchable: root.coverSources && root.players.length > 1
                     readonly property bool shown: switchable && (coverHover.hovered || coverKeys.activeFocus)
                     anchors.fill: parent
                     extent: Math.max(0, Metrics.radiusBlock - 12)
@@ -332,7 +332,7 @@ Column {
                     }
                 }
             }
-            // The sheet's own arrangement: the title on one line with the artist under it, the
+            // The sheet's own arrangement: the title on up to two lines with the artist under it, the
             // play button at the top right, the time with the two toggles on one quiet line and the
             // seek wave along the bottom of the cover.
             Item {
@@ -351,14 +351,14 @@ Column {
                         role: "section"
                         font.weight: Font.Medium
                         renderType: Text.NativeRendering
-                        // One line, as every title in the control center: the time keeps its place.
-                        wrapMode: Text.NoWrap
+                        maximumLineCount: 2
                         elide: Text.ElideRight
                     }
                     PentadText {
                         width: parent.width
                         text: root.player ? (root.player.artist || "Unknown artist") + (root.player.album ? " · " + root.player.album : "") : ""
-                        role: "body"
+                        // Under a title of two lines the artist steps down a size to leave the time its line.
+                        role: sheetTitle.lineCount > 1 ? "caption" : "body"
                         color: Theme.tokens.textMuted
                         renderType: Text.NativeRendering
                         wrapMode: Text.NoWrap
@@ -375,7 +375,7 @@ Column {
                     glyphPixelSize: 24
                     cornerRadius: pausedProminent ? 12 : diameter / 2
                     pausedProminent: !root.player || root.player.playback !== "playing"
-                    accent: Theme.tokens.text
+                    accent: root.artAccent
                     enabled: !!root.player && !!root.player.canPlayPause
                     onPressed: root.services.media.command(root.player.id, "play-pause")
                 }
@@ -401,7 +401,7 @@ Column {
                             text: "Song lyrics"
                             glyph: "lyrics"
                             selected: root.lyricsOpen
-                            accent: root.lyricsMode === "synced" || root.lyricsMode === "plain" ? root.tone : Theme.tokens.textMuted
+                            accent: root.lyricsMode === "synced" || root.lyricsMode === "plain" ? root.artAccent : Theme.tokens.textMuted
                             diameter: 24
                             glyphPixelSize: 15
                             Accessible.name: root.lyricsTooltip === "Song lyrics" ? "Song lyrics" : "Song lyrics. " + root.lyricsTooltip
@@ -409,9 +409,9 @@ Column {
                         }
                         MediaButton {
                             text: "Karaoke in Dynamic Island"
-                            glyph: "mic"
+                            glyph: "mic_external_on"
                             selected: root.karaokeEnabled
-                            accent: root.tone
+                            accent: root.artAccent
                             diameter: 24
                             glyphPixelSize: 15
                             onPressed: root.karaokeChanged(!root.karaokeEnabled)
@@ -428,7 +428,7 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Previous track"
                         glyph: "skip_previous"
-                        accent: root.tone
+                        accent: root.artAccent
                         diameter: 24
                         glyphPixelSize: 22
                         enabled: !!root.player && !!root.player.canPrevious
@@ -442,14 +442,14 @@ Column {
                         player: root.player
                         services: root.services
                         positionMicros: root.positionMicros
-                        accent: root.tone
+                        accent: root.artAccent
                         onSeekRequested: (playerId, trackId, micros, revision) => root.seekTo(playerId, trackId, micros, revision)
                     }
                     MediaButton {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Next track"
                         glyph: "skip_next"
-                        accent: root.tone
+                        accent: root.artAccent
                         diameter: 24
                         glyphPixelSize: 22
                         enabled: !!root.player && !!root.player.canNext
@@ -496,7 +496,7 @@ Column {
                         }
                         MediaButton {
                             text: "Karaoke in Dynamic Island"
-                            glyph: "mic"
+                            glyph: "mic_external_on"
                             selected: root.karaokeEnabled
                             accent: root.artAccent
                             diameter: 26
@@ -602,7 +602,7 @@ Column {
         player: root.player
         positionMicros: root.positionMicros
         karaoke: root.karaokeEnabled
-        accent: root.tone
+        accent: root.artAccent
         outputId: root.outputId
     }
 

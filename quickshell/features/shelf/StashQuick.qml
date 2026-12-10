@@ -123,7 +123,8 @@ Item {
             drag.accepted = root.writable && !root.exportInProgress && DropLogic.supportsShelfOffer(drag.formats);
             if (drag.accepted)
                 drag.accept(Qt.CopyAction);
-            heldItems = drag.accepted ? Chip.offerItems(drag) : [];
+            // Another app already moves its own picture with the pointer: no second card beside it.
+            heldItems = drag.accepted && drag.source ? Chip.offerItems(drag) : [];
         }
         onExited: heldItems = []
         onDropped: drop => {

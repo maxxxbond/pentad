@@ -1,0 +1,7 @@
+// Pentad: the signed-in user may read the firewall's rules (not change them), as firewalld's
+// own desktop policy allows. Settings -> Network -> Firewall shows what is let in from this.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.fedoraproject.FirewallD1.config.info" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

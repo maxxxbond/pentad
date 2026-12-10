@@ -172,6 +172,12 @@ test('a drop on the send card goes the chosen way, or the way that works', () =>
   assert.equal(sendTarget('ask', true, true), 'ask');
   assert.equal(sendTarget('ask', false, true), 'localsend');
   assert.equal(sendTarget('anything', true, false), 'phone');
+  // A firewall that keeps KDE Connect out shows the way to let it in, unless LocalSend was chosen.
+  assert.equal(sendTarget('auto', false, true, true), 'blocked');
+  assert.equal(sendTarget('auto', false, false, true), 'blocked');
+  assert.equal(sendTarget('kdeconnect', false, true, true), 'blocked');
+  assert.equal(sendTarget('localsend', false, true, true), 'localsend');
+  assert.equal(sendTarget('auto', true, true, true), 'phone');
 });
 
 test('interface.sendFiles defaults to auto and keeps only known methods', () => {
@@ -244,4 +250,50 @@ test('cards: with the song text on, no widget is left alone in a row', async () 
   const byId = Object.fromEntries(layout.cards.map(card => [card.id, card]));
   assert.deepEqual([byId.focus.x, byId.weather.x, byId.agenda.x], [byId.focus.x, byId.focus.x, byId.focus.x]);
   assert.equal(byId.music.height, byId.agenda.y + byId.agenda.height, 'the player grows to the side column');
+});
+
+test('the panel by default shows what goes on now: no agenda and no Stash shelf', async () => {
+  const { cardLayout, nowSheet, normalizeSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
+  assert.deepEqual(normalizeSheet(nowSheet()), nowSheet());
+  const idle = cardLayout(nowSheet(), { focus: false, 'sound-mix': false, stash: false }, {});
+  assert.deepEqual(idle.cards.map(card => card.id), ['music']);
+  assert.equal(idle.cards[0].width, PLAYER_WIDTH);
+  // A running focus session is a process: it takes the first place beside the player.
+  const focusing = cardLayout(nowSheet(), { focus: true, 'sound-mix': false, stash: false }, {});
+  assert.equal(focusing.cards[1].id, 'focus');
+  assert.ok(!focusing.cards.some(card => card.id === 'agenda' || card.id === 'stash'));
+});
+
+test('what runs now lists under the player, most urgent first, with a quiet status line', async () => {
+  const logic = await import('../../quickshell/logic/center-panel.mjs');
+  const list = logic.centerProcesses([
+    { kind: 'downloads', count: 1 }, { kind: 'focus' }, { kind: 'recording', elapsedSeconds: 4 },
+    { kind: 'charging', percent: 50 }, { kind: 'timer', status: 'running' }, { kind: 'file-jobs', count: 2 },
+    { kind: 'tool', tool: 'ocr' }]);
+  assert.deepEqual(list.map(item => item.kind), ['recording', 'timer', 'tool', 'downloads']);
+  assert.deepEqual(logic.centerProcesses(null), []);
+
+  const parts = logic.statusParts({ phone: { battery: { percent: 64 } },
+    devices: [{ id: 'a', kind: 'headset', label: 'Arctis', percent: 12 }, { id: 'b', kind: 'mouse' }],
+    weather: { temperature: -3.4, code: 3 } });
+  assert.deepEqual(parts.map(part => part.text), ['64%', '12%', '−3°']);
+  assert.equal(parts[1].low, true);
+  assert.deepEqual(logic.statusParts({}), []);
+
+  assert.equal(logic.processCardHeight(0, false), 0);
+  assert.equal(logic.processCardHeight(0, true), 2 * logic.PROCESS_INSET + logic.STATUS_LINE);
+  assert.equal(logic.processCardHeight(9, false), 2 * logic.PROCESS_INSET + logic.PROCESS_MAX * logic.PROCESS_ROW);
+
+  const sheet = logic.nowSheet();
+  const calm = logic.cardLayout(sheet, { music: true, focus: false, 'sound-mix': false }, { statusLine: true });
+  const now = calm.cards.find(card => card.id === 'now');
+  const music = calm.cards.find(card => card.id === 'music');
+  assert.ok(now, 'the status line has a card');
+  assert.equal(now.x, music.x);
+  assert.equal(now.width, music.width);
+  assert.equal(now.y, music.y + music.height + logic.GAP);
+  const quiet = logic.cardLayout(sheet, { music: true, focus: false, 'sound-mix': false }, {});
+  assert.equal(quiet.cards.some(card => card.id === 'now'), false);
+  const busy = logic.cardLayout(sheet, { music: false, focus: false, 'sound-mix': false }, { processRows: 2 });
+  assert.equal(busy.cards.find(card => card.id === 'now').width, logic.PLAYER_WIDTH);
 });

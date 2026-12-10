@@ -24,6 +24,8 @@ class FakeBus:
         verb, path = args[0], args[2]
         if verb == 'call' and args[4] == 'devices':
             return {'type': 'as', 'data': [list(self.devices)]}
+        if verb == 'call' and args[4] == 'forceOnNetworkChange':
+            return {'type': '', 'data': []}
         device_id = path.split('/')[4] if path.count('/') >= 4 else ''
         device = self.devices.get(device_id)
         if device is None:
@@ -97,6 +99,11 @@ class PhoneTests(unittest.TestCase):
         self.assertEqual(reply, {'ok': True, 'count': 2})
         self.assertEqual(bus.calls[-1][5:], ('s', 'https://x.org'))
         self.assertEqual(run({'operation': 'clipboard', 'device': 'pixel_2'}, bus), {'ok': True})
+
+    def test_discover_asks_the_daemon_to_look_again(self):
+        bus = FakeBus({})
+        self.assertEqual(run({'operation': 'discover'}, bus), {'ok': True})
+        self.assertEqual(bus.calls[-1][2:5], ('/modules/kdeconnect', 'org.kde.kdeconnect.daemon', 'forceOnNetworkChange'))
 
     def test_rejects_unsafe_input(self):
         bus = FakeBus({'pixel_2': PIXEL})

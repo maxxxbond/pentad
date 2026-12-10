@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cleanText, dialogView, identityLabel, placeholder, selectedIndex, shouldRun, stateText, maxMessageLength,
+  cleanText, countdown, dialogView, identityLabel, lockoutMinutes, placeholder, selectedIndex, shouldRun, stateText, maxMessageLength,
 } from '../../quickshell/logic/polkit-agent.mjs';
 
 const flow = (overrides = {}) => Object.assign({
@@ -77,12 +77,12 @@ test('after a submit the dialog waits until PAM answers', () => {
   assert.equal(asked.canSubmit, true);
 });
 
-test('a failed attempt says so, and PAM text wins when there is some', () => {
+test('a failed attempt says so, and PAM text wins when there is some (a lockout gets its own notice)', () => {
   const failed = dialogView(flow({ failed: true }));
   assert.equal(failed.notice, 'wrong-password');
   assert.equal(failed.noticeIsError, true);
   const locked = dialogView(flow({ failed: true, supplementaryMessage: 'The account is locked due to 3 failed logins.', supplementaryIsError: true }));
-  assert.equal(locked.notice, 'The account is locked due to 3 failed logins.');
+  assert.equal(locked.notice, 'locked');
   assert.equal(locked.noticeIsError, true);
   const info = dialogView(flow({ supplementaryMessage: 'Place your finger on the reader', supplementaryIsError: false }));
   assert.equal(info.noticeIsError, false);
@@ -112,4 +112,17 @@ test('the state file names the process only while the agent is registered', () =
   assert.equal(stateText(false, 4242), '');
   assert.equal(stateText(true, 0), '');
   assert.equal(stateText(true, undefined), '');
+});
+
+test('a faillock lockout is read from PAM and stops the answer', () => {
+  assert.equal(lockoutMinutes('(10 minutes left to unlock)'), 10);
+  assert.equal(lockoutMinutes('(1 minute left to unlock)'), 1);
+  assert.equal(lockoutMinutes('The account is locked due to 3 failed logins.'), 0);
+  assert.equal(lockoutMinutes('Password: '), null);
+  const view = dialogView(flow({ supplementaryMessage: '(9 minutes left to unlock)', supplementaryIsError: false }));
+  assert.equal(view.notice, 'locked');
+  assert.equal(view.lockMinutes, 9);
+  assert.equal(dialogView(flow()).lockMinutes, null);
+  assert.equal(countdown(581), '9:41');
+  assert.equal(countdown(-3), '0:00');
 });

@@ -5,6 +5,29 @@ island unfolded. It has no cards: hairlines divide it into regions, and every ha
 from the top to the bottom. It replaces the activity menu's tabs (Media, LocalSend or Phone, Stash,
 Cloud).
 
+## What goes where (scheme A, 2026-12-10)
+
+The bar splits its jobs by one rule: things on the left, what goes on now in the centre, the system on
+the right. The center panel therefore shows processes: the player, the sound mix and a focus session while
+it or its break runs. Weather and sending are not placed by default (sending moves to the left). The calendar and tasks are in the right
+panel's organizer (pinned to its bottom, where focus sessions also start), and the Stash stands at the top
+of the left drawer, with the tools sheet resting at the bottom under it. A file held over the island opens the left drawer, and a drop there lands in
+the Stash strip (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
+can place.
+
+Under the player one card (`features/center/ProcessCard.qml`, layout id `now`) lists what runs now: the
+island publishes every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`,
+also those a bar widget shows), and `centerProcesses()` keeps the recording, shared screen, match, timer,
+tools, colours, downloads and file jobs, most urgent first, at most four rows of 44 px drawn with the
+island's own disc. Focus keeps its card, music its player, passing notices stay on the island. Below the
+rows a quiet 32 px line (`statusParts()`) shows the phone's charge, each accessory's and the weather.
+With nothing running the line stands alone under the player; with nothing known the card takes no room.
+
+The phone itself lives in the right panel under the accessory batteries (`features/system/PhoneDevice.qml`:
+charge, Find my phone, Send clipboard), and sending files lives in the left drawer: a Send to row under
+the Stash (`features/shelf/SendRow.qml`) with a capsule for the phone and one for LocalSend that take a
+drop from the Stash or from anywhere.
+
 ## Sheet
 
 `quickshell/logic/center-panel.mjs` lays the sheet out; `tests/quickshell/center-panel.test.mjs` covers it.
@@ -33,12 +56,12 @@ Cloud).
 | Widget | Place | What it does |
 | --- | --- | --- |
 | Player | middle region | The full player (`MusicCard` with `sheet`): flat on the sheet in an arrangement of its own: the cover, the title on up to two lines with the artist under it, the play button at the top right in the cover's colour, the time with the lyrics and karaoke toggles on one line, the seek wave along the bottom. With several audio sources, their names and a dot for each show over the cover only while the pointer or the keyboard is on it; a press on a side, the wheel or the arrow keys switch. The song text under it is three lines, the one being sung bright between its neighbours; offset and search stay in the sidebar's player. |
-| Agenda | list region | `AgendaList`: Today (what is still ahead today), Tasks (the organizer's tasks, a press marks one done), Soon (what starts within a week). Four rows; two beside a player with nothing under it, where the floor is as low as that short list. |
+| Agenda | list region, not placed by default | `AgendaList`: Today (what is still ahead today), Tasks (the organizer's tasks, a press marks one done), Soon (what starts within a week). Four rows; two beside a player with nothing under it, where the floor is as low as that short list. |
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
-| Focus | band | A knob on a road of dots, five minutes each: pull it right and a band stretches from its anchor, the value counts the minutes, letting go starts. A press starts the Settings length or ends the session that runs; the knob then stands where the time left reaches and the band runs down with it. |
-| Weather | band | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
-| Send | band | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
-| Stash | shelf | `StashQuick` with `strip`: the newest photos as bare thumbnails, other entries as capsules that drag out, and a count that opens the whole Stash. The whole shelf takes drops. |
+| Focus | band, while a session runs | A knob on a road of dots, five minutes each: pull it right and a band stretches from its anchor, the value counts the minutes, letting go starts. A press starts the Settings length or ends the session that runs; the knob then stands where the time left reaches and the band runs down with it. |
+| Weather | band, not placed by default | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
+| Send | band, not placed by default | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
+| Stash | not here | The Stash stands at the top of the left drawer (`SidebarView`, `StashQuick`): the newest photos, the latest entries that drag out, and All of Stash. It takes drops, and gives way when the tools sheet opens or a tool is open. |
 
 Each widget holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
 Text uses the contract's roles only: values are `title` (20 px), names `body`, notes `caption`.

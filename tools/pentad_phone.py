@@ -5,6 +5,7 @@
   ring        {"operation": "ring", "device": "<id>"}
   clipboard   {"operation": "clipboard", "device": "<id>"}
   share       {"operation": "share", "device": "<id>", "urls": ["file:///...", "https://..."]}
+  discover    {"operation": "discover"}  (look for devices again, e.g. after the firewall let them in)
 
 One JSON request line on stdin, one JSON reply line on stdout (the operation may also be argv[1]).
 
@@ -133,6 +134,9 @@ def handle(request: dict) -> dict:
     operation = request.get("operation")
     if operation == "list":
         return list_devices()
+    if operation == "discover":
+        call(ROOT, "org.kde.kdeconnect.daemon", "forceOnNetworkChange")
+        return {"ok": True}
     path = device_path(request.get("device"))
     if operation == "ring":
         call(path + "/findmyphone", "org.kde.kdeconnect.device.findmyphone", "ring")

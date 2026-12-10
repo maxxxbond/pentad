@@ -137,6 +137,12 @@ Item {
                     width: controls.width
                     services: root.services
                 }
+                PhoneDevice {
+                    width: controls.width
+                    services: root.services
+                    outputId: root.outputId
+                    presented: root.presented
+                }
                 Column {
                     id: rightWidgets
                     width: controls.width

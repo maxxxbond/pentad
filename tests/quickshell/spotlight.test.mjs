@@ -96,6 +96,22 @@ test('app fuzzy matching preserves acronym, prefix and bounded browse behavior',
   assert.equal(createAppsProvider([]).matches('  '), false);
 });
 
+test('app search ignores letters scattered through descriptions and keywords', () => {
+  const apps = [
+    { id: 'discord.desktop', name: 'Discord', comment: 'All-in-one cross-platform voice and text chat for gamers', keywords: ['chat'] },
+    { id: 'firefox.desktop', name: 'Firefox', comment: 'Browse the World Wide Web', keywords: ['Internet', 'WWW'] },
+    { id: 'kitty.desktop', name: 'kitty', comment: 'Fast, feature-rich, GPU based terminal', keywords: ['shell'] },
+    { id: 'org.gnome.Console.desktop', name: 'Console', comment: 'Terminal Emulator', keywords: ['command', 'prompt'] },
+    { id: 'telegram.desktop', name: 'Telegram', comment: 'Official desktop version of Telegram messaging app', keywords: [] },
+  ];
+  const titles = searchIndexedApps('ter', apps).map(item => item.title);
+  assert.deepEqual(titles.slice(0, 2).sort(), ['Console', 'kitty']);
+  assert.ok(!titles.includes('Discord'));
+  assert.ok(!titles.includes('Firefox'));
+  assert.ok(searchIndexedApps('www', apps).some(item => item.title === 'Firefox'));
+  assert.ok(searchIndexedApps('chat', apps).some(item => item.title === 'Discord'));
+});
+
 test('math parser is bounded and never evaluates arbitrary JavaScript', async () => {
   assert.equal(evaluateExpression('2 + 3 * 4').result, 14);
   assert.equal(evaluateExpression('(2 + 3) * 4').result, 20);

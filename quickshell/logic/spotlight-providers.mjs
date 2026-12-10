@@ -34,6 +34,19 @@ export function fuzzyScore(query, target) {
   return qi === q.length ? score : 0;
 }
 
+// A description or keyword counts only where one of its words begins with the query: letters
+// scattered across a long sentence ("text chat for gamers" for "ter") are not a match.
+export function wordStartScore(query, target) {
+  const q = String(query).toLowerCase().trim().slice(0, MAX_QUERY);
+  const t = String(target).toLowerCase().trim().slice(0, 512);
+  if (!q || !t) return 0;
+  if (q === t) return 100;
+  if (t.startsWith(q)) return 80 + q.length / t.length * 15;
+  for (let at = t.indexOf(q); at > 0; at = t.indexOf(q, at + 1))
+    if (/[^a-z0-9\u00c0-\uffff]/.test(t[at - 1])) return 50 + q.length / t.length * 15;
+  return 0;
+}
+
 export function searchIndexedApps(query, apps) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!Array.isArray(apps)) return [];
@@ -41,8 +54,8 @@ export function searchIndexedApps(query, apps) {
   for (const app of apps.slice(0, MAX_APPS)) {
     if (!app || typeof app.id !== 'string' || typeof app.name !== 'string') continue;
     const nameScore = fuzzyScore(clean, app.name) * 1.5;
-    const commentScore = app.comment ? fuzzyScore(clean, app.comment) * 0.8 : 0;
-    const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, fuzzyScore(clean, keyword)), 0) : 0;
+    const commentScore = app.comment ? wordStartScore(clean, app.comment) * 0.8 : 0;
+    const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, wordStartScore(clean, keyword)), 0) : 0;
     const score = Math.round(Math.max(nameScore, commentScore, keywordScore));
     if (score > 15 || !clean) scored.push({ app, score });
   }
