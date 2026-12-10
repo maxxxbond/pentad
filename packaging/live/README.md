@@ -8,7 +8,7 @@ Every release attaches `pentad-live-<version>.iso` and its `.sha256`. Write it t
 
 - EndeavourOS's live base: kernel, firmware, Mesa, network and Bluetooth, the boot menus (UEFI and BIOS) with the "nomodeset" entry. NVIDIA cards run on Nouveau and NVK: the proprietary driver alone would take the ISO past GitHub's 2 GiB limit for release files.
 - Hyprland with Hyprland's example config, Pentad's key bindings (`/usr/share/pentad/quickshell/defaults/hyprland-quickshell.lua`) and Pentad started with the session.
-- Pentad, `pentad-quickshell`, the programs most of its widgets use, foot, Nautilus, Firefox.
+- Pentad, `pentad-quickshell`, the programs most of its widgets use, kitty, Nautilus, Firefox.
 - The full list is [packages.x86_64](packages.x86_64).
 
 There is no installer on the image yet: it is for trying Pentad. To keep it, install Arch or EndeavourOS and run the one-command installer from the main README.

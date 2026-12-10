@@ -202,7 +202,10 @@ libpulse
 libsecret
 
 ## Applications
-foot
+kitty
+fish
+starship
+eza
 nautilus
 loupe
 gnome-text-editor

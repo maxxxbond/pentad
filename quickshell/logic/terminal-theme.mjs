@@ -110,12 +110,12 @@ export function kittyTheme(palette) {
 
 const bare = hex => hex.slice(1).toLowerCase();
 
-function fishSection(palette) {
+function fishSection(palette, section = palette.appearance) {
   const c = name => bare(palette[name]);
   const [, red, green, yellow, , magenta, cyan] = palette.ansi.map(bare);
   const selection = `${c("selectionForeground")} --background=${c("selectionBackground")}`;
   return [
-    `[${palette.appearance}]`,
+    `[${section}]`,
     `# preferred_background: ${c("background")}`,
     `fish_color_normal ${c("foreground")}`,
     `fish_color_command ${c("accent")}`,
@@ -152,9 +152,72 @@ function fishSection(palette) {
   ];
 }
 
-// A fish theme with a light and a dark variant; fish picks the one that matches the terminal.
-export function fishTheme(palettes) {
-  return [generatedMark, "# name: Pentad", "", ...fishSection(palettes.light), "", ...fishSection(palettes.dark)].join("\n") + "\n";
+// A fish theme with a light, a dark and an unknown variant; fish picks the one that matches the
+// terminal. Newer fish takes [unknown] when the terminal does not answer its background
+// query, and a theme without that section prints an error at every shell start. It carries the
+// appearance Pentad has now, like kitty's no-preference file.
+export function fishTheme(palettes, appearance = "dark") {
+  const current = appearance === "light" ? "light" : "dark";
+  return [generatedMark, "# name: Pentad", "", ...fishSection(palettes.light, "light"), "", ...fishSection(palettes.dark, "dark"),
+    "", ...fishSection(palettes[current], "unknown")].join("\n") + "\n";
+}
+
+// Nerd Font glyphs for the prompt. kitty draws them from its built-in Symbols Nerd Font, so no
+// patched font is needed; they are written as escapes to keep this file ASCII.
+const glyph = {
+  capLeft: "\u{E0B6}",
+  capRight: "\u{E0B4}",
+  timer: "\u{F0AA2}",
+  folder: "\u{F024B}",
+  home: "\u{F015}",
+  branch: "\u{F062C}",
+  prompt: "\u{F0DA}",
+};
+
+// starship's prompt in Pentad's colours: the last command's time, the folder and the git branch
+// as capsules on one line, the input on the next. Colours sit in a named palette, so a light or
+// dark switch rewrites only that table's values.
+export function starshipConfig(palette) {
+  const capsule = (fill, text) => `[${glyph.capLeft}](${fill})[${text}](bg:${fill} fg:ink)[${glyph.capRight}](${fill})`;
+  return [
+    generatedMark,
+    "# Pentad's prompt for starship. Colours follow Pentad's light or dark theme.",
+    "add_newline = false",
+    'palette = "pentad"',
+    'format = """',
+    "$cmd_duration $directory$git_branch",
+    '$character"""',
+    "",
+    "[character]",
+    `success_symbol = "[${glyph.prompt}](bold faint)"`,
+    `error_symbol = "[${glyph.prompt}](bold red)"`,
+    "",
+    "[cmd_duration]",
+    "min_time = 0",
+    `format = "${capsule("quiet", `${glyph.timer} $duration`)}"`,
+    "",
+    "[directory]",
+    `home_symbol = "${glyph.home}"`,
+    "truncation_length = 2",
+    'truncation_symbol = ".../"',
+    `format = "${capsule("loud", `${glyph.folder} $path`)}"`,
+    "",
+    "[git_branch]",
+    `symbol = "${glyph.branch}"`,
+    "truncation_length = 16",
+    `format = " ${capsule("quiet", "$symbol $branch")}"`,
+    "",
+    "[package]",
+    "disabled = true",
+    "",
+    "[palettes.pentad]",
+    // Light capsules on the dark theme and dark ones on the light theme, with the surface as ink.
+    `loud = "${palette.foreground}"`,
+    `quiet = "${composite(palette.foreground, 0.82, palette.background)}"`,
+    `ink = "${palette.background}"`,
+    `faint = "${palette.muted}"`,
+    `red = "${palette.ansi[1]}"`,
+  ].join("\n") + "\n";
 }
 
 // What the helper writes, as one JSON-ready object: kitty's three automatic theme files and the fish theme.
@@ -170,6 +233,7 @@ export function terminalThemeFiles(themeDocument, appearance) {
       light: kittyTheme(palettes.light),
       "no-preference": kittyTheme(palettes[current]),
     },
-    fish: fishTheme(palettes),
+    fish: fishTheme(palettes, current),
+    starship: starshipConfig(palettes[current]),
   };
 }
