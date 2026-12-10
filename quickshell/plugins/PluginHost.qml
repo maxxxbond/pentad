@@ -68,7 +68,11 @@ Item {
             loader.source = '';
             return;
         }
-        var result = Rules.validateSettings(entry.manifest, settings);
+        // A placement handed through a Repeater's modelData arrives as a QVariantMap whose lists
+        // are Qt sequences, not JS arrays (Array.isArray is false for them), so a stored _zones
+        // failed validation and the widget showed an error. Settings are plain JSON: copy them back.
+        var plain = settings ? JSON.parse(JSON.stringify(settings)) : settings;
+        var result = Rules.validateSettings(entry.manifest, plain);
         if (!result.ok) {
             unbindCapabilities();
             diagnostic = result.errors.join('; ');

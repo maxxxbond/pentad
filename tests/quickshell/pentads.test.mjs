@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import {
   zones, zoneIds, zoneSlots, slotsFor, zonesForSlots, normalizeZones, canClear, toggleZone, pentadSlotErrors,
-  validatePlacementSettings, resolvePlacement, innerRadius, sizesFor, defaultSize,
+  validatePlacementSettings, resolvePlacement, innerRadius, sizesFor, defaultSize, listLike, repairPlacementSettings,
 } from '../../quickshell/logic/pentads.mjs';
 import { validateManifest, validateSettings, widgetSlots } from '../../quickshell/logic/plugin-manifest.mjs';
 import { widgetSettingsPage } from '../../quickshell/logic/widget-settings.mjs';
@@ -125,17 +125,20 @@ test('every builtin widget manifest declares pentads consistent with allowedSlot
   assert.ok(count >= 12);
 });
 
-test('config accepts valid placement settings and rejects invalid ones', () => {
+test('config accepts valid placement settings and repairs broken ones instead of failing the layout', () => {
   const doc = widgets => JSON.stringify({ ...defaults.layout, widgets });
   const placement = settings => ({ instanceId: 'a', moduleId: 'pentad.clock', slot: 'system', enabled: true, settings });
   const ok = parseDocument('layout', doc([placement({ defaultDurationSeconds: 60, _zones: ['right'], _margin: 4, _bg: 'none' })]));
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.value.widgets.find(widget => widget.instanceId === 'a').settings._zones, ['right']);
   assert.equal(parseDocument('layout', doc([placement({})])).ok, true, 'legacy placements still load');
-  for (const bad of [{ _zones: [] }, { _margin: 3 }, { _bg: 'x' }, { _other: 1 }]) {
-    const result = parseDocument('layout', doc([placement(bad)]));
-    assert.equal(result.ok, false, JSON.stringify(bad));
-    assert.match(result.message, /placement settings/);
+  // A broken key written by an older editor is dropped; the widget keeps its other settings.
+  for (const bad of [{ _zones: [] }, { _zones: ['right', 'right'] }, { _zones: 'right' }, { _margin: 3 }, { _bg: 'x' }, { _other: 1 }]) {
+    const result = parseDocument('layout', doc([placement({ ...bad, defaultDurationSeconds: 60 })]));
+    assert.equal(result.ok, true, JSON.stringify(bad));
+    const settings = result.value.widgets.find(widget => widget.instanceId === 'a').settings;
+    assert.deepEqual(Object.keys(settings).filter(key => key.startsWith('_')), [], JSON.stringify(bad));
+    assert.equal(settings.defaultDurationSeconds, 60);
   }
   assert.equal(parseDocument('layout', JSON.stringify(defaults.layout)).ok, true);
 });
@@ -241,4 +244,17 @@ test('cardSizes is checked in the manifest', () => {
   assert.equal(validateManifest({ ...base, cardSizes: ['S', 'S'] }).ok, false);
   assert.equal(validateManifest({ ...base, cardSizes: ['tile'] }).ok, false);
   assert.match(validateManifest({ ...base, allowedSlots: ['sidebar-left'], cardSizes: ['S'] }).errors.join(' '), /island-panel/);
+});
+
+test('a list read back through QML (array-like, not an Array) still counts as _zones', () => {
+  const sequence = { 0: 'left-menu', 1: 'right', length: 2 };
+  assert.deepEqual(listLike(sequence), ['left-menu', 'right']);
+  assert.deepEqual(validatePlacementSettings({ _zones: sequence }), { ok: true, value: { _zones: ['left-menu', 'right'] } });
+  assert.equal(listLike('x'), 'x');
+});
+
+test('repairPlacementSettings keeps valid keys and ordinary settings, drops broken reserved keys', () => {
+  const repaired = repairPlacementSettings({ city: 'X', _zones: [], _margin: 4, _order_right: 99 });
+  assert.deepEqual(repaired.settings, { city: 'X', _margin: 4 });
+  assert.deepEqual(repaired.dropped.sort(), ['_order_right', '_zones']);
 });

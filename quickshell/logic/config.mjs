@@ -1,5 +1,5 @@
 import { widgetSlots } from './plugin-manifest.mjs';
-import { validatePlacementSettings } from './pentads.mjs';
+import { repairPlacementSettings } from './pentads.mjs';
 import { isHexColor, resolveTheme } from './theme.mjs';
 import { DEFAULT_ORGANIZER, parseOrganizer } from './organizer.mjs';
 import { notificationStyles, parseNotificationArchive } from './notifications.mjs';
@@ -170,9 +170,9 @@ export function parseDocument(name, text) {
           || !slots.includes(normalizeSlot(placement.slot)) || typeof placement.enabled !== 'boolean' || !object(placement.settings))
           throw new Error('Invalid or duplicate widget placement');
         ids.add(placement.instanceId);
-        let settings = Object.assign({}, placement.settings);
-        const reserved = validatePlacementSettings(settings);
-        if (!reserved.ok) throw new Error('Invalid widget placement settings: ' + reserved.errors.join('; '));
+        // A broken placement key (an empty _zones written by an older editor, say) is dropped so the
+        // widget falls back to its slot, instead of the whole layout failing to load.
+        let settings = repairPlacementSettings(placement.settings).settings;
         if (placement.moduleId === 'pentad.weather' && Object.prototype.hasOwnProperty.call(settings, 'location')) {
           const oldLocation = object(settings.location) ? settings.location : {};
           settings = {
