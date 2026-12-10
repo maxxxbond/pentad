@@ -1,34 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LIST_WIDTH, PLAYER_WIDTH, HALF_WIDTH, LIST_HEIGHT, PLAYER_HEIGHT, BAND_HEIGHT, SHELF_HEIGHT,
-  defaultSheet, normalizeSheet, sheetLayout }
+  defaultSheet, normalizeSheet, sheetLayout, agendaRows, agendaTime }
   from '../../quickshell/logic/center-panel.mjs';
 import * as Panel from '../../quickshell/logic/center-panel.mjs';
-import { weatherSettings, sendTarget, SEND_METHODS } from '../../quickshell/logic/center-panel.mjs';
-import { defaults as configDefaults, parseDocument } from '../../quickshell/logic/config.mjs';
 
-// A full sheet for the layout engine: a list beside the player and every small widget. The island's
-// menu itself no longer shows the agenda or focus (see defaultSheet), but the engine still lays out lists.
-const full = { left: [], right: ['agenda'], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
 const all = { left: ['agenda'], right: [], band: ['focus', 'weather', 'send'], under: ['sound-mix'] };
 
-test('a full sheet is the player beside the agenda, a band of three and the shelf', () => {
-  const sheet = sheetLayout(full, null, { lyrics: true });
+test('the default sheet is the player beside the agenda, a band of three and the shelf', () => {
+  const sheet = sheetLayout(defaultSheet(), null, { lyrics: true });
   assert.deepEqual(sheet.regions.map(region => [region.id, region.x, region.width]), [['music', 0, PLAYER_WIDTH], ['agenda', PLAYER_WIDTH, LIST_WIDTH]]);
   assert.equal(sheet.width, PLAYER_WIDTH + LIST_WIDTH);
   assert.equal(sheet.height, LIST_HEIGHT + BAND_HEIGHT + SHELF_HEIGHT);
   assert.equal(sheet.under.kind, 'lyrics');
   assert.deepEqual(sheet.band.cells.map(cell => [cell.id, cell.x, cell.width]),
     [['focus', 0, HALF_WIDTH], ['weather', HALF_WIDTH, HALF_WIDTH], ['send', PLAYER_WIDTH, LIST_WIDTH]]);
-});
-
-test('the default sheet shows what is happening now: no agenda, no focus', () => {
-  assert.deepEqual(defaultSheet(), { left: [], right: [], band: ['weather', 'send'], under: ['sound-mix'] });
-  const sheet = sheetLayout(defaultSheet(), null, { lyrics: true });
-  assert.deepEqual(sheet.regions.map(region => region.id), ['music']);
-  assert.ok(sheet.band.cells.every(cell => cell.id !== 'focus' && cell.id !== 'agenda'));
-  const cards = Panel.cardLayout(defaultSheet(), { 'sound-mix': false }, {}).cards.map(card => card.id);
-  assert.ok(cards.indexOf('agenda') < 0 && cards.indexOf('focus') < 0);
 });
 
 test('every divider of the band continues a divider above it', () => {
@@ -69,7 +55,7 @@ test('without the song text the small widgets stand under the player', () => {
 });
 
 test('a widget with nothing to show takes no room', () => {
-  const noPlayer = sheetLayout(full, { music: false }, { lyrics: true });
+  const noPlayer = sheetLayout(defaultSheet(), { music: false }, { lyrics: true });
   assert.deepEqual(noPlayer.regions.map(region => region.id), ['agenda']);
   // Alone, the list takes the player's width, so the band keeps two cells instead of folding.
   assert.equal(noPlayer.width, PLAYER_WIDTH);
@@ -77,23 +63,23 @@ test('a widget with nothing to show takes no room', () => {
   assert.deepEqual(noPlayer.band.cells.map(cell => cell.id), ['focus', '']);
   assert.deepEqual(noPlayer.band.cells[1].lines, ['weather', 'send']);
   assert.equal(noPlayer.regions[0].height, LIST_HEIGHT);
-  const quiet = sheetLayout(full, { music: false, weather: false }, { listsEmpty: true });
+  const quiet = sheetLayout(defaultSheet(), { music: false, weather: false }, { listsEmpty: true });
   assert.deepEqual(quiet.band.cells.map(cell => [cell.id, cell.x, cell.width]), [['focus', 0, HALF_WIDTH], ['send', HALF_WIDTH, HALF_WIDTH]]);
   assert.equal(quiet.regions[0].height, Panel.LIST_SHORT);
   // With no room for the player's width the lone list keeps its own.
-  assert.equal(sheetLayout(full, { music: false }, { maxWidth: 300 }).width, LIST_WIDTH);
-  const bare = sheetLayout(full, { agenda: false, focus: false, weather: false, send: false, 'sound-mix': false }, {});
+  assert.equal(sheetLayout(defaultSheet(), { music: false }, { maxWidth: 300 }).width, LIST_WIDTH);
+  const bare = sheetLayout(defaultSheet(), { agenda: false, focus: false, weather: false, send: false, 'sound-mix': false }, {});
   assert.equal(bare.width, PLAYER_WIDTH);
   assert.equal(bare.height, PLAYER_HEIGHT + SHELF_HEIGHT);
   assert.equal(bare.band.height, 0);
-  const nothing = sheetLayout(full, { music: false, agenda: false, focus: false, weather: false, send: false }, {});
+  const nothing = sheetLayout(defaultSheet(), { music: false, agenda: false, focus: false, weather: false, send: false }, {});
   assert.equal(nothing.width, PLAYER_WIDTH);
   assert.equal(nothing.height, SHELF_HEIGHT);
-  assert.equal(sheetLayout(full, { music: false, agenda: false, focus: false, weather: false, send: false, stash: false }, {}).width, 0);
+  assert.equal(sheetLayout(defaultSheet(), { music: false, agenda: false, focus: false, weather: false, send: false, stash: false }, {}).width, 0);
 });
 
 test('fewer widgets than cells: the last one takes the rest; more: the extra fold into lines', () => {
-  const two = sheetLayout(full, { send: false, music: false }, {});
+  const two = sheetLayout(defaultSheet(), { send: false, music: false }, {});
   assert.deepEqual(two.band.cells.map(cell => [cell.id, cell.x, cell.width]),
     [['focus', 0, HALF_WIDTH], ['weather', HALF_WIDTH, HALF_WIDTH]]);
   const folded = sheetLayout({ left: ['agenda'], right: [], band: ['focus', 'weather', 'send'], under: [] }, { music: false }, {});
@@ -113,6 +99,30 @@ test('a stored sheet is made safe', () => {
     { left: ['agenda'], right: [], band: ['weather'], under: [] });
 });
 
+test('the agenda lists what is ahead today, or within a week', () => {
+  const now = new Date(2026, 11, 7, 16, 37);
+  const at = (d, h, m) => new Date(2026, 11, d, h, m).toISOString();
+  const events = [
+    { id: 'past', title: 'Past', start: at(7, 9, 0), end: at(7, 10, 0) },
+    { id: 'day', title: 'Release day', allDay: true, start: '2026-12-07', end: '2026-12-08' },
+    { id: 'gym', title: 'Gym', start: at(7, 21, 0), end: at(7, 22, 0) },
+    { id: 'review', title: 'Review', start: at(7, 17, 0), end: at(7, 17, 30) },
+    { id: 'wed', title: 'Dentist', start: at(9, 14, 30), end: at(9, 15, 30) },
+    { id: 'far', title: 'Far', start: at(20, 9, 0), end: at(20, 10, 0) },
+  ];
+  const today = agendaRows(events, now, 'today');
+  assert.deepEqual(today.map(row => row.id), ['day', 'review', 'gym']);
+  assert.deepEqual(today.map(row => row.next), [false, true, false]);
+  assert.deepEqual(agendaRows(events, now, 'soon').map(row => row.id), ['day', 'review', 'gym', 'wed']);
+  assert.equal(agendaRows(events, now, 'soon', 2).length, 2);
+  assert.deepEqual(agendaRows(null, now, 'today'), []);
+  assert.deepEqual(agendaTime(today[1], now), { source: '', args: { time: '17:00' } });
+  assert.deepEqual(agendaTime(today[0], now), { source: 'All day', args: {} });
+  assert.deepEqual(agendaTime(agendaRows(events, now, 'soon')[3], now), { source: 'Wed', args: {} });
+});
+
+import { weatherSettings, nextEvent } from '../../quickshell/logic/center-panel.mjs';
+
 test('the weather card reads the first enabled weather widget', () => {
   const doc = { widgets: [{ moduleId: 'pentad.weather', enabled: false, settings: { city: 'Off' } },
     { moduleId: 'pentad.clock', settings: {} }, { moduleId: 'pentad.weather', settings: { city: 'Berlin' } }] };
@@ -120,6 +130,37 @@ test('the weather card reads the first enabled weather widget', () => {
   assert.equal(weatherSettings({ widgets: [] }), null);
   assert.equal(weatherSettings(null), null);
 });
+
+test('the event card shows the running or next timed event within two days', () => {
+  const now = new Date(2026, 11, 7, 16, 37);
+  const at = (d, h, m) => new Date(2026, 11, d, h, m).toISOString();
+  const events = [
+    { title: 'Past', start: at(7, 9, 0), end: at(7, 10, 0) },
+    { title: 'All day', allDay: true, start: '2026-12-07', end: '2026-12-08' },
+    { title: 'Gym', start: at(7, 19, 0), end: at(7, 20, 30) },
+    { title: 'Review', start: at(7, 17, 0), end: at(7, 17, 30), url: 'https://meet.example/x' },
+  ];
+  assert.deepEqual(nextEvent(events, now), { title: 'Review', start: new Date(2026, 11, 7, 17, 0).getTime(),
+    end: new Date(2026, 11, 7, 17, 30).getTime(), running: false, url: 'https://meet.example/x' });
+  assert.equal(nextEvent([{ title: 'Now', start: at(7, 16, 0), end: at(7, 17, 0) }], now).running, true);
+  assert.equal(nextEvent([{ title: 'Later', start: at(10, 9, 0), end: at(10, 10, 0) }], now), null);
+  assert.equal(nextEvent(null, now), null);
+});
+
+import { eventWhen } from '../../quickshell/logic/center-panel.mjs';
+
+test('the event card says when its event is', () => {
+  const now = new Date(2026, 11, 7, 16, 37);
+  const event = start => ({ start: start.getTime(), end: start.getTime() + 3600000, running: false });
+  assert.deepEqual(eventWhen({ running: true }, now), { source: 'Now', args: {} });
+  assert.deepEqual(eventWhen(event(new Date(2026, 11, 7, 17, 0)), now), { source: 'In {count} min', args: { count: 23 } });
+  assert.deepEqual(eventWhen(event(new Date(2026, 11, 7, 19, 5)), now), { source: 'At {time}', args: { time: '19:05' } });
+  assert.deepEqual(eventWhen(event(new Date(2026, 11, 8, 9, 0)), now), { source: 'Tomorrow, {time}', args: { time: '09:00' } });
+  assert.deepEqual(eventWhen(null, now), { source: '', args: {} });
+});
+
+import { sendTarget, SEND_METHODS } from '../../quickshell/logic/center-panel.mjs';
+import { defaults as configDefaults, parseDocument } from '../../quickshell/logic/config.mjs';
 
 test('a drop on the send card goes the chosen way, or the way that works', () => {
   assert.equal(sendTarget('auto', true, true), 'phone');
@@ -141,13 +182,32 @@ test('interface.sendFiles defaults to auto and keeps only known methods', () => 
   assert.equal(parseDocument('interface', '{"sendFiles":"bluetooth"}').ok, false);
 });
 
+test('pulling the focus band picks minutes in steps, a short move is a press', () => {
+  assert.equal(Panel.pullMinutes(0, 150), 0);
+  assert.equal(Panel.pullMinutes(Panel.PULL.slack, 150), 0);
+  assert.equal(Panel.pullMinutes(7, 150), Panel.PULL.min);
+  assert.equal(Panel.pullMinutes(78, 150), 50);
+  assert.equal(Panel.pullMinutes(150, 150), Panel.PULL.max);
+  assert.equal(Panel.pullMinutes(900, 150), Panel.PULL.max);
+  assert.equal(Panel.pullMinutes(40, 0), 0);
+  assert.equal(Panel.pullMinutes(40, 150) % Panel.PULL.step, 0);
+});
+
+test('the band shows minutes as a share of its length', () => {
+  assert.equal(Panel.pullShare(Panel.PULL.min), 0);
+  assert.equal(Panel.pullShare(Panel.PULL.max), 1);
+  assert.equal(Panel.pullShare(200), 1);
+  assert.equal(Panel.pullShare(0), 0);
+  assert.equal(Panel.pullShare(NaN), 0);
+});
+
 test('cards: content sets the size and the columns end on one line', async () => {
   const { cardLayout, defaultSheet, listHeight, GAP } = await import('../../quickshell/logic/center-panel.mjs');
   const byId = layout => Object.fromEntries(layout.cards.map(card => [card.id, card]));
   // Song text on, empty calendar: two small widgets stand exactly beside the player, nothing stretched,
   // and the empty calendar is a small widget in the row below.
   const { LYRICS_HEIGHT, SMALL_HEIGHT } = await import('../../quickshell/logic/center-panel.mjs');
-  const lyrics = cardLayout(full, { 'sound-mix': false }, { lyricsHeight: LYRICS_HEIGHT, listRows: { agenda: 0 } });
+  const lyrics = cardLayout(defaultSheet(), { 'sound-mix': false }, { lyricsHeight: LYRICS_HEIGHT, listRows: { agenda: 0 } });
   const a = byId(lyrics);
   assert.equal(a.focus.x, a.weather.x);
   assert.equal(a.weather.y + a.weather.height, a.music.y + a.music.height);
@@ -156,13 +216,13 @@ test('cards: content sets the size and the columns end on one line', async () =>
   assert.equal(a.agenda.width, a.send.width);
   assert.equal(a.stash.width, lyrics.width);
   // No song text: nothing fits beside the player, so the widgets make one row under it.
-  const plain = byId(cardLayout(full, { 'sound-mix': false }, { listRows: { agenda: 3 } }));
+  const plain = byId(cardLayout(defaultSheet(), { 'sound-mix': false }, { listRows: { agenda: 3 } }));
   assert.equal(plain.agenda.height, plain.music.height);
   assert.equal(plain.focus.y, plain.music.height + GAP);
   // Many events show four rows at most.
   assert.equal(listHeight(10), listHeight(4));
   // Cards never overlap.
-  for (const layout of [lyrics, cardLayout(full, {}, { underHeight: 164, listRows: { agenda: 1 } })]) {
+  for (const layout of [lyrics, cardLayout(defaultSheet(), {}, { underHeight: 164, listRows: { agenda: 1 } })]) {
     for (const p of layout.cards) for (const q of layout.cards) {
       if (p === q) continue;
       const apart = p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
@@ -173,14 +233,14 @@ test('cards: content sets the size and the columns end on one line', async () =>
 
 test('cards: without music the list takes the player width', async () => {
   const { cardLayout, defaultSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
-  const layout = cardLayout(full, { music: false, 'sound-mix': false }, { listRows: { agenda: 2 } });
+  const layout = cardLayout(defaultSheet(), { music: false, 'sound-mix': false }, { listRows: { agenda: 2 } });
   assert.equal(layout.width, PLAYER_WIDTH);
   assert.equal(layout.cards.find(card => card.id === 'agenda').width, PLAYER_WIDTH);
 });
 
 test('cards: with the song text on, no widget is left alone in a row', async () => {
   const { cardLayout, defaultSheet, LYRICS_HEIGHT } = await import('../../quickshell/logic/center-panel.mjs');
-  const layout = cardLayout(full, { 'sound-mix': false, send: false }, { lyricsHeight: LYRICS_HEIGHT, listRows: { agenda: 0 } });
+  const layout = cardLayout(defaultSheet(), { 'sound-mix': false, send: false }, { lyricsHeight: LYRICS_HEIGHT, listRows: { agenda: 0 } });
   const byId = Object.fromEntries(layout.cards.map(card => [card.id, card]));
   assert.deepEqual([byId.focus.x, byId.weather.x, byId.agenda.x], [byId.focus.x, byId.focus.x, byId.focus.x]);
   assert.equal(byId.music.height, byId.agenda.y + byId.agenda.height, 'the player grows to the side column');

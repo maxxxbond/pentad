@@ -5,10 +5,6 @@ island unfolded. It has no cards: hairlines divide it into regions, and every ha
 from the top to the bottom. It replaces the activity menu's tabs (Media, LocalSend or Phone, Stash,
 Cloud).
 
-The panel shows what is happening now. The calendar, tasks and focus are not part of it: they live in
-the right panel's organizer (Calendar, Tasks, Focus tabs at its bottom edge), and a running focus
-session shows on the island.
-
 ## Sheet
 
 `quickshell/logic/center-panel.mjs` lays the sheet out; `tests/quickshell/center-panel.test.mjs` covers it.
@@ -21,7 +17,8 @@ session shows on the island.
   region gives one cell, the player gives two halves. With fewer widgets than cells the last widget
   takes the rest; with more, the extra ones fold into the last cell as one-line rows (icon, name,
   value), three to a cell.
-- A widget with nothing to show takes no room: the player without a player, the send widget without a paired phone in reach or LocalSend, the sound mix without a
+- A widget with nothing to show takes no room: the player without a player, the agenda without the
+  organizer, the send widget without a paired phone in reach or LocalSend, the sound mix without a
   game, voice chat or music stream, the weather widget without a weather widget whose city it can
   follow. The sheet narrows by whole regions and stays centred under the island; with nothing but the
   Stash it is as wide as the player.
@@ -36,7 +33,9 @@ session shows on the island.
 | Widget | Place | What it does |
 | --- | --- | --- |
 | Player | middle region | The full player (`MusicCard` with `sheet`): flat on the sheet in an arrangement of its own: the cover, the title on up to two lines with the artist under it, the play button at the top right in the cover's colour, the time with the lyrics and karaoke toggles on one line, the seek wave along the bottom. With several audio sources, their names and a dot for each show over the cover only while the pointer or the keyboard is on it; a press on a side, the wheel or the arrow keys switch. The song text under it is three lines, the one being sung bright between its neighbours; offset and search stay in the sidebar's player. |
+| Agenda | list region | `AgendaList`: Today (what is still ahead today), Tasks (the organizer's tasks, a press marks one done), Soon (what starts within a week). Four rows; two beside a player with nothing under it, where the floor is as low as that short list. |
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
+| Focus | band | A knob on a road of dots, five minutes each: pull it right and a band stretches from its anchor, the value counts the minutes, letting go starts. A press starts the Settings length or ends the session that runs; the knob then stands where the time left reaches and the band runs down with it. |
 | Weather | band | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
 | Send | band | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
 | Stash | shelf | `StashQuick` with `strip`: the newest photos as bare thumbnails, other entries as capsules that drag out, and a count that opens the whole Stash. The whole shelf takes drops. |
