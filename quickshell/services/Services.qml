@@ -89,7 +89,7 @@ QtObject {
     property bool workspaceHeld: false
     // Settings → Shortcuts → Focus the bar: the bar of that output takes the keyboard (shell/BarWindow.qml).
     signal barFocusRequested(string outputId)
-    readonly property QtObject activity: QtObject { property bool karaoke: false; property var processes: [] }
+    readonly property QtObject activity: QtObject { property bool karaoke: false; property var processes: []; property string scene: ""; property real notchWidth: 0; property url notchCover: ""; property real notchTabX: 0; property real notchTabWidth: 0; property real notchTabRise: 0; property real notchRowWidth: 0; property color notchFill: "transparent" }
     readonly property QtObject clock: QtObject {
         // Dates follow the interface language, so they never mix with other text.
         readonly property var locale: container.i18n.locale

@@ -6,12 +6,14 @@ import Quickshell.Wayland
 import qs.components
 import qs.theme
 import '../media'
+import '../center'
 import '../../logic/media.mjs' as MediaLogic
 import '../../logic/playback-clock.mjs' as PlaybackClock
 import '../../logic/lyrics.mjs' as LyricsLogic
 import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/artwork.mjs' as Artwork
 import '../../logic/island-activities.mjs' as IslandLogic
+import '../../logic/center-panel.mjs' as CenterLogic
 import '../../logic/tool-feedback.mjs' as Feedback
 import '../../logic/jobs.mjs' as JobsLogic
 
@@ -37,6 +39,9 @@ Item {
     readonly property bool recording: areaRecording || gameRecording
     property double areaRecordingSince: 0
     readonly property double recordingSince: gameRecording && !areaRecording ? (gameCapture.recordingSince || Date.now()) : areaRecordingSince
+    readonly property string recordingSource: gameRecording && !areaRecording ? 'game' : 'screen'
+    readonly property string recordingAudio: areaRecording ? String(desktopState.value.recordingAudio || '')
+        : gameRecording && gameCapture.settings ? (gameCapture.settings.audio ? 'system' : 'none') : ''
     onAreaRecordingChanged: { areaRecordingSince = areaRecording ? Date.now() : 0; activityNow = Date.now() }
     onGameRecordingChanged: activityNow = Date.now()
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
@@ -173,13 +178,13 @@ Item {
     property var transientActivity: null
     property double activityNow: Date.now()
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
+        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
     // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
     // centerProcesses picks and orders them); passing notices stay on the island.
     readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
+        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null })
     function publishProcesses() {
@@ -259,6 +264,19 @@ Item {
     readonly property bool sourceHintVisible: sourceHint.running && canCycle
     readonly property bool karaoke: services.activity.karaoke && !!player
     readonly property bool menuOpen: services.popups.isOpen('activity', outputId)
+    // The notch: while the island's panel is open the island widens to the panel's width (the panel says
+    // it on services.activity.notchWidth) and holds the row of what runs now; the panel hangs from it as
+    // one shape. The bubble joins the row, so it folds away.
+    readonly property real askedNotchWidth: services.activity && services.activity.notchWidth > 0 ? services.activity.notchWidth : 0
+    property real notchWidth: 0
+    onAskedNotchWidthChanged: if (askedNotchWidth > 0) notchWidth = askedNotchWidth
+    readonly property bool notchOpen: menuOpen && askedNotchWidth > 0 && !expanded
+    property real notchProgress: notchOpen ? 1 : 0
+    Behavior on notchProgress { PentadSpatialAnimation {} }
+    readonly property bool musicAvailable: !!player || !(services.config && services.config.documents.interface
+        && services.config.documents.interface.idlePlayer === false)
+    readonly property var notchTabs: CenterLogic.notchTabs(panelActivities, musicAvailable)
+    readonly property string notchScene: CenterLogic.notchScene(notchTabs, services.activity ? services.activity.scene || '' : '')
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
     readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
@@ -318,7 +336,7 @@ Item {
     // Only an activity with something new to say or do grows a capsule; the rest stay in the bar.
     readonly property bool mainDrops: !!activityView && activityView.inline !== true && activityView.drops === true
     readonly property bool sideDrops: !!sideView && sideView.inline !== true && sideView.drops === true
-    readonly property string dropOwner: expanded ? ''
+    readonly property string dropOwner: expanded || notchOpen ? ''
         : sideHovered && sideDrops ? 'side'
         : mainHovered && mainDrops ? 'main'
         : transientShown && mainDrops ? 'main'
@@ -349,11 +367,16 @@ Item {
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
-    function press(button, part) {
+    // `direct` (the card's own button) runs the activity's action instead of opening its scene.
+    function press(button, part, direct) {
         if (button === Qt.RightButton) { activated(); return; }
         const activity = part === 'side' ? sideActivity : root.activity;
         const kind = activity ? activity.kind : '';
-        if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
+        // What runs (a recording, a game, a download, the timer) opens its own scene in the notch, and
+        // the player opens the player's; the scene holds the buttons that act on it.
+        if (!direct && CenterLogic.opensScene(activity)) openScene(kind);
+        else if (!direct && !activity && player) openScene('music');
+        else if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
         else if (kind === 'recording' && services.desktop) services.desktop.command('record');
         else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
         else if (kind === 'game' && gameMode) gameMode.resume();
@@ -368,6 +391,14 @@ Item {
         // What was pressed is done with; what waited behind it may show now.
         holding = false;
         heldSlots = null;
+    }
+    // Shows a scene in the notch: opens it on that scene, switches in place while it is open on another,
+    // and closes it when that scene is already shown.
+    function openScene(key) {
+        if (!services.activity) { activated(); return; }
+        const shown = services.activity.scene || (player ? 'music' : '');
+        services.activity.scene = key;
+        if (!menuOpen || shown === key) activated();
     }
     function cycleSource(offset) {
         var id = MediaLogic.adjacentPlayerId(players, player ? player.id : '', offset);
@@ -402,7 +433,8 @@ Item {
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
     property real pillShown: pill ? 1 : 0
     Behavior on pillShown { PentadEffectsAnimation {} }
-    readonly property real mainWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    readonly property real pillWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    readonly property real mainWidth: pillWidth + (Math.max(pillWidth, notchWidth) - pillWidth) * notchProgress
     // The bubble sits to the right of the main island and the pair is centred in the bar together, so the
     // main island slides left by half the bubble's room when one comes.
     readonly property real sideGap: Metrics.space2
@@ -416,7 +448,7 @@ Item {
     }
     property real sideWidth: sideRestWidth
     Behavior on sideWidth { PentadSpatialAnimation {} }
-    property real sideProgress: sideView ? 1 : 0
+    property real sideProgress: sideView && !notchOpen ? 1 : 0
     Behavior on sideProgress { PentadSpatialAnimation {} }
     readonly property real sideRoom: (sideGap + sideWidth) * sideProgress
     readonly property real mainX: 0
@@ -768,6 +800,58 @@ Item {
         }
         HoverHandler { id: sideHover; blocking: false; enabled: !!root.sideActivity }
     }
+    // The island grown into the notch's top: the island's colour from its top to the bar's lower edge,
+    // where the panel's own surface carries on, and in it the row of what runs now. A click on the row
+    // shows that scene in the panel; the rest of the island stays the island (a press closes the panel).
+    Item {
+        id: notchFace
+        objectName: 'island-notch'
+        x: root.mainX
+        width: root.mainWidth
+        height: Math.max(root.height, root.barHeight - root.windowOrigin.y)
+        opacity: root.notchProgress
+        visible: opacity > 0
+        // The tab's outline goes on past the bar's edge; the panel under the bar draws that part.
+        clip: true
+        // The row stands on the bar: the island's own pill gives way to the bar's colour, and only the lit
+        // item rises out of the notch below as a tab.
+        Rectangle {
+            anchors.fill: parent
+            radius: root.height / 2 * (1 - root.notchProgress)
+            color: Theme.tokens.surface
+        }
+        NotchTabs {
+            id: notchRow
+            y: Math.round((root.height - height) / 2)
+            width: parent.width
+            height: implicitHeight
+            tabFill: root.services.activity && root.services.activity.notchFill && root.services.activity.notchFill.a > 0 ? root.services.activity.notchFill : Theme.tokens.surfaceRaised
+            enabled: root.notchOpen
+            tabs: root.notchTabs
+            current: root.notchScene
+            musicCover: root.services.activity && root.services.activity.notchCover ? root.services.activity.notchCover : ''
+            musicTitle: root.player ? root.player.title || '' : ''
+            text: root.text
+            plural: root.plural
+            onPicked: key => { if (root.services.activity) root.services.activity.scene = key; }
+            onLitXChanged: if (root.services.activity && root.services.activity.notchTabX !== undefined) root.services.activity.notchTabX = litX
+            onLitWidthChanged: if (root.services.activity && root.services.activity.notchTabWidth !== undefined) root.services.activity.notchTabWidth = litWidth
+        }
+        // How far the tab's top stands above the bar's edge, and how wide the row needs the notch, so
+        // the panel draws the same outline from the edge down.
+        Binding {
+            when: !!root.services.activity && root.services.activity.notchTabRise !== undefined
+            target: root.services.activity
+            property: 'notchTabRise'
+            value: notchFace.height - notchRow.y
+        }
+        Binding {
+            when: !!root.services.activity && root.services.activity.notchRowWidth !== undefined
+            target: root.services.activity
+            property: 'notchRowWidth'
+            value: notchRow.implicitWidth
+        }
+    }
     PanelWindow {
         id: overhang
         objectName: 'island-overhang-window'
@@ -977,7 +1061,7 @@ Item {
                     height: implicitHeight
                     presentation: root.shownDrop
                     opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner)
+                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
                 }
             }
         }

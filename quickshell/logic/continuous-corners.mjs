@@ -43,6 +43,60 @@ export function surfaceGeometry(width, height, radius, shoulder = 0, join = 0) {
   return { radius: r, shoulder: s, join: j, bodyWidth: width - 2 * s, path: d + " Z" };
 }
 
+// The open notch: the lit item of the row on the bar is the top of a tab, and the card hangs from it
+// like a folder from its tab, in one colour and one outline. Both windows draw this same outline (the
+// island the part above the bar's edge, the panel the rest), so their lines meet. y 0 is the top of the
+// tab; the tab is `tabHeight` tall with continuous upper corners of half that, and the card's top lies
+// `gap` under the tab's foot. The joins follow the concentric rule for concave joins: each is the
+// neighbouring item's radius plus the gap, so it shares the centre of the next item's lower corner and
+// the gap stays even round it (an item `gap` to the side, the card `gap` below). Where the tab is too
+// near a side of the card the join and then the card's top corner shrink; a tab flush with a side runs
+// straight into it. The card's corners are continuous, `radius`.
+export function notchGeometry(width, height, radius, tabX, tabWidth, tabHeight, gap) {
+  if (![width, height, radius, tabX, tabWidth, tabHeight, gap].every(Number.isFinite)
+      || [width, height, radius, tabWidth, tabHeight, gap].some(value => value < 0)) {
+    throw new TypeError("Notch geometry must contain finite dimensions");
+  }
+  const top = tabHeight + gap;
+  if (width === 0 || height <= top) return { path: "", cardTop: top, joinLeft: 0, joinRight: 0 };
+  const x0 = Math.max(0, Math.min(width, tabX));
+  const x1 = Math.max(x0, Math.min(width, tabX + tabWidth));
+  const tabRadius = Math.min(tabHeight / 2, (x1 - x0) / 2);
+  const r = Math.min(radius, width / 2, (height - top) / 2);
+  const join = tabRadius + gap;
+  // A join takes what room the side leaves; the card's top corner takes the rest.
+  const joinLeft = Math.min(join, x0);
+  const joinRight = Math.min(join, width - x1);
+  const leftRadius = Math.min(r, Math.max(0, x0 - joinLeft));
+  const rightRadius = Math.min(r, Math.max(0, width - x1 - joinRight));
+  let d = `M ${x0} ${tabRadius}`;
+  const curve = { curveTo: (...points) => { d += " C " + points.join(" "); } };
+  const corner = (start, size, entry, exit) => continuousCorner(curve, start, size, entry, exit);
+  corner([x0, tabRadius], tabRadius, [0, -1], [1, 0]);
+  d += ` L ${x1 - tabRadius} 0`;
+  corner([x1 - tabRadius, 0], tabRadius, [1, 0], [0, 1]);
+  d += ` L ${x1} ${top - joinRight}`;
+  if (joinRight > 0) corner([x1, top - joinRight], joinRight, [0, 1], [1, 0]);
+  d += ` L ${width - rightRadius} ${top}`;
+  if (rightRadius > 0) corner([width - rightRadius, top], rightRadius, [1, 0], [0, 1]);
+  d += ` L ${width} ${height - r}`;
+  corner([width, height - r], r, [0, 1], [-1, 0]);
+  d += ` L ${r} ${height}`;
+  corner([r, height], r, [-1, 0], [0, -1]);
+  d += ` L 0 ${top + leftRadius}`;
+  if (leftRadius > 0) corner([0, top + leftRadius], leftRadius, [0, -1], [1, 0]);
+  d += ` L ${x0 - joinLeft} ${top}`;
+  if (joinLeft > 0) corner([x0 - joinLeft, top], joinLeft, [1, 0], [0, -1]);
+  d += ` L ${x0} ${tabRadius}`;
+  return { path: d + " Z", cardTop: top, joinLeft, joinRight };
+}
+
+// How far in from each side of the card the row of a notch starts, so the outermost tab still gets a
+// whole join and the card a whole top corner beside it.
+export function notchRowInset(radius, tabHeight, gap) {
+  return radius + tabHeight / 2 + gap;
+}
+
 export function continuousCorner(context, start, radius, entry, exit) {
   if (!context || typeof context.curveTo !== "function") {
     throw new TypeError("Corner context must provide curveTo");

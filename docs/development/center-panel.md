@@ -15,13 +15,31 @@ of the left drawer, with the tools sheet resting at the bottom under it. A file 
 the Stash strip (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
 can place.
 
-Under the player one card (`features/center/ProcessCard.qml`, layout id `now`) lists what runs now: the
-island publishes every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`,
-also those a bar widget shows), and `centerProcesses()` keeps the recording, shared screen, match, timer,
-tools, colours, downloads and file jobs, most urgent first, at most four rows of 44 px drawn with the
-island's own disc. Focus keeps its card, music its player, passing notices stay on the island. Below the
-rows a quiet 32 px line (`statusParts()`) shows the phone's charge, each accessory's and the weather.
-With nothing running the line stands alone under the player; with nothing known the card takes no room.
+The panel is a notch: it shows one scene at a time, and the island grows into it. The island publishes
+every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`), and
+`notchTabs()` makes the row (`features/center/NotchTabs.qml`): the music first (also idle, while the
+player is kept), then the recording, shared screen, match, timer, tools, colours, downloads and file jobs,
+most urgent first (`centerProcesses()`, at most four). While the notch is open the island widens to the
+notch (`services.activity.notchWidth`, published by `CenterPanel`) and draws that row in the bar itself:
+the items stand on the bar and the lit one is the top of a tab. The notch has two layers:
+`SurfaceHost` wraps the panel in the bar's colour (the attached surface, 12 px around the card), and the
+panel (`drawsOwnSurface`) draws one card in the notch's tint (`notchFill`: the cover's or the process's
+colour over `surfaceRaised`) that hangs from the lit item like a folder from its tab (`notchGeometry`,
+see the controls contract). The island draws that outline to the bar's edge and publishes where the item
+stands (`services.activity.notchTabX`, `notchTabWidth`, `notchTabRise`) and how wide its row needs the
+notch (`notchRowWidth`); the panel draws the same outline from the edge down and is at least that wide.
+Inside the notch the player has no card fill of its own (`MusicCard.cardFill` transparent): its sound
+wave lies on the tint without a backdrop and fades out before the song text. A click on an item switches
+the scene in place. The music's scene is the player with its widgets and the song text with its tools; a
+process's scene (`features/center/ProcessScene.qml`) follows `sceneView()`: a recording says what it
+takes and with which sound, with its time large and the live sound as a strip of level bars; a download
+leads with the game's cover and name and adds the speed and the time left (`game-hub.mjs`
+`downloadRate`); a timer is a ring that empties around its time; a game stands in the middle with its
+clock, Save last 30 s and Back to the game. Each scene ends with up to three actions (Stop a recording,
+Open in Steam, Pause/Resume/Stop the timer, Show in Tools, Show notifications). Pressing the island
+asks for a scene on `services.activity.scene`: the player opens the player's, a process its own, and a
+press on the scene already shown closes the panel. The button on the island's hover card still acts
+directly. Focus keeps its card and passing notices stay on the island.
 
 The phone itself lives in the right panel under the accessory batteries (`features/system/PhoneDevice.qml`:
 charge, Find my phone, Send clipboard), and sending files lives in the left drawer: a Send to row under

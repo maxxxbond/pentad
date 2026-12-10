@@ -14,12 +14,14 @@ Column {
     property bool karaoke: false
     // On the island's sheet: the lines only, no toolbar; offset and search stay in the full player.
     property bool compact: false
+    // The sing-along, search and timing row; on by default only for the scrolling list.
+    property bool tools: !compact
     // The most room the lines may take.
     property real maximumListHeight: 180
     // A fixed height for the whole view (0: as tall as its lines). The island's panel sets one so the
     // player keeps its size from song to song and while the text loads, instead of jumping.
     property real steadyHeight: 0
-    readonly property bool steady: steadyHeight > 0 && !compact
+    readonly property bool steady: steadyHeight > 0
     readonly property bool hasText: lyricsMode === "synced" || lyricsMode === "plain"
     function tr(source) { return services && typeof services.text === "function" ? services.text(source) : source; }
     property bool singalong: false
@@ -55,9 +57,13 @@ Column {
             return String(lyricState.plain || "").split("\n").filter(function(line) { return line.trim() !== ""; })
                 .slice(0, count).map(function(line) { return { text: line, current: false }; });
         if (lyricsMode !== "synced" || !lines.length) return [];
+        // A search shows the first lines that match; a press on one goes there.
+        if (searchQuery.trim()) return displayLines.slice(0, count).map(function(line) {
+            return { text: line.text || "", current: false, at: line.at };
+        });
         var start = Math.max(0, Math.min(lines.length - count, activeIndex - 1));
         return lines.slice(start, start + count).map(function(line, offset) {
-            return { text: line.text || "", current: start + offset === root.activeIndex };
+            return { text: line.text || "", current: start + offset === root.activeIndex, at: line.at };
         });
     }
     spacing: Metrics.space1
@@ -139,7 +145,7 @@ Column {
 
     Row {
         objectName: 'lyrics-toolbar'
-        visible: root.lyricsMode === "synced" && !root.compact
+        visible: root.lyricsMode === "synced" && root.tools
         width: parent.width
         height: 36
         spacing: Metrics.space2
@@ -234,13 +240,25 @@ Column {
                 width: parent ? parent.width : 0
                 height: 26
                 text: modelData.text
-                role: modelData.current ? "section" : "body"
-                font.weight: Font.Medium
-                color: modelData.current ? Theme.tokens.text : Theme.tokens.textFaint
+                // The line being sung larger in the cover's colour, the ones around it small and quiet.
+                role: modelData.current ? "section" : "caption"
+                font.weight: modelData.current ? Font.DemiBold : Font.Normal
+                color: modelData.current ? root.accent : Theme.tokens.textMuted
                 verticalAlignment: Text.AlignVCenter
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 renderType: Text.NativeRendering
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: modelData.at !== undefined && !!root.player && !!root.player.canSeek && !!root.player.trackId && Number(root.player.lengthMicros || 0) > 0
+                    onPressed: {
+                        root.services.media.seek(root.player.id, root.player.trackId,
+                            Math.round(Math.max(0, Math.min(root.player.lengthMicros, modelData.at * 1000000))), root.player.trackRevision);
+                        root.restoreFollow();
+                    }
+                    Accessible.name: "Seek to " + (modelData.text || "lyric")
+                    Accessible.role: Accessible.Button
+                }
             }
         }
     }

@@ -1,0 +1,373 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Effects
+import qs.components
+import qs.features.bar
+import qs.theme
+import "../../logic/center-panel.mjs" as CenterLogic
+import "../../logic/island-activities.mjs" as IslandLogic
+
+// One process shown big in the notch (logic/center-panel.mjs sceneView). The notch's card behind it
+// takes its state colour (`toneColor`): red for a recording, the accent for work. Three
+// layouts: a row (the disc or the game's cover with what it is, the number large, how far along, the
+// live sound of a recording), a ring for a timer (the time inside a ring that empties) and the middle
+// for a game (its name, the clock, the replay first). Up to three actions end every layout.
+Item {
+    id: root
+    property var activity: null
+    // Which actions the shell can carry out here: { replay, resume, stopRecording, timer, activity, notifications, steam }.
+    property var can: ({})
+    property var text: function (source) {
+        return source;
+    }
+    property var plural: function (count, one, other) {
+        return (count === 1 ? one : other).replace("{count}", count);
+    }
+    // services.visualizer for a recording's live sound; null leaves the wave out.
+    property var visualizer: null
+    signal actionRequested(string id)
+
+    readonly property var view: IslandLogic.activityPresentation(activity, text, plural)
+    readonly property var scene: CenterLogic.sceneView(activity, can, text)
+    readonly property string layout: scene ? scene.layout : "row"
+    readonly property string tone: view ? view.tone || "text" : "text"
+    readonly property color toneColor: tone === "error" ? Theme.tokens.error : tone === "warning" ? Theme.tokens.warning : tone === "success" ? Theme.tokens.success : Theme.tokens.accent
+    readonly property color heroColor: tone === "text" ? Theme.tokens.textStrong : toneColor
+    readonly property string heroText: scene ? scene.hero : ""
+    readonly property string titleText: scene && scene.title ? scene.title : view ? view.title || "" : ""
+    // The detail without what the title and the big number already say.
+    readonly property string detailText: {
+        if (scene && scene.detail)
+            return scene.detail;
+        let detail = view && view.detail ? view.detail : "";
+        if (scene && scene.title && detail.indexOf(scene.title + " · ") === 0)
+            detail = detail.slice(scene.title.length + 3);
+        if (heroText)
+            detail = detail.replace(" · " + heroText, "").replace(heroText, "");
+        return detail === heroText ? "" : detail;
+    }
+    readonly property bool hasProgress: !!scene && scene.progress !== null
+
+    objectName: "center-process-scene"
+    implicitWidth: CenterLogic.PLAYER_WIDTH
+    implicitHeight: card.height
+    visible: !!scene
+
+    ContinuousSurface {
+        id: card
+        objectName: "center-process-card"
+        width: parent.width
+        height: (root.layout === "ring" ? ringBody.implicitHeight : root.layout === "centre" ? centreBody.implicitHeight : rowBody.implicitHeight) + 2 * Metrics.space4
+        extent: Metrics.radiusBlock
+        // No fill of its own: the notch is the card.
+        fill: "transparent"
+        clipContent: true
+        // ---- a row: recording, downloads, jobs ----
+        Column {
+            id: rowBody
+            visible: root.layout === "row"
+            x: Metrics.space4
+            y: Metrics.space4
+            width: parent.width - 2 * Metrics.space4
+            spacing: Metrics.space2
+            Row {
+                width: parent.width
+                spacing: Metrics.space3
+                Item {
+                    id: lead
+                    readonly property bool cover: !!root.scene && !!root.scene.art
+                    width: cover ? Metrics.controlLarge + Metrics.space1 : Metrics.controlSmall
+                    height: width
+                    anchors.verticalCenter: parent.verticalCenter
+                    IslandBadge {
+                        anchors.centerIn: parent
+                        visible: !lead.cover
+                        size: Metrics.controlSmall
+                        presentation: root.view
+                    }
+                    // A game's cover, a rounded square like the player's.
+                    Rectangle {
+                        id: artMask
+                        anchors.fill: parent
+                        radius: Metrics.radiusMedium
+                        visible: false
+                        layer.enabled: true
+                    }
+                    Image {
+                        id: art
+                        anchors.fill: parent
+                        visible: false
+                        source: lead.cover ? "file://" + root.scene.art : ""
+                        sourceSize: Qt.size(96, 96)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
+                    MultiEffect {
+                        anchors.fill: art
+                        source: art
+                        visible: lead.cover && art.status === Image.Ready
+                        maskEnabled: true
+                        maskSource: artMask
+                    }
+                }
+                Column {
+                    width: parent.width - lead.width - parent.spacing
+                    anchors.verticalCenter: parent.verticalCenter
+                    PentadText {
+                        width: parent.width
+                        text: root.titleText
+                        role: "section"
+                        font.weight: Font.DemiBold
+                        color: Theme.tokens.textStrong
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                    }
+                    PentadText {
+                        width: parent.width
+                        visible: text !== ""
+                        text: root.detailText
+                        role: "caption"
+                        color: Theme.tokens.textMuted
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+            PentadText {
+                objectName: "center-process-hero"
+                visible: text !== ""
+                width: parent.width
+                text: root.heroText
+                font.pixelSize: Metrics.textHero
+                font.weight: Font.DemiBold
+                font.features: ({
+                        "tnum": 1
+                    })
+                color: root.heroColor
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+            }
+            // The sound going into a recording, as a strip of level bars that runs from right to left.
+            Item {
+                id: wave
+                objectName: "center-process-wave"
+                readonly property bool live: root.visible && root.layout === "row" && !!root.scene && root.scene.wave && !!root.visualizer
+                readonly property int count: Math.floor(width / (Metrics.space1 * 1.5))
+                property var levels: []
+                property string consumer: ""
+                visible: live
+                width: parent.width
+                height: Metrics.controlSmall
+                function sync() {
+                    if (live && !consumer && root.visualizer && typeof root.visualizer.acquire === "function") {
+                        consumer = "center-process-wave";
+                        root.visualizer.acquire(consumer);
+                    } else if (!live && consumer) {
+                        root.visualizer.release(consumer);
+                        consumer = "";
+                    }
+                }
+                onLiveChanged: sync()
+                Component.onCompleted: sync()
+                Component.onDestruction: if (consumer && root.visualizer)
+                    root.visualizer.release(consumer)
+                function level() {
+                    const state = root.visualizer ? root.visualizer.state : null;
+                    const values = state && state.kind === "ready" && state.value ? state.value.values || [] : [];
+                    let sum = 0;
+                    for (let i = 0; i < values.length; i++)
+                        sum += Number(values[i] || 0) * Number(values[i] || 0);
+                    return values.length ? Math.min(1, Math.sqrt(sum / values.length) * 1.6) : 0;
+                }
+                Timer {
+                    interval: Theme.tokens.reducedMotion ? 400 : 90
+                    repeat: true
+                    running: wave.live
+                    onTriggered: {
+                        const next = wave.levels.slice(Math.max(0, wave.levels.length - wave.count + 1));
+                        next.push(wave.level());
+                        wave.levels = next;
+                    }
+                }
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space1 / 2
+                    Repeater {
+                        model: wave.count
+                        delegate: Rectangle {
+                            required property int index
+                            readonly property real value: {
+                                const at = wave.levels.length - wave.count + index;
+                                return at >= 0 ? wave.levels[at] : 0;
+                            }
+                            width: Metrics.space1
+                            height: Math.max(Metrics.space1, value * wave.height)
+                            radius: width / 2
+                            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                            color: Qt.alpha(root.toneColor, 0.35 + 0.65 * value)
+                        }
+                    }
+                }
+            }
+            ProgressTrack {
+                visible: root.hasProgress
+                width: parent.width
+            }
+            Item {
+                width: 1
+                height: Metrics.space1
+                visible: rowActions.count > 0
+            }
+            ActionRow {
+                id: rowActions
+            }
+        }
+
+        // ---- a ring: the timer ----
+        Row {
+            id: ringBody
+            visible: root.layout === "ring"
+            x: Metrics.space4
+            y: Metrics.space4
+            width: parent.width - 2 * Metrics.space4
+            spacing: Metrics.space5
+            Item {
+                id: ringBox
+                width: 3 * Metrics.controlLarge
+                height: width
+                PentadProgressRing {
+                    anchors.fill: parent
+                    // What is left: the ring empties as the time runs out.
+                    progress: root.hasProgress ? 1 - root.scene.progress : 1
+                    lineWidth: Metrics.space2
+                    color: root.toneColor
+                }
+                PentadText {
+                    anchors.centerIn: parent
+                    text: root.heroText
+                    role: "display"
+                    font.weight: Font.DemiBold
+                    font.features: ({
+                            "tnum": 1
+                        })
+                    color: root.heroColor
+                }
+            }
+            Column {
+                width: parent.width - ringBox.width - parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space1
+                PentadText {
+                    width: parent.width
+                    text: root.titleText
+                    role: "title"
+                    font.weight: Font.DemiBold
+                    color: Theme.tokens.textStrong
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                }
+                PentadText {
+                    width: parent.width
+                    visible: text !== ""
+                    text: root.activity && root.activity.totalSeconds > 0 ? root.text("{minutes} min timer", {
+                        minutes: Math.round(root.activity.totalSeconds / 60)
+                    }) + (root.activity.status === "paused" ? " · " + root.text("paused") : "") : ""
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                }
+                Item {
+                    width: 1
+                    height: Metrics.space2
+                }
+                ActionRow {
+                    id: ringActions
+                }
+            }
+        }
+
+        // ---- the middle: a game ----
+        Column {
+            id: centreBody
+            visible: root.layout === "centre"
+            x: Metrics.space4
+            y: Metrics.space4
+            width: parent.width - 2 * Metrics.space4
+            spacing: Metrics.space1
+            PentadText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.titleText
+                role: "section"
+                font.weight: Font.DemiBold
+                color: Theme.tokens.textStrong
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+            }
+            PentadText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.text("Playing")
+                role: "caption"
+                color: Theme.tokens.textMuted
+            }
+            PentadText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: root.heroText
+                font.pixelSize: Metrics.textHero
+                font.weight: Font.DemiBold
+                font.features: ({
+                        "tnum": 1
+                    })
+                color: root.heroColor
+            }
+            Item {
+                width: 1
+                height: Metrics.space2
+            }
+            ActionRow {
+                id: centreActions
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
+        }
+    }
+
+    component ProgressTrack: Rectangle {
+        objectName: "center-process-progress"
+        height: Metrics.space2 - 2
+        radius: height / 2
+        color: Theme.tokens.layerTrack
+        Rectangle {
+            width: root.hasProgress ? parent.width * root.scene.progress : 0
+            height: parent.height
+            radius: parent.radius
+            color: root.toneColor
+            Behavior on width {
+                PentadSpatialAnimation {}
+            }
+        }
+    }
+
+    component ActionRow: Row {
+        readonly property int count: actionRepeater.count
+        visible: count > 0
+        spacing: Metrics.space2
+        Repeater {
+            id: actionRepeater
+            model: root.scene ? root.scene.actions : []
+            delegate: PentadButton {
+                required property var modelData
+                objectName: "center-process-action"
+                controlHeight: Metrics.controlMedium
+                restFill: Theme.tokens.surfaceOverlay
+                text: root.text(modelData.label)
+                variant: modelData.tone === "primary" ? "primary" : modelData.tone === "danger" ? "danger" : "secondary"
+                leadingIcon: Qt.resolvedUrl("../../assets/icons/material/" + modelData.icon + "-symbolic.svg")
+                onClicked: root.actionRequested(modelData.id)
+            }
+        }
+    }
+}

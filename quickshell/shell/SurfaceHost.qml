@@ -81,6 +81,7 @@ PanelWindow {
     readonly property int shadowRoom: Metrics.overlayShadowRoom
     readonly property int bottomRoom: !sideSurface || sideSurfaceHeightOverride > 0 ? shadowRoom : 0
     // The center panel sets its own width in whole cells (features/center); the shoulders and padding go around it.
+    readonly property bool ownSurface: !sideSurface && !!body.item && body.item.drawsOwnSurface === true
     readonly property real activityWidth: body.item && body.item.implicitWidth > 0 ? body.item.implicitWidth : 420
     implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + shadowRoom
         : activityWidth + 2 * (shoulder + Metrics.activityPadding) + 2 * shadowRoom
@@ -89,7 +90,7 @@ PanelWindow {
             ? Math.min(sideSurfaceHeightOverride, barWindow.screen ? barWindow.screen.height : 800) + bottomRoom
             : 0)
         : Math.min(Math.max(0, (barWindow.screen ? barWindow.screen.height : 800) - services.config.documents.layout.barHeight - 48),
-            Math.max(128, body.implicitHeight + 2 * Metrics.activityPadding)) + bottomRoom
+            Math.max(128, body.implicitHeight + (ownSurface ? 1 : 2) * Metrics.activityPadding)) + bottomRoom
     anchors.top: true
     anchors.bottom: !parked && sideSurface && sideSurfaceHeightOverride <= 0
     anchors.left: shownSurface === 'left'
@@ -270,13 +271,15 @@ PanelWindow {
             across: jellyScale.across
             neck: spread
             visible: !popup.sideSurface
+            // In the bar's colour: the bar wraps what opens from it. A body that draws its own card (the
+            // centre's notch, hanging from the island's lit item) sits right under the bar's edge.
             enabled: popup.surface !== ''
             PentadScrollView {
                 id: scroller
                 x: outline.shoulder + Metrics.activityPadding
-                y: Metrics.activityPadding - outline.baseHeight * (1 - popup.travel) + outline.tucked
+                y: (popup.ownSurface ? 0 : Metrics.activityPadding) - outline.baseHeight * (1 - popup.travel) + outline.tucked
                 width: parent.width - 2 * x
-                height: Math.max(0, outline.baseHeight - 2 * Metrics.activityPadding)
+                height: Math.max(0, outline.baseHeight - (popup.ownSurface ? 1 : 2) * Metrics.activityPadding)
                 contentWidth: availableWidth
                 opacity: popup.contentReveal
                 Loader {

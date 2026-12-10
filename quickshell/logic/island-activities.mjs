@@ -162,14 +162,16 @@ export function opensActivity(activity) {
 // without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
 // leaves the island to the player or the idle logo.
 // `elsewhere` lists the kinds a bar widget of their own shows (widgetKinds), so the island leaves them out.
-export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, tool = '',
+export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
   recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
   downloads = null, elsewhere = [] } = {}) {
   const list = [];
   if (transient && transient.until > now) list.push(transient);
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
-    list.push({ kind: 'recording', elapsedSeconds: elapsed });
+    // What is recorded (the screen or a game) and its sound (capture.mjs recordingAudioModes), for the scene.
+    list.push({ kind: 'recording', elapsedSeconds: elapsed, source: recordingSource === 'game' ? 'game' : 'screen',
+      audio: ['system', 'microphone', 'both', 'none'].includes(recordingAudio) ? recordingAudio : '' });
   }
   if (tool) list.push({ kind: 'tool', tool: String(tool) });
   if (recoloring) list.push({ kind: 'recolor' });
@@ -201,7 +203,10 @@ export function islandActivities({ now = 0, transient = null, recording = false,
   if (downloads && downloads.title !== undefined && (downloads.count > 0))
     list.push({ kind: 'downloads', title: String(downloads.title || ''), count: Math.floor(downloads.count), shaders: downloads.shaders === true,
       progress: Number.isFinite(downloads.progress) ? Math.max(0, Math.min(1, downloads.progress)) : null,
-      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0) });
+      done: Math.max(0, Number(downloads.done) || 0), total: Math.max(0, Number(downloads.total) || 0),
+      // Bytes a second over the last samples (game-hub.mjs downloadRate) and the game's art on disk.
+      rate: Number.isFinite(downloads.rate) && downloads.rate > 0 ? downloads.rate : 0,
+      art: typeof downloads.art === 'string' && downloads.art.startsWith('/') ? downloads.art : '' });
   if (jobs && jobs.count > 0)
     list.push({ kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
       progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null });
@@ -441,6 +446,11 @@ function describe(activity, text, plural) {
       if (activity.title) parts.push(activity.title);
       if (!activity.shaders && activity.total > 0) parts.push(text('{done} of {total}', { done: bytes(activity.done), total: bytes(activity.total) }));
       if (Number.isFinite(activity.progress)) parts.push(`${Math.round(activity.progress * 100)}%`);
+      if (!activity.shaders && activity.rate > 0) {
+        parts.push(text('{rate}/s', { rate: bytes(activity.rate) }));
+        if (activity.total > activity.done)
+          parts.push(text('{time} left', { time: duration(Math.ceil((activity.total - activity.done) / activity.rate), text) }));
+      }
       return { icon: 'activity/download', tone: 'text', busy: true, title, detail: parts.join(' · '), segments: activity.count,
         progress: Number.isFinite(activity.progress) ? activity.progress : null };
     }
