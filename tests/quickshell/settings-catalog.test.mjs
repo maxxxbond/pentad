@@ -17,12 +17,12 @@ const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'pan
 test('catalog has the twenty-two pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
     'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
-  // The notification apps list edits its document through the settings controller, so it sits on
+  // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the
   // switch that reads them, and the widget and game adapter installers sit with what they install;
   // every other panel shows a live device or system service.
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'game-apps', 'game-launch', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources'].includes(item.panel)))
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources'].includes(item.panel)))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));

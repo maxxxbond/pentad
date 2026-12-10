@@ -26,6 +26,11 @@
       "file": "reply-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/reply/materialsymbolsrounded/reply_fill1_20px.svg",
       "sha256": "526bbe5852ccbcd1f1d06d9b13526b26f4d686b92fd5152c5bac63d5b68c0eed"
+    },
+    {
+      "file": "star-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/star/materialsymbolsrounded/star_fill1_20px.svg",
+      "sha256": "f44b380325e9bf43814362f5c7a42931312a4953ed2a5c5e837f99eae7b0f6e5"
     }
   ]
 }

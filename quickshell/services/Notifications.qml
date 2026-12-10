@@ -198,6 +198,17 @@ QtObject {
     function setPresented(key, shown) { if (controller) controller.setPresented(key, shown); }
     // The notch sheet showed these important rows; their light goes out.
     function markRead(keys) { if (controller) controller.markRead(keys); }
+    // Why a record is important (logic/important.mjs importance), or null.
+    function importanceOf(record) { return Important.importance(record, importantSettings); }
+    // "Mark as important" on a card: kind 'person' adds the sender, 'app' the app; on an important
+    // record it takes the person, app or word that made it so off the list.
+    function setImportant(record, important, kind) {
+        if (preview || safeMode || !record) return false;
+        const current = config.documents.interface || {};
+        const next = important ? Important.markImportant(current.importantNotifications, record, kind)
+            : Important.unmarkImportant(current.importantNotifications, record, importantSettings);
+        return config.save("interface", Object.assign({}, current, { importantNotifications: next })) !== "";
+    }
     function setHovered(key, hovered) { if (controller) controller.setHovered(key, hovered); }
     function recoverInvalidStorage() {
         if (config.documentStates.notifications.kind !== "invalid" && config.documentStates.notifications.kind !== "error") return false;

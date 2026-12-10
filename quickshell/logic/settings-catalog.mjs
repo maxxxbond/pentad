@@ -572,6 +572,10 @@ export const pages = [
           keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
           help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
       ] },
+      { id: 'important', label: 'Important', items: [
+        { key: 'importantNotifications', kind: 'text', control: 'panel', panel: 'important-notifications', label: 'Important',
+          keywords: ['important', 'priority', 'people', 'favourite', 'words', 'keywords', 'light', 'notch', 'calls', 'urgent'] },
+      ] },
       { id: 'apps', label: 'Apps', items: [
         { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Apps' },
       ] },

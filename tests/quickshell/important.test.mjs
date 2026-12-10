@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { containsWord, importance, importantDefaults, importantLight, importantQueue, importantSettings,
-  lightAllowed, markImportant, sheetRows, sheetRowsFor, toneHue, toneOf, unmarkImportant, validImportant } from '../../quickshell/logic/important.mjs';
+  isImportantApp, lightAllowed, markChoices, markImportant, sheetRows, sheetRowsFor, toneHue, toneOf, unmarkImportant, validImportant, withImportantApp } from '../../quickshell/logic/important.mjs';
 
 const record = (overrides) => Object.assign({ key: 'k1', app: 'Telegram', desktopEntry: 'org.telegram.desktop',
   category: '', title: 'Mom', body: 'Call me', urgency: 'normal', receivedAt: 1000, read: false, repeat: 1 }, overrides);
@@ -92,6 +92,11 @@ test('mark and unmark important add and remove the sender or the app', () => {
   const appSettings = importantSettings({ importantNotifications: byApp });
   const appRecord = record({ title: 'Build done', app: 'CI', desktopEntry: 'ci' });
   assert.deepEqual(unmarkImportant(byApp, appRecord, appSettings).apps, []);
+  assert.deepEqual(markImportant({}, record({}), 'app'), { apps: [{ key: 'org.telegram.desktop' }] });
+  assert.deepEqual(markImportant({}, record({ title: 'Your build of pentad finished with 3 warnings' }), 'person'), {});
+  assert.deepEqual(markChoices(record({})), [{ kind: 'person', name: 'Mom' },
+    { kind: 'app', key: 'org.telegram.desktop', name: 'Telegram' }]);
+  assert.deepEqual(markChoices(record({ title: 'Your build of pentad finished with 3 warnings' })).map(choice => choice.kind), ['app']);
 });
 
 test('tones turn from the accent around the wheel', () => {
@@ -99,4 +104,17 @@ test('tones turn from the accent around the wheel', () => {
   assert.equal(toneHue(0.25, 0), 0.25);
   assert.equal(toneHue(0.75, 4), 0.25);
   assert.equal(toneHue(-1, 2), 0.25, 'a grey accent has no hue: the wheel starts at red');
+});
+
+test('an app goes on and off the important list from its menu, keeping its words', () => {
+  const on = withImportantApp({ apps: [{ key: 'slack', words: ['deploy'] }] }, 'Org.Telegram.Desktop', true);
+  assert.deepEqual(on.apps, [{ key: 'slack', words: ['deploy'] }, { key: 'org.telegram.desktop' }]);
+  assert.equal(validImportant(on), true);
+  assert.equal(isImportantApp(importantSettings({ importantNotifications: on }), 'org.telegram.desktop'), true);
+  const again = withImportantApp(on, 'slack', true);
+  assert.deepEqual(again.apps.find(app => app.key === 'slack'), { key: 'slack', words: ['deploy'] });
+  const off = withImportantApp(on, 'slack', false);
+  assert.deepEqual(off.apps, [{ key: 'org.telegram.desktop' }]);
+  assert.equal(isImportantApp(importantSettings({ importantNotifications: off }), 'slack'), false);
+  assert.deepEqual(withImportantApp(undefined, '', true), {});
 });

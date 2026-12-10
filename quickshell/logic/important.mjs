@@ -162,19 +162,37 @@ export function lightAllowed(settings, quiet) {
   return !quiet || !isObject(settings) || settings.breakThrough !== false;
 }
 
-// The rules after "Mark as important" on a record: its sender as a person when the title looks like a
-// name, else its app. Returns the stored object, ready for the interface document.
-export function markImportant(stored, record) {
+// The sender a record names, when its title looks like a name (a few short words), else ''.
+export function senderName(record) {
+  const title = String((record && record.title) || '').trim();
+  return title && title.length <= 40 && title.split(/\s+/).length <= 3 ? title : '';
+}
+
+// What "Mark as important" offers for a record: its sender as a person (when the title looks like a
+// name) and its app.
+export function markChoices(record) {
+  const choices = [];
+  const name = senderName(record);
+  if (name) choices.push({ kind: 'person', name });
+  const key = appKey(record);
+  if (key) choices.push({ kind: 'app', key, name: String((record && record.app) || key) });
+  return choices;
+}
+
+// The rules after "Mark as important" on a record: kind 'person' adds its sender, 'app' its app;
+// without a kind, the sender when the title looks like a name, else the app. Returns the stored
+// object, ready for the interface document.
+export function markImportant(stored, record, kind) {
   const value = validImportant(stored) && isObject(stored) ? stored : {};
   const next = Object.assign({}, value);
-  const title = String((record && record.title) || '').trim();
+  const name = kind === 'app' ? '' : senderName(record);
   const key = appKey(record);
   const people = (value.people || []).slice(), apps = (value.apps || []).slice();
-  if (title && title.length <= 40 && title.split(/\s+/).length <= 3) {
-    if (!people.some(person => person.name.toLowerCase() === title.toLowerCase()) && people.length < maxPeople)
-      people.push({ name: title, tone: -1 });
+  if (name) {
+    if (!people.some(person => person.name.toLowerCase() === name.toLowerCase()) && people.length < maxPeople)
+      people.push({ name, tone: -1 });
     next.people = people;
-  } else if (key) {
+  } else if (key && kind !== 'person') {
     if (!apps.some(app => app.key === key) && apps.length < maxApps) apps.push({ key });
     next.apps = apps;
   }
@@ -195,6 +213,24 @@ export function unmarkImportant(stored, record, settings) {
     else next.words = (value.words || []).filter(word => word.trim() !== why.match);
   }
   return next;
+}
+
+// Whether an app (logic/notification-focus.mjs appKey) is on the important list.
+export function isImportantApp(settings, key) {
+  const wanted = String(key || '').trim().toLowerCase();
+  return !!wanted && isObject(settings) && (settings.apps || []).some(app => app.key === wanted);
+}
+
+// The rules with an app put on or taken off the important list, from Settings → Notifications →
+// Applications. Words already kept for the app stay with it while it is on the list.
+export function withImportantApp(stored, key, on) {
+  const value = validImportant(stored) && isObject(stored) ? stored : {};
+  const wanted = String(key || '').trim().toLowerCase();
+  if (!wanted) return value;
+  const apps = (value.apps || []).filter(app => app.key.trim().toLowerCase() !== wanted);
+  const kept = (value.apps || []).find(app => app.key.trim().toLowerCase() === wanted);
+  if (on && apps.length < maxApps) apps.push(kept || { key: wanted });
+  return Object.assign({}, value, { apps });
 }
 
 // The hue of a tone, turned from the accent's around the colour wheel, so every tone keeps the
