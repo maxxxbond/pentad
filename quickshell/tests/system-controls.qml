@@ -6,16 +6,6 @@ import qs.features.system
 ShellRoot {
     id: root
     property var checks: []
-    function findNamed(item, name) {
-        if (!item) return null;
-        if (item.objectName === name) return item;
-        const children = item.children || [];
-        for (let i = 0; i < children.length; i++) {
-            const found = findNamed(children[i], name);
-            if (found) return found;
-        }
-        return null;
-    }
     property string denial: ""
 
     property Services services: Services { preview: true; safeMode: true }
@@ -61,7 +51,7 @@ ShellRoot {
         visible: true
         implicitWidth: 480
         implicitHeight: 700
-        RightPanel { id: panel; x: 20; y: 20; width: 420; services: root.services; outputId: "fixture-output"; presented: true }
+        RightPanel { id: panel; x: 20; y: 20; width: 420; services: root.services; outputId: "fixture-output" }
     }
     BrightnessControls { width: 400; brightness: root.fakeBrightness; services: root.services; visible: false }
     BrightnessControls { id: wheelControl; width: 400; brightness: root.fakeBrightness; services: root.services; visible: false }
@@ -80,19 +70,13 @@ ShellRoot {
             root.checks.push({ name: 'preview-network-is-unavailable-without-operations', passed: root.services.network.state.kind === 'unavailable' && root.services.network.operation === null });
             root.checks.push({ name: 'control-center-keeps-quick-settings-and-compact-ranges', passed:
                 panel.quickSettingsGrid.visible && panel.brightnessControl.visible && panel.audioControls.visible });
-            // The phone is a device: it shows with the other devices, and preview mode has a sample one.
-            const phoneRow = root.findNamed(panel, "device-phone-row");
-            root.checks.push({ name: 'control-center-shows-the-phone-with-the-devices', passed: !!phoneRow && phoneRow.visible
-                && phoneRow.height > 0 && !!root.services.phone.consumers["right-phone:fixture-output"]
-                && !!root.findNamed(panel, "device-phone-ring") });
             const requestId = brightness.adjust(1);
-            const finish = function() {
+            Qt.callLater(function() {
                 root.checks.push({ name: "preview-adjust-denied-without-worker", passed: requestId.startsWith("brightness-") && root.denial === "preview" && brightness.activeWorker === null });
                 console.log("PENTAD_TEST " + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? "pass" : "fail", checks: root.checks }));
                 stop();
                 Qt.quit();
-            };
-            Qt.callLater(finish);
+            });
         }
     }
 }

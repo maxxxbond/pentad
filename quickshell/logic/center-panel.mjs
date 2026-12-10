@@ -38,10 +38,9 @@ export const WIDGETS = Object.freeze({
 });
 
 // The island's menu shows what is happening now; the calendar, tasks and focus live in the right
-// panel's organizer (2026-12-10), so the default sheet has no list and no focus widget. The phone is a
-// device in the right panel and sending files a destination in the left drawer, so no send widget either.
+// panel's organizer (2026-12-10), so the default sheet has no list and no focus widget.
 export function defaultSheet() {
-  return { left: [], right: [], band: ['weather'], under: ['sound-mix'] };
+  return { left: [], right: [], band: ['weather', 'send'], under: ['sound-mix'] };
 }
 
 // A stored sheet made safe: unknown widgets, widgets in a place of the wrong kind and repeats are
@@ -165,6 +164,25 @@ export function weatherSettings(layoutDocument) {
   const item = widgets.find(widget => widget && widget.moduleId === 'pentad.weather' && widget.enabled !== false
     && widget.settings && typeof widget.settings === 'object');
   return item ? item.settings : null;
+}
+
+// How files dropped on the send card leave the computer (interface.sendFiles).
+export const SEND_METHODS = Object.freeze(['auto', 'kdeconnect', 'localsend', 'ask']);
+export const SEND_DEFAULT = 'auto';
+
+// Where a drop on the send card goes: 'phone' (KDE Connect to the paired phone), 'localsend' (the
+// LocalSend app opens with the files, the user picks the device there), 'ask' (the card offers both)
+// or '' (nothing can send, so the card is hidden). A choice that cannot work right now falls back to
+// the one that can, so a drop never lands nowhere.
+export function sendTarget(method, phoneCanShare, localSendInstalled) {
+  const phone = !!phoneCanShare;
+  const local = !!localSendInstalled;
+  const chosen = SEND_METHODS.indexOf(method) >= 0 ? method : SEND_DEFAULT;
+  if (chosen === 'ask' && phone && local) return 'ask';
+  if (chosen === 'localsend' && local) return 'localsend';
+  if (chosen === 'kdeconnect' && phone) return 'phone';
+  if (phone) return 'phone';
+  return local ? 'localsend' : '';
 }
 
 // ---------------------------------------------------------------------------------------------------

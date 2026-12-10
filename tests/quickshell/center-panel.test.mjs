@@ -4,7 +4,8 @@ import { LIST_WIDTH, PLAYER_WIDTH, HALF_WIDTH, LIST_HEIGHT, PLAYER_HEIGHT, BAND_
   defaultSheet, normalizeSheet, sheetLayout }
   from '../../quickshell/logic/center-panel.mjs';
 import * as Panel from '../../quickshell/logic/center-panel.mjs';
-import { weatherSettings } from '../../quickshell/logic/center-panel.mjs';
+import { weatherSettings, sendTarget, SEND_METHODS } from '../../quickshell/logic/center-panel.mjs';
+import { defaults as configDefaults, parseDocument } from '../../quickshell/logic/config.mjs';
 
 // A full sheet for the layout engine: a list beside the player and every small widget. The island's
 // menu itself no longer shows the agenda or focus (see defaultSheet), but the engine still lays out lists.
@@ -21,13 +22,13 @@ test('a full sheet is the player beside the agenda, a band of three and the shel
     [['focus', 0, HALF_WIDTH], ['weather', HALF_WIDTH, HALF_WIDTH], ['send', PLAYER_WIDTH, LIST_WIDTH]]);
 });
 
-test('the default sheet shows what is happening now: no agenda, no focus, no send', () => {
-  assert.deepEqual(defaultSheet(), { left: [], right: [], band: ['weather'], under: ['sound-mix'] });
+test('the default sheet shows what is happening now: no agenda, no focus', () => {
+  assert.deepEqual(defaultSheet(), { left: [], right: [], band: ['weather', 'send'], under: ['sound-mix'] });
   const sheet = sheetLayout(defaultSheet(), null, { lyrics: true });
   assert.deepEqual(sheet.regions.map(region => region.id), ['music']);
   assert.ok(sheet.band.cells.every(cell => cell.id !== 'focus' && cell.id !== 'agenda'));
   const cards = Panel.cardLayout(defaultSheet(), { 'sound-mix': false }, {}).cards.map(card => card.id);
-  assert.ok(cards.indexOf('agenda') < 0 && cards.indexOf('focus') < 0 && cards.indexOf('send') < 0);
+  assert.ok(cards.indexOf('agenda') < 0 && cards.indexOf('focus') < 0);
 });
 
 test('every divider of the band continues a divider above it', () => {
@@ -120,6 +121,25 @@ test('the weather card reads the first enabled weather widget', () => {
   assert.equal(weatherSettings(null), null);
 });
 
+test('a drop on the send card goes the chosen way, or the way that works', () => {
+  assert.equal(sendTarget('auto', true, true), 'phone');
+  assert.equal(sendTarget('auto', false, true), 'localsend');
+  assert.equal(sendTarget('auto', false, false), '');
+  assert.equal(sendTarget('localsend', true, true), 'localsend');
+  assert.equal(sendTarget('localsend', true, false), 'phone');
+  assert.equal(sendTarget('kdeconnect', false, true), 'localsend');
+  assert.equal(sendTarget('ask', true, true), 'ask');
+  assert.equal(sendTarget('ask', false, true), 'localsend');
+  assert.equal(sendTarget('anything', true, false), 'phone');
+});
+
+test('interface.sendFiles defaults to auto and keeps only known methods', () => {
+  assert.equal(configDefaults.interface.sendFiles, 'auto');
+  assert.equal(parseDocument('interface', '{}').value.sendFiles, 'auto');
+  for (const method of SEND_METHODS)
+    assert.equal(parseDocument('interface', JSON.stringify({ ...configDefaults.interface, sendFiles: method })).value.sendFiles, method);
+  assert.equal(parseDocument('interface', '{"sendFiles":"bluetooth"}').ok, false);
+});
 
 test('cards: content sets the size and the columns end on one line', async () => {
   const { cardLayout, defaultSheet, listHeight, GAP } = await import('../../quickshell/logic/center-panel.mjs');

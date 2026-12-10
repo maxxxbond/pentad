@@ -1,3 +1,4 @@
 CenterPanel 1.0 CenterPanel.qml
 CenterCard 1.0 CenterCard.qml
+SendTile 1.0 SendTile.qml
 WeatherTile 1.0 WeatherTile.qml

@@ -6,7 +6,7 @@ Panels opened by drag close 220 ms after the drag leaves their interaction area;
 
 Content the tools cannot use (anything but a URI list or plain text, for example a web image offered only as HTML) is refused over the left zone. A drag that rests there for the dwell is told why: a fainter capsule appears over the left group and stands still, and the bar's tooltip reads "Інструменти беруть файли, посилання й текст" / "Tools take files, links and text". The entering event of every drag is accepted so the bar keeps tracking it; later moves over a place that does not take it are refused.
 
-In the left drawer, the Stash strip at the top takes drops, and so do the destinations along the bottom of the drop plan: "Keep in Stash" and, while sending works, the phone or LocalSend. The Stash accepts local file URI lists, web-image HTML, bookmarks and text. It deduplicates stored entries and keeps local originals in place. Its rows and photos export CopyAction URI lists without moving: the local file while it exists, otherwise the web address (the image itself for a web image, the page for a link or a Spotify track), which also goes as `text/plain`. Notes do not drag out. A send destination sends files and links through KDE Connect ([phone.md](phone.md)) or hands local files to LocalSend as separate decoded absolute paths, as Settings → Network → Sending files chooses (below).
+In the left drawer, the Stash strip at the top takes drops; in the center panel, the send card does. The Stash accepts local file URI lists, web-image HTML, bookmarks and text. It deduplicates stored entries and keeps local originals in place. Its rows and photos export CopyAction URI lists without moving: the local file while it exists, otherwise the web address (the image itself for a web image, the page for a link or a Spotify track), which also goes as `text/plain`. Notes do not drag out. The send card sends files and links through KDE Connect ([phone.md](phone.md)) or hands local files to LocalSend as separate decoded absolute paths, as Settings → Network → Sending files chooses ([center-panel.md](center-panel.md)).
 
 The sidebar accepts URI lists and plain text including charset MIME variants. Typed compatibility checks preserve the selected tool and draft on unsupported input. A refused drop says why in a hint at the point of release for four seconds, and the reason stays in the drawer until the next attempt. General drops offer compatible tools and quick actions (see Sidebar drag mode); targeted drops populate the selected tool, requiring replace/append when a draft already exists unless they arrive through a quick action. Drops never run a tool or send an AI request. Local file type/content checks use the existing bounded reader.
 
@@ -236,18 +236,3 @@ Use one route, not both: leave the Settings switch off when hyprpm manages the p
 ### Verification
 
 `tests/tools/test_pentad_hypr_plugin.py` builds a stand-in library with the real CMake against a fake `hyprctl` and `hyprland.pc`, and covers build, load, unload, the rebuild after a Hyprland update, the crash guard and each missing piece. The plugin's behaviour inside a real Hyprland and the Settings rows in the real shell need a manual check.
-
-## Sending files
-
-Settings → Network → Sending files → "Send files with" (`interface.sendFiles`): Automatic (default),
-KDE Connect, LocalSend or Ask each time. `sendTarget` in `logic/send-files.mjs` turns the choice into
-where a drop goes, falling back to the way that works right now, so a drop never lands nowhere:
-
-- Automatic: a paired phone in reach that takes files gets them through KDE Connect, else LocalSend
-  opens with them (the user picks the device there).
-- KDE Connect or LocalSend: that way while it works, else the other.
-- Ask each time: with both available the drop plan shows both, and where the files are released
-  decides (`sendTargets`); with one available it is used.
-
-LocalSend counts as available when `localsend` is on `PATH`, checked each time the drawer or the right panel is shown. It gets
-the files as separate decoded absolute paths, never a shell string.

@@ -7,8 +7,8 @@ import '../../logic/tool-catalog.mjs' as Tools
 
 // The catalog while something is dragged over the drawer. On top, the held item; under the
 // pointer it turns into what a release would produce. Then up to four one-step targets, the
-// tools that take the input (the rest fold away instead of greying out) and, along the bottom, the
-// destinations: the Stash, which always keeps it, and the phone or LocalSend when sending works. Targets never move under the pointer: only the header changes.
+// tools that take the input (the rest fold away instead of greying out) and the Stash, which
+// always keeps it. Targets never move under the pointer: only the header changes.
 Item {
     id: root
     required property var sidebar
@@ -50,7 +50,6 @@ Item {
             const info = root.sidebar.enterDrag(drag, target);
             // A one-step target is listed only for input it takes.
             const takes = aim.kind === 'stash' ? root.sidebar.stashWritable
-                : aim.kind === 'send' ? root.sidebar.fileSender.takes(aim.target, info.items)
                 : aim.kind === 'tool' ? root.sidebar.toolAccepts(aim.toolId, info) : !!info.mime;
             root.sidebar.offer(drag, takes);
             if (takes) root.sidebar.aimAt(aim, target);
@@ -59,7 +58,6 @@ Item {
         onExited: { root.sidebar.aimAway(aim); root.sidebar.leaveDrag(); }
         onDropped: function(drop) {
             if (aim.kind === 'stash') root.sidebar.dropOnStash(drop, target);
-            else if (aim.kind === 'send') root.sidebar.dropOnSend(drop, aim.target, target);
             else root.sidebar.dropOnTile(drop, aim.kind === 'tool' ? { toolId: aim.toolId } : target.tile, target);
         }
     }
@@ -205,7 +203,7 @@ Item {
     // since the wheel is silent during a drag.
     Flickable {
         id: body
-        anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Metrics.space5; bottom: destinations.top; bottomMargin: Metrics.space3 }
+        anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Metrics.space5; bottom: stash.top; bottomMargin: Metrics.space3 }
         contentWidth: width
         contentHeight: bodyColumn.implicitHeight
         clip: true
@@ -439,87 +437,49 @@ Item {
         }
     }
 
-    // Where the held item can go as it is: the Stash keeps anything, so a drag always has somewhere to
-    // go; the phone or LocalSend sit beside it while sending works (Settings → Network → Sending files).
-    component Destination: Item {
-        id: cell
-        required property var aim
-        required property string symbol
-        required property string title
-        property string note: ''
-        readonly property bool hot: drop.hot
-        height: 56
+    // The Stash keeps anything, so a drag always has somewhere to go.
+    Item {
+        id: stash
+        objectName: 'sidebar-drop-stash'
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: root.sidebar.stashWritable ? 56 : 0
+        visible: height > 0
+        transform: Arrival { order: 4 }
         ContinuousSurface {
             anchors.fill: parent
             extent: Metrics.radiusCard
-            fill: cell.hot ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            fill: stashDrop.hot ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
             Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
             DropOutline {
                 anchors { fill: parent; margins: Metrics.space1 }
                 extent: Metrics.radiusCard - Metrics.space1
-                visible: cell.hot
-                active: cell.hot
+                visible: stashDrop.hot
+                active: stashDrop.hot
                 strokeWidth: 1.5; dashLength: 6; gapLength: 5
             }
         }
         PentadIcon {
-            id: cellIcon
+            id: stashIcon
             x: Metrics.space4; anchors.verticalCenter: parent.verticalCenter
-            source: Qt.resolvedUrl('../../assets/icons/material/' + cell.symbol + '-symbolic.svg')
+            source: Qt.resolvedUrl('../../assets/icons/material/tools/folder-open-symbolic.svg')
             pixelSize: Metrics.statusIcon
-            color: cell.hot ? Theme.tokens.accent : Theme.tokens.textMuted
+            color: stashDrop.hot ? Theme.tokens.accent : Theme.tokens.textMuted
             Accessible.ignored: true
         }
         PentadText {
-            anchors { left: cellIcon.right; leftMargin: Metrics.space3; right: noteText.visible ? noteText.left : parent.right; rightMargin: Metrics.space4; verticalCenter: parent.verticalCenter }
-            text: cell.title
+            anchors { left: stashIcon.right; leftMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
+            text: root.sidebar.tr('Keep in Stash')
             font.weight: Font.Medium; color: Theme.tokens.textStrong
-            wrapMode: Text.NoWrap; elide: Text.ElideRight
         }
         PentadText {
-            id: noteText
             anchors { right: parent.right; rightMargin: Metrics.space4; verticalCenter: parent.verticalCenter }
-            visible: !!cell.note
-            text: cell.note
+            text: root.sidebar.tr('For later')
             role: 'caption'; color: Theme.tokens.textMuted
         }
         Target {
-            id: drop
+            id: stashDrop
             anchors.fill: parent
-            aim: cell.aim
-        }
-    }
-    Row {
-        id: destinations
-        objectName: 'sidebar-drop-destinations'
-        readonly property var sendTargets: root.sidebar.fileSender.targets
-        readonly property int count: (root.sidebar.stashWritable ? 1 : 0) + sendTargets.length
-        readonly property real cellWidth: count > 0 ? (width - (count - 1) * spacing) / count : 0
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: count > 0 ? 56 : 0
-        visible: count > 0
-        spacing: Metrics.space2
-        transform: Arrival { order: 4 }
-        Destination {
-            objectName: 'sidebar-drop-stash'
-            visible: root.sidebar.stashWritable
-            width: destinations.cellWidth
             aim: ({ kind: 'stash' })
-            symbol: 'tools/folder-open'
-            title: root.sidebar.tr('Keep in Stash')
-            // Alone it has room to say what it is for.
-            note: destinations.count === 1 ? root.sidebar.tr('For later') : ''
-        }
-        Repeater {
-            model: destinations.sendTargets
-            delegate: Destination {
-                required property string modelData
-                objectName: 'sidebar-drop-send-' + modelData
-                width: destinations.cellWidth
-                aim: ({ kind: 'send', target: modelData, name: root.sidebar.fileSender.label(modelData) })
-                symbol: root.sidebar.fileSender.symbol(modelData)
-                title: root.sidebar.fileSender.label(modelData)
-            }
         }
     }
 }

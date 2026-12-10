@@ -130,7 +130,7 @@ export function heldSummary(items) {
 }
 
 // What a release on `target` would do, for the header while the target is under the pointer.
-// target: { kind: 'action', tile } | { kind: 'tool', toolId } | { kind: 'stash' } | { kind: 'send', target, name }.
+// target: { kind: 'action', tile } | { kind: 'tool', toolId } | { kind: 'stash' }.
 export function dropPreview(items, target, names = {}) {
   const list = items || [];
   if (!target || !list.length) return null;
@@ -138,12 +138,6 @@ export function dropPreview(items, target, names = {}) {
   const from = { title: held.title, detail: held.detail };
   if (target.kind === 'stash')
     return { from, to: { title: label('Stash'), detail: label('Kept for later') }, note: label('Nothing is copied'), release: label('Release to keep') };
-  if (target.kind === 'send') {
-    // The phone gets a copy over KDE Connect; LocalSend opens with the files and asks for the device.
-    if (target.target === 'localsend')
-      return { from, to: { title: label('LocalSend'), detail: label('You pick the device there') }, note: label('Nothing is moved'), release: label('Release to open') };
-    return { from, to: { title: label('{name}', { name: target.name || '' }), detail: label('A copy goes to the phone') }, note: label('Nothing is moved'), release: label('Release to send') };
-  }
   if (target.kind === 'tool') {
     const name = names[target.toolId] || target.toolId;
     return { from, to: { title: label('{name}', { name }), detail: label('Opens with it loaded') }, note: label('You pick the action there'), release: label('Release to open') };
