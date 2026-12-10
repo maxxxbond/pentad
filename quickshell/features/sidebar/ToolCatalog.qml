@@ -28,10 +28,10 @@ Item {
     // The tools are a sheet under the info widgets. At rest it shows the search and the pinned
     // tiles; it opens over the widgets for the whole catalog, and stays open while it is in use.
     property bool expanded: false
-    readonly property bool open: !sidebar.hasGlance || expanded || !resting || search.activeFocus || !!search.text
+    readonly property bool open: !sidebar.sheetRests || expanded || !resting || search.activeFocus || !!search.text
     // Over the widgets: the sheet is open or the drop plan is shown.
     readonly property bool covering: open || dragging
-    readonly property real restingHeight: sidebar.hasGlance ? sheetTop.implicitHeight + restingTools.implicitHeight : height
+    readonly property real restingHeight: sidebar.sheetRests ? sheetTop.implicitHeight + restingTools.implicitHeight : height
     objectName: 'sidebar-catalog'
 
     function collapse() {
@@ -115,7 +115,7 @@ Item {
         objectName: 'sidebar-tool-sheet'
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.covering ? root.height : root.restingHeight
-        Behavior on height { enabled: root.sidebar.hasGlance; PentadSpatialAnimation {} }
+        Behavior on height { enabled: root.sidebar.sheetRests; PentadSpatialAnimation {} }
         clip: true
         opacity: root.dragging ? 0 : 1
         visible: opacity > 0
@@ -128,7 +128,7 @@ Item {
             Item {
                 id: grip
                 objectName: 'sidebar-sheet-grip'
-                visible: root.sidebar.hasGlance
+                visible: root.sidebar.sheetRests
                 width: parent.width
                 height: 20
                 Accessible.role: Accessible.Button
@@ -178,7 +178,7 @@ Item {
                 Keys.onEnterPressed: root.openCurrent()
                 Keys.onEscapePressed: function(event) {
                     if (text) root.state.searchQuery = '';
-                    else if (root.sidebar.hasGlance && root.open) root.collapse();
+                    else if (root.sidebar.sheetRests && root.open) root.collapse();
                     else event.accepted = false;
                 }
             }

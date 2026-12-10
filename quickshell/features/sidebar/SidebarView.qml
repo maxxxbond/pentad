@@ -63,9 +63,12 @@ Item {
     readonly property alias shelfGrid: stashQuick
     property bool stashDragAwake: false
     // The room the strip and its gap take above the widgets and the tools.
-    readonly property real stashBlock: stashSection.visible ? stashSection.height + Metrics.space3 : 0
+    readonly property real stashBlock: stashSection.shown ? stashSection.height + Metrics.space3 : 0
     // Info widgets placed in the drawer; with none, the tools take the whole drawer.
     readonly property bool hasGlance: root.visiblePlacements.length > 0
+    // The tools rest as a sheet at the bottom whenever something stands above them: the Stash or
+    // info widgets. With neither, they take the whole drawer.
+    readonly property bool sheetRests: root.hasGlance || stashSection.shown
     property string dragSignature: ''
     // The pointer of a drag over the drawer, in drawer coordinates, for the card that trails it.
     property point dragPoint: Qt.point(0, 0)
@@ -416,20 +419,28 @@ Item {
             root.loadUris(parsed.items.map(item => item.uri || item.value), '');
         }
     }
-    // Things first: the newest kept things in one row, a drop in, a drag out, and the count that opens
-    // the whole Stash. It stays above the widgets, the tools sheet and an open tool.
+    // Things first: the Stash stands at the top of the drawer (its newest photos and entries, a drop
+    // in, a drag out, All of Stash), the widgets under it and the tools sheet rests at the bottom.
+    // Like the widgets, it gives way when the sheet opens or a tool is open.
     Item {
         id: stashSection
         objectName: 'sidebar-stash'
-        visible: !!root.services.shelf
+        readonly property bool shown: !!root.services.shelf && !root.toolState.selectedTool
+        readonly property bool covered: catalog.covering && root.sheetRests
+        visible: shown && opacity > 0
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
-        height: visible ? stashQuick.implicitHeight : 0
+        height: shown ? stashQuick.implicitHeight : 0
+        opacity: covered ? 0 : 1
+        scale: covered ? 0.94 : 1
+        transformOrigin: Item.Top
+        Behavior on opacity { PentadEffectsAnimation {} }
+        Behavior on scale { PentadSpatialAnimation {} }
         StashQuick {
             id: stashQuick
             objectName: 'sidebar-stash-quick'
             width: parent.width
             height: implicitHeight
-            strip: true
+            strip: false
             services: root.services
             readOnly: root.services.preview === true || root.services.safeMode === true
             dragAwake: root.stashDragAwake
@@ -440,15 +451,12 @@ Item {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: stashSection.bottom; bottom: parent.bottom
-            leftMargin: Metrics.space4; rightMargin: Metrics.space4; bottomMargin: Metrics.space5
-            topMargin: stashSection.visible ? Metrics.space3 : 0 }
+        anchors { fill: parent; margins: Metrics.space4; bottomMargin: Metrics.space5 }
     }
     Item {
         id: workspaceHeader
         visible: !!root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: stashSection.bottom; leftMargin: Metrics.space4; rightMargin: Metrics.space4
-            topMargin: stashSection.visible ? Metrics.space3 : 0 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
         height: visible ? 34 : 0
         SidebarButton {
             id: backButton

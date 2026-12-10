@@ -250,7 +250,7 @@ test('the panel by default shows what goes on now: no agenda and no Stash shelf'
   const { cardLayout, nowSheet, normalizeSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
   assert.deepEqual(normalizeSheet(nowSheet()), nowSheet());
   const idle = cardLayout(nowSheet(), { focus: false, 'sound-mix': false, stash: false }, {});
-  assert.deepEqual(idle.cards.map(card => card.id), ['music', 'weather', 'send']);
+  assert.deepEqual(idle.cards.map(card => card.id), ['music']);
   assert.equal(idle.cards[0].width, PLAYER_WIDTH);
   // A running focus session is a process: it takes the first place beside the player.
   const focusing = cardLayout(nowSheet(), { focus: true, 'sound-mix': false, stash: false }, {});
