@@ -74,9 +74,6 @@ Column {
         // is deepened until it reads there.
         return Theme.readable(tone ? Qt.hsla(tone.hue, tone.saturation, tone.lightness, 1) : "#adad9e");
     }
-    // On the island's sheet colour means state, as in the control center: the cover's colour stays in
-    // the cover, the seek and the switched-on toggles take the accent, and play is a neutral disc.
-    readonly property color tone: sheet ? Theme.tokens.accent : artAccent
     spacing: sheet ? Metrics.space2 + 2 : Metrics.space3
     width: 420
     visible: !!player
@@ -332,7 +329,7 @@ Column {
                     }
                 }
             }
-            // The sheet's own arrangement: the title on one line with the artist under it, the
+            // The sheet's own arrangement: the title on up to two lines with the artist under it, the
             // play button at the top right, the time with the two toggles on one quiet line and the
             // seek wave along the bottom of the cover.
             Item {
@@ -351,14 +348,14 @@ Column {
                         role: "section"
                         font.weight: Font.Medium
                         renderType: Text.NativeRendering
-                        // One line, as every title in the control center: the time keeps its place.
-                        wrapMode: Text.NoWrap
+                        maximumLineCount: 2
                         elide: Text.ElideRight
                     }
                     PentadText {
                         width: parent.width
                         text: root.player ? (root.player.artist || "Unknown artist") + (root.player.album ? " · " + root.player.album : "") : ""
-                        role: "body"
+                        // Under a title of two lines the artist steps down a size to leave the time its line.
+                        role: sheetTitle.lineCount > 1 ? "caption" : "body"
                         color: Theme.tokens.textMuted
                         renderType: Text.NativeRendering
                         wrapMode: Text.NoWrap
@@ -375,7 +372,7 @@ Column {
                     glyphPixelSize: 24
                     cornerRadius: pausedProminent ? 12 : diameter / 2
                     pausedProminent: !root.player || root.player.playback !== "playing"
-                    accent: Theme.tokens.text
+                    accent: root.artAccent
                     enabled: !!root.player && !!root.player.canPlayPause
                     onPressed: root.services.media.command(root.player.id, "play-pause")
                 }
@@ -401,7 +398,7 @@ Column {
                             text: "Song lyrics"
                             glyph: "lyrics"
                             selected: root.lyricsOpen
-                            accent: root.lyricsMode === "synced" || root.lyricsMode === "plain" ? root.tone : Theme.tokens.textMuted
+                            accent: root.lyricsMode === "synced" || root.lyricsMode === "plain" ? root.artAccent : Theme.tokens.textMuted
                             diameter: 24
                             glyphPixelSize: 15
                             Accessible.name: root.lyricsTooltip === "Song lyrics" ? "Song lyrics" : "Song lyrics. " + root.lyricsTooltip
@@ -411,7 +408,7 @@ Column {
                             text: "Karaoke in Dynamic Island"
                             glyph: "mic"
                             selected: root.karaokeEnabled
-                            accent: root.tone
+                            accent: root.artAccent
                             diameter: 24
                             glyphPixelSize: 15
                             onPressed: root.karaokeChanged(!root.karaokeEnabled)
@@ -428,7 +425,7 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Previous track"
                         glyph: "skip_previous"
-                        accent: root.tone
+                        accent: root.artAccent
                         diameter: 24
                         glyphPixelSize: 22
                         enabled: !!root.player && !!root.player.canPrevious
@@ -442,14 +439,14 @@ Column {
                         player: root.player
                         services: root.services
                         positionMicros: root.positionMicros
-                        accent: root.tone
+                        accent: root.artAccent
                         onSeekRequested: (playerId, trackId, micros, revision) => root.seekTo(playerId, trackId, micros, revision)
                     }
                     MediaButton {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Next track"
                         glyph: "skip_next"
-                        accent: root.tone
+                        accent: root.artAccent
                         diameter: 24
                         glyphPixelSize: 22
                         enabled: !!root.player && !!root.player.canNext
@@ -602,7 +599,7 @@ Column {
         player: root.player
         positionMicros: root.positionMicros
         karaoke: root.karaokeEnabled
-        accent: root.tone
+        accent: root.artAccent
         outputId: root.outputId
     }
 
