@@ -23,6 +23,9 @@ Column {
     // On the island's sheet the player lies flat: no surface of its own, no source row above it, and
     // the song text is the lines only, in the room `lyricsRoom` leaves under the player.
     property bool sheet: false
+    // The sources show over the cover on hover or keyboard focus (name, dots, side arrows; a press on a
+    // side, the wheel or the arrow keys switch) instead of a row above the player. Always so on the sheet.
+    property bool coverSources: sheet
     property real lyricsRoom: 180
     signal karaokeChanged(bool enabled)
     property var mediaState: services.media.state
@@ -134,7 +137,7 @@ Column {
 
     MediaSourceSelector {
         width: parent.width
-        visible: !root.sheet
+        visible: !root.sheet && !root.coverSources
         services: root.services
         players: root.players
         currentId: root.player ? String(root.player.id) : String(root.mediaValue.selectedId || "")
@@ -221,12 +224,12 @@ Column {
                     maskSource: coverMaskTexture
                     visible: cover.status === Image.Ready
                 }
-                // On the sheet the sources have no row of their own: they show over the cover, and only
+                // With coverSources the sources have no row of their own: they show over the cover, and only
                 // while the pointer or the keyboard is on it. A press on a side or the wheel switches.
                 ContinuousSurface {
                     id: sourceVeil
                     objectName: 'music-cover-sources'
-                    readonly property bool switchable: root.sheet && root.players.length > 1
+                    readonly property bool switchable: root.coverSources && root.players.length > 1
                     readonly property bool shown: switchable && (coverHover.hovered || coverKeys.activeFocus)
                     anchors.fill: parent
                     extent: Math.max(0, Metrics.radiusBlock - 12)
@@ -406,7 +409,7 @@ Column {
                         }
                         MediaButton {
                             text: "Karaoke in Dynamic Island"
-                            glyph: "mic"
+                            glyph: "mic_external_on"
                             selected: root.karaokeEnabled
                             accent: root.artAccent
                             diameter: 24
@@ -493,7 +496,7 @@ Column {
                         }
                         MediaButton {
                             text: "Karaoke in Dynamic Island"
-                            glyph: "mic"
+                            glyph: "mic_external_on"
                             selected: root.karaokeEnabled
                             accent: root.artAccent
                             diameter: 26

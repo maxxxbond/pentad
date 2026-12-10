@@ -303,6 +303,8 @@ Item {
                 // The full player: its card takes the cover's colour with the live sound wave behind
                 // the controls, the source on top, the song text with its search and timing below.
                 sheet: false
+                // No source row above it: the sources show over the cover on hover.
+                coverSources: true
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false
