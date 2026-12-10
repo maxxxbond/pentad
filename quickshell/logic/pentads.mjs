@@ -4,6 +4,10 @@
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+// A list read back through QML (a Repeater's modelData, a QVariantMap) is a Qt sequence: it has a
+// length and indexes but Array.isArray is false. Placement lists are read as plain arrays either way.
+export const listLike = value => (Array.isArray(value) ? value
+  : value !== null && typeof value === 'object' && Number.isInteger(value.length) && value.length >= 0 ? Array.prototype.slice.call(value) : value);
 
 // kind 'menu' = side panel (sizes Icon/Row/Tile), kind 'bar' = bar section (sizes Icon/Label/Full).
 export const zones = Object.freeze([
@@ -121,7 +125,7 @@ export function validatePlacementSettings(settings, { allowed = zoneIds } = {}) 
   for (const key of Object.keys(settings)) {
     if (!isReservedKey(key)) continue;
     if (!reservedKeys.includes(key)) { errors.push(`settings.${key} is not a reserved placement key`); continue; }
-    const v = settings[key];
+    const v = key === '_zones' ? listLike(settings[key]) : settings[key];
     if (key === '_zones') {
       if (!Array.isArray(v) || !v.length || new Set(v).size !== v.length || v.some(id => !isZone(id))) errors.push('settings._zones must be a unique non-empty array of sections');
       else if (v.some(id => !allowed.includes(id))) errors.push('settings._zones contains a section the widget does not support');
@@ -146,6 +150,22 @@ export function validatePlacementSettings(settings, { allowed = zoneIds } = {}) 
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true, value };
+}
+
+// Drops the reserved placement keys that do not validate (an empty or duplicated _zones, a
+// position out of range...), keeping every other setting. A widget with a broken _zones falls back
+// to its legacy slot instead of failing the whole layout document. Returns { settings, dropped }.
+export function repairPlacementSettings(settings, { allowed = zoneIds } = {}) {
+  if (!object(settings)) return { settings: {}, dropped: [] };
+  const result = {};
+  const dropped = [];
+  for (const key of Object.keys(settings)) {
+    if (!isReservedKey(key)) { result[key] = settings[key]; continue; }
+    const checked = validatePlacementSettings({ [key]: settings[key] }, { allowed });
+    if (checked.ok) result[key] = checked.value[key];
+    else dropped.push(key);
+  }
+  return { settings: result, dropped };
 }
 
 // Full resolved placement of a widget instance (defaults filled in) for UI and consumers.
