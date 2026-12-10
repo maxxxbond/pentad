@@ -9,6 +9,7 @@ import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic
 import "../../logic/drag-drop.mjs" as DropLogic
+import "../../logic/firewall.mjs" as FirewallLogic
 import "../../logic/phone.mjs" as PhoneLogic
 import "../../logic/shelf.mjs" as ShelfLogic
 
@@ -47,14 +48,54 @@ Item {
         else
             phoneService.release(phoneConsumer);
     }
-    Component.onDestruction: if (phoneService)
-        phoneService.release(phoneConsumer)
+    Component.onDestruction: {
+        if (phoneService)
+            phoneService.release(phoneConsumer);
+        if (firewallService)
+            firewallService.release(firewallConsumer);
+    }
+
+    // With KDE Connect running and no phone in reach, a firewall that keeps KDE Connect out is the
+    // likely reason; the firewall is read only then, while the panel is open.
+    readonly property var firewallService: stashServices && stashServices.firewall ? stashServices.firewall : null
+    readonly property string firewallConsumer: "center-firewall:" + outputId
+    readonly property bool firewallWanted: presented && !!firewallService && !!phoneService && phoneService.state.kind === "ready" && !phone
+    onFirewallWantedChanged: if (firewallService) {
+        if (firewallWanted)
+            firewallService.acquire(firewallConsumer);
+        else
+            firewallService.release(firewallConsumer);
+    }
+    readonly property bool phoneBlocked: firewallWanted && FirewallLogic.blocks(firewallService.state, "kdeconnect")
+    property string firewallRequest: ""
+    Connections {
+        target: root.firewallService
+        function onCommandFinished(requestId, result) {
+            if (requestId !== root.firewallRequest)
+                return;
+            root.firewallRequest = "";
+            if (result.ok) {
+                // Ask KDE Connect to look for phones again now that they can answer.
+                if (root.phoneService)
+                    root.phoneService.discover();
+            } else if (result.reason !== "denied") {
+                root.sendDoneText = root.tr(FirewallLogic.errorText(result.reason));
+                root.sendPhase = "done";
+                sendDoneShown.restart();
+            }
+        }
+    }
+    function allowPhone() {
+        if (readOnly || !firewallService || firewallRequest !== "")
+            return;
+        firewallRequest = firewallService.allow("kdeconnect");
+    }
 
     // How a drop on the send card leaves: Settings → Network → Sending files, or the way that works.
     readonly property string sendMethod: stashServices && stashServices.config && stashServices.config.documents.interface ? stashServices.config.documents.interface.sendFiles || CenterLogic.SEND_DEFAULT : CenterLogic.SEND_DEFAULT
     property bool localSendInstalled: false
     property string localSendExecutable: "localsend"
-    readonly property string sendTarget: CenterLogic.sendTarget(sendMethod, PhoneLogic.can(phone, "share"), localSendInstalled)
+    readonly property string sendTarget: CenterLogic.sendTarget(sendMethod, PhoneLogic.can(phone, "share"), localSendInstalled, phoneBlocked)
     // LocalSend is looked up each time the panel opens, so installing it needs no restart.
     Process {
         id: localSendProbe
@@ -393,7 +434,9 @@ Item {
             dragAwake: root.dragAwake
             phase: root.sendPhase
             doneText: root.sendDoneText
+            allowing: root.firewallRequest !== ""
             onAction: name => root.phoneAction(name)
+            onAllowRequested: root.allowPhone()
             onFilesDropped: drop => root.receiveSendDrop(drop)
             onChosen: target => {
                 const uris = sendCard.waiting;

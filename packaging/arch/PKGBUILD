@@ -31,6 +31,7 @@ optdepends=(
   'bluez-utils: Bluetooth'
   'tailscale: Tailscale toggle'
   'kdeconnect: phone link'
+  'firewalld: firewall settings'
   'pacman-contrib: update checks'
   'upower: battery status, warnings and charge limit'
   'power-profiles-daemon: power profiles'

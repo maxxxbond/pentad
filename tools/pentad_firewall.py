@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""Read and change firewalld for Settings → Network → Firewall and the cards it blocks.
+
+  status        {"operation": "status"}
+  service       {"operation": "service", "service": "kdeconnect", "enabled": true}
+  ports         {"operation": "ports", "ports": ["53317/tcp", "53317/udp"], "enabled": true}
+  zone          {"operation": "zone", "zone": "home" | "public"}
+  running       {"operation": "running", "enabled": true}
+
+One JSON request line on stdin, one JSON reply line on stdout.
+
+Reads go through `firewall-cmd`, `nmcli`, `ip` and `systemctl` as the user. Changes need an
+administrator, so firewalld and systemd ask polkit, and the desktop's polkit agent (Pentad's own
+password dialog) asks for the password; nothing here runs sudo. A rule is changed both for now and
+permanently, in the zone of the connection that carries the default route, so it survives a reboot
+and applies at once. Rule changes use firewalld's own Python client (installed with firewalld) in
+this one process, so polkit asks once for the whole change instead of once per firewall-cmd run;
+without it they fall back to firewall-cmd.
+
+`status` replies {"ok": true, "installed", "running", "enabled", "zone", "interface", "connection",
+"services": [...], "ports": ["53317/tcp", ...], "available": [...]}; without firewalld it replies
+{"ok": true, "installed": false}.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+TIMEOUT = 8
+# A write may wait on the polkit password dialog.
+WRITE_TIMEOUT = 65
+SERVICE = re.compile(r'^[a-z0-9][a-z0-9_.-]{0,63}$')
+PORT = re.compile(r'^(\d{1,5})(?:-(\d{1,5}))?/(tcp|udp)$')
+DEVICE = re.compile(r'^[A-Za-z0-9_.:@-]{1,32}$')
+UUID = re.compile(r'^[0-9a-fA-F-]{8,64}$')
+ZONES = ('home', 'public')
+MAX_PORTS = 16
+
+
+class FirewallError(Exception):
+    def __init__(self, reason: str, message: str = ''):
+        super().__init__(reason)
+        self.reason = reason
+        self.message = message
+
+
+def run(argv: list[str], timeout: int = TIMEOUT) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+    except FileNotFoundError as error:
+        raise FirewallError('unavailable') from error
+    except subprocess.TimeoutExpired as error:
+        raise FirewallError('timeout') from error
+
+
+def failure(done: subprocess.CompletedProcess) -> FirewallError:
+    text = (done.stderr or done.stdout or '').strip()
+    lowered = text.lower()
+    if 'authoriz' in lowered or 'not_authorized' in lowered or 'access denied' in lowered or 'dismissed' in lowered:
+        return FirewallError('denied')
+    if 'not running' in lowered:
+        return FirewallError('not-running')
+    return FirewallError('failed', text.splitlines()[-1][:200] if text else '')
+
+
+def firewall(*args: str, timeout: int = TIMEOUT) -> str:
+    done = run(['firewall-cmd', *args], timeout)
+    if done.returncode != 0:
+        raise failure(done)
+    return done.stdout.strip()
+
+
+def words(text: str) -> list[str]:
+    return [word for word in text.split() if word]
+
+
+def split_terse(line: str) -> list[str]:
+    """nmcli -g output: fields split by ':' with '\\:' kept inside a field."""
+    fields, current, escaped = [], '', False
+    for char in line:
+        if escaped:
+            current += char
+            escaped = False
+        elif char == '\\':
+            escaped = True
+        elif char == ':':
+            fields.append(current)
+            current = ''
+        else:
+            current += char
+    fields.append(current)
+    return fields
+
+
+def default_device() -> str:
+    """The interface of the default route, or '' when there is none."""
+    done = run(['ip', '-j', 'route', 'show', 'default'])
+    if done.returncode != 0:
+        return ''
+    try:
+        routes = json.loads(done.stdout or '[]')
+    except json.JSONDecodeError:
+        return ''
+    for route in routes if isinstance(routes, list) else []:
+        device = route.get('dev') if isinstance(route, dict) else None
+        if isinstance(device, str) and DEVICE.match(device):
+            return device
+    return ''
+
+
+def connection_of(device: str) -> dict | None:
+    """NetworkManager's active connection on the device: {"uuid", "name"}, or None without nmcli."""
+    if not device or shutil.which('nmcli') is None:
+        return None
+    try:
+        done = run(['nmcli', '-g', 'UUID,NAME,DEVICE', 'connection', 'show', '--active'])
+    except FirewallError:
+        return None
+    if done.returncode != 0:
+        return None
+    for line in done.stdout.splitlines():
+        fields = split_terse(line)
+        if len(fields) >= 3 and fields[2] == device and UUID.match(fields[0]):
+            return {'uuid': fields[0], 'name': fields[1]}
+    return None
+
+
+def zone_of(device: str) -> str:
+    if device:
+        done = run(['firewall-cmd', f'--get-zone-of-interface={device}'])
+        if done.returncode == 0 and SERVICE.match(done.stdout.strip()):
+            return done.stdout.strip()
+    return firewall('--get-default-zone')
+
+
+def enabled_at_boot() -> bool:
+    try:
+        done = run(['systemctl', 'is-enabled', 'firewalld.service'])
+    except FirewallError:
+        return False
+    return done.stdout.strip() == 'enabled'
+
+
+def status() -> dict:
+    if shutil.which('firewall-cmd') is None:
+        return {'ok': True, 'installed': False}
+    state = run(['firewall-cmd', '--state'])
+    if state.returncode != 0 or state.stdout.strip() != 'running':
+        return {'ok': True, 'installed': True, 'running': False, 'enabled': enabled_at_boot()}
+    device = default_device()
+    zone = zone_of(device)
+    connection = connection_of(device)
+    return {
+        'ok': True, 'installed': True, 'running': True, 'enabled': enabled_at_boot(),
+        'zone': zone, 'interface': device,
+        'connection': connection['name'] if connection else '',
+        'services': words(firewall(f'--zone={zone}', '--list-services')),
+        'ports': [port for port in words(firewall(f'--zone={zone}', '--list-ports')) if PORT.match(port)],
+        'available': words(firewall('--get-services')),
+    }
+
+
+def current_zone() -> str:
+    if run(['firewall-cmd', '--state']).stdout.strip() != 'running':
+        raise FirewallError('not-running')
+    return zone_of(default_device())
+
+
+# Asking for the state a rule already has is not an error.
+SETTLED = ('ALREADY_ENABLED', 'NOT_ENABLED')
+
+
+def client():
+    """firewalld's Python client, or None where it cannot be loaded."""
+    try:
+        from firewall.client import FirewallClient  # pylint: disable=import-outside-toplevel
+        return FirewallClient()
+    except Exception:  # noqa: BLE001 - any failure to load or connect means "use firewall-cmd"
+        return None
+
+
+def dbus_call(call) -> None:
+    try:
+        call()
+    except Exception as error:  # noqa: BLE001 - dbus.DBusException without importing dbus here
+        text = str(error)
+        if any(word in text for word in SETTLED):
+            return
+        name = getattr(error, 'get_dbus_name', lambda: '')() or ''
+        if 'NotAuthorized' in name or 'NotAuthorized' in text or 'AccessDenied' in name:
+            raise FirewallError('denied') from error
+        if 'NoReply' in name or 'Timeout' in name:
+            raise FirewallError('timeout') from error
+        raise FirewallError('failed', text.splitlines()[-1][:200] if text else '') from error
+
+
+def change(zone: str, verb: str, flag: str, value: str, fw=None) -> None:
+    """One rule for now and for good. firewall-cmd answers ALREADY_ENABLED/NOT_ENABLED with a warning
+    and exit 0; the client raises them, and they are let through the same way."""
+    if fw is not None:
+        method = ('add' if verb == 'add' else 'remove') + ('Service' if flag == 'service' else 'Port')
+        args = (value,) if flag == 'service' else tuple(value.split('/', 1))
+        dbus_call(lambda: getattr(fw, method)(zone, *args))
+        dbus_call(lambda: getattr(fw.config().getZoneByName(zone), method)(*args))
+        return
+    option = f'--{verb}-{flag}={value}'
+    firewall(f'--zone={zone}', option, timeout=WRITE_TIMEOUT)
+    firewall('--permanent', f'--zone={zone}', option, timeout=WRITE_TIMEOUT)
+
+
+def valid_port(port: object) -> bool:
+    if not isinstance(port, str):
+        return False
+    match = PORT.match(port)
+    if not match:
+        return False
+    low = int(match.group(1))
+    high = int(match.group(2) or low)
+    return 1 <= low <= high <= 65535
+
+
+def set_service(request: dict) -> dict:
+    service = request.get('service')
+    if not isinstance(service, str) or not SERVICE.match(service):
+        raise FirewallError('invalid-service')
+    zone = current_zone()
+    if service not in words(firewall('--get-services')):
+        raise FirewallError('unknown-service')
+    change(zone, 'add' if request.get('enabled') is True else 'remove', 'service', service, client())
+    return {'ok': True, 'zone': zone}
+
+
+def set_ports(request: dict) -> dict:
+    ports = request.get('ports')
+    if not isinstance(ports, list) or not ports or len(ports) > MAX_PORTS or not all(valid_port(port) for port in ports):
+        raise FirewallError('invalid-port')
+    zone = current_zone()
+    verb = 'add' if request.get('enabled') is True else 'remove'
+    fw = client()
+    for port in ports:
+        change(zone, verb, 'port', port, fw)
+    return {'ok': True, 'zone': zone}
+
+
+def set_zone(request: dict) -> dict:
+    zone = request.get('zone')
+    if zone not in ZONES:
+        raise FirewallError('invalid-zone')
+    if run(['firewall-cmd', '--state']).stdout.strip() != 'running':
+        raise FirewallError('not-running')
+    device = default_device()
+    if not device:
+        raise FirewallError('no-connection')
+    connection = connection_of(device)
+    # NetworkManager owns the zone of the interfaces it manages and hands it to firewalld whenever the
+    # connection comes up; firewalld is told directly as well so the change applies now.
+    if connection:
+        done = run(['nmcli', 'connection', 'modify', connection['uuid'], 'connection.zone', zone], WRITE_TIMEOUT)
+        if done.returncode != 0:
+            raise failure(done)
+    fw = client()
+    if fw is not None:
+        dbus_call(lambda: fw.changeZoneOfInterface(zone, device))
+        if not connection:
+            dbus_call(lambda: fw.config().getZoneByName(zone).addInterface(device))
+        return {'ok': True, 'zone': zone}
+    firewall(f'--zone={zone}', f'--change-interface={device}', timeout=WRITE_TIMEOUT)
+    if not connection:
+        firewall('--permanent', f'--zone={zone}', f'--change-interface={device}', timeout=WRITE_TIMEOUT)
+    return {'ok': True, 'zone': zone}
+
+
+def set_running(request: dict) -> dict:
+    verb = 'enable' if request.get('enabled') is True else 'disable'
+    done = run(['systemctl', verb, '--now', 'firewalld.service'], WRITE_TIMEOUT)
+    if done.returncode != 0:
+        raise failure(done)
+    return {'ok': True}
+
+
+OPERATIONS = {'service': set_service, 'ports': set_ports, 'zone': set_zone, 'running': set_running}
+
+
+def handle(request: dict) -> dict:
+    operation = request.get('operation')
+    if operation == 'status':
+        return status()
+    if operation not in OPERATIONS:
+        raise FirewallError('unknown-operation')
+    if shutil.which('firewall-cmd') is None:
+        raise FirewallError('unavailable')
+    return OPERATIONS[operation](request)
+
+
+def main(argv: list[str]) -> int:
+    try:
+        line = sys.stdin.readline()
+        request = json.loads(line) if line.strip() else {}
+        if not isinstance(request, dict):
+            raise FirewallError('invalid-request')
+        if len(argv) > 1 and 'operation' not in request:
+            request['operation'] = argv[1]
+        reply = handle(request)
+    except FirewallError as error:
+        reply = {'ok': False, 'reason': error.reason}
+        if error.message:
+            reply['message'] = error.message
+    except json.JSONDecodeError:
+        reply = {'ok': False, 'reason': 'invalid-request'}
+    sys.stdout.write(json.dumps(reply) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

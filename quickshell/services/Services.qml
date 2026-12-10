@@ -143,6 +143,11 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property Firewall firewall: Firewall {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Updates updates: Updates {
         config: container.config
         held: container.gameMode.holdBackground

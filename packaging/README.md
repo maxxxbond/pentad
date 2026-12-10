@@ -70,6 +70,7 @@ Optional. A missing program only turns off the feature that uses it:
 | Model provider keys in the keyring | `secret-tool` (`libsecret`) with a Secret Service such as GNOME Keyring or KWallet |
 | Translation, YAML widget, LocalSend | `trans` (`translate-shell`) or `jq`, `yq` (`go-yq`), `localsend` |
 | Phone link (battery, find my phone, send clipboard and files) | KDE Connect (`kdeconnect`, its daemon running and the phone paired) with `busctl` (`systemd`) |
+| Firewall settings (what may reach this computer, one-click fix when the firewall keeps the phone out) | firewalld (`firewalld`, running), with a polkit agent for the password |
 | Update checks and Arch news in the bar | `checkupdates` (`pacman-contrib`); AUR updates through `paru` or `yay` and Flatpak updates when they are installed |
 | Battery status, low-battery warnings, charge limit | `upower` (the charge limit needs UPower 1.90 and a battery whose firmware supports thresholds) with `busctl` (`systemd`) |
 

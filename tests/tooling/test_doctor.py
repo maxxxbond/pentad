@@ -157,6 +157,21 @@ class DoctorTests(unittest.TestCase):
         output, _ = self.run_doctor()
         self.assertIn("missing  Polkit agent", output)
 
+    def test_firewall_that_keeps_an_installed_app_out_gets_a_note(self):
+        text = lambda source, **values: source.format(**values)
+        state = {"running": True, "zone": "public", "services": ["ssh"], "ports": ["53317/tcp"],
+                 "available": ["ssh", "kdeconnect"]}
+        everything = lambda name: True
+        notes = doctor.firewall_notes(state, everything, text)
+        self.assertEqual(len(notes), 2)
+        self.assertIn("KDE Connect", notes[0])
+        self.assertIn("LocalSend", notes[1])
+        self.assertEqual(doctor.firewall_notes(state, lambda name: False, text), [], "nothing installed: nothing to say")
+        state.update(services=["kdeconnect"], ports=["53317/tcp", "53317/udp"])
+        self.assertEqual(doctor.firewall_notes(state, everything, text), [])
+        self.assertEqual(doctor.firewall_notes({"running": False}, everything, text), [])
+        self.assertEqual(doctor.firewall_notes(None, everything, text), [])
+
     def test_nvidia_without_modeset_gets_a_note(self):
         with tempfile.TemporaryDirectory() as root:
             system = Path(root)

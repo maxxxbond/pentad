@@ -142,8 +142,8 @@ export const pages = [
   },
   {
     id: 'network', group: 'devices', icon: 'tabler/wifi-symbolic.svg', label: 'Network',
-    summary: 'Wi-Fi, cable, phone and VPN connections',
-    keywords: ['network', 'wifi', 'wi-fi', 'wireless', 'internet', 'password', 'ethernet', 'lan', 'cable', 'wired', 'usb', 'tethering', 'modem', 'mobile', 'lte', '5g', 'apn', 'hotspot', 'vpn', 'wireguard', 'openvpn', 'dns', 'ip', 'dhcp', 'mac', 'metered', 'hidden', 'send', 'share', 'kde connect', 'localsend', 'phone'],
+    summary: 'Wi-Fi, cable, phone and VPN connections, and the firewall',
+    keywords: ['network', 'wifi', 'wi-fi', 'wireless', 'internet', 'password', 'ethernet', 'lan', 'cable', 'wired', 'usb', 'tethering', 'modem', 'mobile', 'lte', '5g', 'apn', 'hotspot', 'vpn', 'wireguard', 'openvpn', 'dns', 'ip', 'dhcp', 'mac', 'metered', 'hidden', 'send', 'share', 'kde connect', 'localsend', 'phone', 'firewall', 'firewalld', 'port', 'ports', 'incoming'],
     sections: [
       { id: 'status', label: 'Status', items: [
         { key: 'networkOverview', kind: 'text', control: 'panel', panel: 'network-overview', label: 'Network status' },
@@ -168,6 +168,9 @@ export const pages = [
       ] },
       { id: 'vpn', label: 'VPN', items: [
         { key: 'vpnPanel', kind: 'text', control: 'panel', panel: 'network-vpn', label: 'VPN connections' },
+      ] },
+      { id: 'firewall', label: 'Firewall', items: [
+        { key: 'firewallPanel', kind: 'text', control: 'panel', panel: 'firewall', label: 'Firewall' },
       ] },
       { id: 'sending', label: 'Sending files', items: [
         { key: 'sendFiles', kind: 'select', control: 'dropdown', document: 'interface', path: 'sendFiles', default: 'auto',

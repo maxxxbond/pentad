@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))  # the lexer ships next to this file; appended so stdlib wins
 import pentad_emoji as emoji  # noqa: E402
+import pentad_firewall as firewall  # noqa: E402
 import pentad_lua as lua  # noqa: E402
 from pentad_i18n import Text  # noqa: E402
 
@@ -100,6 +101,7 @@ FEATURES = (
             (program("secret-tool", "libsecret"),)),
     Feature("LocalSend", (Need("program", "localsend"),)),
     Feature("Phone link", (program("kdeconnect-cli", "kdeconnect"), program("busctl", "systemd"))),
+    Feature("Firewall settings", (program("firewall-cmd", "firewalld"),)),
     Feature("Update checks", (program("checkupdates", "pacman-contrib"),)),
     Feature("Battery and charge limit", (program("upower"), program("busctl", "systemd"))),
 )
@@ -1010,6 +1012,38 @@ def nvidia_notes(system_root: Path, text: Text) -> list[str]:
     return [text("The NVIDIA driver runs without modeset, so games cannot be upscaled with FSR through Gamescope. "
                  "Add nvidia-drm.modeset=1 to the kernel command line and restart.")]
 
+# Apps a running firewall would keep out without anyone noticing: (program that shows it is used, label,
+# firewalld service or ports). Mirrors quickshell/logic/firewall.mjs for the two the shell itself uses.
+FIREWALL_APPS = (("kdeconnect-cli", "KDE Connect", "kdeconnect", ()),
+                 ("localsend", "LocalSend", "", ("53317/tcp", "53317/udp")))
+
+def firewall_state(env) -> dict | None:
+    """firewalld's state as Settings reads it, or None without firewalld."""
+    if not which("firewall-cmd", env):
+        return None
+    try:
+        return firewall.status()
+    except firewall.FirewallError:
+        return None
+
+def firewall_notes(state: dict | None, installed, text) -> list[str]:
+    """A note for each installed app the running firewall keeps out on the current network."""
+    if not state or state.get("running") is not True:
+        return []
+    services, ports, available = state.get("services", []), state.get("ports", []), state.get("available", [])
+    notes = []
+    for name, label, service, needed in FIREWALL_APPS:
+        if not installed(name):
+            continue
+        if service:
+            blocked = service in available and service not in services
+        else:
+            blocked = not all(port in ports for port in needed)
+        if blocked:
+            notes.append(text("The firewall keeps {app} out on this network ({zone}), so other devices cannot reach it. "
+                              "Let it in under Settings → Network → Firewall.", app=label, zone=state.get("zone", "")))
+    return notes
+
 # Polkit asks for a password through an agent in the session; without one, a prompt has nowhere to appear.
 # polkitd is the system daemon and polkit-agent-helper-1 runs only while an agent checks a password.
 POLKIT_AGENT = re.compile(r"(?:hypr)?polkit.*agent.*|polkit-(?:gnome|kde|mate)-au.*|lxpolkit|lxqt-policykit-agent|xfce-polkit|"
@@ -1166,6 +1200,7 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
     warnings.extend(shell_conflicts(survey(root, env, system_root), env, text))
     warnings.extend(lock_notes(env, system_root, text))
     warnings.extend(nvidia_notes(system_root, text))
+    warnings.extend(firewall_notes(firewall_state(env), lambda name: bool(which(name, env)), text))
     if emoji.needs_fonttools(env):
         warnings.append(text("Google's 3D emoji are installed, but Qt shows them blank until python-fonttools is installed; Pentad then converts them when it starts."))
         optional_packages.append("python-fonttools")

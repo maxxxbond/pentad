@@ -172,6 +172,12 @@ test('a drop on the send card goes the chosen way, or the way that works', () =>
   assert.equal(sendTarget('ask', true, true), 'ask');
   assert.equal(sendTarget('ask', false, true), 'localsend');
   assert.equal(sendTarget('anything', true, false), 'phone');
+  // A firewall that keeps KDE Connect out shows the way to let it in, unless LocalSend was chosen.
+  assert.equal(sendTarget('auto', false, true, true), 'blocked');
+  assert.equal(sendTarget('auto', false, false, true), 'blocked');
+  assert.equal(sendTarget('kdeconnect', false, true, true), 'blocked');
+  assert.equal(sendTarget('localsend', false, true, true), 'localsend');
+  assert.equal(sendTarget('auto', true, true, true), 'phone');
 });
 
 test('interface.sendFiles defaults to auto and keeps only known methods', () => {

@@ -256,6 +256,7 @@ SettingsRow {
                 : field.item.panel === "game-profiles" ? gameProfilesComponent
                 : field.item.panel === "game-adapters" ? gameAdaptersComponent
                 : field.item.panel === "drag-motion" ? dragMotionComponent
+                : field.item.panel === "firewall" ? firewallComponent
                 : field.item.panel === "gamepad" ? gamepadComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
@@ -322,6 +323,10 @@ SettingsRow {
             services: field.services
             group: String(field.item.panel).slice(8)
         }
+    }
+    Component {
+        id: firewallComponent
+        SettingsFirewallPanel { services: field.services }
     }
     Component {
         id: dragMotionComponent

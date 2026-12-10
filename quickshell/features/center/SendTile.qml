@@ -7,10 +7,11 @@ import "../../logic/phone.mjs" as PhoneLogic
 // The send card (S, one cell): files dropped on it leave the computer the way Settings → Network →
 // Sending files chooses (logic/center-panel.mjs sendTarget). To the phone it shows the paired phone, its
 // battery, Find my phone and Send clipboard; to LocalSend it opens LocalSend; with "Ask each time" a
-// drop waits on the card for one of the two buttons.
+// drop waits on the card for one of the two buttons. When the firewall keeps KDE Connect out it says so in
+// amber and offers to let it in, which asks for the administrator password.
 CenterCard {
     id: root
-    // 'phone', 'localsend' or 'ask'.
+    // 'phone', 'localsend', 'ask' or 'blocked'.
     property string target: "phone"
     // The primary phone from services.phone, or null.
     property var phone: null
@@ -20,6 +21,9 @@ CenterCard {
     // idle, working, done.
     property string phase: "idle"
     property string doneText: ""
+    // A request to let KDE Connect through the firewall is on its way.
+    property bool allowing: false
+    readonly property bool blocked: target === "blocked"
     // With "Ask each time": the dropped files waiting for a choice.
     property var waiting: []
     readonly property bool asking: target === "ask" && waiting.length > 0
@@ -29,10 +33,12 @@ CenterCard {
     signal filesDropped(var drop)
     signal chosen(string target)
     signal localSendRequested
-    accessibleName: target === "localsend" ? "LocalSend" : phone ? phone.name : ""
+    signal allowRequested
+    accessibleName: target === "localsend" ? "LocalSend" : blocked ? "KDE Connect" : phone ? phone.name : ""
     highlighted: drop.containsDrag || phase === "done" || asking
     icon: root.icon(target === "localsend" ? "activity/cast" : "media/smartphone")
-    title: target === "localsend" ? "LocalSend" : phone ? phone.name : ""
+    iconColor: blocked ? Theme.tokens.warning : Theme.tokens.textMuted
+    title: target === "localsend" ? "LocalSend" : blocked ? "KDE Connect" : phone ? phone.name : ""
     lineValue: target !== "localsend" ? PhoneLogic.batteryLabel(phone) : ""
 
     function icon(path) {
@@ -62,9 +68,9 @@ CenterCard {
         }
         PentadText {
             objectName: "center-send-title"
-            color: Theme.tokens.textMuted
+            color: root.blocked && root.phase === "idle" ? Theme.tokens.warning : Theme.tokens.textMuted
             width: parent.width
-            text: root.phase === "working" ? root.text("Sending…") : root.phase === "done" ? root.doneText : root.asking ? root.text("Send with") : drop.containsDrag ? root.text("Release to send") : root.dragAwake ? root.text("Drop to send") : root.toPhone ? root.text("Connected") : root.text("Drop files to send")
+            text: root.blocked && root.phase === "idle" ? root.text("Blocked by the firewall") : root.phase === "working" ? root.text("Sending…") : root.phase === "done" ? root.doneText : root.asking ? root.text("Send with") : drop.containsDrag ? root.text("Release to send") : root.dragAwake ? root.text("Drop to send") : root.toPhone ? root.text("Connected") : root.text("Drop files to send")
             role: "caption"
             height: root.captionLine
             verticalAlignment: Text.AlignVCenter
@@ -82,7 +88,7 @@ CenterCard {
         width: root.width - 2 * root.padding
         height: 3
         radius: height / 2
-        visible: !root.line && !actions.shown && root.target !== "localsend" && share >= 0
+        visible: !root.line && !actions.shown && root.target !== "localsend" && !root.blocked && share >= 0
         color: Qt.alpha(Theme.tokens.text, Metrics.trackRest)
         Rectangle {
             width: Math.round(parent.width * Math.max(0, meter.share))
@@ -97,7 +103,7 @@ CenterCard {
     Row {
         id: actions
         // At rest the widget is its value; the buttons come with the pointer, the keyboard or a choice to make.
-        readonly property bool shown: root.asking || pointerOn.hovered || root.target === "localsend" || root.activeFocus
+        readonly property bool shown: root.asking || pointerOn.hovered || root.target === "localsend" || root.blocked || root.activeFocus
         visible: !root.line && shown
         x: root.padding
         anchors.bottom: parent.bottom
@@ -160,6 +166,19 @@ CenterCard {
                 text: parent.text
             }
         }
+        // Needs you, so it stays in sight and takes the amber of the line above it.
+        PentadButton {
+            objectName: "center-send-allow"
+            controlHeight: Metrics.controlSmall
+            restFill: Qt.alpha(Theme.tokens.warning, 0.16)
+            ink: Theme.tokens.warning
+            visible: root.blocked
+            text: root.text("Let in")
+            accessibleName: root.text("Let KDE Connect through the firewall")
+            pending: root.allowing
+            requestedEnabled: !root.readOnly && !root.allowing
+            onPressed: root.allowRequested()
+        }
         PentadButton {
             objectName: "center-send-open-localsend"
             controlHeight: Metrics.controlSmall
@@ -179,7 +198,7 @@ CenterCard {
         id: drop
         anchors.fill: parent
         onEntered: drag => {
-            drag.accepted = !root.readOnly && root.phase !== "working" && !!DropLogic.offerMime(drag.formats, true);
+            drag.accepted = !root.readOnly && !root.blocked && root.phase !== "working" && !!DropLogic.offerMime(drag.formats, true);
             if (drag.accepted)
                 drag.accept(Qt.CopyAction);
         }

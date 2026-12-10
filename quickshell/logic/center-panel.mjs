@@ -249,10 +249,11 @@ export const SEND_METHODS = Object.freeze(['auto', 'kdeconnect', 'localsend', 'a
 export const SEND_DEFAULT = 'auto';
 
 // Where a drop on the send card goes: 'phone' (KDE Connect to the paired phone), 'localsend' (the
-// LocalSend app opens with the files, the user picks the device there), 'ask' (the card offers both)
-// or '' (nothing can send, so the card is hidden). A choice that cannot work right now falls back to
-// the one that can, so a drop never lands nowhere.
-export function sendTarget(method, phoneCanShare, localSendInstalled) {
+// LocalSend app opens with the files, the user picks the device there), 'ask' (the card offers both),
+// 'blocked' (no phone because the firewall keeps KDE Connect out: the card offers to let it in) or ''
+// (nothing can send, so the card is hidden). A choice that cannot work right now falls back to the one
+// that can, so a drop never lands nowhere.
+export function sendTarget(method, phoneCanShare, localSendInstalled, phoneBlocked) {
   const phone = !!phoneCanShare;
   const local = !!localSendInstalled;
   const chosen = SEND_METHODS.indexOf(method) >= 0 ? method : SEND_DEFAULT;
@@ -260,6 +261,7 @@ export function sendTarget(method, phoneCanShare, localSendInstalled) {
   if (chosen === 'localsend' && local) return 'localsend';
   if (chosen === 'kdeconnect' && phone) return 'phone';
   if (phone) return 'phone';
+  if (phoneBlocked && chosen !== 'localsend') return 'blocked';
   return local ? 'localsend' : '';
 }
 
