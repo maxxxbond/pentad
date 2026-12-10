@@ -27,6 +27,8 @@ Column {
     // side, the wheel or the arrow keys switch) instead of a row above the player. Always so on the sheet.
     property bool coverSources: sheet
     property real lyricsRoom: 180
+    // A fixed height for the song text and its tools (0: as tall as the lines); see LyricsView.steadyHeight.
+    property real lyricsSteadyHeight: 0
     // The cover's corner, read against the card's: a continuous corner looks tighter than a round one of
     // the same size, so the card's corner less the 12 px inset (8) read as a nearly square cover. 12 reads
     // as the same curve as the card's corner, 12 px further in.
@@ -602,6 +604,7 @@ Column {
         visible: root.lyricsOpen
         compact: root.sheet
         maximumListHeight: root.sheet ? root.lyricsRoom : 180
+        steadyHeight: root.sheet ? 0 : root.lyricsSteadyHeight
         services: root.services
         player: root.player
         positionMicros: root.positionMicros

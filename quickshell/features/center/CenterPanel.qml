@@ -307,6 +307,9 @@ Item {
                 sheet: false
                 // No source row above it: the sources show over the cover on hover.
                 coverSources: true
+                // The song text keeps one room from track to track (its tools, then 180 px of lines), so
+                // the panel does not jump while it loads or between songs of different lengths.
+                lyricsSteadyHeight: 220
                 services: root.services
                 outputId: root.outputId
                 karaokeEnabled: root.services.activity ? root.services.activity.karaoke : false

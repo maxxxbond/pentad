@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import "../../logic/lyrics.mjs" as LyricsLogic
 import qs.components
 import qs.theme
@@ -15,6 +16,12 @@ Column {
     property bool compact: false
     // The most room the lines may take.
     property real maximumListHeight: 180
+    // A fixed height for the whole view (0: as tall as its lines). The island's panel sets one so the
+    // player keeps its size from song to song and while the text loads, instead of jumping.
+    property real steadyHeight: 0
+    readonly property bool steady: steadyHeight > 0 && !compact
+    readonly property bool hasText: lyricsMode === "synced" || lyricsMode === "plain"
+    function tr(source) { return services && typeof services.text === "function" ? services.text(source) : source; }
     property bool singalong: false
     property bool following: true
     property bool programmaticScroll: false
@@ -54,7 +61,7 @@ Column {
         });
     }
     spacing: Metrics.space1
-    height: lyricsMode === "synced" || lyricsMode === "plain" ? implicitHeight : 0
+    height: steady ? steadyHeight : hasText ? implicitHeight : 0
 
     function sync() {
         if (!lifecycleReady) return;
@@ -167,7 +174,7 @@ Column {
             Accessible.role: Accessible.Button
             implicitWidth: 54
             implicitHeight: 28
-            contentItem: Text { textFormat: Text.PlainText; text: offsetReset.text; color: root.accent; font.family: "monospace"; font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: Text { textFormat: Text.PlainText; text: offsetReset.text; color: root.accent; font.family: Theme.tokens.fontFamily; font.features: ({ "tnum": 1 }); font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { color: "transparent"; radius: Metrics.radiusSmall }
             onPressed: root.services.lyrics.offsetMs = 0
         }
@@ -237,11 +244,52 @@ Column {
             }
         }
     }
+    // Steady and without text: a quiet word in the same room, so nothing moves when the text arrives.
     Item {
-        visible: !root.compact && (root.lyricsMode === "synced" || root.lyricsMode === "plain")
+        objectName: 'lyrics-placeholder'
+        visible: root.steady && !root.hasText
         width: parent.width
-        height: Math.min(root.maximumListHeight, lyricList.implicitHeight)
+        height: root.steadyHeight
+        PentadText {
+            anchors.centerIn: parent
+            width: parent.width - 2 * Metrics.space4
+            horizontalAlignment: Text.AlignHCenter
+            role: "caption"
+            color: Theme.tokens.textMuted
+            wrapMode: Text.WordWrap
+            text: root.lyricsMode === "loading" ? root.tr("Looking for the song text…") : root.lyricsMode === "instrumental" ? root.tr("Instrumental") : root.tr("No song text for this track")
+        }
+    }
+    Item {
+        id: listArea
+        visible: !root.compact && root.hasText
+        width: parent.width
+        height: root.steady ? Math.max(0, root.steadyHeight - y) : Math.min(root.maximumListHeight, lyricList.implicitHeight)
         clip: true
+        // The lines fade out at the top and bottom edges instead of being cut through the middle.
+        layer.enabled: lyricsFlick.contentHeight > height
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: edgeFade
+            // The mask's alpha below one half fades the lines out gradually rather than cutting them.
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+        }
+        Item {
+            id: edgeFade
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(Theme.tokens.text, 0) }
+                    GradientStop { position: Math.min(0.5, Metrics.space4 / Math.max(1, listArea.height)); color: Theme.tokens.text }
+                    GradientStop { position: Math.max(0.5, 1 - Metrics.space6 / Math.max(1, listArea.height)); color: Theme.tokens.text }
+                    GradientStop { position: 1; color: Qt.alpha(Theme.tokens.text, 0) }
+                }
+            }
+        }
         Flickable {
             id: lyricsFlick
             anchors.fill: parent
