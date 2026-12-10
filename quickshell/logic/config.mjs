@@ -16,7 +16,7 @@ import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validProfiles } from './display-layout.mjs';
 import { parseSaved } from './layout-saved.mjs';
-import { validOverrides as validInputOverrides } from './input-settings.mjs';
+import { validOverrides as validInputOverrides, keptGestures } from './input-settings.mjs';
 import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
@@ -100,7 +100,7 @@ export const defaults = {
   wallpaper: wallpaperDefaults,
   models: modelsDefaults,
   displays: { schemaVersion: 1, restore: true, profiles: {} },
-  input: { schemaVersion: 1, overrides: {} },
+  input: { schemaVersion: 1, overrides: {}, gestures: {} },
   calendars: calendarDefaults,
   hotkeys: hotkeyDefaults,
 };
@@ -118,7 +118,9 @@ export function parseDocument(name, text) {
     if (name === 'calendars') return { ok: true, value: parseCalendars(value) };
     if (name === 'input') {
       if (value.schemaVersion !== 1 || !validInputOverrides(value.overrides)) throw new Error('Invalid input settings');
-      return { ok: true, value: { schemaVersion: 1, overrides: value.overrides } };
+      // `gestures` came later: a file without it is fine, and a gesture this version does not know is dropped.
+      const gestures = keptGestures(value.gestures);
+      return { ok: true, value: { schemaVersion: 1, overrides: value.overrides, gestures } };
     }
     if (name === 'displays') {
       if (value.schemaVersion !== 1 || typeof value.restore !== 'boolean' || !validProfiles(value.profiles))

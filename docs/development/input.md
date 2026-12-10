@@ -18,3 +18,16 @@ Settings → Input edits Hyprland's `input` options: keyboard layouts and their 
 ## Layouts
 
 Layout and variant names come from the XKB registry (`/usr/share/X11/xkb/rules/evdev.lst`), which the bar's layout indicator already reads. Up to four layouts; the first one is used when a session starts. The switch shortcut is the `grp:` option inside `kb_options`; other XKB options there are kept. Super+Space is not offered because Pentad uses it for search.
+
+## Touchpad gestures
+
+With a touchpad connected, the Touchpad section also lists the gestures Pentad adds to Hyprland, each with its own switch (`gestures` in `logic/input-settings.mjs`, saved as `"gestures": { "board": true }` in `input.json`):
+
+| Gesture | Default | What Hyprland gets |
+| --- | --- | --- |
+| Three fingers up / down: open / close the Board | on | `hl.gesture({ fingers = 3, direction = "up", action = function() hl.dispatch(hl.dsp.global("pentad:gesture-board-open")) end })` and the same for `down`; on hyprlang `gesture = 3,up,dispatcher,global,pentad:gesture-board-open` |
+| Three fingers sideways: workspaces | off | `hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })`; on hyprlang `gesture = 3,horizontal,workspace` |
+
+- Gestures are applied with the overrides: at start, after a switch is turned on and after every config reload. Turning one off runs `hyprctl reload`, so the gestures of your own configuration come back.
+- Hyprland reports no progress while the fingers move, so the Board opens when the swipe ends instead of following the fingers. The workspace swipe is Hyprland's own and does follow them. It starts off because many configurations already have one; turn it on only if yours does not.
+- `shell/NavigationShortcuts.qml` holds the two global shortcuts the Board gesture dispatches.

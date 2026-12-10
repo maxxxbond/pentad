@@ -221,7 +221,7 @@ export const pages = [
     id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
     summary: 'Keyboard layouts, mouse, touchpad and gamepad',
     keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
-      'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
+      'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock', 'gesture', 'gestures', 'swipe', 'three fingers'],
     sections: [
       { id: 'keyboard', label: 'Keyboard', items: [
         { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
