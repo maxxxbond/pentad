@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/shelf.mjs" as ShelfLogic
@@ -41,6 +42,9 @@ Item {
     // On the island's sheet the Stash is a shelf: one row of the newest things, photos as bare
     // thumbnails and the rest as capsules, and a count that opens the whole Stash.
     property bool strip: false
+    // In the left drawer the Stash is a card: a header with its name and the way into the whole
+    // Stash takes the place of the full-width "All of Stash" capsule under the list.
+    property bool headed: false
     readonly property int stripPhotos: Math.min(photos.length, 4)
     // The room left for capsules between the photos and the count, and how many fit there at the
     // widest a capsule may be.
@@ -137,6 +141,68 @@ Item {
         width: root.width
         visible: !root.strip
         spacing: Metrics.space2
+        Item {
+            objectName: 'stash-quick-header'
+            visible: root.headed
+            width: parent.width
+            height: Metrics.controlSmall
+            // On the rows' lead line, so the name stands over the photos and thumbnails.
+            PentadText {
+                x: 6
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.services.text('Stash')
+                role: 'section'
+                font.weight: Font.Medium
+                color: Theme.tokens.textStrong
+            }
+            AbstractButton {
+                id: openAll
+                objectName: 'stash-quick-header-open-all'
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                height: Metrics.controlSmall
+                width: openAllRow.implicitWidth + Metrics.space3 + Metrics.space1
+                hoverEnabled: true
+                padding: 0
+                horizontalPadding: 0
+                Accessible.name: root.services.text('All of Stash · ') + root.entries.length
+                onClicked: {
+                    root.stash.show();
+                    root.closeRequested();
+                }
+                background: ContinuousSurface {
+                    capsule: true
+                    fill: openAll.down ? Theme.tokens.layerPressed : openAll.hovered || openAll.visualFocus ? Theme.tokens.layerHover : 'transparent'
+                }
+                contentItem: Item {
+                    Row {
+                        id: openAllRow
+                        x: Metrics.space3
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Metrics.space1
+                        PentadText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.services.text('All')
+                            role: 'caption'
+                            font.weight: Font.Medium
+                            color: openAll.hovered || openAll.visualFocus ? Theme.tokens.text : Theme.tokens.textMuted
+                        }
+                        PentadText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: String(root.entries.length)
+                            role: 'caption'
+                            color: Theme.tokens.textMuted
+                            font.features: ({ tnum: 1 })
+                        }
+                        PentadChevron {
+                            anchors.verticalCenter: parent.verticalCenter
+                            direction: 'right'
+                            color: openAll.hovered || openAll.visualFocus ? Theme.tokens.text : Theme.tokens.textMuted
+                            engaged: openAll.hovered || openAll.visualFocus
+                        }
+                    }
+                }
+            }
+        }
         // While a file is held it opens full height with its circle; as the empty tab's invitation it is
         // a short strip; at rest beside the Stash's content it takes no room.
         PentadFileDrop {
@@ -185,7 +251,8 @@ Item {
             services: root.services
             photos: root.photos
             metadata: root.metadata
-            tileHeight: 56
+            // Six photos fill the line exactly, so none wraps alone onto a second line.
+            tileHeight: root.headed ? Math.floor((width + Metrics.space1) / 6 - Metrics.space1) : 56
             slots: 6
             onOpened: id => root.openEntry(id)
         }
@@ -205,6 +272,8 @@ Item {
                     info: root.infoFor(modelData)
                     sectionId: 'recent'
                     compact: true
+                    // In the drawer's card (radius 22, inset 8) the rows are 14 px, like the tiles.
+                    surfaceExtent: root.headed ? Metrics.radiusCard : Metrics.radiusPopover - 6
                     now: root.now
                     onOpened: root.openEntry(row.entry.id)
                 }
@@ -212,6 +281,7 @@ Item {
         }
         PentadButton {
             objectName: 'stash-quick-open-all'
+            visible: !root.headed
             width: parent.width
             text: root.services.text('All of Stash · ') + root.entries.length
             onClicked: {

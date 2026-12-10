@@ -42,9 +42,8 @@ press on the scene already shown closes the panel. The button on the island's ho
 directly. Focus keeps its card and passing notices stay on the island.
 
 The phone itself lives in the right panel under the accessory batteries (`features/system/PhoneDevice.qml`:
-charge, Find my phone, Send clipboard), and sending files lives in the left drawer: a Send to row under
-the Stash (`features/shelf/SendRow.qml`) with a capsule for the phone and one for LocalSend that take a
-drop from the Stash or from anywhere.
+charge, Find my phone, Send clipboard). Files go out through the sheet's Send card (see Sending files);
+the left drawer has no send row of its own.
 
 ## Sheet
 
