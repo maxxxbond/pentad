@@ -202,7 +202,11 @@ libpulse
 libsecret
 
 ## Applications
-foot
+kitty
+fish
+starship
+fastfetch
+eza
 nautilus
 loupe
 gnome-text-editor
@@ -211,6 +215,7 @@ pavucontrol
 
 ## Fonts
 cantarell-fonts
+ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-emoji
 ttf-dejavu

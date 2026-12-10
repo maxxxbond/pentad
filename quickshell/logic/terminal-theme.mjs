@@ -1,4 +1,5 @@
 import { clamp, hexToOklch, oklchToHex } from "./oklab.mjs";
+import { asciiLogo, asciiLogoColours } from "./ascii-logo.mjs";
 import { composite, contrastLevels, deepenedOn, raisedOn, resolveTheme } from "./theme.mjs";
 
 // Terminal colours in the Pentad palette: kitty's automatic light and dark themes and a fish theme
@@ -67,6 +68,8 @@ export function terminalPalette(tokens, appearance) {
     muted,
     faint: composite(tokens.text, 0.45, background),
     accent: readableOn(tokens.accent, background, light, contrastLevels.content),
+    // The accent eased toward the text: strings and escapes, a second step of the same hue.
+    accentSoft: composite(readableOn(tokens.accent, background, light, contrastLevels.content), 0.55, tokens.text),
     cursor: tokens.accent,
     cursorText: tokens.onAccent,
     selectionBackground: tokens.surfaceOverlay,
@@ -110,23 +113,25 @@ export function kittyTheme(palette) {
 
 const bare = hex => hex.slice(1).toLowerCase();
 
-function fishSection(palette) {
+function fishSection(palette, section = palette.appearance) {
   const c = name => bare(palette[name]);
-  const [, red, green, yellow, , magenta, cyan] = palette.ansi.map(bare);
+  // One hue for the command line: the accent, a softer accent for strings, muted text for options and
+  // punctuation. Red stays for errors only; the other ANSI colours are for programs' own output.
+  const [, red, , yellow] = palette.ansi.map(bare);
   const selection = `${c("selectionForeground")} --background=${c("selectionBackground")}`;
   return [
-    `[${palette.appearance}]`,
+    `[${section}]`,
     `# preferred_background: ${c("background")}`,
     `fish_color_normal ${c("foreground")}`,
     `fish_color_command ${c("accent")}`,
-    `fish_color_keyword ${magenta}`,
+    `fish_color_keyword ${c("accent")}`,
     `fish_color_param ${c("foreground")}`,
-    `fish_color_option ${cyan}`,
-    `fish_color_quote ${green}`,
-    `fish_color_redirection ${cyan}`,
-    `fish_color_end ${magenta}`,
-    `fish_color_operator ${cyan}`,
-    `fish_color_escape ${magenta}`,
+    `fish_color_option ${c("muted")}`,
+    `fish_color_quote ${c("accentSoft")}`,
+    `fish_color_redirection ${c("muted")}`,
+    `fish_color_end ${c("muted")}`,
+    `fish_color_operator ${c("muted")}`,
+    `fish_color_escape ${c("accentSoft")}`,
     `fish_color_error ${red}`,
     `fish_color_comment ${c("muted")} --italics`,
     `fish_color_autosuggestion ${c("faint")}`,
@@ -137,7 +142,7 @@ function fishSection(palette) {
     `fish_color_cancel --reverse`,
     `fish_color_cwd ${c("accent")}`,
     `fish_color_cwd_root ${red}`,
-    `fish_color_user ${green}`,
+    `fish_color_user ${c("accent")}`,
     `fish_color_host ${c("foreground")}`,
     `fish_color_host_remote ${yellow}`,
     `fish_color_status ${red}`,
@@ -152,9 +157,98 @@ function fishSection(palette) {
   ];
 }
 
-// A fish theme with a light and a dark variant; fish picks the one that matches the terminal.
-export function fishTheme(palettes) {
-  return [generatedMark, "# name: Pentad", "", ...fishSection(palettes.light), "", ...fishSection(palettes.dark)].join("\n") + "\n";
+// A fish theme with a light, a dark and an unknown variant; fish picks the one that matches the
+// terminal. Newer fish takes [unknown] when the terminal does not answer its background
+// query, and a theme without that section prints an error at every shell start. It carries the
+// appearance Pentad has now, like kitty's no-preference file.
+export function fishTheme(palettes, appearance = "dark") {
+  const current = appearance === "light" ? "light" : "dark";
+  return [generatedMark, "# name: Pentad", "", ...fishSection(palettes.light, "light"), "", ...fishSection(palettes.dark, "dark"),
+    "", ...fishSection(palettes[current], "unknown")].join("\n") + "\n";
+}
+
+// Nerd Font glyphs for the prompt. kitty draws them from its built-in Symbols Nerd Font, so no
+// patched font is needed; they are written as escapes to keep this file ASCII.
+const glyph = {
+  capLeft: "\u{E0B6}",
+  capRight: "\u{E0B4}",
+  timer: "\u{F0AA2}",
+  folder: "\u{F024B}",
+  home: "\u{F015}",
+  branch: "\u{F062C}",
+  prompt: "\u{F0DA}",
+};
+
+// starship's prompt in Pentad's colours: the last command's time, the folder and the git branch
+// as capsules on one line, the input on the next. Colours sit in a named palette, so a light or
+// dark switch rewrites only that table's values.
+export function starshipConfig(palette) {
+  const capsule = (fill, text) => `[${glyph.capLeft}](${fill})[${text}](bg:${fill} fg:ink)[${glyph.capRight}](${fill})`;
+  return [
+    generatedMark,
+    "# Pentad's prompt for starship. Colours follow Pentad's light or dark theme.",
+    "add_newline = false",
+    'palette = "pentad"',
+    'format = """',
+    "$cmd_duration $directory$git_branch",
+    '$character"""',
+    "",
+    "[character]",
+    `success_symbol = "[${glyph.prompt}](bold faint)"`,
+    `error_symbol = "[${glyph.prompt}](bold red)"`,
+    "",
+    "[cmd_duration]",
+    "min_time = 0",
+    `format = "${capsule("quiet", `${glyph.timer} $duration`)}"`,
+    "",
+    "[directory]",
+    `home_symbol = "${glyph.home}"`,
+    "truncation_length = 2",
+    'truncation_symbol = ".../"',
+    `format = "${capsule("loud", `${glyph.folder} $path`)}"`,
+    "",
+    "[git_branch]",
+    `symbol = "${glyph.branch}"`,
+    "truncation_length = 16",
+    `format = " ${capsule("quiet", "$symbol $branch")}"`,
+    "",
+    "[package]",
+    "disabled = true",
+    "",
+    "[palettes.pentad]",
+    // Light capsules on the dark theme and dark ones on the light theme, with the surface as ink.
+    `loud = "${palette.foreground}"`,
+    `quiet = "${composite(palette.foreground, 0.82, palette.background)}"`,
+    `ink = "${palette.background}"`,
+    `faint = "${palette.muted}"`,
+    `red = "${palette.ansi[1]}"`,
+  ].join("\n") + "\n";
+}
+
+// fastfetch with the Pentad mark drawn in text characters, the keys in the accent and an arrow between
+// key and value. The mark keeps its emerald facets; on the light theme they are deepened until they read.
+export const fastfetchMark = "// " + generatedMark.slice(2);
+
+export function fastfetchConfig(palette) {
+  const light = palette.appearance === "light";
+  const color = {};
+  asciiLogoColours.forEach((hex, index) => {
+    color[String(index + 1)] = light ? deepenedOn(hex, palette.background, contrastLevels.secondary, 1) : hex;
+  });
+  const config = {
+    $schema: "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    logo: { type: "data", source: asciiLogo, color, padding: { top: 1, left: 1, right: 4 } },
+    display: { separator: " \u279C ", color: { keys: palette.accent, separator: palette.muted } },
+    modules: [
+      { type: "os", key: "OS" }, { type: "kernel", key: "Kernel" }, { type: "uptime", key: "Uptime" },
+      { type: "packages", key: "Pkgs" }, "break",
+      { type: "wm", key: "WM" }, { type: "shell", key: "Shell" }, { type: "terminal", key: "Term" }, "break",
+      { type: "cpu", key: "CPU" }, { type: "gpu", key: "GPU" }, { type: "memory", key: "RAM" }, { type: "disk", key: "Disk" },
+      "break", { type: "colors", symbol: "circle" },
+    ],
+  };
+  return [fastfetchMark, `// Pentad's fastfetch in the ${palette.appearance} palette, rewritten when the palette changes.`,
+    JSON.stringify(config, null, 2)].join("\n") + "\n";
 }
 
 // What the helper writes, as one JSON-ready object: kitty's three automatic theme files and the fish theme.
@@ -170,6 +264,8 @@ export function terminalThemeFiles(themeDocument, appearance) {
       light: kittyTheme(palettes.light),
       "no-preference": kittyTheme(palettes[current]),
     },
-    fish: fishTheme(palettes),
+    fish: fishTheme(palettes, current),
+    starship: starshipConfig(palettes[current]),
+    fastfetch: fastfetchConfig(palettes[current]),
   };
 }

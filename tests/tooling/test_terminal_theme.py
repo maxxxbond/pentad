@@ -46,6 +46,20 @@ class TerminalThemeTests(unittest.TestCase):
         self.assertIn("fish_config theme choose pentad --no-override", hook)
         self.assertEqual(self.signals, [[4242]])
 
+    def test_writes_pentads_kitty_conf_without_colours_and_keeps_the_users_own(self):
+        self.apply(files())
+        conf = (self.config / "kitty/kitty.conf").read_text()
+        self.assertTrue(conf.startswith(MARK + "\n"))
+        self.assertIn('font_family JetBrainsMono Nerd Font', conf)
+        self.assertIn("window_padding_width", conf)
+        # Colours belong to the theme files, which follow the light or dark theme.
+        self.assertNotRegex(conf, r"(?m)^(foreground|background|color\d+) ")
+        own = self.config / "kitty/kitty.conf"
+        own.write_text("font_size 14\n")
+        result = self.apply(files("b"))
+        self.assertEqual(own.read_text(), "font_size 14\n")
+        self.assertIn(str(own), result["kept"])
+
     def test_unchanged_text_writes_nothing_and_does_not_signal(self):
         self.apply(files())
         self.signals.clear()
@@ -82,6 +96,21 @@ class TerminalThemeTests(unittest.TestCase):
         self.assertTrue(terminal.valid(files()))
         self.assertEqual(terminal.main(["x", "not json"], self.env), 2)
         self.assertEqual(terminal.main(["x", json.dumps(broken)], self.env), 2)
+
+
+    def test_writes_fastfetch_with_the_json_mark_and_keeps_the_users_own(self):
+        data = files()
+        data["fastfetch"] = terminal.JSON_MARK + "\n{}\n"
+        (self.config / "fastfetch").mkdir()
+        self.apply(data)
+        target = self.config / "fastfetch/config.jsonc"
+        self.assertEqual(target.read_text(), data["fastfetch"])
+        target.write_text('{"logo": "arch"}\n')
+        result = self.apply(data)
+        self.assertEqual(target.read_text(), '{"logo": "arch"}\n')
+        self.assertIn(str(target), result["kept"])
+        data["fastfetch"] = "{}\n"
+        self.assertFalse(terminal.valid(data))
 
 
 if __name__ == "__main__":

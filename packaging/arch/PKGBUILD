@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc='Quickshell desktop shell for Hyprland'
 arch=('x86_64' 'aarch64')
 license=('GPL-3.0-only')
-depends=('hyprland' 'quickshell>=0.3.2' 'qt6-5compat' 'qt6-svg' 'python')
+depends=('hyprland' 'quickshell>=0.3.2' 'qt6-5compat' 'qt6-svg' 'python' 'kitty' 'fish' 'starship' 'ttf-jetbrains-mono-nerd' 'fastfetch')
 makedepends=('git' 'nodejs' 'cargo')
 optdepends=(
   'grim: screenshots'
@@ -21,6 +21,7 @@ optdepends=(
   'gtk3: launching apps from Spotlight'
   'xdg-utils: opening links'
   'noto-fonts-emoji: emoji'
+  'eza: file list with icons'
   'noto-fonts-emoji-3d: emoji in the 3D style (with python-fonttools)'
   'python-fonttools: 3D emoji'
   'wireplumber: volume'
