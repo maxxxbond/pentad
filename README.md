@@ -147,6 +147,8 @@ Most of a working day is moving something from where it is to where it needs to 
 
 ## Install
 
+**Requirements:** a 64-bit (x86_64) PC with 4 GB of RAM or more, and graphics with OpenGL ES 3.0, which Hyprland draws with: Intel HD Graphics 2000, NVIDIA GeForce 8 or AMD Radeon HD 2000 and newer. Older graphics, such as Intel GMA, cannot run Hyprland. `pentad doctor` and the installer warn when they find such a card.
+
 Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
 
 ### Quick start on Arch Linux
@@ -205,6 +207,7 @@ The repository has `x86_64` packages of each release.
 
 ### Other ways
 
+- **Try it from a USB stick** without installing: every release has `pentad-live-<version>.iso`, EndeavourOS with Hyprland and Pentad that starts straight into Pentad ([details](packaging/live/README.md)). Same requirements as above; NVIDIA cards run on the open Nouveau driver there.
 - **Arch Linux** with your own Hyprland config: the same command; it leaves Hyprland alone when it is already installed. Then run `pentad setup` inside Hyprland (see [First steps](#first-steps)).
 - **Arch Linux, newest commit:** `git clone https://github.com/maxxxbond/pentad.git`, then `cd pentad/packaging/arch && makepkg -si` builds the `pentad-git` package from `main` (it needs `git` and `base-devel`, and replaces `pentad`). Update it by pulling and running `makepkg -si` again.
 - **Release tarball**, with no build tools: unpack `pentad-<version>.tar.gz`, enter the directory and run `packaging/install.sh`.

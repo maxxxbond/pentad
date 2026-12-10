@@ -38,6 +38,15 @@ main() {
   command -v pacman >/dev/null 2>&1 || fail 'this installer is for Arch Linux and needs pacman.'
   arch=$(uname -m)
   [ "$arch" = x86_64 ] || fail "the [pentad] repository has x86_64 packages only, not $arch."
+  # Hyprland draws with OpenGL ES 3.0 or newer. Only a warning: eglinfo (mesa-utils) is often missing, and the
+  # packages install anyway.
+  if command -v eglinfo >/dev/null 2>&1; then
+    gles=$(eglinfo -B -p gbm 2>/dev/null | sed -n 's/^ *OpenGL ES profile version: *OpenGL ES \([0-9]*\.[0-9]*\).*/\1/p' | head -n 1)
+    case "$gles" in
+      [012].*) printf '%s!%s This graphics card offers OpenGL ES %s only. Hyprland, and so Pentad, needs 3.0 or newer:\n  Intel HD Graphics 2000, NVIDIA GeForce 8 or AMD Radeon HD 2000 and newer.\n' \
+        "$yellow$bold" "$reset" "$gles" ;;
+    esac
+  fi
   if [ "$(id -u)" -eq 0 ]; then
     as_root=
   elif command -v sudo >/dev/null 2>&1; then

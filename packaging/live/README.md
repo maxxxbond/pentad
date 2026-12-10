@@ -2,6 +2,8 @@
 
 A bootable image to try Pentad from a USB stick without installing anything. It is [EndeavourOS-ISO](https://github.com/endeavouros-team/EndeavourOS-ISO) with the Plasma desktop swapped for Hyprland and Pentad from the signed `[pentad]` repository. It boots into the live user, which starts Hyprland with Pentad on tty1; Pentad's welcome tour opens on the first start.
 
+It needs a 64-bit PC with 4 GB of RAM and graphics with OpenGL ES 3.0 (Intel HD Graphics 2000, NVIDIA GeForce 8, AMD Radeon HD 2000 or newer), which Hyprland draws with. On older graphics, such as Intel GMA, the live session says so instead of starting.
+
 Every release attaches `pentad-live-<version>.iso` and its `.sha256`. Write it to a USB stick with any image writer (`sudo dd if=pentad-live-<version>.iso of=/dev/sdX bs=4M status=progress oflag=sync`, Ventoy, Impression, balenaEtcher) and boot from it. Nothing on the computer's disks is changed; settings live in memory and are gone after a reboot.
 
 ## What is on it

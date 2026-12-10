@@ -190,6 +190,13 @@ class DoctorTests(unittest.TestCase):
             modeset.write_text("N\n")
             self.assertEqual(doctor.nvidia_notes(system, text), [], "an AMD card")
 
+    def test_graphics_notes_name_graphics_too_old_for_hyprland(self):
+        text = lambda source, **values: source.format(**values)
+        self.assertEqual(doctor.graphics_notes(None, text), [], "unknown: nothing to say")
+        self.assertEqual(doctor.graphics_notes((3, 0), text), [])
+        self.assertEqual(doctor.graphics_notes((3, 2), text), [])
+        self.assertIn("OpenGL ES 2.0 only", doctor.graphics_notes((2, 0), text)[0])
+
     def test_lock_notes_name_a_missing_pam_service_and_lock_cmd(self):
         (self.system / "etc/pam.d/login").unlink()
         hypr = self.hypr_config()
