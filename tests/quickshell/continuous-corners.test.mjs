@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { capsuleGeometry, continuousCorner, attachedSurfaceGeometry, evenDashPeriod, surfaceGeometry, surfaceLength } from "../../quickshell/logic/continuous-corners.mjs";
+import { capsuleGeometry, continuousCorner, attachedSurfaceGeometry, evenDashPeriod, surfaceGeometry, surfaceLength, notchGeometry, notchRowInset } from "../../quickshell/logic/continuous-corners.mjs";
 
 test("matches the shipped two-segment SVG contour", () => {
   const svg = readFileSync(new URL("../../quickshell/assets/shapes/continuous-corner-symbolic.svg", import.meta.url), "utf8");
@@ -86,4 +86,28 @@ test("draws a true capsule with semicircular ends for pill-shaped rims", () => {
   const tall = capsuleGeometry(20, 60);
   assert.ok(Math.abs(tall.length - (80 + 2 * Math.PI * 10)) < 1e-9);
   assert.deepEqual(capsuleGeometry(0, 10), { path: "", length: 0 });
+});
+
+test("notch: the tab's joins share the centre of the neighbouring item's corner", () => {
+  // A 32 px item, 8 px from its neighbours and 8 px above the card: joins of 16 + 8.
+  const g = notchGeometry(520, 300, 20, 200, 120, 32, 8);
+  assert.equal(g.cardTop, 40);
+  assert.equal(g.joinLeft, 24);
+  assert.equal(g.joinRight, 24);
+  assert.match(g.path, /^M 200 16 C /);
+  assert.match(g.path, / L 320 16 C /);
+  assert.match(g.path, / L 176 40 C /);
+  assert.doesNotMatch(g.path, /NaN/);
+});
+
+test("notch: a tab near a side shrinks its join, then the card's top corner; flush runs straight", () => {
+  const near = notchGeometry(520, 300, 20, 30, 120, 32, 8);
+  assert.equal(near.joinLeft, 24);
+  assert.match(near.path, / L 0 46 C /);
+  const flush = notchGeometry(520, 300, 20, 0, 120, 32, 8);
+  assert.equal(flush.joinLeft, 0);
+  assert.match(flush.path, / L 0 40 L 0 40 L 0 16 Z$/);
+  assert.equal(notchRowInset(20, 32, 8), 44);
+  assert.equal(notchGeometry(520, 30, 20, 0, 100, 32, 8).path, "");
+  assert.throws(() => notchGeometry(520, 300, 20, 0, -1, 32, 8), TypeError);
 });

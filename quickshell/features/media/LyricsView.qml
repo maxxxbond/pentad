@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import "../../logic/lyrics.mjs" as LyricsLogic
 import qs.components
 import qs.theme
@@ -13,12 +14,22 @@ Column {
     property bool karaoke: false
     // On the island's sheet: the lines only, no toolbar; offset and search stay in the full player.
     property bool compact: false
+    // The sing-along, search and timing row; on by default only for the scrolling list.
+    property bool tools: !compact
     // The most room the lines may take.
     property real maximumListHeight: 180
+    // A fixed height for the whole view (0: as tall as its lines). The island's panel sets one so the
+    // player keeps its size from song to song and while the text loads, instead of jumping.
+    property real steadyHeight: 0
+    readonly property bool steady: steadyHeight > 0
+    readonly property bool hasText: lyricsMode === "synced" || lyricsMode === "plain"
+    function tr(source) { return services && typeof services.text === "function" ? services.text(source) : source; }
     property bool singalong: false
     property bool following: true
     property bool programmaticScroll: false
     property string searchQuery: ""
+    // The search field stands in the toolbar, between the search button and the timing, while open.
+    property bool searching: false
     property string consumerId: "media-card-" + (outputId || "default") + "-lyrics"
     property string outputId: "default"
     readonly property string lyricTrackKey: player ? JSON.stringify([
@@ -48,13 +59,17 @@ Column {
             return String(lyricState.plain || "").split("\n").filter(function(line) { return line.trim() !== ""; })
                 .slice(0, count).map(function(line) { return { text: line, current: false }; });
         if (lyricsMode !== "synced" || !lines.length) return [];
+        // A search shows the first lines that match; a press on one goes there.
+        if (searchQuery.trim()) return displayLines.slice(0, count).map(function(line) {
+            return { text: line.text || "", current: false, at: line.at, line: line };
+        });
         var start = Math.max(0, Math.min(lines.length - count, activeIndex - 1));
         return lines.slice(start, start + count).map(function(line, offset) {
-            return { text: line.text || "", current: start + offset === root.activeIndex };
+            return { text: line.text || "", current: start + offset === root.activeIndex, at: line.at, line: line };
         });
     }
     spacing: Metrics.space1
-    height: lyricsMode === "synced" || lyricsMode === "plain" ? implicitHeight : 0
+    height: steady ? steadyHeight : hasText ? implicitHeight : 0
 
     function sync() {
         if (!lifecycleReady) return;
@@ -108,7 +123,7 @@ Column {
     function resetForTrack() {
         searchQuery = "";
         lyricsSearch.clear();
-        searchBox.visible = false;
+        searching = false;
         following = true;
         lyricsFlick.contentY = 0;
     }
@@ -122,7 +137,7 @@ Column {
     onLyricTrackKeyChanged: Qt.callLater(resetForTrack)
     onLyricsModeChanged: if (lyricsMode !== "synced") {
         searchQuery = "";
-        Qt.callLater(function() { lyricsSearch.clear(); searchBox.visible = false; });
+        Qt.callLater(function() { lyricsSearch.clear(); root.searching = false; });
     }
     onOutputIdChanged: sync()
     onActiveIndexChanged: Qt.callLater(centerActive)
@@ -132,7 +147,7 @@ Column {
 
     Row {
         objectName: 'lyrics-toolbar'
-        visible: root.lyricsMode === "synced" && !root.compact
+        visible: root.lyricsMode === "synced" && root.tools
         width: parent.width
         height: 36
         spacing: Metrics.space2
@@ -144,21 +159,38 @@ Column {
             onPressed: root.singalong = !root.singalong
         }
         MediaButton {
-            text: root.searchQuery.length ? "Clear lyrics search" : "Search lyrics"
-            glyph: root.searchQuery.length ? "close" : "search"
+            text: root.searching ? "Close lyrics search" : "Search lyrics"
+            glyph: root.searching ? "close" : "search"
             accent: root.accent
             diameter: 32
             onPressed: {
-                if (root.searchQuery.length) {
-                    root.searchQuery = "";
-                    searchBox.visible = false;
+                if (root.searching) {
+                    lyricsSearch.clear();
+                    root.searching = false;
                 } else {
-                    searchBox.visible = !searchBox.visible;
-                    if (searchBox.visible) Qt.callLater(function() { lyricsSearch.forceActiveFocus(); });
+                    root.searching = true;
+                    Qt.callLater(function() { lyricsSearch.forceActiveFocus(); });
                 }
             }
         }
-        Item { width: Math.max(0, parent.width - 214 - (root.following ? 0 : 104)); height: 1 }
+        // The room between the search and the timing; the search field fills it while open.
+        Item {
+            width: Math.max(0, parent.width - 214 - (root.following ? 0 : 104))
+            height: parent.height
+            PentadTextField {
+                id: lyricsSearch
+                visible: root.searching
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - Metrics.space2
+                height: Metrics.controlSmall
+                capsule: true
+                fill: Theme.tokens.surfaceOverlay
+                placeholderText: "Search lyrics…"
+                accessibleName: "Search lyrics"
+                onTextChanged: root.searchQuery = text
+                Keys.onEscapePressed: { clear(); root.searching = false; }
+            }
+        }
         MediaButton { text: "Earlier by 250 milliseconds"; glyph: "remove"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.max(-10000, root.services.lyrics.offsetMs - 250) }
         Button {
             id: offsetReset
@@ -167,7 +199,7 @@ Column {
             Accessible.role: Accessible.Button
             implicitWidth: 54
             implicitHeight: 28
-            contentItem: Text { textFormat: Text.PlainText; text: offsetReset.text; color: root.accent; font.family: "monospace"; font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: Text { textFormat: Text.PlainText; text: offsetReset.text; color: root.accent; font.family: Theme.tokens.fontFamily; font.features: ({ "tnum": 1 }); font.pixelSize: Metrics.textCaption; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { color: "transparent"; radius: Metrics.radiusSmall }
             onPressed: root.services.lyrics.offsetMs = 0
         }
@@ -201,20 +233,6 @@ Column {
             }
         }
     }
-    Row {
-        id: searchBox
-        visible: false
-        width: parent.width
-        spacing: Metrics.space1
-        TextField {
-            id: lyricsSearch
-            width: parent.width - 36
-            placeholderText: "Search lyrics…"
-            Accessible.name: "Search lyrics"
-            onTextChanged: root.searchQuery = text
-        }
-        MediaButton { text: "Close lyrics search"; glyph: "close"; accent: root.accent; onPressed: { lyricsSearch.clear(); searchBox.visible = false; } }
-    }
     // On the sheet: the line being sung after the one before it, then what comes next; nothing to scroll.
     Column {
         objectName: 'lyrics-compact-lines'
@@ -223,25 +241,99 @@ Column {
         Repeater {
             model: root.compact ? root.compactLines : []
             delegate: PentadText {
+                id: compactLine
                 required property var modelData
+                // Sing-along: the line being sung fills with the cover's colour as it is sung.
+                readonly property real sung: root.singalong && compactLine.modelData.current && compactLine.modelData.line ? root.lyricProgressFor(compactLine.modelData.line) : -1
                 width: parent ? parent.width : 0
                 height: 26
                 text: modelData.text
-                role: modelData.current ? "section" : "body"
-                font.weight: Font.Medium
-                color: modelData.current ? Theme.tokens.text : Theme.tokens.textFaint
+                // The line being sung larger in the cover's colour, the ones around it small and quiet.
+                role: modelData.current ? "section" : "caption"
+                font.weight: modelData.current ? Font.DemiBold : Font.Normal
+                color: modelData.current && !root.singalong ? root.accent : Theme.tokens.textMuted
                 verticalAlignment: Text.AlignVCenter
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 renderType: Text.NativeRendering
+                Item {
+                    width: compactLine.sung > 0 ? Math.min(compactLine.paintedWidth, compactLine.width) * compactLine.sung : 0
+                    height: compactLine.height
+                    clip: true
+                    visible: width > 0
+                    PentadText {
+                        width: compactLine.width
+                        height: compactLine.height
+                        text: compactLine.text
+                        role: "section"
+                        font.weight: Font.DemiBold
+                        color: root.accent
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: modelData.at !== undefined && !!root.player && !!root.player.canSeek && !!root.player.trackId && Number(root.player.lengthMicros || 0) > 0
+                    onPressed: {
+                        root.services.media.seek(root.player.id, root.player.trackId,
+                            Math.round(Math.max(0, Math.min(root.player.lengthMicros, modelData.at * 1000000))), root.player.trackRevision);
+                        root.restoreFollow();
+                    }
+                    Accessible.name: "Seek to " + (modelData.text || "lyric")
+                    Accessible.role: Accessible.Button
+                }
             }
         }
     }
+    // Steady and without text: a quiet word in the same room, so nothing moves when the text arrives.
     Item {
-        visible: !root.compact && (root.lyricsMode === "synced" || root.lyricsMode === "plain")
+        objectName: 'lyrics-placeholder'
+        visible: root.steady && !root.hasText
         width: parent.width
-        height: Math.min(root.maximumListHeight, lyricList.implicitHeight)
+        height: root.steadyHeight
+        PentadText {
+            anchors.centerIn: parent
+            width: parent.width - 2 * Metrics.space4
+            horizontalAlignment: Text.AlignHCenter
+            role: "caption"
+            color: Theme.tokens.textMuted
+            wrapMode: Text.WordWrap
+            text: root.lyricsMode === "loading" ? root.tr("Looking for the song text…") : root.lyricsMode === "instrumental" ? root.tr("Instrumental") : root.tr("No song text for this track")
+        }
+    }
+    Item {
+        id: listArea
+        visible: !root.compact && root.hasText
+        width: parent.width
+        height: root.steady ? Math.max(0, root.steadyHeight - y) : Math.min(root.maximumListHeight, lyricList.implicitHeight)
         clip: true
+        // The lines fade out at the top and bottom edges instead of being cut through the middle.
+        layer.enabled: lyricsFlick.contentHeight > height
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: edgeFade
+            // The mask's alpha below one half fades the lines out gradually rather than cutting them.
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+        }
+        Item {
+            id: edgeFade
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(Theme.tokens.text, 0) }
+                    GradientStop { position: Math.min(0.5, Metrics.space4 / Math.max(1, listArea.height)); color: Theme.tokens.text }
+                    GradientStop { position: Math.max(0.5, 1 - Metrics.space6 / Math.max(1, listArea.height)); color: Theme.tokens.text }
+                    GradientStop { position: 1; color: Qt.alpha(Theme.tokens.text, 0) }
+                }
+            }
+        }
         Flickable {
             id: lyricsFlick
             anchors.fill: parent

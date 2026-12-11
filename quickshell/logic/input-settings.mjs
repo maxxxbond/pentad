@@ -183,3 +183,66 @@ export function devicesFrom(text) {
   const touchpad = mice.some(item => /touchpad|trackpad|synaptics|elan|glidepoint/i.test(String(item && item.name || '')));
   return { keyboard: keyboards.length > 0, mouse: mice.some(item => !/touchpad|trackpad/i.test(String(item && item.name || ''))), touchpad };
 }
+
+// ---- touchpad gestures ----
+//
+// Gestures Pentad adds to Hyprland at runtime (hl.gesture on a Lua config, the `gesture` keyword on
+// hyprlang), with a switch each on the Touchpad page. Like the options above they are applied at start
+// and after every config reload, and turning one off reloads Hyprland so the user's own gestures come
+// back. Hyprland reports no progress while the fingers move, so a gesture that opens a Pentad surface
+// runs once the swipe ends; the workspace swipe is Hyprland's own and follows the fingers.
+export const gestures = Object.freeze([
+  { id: 'board', fallback: true, label: 'Swipe up for the Board',
+    help: 'Three fingers up show every window. Three fingers down close it again.',
+    binds: [
+      { fingers: 3, direction: 'up', global: 'pentad:gesture-board-open' },
+      { fingers: 3, direction: 'down', global: 'pentad:gesture-board-close' },
+    ] },
+  { id: 'workspaces', fallback: false, label: 'Swipe between workspaces',
+    help: 'Three fingers left or right move to the next workspace, following your fingers. Leave this off if your Hyprland configuration already has a workspace swipe.',
+    binds: [
+      { fingers: 3, direction: 'horizontal', action: 'workspace' },
+    ] },
+]);
+
+export function gesture(id) {
+  return gestures.find(item => item.id === id) || null;
+}
+
+// The switches of a saved document that this version knows; anything else is dropped.
+export function keptGestures(value) {
+  const out = {};
+  if (!isObject(value)) return out;
+  for (const [key, item] of Object.entries(value))
+    if (gesture(key) && typeof item === 'boolean') out[key] = item;
+  return out;
+}
+
+// { board: true, workspaces: false }: each gesture's switch, the fallback where the document has none.
+export function gestureStates(saved) {
+  const source = isObject(saved) ? saved : {};
+  const out = {};
+  for (const item of gestures) out[item.id] = typeof source[item.id] === 'boolean' ? source[item.id] : item.fallback;
+  return out;
+}
+
+function gestureLine(bind, usingLua) {
+  if (usingLua) {
+    const action = bind.global
+      ? 'function() hl.dispatch(hl.dsp.global(' + JSON.stringify(bind.global) + ')) end'
+      : JSON.stringify(bind.action);
+    return 'hl.gesture({ fingers = ' + bind.fingers + ', direction = ' + JSON.stringify(bind.direction) + ', action = ' + action + ' })';
+  }
+  const action = bind.global ? 'dispatcher,global,' + bind.global : bind.action;
+  return bind.fingers + ',' + bind.direction + ',' + action;
+}
+
+// hyprctl argument lists that add the gestures switched on in `states` (see gestureStates).
+export function gestureCommands(states, usingLua) {
+  const binds = [];
+  for (const item of gestures)
+    if (isObject(states) && states[item.id] === true) binds.push(...item.binds);
+  if (binds.length === 0) return [];
+  if (usingLua) return [['hyprctl', 'eval', binds.map(bind => gestureLine(bind, true)).join('\n')]];
+  return binds.map(bind => ['hyprctl', 'keyword', 'gesture', gestureLine(bind, false)]);
+}

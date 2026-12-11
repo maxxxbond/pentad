@@ -21,12 +21,15 @@ PanelWindow {
     // resting cursor (typing, arrow keys, new results) must not steal the keyboard's selection.
     property bool pointerSelects: false
     readonly property point pointerPosition: pointer.point.position
-    onPointerPositionChanged: if (window.visible) window.pointerSelects = true
+    onPointerPositionChanged: if (window.shown) window.pointerSelects = true
     // The home screen (nothing typed): pinned apps as tiles, a few recent ones, prefix chips.
     // "All apps" (the apps button, a chip, or ↓ past the last row) lists every app instead.
     property bool browseAll: false
     readonly property bool home: spotlight.page !== 'details' && !emojiMode && !browseAll
         && !spotlight.query.trim() && spotlight.results.length > 0
+    // Every state shares one sheet height, so typing, switching modes or an empty answer never
+    // makes the drop-down jump: eight rows and their section titles.
+    readonly property int sheetHeight: 8 * 44 + 32
     readonly property int homeCount: Math.min(9, spotlight.results.length)
     // Result indices of the home screen's rows, after the six tiles.
     readonly property var homeRows: {
@@ -39,18 +42,38 @@ PanelWindow {
     readonly property var search: content.item ? content.item.searchField : null
     readonly property var emojiGrid: content.item ? content.item.emojiPicker : null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
-    visible: spotlight.visible
+    // Opening drops the capsule in and lets the drop-down follow; closing fades both out quickly.
+    // The window stays mapped until the fade ends, so `shown` (not `visible`) means "open".
+    readonly property bool shown: spotlight.visible
+    property real reveal: 0
+    readonly property bool settled: shown && reveal === 1
+    visible: shown || reveal > 0
+    onShownChanged: {
+        revealAnimation.stop();
+        revealAnimation.to = shown ? 1 : 0;
+        revealAnimation.duration = shown ? Motion.defaultSpatial : Motion.state;
+        revealAnimation.easing.bezierCurve = shown ? Motion.curveDefaultSpatial : Motion.curveFastEffects;
+        revealAnimation.start();
+        if (revealAnimation.duration <= 0) reveal = revealAnimation.to;
+    }
+    Component.onCompleted: if (shown) reveal = 1
+    NumberAnimation {
+        id: revealAnimation
+        target: window; property: 'reveal'
+        duration: Motion.defaultSpatial
+        easing.type: Easing.BezierSpline
+    }
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore
     color: 'transparent'
     WlrLayershell.namespace: 'pentad-spotlight'
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible && shown && !dragOut ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // A file dragged out of a row: while the compositor holds the drag, the overlay lets the pointer
     // through to the window under it, and Spotlight closes once the file was handed over.
     property bool dragOut: false
-    onDragOutChanged: if (!dragOut && visible) spotlight.close()
+    onDragOutChanged: if (!dragOut && shown) spotlight.close()
     mask: Region {
         width: window.dragOut ? 0 : window.width
         height: window.dragOut ? 0 : window.height
@@ -467,7 +490,7 @@ PanelWindow {
                             }
                             background: ContinuousSurface {
                                 extent: height / 2; clipContent: false
-                                fill: entry.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                                fill: entry.selected && !entry.ListView.view ? Theme.tokens.surfaceOverlay : 'transparent'
                             }
                         }
                     }
@@ -480,8 +503,14 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.min(window.height / 8, Math.max(12, window.services.config.documents.layout.barHeight + 24))
                     Keys.onPressed: event => window.handleKey(event)
-                    opacity: window.dragOut ? 0.15 : 1
-                    Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
+                    // Opacity reaches 1 early; the overshoot of the spatial curve shows only in the drop.
+                    opacity: Math.min(1, window.reveal * 2) * dragFade
+                    property real dragFade: window.dragOut ? 0.15 : 1
+                    Behavior on dragFade { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
+                    transform: [
+                        Translate { y: -Metrics.space3 * (1 - window.reveal) },
+                        Scale { origin.x: dock.width / 2; origin.y: 0; xScale: 0.97 + 0.03 * window.reveal; yScale: xScale }
+                    ]
                     MouseArea { anchors.fill: parent; onClicked: search.forceActiveFocus() }
                     // The search capsule: the field, then the mode buttons at its end.
                     ContinuousSurface {
@@ -567,22 +596,25 @@ PanelWindow {
                         readonly property int pad: 6
                         y: capsule.height + 8
                         width: parent.width
-                        height: body.height + 2 * pad + (message.visible ? message.height + 4 : 0)
+                        height: body.height + 2 * pad
                         fill: window.glassFill
                         extent: Metrics.attachedRadius; clipContent: false
                         castsShadow: true
+                        // The drop-down follows the capsule a moment later.
+                        readonly property real follow: Math.max(0, Math.min(1, (window.reveal - 0.2) / 0.8))
+                        opacity: Math.min(1, follow * 1.5)
+                        transform: Translate { y: -Metrics.space2 * (1 - card.follow) }
+                        Behavior on height { enabled: window.settled; PentadEffectsAnimation { speed: 'default' } }
                         Item {
                             id: body
+                            clip: true
                             // The preview pane follows the selected result, as in macOS Spotlight; narrow outputs drop it.
                             readonly property bool previewing: window.spotlight.page !== 'details' && !window.emojiMode && !window.home
                                 && !!window.spotlight.selectedResult && width >= 600
                             readonly property int paneWidth: 288
                             x: card.pad; y: card.pad; width: Math.max(0, parent.width - 2 * x)
-                            height: Math.max(0, Math.min(window.height - dock.y - card.y - 2 * card.pad - (message.visible ? 24 : 0) - 16,
-                                window.spotlight.page === 'details' ? 320
-                                : window.emojiMode ? emojiGrid.implicitHeight
-                                : window.home ? homeView.implicitHeight
-                                : list.count === 0 ? 96 : Math.max(previewing ? pane.need : 0, Math.min(8 * 44 + 32, list.contentHeight))))
+                            height: Math.max(0, Math.min(window.height - dock.y - card.y - 2 * card.pad - 16,
+                                window.sheetHeight))
                             SpotlightEmojiGrid {
                                 id: emojiGrid
                                 anchors.fill: parent
@@ -596,7 +628,9 @@ PanelWindow {
                                 id: homeView
                                 objectName: 'spotlight-home'
                                 width: parent.width
-                                visible: window.home
+                                opacity: window.home ? 1 : 0
+                                visible: opacity > 0
+                                Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
                                 PentadText {
                                     x: 12; width: parent.width - 24; height: 24
                                     verticalAlignment: Text.AlignVCenter
@@ -616,6 +650,10 @@ PanelWindow {
                                             readonly property bool selected: index === window.spotlight.selectedIndex
                                             objectName: 'spotlight-tile-' + index
                                             width: tiles.width / 6; height: 92
+                                            // On opening the tiles arrive one after another, left to right.
+                                            readonly property real arrive: Math.max(0, Math.min(1, card.follow * 1.6 - tile.index * 0.1))
+                                            opacity: arrive
+                                            transform: Translate { y: Metrics.space2 * (1 - tile.arrive) }
                                             hoverEnabled: true; focusPolicy: Qt.NoFocus
                                             Accessible.name: result.title || ''
                                             padding: 0
@@ -658,10 +696,13 @@ PanelWindow {
                                     model: window.home ? window.homeRows : []
                                     delegate: resultRow
                                 }
-                                Item { width: 1; height: Metrics.space2 }
-                                // What can be typed: a click starts that mode.
-                                Flow {
+                            }
+                            // What can be typed: a click starts that mode. It rests at the foot of the sheet.
+                            Flow {
+                                    id: chips
+                                    visible: homeView.visible; opacity: homeView.opacity
                                     x: 6; width: parent.width - 12
+                                    y: parent.height - height - Metrics.space2
                                     spacing: 6
                                     Repeater {
                                         model: [
@@ -702,26 +743,55 @@ PanelWindow {
                                             }
                                         }
                                     }
-                                }
-                                Item { width: 1; height: Metrics.space2 }
                             }
                             ListView {
                                 id: list
                                 width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
                                 height: parent.height; clip: true
-                                visible: window.spotlight.page !== 'details' && !window.emojiMode && !window.home
+                                visible: opacity > 0 && window.spotlight.page !== 'details' && !window.emojiMode
+                                opacity: window.home ? 0 : 1
+                                Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
                                 model: window.spotlight.results.length
                                 currentIndex: window.spotlight.selectedIndex
+                                // One highlight glides from row to row instead of each row lighting up on its own.
+                                // A child of the ListView lives in its content item, under the rows (z 1).
+                                ContinuousSurface {
+                                    objectName: 'spotlight-highlight'
+                                    readonly property var item: list.currentItem
+                                    z: -1
+                                    width: list.width; height: 44
+                                    visible: !!item
+                                    y: item ? item.y + item.height - height : 0
+                                    extent: height / 2; clipContent: false
+                                    fill: Theme.tokens.surfaceOverlay
+                                    Behavior on y { enabled: window.settled; PentadSpatialAnimation { speed: 'fast' } }
+                                }
                                 boundsBehavior: Flickable.StopAtBounds
                                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                 delegate: resultRow
-                                PentadText {
+                                // An empty answer, or a first search still running, says so in the middle of the sheet.
+                                Column {
+                                    objectName: 'spotlight-empty'
                                     anchors.centerIn: parent; width: parent.width - 48
-                                    horizontalAlignment: Text.AlignHCenter
-                                    visible: list.count === 0 && !window.spotlight.searchPending
-                                    text: window.services.text('No results')
-                                    color: Theme.tokens.textMuted
+                                    spacing: Metrics.space2
+                                    visible: list.count === 0
+                                    ContinuousSurface {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 48; height: 48; extent: height / 2
+                                        fill: Theme.tokens.layerHover
+                                        PentadIcon {
+                                            anchors.centerIn: parent; pixelSize: Metrics.menuActionIcon
+                                            source: Qt.resolvedUrl('../assets/icons/material/media/search-symbolic.svg')
+                                            color: Theme.tokens.textMuted
+                                        }
+                                    }
+                                    PentadText {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: window.spotlight.searchPending ? window.services.text('Searching…') : window.services.text('No results')
+                                        color: Theme.tokens.textMuted
+                                    }
                                 }
                             }
                             Rectangle {
@@ -757,8 +827,17 @@ PanelWindow {
                                 readonly property int need: facts.y + facts.height + Metrics.space4 + hints.height + Metrics.space2
                                 x: list.width + 13; width: body.paneWidth; height: parent.height
                                 visible: body.previewing
+                                // A new selection eases in instead of swapping in place.
+                                readonly property string resultId: result?.id || ''
+                                onResultIdChanged: if (window.settled && body.previewing) paneIn.restart()
+                                ParallelAnimation {
+                                    id: paneIn
+                                    PentadEffectsAnimation { target: facts; property: 'opacity'; from: 0.3; to: 1; speed: 'fast' }
+                                    PentadSpatialAnimation { target: factsShift; property: 'y'; from: Metrics.space1; to: 0; speed: 'fast' }
+                                }
                                 Column {
                                     id: facts
+                                    transform: Translate { id: factsShift }
                                     x: 8; y: 8; width: parent.width - 16
                                     spacing: 0
                                     Item {
@@ -1025,15 +1104,40 @@ PanelWindow {
                                 }
                             }
                         }
-                        PentadText {
+                        // An error or a confirmation floats at the foot of the sheet as a small notice,
+                        // over the list, so the sheet keeps its size.
+                        ContinuousSurface {
                             id: message
-                            x: body.x + 12; y: body.y + body.height + 4; width: body.width - 24
-                            height: visible ? 20 : 0
-                            visible: !!(window.spotlight.error || window.spotlight.status)
-                            verticalAlignment: Text.AlignVCenter
-                            text: window.spotlight.error || window.spotlight.status
-                            role: 'caption'; color: window.spotlight.error ? Theme.tokens.error : Theme.tokens.textMuted
-                            wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            objectName: 'spotlight-notice'
+                            readonly property string text: window.spotlight.error || window.spotlight.status
+                            readonly property bool failed: !!window.spotlight.error
+                            visible: text.length > 0
+                            width: Math.min((list.visible ? list.width : body.width) - 32, noticeRow.implicitWidth + 2 * Metrics.space4)
+                            height: 36
+                            // Under the list, clear of the preview's key hints.
+                            x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2
+                            extent: height / 2; clipContent: false
+                            fill: Theme.tokens.surfaceOverlay
+                            castsShadow: true
+                            Row {
+                                id: noticeRow
+                                anchors.centerIn: parent
+                                spacing: Metrics.space2
+                                PentadIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: message.failed
+                                    pixelSize: Metrics.panelIcon
+                                    source: Qt.resolvedUrl('../assets/icons/material/activity/error-symbolic.svg')
+                                    color: Theme.tokens.error
+                                }
+                                PentadText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, body.width - 48 - 2 * Metrics.space4 - Metrics.panelIcon - Metrics.space2)
+                                    text: message.text
+                                    role: 'caption'; color: Theme.tokens.text
+                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                }
+                            }
                         }
                     }
                 }
@@ -1062,6 +1166,15 @@ PanelWindow {
                         fill: window.glassFill
                         extent: Metrics.radiusLarge; clipContent: false
                         castsShadow: true
+                        // Grows out of the point it was opened at.
+                        property real pop: menuLayer.visible ? 1 : 0
+                        Behavior on pop { PentadSpatialAnimation { speed: 'fast' } }
+                        opacity: Math.min(1, pop * 2)
+                        transform: Scale {
+                            origin.x: Math.max(0, Math.min(menu.width, menu.at.x - menu.x))
+                            origin.y: Math.max(0, Math.min(menu.height, menu.at.y - menu.y))
+                            xScale: 0.92 + 0.08 * menu.pop; yScale: xScale
+                        }
                         Column {
                             id: menuColumn
                             x: 6; y: 6; width: parent.width - 12
@@ -1109,7 +1222,9 @@ PanelWindow {
         }
     }
     HyprlandFocusGrab {
-        active: window.visible && !window.dragOut; windows: [window]
-        onCleared: if (window.visible) window.spotlight.close()
+        // Only once the window is mapped: a grab taken before its surface exists is cleared at once,
+        // and onCleared would close Spotlight the moment it opened.
+        active: window.visible && window.shown && !window.dragOut; windows: [window]
+        onCleared: if (window.visible && window.shown) window.spotlight.close()
     }
 }

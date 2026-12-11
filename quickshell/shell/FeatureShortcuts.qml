@@ -91,6 +91,13 @@ Scope {
         case 'control-center':
             togglePopup('right');
             break;
+        case 'bar-focus':
+            {
+                const output = focusedOutputName();
+                if (output)
+                    services.barFocusRequested(output);
+                break;
+            }
         case 'settings':
             if (services.settings.open)
                 services.settings.close();

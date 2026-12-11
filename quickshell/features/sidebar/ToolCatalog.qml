@@ -110,6 +110,19 @@ Item {
         sidebar: root.sidebar
         active: root.dragging
     }
+    // The tools are a card like the Stash and the widgets: 8 px around the sheet's content, so the
+    // card's 22 px corners are concentric with the 14 px tiles. It follows the sheet as it opens.
+    ContinuousSurface {
+        objectName: 'sidebar-tool-card'
+        x: sheet.x - Metrics.space2
+        y: sheet.y - Metrics.space2
+        width: sheet.width + 2 * Metrics.space2
+        height: sheet.height + 2 * Metrics.space2
+        fill: Theme.tokens.surfaceRaised
+        extent: root.sidebar.cardRadius
+        opacity: sheet.opacity
+        visible: sheet.visible
+    }
     Item {
         id: sheet
         objectName: 'sidebar-tool-sheet'
@@ -157,7 +170,8 @@ Item {
                 leftPadding: 48; rightPadding: 40
                 background: ContinuousSurface {
                     objectName: 'sidebar-search-surface'
-                    fill: search.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+                    // On the card the field rests in the tiles' wash and lifts while typing.
+                    fill: search.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
                     extent: Metrics.radiusSmall
                     Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                 }
@@ -188,8 +202,8 @@ Item {
             id: restingTools
             objectName: 'sidebar-resting-tools'
             anchors { left: parent.left; right: parent.right; top: sheetTop.bottom }
-            topPadding: Metrics.space3
-            spacing: Metrics.space1
+            topPadding: Metrics.space2
+            spacing: Metrics.space2
             opacity: root.open ? 0 : 1
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
@@ -208,41 +222,53 @@ Item {
                     }
                 }
             }
+            // The way into the whole catalog, built like a pinned tile across the card: the same 48 px
+            // height, 14 px corners, wash and 32 px glyph well, so the resting card is one grid.
             AbstractButton {
                 id: allTools
                 objectName: 'sidebar-all-tools'
-                width: parent.width; height: 40
+                width: parent.width; height: 48
                 hoverEnabled: true
                 padding: 0
+                horizontalPadding: 0
                 Accessible.name: root.t('Show all tools')
                 onClicked: root.expanded = true
-                background: Item {}
+                scale: down ? 0.97 : 1
+                Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
+                background: ContinuousSurface {
+                    fill: allTools.down ? Theme.tokens.layerPressed
+                        : allTools.hovered || allTools.visualFocus ? Theme.tokens.layerHover : Theme.tokens.layerWash
+                    extent: Metrics.radiusCard
+                    Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                }
                 contentItem: Item {
-                    PentadText {
-                        x: 4; anchors.verticalCenter: parent.verticalCenter
-                        text: root.t('All tools', { context: 'tool view' })
-                        color: allTools.hovered || allTools.visualFocus ? Theme.tokens.text : Theme.tokens.textMuted
-                        font.weight: Font.Medium
-                    }
-                    PentadText {
-                        anchors { right: well.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
-                        text: String(root.sidebar.toolEntries.length)
-                        role: 'caption'; color: Theme.tokens.textMuted; font.features: ({ tnum: 1 })
-                    }
                     Rectangle {
                         id: well
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        width: 28; height: 28
-                        radius: Metrics.radiusPill
-                        color: allTools.hovered || allTools.visualFocus ? Theme.tokens.layerPressed : Theme.tokens.layerHover
+                        x: Metrics.space2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32; height: 32
+                        radius: Metrics.radiusSmall
+                        color: Theme.tokens.layerWell
                         PentadChevron {
                             anchors.centerIn: parent
                             direction: 'up'
                             opticallyCentred: true
                             pixelSize: Metrics.chevronIcon
-                            color: allTools.hovered || allTools.visualFocus ? Theme.tokens.text : Theme.tokens.textMuted
+                            color: Theme.tokens.textStrong
                             engaged: allTools.hovered || allTools.visualFocus
                         }
+                    }
+                    PentadText {
+                        x: well.x + well.width + Metrics.space2
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.t('All tools', { context: 'tool view' })
+                        color: allTools.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
+                        font.weight: Font.Medium
+                    }
+                    PentadText {
+                        anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
+                        text: String(root.sidebar.toolEntries.length)
+                        role: 'caption'; color: Theme.tokens.textMuted; font.features: ({ tnum: 1 })
                     }
                 }
             }
@@ -285,8 +311,8 @@ Item {
                 anchors.top: chips.top
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surface, trailing ? 0 : 1) }
-                    GradientStop { position: 1; color: Qt.alpha(Theme.tokens.surface, trailing ? 1 : 0) }
+                    GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surfaceRaised, trailing ? 0 : 1) }
+                    GradientStop { position: 1; color: Qt.alpha(Theme.tokens.surfaceRaised, trailing ? 1 : 0) }
                 }
                 Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
             }
@@ -389,6 +415,13 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: true
             currentIndex: -1
+            // The pinned tiles and Activity above the list fill in after the list is laid out, which moves
+            // its origin up; a list that stood at its top stays there instead of hiding them under the chips.
+            property real seenOrigin: originY
+            onOriginYChanged: {
+                if (Math.abs(contentY - seenOrigin) < 1) contentY = originY;
+                seenOrigin = originY;
+            }
             onModelChanged: { currentIndex = count ? 0 : -1; root.keyboardSelection = false; }
             Keys.onDownPressed: root.moveSelection(1)
             Keys.onUpPressed: root.moveSelection(-1)

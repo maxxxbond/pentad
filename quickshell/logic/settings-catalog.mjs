@@ -221,7 +221,7 @@ export const pages = [
     id: 'input', group: 'devices', icon: 'tabler/keyboard-symbolic.svg', label: 'Input',
     summary: 'Keyboard layouts, mouse, touchpad and gamepad',
     keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
-      'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock'],
+      'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock', 'gesture', 'gestures', 'swipe', 'three fingers'],
     sections: [
       { id: 'keyboard', label: 'Keyboard', items: [
         { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
@@ -374,9 +374,14 @@ export const pages = [
         { key: 'clockSize', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
-      { tab: 'layout', id: 'size', label: 'Size', items: [
+      { tab: 'layout', id: 'size', half: true, label: 'Size', items: [
         { key: 'barHeight', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
           min: 28, max: 40, step: 2, label: 'Bar height' },
+      ] },
+      { tab: 'layout', id: 'behavior', half: true, label: 'Behavior', items: [
+        toggle('barAutoHide', 'layout', 'barAutoHide', 'Hide automatically', false, {
+          keywords: ['auto-hide', 'autohide', 'hide', 'slide', 'full screen', 'more room', 'reveal'],
+          help: 'Windows use the whole screen. The bar comes back when the pointer touches the top edge, while Super is held, and while one of its menus is open.' }),
       ] },
       { tab: 'tools', id: 'toggles', tiles: true, label: 'Toggles',
         help: 'What the left pill on the bar shows.',
@@ -566,6 +571,10 @@ export const pages = [
         toggle('screenTime', 'interface', 'screenTime', 'Count screen time', true, {
           keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
           help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
+      ] },
+      { id: 'important', label: 'Important', items: [
+        { key: 'importantNotifications', kind: 'text', control: 'panel', panel: 'important-notifications', label: 'Important',
+          keywords: ['important', 'priority', 'people', 'favourite', 'words', 'keywords', 'light', 'notch', 'calls', 'urgent'] },
       ] },
       { id: 'apps', label: 'Apps', items: [
         { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Apps' },

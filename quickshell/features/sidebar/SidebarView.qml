@@ -57,18 +57,25 @@ Item {
     // { kind: 'tool', toolId } or { kind: 'stash' }; its middle pulls the held card in.
     property var dragTarget: null
     property point dragTargetPoint: Qt.point(0, 0)
+    // The Stash card stands at the top of the drawer, also during a drag.
+    readonly property bool stashCardShown: stashSection.shown
     readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
     // The Stash strip at the top of the drawer. The bar's drag ingress hands it the drops released over
     // the island, and wakes it (`stashDragAwake`) while a file the Stash takes is held there.
     readonly property alias shelfGrid: stashQuick
     property bool stashDragAwake: false
-    // The room the strip and its gap take above the widgets and the tools.
-    readonly property real stashBlock: stashSection.shown ? stashSection.height + Metrics.space3 : 0
+    // The drawer is laid out as cards on its surface: the Stash, the info widgets and the tools. A card's
+    // edge is 8 px in from the drawer and 8 px from the next card; its content is 16 px in, so the card's
+    // corners (14 + 8) are concentric with the 14 px tiles and rows inside.
+    readonly property real cardRadius: Metrics.radiusCard + Metrics.space2
+    // The room the Stash card and the gap under it take above the widgets and the tools, measured from
+    // the content line: its 8 px bottom padding, the gap and the next card's 8 px top padding.
+    readonly property real stashBlock: stashSection.shown ? stashSection.height + Metrics.space5 : 0
     // Info widgets placed in the drawer; with none, the tools take the whole drawer.
     readonly property bool hasGlance: root.visiblePlacements.length > 0
-    // The tools rest as a sheet at the bottom whenever something stands above them: the Stash or
-    // info widgets. With neither, they take the whole drawer.
-    readonly property bool sheetRests: root.hasGlance || stashSection.shown
+    // The tools rest as a sheet at the bottom under info widgets. Without widgets nothing would fill
+    // the middle, so the whole catalog follows the Stash card instead of leaving a gap above a sheet.
+    readonly property bool sheetRests: root.hasGlance
     property string dragSignature: ''
     // The pointer of a drag over the drawer, in drawer coordinates, for the card that trails it.
     property point dragPoint: Qt.point(0, 0)
@@ -421,51 +428,53 @@ Item {
             root.loadUris(parsed.items.map(item => item.uri || item.value), '');
         }
     }
-    // Things first: the Stash stands at the top of the drawer (its newest photos and entries, a drop
-    // in, a drag out, All of Stash) with the Send to row under it, the widgets below and the tools sheet
-    // rests at the bottom.
-    // Like the widgets, it gives way when the sheet opens or a tool is open.
+    // Things first: the Stash card stands at the top of the drawer (its newest photos and entries, a
+    // drop in, a drag out, All of Stash), the widgets below it and the tools last. It gives way when the
+    // tools sheet opens over the widgets, a tool is open or something is dragged in.
     Item {
         id: stashSection
         objectName: 'sidebar-stash'
         readonly property bool shown: !!root.services.shelf && !root.toolState.selectedTool
-        readonly property bool covered: catalog.covering && root.sheetRests
+        // A drag keeps it in view: the Stash takes a drop like any tool, so it stays on top of the plan.
+        readonly property bool covered: root.sheetRests && catalog.open && !catalog.dragging
         visible: shown && opacity > 0
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
-        height: shown ? stashQuick.implicitHeight + (sendRow.visible ? Metrics.space3 + sendRow.implicitHeight : 0) : 0
+        height: shown ? stashQuick.implicitHeight : 0
         opacity: covered ? 0 : 1
         scale: covered ? 0.94 : 1
         transformOrigin: Item.Top
         Behavior on opacity { PentadEffectsAnimation {} }
         Behavior on scale { PentadSpatialAnimation {} }
+        ContinuousSurface {
+            objectName: 'sidebar-stash-card'
+            anchors { fill: parent; margins: -Metrics.space2 }
+            fill: Theme.tokens.surfaceRaised
+            extent: root.cardRadius
+        }
         StashQuick {
             id: stashQuick
             objectName: 'sidebar-stash-quick'
             width: parent.width
             height: implicitHeight
             strip: false
+            headed: true
             services: root.services
             readOnly: root.services.preview === true || root.services.safeMode === true
             dragAwake: root.stashDragAwake
+            // Over the Stash card the drag is still the drawer's: the plan under it stays.
+            onDragHoveredChanged: if (dragHovered) hoverClear.stop(); else root.leaveDrag()
             onCloseRequested: root.services.popups.closeSurface('left', root.outputId)
-        }
-        // Then where a thing goes: the phone and LocalSend take a drop from the Stash or from anywhere.
-        SendRow {
-            id: sendRow
-            y: stashQuick.height + Metrics.space3
-            width: parent.width
-            services: root.services
-            outputId: root.outputId
-            presented: !!root.services.popups && root.services.popups.isOpen('left', root.outputId)
-            readOnly: root.services.preview === true || root.services.safeMode === true
-            dragAwake: root.stashDragAwake
         }
     }
     ToolCatalog {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        anchors { fill: parent; margins: Metrics.space4; bottomMargin: Metrics.space5 }
+        // Without widgets the catalog follows the Stash card, and so does the drop plan during a drag.
+        readonly property bool underStash: !root.sheetRests || catalog.dragging
+        anchors { fill: parent; margins: Metrics.space4 }
+        anchors.topMargin: Metrics.space4 + (underStash ? root.stashBlock : 0)
+        Behavior on anchors.topMargin { PentadSpatialAnimation {} }
     }
     Item {
         id: workspaceHeader
@@ -569,10 +578,13 @@ Item {
         readonly property bool covered: !toolMode && catalog.covering
         objectName: 'sidebar-glance'
         visible: root.hasGlance && opacity > 0
-        anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space4; rightMargin: Metrics.space4 }
-        y: toolMode ? root.height - height - (visible ? 16 : 0) : Metrics.space4 + root.stashBlock
+        // Widget cards line up with the Stash and tools cards, 8 px in from the drawer.
+        anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space2; rightMargin: Metrics.space2 }
+        readonly property real restTop: stashSection.shown ? Metrics.space4 + root.stashBlock - Metrics.space2 : Metrics.space2
+        y: toolMode ? root.height - height - (visible ? 16 : 0) : restTop
+        // Down to the gap above the resting tools card (its edge is 8 px above the sheet's content).
         height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
-            : Math.max(0, root.height - 16 - 20 - catalog.restingHeight - 12 - root.stashBlock)
+            : Math.max(0, root.height - Metrics.space4 - catalog.restingHeight - Metrics.space2 - Metrics.space2 - restTop)
         spacing: Metrics.space3
         opacity: covered ? 0 : 1
         scale: covered ? 0.94 : 1
@@ -595,6 +607,7 @@ Item {
                     delegate: PentadCard {
                         required property var modelData
                         objectName: 'sidebar-placement-' + modelData.instanceId
+                        extent: root.cardRadius
                         // Outer margin narrows the card; inner padding adds to the card's own 12 px inset.
                         x: modelData.frame ? modelData.frame.margin : 0
                         width: widgetColumn.width - 2 * x

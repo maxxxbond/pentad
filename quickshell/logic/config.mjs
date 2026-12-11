@@ -7,6 +7,7 @@ import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settin
 import { parseEmojiPreferences, parseSpotlightOptions, spotlightOptionDefaults } from './spotlight-providers.mjs';
 import { barToolsDefaults, parseBarTools } from './bar-tools.mjs';
 import { parseBarTiles } from './bar-tiles.mjs';
+import { parseTrayHidden } from './tray.mjs';
 import { wallpaperDefaults, parseWallpaper } from './wallpaper.mjs';
 import { defaultQuickMenu, validateMenuLayout, supportsTemplate, builtinDefinitions } from './control-model.mjs';
 import { barMenuModes } from './menu-prebuild.mjs';
@@ -14,9 +15,10 @@ import { modelsDefaults, parseModels } from './models.mjs';
 import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
+import { validImportant } from './important.mjs';
 import { validProfiles } from './display-layout.mjs';
 import { parseSaved } from './layout-saved.mjs';
-import { validOverrides as validInputOverrides } from './input-settings.mjs';
+import { validOverrides as validInputOverrides, keptGestures } from './input-settings.mjs';
 import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
@@ -60,8 +62,8 @@ export const defaults = {
   theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, motionStyle: 'jelly', palette: 'pentad', ownAccent: '', notificationColors: {},
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
-    controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [],
-    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [] },
+    controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
+    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
@@ -100,7 +102,7 @@ export const defaults = {
   wallpaper: wallpaperDefaults,
   models: modelsDefaults,
   displays: { schemaVersion: 1, restore: true, profiles: {} },
-  input: { schemaVersion: 1, overrides: {} },
+  input: { schemaVersion: 1, overrides: {}, gestures: {} },
   calendars: calendarDefaults,
   hotkeys: hotkeyDefaults,
 };
@@ -118,7 +120,9 @@ export function parseDocument(name, text) {
     if (name === 'calendars') return { ok: true, value: parseCalendars(value) };
     if (name === 'input') {
       if (value.schemaVersion !== 1 || !validInputOverrides(value.overrides)) throw new Error('Invalid input settings');
-      return { ok: true, value: { schemaVersion: 1, overrides: value.overrides } };
+      // `gestures` came later: a file without it is fine, and a gesture this version does not know is dropped.
+      const gestures = keptGestures(value.gestures);
+      return { ok: true, value: { schemaVersion: 1, overrides: value.overrides, gestures } };
     }
     if (name === 'displays') {
       if (value.schemaVersion !== 1 || typeof value.restore !== 'boolean' || !validProfiles(value.profiles))
@@ -135,7 +139,7 @@ export function parseDocument(name, text) {
     } else if (name === 'layout') {
       if (value.schemaVersion !== 1 || !Number.isInteger(value.barHeight) || value.barHeight < 28 || value.barHeight > 40)
         throw new Error('Invalid layout version or bar height');
-      for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery'])
+      for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery', 'barAutoHide'])
         if (typeof value[key] !== 'boolean') throw new Error('Invalid layout toggle');
       if (!['stacked', 'emphasis', 'inline'].includes(value.clockLayout)) throw new Error('Invalid clock layout');
       if (!Number.isInteger(value.clockSize) || value.clockSize < 14 || value.clockSize > 22) throw new Error('Invalid clock size');
@@ -154,6 +158,7 @@ export function parseDocument(name, text) {
       value.controlCenter = menu.value;
       value.barTools = parseBarTools(input.barTools);
       value.barTiles = parseBarTiles(input.barTiles);
+      value.trayHidden = parseTrayHidden(input.trayHidden);
       if (!supportsTemplate(builtinDefinitions['audio-output'], value.audioPresentation))
         throw new Error('Invalid audio presentation');
       value.presets = parseSaved(input.presets);
@@ -228,6 +233,7 @@ export function parseDocument(name, text) {
       if (typeof value.polkitAgent !== 'boolean') throw new Error('Invalid polkit agent toggle');
       if (value.welcomed !== undefined && typeof value.welcomed !== 'boolean') throw new Error('Invalid welcome flag');
       if (!validRules(value.notificationRules)) throw new Error('Invalid notification rules');
+      if (!validImportant(value.importantNotifications)) throw new Error('Invalid important notification rules');
       for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');

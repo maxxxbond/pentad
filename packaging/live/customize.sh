@@ -53,6 +53,16 @@ echo '---> Versions on this image'
 pacman -Q linux hyprland pentad pentad-quickshell mesa | tee /home/liveuser/iso_package_versions
 chown liveuser:liveuser /home/liveuser/iso_package_versions
 
+echo '---> Leave out what a live session never reads, to stay under the 2 GiB release asset limit'
+# kitty uses the regular JetBrainsMono Nerd Font family; the Mono and Propo copies and the extra weights
+# alone take over 200 MiB. Documentation, manuals and C headers are not used in a live session.
+find /usr/share/fonts -name 'JetBrainsMonoNerdFont*.ttf' \
+  ! -name 'JetBrainsMonoNerdFont-Regular.ttf' ! -name 'JetBrainsMonoNerdFont-Bold.ttf' \
+  ! -name 'JetBrainsMonoNerdFont-Italic.ttf' ! -name 'JetBrainsMonoNerdFont-BoldItalic.ttf' -delete
+ls /usr/share/fonts/*/JetBrainsMonoNerdFont-Regular.ttf
+rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* /usr/share/gtk-doc/* /usr/share/help/* /usr/include/*
+fc-cache -f
+
 echo '---> Clean the package cache and the pacman log'
 rm -f /var/log/pacman.log
 rm -rf /var/cache/pacman/pkg/

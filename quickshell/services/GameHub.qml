@@ -333,7 +333,9 @@ QtObject {
     // ---- Steam downloads ----
 
     property var downloadProgress: ({ steam: false, downloading: [], shaders: [] })
-    readonly property var downloadActivity: live && settings.downloads ? Hub.downloadActivity(downloadProgress) : null
+    // The last sample for the download speed (logic/game-hub.mjs downloadRate).
+    property var downloadSample: null
+    readonly property var downloadActivity: live && settings.downloads ? Hub.downloadActivity(downloadProgress, downloadSample ? downloadSample.rate : 0) : null
     property Timer downloadTimer: Timer {
         interval: root.downloadActivity ? 4000 : 30000
         repeat: true
@@ -347,6 +349,7 @@ QtObject {
         stderr: StdioCollector {}
         onExited: function(code) {
             const next = code === 0 ? Hub.parseDownloadProgress(String(downloadsOut.text || "")) : ({ steam: false, downloading: [], shaders: [] });
+            root.downloadSample = Hub.downloadRate(root.downloadSample, next, Date.now());
             if (JSON.stringify(next) !== JSON.stringify(root.downloadProgress)) root.downloadProgress = next;
         }
     }

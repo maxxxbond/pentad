@@ -1,21 +1,46 @@
 #!/bin/bash
 # Starts the Pentad live session: Hyprland, which starts Pentad (see ~/.config/hypr/hyprland.lua).
-# Hyprland's output goes to /tmp/pentad-live-session.log; on an error the console shows where to look.
+# Hyprland's output goes to /tmp/pentad-live-session.log. When the session ends with an error or right after
+# it started, the console shows why: the graphics card, Hyprland's last errors and where the full logs are.
 log=/tmp/pentad-live-session.log
 export XDG_SESSION_TYPE=wayland
 export GDK_BACKEND=wayland,x11
 export QT_QPA_PLATFORM='wayland;xcb'
 
 echo "==== Pentad live session $(date) ====" >> "$log"
+
+# Hyprland draws with OpenGL ES 3.0 or newer. Graphics older than that (Intel GMA, GeForce 7 and older,
+# Radeon X1000 and older) cannot run it, so say so instead of failing silently.
+gles=$(eglinfo -B -p gbm 2>/dev/null | sed -n 's/^ *OpenGL ES profile version: OpenGL ES \([0-9]*\)\.\([0-9]*\).*/\1.\2/p' | head -n 1)
+if [ -n "$gles" ] && [ "${gles%%.*}" -lt 3 ]; then
+  printf '\nThis graphics card supports OpenGL ES %s only. Hyprland, and so Pentad, needs OpenGL ES 3.0 or newer:\n' "$gles"
+  printf 'Intel HD Graphics 2000 or newer, NVIDIA GeForce 8 or newer, AMD Radeon HD 2000 or newer.\n\n'
+  lspci -nn 2>/dev/null | grep -E 'VGA|3D|Display' | sed 's/^/  /'
+  echo "Graphics too old: OpenGL ES $gles" >> "$log"
+  exit 1
+fi
+
+started=$(date +%s)
 if command -v start-hyprland >/dev/null 2>&1; then
   start-hyprland >> "$log" 2>&1
 else
   Hyprland >> "$log" 2>&1
 fi
 status=$?
+seconds=$(( $(date +%s) - started ))
 
-if [ "$status" -ne 0 ]; then
-  printf '\nHyprland stopped with status %s. The log is in %s.\n' "$status" "$log"
-  printf 'On a virtual machine, turn on 3D acceleration; otherwise try the "nomodeset" boot entry.\n'
+if [ "$status" -ne 0 ] || [ "$seconds" -lt 60 ]; then
+  printf '\nThe session ended after %s s (status %s).\n' "$seconds" "$status"
+  printf '\nGraphics:\n'
+  lspci -nnk 2>/dev/null | grep -A3 -E 'VGA|3D|Display' | sed 's/^/  /'
+  printf '  /dev/dri: %s\n' "$(ls /dev/dri 2>/dev/null | tr '\n' ' ')"
+  printf '\nHyprland said:\n'
+  # Hyprland's own log lives under $XDG_RUNTIME_DIR/hypr/<instance>/; the newest one is this run's.
+  hyprlog=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/hypr/*/hyprland.log 2>/dev/null | head -n 1)
+  { tail -n 400 "$log"; [ -n "$hyprlog" ] && tail -n 400 "$hyprlog"; } \
+    | grep -E 'ERR|CRIT|rror|ailed|annot|Abort|egfault' | sed 's/\x1b\[[0-9;]*m//g' | tail -n 12 | cut -c1-160 | sed 's/^/  /'
+  crash=$(ls -t "$HOME"/.cache/hyprland/hyprlandCrashReport*.txt "${XDG_STATE_HOME:-$HOME/.local/state}"/hyprland/hyprlandCrashReport*.txt 2>/dev/null | head -n 1)
+  printf '\nFull logs: %s%s%s\n' "$log" "${hyprlog:+, $hyprlog}" "${crash:+, crash report $crash}"
+  printf 'On a virtual machine, turn on 3D acceleration; with an old or unusual graphics card, try the "nomodeset" boot entry.\n'
 fi
 printf 'Type pentad-live-session to start the session again.\n'

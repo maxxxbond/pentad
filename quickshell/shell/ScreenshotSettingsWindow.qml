@@ -35,7 +35,11 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: 'pentad-screenshot-settings'
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible && !services.screenshot.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // OnDemand, not Exclusive: Exclusive kept every key even while the user clicked and worked in a
+    // window on another output, and nothing there showed why typing went nowhere. OnDemand still
+    // takes the keyboard when the window opens and on a click inside it, and gives it back to the
+    // window the user clicks.
+    WlrLayershell.keyboardFocus: visible && !services.screenshot.active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     Rectangle {
         anchors.fill: parent
         color: Theme.tokens.scrim

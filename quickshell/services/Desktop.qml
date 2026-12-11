@@ -97,6 +97,8 @@ QtObject {
                 reason: !telemetryEnabled ? "telemetry-disabled" : (telemetryReady ? "" : "procfs-unavailable")
             },
             recording: recording,
+            // The sound the running recording takes (capture.mjs recordingAudioModes), for the island's scene.
+            recordingAudio: recordSettings && recordSettings.audio ? String(recordSettings.audio) : "",
             recordPending: recordPending,
             recordStarting: recordStarting,
             recordCountdown: recordCountdown,

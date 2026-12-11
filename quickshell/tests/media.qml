@@ -255,9 +255,11 @@ ShellRoot {
                 root.checkCardLayout();
                 root.checks.push({ name: 'karaoke-overhang', passed: island.expanded && island.overhangHeight > island.implicitHeight
                     && island.renderedHeight === island.implicitHeight && island.inputRegion === null });
-                root.checks.push({ name: 'expanded-island-starts-in-bar-without-empty-header', passed:
+                var karaokeNotch = root.findNamedItem(island, 'island-karaoke-notch');
+                root.checks.push({ name: 'karaoke-hangs-from-the-song-tab-in-the-bar', passed:
                     island.implicitHeight === root.nativeServices.config.documents.layout.barHeight
-                    && root.findNamedItem(island, 'island-lyrics').y < island.implicitHeight });
+                    && !!karaokeNotch && karaokeNotch.y === island.karaokeTabTop
+                    && root.findNamedItem(island, 'island-lyrics').y < karaokeNotch.cardTop + karaokeNotch.cardHeight });
                 if (root.fixtureMode === 'paused') root.checks.push({ name: 'paused-fixture-state', passed: card.player && card.player.playback === 'paused' });
                 var playerTitle = root.findNamedItem(card, 'music-player-title');
                 var karaokeLine = root.findNamedItem(island, 'island-karaoke-line');

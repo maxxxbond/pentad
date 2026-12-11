@@ -1,0 +1,197 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Effects
+import QtQuick.Shapes
+import qs.components
+import qs.features.bar
+import qs.theme
+import "../../logic/center-panel.mjs" as CenterLogic
+import "../../logic/island-activities.mjs" as IslandLogic
+import "../../logic/continuous-corners.mjs" as CornerGeometry
+
+// The row at the top of the notch: everything that runs now, the music first, then the processes most
+// urgent first (logic/center-panel.mjs notchTabs). It stands on the bar; the one shown below is lit and
+// is the top of a tab whose card hangs under the bar, so the
+// notch grows out of what it shows (continuous-corners.mjs notchGeometry). A click switches the scene in
+// place and nothing closes.
+Item {
+    id: root
+    property var tabs: []
+    property string current: ""
+    // The player's track for the music tab: its cover (a url or "") and title.
+    property url musicCover: ""
+    // While the screen is shared the important light is neutral (logic/important.mjs sheetRowsFor).
+    property bool sharing: false
+    property string musicTitle: ""
+    property var text: function (source) {
+        return source;
+    }
+    property var plural: function (count, one, other) {
+        return (count === 1 ? one : other).replace("{count}", count);
+    }
+    // The notch's colour. The tab, its joins and the card's top are drawn here as far as this item's
+    // parent shows them (to the bar's edge); the panel draws the same outline from there down.
+    property color tabFill: Theme.tokens.surfaceRaised
+    // The room between items, and between an item's foot and the card: one gap, so the tab's joins are
+    // concentric with the next item's corners.
+    readonly property real gap: CenterLogic.NOTCH_GAP
+    // How far in from the notch's sides the row starts, so the outermost tab keeps whole joins.
+    readonly property real rowInset: CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
+    signal picked(string key)
+
+    readonly property Item litItem: litTab(root.tabs, root.current, tabsRepeater.count)
+    function litTab(tabs, current, count) {
+        for (let i = 0; i < Math.min(count, tabs.length); i++) {
+            if (tabs[i].key === current)
+                return tabsRepeater.itemAt(i);
+        }
+        return null;
+    }
+    property real litX: litItem ? row.x + litItem.x : 0
+    property real litWidth: litItem ? litItem.width : 0
+    Behavior on litX {
+        PentadSpatialAnimation {
+            speed: "fast"
+        }
+    }
+    Behavior on litWidth {
+        PentadSpatialAnimation {
+            speed: "fast"
+        }
+    }
+    readonly property var tabShape: CornerGeometry.notchGeometry(width, CenterLogic.TAB_HEIGHT + gap + 2 * Metrics.radiusBlock + 1,
+        Metrics.radiusBlock, litX, Math.max(0, litWidth), CenterLogic.TAB_HEIGHT, gap)
+
+    objectName: "center-notch-tabs"
+    implicitHeight: CenterLogic.TAB_HEIGHT
+    // The row and the room the outermost tabs' joins need; the notch is at least this wide.
+    implicitWidth: row.implicitWidth + 2 * rowInset
+
+    Shape {
+        objectName: "center-notch-tab-shape"
+        visible: !!root.litItem
+        width: root.width
+        height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: root.tabFill
+            strokeColor: "transparent"
+            PathSvg {
+                path: root.tabShape.path || "M 0 0"
+            }
+        }
+    }
+    Row {
+        id: row
+        // In the middle of the notch, never nearer its sides than the joins need.
+        x: Math.round(Math.max(root.rowInset, (root.width - implicitWidth) / 2))
+        spacing: root.gap
+        Repeater {
+            id: tabsRepeater
+            model: root.tabs
+            delegate: AbstractButton {
+                id: tab
+                required property var modelData
+                readonly property bool music: modelData.kind === "music"
+                // The light of important notifications: always the last item, its disc alone.
+                readonly property bool important: modelData.kind === "important"
+                readonly property bool lit: modelData.key === root.current
+                readonly property var view: music || important ? null : IslandLogic.activityPresentation(modelData.activity, root.text, root.plural)
+                // A process says only its number (time, share done); one without (a game) is its disc alone,
+                // so the row stays as narrow as the scene below. Its name is in the accessible name.
+                readonly property string label: music ? (root.musicTitle || root.text("Music")) : important || !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
+                readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
+                objectName: "center-notch-tab"
+                implicitHeight: CenterLogic.TAB_HEIGHT
+                implicitWidth: leftPadding + rightPadding + lead.width + (label ? Metrics.space2 + Math.min(Math.ceil(name.implicitWidth), 140) : 0)
+                leftPadding: Metrics.space1 + 2
+                rightPadding: label ? Metrics.space3 : Metrics.space1 + 2
+                hoverEnabled: true
+                focusPolicy: Qt.StrongFocus
+                Accessible.role: Accessible.PageTab
+                Accessible.name: music ? label : important ? root.plural(modelData.light.count, "{count} important notification", "{count} important notifications") : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
+                Accessible.checked: lit
+                onClicked: root.picked(modelData.key)
+                background: Rectangle {
+                    radius: height / 2
+                    // The lit tab is the notch itself (the shape behind the row); the rest only answer the pointer.
+                    color: tab.lit ? "transparent" : Qt.alpha(Theme.tokens.text, tab.stateLayer)
+                    Behavior on color { PentadColorAnimation {} }
+                }
+                contentItem: Item {
+                    Item {
+                        id: lead
+                        width: tab.important ? importantLight.width : Metrics.space5
+                        height: Metrics.space5
+                        anchors.verticalCenter: parent.verticalCenter
+                        // The music tab leads with the cover, round like the island's.
+                        Rectangle {
+                            id: coverMask
+                            anchors.fill: parent
+                            radius: width / 2
+                            visible: false
+                            layer.enabled: true
+                        }
+                        Item {
+                            id: coverSource
+                            anchors.fill: parent
+                            layer.enabled: true
+                            visible: false
+                            Image {
+                                id: cover
+                                anchors.fill: parent
+                                source: tab.music ? root.musicCover : ""
+                                sourceSize: Qt.size(64, 64)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                        }
+                        MultiEffect {
+                            anchors.fill: coverSource
+                            source: coverSource
+                            maskEnabled: true
+                            maskSource: coverMask
+                            visible: tab.music && cover.status === Image.Ready
+                        }
+                        PentadIcon {
+                            anchors.centerIn: parent
+                            visible: tab.music && cover.status !== Image.Ready
+                            source: Qt.resolvedUrl("../../assets/icons/material/media/music-note-symbolic.svg")
+                            pixelSize: Metrics.space4
+                            color: tab.lit ? Theme.tokens.text : Theme.tokens.textMuted
+                        }
+                        ImportantLight {
+                            id: importantLight
+                            anchors.centerIn: parent
+                            visible: tab.important
+                            light: tab.important ? tab.modelData.light : null
+                            hidden: root.sharing
+                        }
+                        IslandBadge {
+                            anchors.centerIn: parent
+                            visible: !tab.music && !tab.important
+                            size: Metrics.space5
+                            presentation: tab.view
+                        }
+                    }
+                    PentadText {
+                        id: name
+                        anchors.left: lead.right
+                        anchors.leftMargin: Metrics.space2
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: tab.label
+                        color: tab.lit || tab.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                        font.features: ({
+                                "tnum": 1
+                            })
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
+                    }
+                }
+            }
+        }
+    }
+}

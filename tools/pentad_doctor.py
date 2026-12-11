@@ -1014,6 +1014,24 @@ def nvidia_notes(system_root: Path, text: Text) -> list[str]:
     return [text("The NVIDIA driver runs without modeset, so games cannot be upscaled with FSR through Gamescope. "
                  "Add nvidia-drm.modeset=1 to the kernel command line and restart.")]
 
+# Hyprland draws with OpenGL ES 3.0 or newer (0.50 dropped its older renderer).
+MINIMUM_GLES = (3, 0)
+
+def gles_version(env) -> tuple[int, int] | None:
+    """The OpenGL ES version the graphics driver offers, from eglinfo (mesa-utils); None when unknown."""
+    executable = which("eglinfo", env)
+    output = run([executable, "-B", "-p", "gbm"], env) if executable else None
+    match = re.search(r"OpenGL ES profile version:\s*OpenGL ES (\d+)\.(\d+)", output or "")
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+def graphics_notes(version: tuple[int, int] | None, text: Text) -> list[str]:
+    """Graphics too old for Hyprland: Pentad cannot run there, whatever else is installed."""
+    if version is None or version >= MINIMUM_GLES:
+        return []
+    return [text("This graphics card offers OpenGL ES {version} only. Hyprland, and so Pentad, needs OpenGL ES 3.0 "
+                 "or newer: Intel HD Graphics 2000, NVIDIA GeForce 8 or AMD Radeon HD 2000 and newer.",
+                 version=f"{version[0]}.{version[1]}")]
+
 # Apps a running firewall would keep out without anyone noticing: (program that shows it is used, label,
 # firewalld service or ports). Mirrors quickshell/logic/firewall.mjs for the two the shell itself uses.
 FIREWALL_APPS = (("kdeconnect-cli", "KDE Connect", "kdeconnect", ()),
@@ -1201,6 +1219,7 @@ def check(root: Path, qs: str, env, system_root: Path, color: bool) -> tuple[str
         warnings.append(text("This is not a Hyprland session right now; Pentad runs inside Hyprland."))
     warnings.extend(shell_conflicts(survey(root, env, system_root), env, text))
     warnings.extend(lock_notes(env, system_root, text))
+    warnings.extend(graphics_notes(gles_version(env), text))
     warnings.extend(nvidia_notes(system_root, text))
     warnings.extend(firewall_notes(firewall_state(env), lambda name: bool(which(name, env)), text))
     if emoji.needs_fonttools(env):

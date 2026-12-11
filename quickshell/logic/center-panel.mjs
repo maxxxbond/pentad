@@ -8,6 +8,8 @@
 // with nothing to show takes no room, so the sheet narrows by whole regions and stays centred under
 // the island.
 
+import { formatTimer } from './clock.mjs';
+
 export const LIST_WIDTH = 290;
 export const PLAYER_WIDTH = 420;
 export const HALF_WIDTH = PLAYER_WIDTH / 2;
@@ -305,22 +307,11 @@ export const LIST_MAX_ROWS = 4;
 export const LYRICS_HEIGHT = 2 * SMALL_HEIGHT + GAP - PLAYER_HEIGHT;
 export const BAND_COLUMNS = 4;
 
-// The process rows under the player: one 44 px row each, at most four, and a 32 px status line below
-// them, inside the card's 12 px inset.
-export const PROCESS_ROW = 44;
+// The island's activities that get a scene of their own in the notch, most urgent first: what needs
+// you, then a recording or a shared screen, a running game, the timer, then work (a tool, colours,
+// downloads, file jobs). Focus has its own card, music its player, and passing notices (a result, a
+// device) stay on the island.
 export const PROCESS_MAX = 4;
-export const STATUS_LINE = 32;
-export const PROCESS_INSET = 12;
-export function processCardHeight(rows, statusLine) {
-  const count = Math.max(0, Math.min(PROCESS_MAX, Math.floor(Number(rows) || 0)));
-  const line = statusLine === true;
-  if (!count && !line) return 0;
-  return 2 * PROCESS_INSET + count * PROCESS_ROW + (line ? STATUS_LINE : 0);
-}
-
-// The island's activities as the panel lists them, most urgent first: what needs you, then a recording
-// or a shared screen, a running game, the timer, then work (a tool, colours, downloads, file jobs). Focus
-// has its own card, music its player, and passing notices (a result, a device) stay on the island.
 const PROCESS_ORDER = Object.freeze(['game-missed', 'recording', 'screen-share', 'game', 'timer', 'tool', 'recolor',
   'downloads', 'file-jobs']);
 export function centerProcesses(activities) {
@@ -331,24 +322,102 @@ export function centerProcesses(activities) {
     .slice(0, PROCESS_MAX)
     .map(entry => entry.item);
 }
-
-// The quiet line under the processes: the phone's charge, each connected accessory's, and the weather,
-// as { id, icon, text } parts. Only what is known shows; with nothing known there is no line.
-export function statusParts({ phone, devices, weather } = {}) {
-  const parts = [];
-  if (phone && phone.battery && Number.isFinite(phone.battery.percent))
-    parts.push({ id: 'phone', icon: 'devices/smartphone', text: `${Math.round(phone.battery.percent)}%`, low: phone.battery.percent <= 20 });
-  for (const device of Array.isArray(devices) ? devices : []) {
-    if (!device || !Number.isFinite(device.percent)) continue;
-    parts.push({ id: `device:${device.id || device.label || parts.length}`, kind: String(device.kind || ''), label: String(device.label || ''),
-      text: `${Math.round(device.percent)}%`, low: device.percent <= 20 });
-  }
-  if (weather && Number.isFinite(weather.temperature)) {
-    const rounded = Math.round(weather.temperature);
-    parts.push({ id: 'weather', weatherCode: weather.code, text: `${rounded < 0 ? '−' : ''}${Math.abs(rounded)}°` });
-  }
-  return parts;
+export function opensScene(activity) {
+  return !!activity && PROCESS_ORDER.includes(activity.kind);
 }
+
+// The row at the top of the notch: everything that runs now, the music first (also idle, while the
+// player is kept to start music), then the processes most urgent first. One of them is shown below as
+// its scene; the row lets you switch without closing anything. Keys are kinds: the island lists one
+// activity of a kind.
+export const TAB_HEIGHT = 32;
+// The room between the notch's row items and between an item's foot and the card under it.
+export const NOTCH_GAP = 8;
+// `important` is the light of important notifications (logic/important.mjs importantLight): while
+// something waits it is the row's last item, after everything that runs, and opens its own scene.
+export function notchTabs(activities, music, important) {
+  const tabs = music ? [{ key: 'music', kind: 'music', activity: null }] : [];
+  for (const item of centerProcesses(activities)) tabs.push({ key: item.kind, kind: item.kind, activity: item });
+  if (important && important.visible) tabs.push({ key: 'important', kind: 'important', activity: null, light: important });
+  return tabs;
+}
+// Which scene the notch shows: the one asked for while it still runs, else the music, else the most
+// urgent process.
+export function notchScene(tabs, requested) {
+  const list = Array.isArray(tabs) ? tabs : [];
+  if (requested && list.some(tab => tab.key === requested)) return requested;
+  return list.length ? list[0].key : 'music';
+}
+
+const percent = value => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+
+// A process's scene: the big number, how far along it is (0..1 or null) and up to three actions as
+// { id, label, icon, tone } with tone 'primary', 'danger' or ''. `can` says which services are there:
+// { replay, resume, stopRecording, timer, activity, notifications, steam }. Labels are English source
+// text; `title` and `detail` (translated through `text`) replace the island's when set; `layout` is
+// 'row', 'ring' (a timer) or 'centre' (a game); `art` a picture on disk; `wave` the live sound.
+export function sceneView(activity, can = {}, text = sceneEnglish) {
+  if (!activity) return null;
+  const actions = [];
+  let hero = '', progress = null, title = '', detail = '', layout = 'row', art = '', wave = false;
+  switch (activity.kind) {
+    case 'recording':
+      hero = formatTimer(activity.elapsedSeconds);
+      title = activity.source === 'game' ? text('Recording the game') : text('Recording the screen');
+      detail = RECORDING_SOUND[activity.audio] ? text(RECORDING_SOUND[activity.audio]) : '';
+      // The sound going into the recording, live, so a silent take shows before it is too late.
+      wave = activity.audio !== 'none';
+      if (can.stopRecording) actions.push({ id: 'stop-recording', label: 'Stop', icon: 'activity/stop-circle', tone: 'danger' });
+      break;
+    case 'screen-share':
+      hero = 'Live';
+      break;
+    case 'game':
+      // The game in the middle with its clock, the replay first: what a person reaches for mid-match.
+      layout = 'centre';
+      hero = formatTimer(activity.elapsedSeconds);
+      if (can.replay) actions.push({ id: 'save-replay', label: 'Save last 30 s', icon: 'activity/replay', tone: 'primary' });
+      if (can.resume) actions.push({ id: 'resume-game', label: 'Back to the game', icon: 'activity/sports-esports', tone: can.replay ? '' : 'primary' });
+      break;
+    case 'game-missed':
+      hero = String(activity.count || 0);
+      if (can.notifications) actions.push({ id: 'show-notifications', label: 'Show notifications', icon: 'notifications', tone: 'primary' });
+      break;
+    case 'timer': {
+      // A large ring that empties as the time runs out, the time inside it.
+      layout = 'ring';
+      hero = formatTimer(activity.remainingSeconds);
+      const total = Number(activity.totalSeconds);
+      if (total > 0) progress = 1 - Math.max(0, Number(activity.remainingSeconds) || 0) / total;
+      if (can.timer && activity.status === 'paused') actions.push({ id: 'timer-resume', label: 'Resume', icon: 'media/play-arrow', tone: 'primary' });
+      else if (can.timer && activity.status === 'running') actions.push({ id: 'timer-pause', label: 'Pause', icon: 'media/pause', tone: '' });
+      if (can.timer) actions.push({ id: 'timer-reset', label: 'Stop', icon: 'activity/stop-circle', tone: '' });
+      break;
+    }
+    case 'downloads':
+      // One game: its name and cover lead; the speed and the time left come with the detail.
+      if (activity.count === 1 && activity.title && !activity.shaders) title = activity.title;
+      art = activity.art || '';
+      if (Number.isFinite(activity.progress)) { progress = Math.max(0, Math.min(1, activity.progress)); hero = percent(progress); }
+      if (can.steam && !activity.shaders) actions.push({ id: 'open-steam-downloads', label: 'Open in Steam', icon: 'stash/open-in-new', tone: '' });
+      break;
+    case 'file-jobs':
+    case 'tool':
+    case 'recolor':
+      if (Number.isFinite(activity.progress)) { progress = Math.max(0, Math.min(1, activity.progress)); hero = percent(progress); }
+      if (can.activity && (activity.kind === 'tool' || activity.kind === 'file-jobs'))
+        actions.push({ id: 'show-activity', label: 'Show in Tools', icon: 'activity/sync', tone: '' });
+      break;
+    default:
+      return null;
+  }
+  return { hero, progress, actions: actions.slice(0, 3), title, detail, layout, art, wave };
+}
+
+const sceneEnglish = source => String(source);
+// What a recording takes in, by capture.mjs recordingAudioModes.
+const RECORDING_SOUND = Object.freeze({ system: 'With the system sound', microphone: 'With the microphone',
+  both: 'With the system sound and the microphone', none: 'Without sound' });
 
 export function listHeight(rows) {
   const count = Math.max(0, Math.min(LIST_MAX_ROWS, Math.floor(Number(rows) || 0)));
@@ -412,7 +481,8 @@ export function cardLayout(sheet, available, options) {
   lists.left.forEach(id => { const col = column('list', listWidth); put(col, id, 'list', listHeight(rowsOf(id))); sides.push(col); });
   let main = null;
   if (player) {
-    main = column('player', PLAYER_WIDTH);
+    // The notch may be wider than the player for its row of running things; the player takes it all.
+    main = column('player', Math.max(PLAYER_WIDTH, Number(opts.playerWidth) || 0));
     // The full player sets its own height (its card, the song text and its tools); the compact one
     // is PLAYER_HEIGHT and the song text under it.
     const fullHeight = Number(opts.playerHeight);
@@ -424,11 +494,6 @@ export function cardLayout(sheet, available, options) {
       small = small.filter(id => id !== 'sound-mix');
     }
   }
-  // What runs now (a recording, a download, a timer) and the quiet line of batteries and weather, one
-  // card under the player.
-  const nowHeight = processCardHeight(opts.processRows, opts.statusLine);
-  if (main && nowHeight > 0) put(main, 'now', 'rows', nowHeight);
-  else if (nowHeight > 0) put(column('player', PLAYER_WIDTH), 'now', 'rows', nowHeight);
   lists.right.forEach(id => { const col = column('list', listWidth); put(col, id, 'list', listHeight(rowsOf(id))); sides.push(col); });
   // With no list beside the player, small widgets still get a column there when the panel has room.
   if (main && !sides.length && small.some(id => id !== 'sound-mix') && x + LIST_WIDTH <= room) sides.push(column('side', LIST_WIDTH));

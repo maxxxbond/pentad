@@ -6,12 +6,14 @@ import Quickshell.Wayland
 import qs.components
 import qs.theme
 import '../media'
+import '../center'
 import '../../logic/media.mjs' as MediaLogic
 import '../../logic/playback-clock.mjs' as PlaybackClock
 import '../../logic/lyrics.mjs' as LyricsLogic
 import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/artwork.mjs' as Artwork
 import '../../logic/island-activities.mjs' as IslandLogic
+import '../../logic/center-panel.mjs' as CenterLogic
 import '../../logic/tool-feedback.mjs' as Feedback
 import '../../logic/jobs.mjs' as JobsLogic
 
@@ -37,9 +39,15 @@ Item {
     readonly property bool recording: areaRecording || gameRecording
     property double areaRecordingSince: 0
     readonly property double recordingSince: gameRecording && !areaRecording ? (gameCapture.recordingSince || Date.now()) : areaRecordingSince
+    readonly property string recordingSource: gameRecording && !areaRecording ? 'game' : 'screen'
+    readonly property string recordingAudio: areaRecording ? String(desktopState.value.recordingAudio || '')
+        : gameRecording && gameCapture.settings ? (gameCapture.settings.audio ? 'system' : 'none') : ''
     onAreaRecordingChanged: { areaRecordingSince = areaRecording ? Date.now() : 0; activityNow = Date.now() }
     onGameRecordingChanged: activityNow = Date.now()
     readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
+    // A meeting from the calendars about to start or in its first minutes (logic/meetings.mjs); earlier the bar's chip shows it.
+    readonly property var meeting: services.calendars && services.calendars.meeting && services.calendars.meeting.phase === 'live'
+        ? services.calendars.meeting : null
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
     // Sidebar tool jobs (services.jobs): the island names the job and fills its ring, and shows the
     // result for a moment when one ends. Pressing it opens the Activity list.
@@ -170,13 +178,13 @@ Item {
     property var transientActivity: null
     property double activityNow: Date.now()
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
+        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
     // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
     // centerProcesses picks and orders them); passing notices stay on the island.
     readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
-        recording: recording, recordingSince: recordingSince, tool: toolWorking, recoloring: recoloring, screenShare: screenShare,
+        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null })
     function publishProcesses() {
@@ -256,6 +264,24 @@ Item {
     readonly property bool sourceHintVisible: sourceHint.running && canCycle
     readonly property bool karaoke: services.activity.karaoke && !!player
     readonly property bool menuOpen: services.popups.isOpen('activity', outputId)
+    // The notch: while the island's panel is open the island widens to the panel's width (the panel says
+    // it on services.activity.notchWidth) and holds the row of what runs now; the panel hangs from it as
+    // one shape. The bubble joins the row, so it folds away.
+    readonly property real askedNotchWidth: services.activity && services.activity.notchWidth > 0 ? services.activity.notchWidth : 0
+    property real notchWidth: 0
+    onAskedNotchWidthChanged: if (askedNotchWidth > 0) notchWidth = askedNotchWidth
+    readonly property bool notchOpen: menuOpen && askedNotchWidth > 0 && !expanded
+    property real notchProgress: notchOpen ? 1 : 0
+    Behavior on notchProgress { PentadSpatialAnimation {} }
+    readonly property bool musicAvailable: !!player || !(services.config && services.config.documents.interface
+        && services.config.documents.interface.idlePlayer === false)
+    // Important notifications (logic/important.mjs): their light is the island's last cell and the
+    // notch row's last item; a press on it opens their scene.
+    readonly property var importantLight: services.notifications && services.notifications.importantLight
+        ? services.notifications.importantLight : null
+    readonly property bool importantHidden: !!services.notifications && services.notifications.importantHidden === true
+    readonly property var notchTabs: CenterLogic.notchTabs(panelActivities, musicAvailable, importantLight)
+    readonly property string notchScene: CenterLogic.notchScene(notchTabs, services.activity ? services.activity.scene || '' : '')
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
     readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
@@ -269,7 +295,17 @@ Item {
     // depth and the cross-fade, so the island and the overhang grow as one shape.
     property real expandProgress: expanded ? 1 : 0
     Behavior on expandProgress { PentadSpatialAnimation {} }
-    readonly property real expandedWidth: 360
+    // Karaoke is a small notch: the song's item in the bar is a tab, and a card hangs from it with the
+    // line being sung and the next one, in the cover's colour, inside the bar's colour (the same two
+    // layers and outline as the centre's notch, continuous-corners.mjs notchGeometry).
+    readonly property real karaokeCardWidth: 352
+    readonly property real expandedWidth: karaokeCardWidth + 2 * (Metrics.attachedShoulder + Metrics.activityPadding)
+    // The tab's top in the overhang window (the island's place in the bar) and the card's top under it.
+    readonly property real karaokeTabTop: (barHeight - CenterLogic.TAB_HEIGHT) / 2
+    readonly property real karaokeCardTop: karaokeTabTop + CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP
+    // The card holds the two lines, and grows to hold the player while the pointer is on it.
+    readonly property real karaokeLinesHeight: karaokeNotch.linesHeight
+    readonly property real karaokeCardHeight: karaokeLinesHeight + (karaokeNotch.focusHeight - karaokeLinesHeight) * hoverProgress
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
@@ -299,7 +335,8 @@ Item {
         for (let item = root; item; item = item.parent) offsets += item.x + item.y;
         return isFinite(offsets) ? root.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
-    readonly property real overhangHeight: focusCard.implicitHeight + 2 * Metrics.attachedRim
+    readonly property real overhangHeight: karaokeCardTop + Math.max(karaokeLinesHeight, karaokeNotch.focusHeight) + Metrics.activityPadding
+    readonly property real karaokeShownHeight: karaokeCardTop + karaokeCardHeight + Metrics.activityPadding
     readonly property var playbackClock: PlaybackClock.createPlaybackClock()
     property double now: Date.now()
     readonly property real position: playbackClock.at(now) / 1000000
@@ -315,7 +352,7 @@ Item {
     // Only an activity with something new to say or do grows a capsule; the rest stay in the bar.
     readonly property bool mainDrops: !!activityView && activityView.inline !== true && activityView.drops === true
     readonly property bool sideDrops: !!sideView && sideView.inline !== true && sideView.drops === true
-    readonly property string dropOwner: expanded ? ''
+    readonly property string dropOwner: expanded || notchOpen ? ''
         : sideHovered && sideDrops ? 'side'
         : mainHovered && mainDrops ? 'main'
         : transientShown && mainDrops ? 'main'
@@ -346,14 +383,23 @@ Item {
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
-    function press(button, part) {
+    // `direct` (the card's own button) runs the activity's action instead of opening its scene.
+    function press(button, part, direct) {
         if (button === Qt.RightButton) { activated(); return; }
+        // While the notch is open the island is its row: a press beside the items closes it.
+        if (notchOpen && !direct) { activated(); return; }
         const activity = part === 'side' ? sideActivity : root.activity;
         const kind = activity ? activity.kind : '';
-        if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
+        // What runs (a recording, a game, a download, the timer) opens its own scene in the notch, and
+        // the player opens the player's; the scene holds the buttons that act on it.
+        if (!direct && CenterLogic.opensScene(activity)) openScene(kind);
+        else if (!direct && !activity && player) openScene('music');
+        else if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
         else if (kind === 'recording' && services.desktop) services.desktop.command('record');
         else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
         else if (kind === 'game' && gameMode) gameMode.resume();
+        // The link was checked to be https on a known meeting host (logic/meetings.mjs).
+        else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
         else if (IslandLogic.opensNotifications(activity)) openMissed();
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
         else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
@@ -363,6 +409,14 @@ Item {
         // What was pressed is done with; what waited behind it may show now.
         holding = false;
         heldSlots = null;
+    }
+    // Shows a scene in the notch: opens it on that scene, switches in place while it is open on another,
+    // and closes it when that scene is already shown.
+    function openScene(key) {
+        if (!services.activity) { activated(); return; }
+        const shown = services.activity.scene || (player ? 'music' : '');
+        services.activity.scene = key;
+        if (!menuOpen || shown === key) activated();
     }
     function cycleSource(offset) {
         var id = MediaLogic.adjacentPlayerId(players, player ? player.id : '', offset);
@@ -397,7 +451,8 @@ Item {
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
     property real pillShown: pill ? 1 : 0
     Behavior on pillShown { PentadEffectsAnimation {} }
-    readonly property real mainWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    readonly property real pillWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    readonly property real mainWidth: pillWidth + (Math.max(pillWidth, notchWidth) - pillWidth) * notchProgress
     // The bubble sits to the right of the main island and the pair is centred in the bar together, so the
     // main island slides left by half the bubble's room when one comes.
     readonly property real sideGap: Metrics.space2
@@ -411,12 +466,18 @@ Item {
     }
     property real sideWidth: sideRestWidth
     Behavior on sideWidth { PentadSpatialAnimation {} }
-    property real sideProgress: sideView ? 1 : 0
+    property real sideProgress: sideView && !notchOpen ? 1 : 0
     Behavior on sideProgress { PentadSpatialAnimation {} }
     readonly property real sideRoom: (sideGap + sideWidth) * sideProgress
     readonly property real mainX: 0
     readonly property real sideX: mainX + mainWidth + sideGap
-    implicitWidth: mainWidth + sideRoom
+    // The light stands after everything else, at the island's end; while the notch is open its row holds it.
+    property real lightProgress: !!importantLight && importantLight.visible && !notchOpen ? 1 : 0
+    Behavior on lightProgress { PentadSpatialAnimation {} }
+    readonly property real lightWidth: Math.max(Metrics.space6, lightCell.width + Metrics.space1 * 2)
+    readonly property real lightRoom: (sideGap + lightWidth) * lightProgress
+    readonly property real lightX: mainX + mainWidth + sideRoom + sideGap
+    implicitWidth: mainWidth + sideRoom + lightRoom
     implicitHeight: player ? restHeight + (barHeight - restHeight) * expandProgress : restHeight
     function releaseAll() {
         if (!acquiredServices || !acquiredConsumerId) return;
@@ -513,6 +574,12 @@ Item {
     Item {
         id: face
         objectName: 'island-face'
+        // Under the notch's row the island's own controls must not answer, though they are not seen.
+        enabled: !root.notchOpen
+        // The island's own face gives way in the first half of the notch's change and the row comes in
+        // the second, so the two never show through each other.
+        opacity: Math.max(0, 1 - 2 * root.notchProgress)
+        visible: opacity > 0
         x: root.mainX
         width: root.mainWidth
         height: root.height
@@ -655,8 +722,8 @@ Item {
             anchors.rightMargin: Metrics.space2
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            opacity: root.hoverProgress * (1 - root.expandProgress)
-            visible: !!root.player && !root.expanded && opacity > 0
+            opacity: root.hoverProgress * (1 - root.expandProgress) * (1 - root.notchProgress)
+            visible: !!root.player && !root.expanded && !root.notchOpen && opacity > 0
             transform: Translate { x: 8 * (1 - root.hoverProgress) }
             MediaButton { diameter: 24; glyphPixelSize: 16; text: 'Previous'; glyph: 'skip_previous'; enabled: !!root.player && root.player.canPrevious; onClicked: root.services.media.command(root.player.id, 'previous') }
             MediaButton {
@@ -763,6 +830,99 @@ Item {
         }
         HoverHandler { id: sideHover; blocking: false; enabled: !!root.sideActivity }
     }
+    // The light of important notifications: its own small capsule at the island's end, its own button.
+    Item {
+        id: lightArea
+        objectName: 'island-important'
+        x: root.lightX
+        width: root.lightWidth
+        height: Metrics.space6
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: root.lightProgress
+        visible: opacity > 0
+        transform: Scale {
+            origin.x: 0
+            origin.y: lightArea.height / 2
+            xScale: 0.6 + 0.4 * root.lightProgress
+            yScale: 0.6 + 0.4 * root.lightProgress
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: Metrics.radiusPill
+            color: lightHover.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            Behavior on color { ColorAnimation { duration: Motion.state } }
+        }
+        ImportantLight {
+            id: lightCell
+            anchors.centerIn: parent
+            light: root.importantLight
+            hidden: root.importantHidden
+        }
+        MouseArea {
+            anchors.fill: parent
+            objectName: 'island-important-trigger'
+            enabled: root.lightProgress > 0
+            acceptedButtons: Qt.LeftButton
+            Accessible.role: Accessible.Button
+            Accessible.name: root.importantLight ? root.plural(root.importantLight.count, '{count} important notification', '{count} important notifications') : ''
+            onPressed: root.openScene('important')
+        }
+        HoverHandler { id: lightHover; blocking: false; enabled: root.lightProgress > 0 }
+    }
+    // The island grown into the notch's top: the island's colour from its top to the bar's lower edge,
+    // where the panel's own surface carries on, and in it the row of what runs now. A click on the row
+    // shows that scene in the panel; the rest of the island stays the island (a press closes the panel).
+    Item {
+        id: notchFace
+        objectName: 'island-notch'
+        x: root.mainX
+        width: root.mainWidth
+        height: Math.max(root.height, root.barHeight - root.windowOrigin.y)
+        opacity: Math.max(0, 2 * root.notchProgress - 1)
+        visible: root.notchProgress > 0
+        // The tab's outline goes on past the bar's edge; the panel under the bar draws that part.
+        clip: true
+        // The row stands on the bar: the island's own pill gives way to the bar's colour, and only the lit
+        // item rises out of the notch below as a tab.
+        Rectangle {
+            anchors.fill: parent
+            radius: root.height / 2 * (1 - root.notchProgress)
+            color: Theme.tokens.surface
+        }
+        NotchTabs {
+            id: notchRow
+            y: Math.round((root.height - height) / 2)
+            width: parent.width
+            height: implicitHeight
+            tabFill: root.services.activity && root.services.activity.notchFill && root.services.activity.notchFill.a > 0 ? root.services.activity.notchFill : Theme.tokens.surfaceRaised
+            enabled: root.notchOpen
+            tabs: root.notchTabs
+            current: root.notchScene
+            musicCover: root.services.activity && root.services.activity.notchCover ? root.services.activity.notchCover : ''
+            musicTitle: root.player ? root.player.title || '' : ''
+            sharing: root.importantHidden
+            text: root.text
+            plural: root.plural
+            // Another item switches the scene in place; the lit one again closes the notch.
+            onPicked: key => root.openScene(key)
+            onLitXChanged: if (root.services.activity && root.services.activity.notchTabX !== undefined) root.services.activity.notchTabX = litX
+            onLitWidthChanged: if (root.services.activity && root.services.activity.notchTabWidth !== undefined) root.services.activity.notchTabWidth = litWidth
+        }
+        // How far the tab's top stands above the bar's edge, and how wide the row needs the notch, so
+        // the panel draws the same outline from the edge down.
+        Binding {
+            when: !!root.services.activity && root.services.activity.notchTabRise !== undefined
+            target: root.services.activity
+            property: 'notchTabRise'
+            value: notchFace.height - notchRow.y
+        }
+        Binding {
+            when: !!root.services.activity && root.services.activity.notchRowWidth !== undefined
+            target: root.services.activity
+            property: 'notchRowWidth'
+            value: notchRow.implicitWidth
+        }
+    }
     PanelWindow {
         id: overhang
         objectName: 'island-overhang-window'
@@ -791,7 +951,7 @@ Item {
             x: (overhang.width - width) / 2
             y: 0
             width: root.mainWidth
-            height: root.barHeight + (root.overhangHeight - root.barHeight) * root.expandProgress
+            height: root.barHeight + (root.karaokeShownHeight - root.barHeight) * root.expandProgress
             extent: Metrics.attachedRadius
             concaveShoulder: Metrics.attachedShoulder
             joinOffset: root.barHeight
@@ -827,63 +987,25 @@ Item {
                 onPressed: root.activated()
                 onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
             }
-            Column {
-                id: lyricColumn
-                objectName: 'island-lyrics'
-                x: expandedSurface.cornerGeometry.shoulder + 12
-                y: Math.max(0, (parent.height - implicitHeight) / 2)
-                width: parent.width - 2 * x
-                spacing: Metrics.space1
-                opacity: (1 - root.hoverProgress) * Math.max(0, 2 * root.expandProgress - 1)
-                visible: opacity > 0
-                transform: Translate { y: -4 * root.hoverProgress }
-                Text {
-                    textFormat: Text.PlainText
-                    visible: root.lineIndex > 0
-                    width: parent.width
-                    text: root.lineIndex > 0 ? root.lines[root.lineIndex - 1].text : ''
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: 10
-                    renderType: Text.NativeRendering
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.tokens.textMuted; opacity: 0.4
-                    elide: Text.ElideRight
-                    layer.enabled: true
-                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 4; blur: 0.65 }
-                }
-                KaraokeLine {
-                    objectName: 'island-karaoke-line'
-                    width: parent.width
-                    text: root.gap > 0 ? '♪ ' + root.gap : root.lineIndex >= 0 ? root.lines[root.lineIndex].text : ''
-                    progress: root.gap > 0 ? 0 : LyricsLogic.lyricProgress(root.lines, root.position, root.services.lyrics.offsetMs)
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    visible: root.lineIndex + 1 < root.lines.length
-                    width: parent.width
-                    text: root.lineIndex + 1 < root.lines.length ? root.lines[root.lineIndex + 1].text : ''
-                    font.family: Theme.tokens.fontFamily; font.pixelSize: 13
-                    renderType: Text.NativeRendering
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Theme.tokens.text; opacity: 0.68
-                    elide: Text.ElideRight
-                    layer.enabled: true
-                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 2; blur: 0.625 }
-                }
-            }
-            KaraokeFocusCard {
-                id: focusCard
-                objectName: 'island-focus-card'
-                opacity: root.hoverProgress * Math.max(0, 2 * root.expandProgress - 1)
-                visible: opacity > 0
-                scale: 0.97 + 0.03 * root.hoverProgress
-                x: expandedSurface.cornerGeometry.shoulder + Metrics.attachedRim
-                y: Metrics.attachedRim
-                width: expandedSurface.cornerGeometry.bodyWidth - 2 * Metrics.attachedRim
-                height: implicitHeight
-                extent: Math.max(0, expandedSurface.cornerGeometry.radius - Metrics.attachedRim)
+            // Layer 2: the song's item as a tab and the card under it, one shape in the cover's colour.
+            KaraokeNotch {
+                id: karaokeNotch
+                objectName: 'island-karaoke-notch'
+                x: (parent.width - width) / 2
+                y: root.karaokeTabTop
+                width: root.karaokeCardWidth
+                cardHeight: root.karaokeCardHeight
+                progress: root.expandProgress
+                hover: root.hoverProgress
                 services: root.services
                 player: root.player
                 consumerId: root.consumerId
+                lines: root.lines
+                lineIndex: root.lineIndex
+                gap: root.gap
+                position: root.position
+                text: root.text
+                plural: root.plural
             }
         }
     }
@@ -972,7 +1094,7 @@ Item {
                     height: implicitHeight
                     presentation: root.shownDrop
                     opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner)
+                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
                 }
             }
         }

@@ -32,6 +32,21 @@ test("popover contour keeps the neck at the requested trigger after the body shi
   assert.match(centered.path, /L 260 22 C 262\.4 22 271\.2 22 275\.6 26\.4 C 280 30\.8 280 39\.6 280 42 L 280 100/);
 });
 
+test("a neck flush with the body's left edge keeps that edge straight and curves only the right shoulder", () => {
+  const flush = attachedPopoverGeometry(260, 160, 18, 36);
+  assert.equal(flush.neckCenter, 18);
+  assert.equal(flush.bodyTop, 22);
+  // The left edge runs straight from the body's lower corner up to the top of the neck.
+  assert.match(flush.path, / L 0 22 C 0 22, 0 22, 0 22 L 0 0 L 36 0 L 36 12 C 36 18\.5, 39\.5 22, 46 22/);
+  // Without a neck the body starts right under the trigger, the right shoulder curving straight into it.
+  const noNeck = attachedPopoverGeometry(260, 160, 18, 36, 0, 20, 8);
+  assert.equal(noNeck.bodyTop, 8);
+  assert.match(noNeck.path, / L 0 0 L 36 0 L 36 0 C 36 5\.2, 38\.8 8, 44 8/);
+  const screen = { x: 0, y: 0, width: 800, height: 600 };
+  assert.equal(popoverPlacement({ x: 200, y: 60, width: 36, height: 36 }, screen, 260, 160, "below-start", 96).x, 200);
+  assert.equal(popoverPlacement({ x: 700, y: 60, width: 36, height: 36 }, screen, 260, 160, "below-start", 96).x, 540);
+});
+
 test("popover contour clamps neck placement and handles narrow surfaces", () => {
   const narrow = attachedPopoverGeometry(36, 56, 999, 48);
   assert.ok(narrow.neckCenter <= 36);
@@ -52,7 +67,7 @@ function geometryFixture() {
   const anchor = { width: 24, height: 28, parent: null, Window: { window: { x: 0, y: 0 } },
     get x() { reads++; return position; }, get y() { reads++; return position; } };
   const context = vm.createContext({
-    root: { anchorItem: anchor, ownerWindow: null, decoratedBar: null, barItem: null },
+    root: { anchorItem: anchor, ownerWindow: null, decoratedBar: null, barItem: null, seamOffset: 0 },
     popup: { visible: false },
     pointerIntent: { coordinateItem: null, globalPoint(item, point) {
       return { x: item.x + point.x, y: item.y + point.y };

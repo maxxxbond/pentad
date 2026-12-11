@@ -371,9 +371,18 @@ test('the displays document keeps valid profiles and rejects broken ones', () =>
 });
 
 test('the input document keeps valid overrides only', () => {
-  assert.deepEqual(parseDocument('input', '{}').value, { schemaVersion: 1, overrides: {} });
+  assert.deepEqual(parseDocument('input', '{}').value, { schemaVersion: 1, overrides: {}, gestures: {} });
   assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 40, kb_layout: 'us,ua' } })).ok, true);
   assert.equal(parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 'fast' } })).ok, false);
+});
+
+test('the input document keeps known gesture switches and drops the rest', () => {
+  const parsed = parseDocument('input', JSON.stringify({ overrides: { repeat_rate: 40 },
+    gestures: { board: false, workspaces: true, pinch: true, other: 'yes' } }));
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.value.gestures, { board: false, workspaces: true });
+  assert.deepEqual(parsed.value.overrides, { repeat_rate: 40 }, 'a bad gesture never costs the overrides');
+  assert.deepEqual(parseDocument('input', JSON.stringify({ gestures: [1] })).value.gestures, {});
 });
 
 test('the calendars document keeps valid sources only', () => {

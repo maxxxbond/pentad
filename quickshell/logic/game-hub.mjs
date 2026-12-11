@@ -233,13 +233,28 @@ export function parseDownloadProgress(text) {
     steam: data.steam === true,
     downloading: games(data.downloading).map(item => ({ appid: String(item.appid), title: String(item.title || '').slice(0, 160),
       done: Math.max(0, Number(item.done) || 0), total: Math.max(0, Number(item.total) || 0),
-      phase: ['download', 'install', 'update'].includes(item.phase) ? item.phase : 'download' })),
+      phase: ['download', 'install', 'update'].includes(item.phase) ? item.phase : 'download',
+      art: typeof item.art === 'string' && item.art.startsWith('/') ? item.art.slice(0, 4096) : '' })),
     shaders: games(data.shaders).map(item => ({ appid: String(item.appid), title: String(item.title || '').slice(0, 160) })),
   };
 }
 
-// What the island says about Steam: { title, count, progress (0..1 or null), shaders } or null.
-export function downloadActivity(progress) {
+// How fast Steam is downloading: the previous sample { done, at, rate, key } and this one give bytes a
+// second, eased so one slow manifest write does not swing it. A new set of games or bytes going back
+// (Steam moved from downloading to installing) starts over at 0.
+export function downloadRate(previous, progress, at) {
+  const downloading = isObject(progress) && Array.isArray(progress.downloading) ? progress.downloading : [];
+  const key = downloading.map(item => item.appid + ':' + item.phase).join(',');
+  const done = downloading.reduce((sum, item) => sum + Math.min(item.done, item.total), 0);
+  if (!downloading.length || !isObject(previous) || previous.key !== key || !(at > previous.at) || done < previous.done)
+    return { key, done, at, rate: 0 };
+  const now = (done - previous.done) / ((at - previous.at) / 1000);
+  return { key, done, at, rate: previous.rate > 0 ? previous.rate * 0.5 + now * 0.5 : now };
+}
+
+// What the island says about Steam: { title, count, progress (0..1 or null), shaders, done, total, rate,
+// art } or null. `rate` is downloadRate's.
+export function downloadActivity(progress, rate = 0) {
   if (!isObject(progress)) return null;
   const downloading = Array.isArray(progress.downloading) ? progress.downloading : [];
   const shaders = Array.isArray(progress.shaders) ? progress.shaders : [];
@@ -248,7 +263,7 @@ export function downloadActivity(progress) {
     const total = downloading.reduce((sum, item) => sum + item.total, 0);
     const done = downloading.reduce((sum, item) => sum + Math.min(item.done, item.total), 0);
     return { title: first.title, count: downloading.length, progress: total > 0 ? done / total : null, shaders: false,
-      done, total };
+      done, total, rate: Number.isFinite(rate) && rate > 0 ? rate : 0, art: first.art || '' };
   }
   if (shaders.length) return { title: shaders[0].title, count: shaders.length, progress: null, shaders: true, done: 0, total: 0 };
   return null;

@@ -41,6 +41,17 @@ class ParsingTests(unittest.TestCase):
         self.assertFalse(timed["allDay"])
         self.assertEqual(all_day, dict(all_day, start="2026-12-05", end="2026-12-07", allDay=True))
 
+    def test_links_come_from_url_conference_fields_and_description(self):
+        text = ics(
+            "UID:m\nDTSTART:20261203T090000Z\nDTEND:20261203T093000Z\nSUMMARY:Sync\n"
+            "URL:https://example.com/agenda\nX-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij\n"
+            "DESCRIPTION:Join: https://meet.google.com/abc-defg-hij\\nor dial in. Notes at https://example.com/n.",
+            "UID:n\nDTSTART:20261204T090000Z\nDTEND:20261204T093000Z\nSUMMARY:Plain\nDESCRIPTION:http://insecure.example/x",
+        )
+        linked, plain = calendar.events_from_ics(text, *window(), LOCAL)
+        self.assertEqual(linked["links"], ["https://example.com/agenda", "https://meet.google.com/abc-defg-hij", "https://example.com/n"])
+        self.assertEqual(plain["links"], [])
+
     def test_tzid_duration_and_alarms(self):
         text = ics(
             "UID:c\nDTSTART;TZID=Europe/Kyiv:20261210T180000\nDURATION:PT90M\nSUMMARY:Call\n"

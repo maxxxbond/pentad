@@ -29,8 +29,17 @@ Item {
     readonly property alias window: popup.window
     readonly property alias pointerIntent: popup.pointerIntent
     readonly property alias rowRepeater: rows
-    readonly property var entries: entriesOverride !== null
-        ? entriesOverride : menuOpener.children.values
+    // Shell rows under the app's own (top level only); a separator parts them when the app has rows.
+    property var extraEntries: []
+    // Where the top level hangs ("below" centres it under the icon, "below-start" lines it up with the
+    // icon's left edge) and its fill; submenus take the same fill.
+    property string placement: "below"
+    property color fill: Theme.tokens.surface
+    readonly property bool hangsFromWell: !parentLevel && placement === "below-start"
+    readonly property var ownEntries: entriesOverride !== null
+        ? entriesOverride : (menuHandle ? menuOpener.children.values : [])
+    readonly property var entries: extraEntries.length === 0 ? ownEntries
+        : (ownEntries.length ? Array.from(ownEntries).concat([{ text: "", isSeparator: true, enabled: false }]) : []).concat(extraEntries)
     readonly property real modelListHeight: TrayMenuLayout.modelListHeight(entries || [], 30, 9, 24)
     readonly property var branchWindows: opened
         ? [popup.window].concat(activeChild ? activeChild.branchWindows : []) : []
@@ -67,7 +76,7 @@ Item {
     }
 
     function open(viaKeyboard) {
-        if (!anchorItem || (entriesOverride === null && !menuHandle)) return
+        if (!anchorItem || (entriesOverride === null && !menuHandle && !extraEntries.length)) return
         keyboardFocusVisible = viaKeyboard === true
         popup.open()
     }
@@ -186,6 +195,7 @@ Item {
             parentIntent: popup.pointerIntent,
             parentLevel: level,
             ownerMenu: level.ownerMenu,
+            fill: level.fill,
             grabFocus: level.ownerMenu ? level.ownerMenu.grabFocus : level.grabFocus
         })
         if (!child) return
@@ -303,7 +313,13 @@ Item {
         manager: null
         pointerIntentDebug: Quickshell.env("PENTAD_MENU_POINTER_DEBUG") === "1"
         anchorItem: level.anchorItem
-        placement: level.parentLevel ? "right" : "below"
+        placement: level.parentLevel ? "right" : level.placement
+        fill: level.fill
+        // A menu that hangs from the icon's well has no neck of its own: its body begins beside the lower part
+        // of the well, which the drawer paints in the menu's colour, and an 8 px shoulder joins the two.
+        neckHeight: level.hangsFromWell ? 0 : 12
+        neckShoulder: level.hangsFromWell ? 8 : 10
+        seamOffset: level.hangsFromWell ? 16 : 0
         pointerIntent.parentIntent: level.parentIntent
         grabFocus: level.grabFocus
         focusManagedExternally: !!(level.ownerMenu && level.ownerMenu.manager

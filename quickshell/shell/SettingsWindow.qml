@@ -38,8 +38,12 @@ PanelWindow {
     WlrLayershell.namespace: 'pentad-settings'
     WlrLayershell.layer: WlrLayer.Overlay
     // While a screenshot is being taken or edited, the keyboard belongs to the screenshot overlay.
+    // OnDemand, not Exclusive: Exclusive kept every key even while the user clicked and worked in a
+    // window on another output, and nothing there showed why typing went nowhere. OnDemand still
+    // takes the keyboard when the window opens and on a click inside it, and gives it back to the
+    // window the user clicks.
     WlrLayershell.keyboardFocus: visible && !(services.screenshot && services.screenshot.active)
-        ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     function dismiss() {
         const settings = window.services.settings;

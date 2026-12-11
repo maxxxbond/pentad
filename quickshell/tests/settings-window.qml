@@ -901,6 +901,9 @@ ShellRoot {
                 root.check("default-apps-show-current-and-unset", webBox !== null && webBox.displayText === "Firefox"
                     && imageBox !== null && imageBox.displayText === "Not set",
                     (webBox ? webBox.displayText : "none") + "/" + (imageBox ? imageBox.displayText : "none"));
+                root.check("default-apps-boxes-share-one-width", webBox !== null && imageBox !== null
+                    && webBox.width >= 180 && webBox.width === imageBox.width,
+                    (webBox ? webBox.width : "none") + "/" + (imageBox ? imageBox.width : "none"));
                 controller.openPage("about");
                 wait(300);
                 root.check("about-lists-device-facts", root.findNamed(page, "settings-about-hostname") !== null

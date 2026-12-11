@@ -285,5 +285,30 @@ Item {
                 }
             }
         }
+
+        // ---- gestures (touchpad only) ----
+        // Each gesture Pentad adds to Hyprland, with its own switch; hidden with no touchpad.
+        Repeater {
+            model: root.section === "touchpad" && !root.absent ? Rules.gestures : []
+            delegate: SettingsRow {
+                id: gestureRow
+                required property var modelData
+                readonly property bool current: root.input ? root.input.gestures[modelData.id] === true : modelData.fallback
+                width: rows.width
+                label: root.t(modelData.label)
+                helpText: root.t(modelData.help)
+                PentadToggle {
+                    objectName: "settings-input-gesture-" + gestureRow.modelData.id
+                    implicitHeight: Metrics.controlSmall
+                    accessibleName: gestureRow.label
+                    checked: gestureRow.current
+                    requestedEnabled: !root.locked
+                    onToggled: {
+                        root.input.setGesture(gestureRow.modelData.id, checked);
+                        checked = Qt.binding(() => gestureRow.current);
+                    }
+                }
+            }
+        }
     }
 }

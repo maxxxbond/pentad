@@ -251,6 +251,7 @@ SettingsRow {
             width: parent ? parent.width : implicitWidth
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
+                : field.item.panel === "important-notifications" ? importantComponent
                 : field.item.panel === "game-apps" ? gameAppsComponent
                 : field.item.panel === "game-launch" ? gameLaunchComponent
                 : field.item.panel === "game-profiles" ? gameProfilesComponent
@@ -300,6 +301,10 @@ SettingsRow {
     Component {
         id: notificationAppsComponent
         SettingsNotificationApps { services: field.services }
+    }
+    Component {
+        id: importantComponent
+        SettingsImportant { services: field.services }
     }
     Component {
         id: gameAppsComponent
