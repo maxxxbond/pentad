@@ -61,6 +61,7 @@ NetworkSettings 1.0 NetworkSettings.qml
 I18n 1.0 I18n.qml
 Phone 1.0 Phone.qml
 Firewall 1.0 Firewall.qml
+Zram 1.0 Zram.qml
 Updates 1.0 Updates.qml
 BatteryCare 1.0 BatteryCare.qml
 DeviceBatteries 1.0 DeviceBatteries.qml

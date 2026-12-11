@@ -33,6 +33,7 @@ optdepends=(
   'tailscale: Tailscale toggle'
   'kdeconnect: phone link'
   'firewalld: firewall settings'
+  'zram-generator: compressed memory (zram) settings'
   'pacman-contrib: update checks'
   'upower: battery status, warnings and charge limit'
   'power-profiles-daemon: power profiles'

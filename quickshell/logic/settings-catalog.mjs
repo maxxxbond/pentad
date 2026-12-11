@@ -903,7 +903,7 @@ export const pages = [
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
     summary: 'Apps after login, passwords, memory use and checkpoints',
-    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental',
+    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'zram', 'swap', 'menus', 'experimental',
       'session', 'login', 'reopen', 'apps', 'polkit', 'password', 'administrator'],
     sections: [
       { id: 'restore', half: true, label: 'Restore apps', items: [
@@ -924,6 +924,11 @@ export const pages = [
             costly('memory', 'Save memory', 'A short wait the first time a menu opens.')],
           help: 'Build bar menus ahead of time so they open instantly. Uses more memory. '
             + 'After switching to Save memory, menus that are already built are released when the shell restarts.' },
+      ] },
+      { id: 'memory', label: 'Memory',
+        help: 'Compressed memory (zram) packs what apps rarely use inside RAM, so the computer stays responsive when memory runs low. Disk swap stays as the fallback.', items: [
+        { key: 'zramPanel', kind: 'text', control: 'panel', panel: 'zram', label: 'Compressed memory',
+          keywords: ['zram', 'swap', 'compressed', 'compression', 'memory', 'ram', 'lag', 'freeze', 'zstd', 'zram-generator'] },
       ] },
       { id: 'backup', half: true, label: 'Backups',
         help: 'A checkpoint saves the current theme and layout.', items: [

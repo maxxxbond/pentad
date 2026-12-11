@@ -20,7 +20,7 @@ export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn', 'firewall',
-  'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'drag-motion', 'gamepad',
+  'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'drag-motion', 'gamepad', 'zram',
   'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
