@@ -156,6 +156,11 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property Zram zram: Zram {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Updates updates: Updates {
         config: container.config
         held: container.gameMode.holdBackground
