@@ -152,7 +152,8 @@ Item {
                 id: wave
                 objectName: "center-process-wave"
                 readonly property bool live: root.visible && root.layout === "row" && !!root.scene && root.scene.wave && !!root.visualizer
-                readonly property int count: Math.floor(width / (Metrics.space1 * 1.5))
+                // Never below zero: the row can be narrower than nothing while it is laid out.
+                readonly property int count: Math.max(0, Math.floor(width / (Metrics.space1 * 1.5)))
                 property var levels: []
                 property string consumer: ""
                 visible: live

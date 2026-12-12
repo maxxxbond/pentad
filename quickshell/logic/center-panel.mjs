@@ -349,6 +349,11 @@ export function notchScene(tabs, requested) {
   return list.length ? list[0].key : 'music';
 }
 
+const sceneEnglish = source => String(source);
+// What a recording takes in, by capture.mjs recordingAudioModes.
+const RECORDING_SOUND = Object.freeze({ system: 'With the system sound', microphone: 'With the microphone',
+  both: 'With the system sound and the microphone', none: 'Without sound' });
+
 const percent = value => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
 
 // A process's scene: the big number, how far along it is (0..1 or null) and up to three actions as
@@ -413,11 +418,6 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
   }
   return { hero, progress, actions: actions.slice(0, 3), title, detail, layout, art, wave };
 }
-
-const sceneEnglish = source => String(source);
-// What a recording takes in, by capture.mjs recordingAudioModes.
-const RECORDING_SOUND = Object.freeze({ system: 'With the system sound', microphone: 'With the microphone',
-  both: 'With the system sound and the microphone', none: 'Without sound' });
 
 export function listHeight(rows) {
   const count = Math.max(0, Math.min(LIST_MAX_ROWS, Math.floor(Number(rows) || 0)));

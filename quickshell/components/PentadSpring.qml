@@ -20,7 +20,9 @@ QtObject {
     onReducedChanged: if (reduced) snap()
 
     function advance(dt) {
-        if (reduced || settled) {
+        // Computed here, not read from `settled`: a step can start inside that binding's own change
+        // (its change flips `moving`, which starts the owner's FrameAnimation), and reading it then is a loop.
+        if (reduced || SpringLogic.springSettled(value, velocity, target)) {
             snap();
             return;
         }
