@@ -905,22 +905,38 @@ Item {
             plural: root.plural
             // Another item switches the scene in place; the lit one again closes the notch.
             onPicked: key => root.openScene(key)
-            onLitXChanged: if (root.services.activity && root.services.activity.notchTabX !== undefined) root.services.activity.notchTabX = litX
-            onLitWidthChanged: if (root.services.activity && root.services.activity.notchTabWidth !== undefined) root.services.activity.notchTabWidth = litWidth
         }
-        // How far the tab's top stands above the bar's edge, and how wide the row needs the notch, so
-        // the panel draws the same outline from the edge down.
+        // Where the lit item stands, how far the tab's top stands above the bar's edge and how wide the
+        // row needs the notch, so the panel draws the same outline from the edge down. Every output has
+        // an island and they share one activity object: only the island whose panel is open says it,
+        // or a closed island on another screen would draw the panel's tab under the wrong item.
         Binding {
-            when: !!root.services.activity && root.services.activity.notchTabRise !== undefined
+            when: root.menuOpen && !!notchRow.litItem && !!root.services.activity && root.services.activity.notchTabX !== undefined
+            target: root.services.activity
+            property: 'notchTabX'
+            value: notchRow.litX
+            restoreMode: Binding.RestoreNone
+        }
+        Binding {
+            when: root.menuOpen && !!notchRow.litItem && !!root.services.activity && root.services.activity.notchTabWidth !== undefined
+            target: root.services.activity
+            property: 'notchTabWidth'
+            value: notchRow.litWidth
+            restoreMode: Binding.RestoreNone
+        }
+        Binding {
+            when: root.menuOpen && !!root.services.activity && root.services.activity.notchTabRise !== undefined
             target: root.services.activity
             property: 'notchTabRise'
             value: notchFace.height - notchRow.y
+            restoreMode: Binding.RestoreNone
         }
         Binding {
-            when: !!root.services.activity && root.services.activity.notchRowWidth !== undefined
+            when: root.menuOpen && !!root.services.activity && root.services.activity.notchRowWidth !== undefined
             target: root.services.activity
             property: 'notchRowWidth'
             value: notchRow.implicitWidth
+            restoreMode: Binding.RestoreNone
         }
     }
     PanelWindow {
