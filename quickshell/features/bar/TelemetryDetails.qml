@@ -23,7 +23,9 @@ Item {
     implicitWidth: Layout.telemetryLayout(metricCount).width
     implicitHeight: grid.height
 
-    function slotX(slot) { return grid.cells[slot].x; }
+    // A slot's cell. While the card is being built a gauge can ask before the grid has a cell for it.
+    function cell(slot) { return grid.cells[slot] || ({ x: 0, y: 0, width: 0 }); }
+    function slotX(slot) { return cell(slot).x; }
     function text(source, args) {
         return typeof services.text === "function" ? services.text(source, args) : source;
     }
@@ -42,7 +44,7 @@ Item {
         property string description: detail
         property var ratio: null
         x: root.slotX(slot)
-        y: root.grid.cells[slot].y
+        y: root.cell(slot).y
         width: root.cellWidth
         height: 96
         Accessible.role: Accessible.StaticText
@@ -155,7 +157,7 @@ Item {
             id: networkCell
             objectName: "telemetry-network-cell"
             x: root.slotX(root.metricCount - 1)
-            y: root.grid.cells[root.metricCount - 1].y
+            y: root.cell(root.metricCount - 1).y
             width: root.cellWidth
             height: 96
             Item {

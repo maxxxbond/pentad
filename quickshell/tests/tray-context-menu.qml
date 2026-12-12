@@ -180,7 +180,7 @@ ShellRoot {
                 const menu = cell.contextMenu
                 root.check('popup-manager-dismissal-closes-entire-branch', !menu.opened
                     && !menu.focusWindows.length && !root.services.popups.childSurface)
-                trayWidget.handleTrayKey(cell, Qt.Key_Menu, Qt.NoModifier)
+                cell.handleKey(Qt.Key_Menu, Qt.NoModifier)
             } else if (step === 9) {
                 const menu = cell.contextMenu
                 root.check('menu-key-opens-tray-context-menu', menu.opened)
@@ -188,7 +188,7 @@ ShellRoot {
             } else if (step === 10) {
                 const menu = cell.contextMenu
                 root.check('escape-closes-root-menu', !menu.opened)
-                trayWidget.handleTrayKey(cell, Qt.Key_F10, Qt.ShiftModifier)
+                cell.handleKey(Qt.Key_F10, Qt.ShiftModifier)
             } else if (step === 11) {
                 const menu = cell.contextMenu
                 root.check('shift-f10-opens-tray-context-menu', menu.opened)
