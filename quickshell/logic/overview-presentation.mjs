@@ -1,4 +1,5 @@
 import { isRecognizedGameClass } from './game-identification.mjs';
+import { isPlayWorkspace, PLAY_SPACE_START } from './game-mode.mjs';
 
 export function overviewWindowIds(clients) {
     return [...new Set(clients.map(client => client.instanceId).filter(id => typeof id === 'string' && id))];
@@ -12,14 +13,14 @@ export function workspaceGame(workspace, clients) {
         instanceId: game?.instanceId || '' };
 }
 
-function isGameWindow(client) {
-    return isRecognizedGameClass(client.appClass) || isRecognizedGameClass(client.appId);
+export function isGameWindow(client) {
+    return !!client && (isRecognizedGameClass(client.appClass) || isRecognizedGameClass(client.appId));
 }
 
 // A workspace belongs to Play when a game owns it: nothing but games on it, or a game on it is
 // fullscreen. A windowed game beside other windows leaves the workspace an ordinary one.
 export function isPlaySpace(workspace, clients) {
-    if (workspace?.game) return true;
+    if (workspace?.game || (workspace && !workspace.special && isPlayWorkspace(workspace.id))) return true;
     const windows = (clients || []).filter(client => !client.pinned);
     const games = windows.filter(isGameWindow);
     return games.length > 0 && (games.length === windows.length || games.some(client => !!client.fullscreen));
@@ -27,7 +28,7 @@ export function isPlaySpace(workspace, clients) {
 
 // What the board shows: the workspaces that hold a window or are on screen (`activeIds`), numbered
 // ones in order and named ones after them, with the Play spaces apart. `newId` is the lowest free
-// number, where the new-workspace button leads.
+// number, where the new-workspace button leads; `newPlayId` the lowest free Play space (9000 up).
 export function boardSpaces(workspaces, clients, activeIds = []) {
     const known = new Map((workspaces || []).map(workspace => [String(workspace.id), workspace]));
     const numeric = id => /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2147483647;
@@ -48,7 +49,9 @@ export function boardSpaces(workspaces, clients, activeIds = []) {
     for (const id of order) (isPlaySpace(known.get(id), windows.get(id)) ? games : spaces).push(id);
     let newId = 1;
     while (shown.has(String(newId)) || known.has(String(newId))) newId++;
-    return { spaces, games, newId: String(newId) };
+    let newPlayId = PLAY_SPACE_START;
+    while (shown.has(String(newPlayId)) || known.has(String(newPlayId))) newPlayId++;
+    return { spaces, games, newId: String(newId), newPlayId: String(newPlayId) };
 }
 
 export function overviewWorkspaceIds(pageIds, workspaces, clients) {

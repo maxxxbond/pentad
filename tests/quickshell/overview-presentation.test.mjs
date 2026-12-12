@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardSpaces, isPlaySpace, overviewCaptureIds, overviewWindowIds, overviewWorkspaceIds, retainCaptureIds, workspaceGame } from '../../quickshell/logic/overview-presentation.mjs';
+import { boardSpaces, isGameWindow, isPlaySpace, overviewCaptureIds, overviewWindowIds, overviewWorkspaceIds, retainCaptureIds, workspaceGame } from '../../quickshell/logic/overview-presentation.mjs';
 
 test('delegate keys depend only on valid unique window lifetimes, not mutable geometry or address alone', () => {
     assert.deepEqual(overviewWindowIds([{instanceId:'old',address:'0x1',x:0},{instanceId:'two',x:1}]),['old','two']);
@@ -47,9 +47,9 @@ test('the board shows occupied and on-screen workspaces in order and sets Play s
         {instanceId:'lost',workspaceId:'named:gone'}];
     const workspaces=[{id:'1'},{id:'2'},{id:'3'},{id:'5',active:true},{id:'9000'},{id:'special:music'}];
     assert.deepEqual(boardSpaces(workspaces,clients,['2']),
-        {spaces:['1','2','3','5','special:music'],games:['9000'],newId:'4'});
-    assert.deepEqual(boardSpaces([],[],[]),{spaces:[],games:[],newId:'1'});
-    assert.deepEqual(boardSpaces([{id:'1'}],[],['1']),{spaces:['1'],games:[],newId:'2'});
+        {spaces:['1','2','3','5','special:music'],games:['9000'],newId:'4',newPlayId:'9001'});
+    assert.deepEqual(boardSpaces([],[],[]),{spaces:[],games:[],newId:'1',newPlayId:'9000'});
+    assert.deepEqual(boardSpaces([{id:'1'}],[],['1']),{spaces:['1'],games:[],newId:'2',newPlayId:'9000'});
 });
 
 test('a workspace is a Play space only when a game owns it', () => {
@@ -60,4 +60,12 @@ test('a workspace is a Play space only when a game owns it', () => {
     assert.equal(isPlaySpace({id:'4'},[{appClass:'vlc',fullscreen:true}]),false,'fullscreen alone is not a game');
     assert.equal(isPlaySpace({id:'4'},[{...game,pinned:true}]),false);
     assert.equal(isPlaySpace({game:true},[]),true);
+    assert.equal(isPlaySpace({id:'9003'},[{appClass:'firefox'}]),true,'a Play space keeps its column whatever was dropped on it');
+    assert.equal(isPlaySpace({id:'9003',special:true},[]),false);
+});
+
+test('the dragged window is offered a Play space only when it is a game', () => {
+    assert.equal(isGameWindow({appClass:'steam_app_1'}),true);
+    assert.equal(isGameWindow({appClass:'firefox'}),false);
+    assert.equal(isGameWindow(null),false);
 });
