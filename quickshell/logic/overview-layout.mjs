@@ -40,12 +40,16 @@ export function projectWindow(client, workarea, tile) {
 // in as few columns as keep the cards largest; games stand apart in a column of their own at the
 // right, each at its window's shape. The search row spans the cards, with the new-workspace button
 // at its end. `aspect` is height / width of the anchor monitor's work area, `gameAspects[i]` that
-// of game i.
+// of game i. While a window is dragged, `newSpace` and `newPlay` make room for one more card at the
+// end of the workspaces and of the Play column: empty fields that take the window to a new workspace
+// of that kind (`newCell`, `newGameCell`, both null when not asked for).
 export function overviewBoardLayout(width, height, options = {}) {
     const w = Number.isFinite(width) ? Math.max(0, width) : 0;
     const h = Number.isFinite(height) ? Math.max(0, height) : 0;
-    const count = Math.max(0, Math.floor(options.count) || 0);
-    const games = Math.max(0, Math.floor(options.games) || 0);
+    const spaceCount = Math.max(0, Math.floor(options.count) || 0);
+    const gameCount = Math.max(0, Math.floor(options.games) || 0);
+    const count = spaceCount + (options.newSpace ? 1 : 0);
+    const games = gameCount + (options.newPlay ? 1 : 0);
     const valid = value => Number.isFinite(value) && value > 0;
     const aspect = valid(options.aspect) ? options.aspect : 9 / 16;
     const inset = Math.min(36, Math.max(12, Math.min(w, h) * 0.025), w / 8, h / 8);
@@ -78,8 +82,9 @@ export function overviewBoardLayout(width, height, options = {}) {
     const gridHeight = rows ? rows * cardHeight + gap * (rows - 1) : 0;
 
     // Game cards share the column's width; when they would not fit its height they all shrink.
-    const gameAspects = Array.from({ length: games }, (_, index) =>
-        Array.isArray(options.gameAspects) && valid(options.gameAspects[index]) ? options.gameAspects[index] : 9 / 16);
+    // The new Play field takes the screen's shape, as a game that fills it would.
+    const gameAspects = Array.from({ length: games }, (_, index) => index >= gameCount ? aspect
+        : Array.isArray(options.gameAspects) && valid(options.gameAspects[index]) ? options.gameAspects[index] : 9 / 16);
     const stacked = gameAspects.reduce((sum, value) => sum + playWidth * value, 0);
     const roomForGames = Math.max(0, availableHeight - gap * Math.max(0, games - 1));
     const gameScale = stacked > roomForGames && stacked > 0 ? roomForGames / stacked : 1;
@@ -105,7 +110,10 @@ export function overviewBoardLayout(width, height, options = {}) {
         return cell;
     });
     return {
-        inset, gap, padding, headerHeight, barHeight, pinnedHeight, footerHeight, columns, rows, cells, gameCells,
+        inset, gap, padding, headerHeight, barHeight, pinnedHeight, footerHeight, columns, rows,
+        cells: cells.slice(0, spaceCount), gameCells: gameCells.slice(0, gameCount),
+        newCell: options.newSpace ? cells[spaceCount] : null,
+        newGameCell: options.newPlay ? gameCells[gameCount] : null,
         search: { x, y, width: Math.max(0, barWidth - barHeight - padding), height: barHeight },
         add: { x: x + Math.max(0, barWidth - barHeight), y, width: barHeight, height: barHeight },
         pinned: { x, y: y + barHeight, width: barWidth, height: pinnedHeight },
