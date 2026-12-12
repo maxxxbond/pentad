@@ -374,7 +374,10 @@ export const pages = [
         { key: 'clockSize', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
-      { tab: 'layout', id: 'size', half: true, label: 'Size', items: [
+      { tab: 'layout', id: 'size', half: true, label: 'Look', items: [
+        toggle('barTransparent', 'layout', 'barTransparent', 'Transparent background', false, {
+          keywords: ['transparent', 'transparency', 'see-through', 'wallpaper', 'floating', 'capsules', 'background'],
+          help: 'The wallpaper shows to the top edge and each part of the bar keeps its own capsule. The bar fills in under the pointer and while one of its menus is open.' }),
         { key: 'barHeight', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
           min: 28, max: 40, step: 2, label: 'Bar height' },
       ] },

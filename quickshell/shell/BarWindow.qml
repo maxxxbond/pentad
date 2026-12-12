@@ -194,6 +194,7 @@ PanelWindow {
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: services.config.documents.layout.barHeight
         keyboardActive: window.keyboardActive
+        menuAttached: window.menuOpenHere
         onKeyboardLeaveRequested: window.leaveKeyboard()
         services: window.services
         outputId: window.outputId

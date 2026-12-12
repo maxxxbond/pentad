@@ -134,6 +134,16 @@ Item {
             acceptedButtons: Qt.LeftButton
             onTapped: root.toggleDetails()
         }
+        // Reached with the bar's keyboard (Focus the bar): Enter or Space opens the details.
+        activeFocusOnTab: visible && root.enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: typeof root.services.text === 'function' ? root.services.text('System telemetry') : 'System telemetry'
+        Accessible.onPressAction: root.toggleDetails()
+        Keys.onPressed: function(event) {
+            if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space) return;
+            root.toggleDetails();
+            event.accepted = true;
+        }
     }
 
     AttachedPopover {

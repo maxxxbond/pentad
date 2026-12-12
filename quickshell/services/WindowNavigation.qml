@@ -17,6 +17,9 @@ QtObject {
     property string query: ''
     property int pageStart: 1
     property bool revealed: false
+    // How far the Board is open while it follows a touchpad swipe (shell/NavigationShortcuts.qml):
+    // 0 closed, 1 open. Every other way of opening it shows it whole.
+    property real boardReveal: 1
     property bool visible: revealed || mode === 'overview'
     property bool pickerOpen: false
     property var dragToken: null
@@ -91,6 +94,7 @@ QtObject {
         revealTimer.stop();
         mode = '';
         revealed = false;
+        boardReveal = 1;
         session = null;
         snapshot = null;
         selectedWindow = null;

@@ -307,3 +307,13 @@ test('a meeting that just started sits on the island with Join when it has a lin
   assert.equal(due.detail, 'In 2 min');
   assert.equal(due.more, 'In 2 min · On Meet');
 });
+
+test('each place of the island has a name for screen readers', async () => {
+  const { spokenName } = await import('../../quickshell/logic/island-activities.mjs');
+  assert.equal(spokenName({ title: 'Recording', detail: 'Screen and sound' }, null), 'Recording, Screen and sound');
+  assert.equal(spokenName({ title: 'Timer', detail: '' }, null), 'Timer');
+  assert.equal(spokenName(null, { title: 'Song', artist: 'Band' }), 'Song by Band');
+  assert.equal(spokenName(null, { name: 'Firefox' }), 'Firefox');
+  assert.equal(spokenName(null, null), 'Activity');
+  assert.equal(spokenName(null, null, source => source === 'Activity' ? 'Активність' : source), 'Активність');
+});

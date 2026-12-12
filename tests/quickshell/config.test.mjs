@@ -48,6 +48,10 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, showBatteryPercent: 'yes' })).ok, false);
   assert.equal(layout.showDeviceBattery, true);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, showDeviceBattery: 1 })).ok, false);
+  // The transparent bar is off for old documents and only takes a boolean.
+  assert.equal(layout.barTransparent, false);
+  assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, barTransparent: true })).value.barTransparent, true);
+  assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, barTransparent: 'yes' })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, workspaceCount: 9 })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, workspaceCount: 1 })).ok, true);
 
