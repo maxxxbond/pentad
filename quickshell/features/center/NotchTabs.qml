@@ -51,11 +51,12 @@ Item {
     property real litX: litItem ? row.x + litItem.x : 0
     property real litWidth: litItem ? litItem.width : 0
     // The tab rises from the item that was pressed and stays under it while the notch widens; it
-    // glides only from one item to another while the notch is open, never in from the row's side.
+    // glides only from one item to another while the notch is open, never in from elsewhere.
     property Item shownLit: null
     property bool switching: false
     onLitItemChanged: {
-        switching = !!shownLit && !!litItem && shownLit !== litItem;
+        // Closed, the row still lights its first item; a press on another one opens on that one.
+        switching = enabled && !!shownLit && !!litItem && shownLit !== litItem;
         shownLit = litItem;
         if (switching)
             switchDone.restart();
