@@ -11,8 +11,8 @@ The bar splits its jobs by one rule: things on the left, what goes on now in the
 the right. The center panel therefore shows processes: the player, the sound mix and a focus session while
 it or its break runs. Weather and sending are not placed by default (sending moves to the left). The calendar and tasks are in the right
 panel's organizer (pinned to its bottom, where focus sessions also start), and the Stash stands at the top
-of the left drawer, with the tools sheet resting at the bottom under it. A file held over the island opens the left drawer, and a drop there lands in
-the Stash strip (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
+of the left drawer, with the tools sheet resting at the bottom under it. The island takes no drag: a file is
+dropped on the bar's left group, which opens the left drawer (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
 can place.
 
 The panel is a notch: it shows one scene at a time, and the island grows into it. The island publishes

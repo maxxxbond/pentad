@@ -1,9 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.shell
-import qs.features.shelf
 import qs.theme
-import '../logic/shelf.mjs' as ShelfLogic
 import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
@@ -15,64 +13,18 @@ ShellRoot {
         property bool preview: false
         property bool safeMode: false
         property var popups: root.popups
-        readonly property var shelf: root.shelf
-        readonly property QtObject stash: QtObject { property bool exporting: false }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
         function text(source, args) { return I18nLogic.english.text(source, args); }
         function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
-    property QtObject shelf: QtObject {
-        property bool ready: true
-        property bool writable: true
-        property var entries: []
-        property var offers: []
-        property var files: ({ metadata: ({}) })
-        property string loadError: ''
-        property int serial: 0
-        signal commandFinished(string requestId, var result)
-        // Web content goes to the content helper in the real service; here it becomes a link.
-        function addOffer(offer) {
-            const request = 'offer-' + (++serial);
-            offers = offers.concat([offer]);
-            entries = entries.concat([{ id: 'link-' + serial, kind: 'link', uri: offer.uris.trim(), label: offer.uris.trim(),
-                addedAt: new Date().toISOString(), pinned: false }]);
-            Qt.callLater(() => commandFinished(request, { ok: true }));
-            return request;
-        }
-        function addUris(uris) {
-            const request = 'add-' + (++serial);
-            const mutation = ShelfLogic.addShelfUris({ schemaVersion: 2, entries: entries }, uris,
-                () => 'file-' + serial);
-            if (mutation.ok) entries = mutation.document.entries;
-            Qt.callLater(() => commandFinished(request, mutation));
-            return request;
-        }
-    }
     property QtObject host: QtObject {
         property bool dragHovered: false
         property bool pointerHovered: false
-        property var activityContent: menu
         property var leftContent: sidebar
         property var prepared: []
         function prepareSide(side) { prepared = prepared.concat([side]); }
     }
-    // Opening a menu that is not built yet builds it at once, as SurfaceHost does.
-    property bool activityUnbuilt: false
-    Connections {
-        target: root.popups
-        function onChanged() {
-            if (!root.activityUnbuilt || !root.popups.isOpen('activity', 'fixture')) return;
-            root.activityUnbuilt = false;
-            root.host.activityContent = root.menu;
-        }
-    }
-    property QtObject menu: QtObject {
-        property var shelfGrid: quick
-    }
     property QtObject sidebar: QtObject {
-        // The drawer's Stash strip, which keeps what is dropped over the island.
-        property var shelfGrid: quick
-        property bool stashDragAwake: false
         property string text: ''
         property string dragState: ''
         function handleDrop(drop, target) { text = drop.getDataAsString(drop.formats[0]); drop.accept(Qt.CopyAction); }
@@ -90,77 +42,30 @@ ShellRoot {
         implicitWidth: 500; implicitHeight: 400
         color: Theme.tokens.surface
         Rectangle { id: barBackdrop; width: 500; height: 40; color: Theme.tokens.surface }
-        DragIngress { id: ingress; parent: barBackdrop; width: 500; height: 40; sidebarWidth: 100; centerRight: 400;
+        DragIngress { id: ingress; parent: barBackdrop; width: 500; height: 40; sidebarWidth: 100;
             services: root.services; surfaceHost: root.host; outputId: 'fixture' }
-        StashQuick { id: quick; x: 54; y: 60; width: 392; services: root.services; readOnly: root.services.preview }
-    }
-    function find(item, name) {
-        if (item.objectName === name) return item;
-        for (const child of item.children || []) { const found = find(child, name); if (found) return found; }
-        return null;
     }
     function check(name, passed) { checks = checks.concat([{ name: name, passed: !!passed }]); }
     function offer(mime, value) {
         return { formats: [mime], accepted: false, getDataAsString: () => value,
             accept: function(action) { this.accepted = action === Qt.CopyAction; } };
     }
+    function nothingOpen() { return !root.popups.isOpen('left', 'fixture') && !root.popups.isOpen('activity', 'fixture'); }
     Timer {
         interval: 260; repeat: true; running: true
         onTriggered: {
             if (root.phase === 0) {
-                const parsed = ShelfLogic.parseUriList('file:///tmp/Caf%C3%A9%20notes.txt\r\n');
-                root.check('qml-uri-decoder-does-not-require-TextEncoder', parsed.ok);
-                ingress.destination = 'activity';
-                const drop = root.offer('text/uri-list', 'file:///tmp/Caf%C3%A9%20notes.txt\r\n');
-                ingress.receive(drop);
-                root.check('bar-file-drop-reveals-shelf-and-adds-reference', drop.accepted
-                    && root.popups.surface === 'left'
-                    && root.shelf.entries.length === 1);
-                root.host.dragHovered = true;
+                // The island is not a drop target: a drag over it is tracked but taken by nothing,
+                // and a drop released there is refused without opening anything.
+                const island = root.hover(300);
+                ingress.enter(island, true);
+                root.check('island-hover-is-not-a-target', island.accepted && ingress.destination === '' && ingress.offZone);
+                const dropped = root.offer('text/uri-list', 'file:///tmp/a.png\r\n');
+                ingress.receive(dropped);
+                root.check('island-drop-is-refused', !dropped.accepted && root.sidebar.text === '' && root.nothingOpen());
             } else if (root.phase === 1) {
-                root.check('drag-in-panel-keeps-auto-opened-shelf', root.popups.surface === 'left');
-                const row = quick.rows.length === 1 ? root.find(quick, 'stash-quick-row-' + quick.rows[0].id) : null;
-                root.check('bar-drop-over-activity-lands-in-stash', !!row && row.visible
-                    && quick.rows[0].uri === 'file:///tmp/Caf%C3%A9%20notes.txt' && quick.message === '');
-                root.host.dragHovered = false;
-            } else if (root.phase === 2) {
-                // A drop is a decision to use the drawer: it stays, so the kept thing can be seen.
-                root.check('drawer-opened-by-a-stash-drop-stays-until-dismissed', root.popups.surface === 'left');
-                root.popups.closeSurface('left', 'fixture');
-                root.popups.open('left', 'fixture');
-                ingress.destination = 'activity'; ingress.reveal();
-                root.host.dragHovered = true; root.host.dragHovered = false;
-            } else if (root.phase === 3) {
-                root.check('manual-panel-is-not-closed-by-drag-leave', root.popups.surface === 'left');
-                // The Stash keeps links: a remote URI goes to the content helper instead of being refused.
-                const remote = root.offer('text/uri-list', 'https://example.test/file.txt');
-                ingress.destination = 'activity'; ingress.receive(remote);
-                root.check('remote-link-drop-lands-in-stash', remote.accepted && root.shelf.offers.length === 1
-                    && root.shelf.offers[0].uris === 'https://example.test/file.txt' && root.shelf.entries.length === 2);
-                const unreadable = { formats: ['text/uri-list'], accepted: false, getDataAsString: () => null,
-                    accept: function(action) { this.accepted = action === Qt.CopyAction; } };
-                ingress.destination = 'activity'; ingress.receive(unreadable);
-                root.check('unreadable-drop-rejected-with-message', !unreadable.accepted
-                    && root.shelf.entries.length === 2 && !!quick.message);
-                root.services.preview = true;
-                ingress.destination = 'activity';
-                const blocked = root.offer('text/uri-list', 'file:///tmp/ignored.txt');
-                ingress.receive(blocked);
-                root.check('preview-rejects-writes', !blocked.accepted && root.shelf.entries.length === 2);
-                root.services.preview = false;
-                // A Stash row dragged out and released over the bar's center: no zone, no save, no error.
-                quick.message = '';
-                root.services.stash.exporting = true;
-                const self = root.hover(300);
-                ingress.enter(self, true);
-                const noZone = ingress.destination === '';
-                ingress.receive(self);
-                ingress.destination = 'activity';
-                const late = root.offer('text/uri-list', 'file:///tmp/Caf%C3%A9%20notes.txt\r\n');
-                ingress.receive(late);
-                root.check('stash-self-drop-is-silent', noZone && !self.accepted && !late.accepted
-                    && ingress.destination === '' && quick.message === '' && root.shelf.entries.length === 2);
-                root.services.stash.exporting = false;
+                root.check('island-hover-opens-nothing', root.nothingOpen() && ingress.zoneLift < 0.05);
+                ingress.leave();
                 ingress.destination = 'left';
                 const text = root.offer('text/plain;charset=utf-8', 'hello');
                 ingress.receive(text);
@@ -168,43 +73,52 @@ ShellRoot {
                     && root.popups.surface === 'left');
                 // A drop is a decision to use the drawer: it no longer closes on its own.
                 root.check('dropped-on-drawer-stays-until-dismissed', ingress.openedSurface === '');
+                root.host.dragHovered = true;
+            } else if (root.phase === 2) {
+                root.check('drag-in-panel-keeps-the-drawer', root.popups.surface === 'left');
+                root.host.dragHovered = false;
                 root.popups.closeSurface('left', 'fixture');
-                root.popups.closeSurface('activity', 'fixture');
+                root.popups.open('left', 'fixture');
+                ingress.destination = 'left'; ingress.reveal();
+                root.host.dragHovered = true; root.host.dragHovered = false;
+            } else if (root.phase === 3) {
+                root.check('manual-panel-is-not-closed-by-drag-leave', root.popups.surface === 'left');
+                root.services.preview = true;
+                ingress.destination = 'left';
+                const blocked = root.offer('text/plain', 'ignored');
+                root.sidebar.text = '';
+                ingress.receive(blocked);
+                root.check('preview-rejects-writes', !blocked.accepted && root.sidebar.text === '');
+                root.services.preview = false;
+                root.popups.closeSurface('left', 'fixture');
                 ingress.openedSurface = '';
             } else if (root.phase === 4) {
-                // Crossing the center on the way to the left corner must not open Shelf.
+                // Crossing the island on the way to the left corner opens nothing.
                 ingress.enter(root.hover(300));
-                root.check('center-hover-does-not-open-shelf-at-once', !root.popups.isOpen('left', 'fixture'));
+                root.check('center-hover-does-not-open-the-drawer', root.nothingOpen());
                 ingress.enter(root.hover(40));
                 root.check('left-hover-puts-drawer-in-drag-mode-early', root.sidebar.dragState === 'entered');
             } else if (root.phase === 5) {
-                // The left zone's 150 ms dwell has passed; the center's 300 ms outlasts one 260 ms tick.
-                root.check('left-zone-answers-sooner-than-the-center', root.popups.isOpen('left', 'fixture')
-                    && ingress.leftDwell < ingress.centerDwell);
+                // The left zone's 150 ms dwell has passed.
+                root.check('left-dwell-opens-the-drawer', root.popups.isOpen('left', 'fixture'));
                 root.check('bar-zone-capsule-rises-over-the-left-group', ingress.zoneLift > 0.7);
             } else if (root.phase === 6) {
                 root.check('left-dwell-opens-only-the-drawer', root.popups.isOpen('left', 'fixture')
                     && !root.popups.isOpen('activity', 'fixture'));
                 ingress.enter(root.hover(300));
-                root.check('moving-to-center-clears-drawer-drag-mode', root.sidebar.dragState === 'cleared');
+                root.check('moving-to-the-island-leaves-drawer-drag-mode', root.sidebar.dragState === 'left'
+                    && ingress.destination === '' && ingress.offZone);
             } else if (root.phase === 7) {
-                root.check('bar-zone-capsule-stays-up-gliding-to-the-center', ingress.zoneLift > 0.7);
-            } else if (root.phase === 8) {
-                // Over the island the drawer stays open: its Stash strip is the target now.
-                root.check('island-side-keeps-the-drawer-for-the-stash', root.popups.isOpen('left', 'fixture')
-                    && !root.popups.isOpen('activity', 'fixture') && root.sidebar.stashDragAwake);
-                // Past the center group the bar owns no target: no zone, no Shelf. The drag-opened
-                // panel gets the same grace as leaving the bar, then closes.
+                root.check('island-closes-the-drag-opened-drawer-after-the-grace', root.nothingOpen());
+                // Past the island the bar owns no target either.
                 const dead = root.hover(460);
                 ingress.enter(dead);
-                root.check('right-side-is-not-a-drop-target', ingress.destination === '' && !dead.accepted
-                    && ingress.offZone && root.popups.isOpen('left', 'fixture'));
+                root.check('right-side-is-not-a-drop-target', ingress.destination === '' && !dead.accepted && ingress.offZone);
                 const deadEntry = root.hover(460);
                 ingress.enter(deadEntry, true);
                 root.check('drag-entering-on-the-right-is-still-tracked', deadEntry.accepted && ingress.destination === '');
                 ingress.leave();
-            } else if (root.phase === 9) {
-                root.check('leaving-the-bar-closes-the-drag-opened-panel', !root.popups.isOpen('left', 'fixture'));
+            } else if (root.phase === 8) {
                 // The drawer is built on first use: one that does not exist yet enters drag mode
                 // with a copy of the offer as soon as it is built.
                 root.sidebar.dragState = '';
@@ -217,20 +131,6 @@ ShellRoot {
                 root.check('unbuilt-drawer-enters-drag-mode-once-built', waiting && root.sidebar.dragState === 'entered'
                     && ingress.pendingSidebarOffer === null);
                 ingress.leave();
-                // A drag over the island starts building the drawer too, and a drop that arrives before
-                // it exists lands in its Stash strip once it is built.
-                root.host.leftContent = null;
-                root.host.prepared = [];
-                const before = root.shelf.entries.length;
-                ingress.enter(root.hover(250), true);
-                const preparing = root.host.prepared.indexOf('left') >= 0 && ingress.destination === 'activity';
-                const early = root.offer('text/uri-list', 'file:///tmp/early.txt\r\n');
-                ingress.receive(early);
-                const held = early.accepted && !!ingress.pendingStashDrop;
-                root.host.leftContent = root.sidebar;
-                root.check('unbuilt-drawer-keeps-an-island-drop-once-built', preparing && held
-                    && ingress.pendingStashDrop === null
-                    && root.shelf.entries.length === before + 1 && quick.message === '');
                 root.popups.closeSurface('left', 'fixture');
                 // Content the tools cannot use: the enter is accepted so the drag stays tracked, the
                 // zone refuses it, and only a drag that rests there is told why.
@@ -241,25 +141,25 @@ ShellRoot {
                 ingress.enter(moved);
                 root.check('unusable-drag-is-tracked-but-refused', html.accepted && !moved.accepted && ingress.destination === ''
                     && ingress.refusing && !ingress.refused && !root.popups.isOpen('left', 'fixture'));
-            } else if (root.phase === 10) {
+            } else if (root.phase === 9) {
                 root.check('resting-unusable-drag-is-told-why', ingress.refused && !root.popups.isOpen('left', 'fixture'));
                 ingress.enter(root.hover(40));
                 root.check('usable-drag-clears-the-refusal', !ingress.refused && !ingress.refusing && ingress.destination === 'left');
-            } else if (root.phase === 11) {
+            } else if (root.phase === 10) {
                 // Straying onto the dead side and back within the grace keeps the drag-opened drawer.
                 const opened = root.popups.isOpen('left', 'fixture') && ingress.openedSurface === 'left';
                 ingress.enter(root.hover(460));
                 const strayed = root.popups.isOpen('left', 'fixture');
                 ingress.enter(root.hover(40));
                 root.check('straying-right-does-not-close-at-once', opened && strayed);
-            } else if (root.phase === 12) {
+            } else if (root.phase === 11) {
                 root.check('coming-back-within-the-grace-keeps-the-drawer', root.popups.isOpen('left', 'fixture'));
                 // A plain pointer in the drawer means it is in use: leaving no longer closes it.
                 root.host.pointerHovered = true;
                 root.check('drawer-in-use-is-no-longer-drag-owned', ingress.openedSurface === '');
                 root.host.pointerHovered = false;
                 ingress.leave();
-            } else if (root.phase === 13) {
+            } else if (root.phase === 12) {
                 root.check('drawer-in-use-stays-open-after-the-drag-leaves', root.popups.isOpen('left', 'fixture'));
                 root.popups.closeSurface('left', 'fixture');
                 // A drop that beats the drawer's build is kept and handed over once the drawer exists.

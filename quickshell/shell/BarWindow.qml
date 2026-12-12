@@ -251,7 +251,6 @@ PanelWindow {
         barFace: bar
         outputId: window.outputId
         sidebarWidth: bar.centerLeft
-        centerRight: bar.centerRight
         leftContentStart: bar.horizontalInset
         leftContentEnd: bar.leftContentRight
     }
