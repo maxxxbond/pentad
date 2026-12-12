@@ -488,3 +488,19 @@ function describe(activity, text, plural) {
       return null;
   }
 }
+
+// What a screen reader says for one place of the island (the main island or the bubble): the activity's
+// title and detail, the playing track when the island is the player, else the island's own name.
+export function spokenName(view, player, text = english) {
+  if (view) {
+    const parts = [view.title, view.detail].filter(part => typeof part === 'string' && part.trim() !== '');
+    if (parts.length) return parts.join(', ');
+  }
+  if (player) {
+    const title = String(player.title || player.name || '').trim();
+    const artist = String(player.artist || '').trim();
+    if (title && artist) return text('{title} by {artist}', { title, artist });
+    if (title) return title;
+  }
+  return text('Activity');
+}

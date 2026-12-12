@@ -44,6 +44,8 @@ Variants {
             id: keys
             anchors.fill: parent
             focus: window.visible
+            // The Board fades and rises with a touchpad swipe that opens or closes it.
+            opacity: window.navigation.mode === 'overview' ? window.navigation.boardReveal : 1
             Rectangle {
                 anchors.fill: parent
                 visible: window.navigation.mode === 'overview'
@@ -70,7 +72,8 @@ Variants {
                     - host.services.config.documents.layout.barHeight - 36)
                     : switcherHeight
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: window.entranceOffset + (window.navigation.mode === 'overview'
+                y: window.entranceOffset + (window.navigation.mode === 'overview' ? (1 - window.navigation.boardReveal) * 48 : 0)
+                    + (window.navigation.mode === 'overview'
                     ? host.services.config.documents.layout.barHeight + 12
                     : Math.max(24, (parent.height - switcherHeight) / 2))
                 sourceComponent: window.navigation.mode === 'overview' ? overview : switcher

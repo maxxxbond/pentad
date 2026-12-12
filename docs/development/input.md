@@ -25,9 +25,9 @@ With a touchpad connected, the Touchpad section also lists the gestures Pentad a
 
 | Gesture | Default | What Hyprland gets |
 | --- | --- | --- |
-| Three fingers up / down: open / close the Board | on | `hl.gesture({ fingers = 3, direction = "up", action = function() hl.dispatch(hl.dsp.global("pentad:gesture-board-open")) end })` and the same for `down`; on hyprlang `gesture = 3,up,dispatcher,global,pentad:gesture-board-open` |
+| Three fingers up / down: open / close the Board | on | `hl.gesture({ fingers = 3, direction = "vertical", action = { start = ..., update = ..., finish = ... } })`, each callback sending `hl.dsp.event("pentad-gesture,board,<phase>,...")`; on hyprlang `gesture = 3,up,dispatcher,global,pentad:gesture-board-open` and the same for `down` |
 | Three fingers sideways: workspaces | off | `hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })`; on hyprlang `gesture = 3,horizontal,workspace` |
 
 - Gestures are applied with the overrides: at start, after a switch is turned on and after every config reload. Turning one off runs `hyprctl reload`, so the gestures of your own configuration come back.
-- Hyprland reports no progress while the fingers move, so the Board opens when the swipe ends instead of following the fingers. The workspace swipe is Hyprland's own and does follow them. It starts off because many configurations already have one; turn it on only if yours does not.
+- On a Lua configuration the Board follows the fingers: the gesture's callbacks send `custom` events with the vertical travel, and `shell/NavigationShortcuts.qml` turns them into how far the Board is open (`logic/board-gesture.mjs`, 300 touchpad units from closed to open). When the fingers lift, a flick goes its own way, otherwise past the middle opens and short of it closes; a cancelled swipe goes back. Hyprlang reports no progress while the fingers move, so there the Board opens when the swipe ends. The workspace swipe is Hyprland's own and does follow them. It starts off because many configurations already have one; turn it on only if yours does not.
 - `shell/NavigationShortcuts.qml` holds the two global shortcuts the Board gesture dispatches.

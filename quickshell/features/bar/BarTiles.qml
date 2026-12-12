@@ -63,6 +63,20 @@ Row {
             Accessible.checkable: true
             Accessible.checked: on
             Accessible.name: modelData.title
+            // Reached with the bar's keyboard (Focus the bar): Enter or Space switches the tile, the menu
+            // key or Shift+F10 opens its menu.
+            activeFocusOnTab: true
+            Accessible.onPressAction: if (cell.usable) tileModel.activate(cell.modelData)
+            Keys.onPressed: function(event) {
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                    if (cell.usable) tileModel.activate(cell.modelData);
+                } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                    menu.open(true);
+                } else {
+                    return;
+                }
+                event.accepted = true;
+            }
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2

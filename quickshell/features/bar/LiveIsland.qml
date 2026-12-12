@@ -324,8 +324,31 @@ Item {
     readonly property string pointerPart: sideHover.hovered ? 'side' : hover.hovered || expandedHover.hovered ? 'main'
         : dropHover.hovered ? shownDropOwner : ''
     onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
-    readonly property bool mainHovered: islandHovered && hoverPart === 'main'
-    readonly property bool sideHovered: islandHovered && hoverPart === 'side'
+    // A place with the keyboard (the bar's Focus the bar, Super+F2) counts as one under the pointer,
+    // so its card drops for the keyboard too.
+    property string keyPart: ''
+    readonly property bool mainHovered: (islandHovered && hoverPart === 'main') || keyPart === 'main'
+    readonly property bool sideHovered: (islandHovered && hoverPart === 'side') || keyPart === 'side'
+    function keyFocus(part, focused) {
+        if (focused) keyPart = part;
+        else if (keyPart === part) keyPart = '';
+    }
+    // Keys on a place of the island while the bar has the keyboard. Left and Right step between the
+    // places (BarFace). Enter runs the card's action when the card has one, else does what a click does;
+    // Space always does what a click does; the menu key (or Shift+F10) opens the island's menu.
+    function keyPress(event, part) {
+        const view = part === 'side' ? sideView : activityView;
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            press(Qt.LeftButton, part, !!view && !!view.action);
+        } else if (event.key === Qt.Key_Space) {
+            press(Qt.LeftButton, part);
+        } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            press(Qt.RightButton, part);
+        } else {
+            return;
+        }
+        event.accepted = true;
+    }
     property real hoverProgress: mainHovered ? 1 : 0
     Behavior on hoverProgress { PentadEffectsAnimation {} }
     readonly property real renderedHeight: implicitHeight
@@ -542,6 +565,12 @@ Item {
             anchors.fill: parent
             objectName: 'island-menu-trigger'
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: IslandLogic.spokenName(root.activityView, root.player, root.text)
+            Accessible.onPressAction: root.press(Qt.LeftButton, 'main')
+            Keys.onPressed: function(event) { root.keyPress(event, 'main') }
+            onActiveFocusChanged: root.keyFocus('main', activeFocus)
             // While recording or in a focus session, the island is the stop button, as its hover state says.
             // A right click always opens the island's menu (the music card and the sound mix), so a game
             // waiting in the background still reaches its levels.
@@ -826,6 +855,12 @@ Item {
             objectName: 'island-side-trigger'
             enabled: !!root.sideActivity
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            activeFocusOnTab: enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: IslandLogic.spokenName(root.sideView, null, root.text)
+            Accessible.onPressAction: root.press(Qt.LeftButton, 'side')
+            Keys.onPressed: function(event) { root.keyPress(event, 'side') }
+            onActiveFocusChanged: root.keyFocus('side', activeFocus)
             onPressed: function(mouse) { root.press(mouse.button, 'side') }
             onWheel: function(wheel) { root.handleWheel(wheel, 'side') }
         }
@@ -864,6 +899,13 @@ Item {
             objectName: 'island-important-trigger'
             enabled: root.lightProgress > 0
             acceptedButtons: Qt.LeftButton
+            activeFocusOnTab: enabled
+            Keys.onPressed: function(event) {
+                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space) return;
+                root.openScene('important');
+                event.accepted = true;
+            }
+            Accessible.onPressAction: root.openScene('important')
             Accessible.role: Accessible.Button
             Accessible.name: root.importantLight ? root.plural(root.importantLight.count, '{count} important notification', '{count} important notifications') : ''
             onPressed: root.openScene('important')

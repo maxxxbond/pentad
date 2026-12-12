@@ -138,6 +138,9 @@ Item {
                     // The lit tab is the notch itself (the shape behind the row); the rest only answer the pointer.
                     color: tab.lit ? "transparent" : Qt.alpha(Theme.tokens.text, tab.stateLayer)
                     Behavior on color { PentadColorAnimation {} }
+                    // The keyboard's place in the row (Tab, then Space picks).
+                    border.width: tab.visualFocus ? Metrics.focusRing : 0
+                    border.color: Theme.tokens.accent
                 }
                 contentItem: Item {
                     Item {
