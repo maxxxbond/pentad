@@ -52,16 +52,16 @@ Item {
     property real litWidth: litItem ? litItem.width : 0
     // The tab rises from the item that was pressed and stays under it while the notch widens; it
     // glides only from one item to another while the notch is open, never in from elsewhere.
-    property Item shownLit: null
+    // Compared by key: the row's items are rebuilt whenever the list of what runs changes.
+    property string shownKey: ""
     property bool switching: false
     onLitItemChanged: {
+        const key = litItem ? current : "";
         // Closed, the row still lights its first item; a press on another one opens on that one.
-        switching = enabled && !!shownLit && !!litItem && shownLit !== litItem;
-        shownLit = litItem;
+        switching = enabled && shownKey !== "" && key !== "" && shownKey !== key;
+        shownKey = key;
         if (switching)
             switchDone.restart();
-        else
-            switchDone.stop();
     }
     Timer {
         id: switchDone
