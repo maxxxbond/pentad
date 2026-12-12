@@ -437,8 +437,9 @@ Item {
             // The same continuous corners as the player's own card and the panel, not round ones.
             delegate: ContinuousSurface {
                 required property var modelData
-                // The playing player draws its own card in the cover's colour.
-                visible: modelData.id !== "music" || !musicPlayer.player
+                // The notch itself is the player's card, playing or idle: a second card in the bar's
+                // colour would cover it and cut the lit tab off from it.
+                visible: modelData.id !== "music"
                 x: modelData.x
                 y: modelData.y
                 width: modelData.width
@@ -518,11 +519,13 @@ Item {
                     Flow {
                         width: parent.width
                         spacing: Metrics.space1
+                        // A layer of the ink, so the capsules stand out on the notch whatever its tint.
+                        readonly property color capsuleFill: Theme.tokens.layerWell
                         // The app set to open music files, or the Music folder when there is none.
                         PentadButton {
                             objectName: "center-music-open"
                             controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
+                            restFill: parent.capsuleFill
                             enabled: !root.readOnly
                             text: root.tr("Music app")
                             onPressed: idlePlayer.run(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
@@ -532,7 +535,7 @@ Item {
                             objectName: "center-music-spotify"
                             visible: idlePlayer.prefs.idleSpotify !== false
                             controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
+                            restFill: parent.capsuleFill
                             enabled: !root.readOnly
                             text: "Spotify"
                             onPressed: idlePlayer.run(["sh", "-c", 'gtk-launch spotify 2>/dev/null || gtk-launch com.spotify.Client 2>/dev/null || exec xdg-open https://open.spotify.com'])
@@ -541,7 +544,7 @@ Item {
                             objectName: "center-music-youtube"
                             visible: idlePlayer.prefs.idleYouTubeMusic !== false
                             controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
+                            restFill: parent.capsuleFill
                             enabled: !root.readOnly
                             text: "YouTube Music"
                             onPressed: idlePlayer.run(["xdg-open", "https://music.youtube.com"])
