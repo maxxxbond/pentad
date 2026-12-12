@@ -211,7 +211,8 @@ Item {
         heldSlots = islandHovered ? liveSlots : null;
         if (!islandHovered) hoverPart = '';
     }
-    readonly property bool changeWaiting: holding && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
+    // Nothing is held until heldSlots is set: between the two assignments above, holding is already true.
+    readonly property bool changeWaiting: holding && heldSlots !== null && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
     // The held slots keep their shape; their numbers come from the live ones while the shape matches.
     readonly property var slots: !changeWaiting ? liveSlots : heldSlots
     readonly property var activity: slots.main
