@@ -21,6 +21,26 @@ Scope {
 
     property string secret: ""
 
+    // pam_faillock, when the PAM stack uses it: tries left before a ban, and the ban itself.
+    // While banned the field takes no input and nothing reaches PAM, since even the right
+    // password fails then. `banUntil` is 0 for a ban only an administrator can lift.
+    property var faillock: ({ locked: false, until: 0, left: -1 })
+    readonly property bool banned: faillock.locked
+    readonly property real banUntil: faillock.until
+    readonly property int triesLeft: faillock.left
+    // Seconds now, ticking only while a ban with an end is on screen.
+    property real now: Date.now() / 1000
+    readonly property real banLeft: Math.max(0, banUntil - now)
+
+    function readFaillock(): void {
+        if (faillockProcess.command.length > 0 && !faillockProcess.running && faillockOptions().active)
+            faillockProcess.running = true;
+    }
+
+    function faillockOptions(): var {
+        return LockLogic.faillockOptions(faillockConfig.text(), pamFiles.texts());
+    }
+
     function apply(next: var): void {
         const wasUnlocked = root.state.phase === "unlocked";
         if (next.attempts !== root.state.attempts)
@@ -37,6 +57,10 @@ Scope {
     }
 
     function submit(typed: string): void {
+        if (root.banned) {
+            root.draft = "";
+            return;
+        }
         const step = LockLogic.submit(root.state, typed.length > 0);
         if (step.action === "none")
             return;
@@ -114,6 +138,63 @@ Scope {
         onCompleted: result => {
             root.secret = "";
             root.apply(LockLogic.completed(root.state, result));
+            if (result !== LockLogic.pamSuccess)
+                root.readFaillock();
+        }
+    }
+
+    FileView {
+        id: faillockConfig
+        path: LockLogic.faillockConfigFile
+        blockLoading: true
+        printErrors: false
+    }
+
+    Instantiator {
+        id: pamFiles
+        model: LockLogic.faillockPamFiles
+        delegate: FileView {
+            required property string modelData
+            path: modelData
+            blockLoading: true
+            printErrors: false
+        }
+        function texts(): var {
+            const list = [];
+            for (let index = 0; index < pamFiles.count; index++) {
+                const file = pamFiles.objectAt(index);
+                if (file)
+                    list.push(file.text());
+            }
+            return list;
+        }
+    }
+
+    Process {
+        id: faillockProcess
+        command: LockLogic.faillockCommand(Quickshell.env("USER") || Quickshell.env("LOGNAME") || "") || []
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.now = Date.now() / 1000;
+                root.faillock = LockLogic.faillockState(LockLogic.faillockRecords(text), root.faillockOptions(), root.now);
+                if (root.banned)
+                    root.draft = "";
+            }
+        }
+    }
+
+    // Read once at start: a ban from an earlier lock or a console login may still be running.
+    Component.onCompleted: readFaillock()
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.banned && root.banUntil > 0
+        onTriggered: {
+            root.now = Date.now() / 1000;
+            // The ban has run out: read the records again rather than assume.
+            if (root.banLeft <= 0)
+                root.readFaillock();
         }
     }
 
