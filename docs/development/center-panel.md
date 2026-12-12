@@ -20,14 +20,21 @@ every process it knows on `services.activity.processes` (`LiveIsland` `panelActi
 `notchTabs()` makes the row (`features/center/NotchTabs.qml`): the music first (also idle, while the
 player is kept), then the recording, shared screen, match, timer, tools, colours, downloads and file jobs,
 most urgent first (`centerProcesses()`, at most four). Important notifications (`logic/important.mjs`: listed people, apps and words, calls, critical ones) that are still unread add one more item at the row's end, and while the notch is closed the island shows them as its last cell, a toned disc with a dot or their count (`features/bar/ImportantLight.qml`). Its scene (`features/center/ImportantScene.qml`) lists them with the notification center's own cards; rows in view for a second are read when the scene is left, and while the screen is shared the rows say only that something waits. While the notch is open the island widens to the
-notch (`services.activity.notchWidth`, published by `CenterPanel`) and draws that row in the bar itself:
-the items stand on the bar and the lit one is the top of a tab. The notch has two layers:
-`SurfaceHost` wraps the panel in the bar's colour (the attached surface, 12 px around the card), and the
-panel (`drawsOwnSurface`) draws one card in the notch's tint (`notchFill`: the cover's or the process's
-colour over `surfaceRaised`) that hangs from the lit item like a folder from its tab (`notchGeometry`,
-see the controls contract). The island draws that outline to the bar's edge and publishes where the item
-stands (`services.activity.notchTabX`, `notchTabWidth`, `notchTabRise`) and how wide its row needs the
-notch (`notchRowWidth`); the panel draws the same outline from the edge down and is at least that wide.
+notch (`services.activity.notchWidth`, published by `CenterPanel`) and shows a plain bar face; the row
+stands on the bar and its lit item is the top of a tab. The notch is not a window of its own: the bar's
+window draws all of it (`shell/ActivityStage.qml`, an item of `BarWindow`), so the tab and the card are
+one shape with one set of numbers. The bar's window grows down once before the notch opens and shrinks
+once after it has closed; it is never resized while something moves, its exclusive zone stays the bar's
+height, and its input mask is the bar plus the notch's outline. The notch has two layers:
+`ActivityStage` wraps the panel in the bar's colour (the attached surface, 12 px around the card), and
+the panel (`drawsOwnSurface`) draws one card in the notch's tint (`notchFill`: the cover's or the
+process's colour over `surfaceRaised`) that hangs from the lit item like a folder from its tab
+(`notchGeometry`, see the controls contract). The panel owns the row too (`NotchTabs`, placed into the
+bar's crown strip `crownHost`, which is clipped at the bar's edge), reads where the lit item stands
+straight from it and is at least as wide as the row. The notch unrolls from the tab's top in one move: the tab first, from its top down
+(`NotchTabs.wipe`), then the card under the bar's edge, with the card's content riding its lower edge
+(`ActivityStage` `unrolled`, the panel's `notchHead` and `headShown`). The island of that output makes
+room in step with it (`services.activity.notchLead`, `notchOutput`).
 Inside the notch the player has no card fill of its own (`MusicCard.cardFill` transparent): its sound
 wave lies on the tint without a backdrop and fades out before the song text. A click on an item switches
 the scene in place. The music's scene is the player with its widgets and the song text with its tools; a
@@ -66,7 +73,7 @@ the left drawer has no send row of its own.
   whole cells instead of folding its widgets into lines. A list with no rows in its open tab stands as
   low as its header and two rows.
 - When the screen is too narrow, the outermost lists drop first, from the side with more of them.
-- `SurfaceHost` takes the surface width from the panel's `implicitWidth` plus the shoulders and padding.
+- `ActivityStage` takes the surface width from the panel's `implicitWidth` plus the shoulders and padding.
 
 ## Default widgets
 

@@ -173,22 +173,27 @@ Item {
                 return tabs[i].activity;
         return null;
     }
-    // Two layers and no more: SurfaceHost wraps the panel in the bar's colour, and inside it one card
-    // hangs from the island's lit item like a folder from its tab (continuous-corners.mjs
-    // notchGeometry). The item, its joins and the card are one colour (`notchFill`, published for the
-    // island), tinted by the cover or the process's state. The island draws the row and that outline
-    // down to the bar's edge and says where its lit item stands (services.activity.notchTabX,
-    // notchTabWidth, notchTabRise); the panel draws the same outline from the edge down, so the lines
-    // meet. The row's items stand `NOTCH_GAP` apart and the card as far under their feet.
+    // Two layers and no more: the host wraps the panel in the bar's colour, and inside it one card
+    // hangs from the row's lit item like a folder from its tab (continuous-corners.mjs notchGeometry).
+    // The item, its joins and the card are one colour (`notchFill`), tinted by the cover or the
+    // process's state. The whole notch is drawn here, in the bar's own window
+    // (shell/ActivityStage.qml): the card and the tab's foot under the bar's edge, and the row with
+    // the tab's top on the bar, in `crownHost`. Both read the lit item's place from the row itself,
+    // so they are one outline on every frame. The row's items stand `NOTCH_GAP` apart and the card as
+    // far under their feet.
     readonly property bool drawsOwnSurface: true
-    readonly property real tabRise: services.activity && services.activity.notchTabRise > 0 ? services.activity.notchTabRise : CenterLogic.TAB_HEIGHT + Metrics.space1
-    readonly property real rowWidth: services.activity && services.activity.notchRowWidth > 0 ? Math.ceil(services.activity.notchRowWidth) : 0
+    // From the host: the strip over the bar that the row stands in (as wide as this panel, the bar's
+    // height, clipped at the bar's edge), the bar's height, and whether the notch is asked open.
+    property Item crownHost: null
+    property real barHeight: 0
+    property bool notchShown: true
+    // How far the tab's top stands above the bar's edge: the tab is centred in the bar's height.
+    readonly property real tabRise: barHeight > 0 ? (barHeight + CenterLogic.TAB_HEIGHT) / 2 : CenterLogic.TAB_HEIGHT + Metrics.space1
+    readonly property real rowWidth: Math.ceil(notchRow.implicitWidth)
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
     readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
     readonly property real tabsHeight: neck
     readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
-    onNotchFillChanged: if (services.activity && services.activity.notchFill !== undefined)
-        services.activity.notchFill = notchFill
     readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
     readonly property real contentHeight: musicScene ? layout.height : importantScene ? importantView.implicitHeight : processScene.implicitHeight
     function pickScene(key) {
@@ -200,20 +205,17 @@ Item {
     onNotchWidthChanged: if (services.activity && services.activity.notchWidth !== undefined)
         services.activity.notchWidth = notchWidth
     readonly property url notchCover: presented && musicPlayer.artState && musicPlayer.artState.kind === "ready" ? musicPlayer.artState.source : ""
-    onNotchCoverChanged: if (services.activity && services.activity.notchCover !== undefined)
-        services.activity.notchCover = notchCover
     implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? Metrics.space3 : 0)
     // How much of the panel its host shows while it opens or closes (-1: all). The card ends there with
     // its own corners, so it grows out of the bar instead of sliding.
     property real revealHeight: -1
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
     readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
-        services.activity && services.activity.notchTabX !== undefined ? services.activity.notchTabX : 0,
-        services.activity && services.activity.notchTabWidth !== undefined ? services.activity.notchTabWidth : 0,
-        CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
+        notchRow.litX, Math.max(0, notchRow.litWidth), CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
     Shape {
         objectName: "center-notch-surface"
-        // From the tab's top, which the bar covers: only what lies under the bar's edge shows.
+        // From the tab's top. The host shows this from the bar's edge down; the row draws the part on
+        // the bar.
         y: -root.tabRise
         width: root.width
         height: root.tabRise + root.shownHeight
@@ -238,6 +240,37 @@ Item {
             PathSvg {
                 path: root.notchShape.path || "M 0 0"
             }
+        }
+    }
+
+    // The row of what runs now, on the bar: the music first, then the processes. Its lit item is the
+    // notch's tab; another item switches the scene in place, the lit one again closes the notch.
+    NotchTabs {
+        id: notchRow
+        parent: root.crownHost || root
+        z: 1
+        wipe: root.headShown
+        rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1
+        y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise
+        width: root.width
+        height: implicitHeight
+        visible: root.presented
+        enabled: root.notchShown
+        tabFill: root.notchFill
+        tabs: root.tabs
+        current: root.sceneKey
+        musicCover: root.notchCover
+        musicTitle: musicPlayer.player ? musicPlayer.player.title || "" : ""
+        sharing: !!root.stashServices && !!root.stashServices.notifications && root.stashServices.notifications.importantHidden === true
+        text: root.tr
+        plural: function (count, one, other) {
+            return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
+        }
+        onPicked: key => {
+            if (key === root.sceneKey)
+                root.closeRequested();
+            else
+                root.pickScene(key);
         }
     }
 
@@ -394,9 +427,39 @@ Item {
         sendCard.waiting = [];
     }
 
+    // While the notch opens or closes its content rides the card's lower edge out of the bar and back,
+    // cut off at the card's top, instead of being uncovered in place.
+    readonly property real contentShift: shownHeight - height
+    // The notch's start, ahead of the card. The island of this output follows it (LiveIsland notchProgress).
+    readonly property real lead: !presented ? 0 : revealHeight < 0 || height <= 0 ? 1
+        : Math.max(0, Math.min(1, 4 * (Math.max(0, headShown) + shownHeight) / (notchHead + height)))
+    // The notch unrolls from its tab's top (shell/ActivityStage.qml): how tall the part on the bar is,
+    // and how much of it shows so far (-1: all).
+    readonly property real notchHead: tabRise
+    property real headShown: -1
+    onLeadChanged: publishLead()
+    function publishLead() {
+        const shared = services.activity;
+        if (!shared || shared.notchLead === undefined)
+            return;
+        if (lead > 0) {
+            shared.notchOutput = outputId;
+            shared.notchLead = lead;
+        } else if (shared.notchOutput === outputId) {
+            shared.notchLead = 0;
+        }
+    }
+    Item {
+        id: cardBody
+        y: root.tabsHeight
+        width: root.width
+        height: Math.max(0, root.shownHeight - root.tabsHeight)
+        clip: root.contentShift < 0
+    }
     ProcessScene {
         id: processScene
-        y: root.tabsHeight
+        parent: cardBody
+        y: root.contentShift
         width: root.width
         visible: !root.musicScene && !root.importantScene && !!scene
         activity: root.sceneActivity
@@ -411,7 +474,8 @@ Item {
 
     ImportantScene {
         id: importantView
-        y: root.tabsHeight
+        parent: cardBody
+        y: root.contentShift
         width: root.width
         visible: root.importantScene
         services: root.stashServices
@@ -423,8 +487,9 @@ Item {
     Item {
         id: grid
         objectName: "center-grid"
+        parent: cardBody
         x: Math.round((root.width - width) / 2)
-        y: root.tabsHeight
+        y: root.contentShift
         width: root.layout.width
         height: root.layout.height
         // The player and its widgets are the music's scene; a process's scene stands in their place.
@@ -631,7 +696,8 @@ Item {
     }
     PentadText {
         id: messageText
-        y: root.tabsHeight + root.contentHeight + Metrics.space2
+        parent: cardBody
+        y: root.contentShift + root.contentHeight + Metrics.space2
         x: grid.x
         width: grid.width
         visible: !!root.shownMessage

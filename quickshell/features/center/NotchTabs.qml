@@ -40,7 +40,10 @@ Item {
     readonly property real rowInset: CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
     signal picked(string key)
 
-    readonly property Item litItem: litTab(root.tabs, root.current, tabsRepeater.count)
+    // Counted up whenever the row gains or loses an item: the count alone changes before the item is
+    // there, and a scene that was already current would never find its item.
+    property int itemsRevision: 0
+    readonly property Item litItem: litTab(root.tabs, root.current, tabsRepeater.count, root.itemsRevision)
     function litTab(tabs, current, count) {
         for (let i = 0; i < Math.min(count, tabs.length); i++) {
             if (tabs[i].key === current)
@@ -88,28 +91,44 @@ Item {
     // The row and the room the outermost tabs' joins need; the notch is at least this wide.
     implicitWidth: row.implicitWidth + 2 * rowInset
 
-    Shape {
-        objectName: "center-notch-tab-shape"
-        visible: !!root.litItem
+    // How much of the tab shows, from its top down, in px (-1: all): the notch unrolls from the tab's
+    // top through its foot into the card, in one move.
+    property real wipe: -1
+    // How far the other items have come in (0..1), after the island's own face has gone.
+    property real rowShown: 1
+    Item {
+        id: unrolled
         width: root.width
-        height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            fillColor: root.tabFill
-            strokeColor: "transparent"
-            PathSvg {
-                path: root.tabShape.path || "M 0 0"
+        height: root.wipe < 0 ? tabFace.height : Math.min(tabFace.height, root.wipe)
+        clip: root.wipe >= 0
+        Shape {
+            id: tabFace
+            objectName: "center-notch-tab-shape"
+            visible: !!root.litItem
+            width: root.width
+            height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: root.tabFill
+                strokeColor: "transparent"
+                PathSvg {
+                    path: root.tabShape.path || "M 0 0"
+                }
             }
         }
     }
     Row {
         id: row
+        // The items are unrolled with the tab, so nothing of the row stands outside it.
+        parent: unrolled
         // In the middle of the notch, never nearer its sides than the joins need.
         x: Math.round(Math.max(root.rowInset, (root.width - implicitWidth) / 2))
         spacing: root.gap
         Repeater {
             id: tabsRepeater
             model: root.tabs
+            onItemAdded: root.itemsRevision++
+            onItemRemoved: root.itemsRevision++
             delegate: AbstractButton {
                 id: tab
                 required property var modelData
@@ -123,6 +142,8 @@ Item {
                 readonly property string label: music ? (root.musicTitle || root.text("Music")) : important || !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
                 readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
                 objectName: "center-notch-tab"
+                // The row comes in with the tab: the island's own face gives way first (LiveIsland).
+                opacity: lit ? 1 : Math.max(0, Math.min(1, root.rowShown))
                 implicitHeight: CenterLogic.TAB_HEIGHT
                 implicitWidth: leftPadding + rightPadding + lead.width + (label ? Metrics.space2 + Math.min(Math.ceil(name.implicitWidth), 140) : 0)
                 leftPadding: Metrics.space1 + 2
