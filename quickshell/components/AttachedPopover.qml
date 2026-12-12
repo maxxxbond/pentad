@@ -207,7 +207,8 @@ Item {
         readonly property real topReservation: {
             if (pointerIntent.parentIntent) return pointerIntent.parentIntent.topReservation;
             const barWindow = root.attachedBar ? root.attachedBar.QsWindow.window
-                : root.ownerWindow && root.ownerWindow.barWindow ? root.ownerWindow.barWindow : null;
+                : root.ownerWindow && root.ownerWindow.barWindow ? root.ownerWindow.barWindow
+                : root.ownerWindow && root.ownerWindow.barFace ? root.ownerWindow : null;
             return barWindow ? Math.max(0, barWindow.exclusiveZone) : 0;
         }
         readonly property real availableBarWidth: Math.max(1, sourceScreen ? sourceScreen.width : 1920)

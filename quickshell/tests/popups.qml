@@ -149,21 +149,21 @@ ShellRoot {
                     root.services.popups.open('left', bar.outputId);
                     root.check('unprepared-left-menu-builds-on-open', bar.leftPopup.leftContentStatus === Loader.Ready
                         && !!bar.leftPopup.leftContent && bar.leftPopup.leftContent.visible);
-                    root.check('all-three-menus-have-independent-visible-windows',
+                    root.check('all-three-menus-open-together',
                         bar.leftPopup.open && bar.rightPopup.open && bar.activityPopup.open);
                     const focusWindows = root.services.popups.focusWindows;
                     root.check('shared-focus-group-includes-all-menus-and-bar',
-                        [bar, bar.leftPopup, bar.rightPopup, bar.activityPopup].every(
+                        [bar, bar.leftPopup, bar.rightPopup].every(
                             function(window) { return focusWindows.includes(window); }));
                     root.services.popups.toggle('left', bar.outputId);
                     root.check('toggling-left-retains-right-and-activity',
                         !root.services.popups.isOpen('left', bar.outputId)
                         && root.services.popups.isOpen('right', bar.outputId)
                         && root.services.popups.isOpen('activity', bar.outputId));
-                    root.check('activity-follows-compositor-reserved-bars', bar.popup.exclusionMode === ExclusionMode.Normal
-                        && bar.popup.margins.top === 0 && bar.popup.WlrLayershell.layer === bar.WlrLayershell.layer);
-                    root.check('activity-does-not-reserve-desktop-space', bar.popup.exclusiveZone === 0
-                        && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
+                    // The notch is not a window of its own: the bar's window draws it and grows down for it.
+                    root.check('activity-lives-in-the-bar-window', bar.popup.hostWindow === bar
+                        && bar.height >= bar.barFace.height + bar.popup.height);
+                    root.check('activity-does-not-reserve-desktop-space', bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
                     originalActivityHeight = bar.popup.height;
                     root.services.popups.closeSurface('right', bar.outputId);
                     root.check('activity-open-reuses-prepared-content', bar.popup.activityContent === root.preparedActivityContent);
@@ -173,13 +173,13 @@ ShellRoot {
                     bar.popup.activityContent.message = 'Fixture message';
                 } else if (activityStep === 2) {
                     root.check('activity-content-resizes-without-reserving-desktop-space', bar.popup.height !== originalActivityHeight
-                        && bar.popup.exclusiveZone === 0);
+                        && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
                     root.services.popups.close();
                     interval = 80;
                 } else if (activityStep === 3) {
                     root.check('activity-keeps-content-without-reserving-space-during-exit', bar.popup.open
-                        && !!bar.popup.shownComponent && menu.y < 0 && bar.popup.slideProgress > 0
-                        && bar.popup.slideProgress < 1 && bar.popup.exclusiveZone === 0);
+                        && !!bar.popup.activityContent && menu.y < 0 && bar.popup.slideProgress > 0
+                        && bar.popup.slideProgress < 1 && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
                     root.services.popups.open('activity', bar.outputId);
                     interval = 360;
                 } else if (activityStep === 4) {
@@ -187,7 +187,7 @@ ShellRoot {
                     root.services.popups.close();
                 } else if (activityStep === 5) {
                     root.check('activity-exit-hides-without-changing-desktop-space', !bar.popup.open
-                        && bar.popup.exclusiveZone === 0);
+                        && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
                     root.check('closed-activity-retains-hidden-prepared-content', bar.popup.activityContent === root.preparedActivityContent
                         && !bar.popup.activityContent.visible);
                     root.services.popups.open('activity', bar.outputId);

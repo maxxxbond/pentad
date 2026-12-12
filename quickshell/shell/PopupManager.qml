@@ -22,7 +22,8 @@ QtObject {
         let windows = [];
         for (const host of hosts) {
             windows.push(host.barWindow);
-            if (host.open) windows.push(host);
+            // A host is a window of its own or is drawn in another (the bar's: ActivityStage).
+            if (host.open) windows.push(host.hostWindow || host);
         }
         for (const entry of children) {
             const child = entry.child;
@@ -141,7 +142,8 @@ QtObject {
     }
     function registerChild(child) {
         if (children.some(entry => entry.child === child)) return;
-        const host = hosts.find(item => item === child.ownerWindow);
+        const host = hosts.find(item => item === child.ownerWindow)
+            || hosts.find(item => item.open && !!item.hostWindow && item.hostWindow === child.ownerWindow);
         const parent = children.find(entry => entry.child.window === child.ownerWindow
             || (entry.child.focusWindows && entry.child.focusWindows.includes(child.ownerWindow)));
         // One interactive menu at a time: a new one closes the others, except the menus it opened from.

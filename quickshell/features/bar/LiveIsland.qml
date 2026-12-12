@@ -6,7 +6,6 @@ import Quickshell.Wayland
 import qs.components
 import qs.theme
 import '../media'
-import '../center'
 import '../../logic/media.mjs' as MediaLogic
 import '../../logic/playback-clock.mjs' as PlaybackClock
 import '../../logic/lyrics.mjs' as LyricsLogic
@@ -266,23 +265,21 @@ Item {
     readonly property bool karaoke: services.activity.karaoke && !!player
     readonly property bool menuOpen: services.popups.isOpen('activity', outputId)
     // The notch: while the island's panel is open the island widens to the panel's width (the panel says
-    // it on services.activity.notchWidth) and holds the row of what runs now; the panel hangs from it as
-    // one shape. The bubble joins the row, so it folds away.
+    // it on services.activity.notchWidth) and steps aside for the notch's row, which the panel draws over
+    // it. The bubble joins the row, so it folds away.
     readonly property real askedNotchWidth: services.activity && services.activity.notchWidth > 0 ? services.activity.notchWidth : 0
     property real notchWidth: 0
     onAskedNotchWidthChanged: if (askedNotchWidth > 0) notchWidth = askedNotchWidth
     readonly property bool notchOpen: menuOpen && askedNotchWidth > 0 && !expanded
-    property real notchProgress: notchOpen ? 1 : 0
-    Behavior on notchProgress { PentadSpatialAnimation {} }
-    readonly property bool musicAvailable: !!player || !(services.config && services.config.documents.interface
-        && services.config.documents.interface.idlePlayer === false)
+    // The island follows its own output's notch (CenterPanel lead), so it makes room and gives its face
+    // away in step with the card instead of on a clock of its own.
+    readonly property real notchProgress: !expanded && services.activity && services.activity.notchOutput === outputId
+        ? Math.max(0, Math.min(1, services.activity.notchLead || 0)) : 0
     // Important notifications (logic/important.mjs): their light is the island's last cell and the
     // notch row's last item; a press on it opens their scene.
     readonly property var importantLight: services.notifications && services.notifications.importantLight
         ? services.notifications.importantLight : null
     readonly property bool importantHidden: !!services.notifications && services.notifications.importantHidden === true
-    readonly property var notchTabs: CenterLogic.notchTabs(panelActivities, musicAvailable, importantLight)
-    readonly property string notchScene: CenterLogic.notchScene(notchTabs, services.activity ? services.activity.scene || '' : '')
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
     readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
@@ -912,78 +909,20 @@ Item {
         }
         HoverHandler { id: lightHover; blocking: false; enabled: root.lightProgress > 0 }
     }
-    // The island grown into the notch's top: the island's colour from its top to the bar's lower edge,
-    // where the panel's own surface carries on, and in it the row of what runs now. A click on the row
-    // shows that scene in the panel; the rest of the island stays the island (a press closes the panel).
-    Item {
+    // Under the open notch the island's own pill gives way to the bar's colour. The notch itself (the
+    // row of what runs now, the tab that rises from it and the card under the bar) is one shape drawn
+    // above the bar in the bar's window (shell/ActivityStage.qml, features/center/CenterPanel.qml); the
+    // island only makes room for it, so the bar's neighbours stand clear of the row.
+    Rectangle {
         id: notchFace
         objectName: 'island-notch'
         x: root.mainX
         width: root.mainWidth
-        height: Math.max(root.height, root.barHeight - root.windowOrigin.y)
+        height: root.height
         opacity: Math.max(0, 2 * root.notchProgress - 1)
         visible: root.notchProgress > 0
-        // The tab's outline goes on past the bar's edge; the panel under the bar draws that part.
-        clip: true
-        // The row stands on the bar: the island's own pill gives way to the bar's colour, and only the lit
-        // item rises out of the notch below as a tab.
-        Rectangle {
-            anchors.fill: parent
-            radius: root.height / 2 * (1 - root.notchProgress)
-            color: Theme.tokens.surface
-        }
-        NotchTabs {
-            id: notchRow
-            y: Math.round((root.height - height) / 2)
-            width: parent.width
-            height: implicitHeight
-            tabFill: root.services.activity && root.services.activity.notchFill && root.services.activity.notchFill.a > 0 ? root.services.activity.notchFill : Theme.tokens.surfaceRaised
-            enabled: root.notchOpen
-            tabs: root.notchTabs
-            current: root.notchScene
-            musicCover: root.services.activity && root.services.activity.notchCover ? root.services.activity.notchCover : ''
-            musicTitle: root.player ? root.player.title || '' : ''
-            sharing: root.importantHidden
-            text: root.text
-            plural: root.plural
-            // Another item switches the scene in place; the lit one again closes the notch.
-            onPicked: key => root.openScene(key)
-        }
-        // Where the lit item stands, how far the tab's top stands above the bar's edge and how wide the
-        // row needs the notch, so the panel draws the same outline from the edge down. Every output has
-        // an island and they share one activity object: only the island whose panel is open says it,
-        // or a closed island on another screen would draw the panel's tab under the wrong item.
-        Binding {
-            when: root.menuOpen && !!notchRow.litItem && !!root.services.activity && root.services.activity.notchTabX !== undefined
-            target: root.services.activity
-            property: 'notchTabX'
-            // In the panel's own frame. The panel stands centred on the screen at its full width from the
-            // start, while the island widens to it: measured from the island's left edge, the tab would
-            // stand off the panel's neck until the island is done growing.
-            value: root.windowOrigin.x + root.mainX + notchRow.litX - ((root.QsWindow.window ? root.QsWindow.window.width : 0) - root.askedNotchWidth) / 2
-            restoreMode: Binding.RestoreNone
-        }
-        Binding {
-            when: root.menuOpen && !!notchRow.litItem && !!root.services.activity && root.services.activity.notchTabWidth !== undefined
-            target: root.services.activity
-            property: 'notchTabWidth'
-            value: notchRow.litWidth
-            restoreMode: Binding.RestoreNone
-        }
-        Binding {
-            when: root.menuOpen && !!root.services.activity && root.services.activity.notchTabRise !== undefined
-            target: root.services.activity
-            property: 'notchTabRise'
-            value: notchFace.height - notchRow.y
-            restoreMode: Binding.RestoreNone
-        }
-        Binding {
-            when: root.menuOpen && !!root.services.activity && root.services.activity.notchRowWidth !== undefined
-            target: root.services.activity
-            property: 'notchRowWidth'
-            value: notchRow.implicitWidth
-            restoreMode: Binding.RestoreNone
-        }
+        radius: root.height / 2 * (1 - root.notchProgress)
+        color: Theme.tokens.surface
     }
     PanelWindow {
         id: overhang
