@@ -232,9 +232,10 @@ PanelWindow {
             else window.services.desktop.command(action);
         }
     }
-    }
     // A palette change fades through a blur instead of snapping (components/PentadRecolorVeil.qml).
+    // It sits beside the bar inside the stage, because it anchors to it.
     PentadRecolorVeil { source: bar }
+    }
     mask: Region {
         regions: window.gameHidden ? [] : window.barHidden ? [edgeRegion] : [barRegion].concat(bar.inputRegions)
     }
