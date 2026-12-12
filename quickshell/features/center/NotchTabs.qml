@@ -50,12 +50,31 @@ Item {
     }
     property real litX: litItem ? row.x + litItem.x : 0
     property real litWidth: litItem ? litItem.width : 0
+    // The tab rises from the item that was pressed and stays under it while the notch widens; it
+    // glides only from one item to another while the notch is open, never in from the row's side.
+    property Item shownLit: null
+    property bool switching: false
+    onLitItemChanged: {
+        switching = !!shownLit && !!litItem && shownLit !== litItem;
+        shownLit = litItem;
+        if (switching)
+            switchDone.restart();
+        else
+            switchDone.stop();
+    }
+    Timer {
+        id: switchDone
+        interval: Motion.fastSpatial
+        onTriggered: root.switching = false
+    }
     Behavior on litX {
+        enabled: root.switching
         PentadSpatialAnimation {
             speed: "fast"
         }
     }
     Behavior on litWidth {
+        enabled: root.switching
         PentadSpatialAnimation {
             speed: "fast"
         }
