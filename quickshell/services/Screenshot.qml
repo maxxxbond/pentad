@@ -308,7 +308,8 @@ QtObject {
     // shot shows the active window alone, so they leave first; windows the user opened on purpose
     // stay even then, and the popup manager knows which those are.
     function clearScreen() {
-        if (services.navigation) services.navigation.cancel();
+        // Win+Tab is one of those overlays: a region or monitor shot takes it, a window shot does not.
+        if (services.navigation && mode === 'window') services.navigation.cancel();
         if (!services.popups || !services.popups.prepareCapture) {
             fail('Screenshot capture requires the popup close gate.');
             return;
@@ -637,6 +638,7 @@ QtObject {
     }
 
     function releaseMenus() {
+        if (services.navigation && services.navigation.active) services.navigation.cancel();
         if (services.popups && typeof services.popups.releaseCapture === 'function')
             services.popups.releaseCapture();
     }
