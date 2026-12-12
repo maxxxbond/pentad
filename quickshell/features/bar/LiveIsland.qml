@@ -914,7 +914,10 @@ Item {
             when: root.menuOpen && !!notchRow.litItem && !!root.services.activity && root.services.activity.notchTabX !== undefined
             target: root.services.activity
             property: 'notchTabX'
-            value: notchRow.litX
+            // In the panel's own frame. The panel stands centred on the screen at its full width from the
+            // start, while the island widens to it: measured from the island's left edge, the tab would
+            // stand off the panel's neck until the island is done growing.
+            value: root.windowOrigin.x + root.mainX + notchRow.litX - ((root.QsWindow.window ? root.QsWindow.window.width : 0) - root.askedNotchWidth) / 2
             restoreMode: Binding.RestoreNone
         }
         Binding {
