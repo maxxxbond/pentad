@@ -60,10 +60,6 @@ Item {
     // The Stash card stands at the top of the drawer, also during a drag.
     readonly property bool stashCardShown: stashSection.shown
     readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
-    // The Stash strip at the top of the drawer. The bar's drag ingress hands it the drops released over
-    // the island, and wakes it (`stashDragAwake`) while a file the Stash takes is held there.
-    readonly property alias shelfGrid: stashQuick
-    property bool stashDragAwake: false
     // The drawer is laid out as cards on its surface: the Stash, the info widgets and the tools. A card's
     // edge is 8 px in from the drawer and 8 px from the next card; its content is 16 px in, so the card's
     // corners (14 + 8) are concentric with the 14 px tiles and rows inside.
@@ -460,7 +456,6 @@ Item {
             headed: true
             services: root.services
             readOnly: root.services.preview === true || root.services.safeMode === true
-            dragAwake: root.stashDragAwake
             // Over the Stash card the drag is still the drawer's: the plan under it stays.
             onDragHoveredChanged: if (dragHovered) hoverClear.stop(); else root.leaveDrag()
             onCloseRequested: root.services.popups.closeSurface('left', root.outputId)
