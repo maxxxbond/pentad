@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Effects
 import "../logic/continuous-corners.mjs" as CornerGeometry
 import qs.theme
 
@@ -21,6 +22,13 @@ Item {
     property real acrossScale: 1
     // px kept free around the free edges for `stretch`, `neck` and `acrossScale`.
     property real slack: 0
+    // A panel that floats free of the bar (a transparent bar has none to join): no shoulder, this
+    // continuous radius on every corner, and `edgeRoom` px kept for the shadow toward the bar and the
+    // screen edge as well.
+    property real cornerRadius: 0
+    property real edgeRoom: 0
+    readonly property bool floating: cornerRadius > 0
+    readonly property var cardGeometry: CornerGeometry.surfaceGeometry(Math.max(0, panelWidth), Math.max(0, height), cornerRadius)
     // Opacity of the content alone, for a host that fades it in while the outline is already there.
     property real contentOpacity: 1
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), 0, shoulderSize)
@@ -38,6 +46,7 @@ Item {
     onHeightChanged: contourChanged()
     onSideChanged: contourChanged()
     onShoulderSizeChanged: contourChanged()
+    onCornerRadiusChanged: contourChanged()
 
     // The outline at rest, never drawn: it answers contains() for pointer input and the input region.
     Shape {
@@ -49,10 +58,8 @@ Item {
             strokeColor: "transparent"
             startX: root.contentX
             startY: 0
-            PathLine { x: root.contentX + root.panelWidth; y: 0 }
-            PathLine { x: root.contentX + root.panelWidth; y: root.height }
-            PathLine { x: root.contentX; y: root.height }
-            PathLine { x: root.contentX; y: 0 }
+            PathSvg { path: root.floating ? root.cardGeometry.path || "M 0 0"
+                : `M ${root.contentX} 0 L ${root.contentX + root.panelWidth} 0 L ${root.contentX + root.panelWidth} ${root.height} L ${root.contentX} ${root.height} Z` }
         }
         ShapePath {
             strokeColor: "transparent"
@@ -79,22 +86,46 @@ Item {
     // the shadow, so it shows toward the desktop alone.
     Item {
         id: silhouette
-        readonly property real origin: root.leftSide ? 0 : root.slack
+        readonly property real origin: root.leftSide ? root.edgeRoom : root.slack
         // The panel's free edge in this item, after the stretch.
         readonly property real freeEdge: origin + (root.leftSide ? root.panelWidth + root.stretch : root.shoulder - root.stretch)
         x: -origin
-        width: root.width + root.slack
-        height: root.height + root.slack
+        y: -root.edgeRoom
+        width: root.width + root.slack + root.edgeRoom
+        height: root.height + root.slack + root.edgeRoom
         layer.enabled: true
         layer.effect: OverlayShadowEffect {}
         Rectangle {
+            visible: !root.floating
+            y: root.edgeRoom
             x: root.leftSide ? silhouette.origin : silhouette.freeEdge
             width: Math.max(0, root.panelWidth + root.stretch)
             height: root.height * root.acrossScale
             color: Theme.tokens.surface
             antialiasing: true
         }
+        // The floating card: drawn at rest size and scaled for the stretch, so motion builds no path.
         Shape {
+            visible: root.floating
+            x: root.leftSide ? silhouette.origin : silhouette.freeEdge
+            y: root.edgeRoom
+            width: root.panelWidth
+            height: root.height
+            preferredRendererType: Shape.CurveRenderer
+            transform: Scale {
+                origin.x: 0
+                xScale: root.panelWidth > 0 ? Math.max(0, root.panelWidth + root.stretch) / root.panelWidth : 1
+                yScale: root.acrossScale
+            }
+            ShapePath {
+                fillColor: Theme.tokens.surface
+                strokeColor: "transparent"
+                PathSvg { path: root.cardGeometry.path || "M 0 0" }
+            }
+        }
+        Shape {
+            visible: root.shoulder > 0
+            y: root.edgeRoom
             x: root.leftSide ? silhouette.freeEdge : silhouette.freeEdge - root.shoulder
             width: root.shoulder
             height: root.shoulder
@@ -112,6 +143,26 @@ Item {
         }
     }
 
+    Shape {
+        id: cardMaskShape
+        x: root.contentX
+        width: root.panelWidth
+        height: root.height
+        visible: root.floating
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: Qt.alpha(Theme.tokens.surface, 1)
+            strokeColor: "transparent"
+            PathSvg { path: root.cardGeometry.path || "M 0 0" }
+        }
+    }
+    ShaderEffectSource {
+        id: cardMask
+        sourceItem: root.floating ? cardMaskShape : null
+        visible: false
+        hideSource: true
+        live: root.floating
+    }
     Item {
         id: contentHost
         x: root.contentX
@@ -119,6 +170,14 @@ Item {
         height: root.height
         clip: true
         opacity: root.contentOpacity
+        // A floating card's content is held inside its rounded corners.
+        layer.enabled: root.floating
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: cardMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+        }
         Loader {
             anchors.fill: parent
             sourceComponent: root.contentComponent

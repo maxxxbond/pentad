@@ -22,6 +22,10 @@ Item {
         return null;
     }
     readonly property Item decoratedBar: placement === "right" ? null : attachedBar
+    // On a transparent bar a menu does not grow out of the bar: it hangs under it as a card of its
+    // own, a small gap below the bar and away from the screen edges, rounded all round, no shoulders.
+    readonly property bool detached: !!decoratedBar && decoratedBar.transparent === true
+    readonly property real detachedGap: Metrics.space2
     property color fill: Theme.tokens.surface
     property var manager: null
     property Item contentItem: defaultContent
@@ -199,7 +203,9 @@ Item {
         screen: root.ownerWindow ? root.ownerWindow.screen : null
         anchors { top: true; left: true }
         exclusiveZone: 0
-        exclusionMode: ExclusionMode.Normal
+        // A card keeps shadow room above it too, so it is placed from the screen's top edge and
+        // its room may reach up over the bar.
+        exclusionMode: root.detached ? ExclusionMode.Ignore : ExclusionMode.Normal
         WlrLayershell.namespace: "pentad-attached-popover"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.grabFocus ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -221,20 +227,23 @@ Item {
         // The surface keeps its size and place; the window adds shadow room on its free edges.
         // Only side menus float free at the top, the rest meet the bar or their trigger there.
         readonly property real shadowRoom: Metrics.overlayShadowRoom
-        readonly property real topRoom: sidePlacement ? shadowRoom : 0
+        readonly property real topRoom: sidePlacement || root.detached ? shadowRoom : 0
         readonly property real surfaceWidth: Math.max(0, width - 2 * shadowRoom)
         readonly property real surfaceHeight: Math.max(0, height - topRoom - shadowRoom)
         readonly property real surfaceImplicitWidth: barAttachment
-            ? Math.min(availableBarWidth, barContentWidth + 2 * (Metrics.attachedShoulder + 16))
+            ? Math.min(availableBarWidth - (root.detached ? 2 * root.detachedGap : 0),
+                barContentWidth + 2 * ((root.detached ? 0 : Metrics.attachedShoulder) + 16))
             : Math.min(availableBarWidth, Math.max(100, root.contentWidth + 24))
         implicitWidth: surfaceImplicitWidth + 2 * shadowRoom
         readonly property real preferredHeight: sidePlacement
             ? Math.max(48, barContentHeight + 24)
             : barAttachment
-            ? Math.max(Metrics.attachedShoulder + Metrics.attachedRadius, barContentHeight + 32)
+            ? Math.max(root.detached ? 2 * Metrics.attachedRadius : Metrics.attachedShoulder + Metrics.attachedRadius,
+                barContentHeight + 32)
             : Math.max(56, root.contentHeight + 48)
         readonly property real surfaceImplicitHeight: Math.min(preferredHeight, sourceScreen
-            ? sidePlacement ? sourceScreen.height : Math.max(1, sourceScreen.y + sourceScreen.height - seamY)
+            ? sidePlacement ? sourceScreen.height
+                : Math.max(1, sourceScreen.y + sourceScreen.height - seamY - (root.detached ? 2 * root.detachedGap : 0))
             : 1080)
         implicitHeight: surfaceImplicitHeight + topRoom + shadowRoom
         onImplicitWidthChanged: Qt.callLater(root.requestResizeFrames)
@@ -260,12 +269,13 @@ Item {
             return pointerIntent.globalPoint(edge, { x: 0, y: edge.height }).y
                 + (pointerIntent.coordinateItem ? pointerIntent.coordinateOrigin.y : 0) - root.seamOffset;
         }
+        readonly property real edgeGap: root.detached ? root.detachedGap : 0
         readonly property var placementRect: PopoverGeometry.popoverPlacement(anchorRect,
-            { x: sourceScreen ? sourceScreen.x : 0, y: sourceScreen ? sourceScreen.y : 0,
-                width: availableBarWidth, height: sourceScreen ? sourceScreen.height : 1080 },
-            surfaceImplicitWidth, surfaceImplicitHeight, root.placement, seamY)
+            { x: (sourceScreen ? sourceScreen.x : 0) + edgeGap, y: sourceScreen ? sourceScreen.y : 0,
+                width: availableBarWidth - 2 * edgeGap, height: sourceScreen ? sourceScreen.height : 1080 },
+            surfaceImplicitWidth, surfaceImplicitHeight, root.placement, seamY + edgeGap)
         margins.left: placementRect.x - shadowRoom - (sourceScreen ? sourceScreen.x : 0)
-        margins.top: placementRect.y - topRoom - (sourceScreen ? sourceScreen.y : 0) - topReservation
+        margins.top: placementRect.y - topRoom - (sourceScreen ? sourceScreen.y : 0) - (root.detached ? 0 : topReservation)
         mask: SurfaceRegion { surface: surfaceItem; active: popup.visible && surfaceItem.visible }
 
         readonly property real triggerCenterX: {
@@ -283,6 +293,10 @@ Item {
                 return PopoverGeometry.attachedPopoverGeometry(
                     surfaceWidth, surfaceHeight, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40,
                     root.neckHeight, 20, root.neckShoulder);
+            if (root.detached) {
+                const card = CornerGeometry.surfaceGeometry(surfaceWidth, surfaceHeight, Metrics.attachedRadius);
+                return { path: card.path, contentLeft: 0, contentRight: surfaceWidth, bodyTop: 0, radius: card.radius };
+            }
             const contour = CornerGeometry.surfaceGeometry(
                 surfaceWidth, surfaceHeight, Metrics.attachedRadius, Metrics.attachedShoulder);
             return { path: contour.path, contentLeft: contour.shoulder,

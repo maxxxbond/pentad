@@ -19,12 +19,11 @@ Item {
     // Settings → Bar → Transparent background: no strip at rest, so the wallpaper shows to the top edge.
     // The parts that sit on the strip (the window title, the status row) get capsules of the strip's
     // colour, and the capsules that are there anyway (workspaces, island, wings) stay as they are. The
-    // strip fills in under the pointer, while the bar has the keyboard, while karaoke hangs from the
-    // island and while a menu hangs from the bar (`menuAttached`, from BarWindow), because those
-    // shapes flow out of the strip's lower edge.
+    // strip fills in only while the bar has the keyboard and while karaoke hangs from the island,
+    // which flows out of the strip's lower edge. Menus do not need it: under a transparent bar each
+    // one is a card of its own a small gap below (AttachedPopover, SurfaceHost `detached`).
     readonly property bool transparent: layout.barTransparent === true
-    property bool menuAttached: false
-    readonly property bool stripShown: !transparent || menuAttached || barHover.hovered || keyboardActive
+    readonly property bool stripShown: !transparent || keyboardActive
         || (!!services.activity && services.activity.karaoke === true)
     property real stripOpacity: stripShown ? 1 : 0
     Behavior on stripOpacity { PentadEffectsAnimation {} }

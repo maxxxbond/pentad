@@ -25,7 +25,7 @@
     "Focus the bar": "Фокус на бар",
     "Hide automatically": "Ховати автоматично",
     "Transparent background": "Прозорий фон",
-    "The wallpaper shows to the top edge and each part of the bar keeps its own capsule. The bar fills in under the pointer and while one of its menus is open.": "Шпалери видно до самого верхнього краю, а кожна частина бару лишається у своїй капсулі. Бар заповнюється під вказівником і поки відкрите одне з його меню.",
+    "The wallpaper shows to the top edge and each part of the bar keeps its own capsule. Menus open as separate cards just under the bar.": "Шпалери видно до самого верхнього краю, а кожна частина бару лишається у своїй капсулі. Меню відкриваються окремими картками трохи нижче бару.",
     "Windows use the whole screen. The bar comes back when the pointer touches the top edge, while Super is held, and while one of its menus is open.": "Вікна займають увесь екран. Бар повертається, коли вказівник торкається верхнього краю, поки затиснуто Super і поки відкрите одне з його меню.",
     "App menu": "Меню застосунку",
     "Activity": "Активність",
