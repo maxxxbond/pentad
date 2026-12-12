@@ -43,6 +43,10 @@ Scope {
         return i18n.text(source, args);
     }
 
+    function plural(count: int, one: string, other: string, args: var): string {
+        return i18n.plural(count, one, other, args);
+    }
+
     function wallpaperFor(output: string): string {
         return WallpaperLogic.expandHome(WallpaperLogic.wallpaperFor(wallpaperDocument, output), home);
     }
@@ -65,19 +69,38 @@ Scope {
             root.wallpaperDocument = parsed.value;
     }
 
+    // The keyboard the latest layout event named: the one being typed on.
+    property string typingKeyboard: ""
+    // Set when a key press or layout event arrives during a read, so one more read follows it.
+    property bool devicesStale: false
+    // The layout index the keyboards were last moved to, so a failed move is not repeated.
+    property int syncedTo: -1
+
     function applyDevices(source: string): void {
-        let keyboards;
-        try {
-            keyboards = JSON.parse(source).keyboards;
-        } catch (error) {
+        const found = LockLogic.keyboardLayout(source, root.typingKeyboard);
+        if (!found)
             return;
+        root.layout = found.label;
+        // The keyboards disagree, so what a key types depends on which device it comes from.
+        // Move them all to the layout the label names; the resulting events re-read the devices.
+        if (found.inStep) {
+            root.syncedTo = -1;
+        } else if (!root.preview && root.syncedTo !== found.index) {
+            root.syncedTo = found.index;
+            const command = LockLogic.syncLayoutCommand(found.index);
+            if (command)
+                Quickshell.execDetached(command);
         }
-        if (!Array.isArray(keyboards) || keyboards.length === 0)
+    }
+
+    // Re-reads the layout; a view calls it on key presses so the label can never stay stale.
+    function refreshLayout(): void {
+        if (root.preview)
             return;
-        const keyboard = keyboards.find(item => item.main) || keyboards[0];
-        const names = String(keyboard.layout || "").split(",");
-        const code = names[keyboard.active_layout_index] || "";
-        root.layout = code !== "" ? code.toUpperCase() : String(keyboard.active_keymap || "");
+        if (devices.running)
+            root.devicesStale = true;
+        else
+            devices.running = true;
     }
 
     Variants {
@@ -112,13 +135,23 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: root.applyDevices(text)
         }
+        onRunningChanged: {
+            if (!devices.running && root.devicesStale) {
+                root.devicesStale = false;
+                Qt.callLater(() => devices.running = true);
+            }
+        }
     }
 
     Connections {
         target: root.preview ? null : Hyprland
         function onRawEvent(event) {
-            if (event.name === "activelayout" && !devices.running)
-                devices.running = true;
+            if (event.name !== "activelayout")
+                return;
+            const keyboard = LockLogic.layoutEventKeyboard(event.data);
+            if (keyboard !== "")
+                root.typingKeyboard = keyboard;
+            root.refreshLayout();
         }
     }
 

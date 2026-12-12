@@ -118,3 +118,131 @@ export function powerAllowed(output) {
   return /^s "yes"$/.test(String(output || '').trim());
 }
 
+
+// pam_faillock. The lock reads the same records and settings the module does, so it can say how
+// many tries are left and keep the field closed while logins are banned: during a ban PAM still
+// asks for the password and then rejects even the right one, which reads as a wrong password.
+export const faillockDefaults = Object.freeze({ deny: 3, failInterval: 900, unlockTime: 600 });
+// The PAM files the lock's "login" service reads, where pam_faillock options may also be given.
+export const faillockPamFiles = Object.freeze(['/etc/pam.d/login', '/etc/pam.d/system-local-login',
+  '/etc/pam.d/system-login', '/etc/pam.d/system-auth']);
+export const faillockConfigFile = '/etc/security/faillock.conf';
+
+export function faillockCommand(user) {
+  return typeof user === 'string' && /^[A-Za-z0-9._-]+$/.test(user) ? ['faillock', '--user', user] : null;
+}
+
+function faillockNumber(key, value) {
+  const text = String(value).trim();
+  if (key === 'unlockTime' && text === 'never') return 0;
+  if (!/^\d+$/.test(text)) return null;
+  return Number(text);
+}
+
+const faillockKeys = Object.freeze({ deny: 'deny', fail_interval: 'failInterval', unlock_time: 'unlockTime' });
+
+// Settings as pam_faillock reads them: faillock.conf first, then arguments on the module's lines.
+// `active` is false when no PAM file of the lock's service uses the module at all.
+export function faillockOptions(configText, pamTexts) {
+  const options = Object.assign({ active: false }, faillockDefaults);
+  for (const raw of String(configText || '').split('\n')) {
+    const line = raw.replace(/#.*$/, '').trim();
+    const match = /^([a-z_]+)\s*=\s*(\S+)$/.exec(line);
+    if (!match || !faillockKeys[match[1]]) continue;
+    const value = faillockNumber(faillockKeys[match[1]], match[2]);
+    if (value !== null) options[faillockKeys[match[1]]] = value;
+  }
+  for (const text of pamTexts || []) {
+    for (const raw of String(text || '').split('\n')) {
+      const line = raw.replace(/#.*$/, '').trim();
+      const words = line.split(/\s+/);
+      const at = words.findIndex(word => /(^|\/)pam_faillock\.so$/.test(word));
+      if (at < 0 || !/^-?auth$/.test(words[0])) continue;
+      options.active = true;
+      for (const word of words.slice(at + 1)) {
+        const match = /^([a-z_]+)=(\S+)$/.exec(word);
+        if (!match || !faillockKeys[match[1]]) continue;
+        const value = faillockNumber(faillockKeys[match[1]], match[2]);
+        if (value !== null) options[faillockKeys[match[1]]] = value;
+      }
+    }
+  }
+  return options;
+}
+
+// `faillock --user NAME` prints one line per failure, in local time: "2026-12-12 21:20:03 TTY :0 V".
+// Only valid records count, as in the module. Returns their times in seconds.
+export function faillockRecords(output) {
+  const times = [];
+  for (const line of String(output || '').split('\n')) {
+    const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\s.*\s(V|I)\s*$/.exec(line.trim() + ' ');
+    if (!match || match[7] !== 'V') continue;
+    const time = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]),
+      Number(match[4]), Number(match[5]), Number(match[6])).getTime() / 1000;
+    if (Number.isFinite(time)) times.push(time);
+  }
+  return times;
+}
+
+// The ban as pam_faillock decides it (check_tally): failures within fail_interval of the latest
+// one, against deny. `until` is when logins open again in seconds, 0 for a ban only an
+// administrator lifts. `left` is how many wrong passwords may still be typed before a ban.
+export function faillockState(times, options, now) {
+  const free = { locked: false, until: 0, left: -1 };
+  if (!options || !options.active || !(options.deny > 0)) return free;
+  const latest = times.length > 0 ? Math.max.apply(null, times) : 0;
+  const failures = times.filter(time => latest - time < options.failInterval).length;
+  if (failures >= options.deny && (options.unlockTime === 0 || now <= latest + options.unlockTime))
+    return { locked: true, until: options.unlockTime === 0 ? 0 : latest + options.unlockTime, left: 0 };
+  const recent = times.filter(time => now - time < options.failInterval).length;
+  return { locked: false, until: 0, left: Math.max(0, options.deny - recent) };
+}
+
+// "7:42" for the countdown under the field; hours only for very long bans.
+export function countdownText(seconds) {
+  const total = Math.max(0, Math.ceil(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total % 3600 / 60);
+  const two = value => (value < 10 ? '0' : '') + value;
+  return hours > 0 ? hours + ':' + two(minutes) + ':' + two(total % 60) : minutes + ':' + two(total % 60);
+}
+
+// The keyboard layout the lock names. Hyprland keeps a layout per keyboard device, and one
+// physical keyboard is often several devices: a layout toggle (Caps Lock with grp:caps_toggle,
+// say) switches only the device it was pressed on. The label follows the keyboard named by the
+// latest activelayout event, else the main one, and `inStep` is false while the keyboards that
+// share its layout list disagree, so the lock can move them all to the label's layout.
+export function keyboardLayout(devicesJson, preferredName) {
+  let keyboards;
+  try {
+    keyboards = JSON.parse(devicesJson).keyboards;
+  } catch (error) {
+    return null;
+  }
+  if (!Array.isArray(keyboards) || keyboards.length === 0) return null;
+  const keyboard = keyboards.find(item => preferredName && item.name === preferredName)
+    || keyboards.find(item => item.main) || keyboards[0];
+  const names = String(keyboard.layout || '').split(',');
+  const index = Number(keyboard.active_layout_index) || 0;
+  const code = names[index] || '';
+  const inStep = keyboards.every(item => String(item.layout || '') !== String(keyboard.layout || '')
+    || (Number(item.active_layout_index) || 0) === index);
+  return {
+    name: String(keyboard.name || ''),
+    index,
+    label: code !== '' ? code.toUpperCase() : String(keyboard.active_keymap || ''),
+    inStep: names.length < 2 || inStep,
+  };
+}
+
+// The keyboard an `activelayout>>KEYBOARD,LAYOUT` event names. The layout's own name may hold a
+// comma ("English (US, intl.)"), the keyboard's never does.
+export function layoutEventKeyboard(data) {
+  const text = String(data || '');
+  const comma = text.indexOf(',');
+  return comma > 0 ? text.slice(0, comma) : '';
+}
+
+export function syncLayoutCommand(index) {
+  return Number.isInteger(index) && index >= 0 ? ['hyprctl', 'switchxkblayout', 'all', String(index)] : null;
+}

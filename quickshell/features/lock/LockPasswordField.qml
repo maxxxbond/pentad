@@ -15,6 +15,9 @@ Item {
     readonly property int length: input.text.length
     readonly property bool failed: !auth.busy && auth.state.notice !== "" && (auth.state.notice !== "pam" || auth.state.pamError)
     readonly property bool visibleAnswer: auth.asking && auth.state.promptVisible
+    // The eye button: the typed password as text, until it is sent or cleared.
+    property bool reveal: false
+    readonly property bool showsText: visibleAnswer || reveal
     readonly property string placeholder: auth.asking && auth.state.prompt !== "" ? auth.state.prompt
         : context.text("Password")
 
@@ -59,6 +62,9 @@ Item {
             dots.remove(shown, dots.count - shown);
     }
     onLengthChanged: {
+        // The next password starts hidden again.
+        if (length === 0)
+            reveal = false;
         if (length > shown)
             shown = length;
         if (length === 0)
@@ -75,7 +81,7 @@ Item {
     readonly property real dotSize: Metrics.space3 + 2
     readonly property real dotStep: dotSize + Metrics.statusGap
 
-    opacity: auth.busy ? 0.6 : 1
+    opacity: auth.busy || auth.banned ? 0.6 : 1
     Behavior on opacity { NumberAnimation { duration: Motion.short } }
 
     transform: Translate { id: offset }
@@ -103,19 +109,22 @@ Item {
             height: 1
             opacity: 0
             focus: true
-            echoMode: root.visibleAnswer ? TextInput.Normal : TextInput.Password
+            echoMode: root.showsText ? TextInput.Normal : TextInput.Password
             maximumLength: LockLogic.maxInputLength
             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhHiddenText
-            readOnly: root.auth.busy
+            // During a faillock ban nothing typed could unlock, so nothing is taken.
+            readOnly: root.auth.busy || root.auth.banned
             selectByMouse: false
             Accessible.role: Accessible.EditableText
-            Accessible.passwordEdit: !root.visibleAnswer
+            Accessible.passwordEdit: !root.showsText
             Accessible.name: root.placeholder
             onTextChanged: if (text !== root.auth.draft) root.auth.draft = text
             onAccepted: root.submit()
             // The session clipboard may hold the password (copied from a password manager):
             // nothing is pasted in, and a visible answer is never copied out.
             Keys.onPressed: event => {
+                // Any key may be a layout toggle (Caps Lock with grp:caps_toggle): re-read it.
+                root.context.refreshLayout();
                 if (event.matches(StandardKey.Paste) || event.matches(StandardKey.Copy) || event.matches(StandardKey.Cut))
                     event.accepted = true;
             }
@@ -187,13 +196,13 @@ Item {
         Item {
             id: dotArea
             anchors.left: lead.right
-            anchors.right: send.left
+            anchors.right: eye.visible ? eye.left : send.left
             anchors.leftMargin: Metrics.activityPadding
             anchors.rightMargin: Metrics.statusGap
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             clip: true
-            visible: !root.visibleAnswer
+            visible: !root.showsText
 
             // Whole dots that fit; older ones scroll out to the left in whole steps.
             readonly property int capacity: Math.max(1, Math.floor(width / root.dotStep))
@@ -239,7 +248,7 @@ Item {
             anchors.left: dotArea.left
             anchors.right: dotArea.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.visibleAnswer && root.length > 0
+            visible: root.showsText && root.length > 0
             role: "section"
             wrapMode: Text.NoWrap
             elide: Text.ElideLeft
@@ -262,6 +271,26 @@ Item {
             textFormat: Text.PlainText
             color: named ? Theme.tokens.text : Theme.tokens.textMuted
             text: named ? root.context.userName : root.placeholder
+        }
+
+        // Show or hide the typed password; quiet, beside the unlock circle it belongs with.
+        PentadButton {
+            id: eye
+            anchors.right: send.left
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.length > 0 && !root.visibleAnswer
+            controlHeight: root.disc
+            iconSource: Qt.resolvedUrl(root.reveal
+                ? "../../assets/icons/material/network/visibility-off-symbolic.svg"
+                : "../../assets/icons/material/network/visibility-symbolic.svg")
+            focusPolicy: Qt.NoFocus
+            restFill: "transparent"
+            ink: Theme.tokens.textMuted
+            accessibleName: root.reveal ? root.context.text("Hide password") : root.context.text("Show password")
+            onClicked: {
+                root.reveal = !root.reveal;
+                input.forceActiveFocus();
+            }
         }
 
         PentadButton {
