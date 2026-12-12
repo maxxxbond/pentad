@@ -212,6 +212,9 @@ Item {
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
     readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
         notchRow.litX, Math.max(0, notchRow.litWidth), CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
+    // Under a transparent bar nothing wraps the card in the bar's colour: it casts its own shadow.
+    readonly property bool floatsFree: !!(stashServices && stashServices.config && stashServices.config.documents.layout
+        && stashServices.config.documents.layout.barTransparent === true)
     Shape {
         objectName: "center-notch-surface"
         // From the tab's top. The host shows this from the bar's edge down; the row draws the part on
@@ -220,6 +223,8 @@ Item {
         width: root.width
         height: root.tabRise + root.shownHeight
         preferredRendererType: Shape.CurveRenderer
+        layer.enabled: root.floatsFree
+        layer.effect: OverlayShadowEffect {}
         ShapePath {
             strokeColor: "transparent"
             // The island's part is the colour itself; from the card's top it deepens to the bottom.

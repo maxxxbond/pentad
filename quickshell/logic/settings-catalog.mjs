@@ -377,7 +377,7 @@ export const pages = [
       { tab: 'layout', id: 'size', half: true, label: 'Look', items: [
         toggle('barTransparent', 'layout', 'barTransparent', 'Transparent background', false, {
           keywords: ['transparent', 'transparency', 'see-through', 'wallpaper', 'floating', 'capsules', 'background'],
-          help: 'The wallpaper shows to the top edge and each part of the bar keeps its own capsule. The bar fills in under the pointer and while one of its menus is open.' }),
+          help: 'The wallpaper shows to the top edge and each part of the bar keeps its own capsule. Menus open as separate cards just under the bar.' }),
         { key: 'barHeight', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
           min: 28, max: 40, step: 2, label: 'Bar height' },
       ] },

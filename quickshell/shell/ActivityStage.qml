@@ -198,6 +198,9 @@ Item {
             along: jellyScale.along
             across: jellyScale.across
             neck: spread
+            // Under a transparent bar there is no bar to wrap the body in: a body with its own card
+            // shows that card alone, with its own shadow.
+            drawn: !(stage.ownSurface && stage.services.config.documents.layout.barTransparent === true)
             enabled: stage.surface !== ''
             // What of the content shows: all of it, or for a body with its own card, as much as the
             // surface has grown, less the inset under it; the body is told so its card ends there too.

@@ -24,6 +24,8 @@ Item {
     property real neck: 0
     // px kept free beside and below the item for the overshoot, the deformation and the shadow.
     property real slack: 0
+    // false leaves the outline undrawn (its shape still takes input), for a body that shows its own card.
+    property bool drawn: true
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(
         Math.max(0, width), Math.max(0, height), extent, shoulderSize, 0)
     readonly property real shoulder: cornerGeometry.shoulder
@@ -83,7 +85,8 @@ Item {
         x: -root.slack
         width: root.width + 2 * root.slack
         height: root.height + root.slack
-        layer.enabled: true
+        visible: root.drawn
+        layer.enabled: root.drawn
         layer.effect: OverlayShadowEffect {}
         Item {
             x: silhouette.middle - root.bodyWidth / 2
