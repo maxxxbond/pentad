@@ -153,6 +153,18 @@ Most of a working day is moving something from where it is to where it needs to 
 
 Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
 
+### Works on
+
+Pentad is a shell for Hyprland on Arch Linux and distributions built on it. They all install it the same way, from the signed `[pentad]` pacman repository below.
+
+- **Arch Linux**: the main target.
+- **EndeavourOS**: the live USB image is built on it, and there is a [step-by-step install guide](https://pentad.mbxnd.com/install/endeavouros/).
+- **CachyOS**: there is a [step-by-step install guide](https://pentad.mbxnd.com/install/cachyos/). CachyOS's Hyprland edition comes with the Noctalia shell; `pentad setup` turns it off, and `pentad setup --undo` brings it back.
+- **Other Arch-based distributions** are expected to work with the same steps, but nobody has tried them yet. Reports are welcome in the issues.
+- **Omarchy is not supported yet.** It starts its own Quickshell shell from files `pentad setup` cannot change, and its updates start that shell again.
+
+Pentad replaces other shells, such as Noctalia, illogical-impulse, DankMaterialShell, Caelestia or Waybar, rather than running next to them: two shells would both draw a bar and fight over notifications and the wallpaper. `pentad setup` takes the other shell out of autostart for you (see [First steps](#first-steps)).
+
 ### Quick start on Arch Linux
 
 The installer shows its plan and waits for confirmation. If you proceed, it adds Pentad's signed repository to `/etc/pacman.conf`, runs a full system update with `pacman -Syu`, and replaces Arch's stock `quickshell` with `pentad-quickshell` if installed. Pentad then updates alongside the rest of your system.
