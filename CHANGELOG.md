@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.3.3](https://github.com/maxxxbond/pentad/compare/v0.3.2...v0.3.3) (2026-12-13)
+
+### Highlights
+
+* **A transparent bar.** Turn it on in Settings → Bar → Look. The wallpaper shows up to the top edge; the window title, the status row and the island sit on their own capsules, so text stays readable on light and dark wallpapers. Menus and side panels then open as separate cards under the bar, and the island's card flows out of it in two layers.
+* **Edit your layout on the real menus.** Edit layout now opens the bar and both menus at once, with every widget drawn as it really looks. The tray shows small live previews, and the place you drag a widget to shows the widget itself.
+* **Compressed memory.** Settings → System → Memory turns zram on and picks its size (a quarter, half or all of RAM). While it is on, it shows what zram holds and how much it saves. A full memory then slows the computer down far less than swapping to disk.
+* **Game stores in Settings.** Settings → Games → Game stores installs Steam, Heroic (Epic, GOG, Amazon), Lutris and Epic's launcher. A game Easy Anti-Cheat would close, such as Fortnite, shows a red Can't play yet block with what is missing and How to fix.
+
+### New
+
+* **Board.** With a Lua Hyprland config, the Board follows a three-finger swipe up as you move your fingers; let go past the middle to open it. While you drag a window on the Board, an empty card opens a new workspace, and a dragged game also gets a new Play space at the foot of the Play column.
+* **Pinned captures work from the keyboard.** Super+Shift+Escape closes the newest pin (change it in Settings → Shortcuts). Click a pin and Escape closes it, Ctrl+C copies, + and − zoom, 0 returns to the original size and the arrows move it.
+* **Lock screen.** The password field has an eye to show what you typed. When too many wrong passwords lock you out, the lock counts down until you can try again.
+
+### Fixes
+
+* The screenshot overlay no longer flickers or takes the keyboard in a loop on scaled screens (Super+Ctrl+S, Super+Shift+S, Print).
+* The notch opens from the item you pressed, without tearing from the island or sliding in from the side, and stays still when a notification or the timer updates it.
+* The idle player no longer covers the notch, and the island no longer shows Sharing screen when Spotlight or Alt+Tab take window previews.
+* App volumes in the control center list the apps that play sound, not recorders.
+* Moved or added widgets no longer break with a "_zones" error.
+* The lock screen shows the keyboard layout you really type with, and its layout and power buttons appear again.
+* A file dragged over the bar opens the left drawer only from the left group; the island ignores it.
+* A region or screen shot can now capture the Board (Win+Tab).
+* The live ISO stays under GitHub's 2 GiB limit.
+* Fewer start-up warnings and runtime errors, found by a long fuzz run.
+
 ## [0.3.2](https://github.com/maxxxbond/pentad/compare/v0.3.1...v0.3.2) (2026-12-10)
 
 ### Highlights
