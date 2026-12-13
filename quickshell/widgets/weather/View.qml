@@ -192,7 +192,10 @@ Item {
             width: parent.width
             spacing: Metrics.space2
             Column {
-                width: parent.width - temperatureLabel.implicitWidth - 48
+                // The temperature stands at the right edge, or left of the refresh button when there is one.
+                width: parent.width - temperatureLabel.implicitWidth - parent.spacing
+                    - (refreshButton.visible ? refreshButton.width + parent.spacing : 0)
+                spacing: Metrics.space1
                 PentadText {
                     width: parent.width
                     text: root.config
@@ -223,6 +226,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             PentadButton {
+                id: refreshButton
                 text: '↻'
                 accessibleName: 'Refresh weather'
                 visible: root.config !== null

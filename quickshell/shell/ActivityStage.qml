@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import qs.theme
 import qs.components
+import QtQuick.Shapes
+import "../logic/continuous-corners.mjs" as CornerGeometry
 
 // What opens from the bar's centre, drawn in the bar's own window. A shape that touches the bar is
 // never split between two windows: the windows of a Wayland session are drawn and moved apart from
@@ -204,6 +206,26 @@ Item {
             enabled: stage.surface !== ''
             // What of the content shows: all of it, or for a body with its own card, as much as the
             // surface has grown, less the inset under it; the body is told so its card ends there too.
+            // Under a transparent bar a body with its own card shows that card alone, a gap under the
+            // bar (CenterPanel floatsFree). The card's shadow is cast here, outside the reveal's clip,
+            // from a copy of its outline.
+            Shape {
+                readonly property bool casting: !outline.drawn && !!body.item && body.item.floatsFree === true
+                readonly property real cardTop: scroller.y + (casting ? body.item.neck : 0)
+                visible: casting && height > 0
+                x: scroller.x
+                y: cardTop
+                width: scroller.width
+                height: Math.max(0, reveal.height - cardTop)
+                preferredRendererType: Shape.CurveRenderer
+                layer.enabled: visible
+                layer.effect: OverlayShadowEffect {}
+                ShapePath {
+                    fillColor: Theme.tokens.surfaceRaised
+                    strokeColor: "transparent"
+                    PathSvg { path: CornerGeometry.surfaceGeometry(Math.max(0, scroller.width), Math.max(0, reveal.height - scroller.y - (body.item && body.item.neck ? body.item.neck : 0)), Metrics.radiusBlock).path || "M 0 0" }
+                }
+            }
             Item {
                 id: reveal
                 width: parent.width
