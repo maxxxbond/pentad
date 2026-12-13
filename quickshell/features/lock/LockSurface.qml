@@ -157,7 +157,10 @@ Item {
         fill: Theme.tokens.surface
         castsShadow: true
         opacity: stage.opacity
-        visible: layoutLabel.visible || sessionRow.visible
+        // From the data, not from the children: a child of a hidden item reads as hidden, so a dock
+        // hidden before the layout and logind answered would never come back.
+        visible: root.context.layout !== "" || root.context.power.suspend || root.context.power.reboot
+            || root.context.power.poweroff
 
         Row {
             id: dockRow
