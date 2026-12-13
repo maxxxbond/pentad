@@ -2,50 +2,31 @@
 
 ## [0.3.3](https://github.com/maxxxbond/pentad/compare/v0.3.2...v0.3.3) (2026-12-13)
 
+### Highlights
 
-### Features
+* **A transparent bar.** Turn it on in Settings → Bar → Look. The wallpaper shows up to the top edge; the window title, the status row and the island sit on their own capsules, so text stays readable on light and dark wallpapers. Menus and side panels then open as separate cards under the bar, and the island's card flows out of it in two layers.
+* **Edit your layout on the real menus.** Edit layout now opens the bar and both menus at once, with every widget drawn as it really looks. The tray shows small live previews, and the place you drag a widget to shows the widget itself.
+* **Compressed memory.** Settings → System → Memory turns zram on and picks its size (a quarter, half or all of RAM). While it is on, it shows what zram holds and how much it saves. A full memory then slows the computer down far less than swapping to disk.
+* **Game stores in Settings.** Settings → Games → Game stores installs Steam, Heroic (Epic, GOG, Amazon), Lutris and Epic's launcher. A game Easy Anti-Cheat would close, such as Fortnite, shows a red Can't play yet block with what is missing and How to fix.
 
-* **bar:** menus open as separate cards under a transparent bar ([b7601c8](https://github.com/maxxxbond/pentad/commit/b7601c82b95d1d229b1726e19d96d41070ae9a86))
-* **bar:** one plate height and one layer padding on the transparent bar ([a0ee1c5](https://github.com/maxxxbond/pentad/commit/a0ee1c58b0d369c1f9542f8281050a37d83db5e4))
-* **bar:** panels from the screen edge, the notch flows out of the island ([7a24a88](https://github.com/maxxxbond/pentad/commit/7a24a8821e16134b7144e1d5acb88d6bae6cde65))
-* **bar:** the notch is drawn by the bar's own window ([6dcc5fb](https://github.com/maxxxbond/pentad/commit/6dcc5fb27732ac6a8c753387bb9aabba1d84d242))
-* **bar:** transparent bar, Board follows the swipe, keyboard reach ([fc0bde4](https://github.com/maxxxbond/pentad/commit/fc0bde40bfb1c75dbadf63b9d1f74a264e70f839))
-* **capture:** close and move pinned captures from the keyboard ([8bfdfcb](https://github.com/maxxxbond/pentad/commit/8bfdfcb0af4e60eb5db51b081afcab6a6b5c55aa))
-* **center:** two layers flow out of the island under a transparent bar ([71b3fee](https://github.com/maxxxbond/pentad/commit/71b3fee41ccc5ae96fff5e7d25f6e2876461d897))
-* **games:** install Epic's launcher from the hub, say why Fortnite won't start ([6391207](https://github.com/maxxxbond/pentad/commit/6391207dc8fa5f5feadd14136d8622f6247ca8e8))
-* **games:** install Steam, Heroic and Lutris from Game stores ([5de7aa6](https://github.com/maxxxbond/pentad/commit/5de7aa6eecc0534360ede55fcb17b4b858de9f2c))
-* **layout:** edit widgets on the real menus with live previews ([3dabca9](https://github.com/maxxxbond/pentad/commit/3dabca91ca8cb790fced8f7d3479eab502aaa09b))
-* **overview:** drop a window on a new workspace while dragging ([6bb6a85](https://github.com/maxxxbond/pentad/commit/6bb6a858f22ceb485aaea6e942487c70e830b76c))
-* **system:** compressed memory (zram) switch in Settings ([c6cfb97](https://github.com/maxxxbond/pentad/commit/c6cfb97a546ab5b869cf1c190037280463b26df9))
+### New
 
+* **Board.** With a Lua Hyprland config, the Board follows a three-finger swipe up as you move your fingers; let go past the middle to open it. While you drag a window on the Board, an empty card opens a new workspace, and a dragged game also gets a new Play space at the foot of the Play column.
+* **Pinned captures work from the keyboard.** Super+Shift+Escape closes the newest pin (change it in Settings → Shortcuts). Click a pin and Escape closes it, Ctrl+C copies, + and − zoom, 0 returns to the original size and the arrows move it.
+* **Lock screen.** The password field has an eye to show what you typed. When too many wrong passwords lock you out, the lock counts down until you can try again.
 
 ### Fixes
 
-* **audio:** list playback streams in the app volumes, not capture streams ([73b7b10](https://github.com/maxxxbond/pentad/commit/73b7b1005b8f989625c93c36ca0b94355cb09cc4))
-* **bar:** the island menu hangs apart from a transparent bar too ([bdd3506](https://github.com/maxxxbond/pentad/commit/bdd350617a2001358015e7b0094127ce8bb0f607))
-* **bar:** the island takes no drag, only the left group opens the drawer ([be818c2](https://github.com/maxxxbond/pentad/commit/be818c26aabdbfa92e4232b3fce86c1b07a14ca7))
-* **center:** new data no longer rebuilds the notch's row ([31d0367](https://github.com/maxxxbond/pentad/commit/31d0367c72885271af46c61dce4ea12aac2346bb))
-* **center:** the idle player's card no longer covers the notch ([c0d6dd7](https://github.com/maxxxbond/pentad/commit/c0d6dd73aa6aba36bf233b8b742b38b68469d17c))
-* **games:** install Epic's launcher from Settings, not the games row ([56cee03](https://github.com/maxxxbond/pentad/commit/56cee030b904ee53a89bf7e870b873c772fe14c4))
-* **games:** make a Fortnite that can't start obvious in the hub ([d4c6b4f](https://github.com/maxxxbond/pentad/commit/d4c6b4ff543e0041d8540cffebede0cb21e6be99))
-* **island:** don't show Sharing screen for the shell's own window previews ([267fc1c](https://github.com/maxxxbond/pentad/commit/267fc1ca22ac6e0b04e075814ee72cdeefde3067))
-* **island:** only the open island says where the notch's tab stands ([98133b0](https://github.com/maxxxbond/pentad/commit/98133b0e096635f6ef38c45d02ff238ed19bfb61))
-* **island:** pressing another item opens the notch on it, without a glide ([6b37e60](https://github.com/maxxxbond/pentad/commit/6b37e60c66266a307fb8475caf6ad6550d0cd19e))
-* **island:** the notch's tab rises from the pressed item ([6c0a082](https://github.com/maxxxbond/pentad/commit/6c0a0827f7741f01e5ca0c8f1922871c7c3e8511))
-* **island:** the panel's neck stays under the tab while the notch opens ([a0130c2](https://github.com/maxxxbond/pentad/commit/a0130c2028a53a49f75bdf590dd01c6fdd592cd1))
-* **lock:** the session dock appears once the layout and logind answer ([808a533](https://github.com/maxxxbond/pentad/commit/808a53338f739c7e8be92c0c34c5ac763483f1b5))
-* **lock:** true layout label, show-password eye, faillock ban countdown ([8b23224](https://github.com/maxxxbond/pentad/commit/8b23224fb0eeb1dccfdf8c1bc3f537646ce0a5cb))
-* **packaging:** keep the live ISO under the 2 GiB release asset limit ([#103](https://github.com/maxxxbond/pentad/issues/103)) ([77d5068](https://github.com/maxxxbond/pentad/commit/77d50685911a33af9e8327f5f409b3e70d3e6b99))
-* runtime errors and start-up warnings found by a long fuzz run ([443af6e](https://github.com/maxxxbond/pentad/commit/443af6e506fb99e67928ff5d7225f2c48125173e))
-* **screenshot:** a region or screen shot keeps Win+Tab in the picture ([cbe0015](https://github.com/maxxxbond/pentad/commit/cbe0015c7142668d042e5bb4e4c16029a66f69c7))
-* **screenshot:** keep the overlay shown while its frame reloads ([9ea9448](https://github.com/maxxxbond/pentad/commit/9ea9448e7a2ad46891a38a08fcbe83924129c7b7))
-* start-up warnings in the island and tray, and two broken fixtures ([5d10109](https://github.com/maxxxbond/pentad/commit/5d101097dd69ffba8b3d1b5c54c43933571bc6b7))
-* **widgets:** moved widgets no longer break with a _zones error ([3f8a601](https://github.com/maxxxbond/pentad/commit/3f8a60192576f58e197b8be24397b376fa431696))
-
-
-### Chores
-
-* release 0.3.3 ([d7893da](https://github.com/maxxxbond/pentad/commit/d7893dac1483eeeacec3b983012d1ccf9b0052c8))
+* The screenshot overlay no longer flickers or takes the keyboard in a loop on scaled screens (Super+Ctrl+S, Super+Shift+S, Print).
+* The notch opens from the item you pressed, without tearing from the island or sliding in from the side, and stays still when a notification or the timer updates it.
+* The idle player no longer covers the notch, and the island no longer shows Sharing screen when Spotlight or Alt+Tab take window previews.
+* App volumes in the control center list the apps that play sound, not recorders.
+* Moved or added widgets no longer break with a "_zones" error.
+* The lock screen shows the keyboard layout you really type with, and its layout and power buttons appear again.
+* A file dragged over the bar opens the left drawer only from the left group; the island ignores it.
+* A region or screen shot can now capture the Board (Win+Tab).
+* The live ISO stays under GitHub's 2 GiB limit.
+* Fewer start-up warnings and runtime errors, found by a long fuzz run.
 
 ## [0.3.2](https://github.com/maxxxbond/pentad/compare/v0.3.1...v0.3.2) (2026-12-10)
 
