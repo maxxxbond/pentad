@@ -191,7 +191,8 @@ Item {
     readonly property real tabRise: barHeight > 0 ? (barHeight + CenterLogic.TAB_HEIGHT) / 2 : CenterLogic.TAB_HEIGHT + Metrics.space1
     readonly property real rowWidth: Math.ceil(notchRow.implicitWidth)
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
-    readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
+    // Under a transparent bar the card hangs a gap below the bar's edge instead.
+    readonly property real neck: floatsFree ? Metrics.space2 : Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
     readonly property real tabsHeight: neck
     readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
     readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
@@ -201,7 +202,8 @@ Item {
             services.activity.scene = key;
     }
     implicitWidth: contentWidth
-    readonly property real notchWidth: presented ? implicitWidth : 0
+    // The island widens to the notch, or under a transparent bar only to the row it holds.
+    readonly property real notchWidth: presented ? (floatsFree ? rowWidth : implicitWidth) : 0
     onNotchWidthChanged: if (services.activity && services.activity.notchWidth !== undefined)
         services.activity.notchWidth = notchWidth
     readonly property url notchCover: presented && musicPlayer.artState && musicPlayer.artState.kind === "ready" ? musicPlayer.artState.source : ""
@@ -212,7 +214,8 @@ Item {
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
     readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
         notchRow.litX, Math.max(0, notchRow.litWidth), CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
-    // Under a transparent bar nothing wraps the card in the bar's colour: it casts its own shadow.
+    // Under a transparent bar the card is not joined to the bar or the row: it hangs `neck` below the
+    // bar's edge, rounded all round. Its shadow is cast by the host (shell/ActivityStage.qml).
     readonly property bool floatsFree: !!(stashServices && stashServices.config && stashServices.config.documents.layout
         && stashServices.config.documents.layout.barTransparent === true)
     Shape {
@@ -222,9 +225,8 @@ Item {
         y: -root.tabRise
         width: root.width
         height: root.tabRise + root.shownHeight
+        visible: !root.floatsFree
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: root.floatsFree
-        layer.effect: OverlayShadowEffect {}
         ShapePath {
             strokeColor: "transparent"
             // The island's part is the colour itself; from the card's top it deepens to the bottom.
@@ -248,13 +250,44 @@ Item {
         }
     }
 
+    readonly property var floatingCard: CornerGeometry.surfaceGeometry(width, Math.max(0, shownHeight - neck), Metrics.radiusBlock)
+    Shape {
+        objectName: "center-floating-card"
+        visible: root.floatsFree
+        y: root.neck
+        width: root.width
+        height: Math.max(0, root.shownHeight - root.neck)
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: 0
+                x2: 0
+                y2: root.height - root.neck
+                GradientStop {
+                    position: 0
+                    color: root.notchFill
+                }
+                GradientStop {
+                    position: 1
+                    color: Theme.tokens.surfaceRaised
+                }
+            }
+            PathSvg {
+                path: root.floatingCard.path || "M 0 0"
+            }
+        }
+    }
+
     // The row of what runs now, on the bar: the music first, then the processes. Its lit item is the
     // notch's tab; another item switches the scene in place, the lit one again closes the notch.
     NotchTabs {
         id: notchRow
         parent: root.crownHost || root
         z: 1
-        wipe: root.headShown
+        wipe: root.floatsFree ? -1 : root.headShown
+        floating: root.floatsFree
         rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1
         y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise
         width: root.width

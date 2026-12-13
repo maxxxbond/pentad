@@ -36,8 +36,11 @@ Item {
     // The room between items, and between an item's foot and the card: one gap, so the tab's joins are
     // concentric with the next item's corners.
     readonly property real gap: CenterLogic.NOTCH_GAP
+    // Under a transparent bar the card hangs apart from the bar (CenterPanel floatsFree): the lit item
+    // is a capsule of the notch's colour inside the island and nothing joins it to the card.
+    property bool floating: false
     // How far in from the notch's sides the row starts, so the outermost tab keeps whole joins.
-    readonly property real rowInset: CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
+    readonly property real rowInset: floating ? 0 : CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
     signal picked(string key)
 
     // Counted up whenever the row gains or loses an item: the count alone changes before the item is
@@ -121,7 +124,7 @@ Item {
         Shape {
             id: tabFace
             objectName: "center-notch-tab-shape"
-            visible: !!root.litItem
+            visible: !!root.litItem && !root.floating
             width: root.width
             height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
             preferredRendererType: Shape.CurveRenderer
@@ -133,6 +136,17 @@ Item {
                 }
             }
         }
+    }
+    Rectangle {
+        objectName: "center-notch-lit-capsule"
+        parent: unrolled
+        z: -1
+        visible: root.floating && !!root.litItem
+        x: root.litX
+        width: Math.max(0, root.litWidth)
+        height: CenterLogic.TAB_HEIGHT
+        radius: height / 2
+        color: root.tabFill
     }
     Row {
         id: row

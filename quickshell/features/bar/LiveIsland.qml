@@ -921,7 +921,9 @@ Item {
         height: root.height
         opacity: Math.max(0, 2 * root.notchProgress - 1)
         visible: root.notchProgress > 0
-        radius: root.height / 2 * (1 - root.notchProgress)
+        // Under a transparent bar the island stays a capsule: the card hangs apart from it.
+        radius: root.services.config.documents.layout.barTransparent === true ? root.height / 2
+            : root.height / 2 * (1 - root.notchProgress)
         color: Theme.tokens.surface
     }
     PanelWindow {
