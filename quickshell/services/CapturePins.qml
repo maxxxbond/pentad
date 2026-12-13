@@ -76,6 +76,11 @@ QtObject {
         pins = Pins.removePin(pins, id);
         discard(pin.path);
     }
+    // The newest pin (the list keeps the order they were pinned in).
+    function closeLast() {
+        if (pins.length)
+            close(pins[pins.length - 1].id);
+    }
     function closeAll() {
         const list = pins;
         pins = [];

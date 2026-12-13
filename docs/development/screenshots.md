@@ -268,6 +268,12 @@ where the area was. Drag moves it, the wheel zooms, a double click resets the zo
 closes it; on hover a capsule offers zoom, copy and close. At most 12 pins are kept; pins follow
 their output and are removed when the shell starts.
 
+Keyboard: a pin never takes the keyboard by itself (its layer is `OnDemand`), but a click on it does,
+and the capsule then stays shown. Escape or Delete closes it, Ctrl+C copies, + and - zoom around the
+middle, 0 returns to the size it was taken at, and the arrows move it by 8 px (64 px with Shift).
+Without the pointer, the `capture-pin-close` shortcut (Super+Shift+Escape, editable in Settings →
+Shortcuts) closes the newest pin.
+
 ## Capture history
 
 Every saved screenshot is recorded in `$XDG_STATE_HOME/pentad/captures.json` by
