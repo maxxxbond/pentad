@@ -191,8 +191,7 @@ Item {
     readonly property real tabRise: barHeight > 0 ? (barHeight + CenterLogic.TAB_HEIGHT) / 2 : CenterLogic.TAB_HEIGHT + Metrics.space1
     readonly property real rowWidth: Math.ceil(notchRow.implicitWidth)
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
-    // Under a transparent bar the card hangs a gap below the bar's edge instead.
-    readonly property real neck: floatsFree ? Metrics.space2 : Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
+    readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
     readonly property real tabsHeight: neck
     readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
     readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
@@ -213,9 +212,10 @@ Item {
     property real revealHeight: -1
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
     readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
-        notchRow.litX, Math.max(0, notchRow.litWidth), CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
-    // Under a transparent bar the card is not joined to the bar or the row: it hangs `neck` below the
-    // bar's edge, rounded all round. Its shadow is cast by the host (shell/ActivityStage.qml).
+        notchRow.tabX, Math.max(0, notchRow.tabWidth), CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
+    // Under a transparent bar there is no strip for the notch to hang from: the whole island, the row
+    // it holds, is the tab the card flows out of (NotchTabs floating). Nothing wraps it in the bar's
+    // colour, so the card's shadow is cast by the host (shell/ActivityStage.qml).
     readonly property bool floatsFree: !!(stashServices && stashServices.config && stashServices.config.documents.layout
         && stashServices.config.documents.layout.barTransparent === true)
     Shape {
@@ -225,7 +225,6 @@ Item {
         y: -root.tabRise
         width: root.width
         height: root.tabRise + root.shownHeight
-        visible: !root.floatsFree
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: "transparent"
@@ -250,43 +249,13 @@ Item {
         }
     }
 
-    readonly property var floatingCard: CornerGeometry.surfaceGeometry(width, Math.max(0, shownHeight - neck), Metrics.radiusBlock)
-    Shape {
-        objectName: "center-floating-card"
-        visible: root.floatsFree
-        y: root.neck
-        width: root.width
-        height: Math.max(0, root.shownHeight - root.neck)
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: "transparent"
-            fillGradient: LinearGradient {
-                x1: 0
-                y1: 0
-                x2: 0
-                y2: root.height - root.neck
-                GradientStop {
-                    position: 0
-                    color: root.notchFill
-                }
-                GradientStop {
-                    position: 1
-                    color: Theme.tokens.surfaceRaised
-                }
-            }
-            PathSvg {
-                path: root.floatingCard.path || "M 0 0"
-            }
-        }
-    }
-
     // The row of what runs now, on the bar: the music first, then the processes. Its lit item is the
     // notch's tab; another item switches the scene in place, the lit one again closes the notch.
     NotchTabs {
         id: notchRow
         parent: root.crownHost || root
         z: 1
-        wipe: root.floatsFree ? -1 : root.headShown
+        wipe: root.headShown
         floating: root.floatsFree
         rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1
         y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise

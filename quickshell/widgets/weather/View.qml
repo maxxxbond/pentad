@@ -193,7 +193,7 @@ Item {
             spacing: Metrics.space2
             Column {
                 // The temperature stands at the right edge, or left of the refresh button when there is one.
-                width: parent.width - temperatureLabel.implicitWidth - parent.spacing
+                width: parent.width - (temperatureLabel.visible ? temperatureLabel.implicitWidth + parent.spacing : 0)
                     - (refreshButton.visible ? refreshButton.width + parent.spacing : 0)
                 spacing: Metrics.space1
                 PentadText {
@@ -211,16 +211,19 @@ Item {
                     width: parent.width
                     text: root.weatherState.value ? WeatherLogic.describeWeather(root.weatherState.value.code)
                         : root.weatherState.status === 'setup'
-                            ? 'Choose a city below.'
+                            ? ''
                             : root.weatherState.message || (root.weatherState.status === 'loading' ? 'Loading weather…' : '')
                     role: 'caption'
                     solid: true
                     color: Theme.tokens.textMuted
                     wrapMode: Text.Wrap
+                    visible: text !== ''
                 }
             }
             PentadText {
                 id: temperatureLabel
+                // Without a city there is no reading to stand in for: the search below is the card.
+                visible: root.weatherState.status !== 'setup'
                 text: root.weatherState.value ? root.temperature(root.weatherState.value.temperature) : '—°'
                 role: 'title'
                 verticalAlignment: Text.AlignVCenter
@@ -238,8 +241,10 @@ Item {
         Row {
             width: parent.width
             spacing: Metrics.space2
+            visible: !!root.config || root.locationMessage !== ''
             PentadButton {
                 id: changeCityButton
+                visible: !!root.config
                 objectName: 'weather-change-city'
                 text: root.locationSearchOpen ? 'Close search' : root.config ? 'Change city' : 'Choose city'
                 accessibleName: text
@@ -263,7 +268,8 @@ Item {
             id: locationSearchLoader
             objectName: 'weather-location-search-loader'
             width: parent.width
-            active: root.locationSearchOpen
+            // Without a city the search is open from the start: the card asks for what it needs.
+            active: root.locationSearchOpen || !root.config
             enabled: !root.locationSaveRequestId
             source: active ? Qt.resolvedUrl('LocationSearch.qml') : ''
             onLoaded: {

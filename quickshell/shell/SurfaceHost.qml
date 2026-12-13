@@ -74,8 +74,8 @@ PanelWindow {
     color: 'transparent'
     readonly property bool sideSurface: shownSurface === 'left' || shownSurface === 'right'
     readonly property int panelWidth: 390
-    // On a transparent bar the side panels do not grow out of the bar: each is a card of its own, a
-    // small gap below the bar and away from the screen edges, rounded all round, with no shoulder.
+    // On a transparent bar the side panels do not grow out of the bar: each hangs a small gap below
+    // it with no shoulder, flush with its screen edge, rounded only toward the middle of the screen.
     readonly property bool detached: services.config.documents.layout.barTransparent === true
     readonly property int sideGap: detached ? Metrics.space2 : 0
     // Such a card keeps shadow room above it too, so its host is placed from the screen's top edge
@@ -87,11 +87,11 @@ PanelWindow {
     // Transparent room for the overlay shadow on free edges only: never toward the bar seam or a
     // screen edge the surface is flush with.
     readonly property int shadowRoom: Metrics.overlayShadowRoom
-    readonly property int bottomRoom: !sideSurface || sideSurfaceHeightOverride > 0 ? shadowRoom : sideGap
+    readonly property int bottomRoom: !sideSurface || sideSurfaceHeightOverride > 0 ? shadowRoom : 0
     // The center panel sets its own width in whole cells (features/center); the shoulders and padding go around it.
     readonly property bool ownSurface: !sideSurface && !!body.item && body.item.drawsOwnSurface === true
     readonly property real activityWidth: body.item && body.item.implicitWidth > 0 ? body.item.implicitWidth : 420
-    implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + sideGap + shadowRoom
+    implicitWidth: parked ? 1 : sideSurface ? panelWidth + shoulder + shadowRoom
         : activityWidth + 2 * (shoulder + Metrics.activityPadding) + 2 * shadowRoom
     implicitHeight: parked ? 1 : sideSurface
         ? Math.max(0, sideSurfaceHeightOverride > 0
@@ -207,9 +207,8 @@ PanelWindow {
         AttachedSideSurface {
             id: attached
             readonly property bool fromLeft: popup.shownSurface === 'left'
-            readonly property real baseWidth: Math.max(0, parent.width - popup.shadowRoom - popup.sideGap)
-            // How far it travels: out of sight past the screen edge, the gap included.
-            readonly property real hidden: (baseWidth + popup.sideGap) * (1 - popup.travel)
+            readonly property real baseWidth: Math.max(0, parent.width - popup.shadowRoom)
+            readonly property real hidden: baseWidth * (1 - popup.travel)
             readonly property real pushed: Math.min(popup.shadowRoom, baseWidth * popup.overshoot)
             // The shoulder spreads toward the middle of the screen and the free edge stretches the
             // same way, both inside the shadow room; the panel's box and its content stay put. A
@@ -217,12 +216,13 @@ PanelWindow {
             readonly property real spread: jelly.shoulderFor(popup.shadowRoom - pushed - popup.jellyMargin)
             readonly property var jellyScale: jelly.scaleFor(baseWidth * popup.travel, height,
                 popup.shadowRoom - pushed - Math.max(0, spread), popup.bottomRoom - popup.jellyMargin)
-            x: fromLeft ? popup.sideGap - hidden : popup.shadowRoom + hidden
+            x: fromLeft ? -hidden : popup.shadowRoom + hidden
             y: popup.sideTop
             width: baseWidth
             height: Math.max(0, parent.height - popup.sideTop - popup.bottomRoom)
             shoulderSize: popup.shoulder
             cornerRadius: popup.detached ? Metrics.attachedRadius : 0
+            roundBottom: popup.sideSurfaceHeightOverride > 0
             edgeRoom: popup.detached ? popup.shadowRoom : 0
             slack: popup.shadowRoom
             stretch: pushed + (jellyScale.along - 1) * baseWidth * popup.travel

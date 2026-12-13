@@ -22,13 +22,15 @@ Item {
     property real acrossScale: 1
     // px kept free around the free edges for `stretch`, `neck` and `acrossScale`.
     property real slack: 0
-    // A panel that floats free of the bar (a transparent bar has none to join): no shoulder, this
-    // continuous radius on every corner, and `edgeRoom` px kept for the shadow toward the bar and the
-    // screen edge as well.
+    // A panel that hangs apart from the bar (a transparent bar has none to join): no shoulder, flush
+    // with its screen edge, this continuous radius on the corners toward the middle of the screen
+    // (the bottom one only with `roundBottom`), and `edgeRoom` px kept for the shadow above it.
     property real cornerRadius: 0
+    property bool roundBottom: false
     property real edgeRoom: 0
     readonly property bool floating: cornerRadius > 0
-    readonly property var cardGeometry: CornerGeometry.surfaceGeometry(Math.max(0, panelWidth), Math.max(0, height), cornerRadius)
+    readonly property var cardGeometry: CornerGeometry.sidePanelGeometry(Math.max(0, panelWidth), Math.max(0, height),
+        cornerRadius, side, roundBottom)
     // Opacity of the content alone, for a host that fades it in while the outline is already there.
     property real contentOpacity: 1
     readonly property var cornerGeometry: CornerGeometry.surfaceGeometry(Math.max(0, width), Math.max(0, height), 0, shoulderSize)

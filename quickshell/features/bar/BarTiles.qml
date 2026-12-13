@@ -88,7 +88,7 @@ Row {
                 anchors.centerIn: parent
                 source: Qt.resolvedUrl("../../assets/icons/material/" + cell.modelData.icon)
                 pixelSize: Metrics.panelIcon
-                color: cell.on ? Theme.tokens.accent : pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint
+                color: cell.on ? Theme.tokens.accent : pointer.containsMouse ? Theme.tokens.textStrong : Theme.tokens.textMuted
             }
             PentadProgressRing {
                 anchors.centerIn: parent

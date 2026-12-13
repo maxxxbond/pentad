@@ -185,7 +185,10 @@ Item {
     // wallpaper would swallow; around a running island it is a thin ring of the strip's colour.
     Rectangle {
         objectName: "bar-island-plate"
-        visible: root.transparent && activity.width > 0
+        visible: root.transparent && activity.width > 0 && opacity > 0
+        // The open notch's row is its own capsule, which the card flows out of: the plate gives way.
+        opacity: root.services.activity && root.services.activity.notchOutput === root.outputId
+            ? 1 - Math.max(0, Math.min(1, 2 * (root.services.activity.notchLead || 0))) : 1
         width: Math.max(activity.width + 4, root.plateHeight)
         height: root.plateHeight
         x: center.x + activity.x + (activity.width - width) / 2

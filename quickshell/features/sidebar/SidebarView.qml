@@ -597,23 +597,51 @@ Item {
                 id: widgetColumn
                 width: widgetScroll.availableWidth
                 spacing: Metrics.space3
+                // A widget whose view asks to fill (`fillsHeight`, e.g. Chat: a conversation needs the
+                // room) takes what the drawer has left under the others; the first such one only.
+                // Repeater.itemAt does not notify: the revision makes these read the cards again.
+                property int cardsRevision: 0
+                readonly property real naturalHeight: {
+                    cardsRevision;
+                    let total = 0;
+                    for (let i = 0; i < placementRepeater.count; i++) {
+                        const card = placementRepeater.itemAt(i);
+                        if (card) total += card.ownHeight + (i > 0 ? spacing : 0);
+                    }
+                    return total;
+                }
+                readonly property int fillIndex: {
+                    cardsRevision;
+                    for (let i = 0; i < placementRepeater.count; i++) {
+                        const card = placementRepeater.itemAt(i);
+                        if (card && card.fills) return i;
+                    }
+                    return -1;
+                }
+                readonly property real fillExtra: Math.max(0, widgetScroll.availableHeight - naturalHeight)
                 Repeater {
+                    id: placementRepeater
                     model: root.visiblePlacements
+                    onItemAdded: widgetColumn.cardsRevision++
+                    onItemRemoved: widgetColumn.cardsRevision++
                     delegate: PentadCard {
                         required property var modelData
+                        required property int index
+                        readonly property real ownHeight: widget.implicitHeight + 24 + 2 * framePadding
+                        readonly property bool fills: !!widget.view && widget.view.fillsHeight === true
                         objectName: 'sidebar-placement-' + modelData.instanceId
                         extent: root.cardRadius
                         // Outer margin narrows the card; inner padding adds to the card's own 12 px inset.
                         x: modelData.frame ? modelData.frame.margin : 0
                         width: widgetColumn.width - 2 * x
-                        implicitHeight: widget.implicitHeight + 24 + 2 * framePadding
+                        implicitHeight: ownHeight + (index === widgetColumn.fillIndex ? widgetColumn.fillExtra : 0)
                         readonly property real framePadding: modelData.frame ? modelData.frame.padding : 0
                         PluginHost {
                             id: widget
                             objectName: 'sidebar-widget-' + modelData.instanceId
                             x: 12 + framePadding; y: 12 + framePadding
                             width: parent.width - 24 - 2 * framePadding
-                            height: implicitHeight
+                            height: parent.height - 24 - 2 * framePadding
                             instanceId: modelData.instanceId
                             moduleId: modelData.moduleId
                             settings: modelData.settings

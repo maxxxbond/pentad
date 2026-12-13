@@ -76,7 +76,9 @@ Item {
         visible: !root.menuFace
         anchors.centerIn: parent
         height: 28
-        width: row.childrenRect.width + 20
+        // The first disc sits concentric in the capsule's end (4 px all round); the last reading
+        // ends one text inset from the other end.
+        width: row.childrenRect.width + Metrics.space1 + Metrics.space3
         radius: Metrics.radiusPill
         color: root.detailsOpen ? details.fill : Theme.tokens.surfaceRaised
         Row {
