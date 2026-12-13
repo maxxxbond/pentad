@@ -191,7 +191,19 @@ Item {
     readonly property real tabRise: barHeight > 0 ? (barHeight + CenterLogic.TAB_HEIGHT) / 2 : CenterLogic.TAB_HEIGHT + Metrics.space1
     readonly property real rowWidth: Math.ceil(notchRow.implicitWidth)
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
-    readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP - tabRise)
+    readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + cardGap - tabRise)
+    // Under a transparent bar two layers flow (floatsFree): the island's capsule (as tall as the bar's
+    // capsules, `capsuleHeight`) into an outer card in the bar's colour, `outerPad` round the inner
+    // card, and the lit item into the inner card, which starts `outerPad` under the capsule's foot.
+    readonly property real capsuleHeight: barHeight > 4 ? Math.min(36, barHeight - 4) : 36
+    readonly property real capsulePad: (capsuleHeight - CenterLogic.TAB_HEIGHT) / 2
+    readonly property real outerPad: Metrics.activityPadding
+    readonly property real cardGap: floatsFree ? capsuleHeight - capsulePad + outerPad - CenterLogic.TAB_HEIGHT : CenterLogic.NOTCH_GAP
+    // The outer layer, from the capsule's top (`outerTop` above the lit item's) to the outer card's foot.
+    readonly property real outerTop: tabRise + capsulePad
+    readonly property var outerShape: !floatsFree ? ({ path: "" }) : CornerGeometry.notchGeometry(width + 2 * outerPad,
+        outerTop + shownHeight + outerPad, Metrics.radiusBlock + outerPad,
+        notchRow.rowX - capsulePad + outerPad, notchRow.rowWidth + 2 * capsulePad, capsuleHeight, 0)
     readonly property real tabsHeight: neck
     readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
     readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
@@ -212,10 +224,9 @@ Item {
     property real revealHeight: -1
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
     readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
-        notchRow.tabX, Math.max(0, notchRow.tabWidth), CenterLogic.TAB_HEIGHT, CenterLogic.NOTCH_GAP)
-    // Under a transparent bar there is no strip for the notch to hang from: the whole island, the row
-    // it holds, is the tab the card flows out of (NotchTabs floating). Nothing wraps it in the bar's
-    // colour, so the card's shadow is cast by the host (shell/ActivityStage.qml).
+        notchRow.litX, Math.max(0, notchRow.litWidth), CenterLogic.TAB_HEIGHT, cardGap)
+    // The outer layer is drawn on the bar by the row (NotchTabs) and under it, with its shadow, by the
+    // host (shell/ActivityStage.qml), which shows no wrapper of its own then.
     readonly property bool floatsFree: !!(stashServices && stashServices.config && stashServices.config.documents.layout
         && stashServices.config.documents.layout.barTransparent === true)
     Shape {
@@ -257,6 +268,9 @@ Item {
         z: 1
         wipe: root.headShown
         floating: root.floatsFree
+        cardGap: root.cardGap
+        outerPath: root.outerShape.path || ""
+        outerOrigin: Qt.point(-root.outerPad, -root.capsulePad)
         rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1
         y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise
         width: root.width
