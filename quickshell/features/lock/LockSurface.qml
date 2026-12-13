@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Effects
 import qs.components
 import qs.theme
+import '../../logic/lock-screen.mjs' as LockLogic
 
 // One screen of the lock: the blurred wallpaper, the clock and the card with the password field.
 // It shows nothing from the session behind it: no notifications, media or window titles.
@@ -17,8 +18,17 @@ Item {
     signal finished
 
     readonly property string wallpaper: context.wallpaperFor(output)
-    readonly property string notice: auth.noticeText()
-    readonly property bool showNotice: notice !== "" && (auth.busy || auth.draft.length === 0)
+    // A faillock ban outranks every other line; before one, a wrong password says how many
+    // tries are left once only a couple remain.
+    readonly property string banText: !auth.banned ? ""
+        : auth.banUntil > 0 ? context.text("Too many attempts. Try again in {time}", { time: LockLogic.countdownText(auth.banLeft) })
+        : context.text("Too many attempts. An administrator has to unlock this account.")
+    readonly property string triesText: auth.state.notice === "wrong" && auth.triesLeft > 0 && auth.triesLeft <= 2
+        ? context.plural(auth.triesLeft, "{count} try left", "{count} tries left") : ""
+    readonly property string notice: banText !== "" ? banText
+        : triesText !== "" ? auth.noticeText() + " · " + triesText
+        : auth.noticeText()
+    readonly property bool showNotice: notice !== "" && (auth.busy || auth.banned || auth.draft.length === 0)
 
     Component.onCompleted: enter.start()
 
@@ -147,7 +157,10 @@ Item {
         fill: Theme.tokens.surface
         castsShadow: true
         opacity: stage.opacity
-        visible: layoutLabel.visible || sessionRow.visible
+        // From the data, not from the children: a child of a hidden item reads as hidden, so a dock
+        // hidden before the layout and logind answered would never come back.
+        visible: root.context.layout !== "" || root.context.power.suspend || root.context.power.reboot
+            || root.context.power.poweroff
 
         Row {
             id: dockRow

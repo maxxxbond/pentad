@@ -49,9 +49,11 @@ SettingsNotificationApps 1.0 SettingsNotificationApps.qml
 SettingsGameAdapters 1.0 SettingsGameAdapters.qml
 SettingsGameApps 1.0 SettingsGameApps.qml
 SettingsGameLaunch 1.0 SettingsGameLaunch.qml
+SettingsGameStores 1.0 SettingsGameStores.qml
 SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
 SettingsFirewallPanel 1.0 SettingsFirewallPanel.qml
+SettingsZramPanel 1.0 SettingsZramPanel.qml
 SettingsGamepad 1.0 SettingsGamepad.qml
 SettingsDisplays 1.0 SettingsDisplays.qml
 SettingsCalendars 1.0 SettingsCalendars.qml

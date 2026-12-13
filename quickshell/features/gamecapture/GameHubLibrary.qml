@@ -14,15 +14,21 @@ import "../../logic/game-hub.mjs" as Hub
 // (`shown`). Games come from Steam, Heroic and Lutris (tools/pentad_sources.py games) and the
 // desktop entries that are games; hours from the play-time record (services/GameHub.qml). A game
 // with no art gets a cover made from its name (Library.coverTitle) in the theme's accent.
+// A game that Easy Anti-Cheat would close at start says what the PC misses, with a way to the steps
+// (Library.anticheatMissing). Epic's launcher is installed from Settings → Games → Game stores.
 HubTab {
     id: root
     property var library: []
     property var featured: null
     signal launchRequested(var game)
+    signal guideRequested
     signal clipsRequested(string game)
     signal closeRequested
 
     readonly property var capture: services.instantReplay
+    readonly property var launcher: services.gameLaunch || null
+    readonly property string problem: launcher ? Library.anticheatMissing(services.i18n, shown, launcher.anticheat) : ''
+    readonly property bool blocked: problem !== ''
     readonly property bool squares: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null).shelf === 'icons'
     readonly property bool padConnected: !!services.gamepad && services.gamepad.connected.length > 0
     readonly property string padFamily: services.gamepad ? services.gamepad.family || 'xbox' : 'xbox'
@@ -68,7 +74,16 @@ HubTab {
         return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
     }
 
-    rows: [tiles, [playButton, clipsButton], clipTiles]
+    // The buttons follow the shown game; like the clips they are filled afterwards, not bound,
+    // because the shown game follows the focus.
+    property var actionButtons: []
+    function collectActions() {
+        actionButtons = blocked ? [guideButton, playButton, clipsButton] : [playButton, clipsButton];
+    }
+    onBlockedChanged: Qt.callLater(collectActions)
+    Component.onCompleted: collectActions()
+
+    rows: [tiles, actionButtons, clipTiles]
     focusRow: 0
     onFocusedItemChanged: {
         if (focusedItem && focusedItem.game) {
@@ -130,6 +145,8 @@ HubTab {
                     readonly property var game: modelData
                     readonly property bool focused: root.focusedItem === tile
                     readonly property var made: Library.coverTitle(game.title)
+                    // Easy Anti-Cheat would close it at start: a red lock on the cover says so.
+                    readonly property bool blocked: !!root.launcher && Library.anticheatMissing(null, game, root.launcher.anticheat) !== ''
                     signal clicked
                     // The focused game is the large one; while the focus is on the row the others step back.
                     opacity: focused || root.focusRow !== 0 ? 1 : 0.8
@@ -211,6 +228,25 @@ HubTab {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             sourceSize.height: Math.ceil(shelf.bigHeight * root.zoom)
+                        }
+                    }
+                    Rectangle {
+                        objectName: 'game-hub-cover-lock'
+                        visible: tile.blocked
+                        // Concentric with the cover's corner: inset = the corner's radius minus the disc's.
+                        anchors.right: face.right
+                        anchors.top: face.top
+                        anchors.margins: Math.max(Metrics.space2, face.extent - width / 2)
+                        width: Metrics.space6 + Metrics.space1
+                        height: width
+                        radius: width / 2
+                        color: Theme.tokens.error
+                        PentadIcon {
+                            anchors.centerIn: parent
+                            source: root.icon('controls/lock')
+                            pixelSize: Metrics.space4 + Metrics.space1
+                            rasterScale: root.zoom
+                            color: Theme.tokens.onAccent
                         }
                     }
                     MouseArea {
@@ -329,16 +365,84 @@ HubTab {
             width: 1
             height: Metrics.space6
         }
+        // A game that Easy Anti-Cheat would close at start: a red block that cannot be missed,
+        // and How to fix becomes the first button.
+        Rectangle {
+            id: blockedCard
+            objectName: 'game-hub-blocked'
+            visible: root.blocked
+            width: Math.min(parent.width, blockedRow.implicitWidth + 2 * Metrics.space4)
+            height: blockedRow.implicitHeight + 2 * Metrics.space4
+            radius: Metrics.radiusLarge + Metrics.space1
+            color: Qt.alpha(Theme.tokens.error, 0.2)
+            Row {
+                id: blockedRow
+                x: Metrics.space4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space4
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.controlLarge + Metrics.space2
+                    height: width
+                    radius: width / 2
+                    color: Theme.tokens.error
+                    PentadIcon {
+                        anchors.centerIn: parent
+                        source: root.icon('controls/lock')
+                        pixelSize: Metrics.space5 + Metrics.space1
+                        rasterScale: root.zoom
+                        color: Theme.tokens.onAccent
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Metrics.space1
+                    PentadText {
+                        solid: true
+                        font.pixelSize: Metrics.textTitle + Metrics.space1
+                        font.weight: Font.DemiBold
+                        color: Qt.alpha(Theme.tokens.textStrong, 1)
+                        text: root.t("Can't play yet")
+                    }
+                    PentadText {
+                        solid: true
+                        font.pixelSize: Metrics.textSection
+                        color: Qt.alpha(Theme.tokens.textStrong, 0.8)
+                        text: root.t('Easy Anti-Cheat will close the game. Missing: {list}', {
+                            list: root.problem
+                        })
+                    }
+                }
+            }
+        }
+        Item {
+            visible: root.blocked
+            width: 1
+            height: Metrics.space5
+        }
         Row {
             spacing: Metrics.space3
             HubActionButton {
-                id: playButton
-                objectName: 'game-hub-play'
+                id: guideButton
+                objectName: 'game-hub-guide'
+                visible: root.blocked
                 primary: true
                 zoom: root.zoom
-                icon: root.icon('media/play-arrow')
-                text: root.t('Play game')
+                icon: root.icon('updates/open-in-new')
+                text: root.t('How to fix')
                 padButton: root.padConnected ? 'a' : ''
+                padFamily: root.padFamily
+                onClicked: root.guideRequested()
+                HubFocusRing { shown: root.focusedItem === guideButton }
+            }
+            HubActionButton {
+                id: playButton
+                objectName: 'game-hub-play'
+                primary: !root.blocked
+                zoom: root.zoom
+                icon: root.icon('media/play-arrow')
+                text: root.blocked ? root.t('Play anyway') : root.t('Play game')
+                padButton: root.padConnected && !root.blocked ? 'a' : ''
                 padFamily: root.padFamily
                 onClicked: root.launchRequested(root.shown)
                 HubFocusRing { shown: root.focusedItem === playButton }

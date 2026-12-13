@@ -36,7 +36,10 @@ Item {
     property string hoverHandle: ''
     readonly property var draftCrop: draft && draft.kind === 'crop' ? draft.rect : null
     readonly property var cropView: viewRect(document.crop)
-    readonly property bool imageReady: frozenImage.status === Image.Ready
+    // Latched: showing the overlay moves the image to a window with another device pixel ratio, and Qt
+    // reloads it there. Following the live status would hide the overlay again and loop (shown, reload,
+    // hidden, ready, shown...) at full CPU. It resets only when a new frame is loaded.
+    property bool imageReady: false
     readonly property real baseScale: Math.min(width / Math.max(1, document.width), height / Math.max(1, document.height))
     readonly property real imageScale: baseScale * zoom
     readonly property real offsetX: (width - document.width * imageScale) / 2 + panX
@@ -209,7 +212,15 @@ Item {
         // Decoded off the interface thread, so every monitor's frame decodes at once and the editor
         // appears as soon as its own frame is ready.
         asynchronous: true
-        onStatusChanged: if (status === Image.Error) root.imageFailed()
+        // Keeps the frame on screen while that reload runs, so the overlay does not flash empty.
+        retainWhileLoading: true
+        onSourceChanged: root.imageReady = false
+        onStatusChanged: {
+            if (status === Image.Ready)
+                root.imageReady = true;
+            else if (status === Image.Error)
+                root.imageFailed();
+        }
     }
     // Blurs replace the screenshot itself, so they sit under every drawing: each is the frozen
     // frame sampled at one texel per square. The exporter averages the same squares.

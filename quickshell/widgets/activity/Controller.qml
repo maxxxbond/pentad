@@ -102,17 +102,12 @@ QtObject {
         // Which scene the notch shows: "music" or a process kind, set by the island and the notch's row;
         // "" lets the notch pick (CenterLogic.notchScene).
         property string scene: ""
-        // The open notch's width and the track's cover, from the panel, so the island grows to meet it.
+        // The open notch's width, from the panel, so the island makes room for the notch's row.
         property real notchWidth: 0
-        property url notchCover: ""
-        // Where the island's lit item stands in that width, so the notch hangs from it.
-        property real notchTabX: 0
-        property real notchTabWidth: 0
-        // How far the lit item's top stands above the bar's edge, and the width the row needs.
-        property real notchTabRise: 0
-        property real notchRowWidth: 0
-        // The colour of the notch's card at its top, which the lit item takes.
-        property color notchFill: "transparent"
+        // How far the notch on `notchOutput` has come out (0..1, ahead of its card), from its panel: that
+        // output's island makes room in step with it, so the row never stands over its neighbours.
+        property real notchLead: 0
+        property string notchOutput: ""
         readonly property var timerState: root.timerState
         function timerCommand(action) { return root.timerCommand(action); }
     }

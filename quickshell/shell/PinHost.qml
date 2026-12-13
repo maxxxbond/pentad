@@ -34,7 +34,8 @@ Variants {
         color: 'transparent'
         WlrLayershell.namespace: 'pentad-pin'
         WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        // A click on the pin gives it the keyboard (CapturePinView's keys); it never takes it alone.
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         mask: Region {
             item: view.frame
         }

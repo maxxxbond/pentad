@@ -29,7 +29,7 @@ function fixture({ manualGate = false } = {}) {
         currentOverviewSnapshot() { return this.overviewSnapshot; },
         focusWindow(target, forceDispatch) { events.push({ focus: target, forceDispatch }); },
         state: { kind: 'ready', value: { focusedOutputId: 'DP-1', outputs: [{ id: 'DP-1', name: 'DP-1' }] } } },
-      navigation: { cancel() { events.push('cancel-navigation'); } },
+      navigation: { active: true, cancel() { this.active = false; events.push('cancel-navigation'); } },
       popups: {
         prepareCapture(keepInFrame) { events.push(keepInFrame ? 'keep-menus' : 'close-menus'); if (!manualGate) context.onCaptureReady(); },
         releaseCapture() { events.push('release-menus'); },
@@ -66,17 +66,18 @@ function capturedResult(request) {
   })) };
 }
 
-// Menus stay in a region or monitor shot and leave once the frame is taken; a window shot shows the
-// active window alone, so they leave before it.
+// Menus and Win+Tab stay in a region or monitor shot and leave once the frame is taken; a window shot
+// shows the active window alone, so they leave before it.
 for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} ${mode === 'window' ? 'closes shell menus before' : 'keeps shell menus in'} the frame, then shows the selector`, () => {
   const { context: s, events, requests } = fixture({ manualGate: true });
   assert.equal(s.open(mode, ''), true);
-  assert.deepEqual(events, ['cancel-navigation', mode === 'window' ? 'close-menus' : 'keep-menus'], 'nothing is captured before the gate opens');
+  const before = mode === 'window' ? ['cancel-navigation', 'close-menus'] : ['keep-menus'];
+  assert.deepEqual(events, before, 'nothing is captured before the gate opens');
   assert.equal(requests.length, 0);
   assert.equal(s.settingsOpen, true, 'settings must remain visible in the source capture');
   assert.equal(s.open('copy', ''), false, 'repeat request must not replace an active capture');
   s.onCaptureReady();
-  assert.deepEqual(events.slice(2), [mode === 'edit' || mode === 'copy' ? 'capture-all' : 'capture']);
+  assert.deepEqual(events.slice(before.length), [mode === 'edit' || mode === 'copy' ? 'capture-all' : 'capture']);
   const count = requests.length;
   s.onCaptureReady();
   assert.equal(requests.length, count, 'duplicate readiness must not capture twice');
@@ -86,6 +87,7 @@ for (const mode of ['edit', 'copy', 'monitor', 'window']) test(`${mode} ${mode =
   assert.equal(s.settingsOpen, false);
   assert.equal(s.phase, 'selecting');
   assert.equal(events.at(-2), 'release-menus', 'menus leave before the selector needs the screen');
+  assert.equal(events.filter(event => event === 'cancel-navigation').length, 1, 'Win+Tab leaves once, after the frame at the latest');
   assert.equal(events.at(-1).selector, mode);
   if (mode === 'monitor') assert.equal(events.at(-1).crop.width, 100);
   const shown = events.length;

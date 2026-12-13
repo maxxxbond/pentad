@@ -105,3 +105,25 @@ test('board picks the column count that keeps cards largest and gives games thei
   assert.equal(onlyGame.play, null);
   assert.ok(onlyGame.search.width > 0);
 });
+
+test('a dragged window gets one more card in each section, for a new workspace of that kind', async () => {
+  const { overviewBoardLayout } = await import('../../quickshell/logic/overview-layout.mjs');
+  const aspect = 9 / 16;
+  const rest = overviewBoardLayout(1552, 838, { aspect, count: 3, games: 1 });
+  assert.equal(rest.newCell, null);
+  assert.equal(rest.newGameCell, null);
+  const drag = overviewBoardLayout(1552, 838, { aspect, count: 3, games: 1, newSpace: true, newPlay: true });
+  assert.equal(drag.cells.length, 3);
+  assert.equal(drag.gameCells.length, 1);
+  assert.deepEqual([drag.newCell.width, drag.newCell.height], [drag.cells[0].width, drag.cells[0].height]);
+  assert.equal(drag.newGameCell.x, drag.gameCells[0].x);
+  assert.equal(drag.newGameCell.y, drag.gameCells[0].y + drag.gameCells[0].height + drag.gap);
+  assert.ok(Math.abs(drag.newGameCell.height / drag.newGameCell.width - aspect) < 0.01);
+  // With no games yet, the Play column appears for the field alone.
+  const first = overviewBoardLayout(1552, 838, { aspect, count: 2, games: 0, newSpace: true, newPlay: true });
+  assert.equal(first.gameCells.length, 0);
+  assert.ok(first.newGameCell && first.play);
+  // Every card stays inside the board.
+  for (const cell of drag.cells.concat([drag.newCell], drag.gameCells, [drag.newGameCell]))
+    assert.ok(cell.x >= 0 && cell.y >= 0 && cell.x + cell.width <= 1552 && cell.y + cell.height <= 838);
+});

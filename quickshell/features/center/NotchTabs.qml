@@ -36,88 +36,178 @@ Item {
     // The room between items, and between an item's foot and the card: one gap, so the tab's joins are
     // concentric with the next item's corners.
     readonly property real gap: CenterLogic.NOTCH_GAP
+    // Under a transparent bar there is no strip to hang from (CenterPanel floatsFree): two layers flow
+    // instead, the island's capsule into an outer card (`outerPath`, drawn here as far as the bar shows
+    // it) and the lit item into the inner card inside it, `cardGap` under the item's foot.
+    property bool floating: false
+    // The items' height: under a transparent bar they sit inside the island's capsule one layer
+    // padding (4 px) in from its edge, as every inner capsule on that bar does.
+    property real tabHeight: CenterLogic.TAB_HEIGHT
+    property real cardGap: gap
+    property string outerPath: ""
+    property point outerOrigin: Qt.point(0, 0)
+    property color outerFill: Theme.tokens.surface
+    readonly property real rowX: row.x
+    readonly property real rowWidth: row.width
     // How far in from the notch's sides the row starts, so the outermost tab keeps whole joins.
-    readonly property real rowInset: CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
+    readonly property real rowInset: floating ? 0 : CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
     signal picked(string key)
 
-    readonly property Item litItem: litTab(root.tabs, root.current, tabsRepeater.count)
-    function litTab(tabs, current, count) {
-        for (let i = 0; i < Math.min(count, tabs.length); i++) {
-            if (tabs[i].key === current)
+    // Counted up whenever the row gains or loses an item: the count alone changes before the item is
+    // there, and a scene that was already current would never find its item.
+    property int itemsRevision: 0
+    readonly property Item litItem: litTab(root.keys, root.current, tabsRepeater.count, root.itemsRevision)
+    function litTab(keys, current, count) {
+        for (let i = 0; i < Math.min(count, keys.length); i++) {
+            if (keys[i] === current)
                 return tabsRepeater.itemAt(i);
         }
         return null;
     }
+    // The row's items by key. The list changes only when an item comes or goes: the tabs themselves are
+    // a new array on every change of their data, and a model made of them would rebuild every item.
+    property var keys: []
+    function syncKeys() {
+        const next = (Array.isArray(tabs) ? tabs : []).map(tab => tab.key);
+        if (next.length !== keys.length || next.some((key, index) => key !== keys[index]))
+            keys = next;
+    }
+    onTabsChanged: syncKeys()
+    Component.onCompleted: syncKeys()
+    function entryFor(key, tabs) {
+        const list = Array.isArray(tabs) ? tabs : [];
+        for (let i = 0; i < list.length; i++)
+            if (list[i].key === key)
+                return list[i];
+        return ({ key: key, kind: "", activity: null });
+    }
     property real litX: litItem ? row.x + litItem.x : 0
     property real litWidth: litItem ? litItem.width : 0
+    // The tab rises from the item that was pressed and stays under it while the notch widens; it
+    // glides only from one item to another while the notch is open, never in from elsewhere.
+    // Compared by key: the row's items are rebuilt whenever the list of what runs changes.
+    property string shownKey: ""
+    property bool switching: false
+    onLitItemChanged: {
+        const key = litItem ? current : "";
+        // Closed, the row still lights its first item; a press on another one opens on that one.
+        switching = enabled && shownKey !== "" && key !== "" && shownKey !== key;
+        shownKey = key;
+        if (switching)
+            switchDone.restart();
+    }
+    Timer {
+        id: switchDone
+        interval: Motion.fastSpatial
+        onTriggered: root.switching = false
+    }
     Behavior on litX {
+        enabled: root.switching
         PentadSpatialAnimation {
             speed: "fast"
         }
     }
     Behavior on litWidth {
+        enabled: root.switching
         PentadSpatialAnimation {
             speed: "fast"
         }
     }
-    readonly property var tabShape: CornerGeometry.notchGeometry(width, CenterLogic.TAB_HEIGHT + gap + 2 * Metrics.radiusBlock + 1,
-        Metrics.radiusBlock, litX, Math.max(0, litWidth), CenterLogic.TAB_HEIGHT, gap)
+    readonly property var tabShape: CornerGeometry.notchGeometry(width, root.tabHeight + cardGap + 2 * Metrics.radiusBlock + 1,
+        Metrics.radiusBlock, litX, Math.max(0, litWidth), root.tabHeight, cardGap)
 
     objectName: "center-notch-tabs"
-    implicitHeight: CenterLogic.TAB_HEIGHT
+    implicitHeight: tabHeight
     // The row and the room the outermost tabs' joins need; the notch is at least this wide.
     implicitWidth: row.implicitWidth + 2 * rowInset
 
-    Shape {
-        objectName: "center-notch-tab-shape"
-        visible: !!root.litItem
+    // How much of the tab shows, from its top down, in px (-1: all): the notch unrolls from the tab's
+    // top through its foot into the card, in one move.
+    property real wipe: -1
+    // How far the other items have come in (0..1), after the island's own face has gone.
+    property real rowShown: 1
+    Item {
+        id: unrolled
         width: root.width
-        height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
+        height: root.wipe < 0 ? tabFace.height : Math.min(tabFace.height, root.wipe)
+        clip: root.wipe >= 0
+        Shape {
+            id: tabFace
+            objectName: "center-notch-tab-shape"
+            visible: !!root.litItem
+            width: root.width
+            height: root.tabHeight + root.cardGap + 2 * Metrics.radiusBlock + 1
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: root.tabFill
+                strokeColor: "transparent"
+                PathSvg {
+                    path: root.tabShape.path || "M 0 0"
+                }
+            }
+        }
+    }
+    Shape {
+        objectName: "center-notch-outer"
+        visible: root.floating && root.outerPath !== ""
+        z: -1
+        x: root.outerOrigin.x
+        y: root.outerOrigin.y
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            fillColor: root.tabFill
+            fillColor: root.outerFill
             strokeColor: "transparent"
-            PathSvg {
-                path: root.tabShape.path || "M 0 0"
-            }
+            PathSvg { path: root.outerPath || "M 0 0" }
         }
     }
     Row {
         id: row
+        // The items are unrolled with the tab, so nothing of the row stands outside it.
+        parent: unrolled
         // In the middle of the notch, never nearer its sides than the joins need.
         x: Math.round(Math.max(root.rowInset, (root.width - implicitWidth) / 2))
         spacing: root.gap
         Repeater {
             id: tabsRepeater
-            model: root.tabs
+            model: root.keys
+            onItemAdded: root.itemsRevision++
+            onItemRemoved: root.itemsRevision++
             delegate: AbstractButton {
                 id: tab
-                required property var modelData
-                readonly property bool music: modelData.kind === "music"
+                // The item's key; what it shows is read from the row's current tabs, so new data (a
+                // notification, a second of the timer) changes the item in place instead of rebuilding it.
+                required property string modelData
+                readonly property var entry: root.entryFor(modelData, root.tabs)
+                readonly property bool music: entry.kind === "music"
                 // The light of important notifications: always the last item, its disc alone.
-                readonly property bool important: modelData.kind === "important"
-                readonly property bool lit: modelData.key === root.current
-                readonly property var view: music || important ? null : IslandLogic.activityPresentation(modelData.activity, root.text, root.plural)
+                readonly property bool important: entry.kind === "important"
+                readonly property bool lit: modelData === root.current
+                readonly property var view: music || important ? null : IslandLogic.activityPresentation(entry.activity, root.text, root.plural)
                 // A process says only its number (time, share done); one without (a game) is its disc alone,
                 // so the row stays as narrow as the scene below. Its name is in the accessible name.
                 readonly property string label: music ? (root.musicTitle || root.text("Music")) : important || !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
                 readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
                 objectName: "center-notch-tab"
-                implicitHeight: CenterLogic.TAB_HEIGHT
+                // The row comes in with the tab: the island's own face gives way first (LiveIsland).
+                opacity: lit ? 1 : Math.max(0, Math.min(1, root.rowShown))
+                implicitHeight: tabHeight
                 implicitWidth: leftPadding + rightPadding + lead.width + (label ? Metrics.space2 + Math.min(Math.ceil(name.implicitWidth), 140) : 0)
                 leftPadding: Metrics.space1 + 2
                 rightPadding: label ? Metrics.space3 : Metrics.space1 + 2
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.role: Accessible.PageTab
-                Accessible.name: music ? label : important ? root.plural(modelData.light.count, "{count} important notification", "{count} important notifications") : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
+                Accessible.name: music ? label : important ? root.plural(entry.light ? entry.light.count : 0, "{count} important notification", "{count} important notifications") : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
                 Accessible.checked: lit
-                onClicked: root.picked(modelData.key)
+                onClicked: root.picked(modelData)
                 background: Rectangle {
                     radius: height / 2
                     // The lit tab is the notch itself (the shape behind the row); the rest only answer the pointer.
                     color: tab.lit ? "transparent" : Qt.alpha(Theme.tokens.text, tab.stateLayer)
                     Behavior on color { PentadColorAnimation {} }
+                    // The keyboard's place in the row (Tab, then Space picks).
+                    border.width: tab.visualFocus ? Metrics.focusRing : 0
+                    border.color: Theme.tokens.accent
                 }
                 contentItem: Item {
                     Item {
@@ -165,7 +255,7 @@ Item {
                             id: importantLight
                             anchors.centerIn: parent
                             visible: tab.important
-                            light: tab.important ? tab.modelData.light : null
+                            light: tab.important ? tab.entry.light || null : null
                             hidden: root.sharing
                         }
                         IslandBadge {

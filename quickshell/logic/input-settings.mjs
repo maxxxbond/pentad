@@ -189,11 +189,14 @@ export function devicesFrom(text) {
 // Gestures Pentad adds to Hyprland at runtime (hl.gesture on a Lua config, the `gesture` keyword on
 // hyprlang), with a switch each on the Touchpad page. Like the options above they are applied at start
 // and after every config reload, and turning one off reloads Hyprland so the user's own gestures come
-// back. Hyprland reports no progress while the fingers move, so a gesture that opens a Pentad surface
-// runs once the swipe ends; the workspace swipe is Hyprland's own and follows the fingers.
+// back. On a Lua configuration a gesture with `follow` is registered with start, update and finish
+// callbacks that send its travel to the shell as `custom` events (logic/board-gesture.mjs), so the
+// surface follows the fingers. Hyprlang reports no progress while the fingers move, so there the
+// `binds` run once the swipe ends. The workspace swipe is Hyprland's own and follows the fingers.
 export const gestures = Object.freeze([
   { id: 'board', fallback: true, label: 'Swipe up for the Board',
-    help: 'Three fingers up show every window. Three fingers down close it again.',
+    help: 'Three fingers up show every window, following your fingers. Three fingers down close it again.',
+    follow: { fingers: 3, direction: 'vertical', event: 'board' },
     binds: [
       { fingers: 3, direction: 'up', global: 'pentad:gesture-board-open' },
       { fingers: 3, direction: 'down', global: 'pentad:gesture-board-close' },
@@ -237,12 +240,28 @@ function gestureLine(bind, usingLua) {
   return bind.fingers + ',' + bind.direction + ',' + action;
 }
 
+// The Lua line of a gesture that follows the fingers: each phase sends a `custom` event
+// "pentad-gesture,<event>,<phase>[,...]" (logic/board-gesture.mjs reads it).
+function followLine(follow) {
+  const send = tail => 'hl.dispatch(hl.dsp.event("pentad-gesture,' + follow.event + ',' + tail + '))';
+  return 'hl.gesture({ fingers = ' + follow.fingers + ', direction = ' + JSON.stringify(follow.direction) + ', action = { '
+    + 'start = function() ' + send('start"') + ' end, '
+    + 'update = function(e) ' + send('update," .. e.delta.y .. "," .. e.time_ms') + ' end, '
+    + 'finish = function(e) ' + send('finish," .. tostring(e.cancelled == true)') + ' end } })';
+}
+
 // hyprctl argument lists that add the gestures switched on in `states` (see gestureStates).
 export function gestureCommands(states, usingLua) {
+  const shown = gestures.filter(item => isObject(states) && states[item.id] === true);
+  if (shown.length === 0) return [];
+  if (usingLua) {
+    const lines = [];
+    for (const item of shown)
+      if (item.follow) lines.push(followLine(item.follow));
+      else lines.push(...item.binds.map(bind => gestureLine(bind, true)));
+    return [['hyprctl', 'eval', lines.join('\n')]];
+  }
   const binds = [];
-  for (const item of gestures)
-    if (isObject(states) && states[item.id] === true) binds.push(...item.binds);
-  if (binds.length === 0) return [];
-  if (usingLua) return [['hyprctl', 'eval', binds.map(bind => gestureLine(bind, true)).join('\n')]];
+  for (const item of shown) binds.push(...item.binds);
   return binds.map(bind => ['hyprctl', 'keyword', 'gesture', gestureLine(bind, false)]);
 }

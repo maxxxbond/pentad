@@ -74,7 +74,15 @@ PanelWindow {
     color: 'transparent'
     readonly property bool sideSurface: shownSurface === 'left' || shownSurface === 'right'
     readonly property int panelWidth: 390
-    readonly property int shoulder: Metrics.attachedShoulder
+    // On a transparent bar the side panels do not grow out of the bar: each hangs a small gap below
+    // it with no shoulder, flush with its screen edge, rounded only toward the middle of the screen.
+    readonly property bool detached: services.config.documents.layout.barTransparent === true
+    readonly property int sideGap: detached ? Metrics.space2 : 0
+    // Such a card keeps shadow room above it too, so its host is placed from the screen's top edge
+    // and reaches up over the bar (without input there). Fixed per host, as the layer is.
+    readonly property bool overBar: detached && (surfaceName === 'left' || surfaceName === 'right')
+    readonly property int sideTop: (overBar ? Math.max(0, barWindow.exclusiveZone) : 0) + sideGap
+    readonly property int shoulder: detached && sideSurface ? 0 : Metrics.attachedShoulder
     property int sideSurfaceHeightOverride: 0
     // Transparent room for the overlay shadow on free edges only: never toward the bar seam or a
     // screen edge the surface is flush with.
@@ -87,7 +95,7 @@ PanelWindow {
         : activityWidth + 2 * (shoulder + Metrics.activityPadding) + 2 * shadowRoom
     implicitHeight: parked ? 1 : sideSurface
         ? Math.max(0, sideSurfaceHeightOverride > 0
-            ? Math.min(sideSurfaceHeightOverride, barWindow.screen ? barWindow.screen.height : 800) + bottomRoom
+            ? Math.min(sideSurfaceHeightOverride, barWindow.screen ? barWindow.screen.height : 800) + sideTop + bottomRoom
             : 0)
         : Math.min(Math.max(0, (barWindow.screen ? barWindow.screen.height : 800) - services.config.documents.layout.barHeight - 48),
             Math.max(128, body.implicitHeight + (ownSurface ? 1 : 2) * Metrics.activityPadding)) + bottomRoom
@@ -96,7 +104,7 @@ PanelWindow {
     anchors.left: shownSurface === 'left'
     anchors.right: shownSurface === 'right'
     margins.top: 0
-    exclusionMode: ExclusionMode.Normal
+    exclusionMode: overBar ? ExclusionMode.Ignore : ExclusionMode.Normal
     onOpenChanged: {
         if (open) warm = true;
         if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, open);
@@ -183,7 +191,7 @@ PanelWindow {
             (popup.screen ? popup.screen.x : 0) + (popup.anchors.left ? popup.margins.left
                 : popup.anchors.right ? popup.screen.width - popup.width - popup.margins.right
                 : (popup.screen.width - popup.width) / 2),
-            (popup.screen ? popup.screen.y : 0) + Math.max(0, popup.barWindow.exclusiveZone) + popup.margins.top)
+            (popup.screen ? popup.screen.y : 0) + (popup.overBar ? 0 : Math.max(0, popup.barWindow.exclusiveZone)) + popup.margins.top)
         anchors.fill: parent
         visible: popup.open
         clip: true
@@ -200,6 +208,7 @@ PanelWindow {
             id: attached
             readonly property bool fromLeft: popup.shownSurface === 'left'
             readonly property real baseWidth: Math.max(0, parent.width - popup.shadowRoom)
+            readonly property real hidden: baseWidth * (1 - popup.travel)
             readonly property real pushed: Math.min(popup.shadowRoom, baseWidth * popup.overshoot)
             // The shoulder spreads toward the middle of the screen and the free edge stretches the
             // same way, both inside the shadow room; the panel's box and its content stay put. A
@@ -207,9 +216,14 @@ PanelWindow {
             readonly property real spread: jelly.shoulderFor(popup.shadowRoom - pushed - popup.jellyMargin)
             readonly property var jellyScale: jelly.scaleFor(baseWidth * popup.travel, height,
                 popup.shadowRoom - pushed - Math.max(0, spread), popup.bottomRoom - popup.jellyMargin)
-            x: fromLeft ? -baseWidth * (1 - popup.travel) : popup.shadowRoom + baseWidth * (1 - popup.travel)
+            x: fromLeft ? -hidden : popup.shadowRoom + hidden
+            y: popup.sideTop
             width: baseWidth
-            height: Math.max(0, parent.height - popup.bottomRoom)
+            height: Math.max(0, parent.height - popup.sideTop - popup.bottomRoom)
+            shoulderSize: popup.shoulder
+            cornerRadius: popup.detached ? Metrics.attachedRadius : 0
+            roundBottom: popup.sideSurfaceHeightOverride > 0
+            edgeRoom: popup.detached ? popup.shadowRoom : 0
             slack: popup.shadowRoom
             stretch: pushed + (jellyScale.along - 1) * baseWidth * popup.travel
             neck: spread
@@ -271,6 +285,9 @@ PanelWindow {
             across: jellyScale.across
             neck: spread
             visible: !popup.sideSurface
+            // Under a transparent bar there is no bar to wrap the body in: a body with its own card
+            // shows that card alone.
+            drawn: !(popup.detached && popup.ownSurface)
             // In the bar's colour: the bar wraps what opens from it. A body that draws its own card (the
             // centre's notch, hanging from the island's lit item) sits right under the bar's edge.
             enabled: popup.surface !== ''

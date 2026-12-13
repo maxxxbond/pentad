@@ -1,5 +1,5 @@
 import { widgetSlots } from './plugin-manifest.mjs';
-import { validatePlacementSettings } from './pentads.mjs';
+import { repairPlacementSettings } from './pentads.mjs';
 import { isHexColor, resolveTheme } from './theme.mjs';
 import { DEFAULT_ORGANIZER, parseOrganizer } from './organizer.mjs';
 import { notificationStyles, parseNotificationArchive } from './notifications.mjs';
@@ -63,7 +63,7 @@ export const defaults = {
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
-    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false },
+    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false, barTransparent: false },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
@@ -139,7 +139,7 @@ export function parseDocument(name, text) {
     } else if (name === 'layout') {
       if (value.schemaVersion !== 1 || !Number.isInteger(value.barHeight) || value.barHeight < 28 || value.barHeight > 40)
         throw new Error('Invalid layout version or bar height');
-      for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery', 'barAutoHide'])
+      for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery', 'barAutoHide', 'barTransparent'])
         if (typeof value[key] !== 'boolean') throw new Error('Invalid layout toggle');
       if (!['stacked', 'emphasis', 'inline'].includes(value.clockLayout)) throw new Error('Invalid clock layout');
       if (!Number.isInteger(value.clockSize) || value.clockSize < 14 || value.clockSize > 22) throw new Error('Invalid clock size');
@@ -170,9 +170,9 @@ export function parseDocument(name, text) {
           || !slots.includes(normalizeSlot(placement.slot)) || typeof placement.enabled !== 'boolean' || !object(placement.settings))
           throw new Error('Invalid or duplicate widget placement');
         ids.add(placement.instanceId);
-        let settings = Object.assign({}, placement.settings);
-        const reserved = validatePlacementSettings(settings);
-        if (!reserved.ok) throw new Error('Invalid widget placement settings: ' + reserved.errors.join('; '));
+        // A broken placement key (an empty _zones written by an older editor, say) is dropped so the
+        // widget falls back to its slot, instead of the whole layout failing to load.
+        let settings = repairPlacementSettings(placement.settings).settings;
         if (placement.moduleId === 'pentad.weather' && Object.prototype.hasOwnProperty.call(settings, 'location')) {
           const oldLocation = object(settings.location) ? settings.location : {};
           settings = {

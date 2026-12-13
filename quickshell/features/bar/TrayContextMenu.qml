@@ -14,7 +14,8 @@ Item {
     property bool grabFocus: true
     property var entriesOverride: null
     // Rows of the shell's own, shown under the app's menu (or alone when the app has none).
-    property var extraEntries: []
+    // An alias, not a copy: a second list bound across re-ran the level's `entries` as it was built (a binding loop).
+    property alias extraEntries: menuLevel.extraEntries
     property string placement: "below"
     property color fill: Theme.tokens.surface
     readonly property bool opened: menuLevel.opened
@@ -48,7 +49,6 @@ Item {
         services: root.services
         menuHandle: root.menuHandle
         entriesOverride: root.entriesOverride
-        extraEntries: root.extraEntries
         placement: root.placement
         fill: root.fill
         ownerMenu: root

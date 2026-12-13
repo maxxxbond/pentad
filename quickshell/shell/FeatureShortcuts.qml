@@ -76,6 +76,9 @@ Scope {
         case 'game-overlay':
             services.instantReplay.toggleOverlay();
             break;
+        case 'capture-pin-close':
+            services.capturePins.closeLast();
+            break;
         case 'tools':
             togglePopup('left');
             break;

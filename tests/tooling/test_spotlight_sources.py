@@ -255,6 +255,23 @@ class BuiltinSourcesTest(unittest.TestCase):
         self.assertEqual(items[0]['cover'], str(data / 'coverart' / 'osu.jpg'))
         self.assertEqual(items[0]['icon'], str(icons / 'lutris_osu.png'))
 
+    def test_games_reads_epic_launcher_manifests(self):
+        manifests = self.home / '.config/Epic/EpicGamesLauncher/Data/Manifests'
+        manifests.mkdir(parents=True)
+        (manifests / 'a.item').write_text(json.dumps({
+            'AppName': 'Fortnite', 'DisplayName': 'Fortnite', 'CatalogNamespace': 'fn',
+            'CatalogItemId': '4fe75bbc', 'InstallLocation': str(self.home)}))
+        (manifests / 'half.item').write_text(json.dumps({
+            'AppName': 'Half', 'DisplayName': 'Half', 'CatalogNamespace': 'x', 'CatalogItemId': 'y',
+            'bIsIncompleteInstall': True}))
+        (manifests / 'broken.item').write_text('{not json')
+        items = sources.games()
+        self.assertEqual([item['title'] for item in items], ['Fortnite'])
+        self.assertEqual(items[0]['subtitle'], 'Epic Games')
+        self.assertEqual(items[0]['actions'][0], {
+            'label': 'Play game', 'open': 'com.epicgames.launcher://apps/fn%3A4fe75bbc%3AFortnite?action=launch&silent=true'})
+        self.assertEqual(items[0]['actions'][1], {'label': 'Open folder', 'open': str(self.home)})
+
     def test_games_survive_broken_launcher_files(self):
         (self.home / '.local/share/Steam/steamapps').mkdir(parents=True)
         (self.home / '.local/share/Steam/steamapps/libraryfolders.vdf').write_text('"libraryfolders" { "0" { "path" ')

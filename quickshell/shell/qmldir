@@ -4,6 +4,7 @@ IpcBridge 1.0 IpcBridge.qml
 LayoutEditWindow 1.0 LayoutEditWindow.qml
 PopupManager 1.0 PopupManager.qml
 SurfaceHost 1.0 SurfaceHost.qml
+ActivityStage 1.0 ActivityStage.qml
 NavigationHost 1.0 NavigationHost.qml
 SpotlightHost 1.0 SpotlightHost.qml
 SpotlightEmojiGrid 1.0 SpotlightEmojiGrid.qml

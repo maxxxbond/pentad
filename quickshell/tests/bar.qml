@@ -68,6 +68,7 @@ ShellRoot {
         readonly property var popups: root.nativeServices.popups
         readonly property var shelf: root.nativeServices.shelf
         readonly property QtObject desktop: QtObject {
+            signal commandFinished(string requestId, var result)
             property var commands: []
             function command(name) { commands = commands.concat([name]); return 'fixture-' + commands.length; }
             readonly property var state: ({ kind: 'ready', value: { recording: false, keyboardLayout: 'EN',
@@ -239,6 +240,7 @@ ShellRoot {
             function adjustVolume(kind, steps) { return ''; }
         }
         readonly property QtObject desktop: QtObject {
+            signal commandFinished(string requestId, var result)
             property bool recording: false
             function command(name) { return ''; }
             // No keyboard layout either: the tray and the layout label are what this side can spare.

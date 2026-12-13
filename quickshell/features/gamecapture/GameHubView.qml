@@ -94,7 +94,16 @@ Item {
         if (!argv.length || services.preview || services.safeMode)
             return;
         closeRequested();
+        if (services.gameLaunch)
+            services.gameLaunch.warnAnticheat(Library.anticheatProblem(services.i18n, game, services.gameLaunch.anticheat));
         capture.launchGame(argv);
+    }
+    function openGuide() {
+        const guide = services.gameLaunch && services.gameLaunch.anticheat ? services.gameLaunch.anticheat.guide : '';
+        if (typeof guide === 'string' && guide.startsWith('https://') && !services.preview) {
+            closeRequested();
+            Qt.openUrlExternally(guide);
+        }
     }
 
     focus: true
@@ -349,6 +358,7 @@ Item {
                 library: root.library
                 featured: root.featured
                 onLaunchRequested: game => root.launch(game)
+                onGuideRequested: root.openGuide()
                 onCloseRequested: root.closeRequested()
                 onClipsRequested: title => {
                     replaysTab.showGame(title);

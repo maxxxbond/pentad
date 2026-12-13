@@ -7,7 +7,7 @@ import { builtinOnly, exposed, externalServices, forwarded, forwardedFunctions, 
 const read = name => readFileSync(new URL(`../../quickshell/${name}`, import.meta.url), 'utf8');
 const repoFile = name => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
 
-test('the widget services facade forwards every container member except the worker, the Models page state, drag motion, the game launch option, the window mode, game adapters, the interface sounds, the firewall and privacy', () => {
+test('the widget services facade forwards every container member except the worker, the Models page state, drag motion, the game launch option, the window mode, game adapters, the interface sounds, the firewall, privacy and compressed memory', () => {
   const container = read('services/Services.qml');
   // Top-level members of the container: one indent level inside the root object.
   const properties = [...container.matchAll(/^ {4}(?:readonly )?property [\w.]+ (\w+)\b/gm)].map(match => match[1]);
@@ -15,8 +15,8 @@ test('the widget services facade forwards every container member except the work
   assert.ok(properties.includes('worker') && properties.includes('capabilities') && properties.includes('audio'));
   assert.deepEqual(functions.sort(), ['brightnessFor', 'plural', 'releaseBrightness', 'text']);
 
-  assert.deepEqual([...withheld], ['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy'],
-    'only the worker, the Models page state, drag motion, the game launch option, the window mode, game adapters, the interface sounds, the firewall and privacy are withheld');
+  assert.deepEqual([...withheld], ['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram'],
+    'only the worker, the Models page state, drag motion, the game launch option, the window mode, game adapters, the interface sounds, the firewall, privacy and compressed memory are withheld');
   assert.deepEqual([...builtinOnly], ['chat']);
   assert.deepEqual([...forwarded, ...builtinOnly, ...withheld, 'capabilities'].sort(), [...properties].sort(),
     'a member added to Services.qml must be forwarded (or deliberately withheld) in logic/widget-services.mjs');

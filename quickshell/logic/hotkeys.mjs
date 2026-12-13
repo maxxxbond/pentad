@@ -70,6 +70,8 @@ export const ACTIONS = Object.freeze([
   action('capture-game-screenshot', 'capture', 'Game screenshot', 'Alt+F1'),
   // The game hub (shell/GameOverlayHost.qml): what runs now, the library, replays and stats.
   action('game-overlay', 'capture', 'Game hub', 'Alt+Z'),
+  // Pinned captures (services/CapturePins.qml) float above windows; this closes the newest one.
+  action('capture-pin-close', 'capture', 'Close the last pin', 'Super+Shift+Escape'),
 
   action('text-translate', 'text', 'Translate', 'Super+Alt+T', { instant: 'translate' }),
   action('text-clean', 'text', 'Clean up', '', { instant: 'clean' }),

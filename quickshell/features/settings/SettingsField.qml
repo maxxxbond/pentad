@@ -254,10 +254,12 @@ SettingsRow {
                 : field.item.panel === "important-notifications" ? importantComponent
                 : field.item.panel === "game-apps" ? gameAppsComponent
                 : field.item.panel === "game-launch" ? gameLaunchComponent
+                : field.item.panel === "game-stores" ? gameStoresComponent
                 : field.item.panel === "game-profiles" ? gameProfilesComponent
                 : field.item.panel === "game-adapters" ? gameAdaptersComponent
                 : field.item.panel === "drag-motion" ? dragMotionComponent
                 : field.item.panel === "firewall" ? firewallComponent
+                : field.item.panel === "zram" ? zramComponent
                 : field.item.panel === "gamepad" ? gamepadComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
@@ -315,6 +317,10 @@ SettingsRow {
         SettingsGameLaunch { services: field.services }
     }
     Component {
+        id: gameStoresComponent
+        SettingsGameStores { services: field.services }
+    }
+    Component {
         id: gameProfilesComponent
         SettingsGameProfiles { services: field.services }
     }
@@ -332,6 +338,10 @@ SettingsRow {
     Component {
         id: firewallComponent
         SettingsFirewallPanel { services: field.services }
+    }
+    Component {
+        id: zramComponent
+        SettingsZramPanel { services: field.services }
     }
     Component {
         id: dragMotionComponent

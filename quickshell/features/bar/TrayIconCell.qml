@@ -97,15 +97,23 @@ Item {
         color: Theme.tokens.accent
     }
 
-    Keys.onPressed: function(event) {
-        if (event.isAutoRepeat || cell.blocked || !cell.nativeItem) return
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+    // Enter, Return and Space activate the icon; the Menu key and Shift+F10 open its menu. Returns
+    // whether the key was handled.
+    function handleKey(key, modifiers) {
+        if (cell.blocked || !cell.nativeItem) return false
+        if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space) {
             cell.activate()
-            event.accepted = true
-        } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-            cell.openMenu(true)
-            event.accepted = true
+            return true
         }
+        if (key === Qt.Key_Menu || (key === Qt.Key_F10 && (modifiers & Qt.ShiftModifier))) {
+            cell.openMenu(true)
+            return true
+        }
+        return false
+    }
+
+    Keys.onPressed: function(event) {
+        if (!event.isAutoRepeat && cell.handleKey(event.key, event.modifiers)) event.accepted = true
     }
 
     MouseArea {

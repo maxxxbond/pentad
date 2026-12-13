@@ -6,7 +6,6 @@ import Quickshell.Wayland
 import qs.components
 import qs.theme
 import '../media'
-import '../center'
 import '../../logic/media.mjs' as MediaLogic
 import '../../logic/playback-clock.mjs' as PlaybackClock
 import '../../logic/lyrics.mjs' as LyricsLogic
@@ -211,7 +210,8 @@ Item {
         heldSlots = islandHovered ? liveSlots : null;
         if (!islandHovered) hoverPart = '';
     }
-    readonly property bool changeWaiting: holding && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
+    // Nothing is held until heldSlots is set: between the two assignments above, holding is already true.
+    readonly property bool changeWaiting: holding && heldSlots !== null && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
     // The held slots keep their shape; their numbers come from the live ones while the shape matches.
     readonly property var slots: !changeWaiting ? liveSlots : heldSlots
     readonly property var activity: slots.main
@@ -265,23 +265,21 @@ Item {
     readonly property bool karaoke: services.activity.karaoke && !!player
     readonly property bool menuOpen: services.popups.isOpen('activity', outputId)
     // The notch: while the island's panel is open the island widens to the panel's width (the panel says
-    // it on services.activity.notchWidth) and holds the row of what runs now; the panel hangs from it as
-    // one shape. The bubble joins the row, so it folds away.
+    // it on services.activity.notchWidth) and steps aside for the notch's row, which the panel draws over
+    // it. The bubble joins the row, so it folds away.
     readonly property real askedNotchWidth: services.activity && services.activity.notchWidth > 0 ? services.activity.notchWidth : 0
     property real notchWidth: 0
     onAskedNotchWidthChanged: if (askedNotchWidth > 0) notchWidth = askedNotchWidth
     readonly property bool notchOpen: menuOpen && askedNotchWidth > 0 && !expanded
-    property real notchProgress: notchOpen ? 1 : 0
-    Behavior on notchProgress { PentadSpatialAnimation {} }
-    readonly property bool musicAvailable: !!player || !(services.config && services.config.documents.interface
-        && services.config.documents.interface.idlePlayer === false)
+    // The island follows its own output's notch (CenterPanel lead), so it makes room and gives its face
+    // away in step with the card instead of on a clock of its own.
+    readonly property real notchProgress: !expanded && services.activity && services.activity.notchOutput === outputId
+        ? Math.max(0, Math.min(1, services.activity.notchLead || 0)) : 0
     // Important notifications (logic/important.mjs): their light is the island's last cell and the
     // notch row's last item; a press on it opens their scene.
     readonly property var importantLight: services.notifications && services.notifications.importantLight
         ? services.notifications.importantLight : null
     readonly property bool importantHidden: !!services.notifications && services.notifications.importantHidden === true
-    readonly property var notchTabs: CenterLogic.notchTabs(panelActivities, musicAvailable, importantLight)
-    readonly property string notchScene: CenterLogic.notchScene(notchTabs, services.activity ? services.activity.scene || '' : '')
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
     readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
@@ -323,8 +321,31 @@ Item {
     readonly property string pointerPart: sideHover.hovered ? 'side' : hover.hovered || expandedHover.hovered ? 'main'
         : dropHover.hovered ? shownDropOwner : ''
     onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
-    readonly property bool mainHovered: islandHovered && hoverPart === 'main'
-    readonly property bool sideHovered: islandHovered && hoverPart === 'side'
+    // A place with the keyboard (the bar's Focus the bar, Super+F2) counts as one under the pointer,
+    // so its card drops for the keyboard too.
+    property string keyPart: ''
+    readonly property bool mainHovered: (islandHovered && hoverPart === 'main') || keyPart === 'main'
+    readonly property bool sideHovered: (islandHovered && hoverPart === 'side') || keyPart === 'side'
+    function keyFocus(part, focused) {
+        if (focused) keyPart = part;
+        else if (keyPart === part) keyPart = '';
+    }
+    // Keys on a place of the island while the bar has the keyboard. Left and Right step between the
+    // places (BarFace). Enter runs the card's action when the card has one, else does what a click does;
+    // Space always does what a click does; the menu key (or Shift+F10) opens the island's menu.
+    function keyPress(event, part) {
+        const view = part === 'side' ? sideView : activityView;
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            press(Qt.LeftButton, part, !!view && !!view.action);
+        } else if (event.key === Qt.Key_Space) {
+            press(Qt.LeftButton, part);
+        } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            press(Qt.RightButton, part);
+        } else {
+            return;
+        }
+        event.accepted = true;
+    }
     property real hoverProgress: mainHovered ? 1 : 0
     Behavior on hoverProgress { PentadEffectsAnimation {} }
     readonly property real renderedHeight: implicitHeight
@@ -446,7 +467,9 @@ Item {
     readonly property real activityWidth: Math.min(activityRow.maximumWidth, activityRow.implicitWidth)
     property real restWidth: player ? 240 : activity ? activityWidth : Metrics.logo
     Behavior on restWidth { PentadSpatialAnimation {} }
-    property real restHeight: pill ? Metrics.space6 : Metrics.logo
+    // Under a transparent bar the island sits in its capsule one layer padding in from the edge, at
+    // the height of every inner capsule on that bar (the logo's, the telemetry's, the tools').
+    property real restHeight: pill && services.config.documents.layout.barTransparent !== true ? Metrics.space6 : Metrics.logo
     Behavior on restHeight { PentadSpatialAnimation { speed: 'fast' } }
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
     property real pillShown: pill ? 1 : 0
@@ -541,6 +564,12 @@ Item {
             anchors.fill: parent
             objectName: 'island-menu-trigger'
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: IslandLogic.spokenName(root.activityView, root.player, root.text)
+            Accessible.onPressAction: root.press(Qt.LeftButton, 'main')
+            Keys.onPressed: function(event) { root.keyPress(event, 'main') }
+            onActiveFocusChanged: root.keyFocus('main', activeFocus)
             // While recording or in a focus session, the island is the stop button, as its hover state says.
             // A right click always opens the island's menu (the music card and the sound mix), so a game
             // waiting in the background still reaches its levels.
@@ -825,6 +854,12 @@ Item {
             objectName: 'island-side-trigger'
             enabled: !!root.sideActivity
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            activeFocusOnTab: enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: IslandLogic.spokenName(root.sideView, null, root.text)
+            Accessible.onPressAction: root.press(Qt.LeftButton, 'side')
+            Keys.onPressed: function(event) { root.keyPress(event, 'side') }
+            onActiveFocusChanged: root.keyFocus('side', activeFocus)
             onPressed: function(mouse) { root.press(mouse.button, 'side') }
             onWheel: function(wheel) { root.handleWheel(wheel, 'side') }
         }
@@ -863,65 +898,35 @@ Item {
             objectName: 'island-important-trigger'
             enabled: root.lightProgress > 0
             acceptedButtons: Qt.LeftButton
+            activeFocusOnTab: enabled
+            Keys.onPressed: function(event) {
+                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space) return;
+                root.openScene('important');
+                event.accepted = true;
+            }
+            Accessible.onPressAction: root.openScene('important')
             Accessible.role: Accessible.Button
             Accessible.name: root.importantLight ? root.plural(root.importantLight.count, '{count} important notification', '{count} important notifications') : ''
             onPressed: root.openScene('important')
         }
         HoverHandler { id: lightHover; blocking: false; enabled: root.lightProgress > 0 }
     }
-    // The island grown into the notch's top: the island's colour from its top to the bar's lower edge,
-    // where the panel's own surface carries on, and in it the row of what runs now. A click on the row
-    // shows that scene in the panel; the rest of the island stays the island (a press closes the panel).
-    Item {
+    // Under the open notch the island's own pill gives way to the bar's colour. The notch itself (the
+    // row of what runs now, the tab that rises from it and the card under the bar) is one shape drawn
+    // above the bar in the bar's window (shell/ActivityStage.qml, features/center/CenterPanel.qml); the
+    // island only makes room for it, so the bar's neighbours stand clear of the row.
+    Rectangle {
         id: notchFace
         objectName: 'island-notch'
         x: root.mainX
         width: root.mainWidth
-        height: Math.max(root.height, root.barHeight - root.windowOrigin.y)
+        height: root.height
         opacity: Math.max(0, 2 * root.notchProgress - 1)
         visible: root.notchProgress > 0
-        // The tab's outline goes on past the bar's edge; the panel under the bar draws that part.
-        clip: true
-        // The row stands on the bar: the island's own pill gives way to the bar's colour, and only the lit
-        // item rises out of the notch below as a tab.
-        Rectangle {
-            anchors.fill: parent
-            radius: root.height / 2 * (1 - root.notchProgress)
-            color: Theme.tokens.surface
-        }
-        NotchTabs {
-            id: notchRow
-            y: Math.round((root.height - height) / 2)
-            width: parent.width
-            height: implicitHeight
-            tabFill: root.services.activity && root.services.activity.notchFill && root.services.activity.notchFill.a > 0 ? root.services.activity.notchFill : Theme.tokens.surfaceRaised
-            enabled: root.notchOpen
-            tabs: root.notchTabs
-            current: root.notchScene
-            musicCover: root.services.activity && root.services.activity.notchCover ? root.services.activity.notchCover : ''
-            musicTitle: root.player ? root.player.title || '' : ''
-            sharing: root.importantHidden
-            text: root.text
-            plural: root.plural
-            // Another item switches the scene in place; the lit one again closes the notch.
-            onPicked: key => root.openScene(key)
-            onLitXChanged: if (root.services.activity && root.services.activity.notchTabX !== undefined) root.services.activity.notchTabX = litX
-            onLitWidthChanged: if (root.services.activity && root.services.activity.notchTabWidth !== undefined) root.services.activity.notchTabWidth = litWidth
-        }
-        // How far the tab's top stands above the bar's edge, and how wide the row needs the notch, so
-        // the panel draws the same outline from the edge down.
-        Binding {
-            when: !!root.services.activity && root.services.activity.notchTabRise !== undefined
-            target: root.services.activity
-            property: 'notchTabRise'
-            value: notchFace.height - notchRow.y
-        }
-        Binding {
-            when: !!root.services.activity && root.services.activity.notchRowWidth !== undefined
-            target: root.services.activity
-            property: 'notchRowWidth'
-            value: notchRow.implicitWidth
-        }
+        // Under a transparent bar the island stays a capsule: the card hangs apart from it.
+        radius: root.services.config.documents.layout.barTransparent === true ? root.height / 2
+            : root.height / 2 * (1 - root.notchProgress)
+        color: Theme.tokens.surface
     }
     PanelWindow {
         id: overhang

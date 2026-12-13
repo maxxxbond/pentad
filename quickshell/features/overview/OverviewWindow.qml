@@ -29,8 +29,16 @@ Item {
         || navigation.selectedWorkspaceId || anchorOutput?.activeWorkspaceId || pageIds[0])
     readonly property var sceneClients: clientsFor(sceneWorkspaceId)
     // A workspace card shows its monitor's work area; a Play card takes the game window's shape.
+    // While a window is dragged each section grows an empty field that opens a new workspace of its
+    // kind: always one for ordinary workspaces, and one in Play when the window is a game.
+    readonly property bool dragging: !!navigation.dragToken && navigation.moveState?.kind === 'dragging'
+    readonly property var draggedClient: dragging
+        ? clients.find(c => c.instanceId === navigation.dragToken?.ref?.instanceId) || null : null
+    readonly property bool offerSpace: dragging
+    readonly property bool offerPlay: dragging && Presentation.isGameWindow(draggedClient)
     readonly property var layout: Layout.overviewBoardLayout(width, height, {
         count: board.spaces.length, games: board.games.length, pinned: pinnedClients.length > 0,
+        newSpace: offerSpace, newPlay: offerPlay,
         aspect: anchorAspect(), gameAspects: board.games.map(id => {
             const area = contentAreaFor(workspaceFor(id));
             return area.height / area.width;
@@ -353,6 +361,25 @@ Item {
                 dragLayer: dragOverlay; captureIds: root.captureIds; capturePool: captures
             }
         }
+    }
+    NewSpaceField {
+        visible: !!root.layout.newCell
+        x: root.layout.newCell?.x ?? 0; y: root.layout.newCell?.y ?? 0
+        width: root.layout.newCell?.width ?? 0; height: root.layout.newCell?.height ?? 0
+        services: root.services; navigation: root.navigation
+        workspaceId: root.board.newId
+        workarea: root.workareaFor(null)
+        cellPadding: root.layout.padding; headerHeight: root.layout.headerHeight
+    }
+    NewSpaceField {
+        visible: !!root.layout.newGameCell
+        x: root.layout.newGameCell?.x ?? 0; y: root.layout.newGameCell?.y ?? 0
+        width: root.layout.newGameCell?.width ?? 0; height: root.layout.newGameCell?.height ?? 0
+        services: root.services; navigation: root.navigation
+        workspaceId: root.board.newPlayId
+        workarea: root.workareaFor(null)
+        play: true
+        cellPadding: root.layout.padding
     }
     PentadText {
         visible: root.status.length > 0

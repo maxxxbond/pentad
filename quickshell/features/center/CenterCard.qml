@@ -40,6 +40,25 @@ Item {
     Accessible.name: accessibleName
     Accessible.onPressAction: if (pressable)
         card.activated()
+    // A pressable card is a button for the keyboard too: Tab reaches it, Enter or Space presses it. Only
+    // the keyboard gives an Item focus, so its edge shows for keyboard focus only.
+    activeFocusOnTab: pressable && visible
+    Keys.onPressed: function (event) {
+        if (!card.pressable || (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space))
+            return;
+        card.activated();
+        event.accepted = true;
+    }
+    Rectangle {
+        objectName: "center-card-focus-edge"
+        anchors.fill: parent
+        visible: card.activeFocus
+        z: 2
+        radius: Metrics.radiusBlock
+        color: "transparent"
+        border.width: Metrics.focusRing
+        border.color: Theme.tokens.accent
+    }
 
     Rectangle {
         anchors.fill: parent

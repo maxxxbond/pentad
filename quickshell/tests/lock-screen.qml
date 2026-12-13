@@ -52,6 +52,10 @@ ShellRoot {
         property string draft: ""
         property string held: ""
         property int answers: 0
+        property bool banned: false
+        property real banUntil: 0
+        property real banLeft: 0
+        property int triesLeft: -1
         signal unlocked
 
         function apply(next) {
@@ -65,6 +69,10 @@ ShellRoot {
             }
         }
         function submit(typed) {
+            if (banned) {
+                draft = "";
+                return;
+            }
             const result = LockLogic.submit(state, typed.length > 0);
             if (result.action === "none")
                 return;
@@ -134,12 +142,25 @@ ShellRoot {
                 fakeAuth.draft = "abc";
                 break;
             case 1:
-                root.check("typed-text-shows-as-dots", field && field.length === 3 && !field.visibleAnswer, field && field.length);
+                root.check("typed-text-shows-as-dots", field && field.length === 3 && !field.showsText, field && field.length);
+                field.reveal = true;
+                root.check("eye-shows-the-typed-text", field.showsText);
+                fakeAuth.triesLeft = 1;
                 fakeAuth.submit("wrong");
                 break;
             case 2:
                 root.check("wrong-password-counts-and-clears", fakeAuth.attempts === 1 && fakeAuth.draft === "" && field.length === 0);
-                root.check("wrong-password-is-said", surface.notice === lockContext.text("Wrong password") && surface.showNotice, surface.notice);
+                root.check("wrong-password-is-said", surface.notice === lockContext.text("Wrong password") + " · " + lockContext.plural(1, "{count} try left", "{count} tries left") && surface.showNotice, surface.notice);
+                root.check("next-password-starts-hidden", !field.reveal);
+                fakeAuth.triesLeft = -1;
+                fakeAuth.banned = true;
+                fakeAuth.banUntil = 1;
+                fakeAuth.banLeft = 462;
+                fakeAuth.draft = "abc";
+                root.check("ban-says-when-it-ends", surface.notice === lockContext.text("Too many attempts. Try again in {time}", { time: "7:42" }), surface.notice);
+                fakeAuth.submit("right");
+                root.check("ban-sends-nothing", !fakeAuth.unlockedState);
+                fakeAuth.banned = false;
                 root.check("wrong-password-draws-the-error-edge", field.failed);
                 fakeAuth.submit("otp");
                 break;

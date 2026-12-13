@@ -6,6 +6,9 @@ import qs.theme
 // A capture pinned over the desktop (services/CapturePins.qml): the picture with room for its
 // shadow around it. Drag moves it, the wheel zooms around the pointer, a double click returns it
 // to the size it was taken at, a middle click closes it. Copy and Close show on hover.
+// A click also gives the pin the keyboard: Escape or Delete closes it, Ctrl+C copies, + and - zoom,
+// 0 returns it to the size it was taken at, the arrows move it (Shift for longer steps). Without a
+// pointer, the `capture-pin-close` shortcut (Super+Shift+Escape) closes the newest pin.
 // shell/PinHost.qml puts each one in its own layer window.
 Item {
     id: root
@@ -25,9 +28,61 @@ Item {
     readonly property real placeY: dragging ? dragY : pin ? pin.y : 0
     // Shown while the pointer is over the pin; `forceControls` keeps them for a picture of them.
     property bool forceControls: false
-    readonly property bool showControls: forceControls || pictureArea.containsMouse || copyButton.hovered || closeButton.hovered || zoomButton.hovered
+    // The controls also stay while the pin has the keyboard, so it shows which pin the keys reach.
+    readonly property bool showControls: forceControls || activeFocus || pictureArea.containsMouse || copyButton.hovered || closeButton.hovered || zoomButton.hovered
     implicitWidth: pictureWidth + 2 * room
     implicitHeight: pictureHeight + 2 * room
+    focus: true
+
+    function moveBy(dx, dy) {
+        if (root.pin)
+            root.store.move(root.pin.id, root.pin.x + dx, root.pin.y + dy);
+    }
+    function zoomBy(factor) {
+        if (root.pin)
+            root.store.zoom(root.pin.id, factor, root.pictureWidth / 2, root.pictureHeight / 2);
+    }
+    Keys.onPressed: function (event) {
+        if (!root.pin || root.dragging)
+            return;
+        if (event.matches(StandardKey.Copy)) {
+            root.store.copy(root.pin.id);
+            event.accepted = true;
+            return;
+        }
+        const step = (event.modifiers & Qt.ShiftModifier) !== 0 ? Metrics.space4 * 4 : Metrics.space2;
+        switch (event.key) {
+        case Qt.Key_Escape:
+        case Qt.Key_Delete:
+            root.store.close(root.pin.id);
+            break;
+        case Qt.Key_Plus:
+        case Qt.Key_Equal:
+            root.zoomBy(1.1);
+            break;
+        case Qt.Key_Minus:
+            root.zoomBy(1 / 1.1);
+            break;
+        case Qt.Key_0:
+            root.store.resetZoom(root.pin.id);
+            break;
+        case Qt.Key_Left:
+            root.moveBy(-step, 0);
+            break;
+        case Qt.Key_Right:
+            root.moveBy(step, 0);
+            break;
+        case Qt.Key_Up:
+            root.moveBy(0, -step);
+            break;
+        case Qt.Key_Down:
+            root.moveBy(0, step);
+            break;
+        default:
+            return;
+        }
+        event.accepted = true;
+    }
 
     ContinuousSurface {
         id: frame
@@ -62,6 +117,7 @@ Item {
             property real pressX: 0
             property real pressY: 0
             onPressed: function (mouse) {
+                root.forceActiveFocus();
                 if (mouse.button !== Qt.LeftButton)
                     return;
                 pressX = mouse.x;

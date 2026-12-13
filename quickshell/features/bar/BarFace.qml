@@ -16,7 +16,26 @@ Item {
     property bool workspaceHeld: false
     property var brightness: null
     readonly property var layout: services.config.documents.layout
-    property real horizontalInset: Math.min(24, Math.max(12, Math.round(width * 0.0125)))
+    // Settings → Bar → Transparent background: no strip at rest, so the wallpaper shows to the top edge.
+    // The parts that sit on the strip (the window title, the status row) get capsules of the strip's
+    // colour, and the capsules that are there anyway (workspaces, island, wings) stay as they are. The
+    // strip fills in only while the bar has the keyboard and while karaoke hangs from the island,
+    // which flows out of the strip's lower edge. Menus do not need it: under a transparent bar each
+    // one is a card of its own a small gap below (AttachedPopover, SurfaceHost `detached`).
+    readonly property bool transparent: layout.barTransparent === true
+    readonly property bool stripShown: !transparent || keyboardActive
+        || (!!services.activity && services.activity.karaoke === true)
+    property real stripOpacity: stripShown ? 1 : 0
+    Behavior on stripOpacity { PentadEffectsAnimation {} }
+    // A capsule is the workspace capsule's height, a hair inside the bar; its ends keep the same hair
+    // from the screen's sides.
+    readonly property real plateHeight: Math.min(36, height - 4)
+    readonly property real platePad: Metrics.space3
+    // A plate holds its slot as it is: every widget in a slot already keeps 4 px on each side
+    // (BarSlot), the same padding as above and below a 28 px capsule in a 36 px plate and round the
+    // island's open card (CenterPanel capsulePad). The centre's plates stand a plate's gap apart.
+    readonly property real centerGap: transparent ? Metrics.space2 : Metrics.centerGap
+    property real horizontalInset: Math.min(24, Math.max(transparent ? platePad + (height - plateHeight) / 2 : 12, Math.round(width * 0.0125)))
     readonly property real islandCenter: center.x + activity.x + activity.width / 2
     readonly property real centerLeft: center.x
     readonly property real centerRight: center.x + center.width
@@ -159,7 +178,55 @@ Item {
         return placements.some(function(item) { return item.moduleId === 'pentad.clock'; });
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.tokens.surface }
+    Rectangle {
+        objectName: "bar-strip"
+        anchors.fill: parent
+        color: Theme.tokens.surface
+        opacity: root.stripOpacity
+        visible: opacity > 0
+    }
+    // The island's capsule in the transparent bar: the idle island is the logo alone, which the
+    // wallpaper would swallow; around a running island it is a thin ring of the strip's colour.
+    Rectangle {
+        objectName: "bar-island-plate"
+        visible: root.transparent && activity.width > 0 && opacity > 0
+        // The open notch's row is its own capsule, which the card flows out of: the plate gives way.
+        opacity: root.services.activity && root.services.activity.notchOutput === root.outputId
+            ? 1 - Math.max(0, Math.min(1, 2 * (root.services.activity.notchLead || 0))) : 1
+        width: Math.max(activity.width, root.plateHeight)
+        height: root.plateHeight
+        x: center.x + activity.x + (activity.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
+        radius: height / 2
+        color: Theme.tokens.surface
+    }
+    // The telemetry's and the tools' plates: their own capsules sit inside, one padding in.
+    Repeater {
+        model: root.transparent ? [telemetry, tools] : []
+        delegate: Rectangle {
+            required property Item modelData
+            objectName: "bar-centre-plate"
+            visible: modelData.enabled && modelData.width > 0
+            opacity: modelData.opacity
+            x: center.x + modelData.x
+            width: modelData.width
+            height: root.plateHeight
+            anchors.verticalCenter: parent.verticalCenter
+            radius: height / 2
+            color: Theme.tokens.surface
+        }
+    }
+    // The status row's capsule in the transparent bar (the title's own lives in the title).
+    Rectangle {
+        objectName: "bar-right-plate"
+        visible: root.transparent && right.width > 0
+        x: right.x - root.platePad
+        width: right.width + 2 * root.platePad
+        height: root.plateHeight
+        anchors.verticalCenter: parent.verticalCenter
+        radius: height / 2
+        color: Theme.tokens.surface
+    }
     MouseArea {
         anchors.fill: parent
         property real leftWheelRemainder: 0
@@ -230,20 +297,33 @@ Item {
                 ? Workspaces.activeTitleState(root.workspaceState.value, root.outputId) : null
             readonly property bool desktop: !!titleState && titleState.kind === 'desktop'
             readonly property real room: Math.max(0, center.x - left.x - x - 8)
+            // Room for the capsule around the text in the transparent bar.
+            readonly property real pad: root.transparent ? root.platePad : 0
+            readonly property real inkWidth: desktop ? desktopIdentity.implicitWidth : Math.max(appLine.implicitWidth, titleLine.implicitWidth)
             visible: root.layout.showActiveTitle && root.titleRoom >= root.titleMinimum && !!titleState
-            width: visible ? Math.min(desktop ? desktopIdentity.implicitWidth : 320, room) : 0
+            width: visible ? Math.min((desktop ? desktopIdentity.implicitWidth : 320) + 2 * pad, room) : 0
             height: parent.height
             clip: true
+            Rectangle {
+                objectName: "active-window-title-plate"
+                visible: root.transparent
+                width: Math.min(parent.width, activeTitle.inkWidth + 2 * activeTitle.pad)
+                height: root.plateHeight
+                anchors.verticalCenter: parent.verticalCenter
+                radius: height / 2
+                color: Theme.tokens.surface
+            }
             Column {
                 id: windowTitle
                 objectName: "active-window-title-text"
                 visible: !activeTitle.desktop
-                width: parent.width
+                x: activeTitle.pad
+                width: parent.width - 2 * activeTitle.pad
                 anchors.verticalCenter: parent.verticalCenter
                 // The app line and the title touch, never overlap: at -2 the caption's descenders met the title's caps.
                 spacing: 0
-                Text { textFormat: Text.PlainText; width: parent.width; height: 12; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.appClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
-                Text { textFormat: Text.PlainText; width: parent.width; height: 15; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.title : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: Metrics.textBody; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                Text { id: appLine; textFormat: Text.PlainText; width: parent.width; height: 12; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.appClass : ''; color: Theme.tokens.textMuted; font.family: root.identityFont; font.pixelSize: Metrics.textCaption; font.weight: 450; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                Text { id: titleLine; textFormat: Text.PlainText; width: parent.width; height: 15; text: activeTitle.titleState && !activeTitle.desktop ? activeTitle.titleState.title : ''; color: Theme.tokens.text; font.family: root.identityFont; font.pixelSize: Metrics.textBody; font.weight: 400; renderType: Text.NativeRendering; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
             // A click on the name opens the app menu; at rest the title looks exactly as before.
             MouseArea {
@@ -263,6 +343,7 @@ Item {
                 id: desktopIdentity
                 objectName: "empty-desktop-identity"
                 visible: activeTitle.desktop
+                x: activeTitle.pad
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.space2
                 PentadText {
@@ -271,7 +352,7 @@ Item {
                     wrapMode: Text.NoWrap
                     maximumLineCount: 1
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, activeTitle.room)
+                    width: Math.min(implicitWidth, activeTitle.room - 2 * activeTitle.pad)
                     text: typeof root.services.text === 'function' ? root.services.text('Pentad desktop') : 'Pentad desktop'
                     font.family: root.identityFont
                     font.weight: 500
@@ -286,15 +367,15 @@ Item {
     // its natural width keeps steering the plan.
     Item {
         id: center
-        readonly property real leading: root.telemetryShown ? telemetry.implicitWidth + Metrics.centerGap : 0
-        readonly property real trailing: root.toolsShown ? Metrics.centerGap + tools.implicitWidth : 0
+        readonly property real leading: root.telemetryShown ? telemetry.implicitWidth + root.centerGap : 0
+        readonly property real trailing: root.toolsShown ? root.centerGap + tools.implicitWidth : 0
         x: Math.round((root.width - activity.width) / 2) - leading
         width: leading + activity.width + trailing
         height: parent.height
         BarSlot {
             id: telemetry
             services: root.services; slot: 'telemetry'; outputId: root.outputId
-            x: activity.x - Metrics.centerGap - width
+            x: activity.x - root.centerGap - width
             height: parent.height
             enabled: root.telemetryShown
             opacity: enabled ? 1 : 0
@@ -311,7 +392,7 @@ Item {
         BarSlot {
             id: tools
             services: root.services; slot: 'tools'; outputId: root.outputId
-            x: activity.x + activity.width + Metrics.centerGap
+            x: activity.x + activity.width + root.centerGap
             height: parent.height
             enabled: root.toolsShown
             opacity: enabled ? 1 : 0
@@ -393,7 +474,10 @@ Item {
     // sorts every stop by position.
     BarKeyStop { cover: navigation; armed: root.keyboardActive; name: root.text('Tools panel'); onTriggered: root.sideRequested('left') }
     BarKeyStop { cover: activeTitle; armed: root.keyboardActive && !activeTitle.desktop; name: root.text('App menu'); onTriggered: appMenu.open(true) }
-    BarKeyStop { cover: activity; armed: root.keyboardActive; name: root.text('Activity'); onTriggered: root.activityRequested('') }
+    // The island has stops of its own: the main island, the bubble and the light (LiveIsland).
+    BarKeyStop { cover: privacy; armed: root.keyboardActive; name: privacy.hint; onTriggered: privacyMenu.open(true) }
+    BarKeyStop { cover: meetingChip; armed: root.keyboardActive; name: meetingChip.Accessible.name; onTriggered: meetingMenu.open(true) }
+    BarKeyStop { cover: replay; armed: root.keyboardActive && !!replay.capture; name: replay.hint; onTriggered: replay.capture.toggleOverlay() }
     BarKeyStop { cover: statusCluster; armed: root.keyboardActive; name: root.text('Control center'); onTriggered: root.sideRequested('right') }
     BarKeyStop { cover: system; armed: root.keyboardActive; name: root.text('Clock'); onTriggered: root.sideRequested('right') }
     // One focus ring for the whole bar, drawn only while the bar has the keyboard: a capsule edge just

@@ -28,13 +28,15 @@ test('hyprlang: one gesture keyword per bind, the Board swipes dispatch Pentad g
   ]);
 });
 
-test('Lua: one eval with hl.gesture calls, callbacks for the global shortcuts', () => {
+test('Lua: one eval with hl.gesture calls; the Board swipe sends its travel as custom events', () => {
   const [command] = gestureCommands({ board: true, workspaces: true }, true);
   assert.equal(command[0], 'hyprctl');
   assert.equal(command[1], 'eval');
   assert.deepEqual(command[2].split('\n'), [
-    'hl.gesture({ fingers = 3, direction = "up", action = function() hl.dispatch(hl.dsp.global("pentad:gesture-board-open")) end })',
-    'hl.gesture({ fingers = 3, direction = "down", action = function() hl.dispatch(hl.dsp.global("pentad:gesture-board-close")) end })',
+    'hl.gesture({ fingers = 3, direction = "vertical", action = { '
+      + 'start = function() hl.dispatch(hl.dsp.event("pentad-gesture,board,start")) end, '
+      + 'update = function(e) hl.dispatch(hl.dsp.event("pentad-gesture,board,update," .. e.delta.y .. "," .. e.time_ms)) end, '
+      + 'finish = function(e) hl.dispatch(hl.dsp.event("pentad-gesture,board,finish," .. tostring(e.cancelled == true))) end } })',
     'hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })',
   ]);
 });

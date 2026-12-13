@@ -143,13 +143,19 @@ PanelWindow {
         power.setProfile(state.value.actual === "power-saver" ? balanced : "power-saver");
     }
     anchors { top: true; left: true; right: true }
-    implicitHeight: bar.renderedHeight
+    // The centre's notch is drawn in this window (ActivityStage below): the window grows down once to
+    // hold it, before it opens where the pointer gives it away, and shrinks back once it has closed.
+    // The space reserved for the bar stays the bar's, so nothing on the desktop moves.
+    implicitHeight: surface.open || surface.primed
+        ? Math.max(bar.renderedHeight, window.services.config.documents.layout.barHeight + surface.height)
+        : bar.renderedHeight
     margins.top: 0
     exclusiveZone: Behaviour.reservedHeight(window.autoHide, window.services.config.documents.layout.barHeight, window.services.preview)
     color: "transparent"
     WlrLayershell.namespace: "pentad-bar"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: window.keyboardActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // The open notch takes the keyboard as a menu does (Escape, its text fields).
+    WlrLayershell.keyboardFocus: window.keyboardActive || surface.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // While hidden, a strip along the top edge brings the bar back: the pointer touching it, or a drag
     // reaching it.
     Item {
@@ -189,6 +195,19 @@ PanelWindow {
             enabled: window.autoHide
             NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard }
         }
+    // What opens from the centre hangs under the bar in this same window, so a shape that joins the
+    // bar is one scene with it (shell/ActivityStage.qml).
+    ActivityStage {
+        id: surface
+        x: Math.round((parent.width - width) / 2)
+        y: bar.height
+        services: window.services
+        barWindow: window
+        outputId: window.outputId
+        activityComponent: activityPanel
+        crownHost: notchCrown
+        barHeight: bar.height
+    }
     BarFace {
         id: bar
         anchors { top: parent.top; left: parent.left; right: parent.right }
@@ -232,11 +251,23 @@ PanelWindow {
             else window.services.desktop.command(action);
         }
     }
+    // The part of the notch that stands on the bar (its row and the tab's top), above the bar's own
+    // face and cut at the bar's edge, where the part under the bar carries on.
+    Item {
+        id: notchCrown
+        x: surface.x + surface.contentLeft
+        width: surface.contentWidth
+        height: bar.height
+        visible: surface.open
+        clip: true
     }
     // A palette change fades through a blur instead of snapping (components/PentadRecolorVeil.qml).
+    // It sits beside the bar inside the stage, because it anchors to it.
     PentadRecolorVeil { source: bar }
+    }
     mask: Region {
-        regions: window.gameHidden ? [] : window.barHidden ? [edgeRegion] : [barRegion].concat(bar.inputRegions)
+        regions: window.gameHidden ? [] : window.barHidden ? [edgeRegion]
+            : [barRegion].concat(bar.inputRegions).concat(surface.open ? [surface.inputRegion] : [])
     }
     property Region edgeRegion: Region { width: window.width; height: Behaviour.edgeStrip }
     property Region barRegion: Region { width: window.width; height: window.services.config.documents.layout.barHeight }
@@ -250,7 +281,6 @@ PanelWindow {
         barFace: bar
         outputId: window.outputId
         sidebarWidth: bar.centerLeft
-        centerRight: bar.centerRight
         leftContentStart: bar.horizontalInset
         leftContentEnd: bar.leftContentRight
     }
@@ -286,15 +316,6 @@ PanelWindow {
         surfaceName: 'right'
         rightComponent: rightPanel
         surfaceComponent: rightPanel
-    }
-    SurfaceHost {
-        id: surface
-        services: window.services
-        barWindow: window
-        outputId: window.outputId
-        surfaceName: 'activity'
-        activityComponent: activityPanel
-        surfaceComponent: activityPanel
     }
     NotificationPopupHost {
         services: window.services

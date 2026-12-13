@@ -374,7 +374,10 @@ export const pages = [
         { key: 'clockSize', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'clockSize', default: 18,
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
-      { tab: 'layout', id: 'size', half: true, label: 'Size', items: [
+      { tab: 'layout', id: 'size', half: true, label: 'Look', items: [
+        toggle('barTransparent', 'layout', 'barTransparent', 'Transparent background', false, {
+          keywords: ['transparent', 'transparency', 'see-through', 'wallpaper', 'floating', 'capsules', 'background'],
+          help: 'The wallpaper shows to the top edge and each part of the bar keeps its own capsule. Menus open as separate cards just under the bar.' }),
         { key: 'barHeight', rare: true, kind: 'integer', control: 'slider', document: 'layout', path: 'barHeight', default: 40,
           min: 28, max: 40, step: 2, label: 'Bar height' },
       ] },
@@ -693,6 +696,10 @@ export const pages = [
           options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
           help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
       ] },
+      { id: 'stores', label: 'Game stores', items: [
+        { key: 'gameStores', kind: 'text', control: 'panel', panel: 'game-stores', label: 'Game stores',
+          keywords: ['steam', 'heroic', 'gog', 'amazon', 'lutris', 'epic', 'epic games', 'fortnite', 'launcher', 'store', 'install', 'anti-cheat', 'easy anti-cheat', 'eac', 'secure boot'] },
+      ] },
       { id: 'profiles', label: 'Each game', items: [
         { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',
           keywords: ['profile', 'per game', 'fsr', 'fps', 'latency', 'steam', 'heroic', 'lutris'] },
@@ -899,7 +906,7 @@ export const pages = [
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
     summary: 'Apps after login, passwords, memory use and checkpoints',
-    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'menus', 'experimental',
+    keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'zram', 'swap', 'menus', 'experimental',
       'session', 'login', 'reopen', 'apps', 'polkit', 'password', 'administrator'],
     sections: [
       { id: 'restore', half: true, label: 'Restore apps', items: [
@@ -920,6 +927,11 @@ export const pages = [
             costly('memory', 'Save memory', 'A short wait the first time a menu opens.')],
           help: 'Build bar menus ahead of time so they open instantly. Uses more memory. '
             + 'After switching to Save memory, menus that are already built are released when the shell restarts.' },
+      ] },
+      { id: 'memory', label: 'Memory',
+        help: 'Compressed memory (zram) packs what apps rarely use inside RAM, so the computer stays responsive when memory runs low. Disk swap stays as the fallback.', items: [
+        { key: 'zramPanel', kind: 'text', control: 'panel', panel: 'zram', label: 'Compressed memory',
+          keywords: ['zram', 'swap', 'compressed', 'compression', 'memory', 'ram', 'lag', 'freeze', 'zstd', 'zram-generator'] },
       ] },
       { id: 'backup', half: true, label: 'Backups',
         help: 'A checkpoint saves the current theme and layout.', items: [

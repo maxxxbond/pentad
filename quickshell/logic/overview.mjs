@@ -8,7 +8,7 @@ const geometryEvents = new Set(['openwindow', 'closewindow', 'movewindow', 'move
 // Events that only carry a title, urgency, keyboard layout, submap, screencast or bell change.
 // None of them adds, removes or activates a window, so window identities stay as they are.
 const identityNeutralEvents = new Set(['windowtitle', 'windowtitlev2', 'urgent', 'activelayout',
-    'submap', 'screencast', 'bell', 'minimized']);
+    'submap', 'screencast', 'screencastv2', 'bell', 'minimized']);
 
 // Hyprland keeps live workspace bindings but not window geometry; these events retile or relocate windows.
 export function nativeGeometryEvent(name) {

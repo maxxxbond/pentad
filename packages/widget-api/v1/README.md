@@ -239,7 +239,7 @@ A widget can add results to Spotlight with a `spotlight` object. Each source nam
 - An item's `icon` can also be an absolute path to a PNG, JPEG or WebP picture (a cover, an avatar): Spotlight shows it in colour, cropped to a rounded tile, where icon names and SVG files are drawn as symbols in the text colour. `image`, an absolute path to such a picture, fills the top of the preview pane while the item is selected. Both are read from disk and never fetched.
 - Users can turn a widget's sources off in Settings > Spotlight (`sources.<widget id>: false` in `spotlight.json`).
 
-Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`), Obsidian notes (`notes`), saved screenshots (`shot`) and games installed through Steam, Heroic and Lutris (`game`).
+Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`), Obsidian notes (`notes`), saved screenshots (`shot`) and games installed through Steam, Epic's launcher, Heroic and Lutris (`game`).
 
 ## Capabilities
 
