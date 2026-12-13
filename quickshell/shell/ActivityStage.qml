@@ -3,7 +3,6 @@ import Quickshell
 import qs.theme
 import qs.components
 import QtQuick.Shapes
-import "../logic/continuous-corners.mjs" as CornerGeometry
 
 // What opens from the bar's centre, drawn in the bar's own window. A shape that touches the bar is
 // never split between two windows: the windows of a Wayland session are drawn and moved apart from
@@ -206,24 +205,30 @@ Item {
             enabled: stage.surface !== ''
             // What of the content shows: all of it, or for a body with its own card, as much as the
             // surface has grown, less the inset under it; the body is told so its card ends there too.
-            // Under a transparent bar a body with its own card shows that card alone, a gap under the
-            // bar (CenterPanel floatsFree). The card's shadow is cast here, outside the reveal's clip,
-            // from a copy of its outline.
-            Shape {
+            // Under a transparent bar a body with its own card brings its outer layer too (CenterPanel
+            // floatsFree): the island's capsule flowing into a card round the body's own. The row draws
+            // it on the bar; here it is drawn from the bar's edge down, with the shadow.
+            Item {
+                id: outerLayer
                 readonly property bool casting: !outline.drawn && !!body.item && body.item.floatsFree === true
-                readonly property real cardTop: scroller.y + (casting ? body.item.neck : 0)
-                visible: casting && height > 0
-                x: scroller.x
-                y: cardTop
-                width: scroller.width
-                height: Math.max(0, reveal.height - cardTop)
-                preferredRendererType: Shape.CurveRenderer
-                layer.enabled: visible
-                layer.effect: OverlayShadowEffect {}
-                ShapePath {
-                    fillColor: Theme.tokens.surfaceRaised
-                    strokeColor: "transparent"
-                    PathSvg { path: CornerGeometry.surfaceGeometry(Math.max(0, scroller.width), Math.max(0, reveal.height - scroller.y - (body.item && body.item.neck ? body.item.neck : 0)), Metrics.radiusBlock).path || "M 0 0" }
+                visible: casting
+                y: scroller.y
+                width: parent.width
+                height: Math.max(0, parent.height + stage.bottomRoom - y)
+                clip: true
+                Shape {
+                    x: scroller.x - (parent.casting ? body.item.outerPad : 0)
+                    y: parent.casting ? -body.item.outerTop : 0
+                    width: parent.casting ? scroller.width + 2 * body.item.outerPad : 0
+                    height: parent.casting ? body.item.outerTop + body.item.shownHeight + body.item.outerPad : 0
+                    preferredRendererType: Shape.CurveRenderer
+                    layer.enabled: parent.casting
+                    layer.effect: OverlayShadowEffect {}
+                    ShapePath {
+                        fillColor: Theme.tokens.surface
+                        strokeColor: "transparent"
+                        PathSvg { path: outerLayer.casting ? body.item.outerShape.path || "M 0 0" : "M 0 0" }
+                    }
                 }
             }
             Item {

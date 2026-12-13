@@ -36,9 +36,16 @@ Item {
     // The room between items, and between an item's foot and the card: one gap, so the tab's joins are
     // concentric with the next item's corners.
     readonly property real gap: CenterLogic.NOTCH_GAP
-    // Under a transparent bar there is no strip to hang from (CenterPanel floatsFree): the whole row is
-    // the tab the card flows out of, and the lit item is a capsule inside it.
+    // Under a transparent bar there is no strip to hang from (CenterPanel floatsFree): two layers flow
+    // instead, the island's capsule into an outer card (`outerPath`, drawn here as far as the bar shows
+    // it) and the lit item into the inner card inside it, `cardGap` under the item's foot.
     property bool floating: false
+    property real cardGap: gap
+    property string outerPath: ""
+    property point outerOrigin: Qt.point(0, 0)
+    property color outerFill: Theme.tokens.surface
+    readonly property real rowX: row.x
+    readonly property real rowWidth: row.width
     // How far in from the notch's sides the row starts, so the outermost tab keeps whole joins.
     readonly property real rowInset: floating ? 0 : CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
     signal picked(string key)
@@ -73,9 +80,6 @@ Item {
     }
     property real litX: litItem ? row.x + litItem.x : 0
     property real litWidth: litItem ? litItem.width : 0
-    // The tab the card hangs from: the lit item, or under a transparent bar the whole row.
-    readonly property real tabX: floating ? row.x : litX
-    readonly property real tabWidth: floating ? row.width : litWidth
     // The tab rises from the item that was pressed and stays under it while the notch widens; it
     // glides only from one item to another while the notch is open, never in from elsewhere.
     // Compared by key: the row's items are rebuilt whenever the list of what runs changes.
@@ -106,8 +110,8 @@ Item {
             speed: "fast"
         }
     }
-    readonly property var tabShape: CornerGeometry.notchGeometry(width, CenterLogic.TAB_HEIGHT + gap + 2 * Metrics.radiusBlock + 1,
-        Metrics.radiusBlock, tabX, Math.max(0, tabWidth), CenterLogic.TAB_HEIGHT, gap)
+    readonly property var tabShape: CornerGeometry.notchGeometry(width, CenterLogic.TAB_HEIGHT + cardGap + 2 * Metrics.radiusBlock + 1,
+        Metrics.radiusBlock, litX, Math.max(0, litWidth), CenterLogic.TAB_HEIGHT, cardGap)
 
     objectName: "center-notch-tabs"
     implicitHeight: CenterLogic.TAB_HEIGHT
@@ -129,7 +133,7 @@ Item {
             objectName: "center-notch-tab-shape"
             visible: !!root.litItem
             width: root.width
-            height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
+            height: CenterLogic.TAB_HEIGHT + root.cardGap + 2 * Metrics.radiusBlock + 1
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 fillColor: root.tabFill
@@ -140,16 +144,18 @@ Item {
             }
         }
     }
-    Rectangle {
-        objectName: "center-notch-lit-capsule"
-        parent: unrolled
+    Shape {
+        objectName: "center-notch-outer"
+        visible: root.floating && root.outerPath !== ""
         z: -1
-        visible: root.floating && !!root.litItem
-        x: root.litX
-        width: Math.max(0, root.litWidth)
-        height: CenterLogic.TAB_HEIGHT
-        radius: height / 2
-        color: Theme.tokens.surfaceOverlay
+        x: root.outerOrigin.x
+        y: root.outerOrigin.y
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            fillColor: root.outerFill
+            strokeColor: "transparent"
+            PathSvg { path: root.outerPath || "M 0 0" }
+        }
     }
     Row {
         id: row
