@@ -31,6 +31,10 @@ Item {
     // from the screen's sides.
     readonly property real plateHeight: Math.min(36, height - 4)
     readonly property real platePad: Metrics.space3
+    // A plate holds its slot as it is: every widget in a slot already keeps 4 px on each side
+    // (BarSlot), the same padding as above and below a 28 px capsule in a 36 px plate and round the
+    // island's open card (CenterPanel capsulePad). The centre's plates stand a plate's gap apart.
+    readonly property real centerGap: transparent ? Metrics.space2 : Metrics.centerGap
     property real horizontalInset: Math.min(24, Math.max(transparent ? platePad + (height - plateHeight) / 2 : 12, Math.round(width * 0.0125)))
     readonly property real islandCenter: center.x + activity.x + activity.width / 2
     readonly property real centerLeft: center.x
@@ -189,12 +193,28 @@ Item {
         // The open notch's row is its own capsule, which the card flows out of: the plate gives way.
         opacity: root.services.activity && root.services.activity.notchOutput === root.outputId
             ? 1 - Math.max(0, Math.min(1, 2 * (root.services.activity.notchLead || 0))) : 1
-        width: Math.max(activity.width + 4, root.plateHeight)
+        width: Math.max(activity.width, root.plateHeight)
         height: root.plateHeight
         x: center.x + activity.x + (activity.width - width) / 2
         anchors.verticalCenter: parent.verticalCenter
         radius: height / 2
         color: Theme.tokens.surface
+    }
+    // The telemetry's and the tools' plates: their own capsules sit inside, one padding in.
+    Repeater {
+        model: root.transparent ? [telemetry, tools] : []
+        delegate: Rectangle {
+            required property Item modelData
+            objectName: "bar-centre-plate"
+            visible: modelData.enabled && modelData.width > 0
+            opacity: modelData.opacity
+            x: center.x + modelData.x
+            width: modelData.width
+            height: root.plateHeight
+            anchors.verticalCenter: parent.verticalCenter
+            radius: height / 2
+            color: Theme.tokens.surface
+        }
     }
     // The status row's capsule in the transparent bar (the title's own lives in the title).
     Rectangle {
@@ -347,15 +367,15 @@ Item {
     // its natural width keeps steering the plan.
     Item {
         id: center
-        readonly property real leading: root.telemetryShown ? telemetry.implicitWidth + Metrics.centerGap : 0
-        readonly property real trailing: root.toolsShown ? Metrics.centerGap + tools.implicitWidth : 0
+        readonly property real leading: root.telemetryShown ? telemetry.implicitWidth + root.centerGap : 0
+        readonly property real trailing: root.toolsShown ? root.centerGap + tools.implicitWidth : 0
         x: Math.round((root.width - activity.width) / 2) - leading
         width: leading + activity.width + trailing
         height: parent.height
         BarSlot {
             id: telemetry
             services: root.services; slot: 'telemetry'; outputId: root.outputId
-            x: activity.x - Metrics.centerGap - width
+            x: activity.x - root.centerGap - width
             height: parent.height
             enabled: root.telemetryShown
             opacity: enabled ? 1 : 0
@@ -372,7 +392,7 @@ Item {
         BarSlot {
             id: tools
             services: root.services; slot: 'tools'; outputId: root.outputId
-            x: activity.x + activity.width + Metrics.centerGap
+            x: activity.x + activity.width + root.centerGap
             height: parent.height
             enabled: root.toolsShown
             opacity: enabled ? 1 : 0

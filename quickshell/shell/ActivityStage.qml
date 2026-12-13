@@ -72,7 +72,9 @@ Item {
     readonly property int shoulder: Metrics.attachedShoulder
     // Transparent room for the overlay shadow on the free edges: never toward the bar.
     readonly property int shadowRoom: Metrics.overlayShadowRoom
-    readonly property int bottomRoom: shadowRoom
+    // A body whose outer layer floats free (CenterPanel floatsFree) casts the whole shadow downward
+    // with no strip above to take it: it needs more room under it before the window ends.
+    readonly property int bottomRoom: shadowRoom + (!!body.item && body.item.floatsFree === true ? Metrics.space4 : 0)
     // A body that draws its own card (the centre's notch) sits right under the bar's edge.
     readonly property bool ownSurface: !!body.item && body.item.drawsOwnSurface === true
     readonly property real activityWidth: body.item && body.item.implicitWidth > 0 ? body.item.implicitWidth : 420
@@ -211,10 +213,14 @@ Item {
             Item {
                 id: outerLayer
                 readonly property bool casting: !outline.drawn && !!body.item && body.item.floatsFree === true
+                // Out of the outline's own clip, under it, so the shadow reaches the window's foot.
+                parent: outline.parent
+                z: -1
                 visible: casting
-                y: scroller.y
-                width: parent.width
-                height: Math.max(0, parent.height + stage.bottomRoom - y)
+                x: outline.x
+                y: outline.y + scroller.y
+                width: outline.width
+                height: Math.max(0, (parent ? parent.height : 0) - y)
                 clip: true
                 Shape {
                     x: scroller.x - (parent.casting ? body.item.outerPad : 0)

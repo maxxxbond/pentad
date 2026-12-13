@@ -467,7 +467,9 @@ Item {
     readonly property real activityWidth: Math.min(activityRow.maximumWidth, activityRow.implicitWidth)
     property real restWidth: player ? 240 : activity ? activityWidth : Metrics.logo
     Behavior on restWidth { PentadSpatialAnimation {} }
-    property real restHeight: pill ? Metrics.space6 : Metrics.logo
+    // Under a transparent bar the island sits in its capsule one layer padding in from the edge, at
+    // the height of every inner capsule on that bar (the logo's, the telemetry's, the tools').
+    property real restHeight: pill && services.config.documents.layout.barTransparent !== true ? Metrics.space6 : Metrics.logo
     Behavior on restHeight { PentadSpatialAnimation { speed: 'fast' } }
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
     property real pillShown: pill ? 1 : 0
