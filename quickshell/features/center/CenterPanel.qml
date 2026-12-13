@@ -188,22 +188,27 @@ Item {
     property real barHeight: 0
     property bool notchShown: true
     // How far the tab's top stands above the bar's edge: the tab is centred in the bar's height.
-    readonly property real tabRise: barHeight > 0 ? (barHeight + CenterLogic.TAB_HEIGHT) / 2 : CenterLogic.TAB_HEIGHT + Metrics.space1
+    readonly property real tabRise: barHeight > 0 ? (barHeight + tabHeight) / 2 : tabHeight + Metrics.space1
     readonly property real rowWidth: Math.ceil(notchRow.implicitWidth)
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
-    readonly property real neck: Math.max(0, CenterLogic.TAB_HEIGHT + cardGap - tabRise)
+    readonly property real neck: Math.max(0, tabHeight + cardGap - tabRise)
     // Under a transparent bar two layers flow (floatsFree): the island's capsule (as tall as the bar's
     // capsules, `capsuleHeight`) into an outer card in the bar's colour, `outerPad` round the inner
     // card, and the lit item into the inner card, which starts `outerPad` under the capsule's foot.
     readonly property real capsuleHeight: barHeight > 4 ? Math.min(36, barHeight - 4) : 36
-    readonly property real capsulePad: (capsuleHeight - CenterLogic.TAB_HEIGHT) / 2
-    readonly property real outerPad: Metrics.activityPadding
-    readonly property real cardGap: floatsFree ? capsuleHeight - capsulePad + outerPad - CenterLogic.TAB_HEIGHT : CenterLogic.NOTCH_GAP
+    // One layer padding for both layers, in the capsule and round the card alike.
+    readonly property real capsulePad: Metrics.space1
+    readonly property real outerPad: capsulePad
+    readonly property real tabHeight: floatsFree ? capsuleHeight - 2 * capsulePad : CenterLogic.TAB_HEIGHT
+    // The outer card stands a plate's gap under the bar's capsules, so it never touches the telemetry's
+    // or the tools' plates beside the island.
+    readonly property real outerGap: Metrics.space2
+    readonly property real cardGap: floatsFree ? capsuleHeight - capsulePad + outerGap + outerPad - tabHeight : CenterLogic.NOTCH_GAP
     // The outer layer, from the capsule's top (`outerTop` above the lit item's) to the outer card's foot.
     readonly property real outerTop: tabRise + capsulePad
     readonly property var outerShape: !floatsFree ? ({ path: "" }) : CornerGeometry.notchGeometry(width + 2 * outerPad,
         outerTop + shownHeight + outerPad, Metrics.radiusBlock + outerPad,
-        notchRow.rowX - capsulePad + outerPad, notchRow.rowWidth + 2 * capsulePad, capsuleHeight, 0)
+        notchRow.rowX - capsulePad + outerPad, notchRow.rowWidth + 2 * capsulePad, capsuleHeight, outerGap)
     readonly property real tabsHeight: neck
     readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
     readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
@@ -224,7 +229,7 @@ Item {
     property real revealHeight: -1
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
     readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
-        notchRow.litX, Math.max(0, notchRow.litWidth), CenterLogic.TAB_HEIGHT, cardGap)
+        notchRow.litX, Math.max(0, notchRow.litWidth), tabHeight, cardGap)
     // The outer layer is drawn on the bar by the row (NotchTabs) and under it, with its shadow, by the
     // host (shell/ActivityStage.qml), which shows no wrapper of its own then.
     readonly property bool floatsFree: !!(stashServices && stashServices.config && stashServices.config.documents.layout
@@ -269,6 +274,7 @@ Item {
         wipe: root.headShown
         floating: root.floatsFree
         cardGap: root.cardGap
+        tabHeight: root.tabHeight
         outerPath: root.outerShape.path || ""
         outerOrigin: Qt.point(-root.outerPad, -root.capsulePad)
         rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1

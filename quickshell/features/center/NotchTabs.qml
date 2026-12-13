@@ -40,6 +40,9 @@ Item {
     // instead, the island's capsule into an outer card (`outerPath`, drawn here as far as the bar shows
     // it) and the lit item into the inner card inside it, `cardGap` under the item's foot.
     property bool floating: false
+    // The items' height: under a transparent bar they sit inside the island's capsule one layer
+    // padding (4 px) in from its edge, as every inner capsule on that bar does.
+    property real tabHeight: CenterLogic.TAB_HEIGHT
     property real cardGap: gap
     property string outerPath: ""
     property point outerOrigin: Qt.point(0, 0)
@@ -110,11 +113,11 @@ Item {
             speed: "fast"
         }
     }
-    readonly property var tabShape: CornerGeometry.notchGeometry(width, CenterLogic.TAB_HEIGHT + cardGap + 2 * Metrics.radiusBlock + 1,
-        Metrics.radiusBlock, litX, Math.max(0, litWidth), CenterLogic.TAB_HEIGHT, cardGap)
+    readonly property var tabShape: CornerGeometry.notchGeometry(width, root.tabHeight + cardGap + 2 * Metrics.radiusBlock + 1,
+        Metrics.radiusBlock, litX, Math.max(0, litWidth), root.tabHeight, cardGap)
 
     objectName: "center-notch-tabs"
-    implicitHeight: CenterLogic.TAB_HEIGHT
+    implicitHeight: tabHeight
     // The row and the room the outermost tabs' joins need; the notch is at least this wide.
     implicitWidth: row.implicitWidth + 2 * rowInset
 
@@ -133,7 +136,7 @@ Item {
             objectName: "center-notch-tab-shape"
             visible: !!root.litItem
             width: root.width
-            height: CenterLogic.TAB_HEIGHT + root.cardGap + 2 * Metrics.radiusBlock + 1
+            height: root.tabHeight + root.cardGap + 2 * Metrics.radiusBlock + 1
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 fillColor: root.tabFill
@@ -187,7 +190,7 @@ Item {
                 objectName: "center-notch-tab"
                 // The row comes in with the tab: the island's own face gives way first (LiveIsland).
                 opacity: lit ? 1 : Math.max(0, Math.min(1, root.rowShown))
-                implicitHeight: CenterLogic.TAB_HEIGHT
+                implicitHeight: tabHeight
                 implicitWidth: leftPadding + rightPadding + lead.width + (label ? Metrics.space2 + Math.min(Math.ceil(name.implicitWidth), 140) : 0)
                 leftPadding: Metrics.space1 + 2
                 rightPadding: label ? Metrics.space3 : Metrics.space1 + 2
