@@ -164,3 +164,37 @@ export function capsuleGeometry(width, height) {
   return { length, path: `M ${width} ${r} L ${width} ${height - r} A ${r} ${r} 0 0 1 0 ${height - r}`
     + ` L 0 ${r} A ${r} ${r} 0 0 1 ${width} ${r} Z` };
 }
+
+// A side panel flush with a screen edge: square on the screen's side, continuous corners of `radius`
+// on the side that faces the middle of the screen (`side` is the screen edge it stands on), the
+// bottom one only when `roundBottom` (a panel that ends above the screen's bottom edge).
+export function sidePanelGeometry(width, height, radius, side = "left", roundBottom = false) {
+  if (![width, height, radius].every(Number.isFinite) || [width, height, radius].some(value => value < 0)) {
+    throw new TypeError("Side panel geometry must contain finite nonnegative dimensions");
+  }
+  if (width === 0 || height === 0) return { radius: 0, path: "" };
+  const r = Math.min(radius, width, roundBottom ? height / 2 : height);
+  let d = "";
+  const curve = { curveTo: (...points) => { d += " C " + points.join(" "); } };
+  if (side === "left") {
+    d = `M 0 0 L ${width - r} 0`;
+    continuousCorner(curve, [width - r, 0], r, [1, 0], [0, 1]);
+    if (roundBottom) {
+      d += ` L ${width} ${height - r}`;
+      continuousCorner(curve, [width, height - r], r, [0, 1], [-1, 0]);
+    } else {
+      d += ` L ${width} ${height}`;
+    }
+    return { radius: r, path: d + ` L 0 ${height} Z` };
+  }
+  d = `M ${r} 0 L ${width} 0 L ${width} ${height}`;
+  if (roundBottom) {
+    d += ` L ${r} ${height}`;
+    continuousCorner(curve, [r, height], r, [-1, 0], [0, -1]);
+  } else {
+    d += ` L 0 ${height}`;
+  }
+  d += ` L 0 ${r}`;
+  continuousCorner(curve, [0, r], r, [0, -1], [1, 0]);
+  return { radius: r, path: d + " Z" };
+}

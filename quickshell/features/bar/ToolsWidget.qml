@@ -284,7 +284,7 @@ Item {
                         ? Theme.tokens.error
                         : control.switchedOn ? Theme.tokens.accent
                         : control.modelData.kind === "toggle" && !control.active
-                            ? (pointer.containsMouse ? Theme.tokens.textMuted : Theme.tokens.textFaint) : Theme.tokens.textStrong
+                            ? (pointer.containsMouse ? Theme.tokens.textStrong : Theme.tokens.textMuted) : Theme.tokens.textStrong
                     accessibleName: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
                 }
                 // Work in progress turns a ring around the button instead of hiding its icon.

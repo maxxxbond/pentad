@@ -36,8 +36,8 @@ Item {
     // The room between items, and between an item's foot and the card: one gap, so the tab's joins are
     // concentric with the next item's corners.
     readonly property real gap: CenterLogic.NOTCH_GAP
-    // Under a transparent bar the card hangs apart from the bar (CenterPanel floatsFree): the lit item
-    // is a capsule of the notch's colour inside the island and nothing joins it to the card.
+    // Under a transparent bar there is no strip to hang from (CenterPanel floatsFree): the whole row is
+    // the tab the card flows out of, and the lit item is a capsule inside it.
     property bool floating: false
     // How far in from the notch's sides the row starts, so the outermost tab keeps whole joins.
     readonly property real rowInset: floating ? 0 : CornerGeometry.notchRowInset(Metrics.radiusBlock, CenterLogic.TAB_HEIGHT, gap)
@@ -73,6 +73,9 @@ Item {
     }
     property real litX: litItem ? row.x + litItem.x : 0
     property real litWidth: litItem ? litItem.width : 0
+    // The tab the card hangs from: the lit item, or under a transparent bar the whole row.
+    readonly property real tabX: floating ? row.x : litX
+    readonly property real tabWidth: floating ? row.width : litWidth
     // The tab rises from the item that was pressed and stays under it while the notch widens; it
     // glides only from one item to another while the notch is open, never in from elsewhere.
     // Compared by key: the row's items are rebuilt whenever the list of what runs changes.
@@ -104,7 +107,7 @@ Item {
         }
     }
     readonly property var tabShape: CornerGeometry.notchGeometry(width, CenterLogic.TAB_HEIGHT + gap + 2 * Metrics.radiusBlock + 1,
-        Metrics.radiusBlock, litX, Math.max(0, litWidth), CenterLogic.TAB_HEIGHT, gap)
+        Metrics.radiusBlock, tabX, Math.max(0, tabWidth), CenterLogic.TAB_HEIGHT, gap)
 
     objectName: "center-notch-tabs"
     implicitHeight: CenterLogic.TAB_HEIGHT
@@ -124,7 +127,7 @@ Item {
         Shape {
             id: tabFace
             objectName: "center-notch-tab-shape"
-            visible: !!root.litItem && !root.floating
+            visible: !!root.litItem
             width: root.width
             height: CenterLogic.TAB_HEIGHT + root.gap + 2 * Metrics.radiusBlock + 1
             preferredRendererType: Shape.CurveRenderer
@@ -146,7 +149,7 @@ Item {
         width: Math.max(0, root.litWidth)
         height: CenterLogic.TAB_HEIGHT
         radius: height / 2
-        color: root.tabFill
+        color: Theme.tokens.surfaceOverlay
     }
     Row {
         id: row

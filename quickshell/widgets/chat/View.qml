@@ -63,7 +63,16 @@ Item {
     readonly property bool warmWanted: presented && engaged && registrySource && !!availability && availability.available === true
     width: 350
     implicitWidth: width
-    implicitHeight: content.implicitHeight
+    // The conversation takes the room the drawer gives it (SidebarView fills the card down to the
+    // tools); the history grows between the header and the composer, which stays at the bottom.
+    readonly property bool fillsHeight: true
+    readonly property real historyMin: root.chatState.messages.length > 0 ? Math.max(96, Math.min(220, history.implicitHeight)) : 64
+    readonly property real fixedHeight: header.height
+        + (statusLine.visible ? statusLine.height + content.spacing : 0)
+        + (setupCard.visible ? setupCard.height + content.spacing : 0)
+        + (composer.visible ? composer.height + content.spacing : 0)
+        + (buttonRow.visible ? buttonRow.height + content.spacing : 0)
+    implicitHeight: fixedHeight + (historyScroll.visible ? historyMin + content.spacing : 0)
 
     function attach() {
         if (!chatService)
@@ -265,6 +274,7 @@ Item {
             }
         }
         PentadText {
+            id: statusLine
             objectName: 'chat-status'
             width: parent.width
             visible: text !== ''
@@ -287,11 +297,23 @@ Item {
         }
         ScrollView {
             id: historyScroll
-            visible: root.chatState.messages.length > 0 && !root.needsModel
+            visible: !root.needsModel
             width: parent.width
-            height: Math.max(96, Math.min(220, history.implicitHeight))
+            height: Math.max(root.historyMin, root.height - root.fixedHeight - content.spacing)
             clip: true
             contentWidth: availableWidth
+            PentadText {
+                objectName: 'chat-empty'
+                visible: root.chatState.messages.length === 0
+                width: historyScroll.availableWidth
+                height: historyScroll.height
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: root.services.text('Your conversation appears here.')
+                role: 'caption'
+                color: Theme.tokens.textMuted
+                wrapMode: Text.Wrap
+            }
             Column {
                 id: history
                 width: historyScroll.availableWidth
@@ -353,6 +375,7 @@ Item {
             }
         }
         Row {
+            id: buttonRow
             visible: !root.needsModel
             width: parent.width
             spacing: Metrics.space2
