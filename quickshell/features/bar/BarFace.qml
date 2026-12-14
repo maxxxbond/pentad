@@ -77,7 +77,11 @@ Item {
     readonly property bool recordingShown: desktopState.kind === 'ready' && !!desktopState.value.recording
     // The replay mark counts while it shows: it changes when replay starts or stops, not mid-game.
     readonly property real rightPlannedWidth: Density.rowWidth([replay.visible ? replay.width : 0, privacy.plannedWidth,
-        recordingShown ? recording.width : 0, steadyRight.width], right.spacing)
+        recordingShown ? recording.width : 0, steadyRight.width], right.spacing) + rightPlatePad
+    // Under a transparent bar the status row's plate reaches one padding past the row, so the row
+    // steps in by that much: the plate's outer end keeps the same inset as the workspace capsule's
+    // on the left, and the bar's two ends mirror each other.
+    readonly property real rightPlatePad: transparent ? platePad : 0
     readonly property var wingInputs: ({ width: width, inset: horizontalInset, gap: Metrics.centerGap,
         spacing: Metrics.statusGap, island: activity.width, left: leftRestingWidth, right: rightPlannedWidth,
         telemetry: telemetry.implicitWidth, tools: tools.implicitWidth })
@@ -404,7 +408,7 @@ Item {
         id: right
         height: parent.height
         anchors.right: parent.right
-        anchors.rightMargin: root.horizontalInset
+        anchors.rightMargin: root.horizontalInset + root.rightPlatePad
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.statusGap
         ReplayIndicator { id: replay; services: root.services; anchors.verticalCenter: parent.verticalCenter }

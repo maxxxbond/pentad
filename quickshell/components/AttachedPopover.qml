@@ -202,7 +202,6 @@ Item {
         color: "transparent"
         screen: root.ownerWindow ? root.ownerWindow.screen : null
         anchors { top: true; left: true }
-        exclusiveZone: 0
         // A card keeps shadow room above it too, so it is placed from the screen's top edge and
         // its room may reach up over the bar.
         exclusionMode: root.detached ? ExclusionMode.Ignore : ExclusionMode.Normal
