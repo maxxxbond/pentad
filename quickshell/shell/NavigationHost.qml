@@ -23,7 +23,6 @@ Variants {
         screen: modelData
         visible: ownsOutput && navigation.active && navigation.revealed
         anchors { top: true; bottom: true; left: true; right: true }
-        exclusiveZone: 0
         exclusionMode: ExclusionMode.Ignore
         color: 'transparent'
         WlrLayershell.namespace: 'pentad-navigation'

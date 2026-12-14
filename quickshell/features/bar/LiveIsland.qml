@@ -939,7 +939,6 @@ Item {
         // full expanded width, so it never resizes while the island grows; the shape grows inside it.
         anchors { top: true; left: true }
         exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
         WlrLayershell.namespace: 'pentad-island-overhang'
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -1025,7 +1024,6 @@ Item {
         // full width, so only the shape grows inside it.
         anchors { top: true; left: true }
         exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
         WlrLayershell.namespace: 'pentad-island-drop'
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

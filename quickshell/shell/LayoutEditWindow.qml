@@ -34,7 +34,6 @@ PanelWindow {
         right: true
     }
     color: 'transparent'
-    exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: 'pentad-layout-edit'
     WlrLayershell.layer: WlrLayer.Overlay

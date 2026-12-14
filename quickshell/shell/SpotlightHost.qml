@@ -64,7 +64,6 @@ PanelWindow {
         easing.type: Easing.BezierSpline
     }
     anchors { top: true; bottom: true; left: true; right: true }
-    exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore
     color: 'transparent'
     WlrLayershell.namespace: 'pentad-spotlight'

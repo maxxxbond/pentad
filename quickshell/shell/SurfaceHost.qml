@@ -64,7 +64,6 @@ PanelWindow {
     readonly property bool parked: !open
     visible: open || warm
     screen: barWindow.screen
-    exclusiveZone: 0
     WlrLayershell.namespace: "pentad-surface"
     // Fixed per host, so a parked surface never changes layer (which would rebuild it).
     WlrLayershell.layer: surfaceName === 'left' || surfaceName === 'right' ? WlrLayer.Overlay : WlrLayer.Top

@@ -39,7 +39,6 @@ Loader {
                 left: true
                 right: true
             }
-            exclusiveZone: 0
             exclusionMode: ExclusionMode.Ignore
             color: 'transparent'
             WlrLayershell.namespace: 'pentad-cheatsheet'

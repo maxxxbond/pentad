@@ -40,7 +40,6 @@ PanelWindow {
         right: true
     }
     exclusionMode: ExclusionMode.Ignore
-    exclusiveZone: 0
     color: 'transparent'
     visible: root.showCountdown || root.showFrame
     onCountdownChanged: {
