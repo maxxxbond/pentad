@@ -42,8 +42,8 @@ test('a game profile also keeps the replay length, refresh rate and sound levels
   profiles = withGameProfile(profiles, 'steam-730', 'musicLevel', 25);
   assert.deepEqual(profiles, { 'steam-730': { refresh: 240, musicLevel: 25 } });
   const settings = graphicsSettings({ gameProfiles: profiles });
-  assert.deepEqual(shellProfile(settings, 'steam-730'), { replayLength: 0, refresh: 240, voiceLevel: -1, musicLevel: 25 });
-  assert.deepEqual(shellProfile(settings, 'steam-1'), { replayLength: 0, refresh: '', voiceLevel: -1, musicLevel: -1 });
+  assert.deepEqual(shellProfile(settings, 'steam-730'), { replayLength: 0, refresh: 240, voiceLevel: -1, musicLevel: 25, screen: '', fullscreen: false });
+  assert.deepEqual(shellProfile(settings, 'steam-1'), { replayLength: 0, refresh: '', voiceLevel: -1, musicLevel: -1, screen: '', fullscreen: false });
   assert.deepEqual(profileSummary({ replayLength: 120, refresh: 'max', voiceLevel: 50 }).map(part => part.text),
     ['Replay {length}', 'Fastest refresh', 'Voice {percent}%']);
 });

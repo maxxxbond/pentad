@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.components
 import qs.theme
 import "../../logic/settings-bindings.mjs" as Bindings
@@ -36,9 +37,24 @@ SettingsRow {
     // Languages are listed by their own names, so they are not translated.
     readonly property var languageOptions: item.optionsFrom === "interface-languages" && services && services.i18n
         ? services.i18n.languages.map(function(language) { return { value: language.code, label: language.name }; }) : []
+    // Screens are listed by their output name and size (DP-1 · 2560×1440); a saved screen that is not
+    // connected now stays in the list, so the choice still shows.
+    readonly property var screenOptions: {
+        if (item.optionsFrom !== "screens") return [];
+        const list = [];
+        const screens = Quickshell.screens;
+        for (let i = 0; i < screens.length; i++) {
+            const screen = screens[i];
+            if (!screen || !screen.name) continue;
+            list.push({ value: screen.name, label: field.t("{name} · {width}×{height}", { name: screen.name, width: screen.width, height: screen.height }) });
+        }
+        if (typeof confirmed === "string" && confirmed !== "" && !list.some(function(option) { return option.value === confirmed; }))
+            list.push({ value: confirmed, label: field.t("{name} (not connected)", { name: confirmed }) });
+        return list;
+    }
     readonly property var optionList: (item.options || []).map(function(option) {
         return { value: option.value, label: field.t(option.label, option.context ? { context: option.context } : undefined) };
-    }).concat(languageOptions)
+    }).concat(languageOptions).concat(screenOptions)
 
     // Reset support. SettingsRow may not declare `modified`/`resetRequested` yet, so both are feature-checked.
     readonly property bool rowHasModified: typeof field.modified !== "undefined"

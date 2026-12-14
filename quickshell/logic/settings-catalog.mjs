@@ -688,6 +688,13 @@ export const pages = [
         toggle('gameLowLatency', 'interface', 'gameLowLatency', 'Low latency', false, {
           keywords: ['latency', 'input lag', 'anti-lag', 'antilag', 'reflex', 'responsive'],
           help: 'Fewer frames wait in line before the screen, so your input shows sooner. AMD and Intel: Anti-Lag where the driver has it. NVIDIA: Reflex, which you also turn on in the game.' }),
+        { key: 'gameScreen', kind: 'select', control: 'dropdown', document: 'interface', path: 'gameScreen', default: '',
+          label: 'Screen for games', keywords: ['monitor', 'display', 'screen', 'output', 'second monitor', 'wrong screen', 'primary'],
+          options: [opt('', 'Where the game opens')], optionsFrom: 'screens',
+          help: 'Games start on this screen and pick its resolution. A game that still opens elsewhere is moved here. Starts with the next game.' },
+        toggle('gameFullscreen', 'interface', 'gameFullscreen', 'Always full screen', false, {
+          keywords: ['fullscreen', 'full screen', 'borderless', 'windowed', 'window', 'resolution', 'size'],
+          help: 'A game\'s window fills its screen as soon as it opens, even when the game starts in a window.' }),
         { key: 'gameLaunch', kind: 'text', control: 'panel', panel: 'game-launch', label: 'Game launchers' },
       ] },
       { id: 'library', label: 'Games shelf', items: [

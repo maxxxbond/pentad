@@ -16,6 +16,8 @@ import "../logic/instant-replay.mjs" as Replay
 //   each game     the open game's own profile (Settings → Games → Each game): its instant replay
 //                 length (InstantReplay.gameLength), the screen's refresh rate while it plays (put
 //                 back when it closes), and the levels of voice chat and music, set once per stream;
+//   placement     a game that opens on another screen than its profile's goes there, and its window
+//                 is made full screen when the profile asks (once per window, shortly after it opens);
 //   highlights    a game adapter (services/GameAdapters.qml) reports a moment; one at or above the
 //                 person's threshold is saved from the replay buffer by itself, within the limits every
 //                 adapter has (logic/game-adapters.mjs decideMoment; instant replay has to be on);
@@ -125,6 +127,48 @@ QtObject {
         refreshed = null;
     }
 
+    // ---- placement ----
+
+    // Windows already placed, so a person who moves a game or leaves full screen keeps it that way.
+    // The game gets a moment first: its key is resolved, the Play workspace made, and games that
+    // switch to full screen themselves have done so.
+    property var placed: []
+    property var placeQueue: []
+    property Timer placeTimer: Timer {
+        interval: 1500
+        onTriggered: if (!root.clientReader.running) root.clientReader.running = true
+    }
+    property Process clientReader: Process {
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector { id: clientsOut }
+        stderr: StdioCollector {}
+        onExited: function(code) {
+            const pending = root.placeQueue;
+            root.placeQueue = [];
+            if (code !== 0 || !root.live || !root.gameMode || !root.gameMode.hyprland) return;
+            let clients = [];
+            let monitors = {};
+            try {
+                clients = JSON.parse(String(clientsOut.text || "[]"));
+            } catch (error) {
+                return;
+            }
+            const screens = Hyprland.monitors.values;
+            for (let i = 0; i < screens.length; i++) monitors[screens[i].id] = screens[i].name;
+            const route = root.gameMode.route;
+            for (const game of root.games) {
+                if (pending.indexOf(game.address) < 0 || root.placed.indexOf(game.address) >= 0) continue;
+                const client = (Array.isArray(clients) ? clients : []).find(item => item && root.gameMode.address(item) === game.address);
+                if (!client) continue;
+                root.placed = root.placed.concat([game.address]).slice(-50);
+                const steps = Graphics.placementDispatches({ address: game.address, monitor: monitors[client.monitor] || "",
+                    fullscreen: client.fullscreen }, Graphics.shellProfile(root.graphics, root.keyOf(game)),
+                    route && route.address === game.address ? route.workspaceId : "");
+                for (const step of steps) root.gameMode.hyprland.dispatch(step.lua, step.legacy);
+            }
+        }
+    }
+
     // ---- sound mix ----
 
     readonly property bool mixWanted: live && !!audio && !!currentGame && (profile.voiceLevel >= 0 || profile.musicLevel >= 0)
@@ -191,6 +235,10 @@ QtObject {
             if (next[game.address]) continue;
             next[game.address] = { title: game.title, key: keyOf(game), since: Number(game.since) || now, captures: 0, highlights: 0, temperatures: [] };
             changed = true;
+            if (live && gameMode && gameMode.hyprland && placed.indexOf(game.address) < 0 && placeQueue.indexOf(game.address) < 0) {
+                placeQueue = placeQueue.concat([game.address]);
+                placeTimer.restart();
+            }
         }
         for (const where of Object.keys(next)) {
             if (games.some(game => game.address === where)) continue;

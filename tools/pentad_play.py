@@ -50,7 +50,10 @@ FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
 REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200)
 REFRESH_RATES = (60, 75, 100, 120, 144, 165, 180, 240, 280, 360)
 MIX_LEVELS = (0, 10, 25, 50, 75, 100)
-DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False)
+DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False,
+                gameScreen='')
+# An output name as Hyprland gives it (DP-1, HDMI-A-1); quickshell/logic/game-graphics.mjs validOutput.
+OUTPUT = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
 GAME_KEY = re.compile(r'^(?:steam-\d{1,12}|lutris-\d{1,12}|heroic-(?:legendary|gog|nile|sideload)-[^\s/]{1,200})$')
 LOW_LATENCY_DXVK = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
 # PCI vendor ids of the graphics cards in /sys/class/drm, strongest claim first: a computer with an
@@ -88,6 +91,10 @@ def valid_profile(profile):
             continue
         if field in ('voiceLevel', 'musicLevel') and is_int(value) and value in MIX_LEVELS:
             continue
+        if field == 'screen' and isinstance(value, str) and (value == 'auto' or OUTPUT.match(value)):
+            continue
+        if field == 'fullscreen' and isinstance(value, bool):
+            continue
         return False
     return True
 
@@ -111,6 +118,7 @@ def load_settings(root=None):
         sharpness=value('gameUpscaleSharpness', lambda v: is_int(v) and 0 <= v <= 100),
         fpsLimit=value('gameFpsLimit', lambda v: is_int(v) and v in FPS_LIMITS),
         lowLatency=value('gameLowLatency', lambda v: isinstance(v, bool)),
+        screen=value('gameScreen', lambda v: isinstance(v, str) and (v == '' or bool(OUTPUT.match(v)))),
         frameStats=document.get('gameFrameStats', True) is not False,
         profiles=profiles)
 
@@ -118,7 +126,8 @@ def load_settings(root=None):
 def effective_profile(settings, key):
     own = settings['profiles'].get(key) if key else None
     own = own if isinstance(own, dict) else {}
-    return dict(upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
+    screen = own.get('screen', settings.get('screen', ''))
+    return dict(screen='' if screen == 'auto' else screen, upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
                 sharpness=settings['sharpness'], fpsLimit=own.get('fpsLimit', settings['fpsLimit']),
                 lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True))
 
@@ -135,12 +144,12 @@ def mangohud_available(layers=MANGOHUD_LAYERS):
 
 
 def hook_wanted(settings, mangohud=None):
-    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency']:
+    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency'] or settings.get('screen'):
         return True
     if settings.get('frameStats') and (mangohud_available() if mangohud is None else mangohud):
         return True
     return any(profile.get('upscale', 'off') != 'off' or profile.get('fpsLimit', 0) or profile.get('lowLatency') is True
-               for profile in settings['profiles'].values())
+               or profile.get('screen', 'auto') != 'auto' for profile in settings['profiles'].values())
 
 
 # ---- which game is starting -----------------------------------------------------------------------
@@ -194,15 +203,17 @@ def keys(pids, proc='/proc'):
 
 # ---- the command --------------------------------------------------------------------------------
 
-def output_size(run=subprocess.run):
-    """The focused screen in physical pixels, from Hyprland; None when it cannot be asked."""
+def output_size(run=subprocess.run, name=''):
+    """The screen `name` (else the focused one) in physical pixels, from Hyprland; None when it cannot
+    be asked."""
     try:
         result = run(['hyprctl', '-j', 'monitors'], capture_output=True, text=True, timeout=2)
         monitors = json.loads(result.stdout) if result.returncode == 0 else []
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     monitors = [monitor for monitor in monitors if isinstance(monitor, dict)] if isinstance(monitors, list) else []
-    monitor = next((m for m in monitors if m.get('focused') is True), monitors[0] if monitors else None)
+    monitor = next((m for m in monitors if name and m.get('name') == name), None) \
+        or next((m for m in monitors if m.get('focused') is True), monitors[0] if monitors else None)
     if not monitor or not is_int(monitor.get('width')) or not is_int(monitor.get('height')):
         return None
     width, height = monitor['width'], monitor['height']
@@ -306,6 +317,10 @@ def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=No
         own = env.get('DXVK_CONFIG', '').strip().rstrip(';')
         if 'maxFrameLatency' not in own:
             extra['DXVK_CONFIG'] = f'{own}; {LOW_LATENCY_DXVK}' if own else LOW_LATENCY_DXVK
+    # The game's screen first in its list of displays, so it opens there at that screen's resolution
+    # (SDL 3 on X11, Wayland and KMSDRM; quickshell/services/GameHub.qml moves what still opens elsewhere).
+    if profile.get('screen') and not scaled and not env.get('SDL_VIDEO_DISPLAY_PRIORITY'):
+        extra['SDL_VIDEO_DISPLAY_PRIORITY'] = profile['screen']
     # Gamescope started here would log its own frames instead of the game's.
     if frames and not scaled:
         extra.update(frames)
@@ -326,7 +341,7 @@ def play(arguments, env=None, settings_root=None):
     try:
         key = game_key(env)
         profile = effective_profile(load_settings(settings_root), key)
-        size = output_size() if profile['upscale'] != 'off' else None
+        size = output_size(name=profile.get('screen', '')) if profile['upscale'] != 'off' else None
         vendor = gpu_vendor()
         frames, frame_note = frame_log(env, mangohud_available(), (CONFIG / 'MangoHud' / 'MangoHud.conf').is_file()) \
             if profile['frameStats'] else ({}, None)
