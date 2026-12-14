@@ -1,14 +1,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.components
 import qs.theme
 import "../../logic/game-graphics.mjs" as Graphics
 
 // Settings → Games → Each game: one row per installed game (Spotlight's games source: Steam, Heroic,
 // Lutris) and per profile of a game that is gone. A row names what differs from the defaults above;
-// its chevron opens Upscaling, Frame limit, Latency, Replay length, Refresh rate and the voice chat and
-// music levels for that game, each starting at "Default". The last four the shell applies itself
-// while the game is open (services/GameHub.qml).
+// its chevron opens Upscaling, Frame limit, Latency, Replay length, Refresh rate, the voice chat and
+// music levels, Screen and Full screen for that game, each starting at "Default". Most of the rest the
+// shell applies itself while the game is open (services/GameHub.qml).
 // Choices are stored in interface.gameProfiles through the settings controller, so they are validated
 // and can be undone. The list of games is read when the panel is shown (services/GameLaunch.qml).
 Item {
@@ -56,6 +57,16 @@ Item {
             field: "musicLevel",
             label: t("Music"),
             choices: levelChoices
+        },
+        {
+            field: "screen",
+            label: t("Screen"),
+            choices: screenChoices
+        },
+        {
+            field: "fullscreen",
+            label: t("Full screen"),
+            choices: fullscreenChoices
         }
     ]
     readonly property var entries: rows.reduce((list, game) => list.concat([
@@ -169,6 +180,56 @@ Item {
                     percent: level
                 })
             })))
+    // Every connected screen, and screens a profile names that are not connected now.
+    readonly property var screenChoices: {
+        const list = [
+            {
+                value: "default",
+                label: t("Default ({value})", {
+                    value: settings.screen || t("where the game opens")
+                })
+            },
+            {
+                value: "auto",
+                label: t("Where the game opens")
+            }
+        ];
+        const screens = Quickshell.screens;
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i] && screens[i].name)
+                list.push({
+                    value: screens[i].name,
+                    label: screens[i].name
+                });
+        }
+        for (const key of Object.keys(profiles)) {
+            const own = profiles[key].screen;
+            if (Graphics.validOutput(own) && !list.some(choice => choice.value === own))
+                list.push({
+                    value: own,
+                    label: t("{name} (not connected)", {
+                        name: own
+                    })
+                });
+        }
+        return list;
+    }
+    readonly property var fullscreenChoices: [
+        {
+            value: "default",
+            label: t("Default ({value})", {
+                value: settings.fullscreen ? t("Always") : t("As the game opens")
+            })
+        },
+        {
+            value: true,
+            label: t("Always")
+        },
+        {
+            value: false,
+            label: t("As the game opens")
+        }
+    ]
     objectName: "settings-panel-game-profiles"
     implicitHeight: column.implicitHeight
 

@@ -41,7 +41,7 @@ LOCALCONFIG = '''"UserLocalConfigStore"
 
 
 def settings(**values):
-    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, frameStats=True, profiles={})
+    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, screen='', frameStats=True, profiles={})
     base.update(values)
     return base
 
@@ -82,7 +82,7 @@ class SettingsTest(unittest.TestCase):
                 'gameUpscale': True, 'gameUpscaleQuality': 'turbo', 'gameUpscaleSharpness': 80, 'gameFpsLimit': 61,
                 'gameLowLatency': 'yes', 'gameProfiles': {'steam-570': {'upscale': 'off', 'fpsLimit': 60}}}))
             value = play.load_settings(directory)
-        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, frameStats=True,
+        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, screen='', frameStats=True,
                                      profiles={'steam-570': {'upscale': 'off', 'fpsLimit': 60}}))
 
     def test_one_wrong_profile_drops_them_all_like_the_shell_does(self):
@@ -97,7 +97,7 @@ class SettingsTest(unittest.TestCase):
     def test_a_profile_overrides_only_its_own_fields(self):
         value = settings(upscale=True, fpsLimit=120, lowLatency=True, profiles={'steam-570': {'upscale': 'off'}})
         self.assertEqual(play.effective_profile(value, 'steam-570'),
-                         dict(upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, frameStats=True))
+                         dict(screen='', upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, frameStats=True))
         self.assertEqual(play.effective_profile(value, 'steam-730')['upscale'], 'quality')
         self.assertEqual(play.effective_profile(value, '')['upscale'], 'quality')
 
@@ -217,6 +217,13 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(play.output_size(run), (2160, 3840))
         failing = lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError())
         self.assertIsNone(play.output_size(failing))
+
+    def test_a_named_screen_is_measured_instead_of_the_focused_one(self):
+        monitors = [{'name': 'DP-1', 'width': 2560, 'height': 1440, 'focused': False},
+                    {'name': 'HDMI-A-1', 'width': 1920, 'height': 1080, 'transform': 1, 'focused': True}]
+        run = lambda *a, **k: type('R', (), {'returncode': 0, 'stdout': json.dumps(monitors)})()
+        self.assertEqual(play.output_size(run, name='DP-1'), (2560, 1440))
+        self.assertEqual(play.output_size(run, name='gone'), (1080, 1920))
 
     def test_dry_run_prints_the_plan_and_a_broken_setting_never_stops_the_game(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -362,3 +369,38 @@ class LutrisHookTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ScreenTest(unittest.TestCase):
+    def test_the_screen_and_full_screen_are_valid_profile_fields(self):
+        self.assertTrue(play.valid_profile({'screen': 'DP-1', 'fullscreen': True}))
+        self.assertTrue(play.valid_profile({'screen': 'auto', 'fullscreen': False}))
+        self.assertFalse(play.valid_profile({'screen': 'DP 1'}))
+        self.assertFalse(play.valid_profile({'fullscreen': 'yes'}))
+
+    def test_a_profile_screen_overrides_the_setting_and_auto_clears_it(self):
+        value = settings(screen='DP-1', profiles={'steam-1': {'screen': 'auto'}, 'steam-2': {'screen': 'HDMI-A-1'}})
+        self.assertEqual(play.effective_profile(value, 'steam-1')['screen'], '')
+        self.assertEqual(play.effective_profile(value, 'steam-2')['screen'], 'HDMI-A-1')
+        self.assertEqual(play.effective_profile(value, 'steam-3')['screen'], 'DP-1')
+
+    def test_the_screen_goes_first_in_the_games_display_list(self):
+        profile = dict(screen='DP-1', upscale='off', sharpness=50, fpsLimit=0, lowLatency=False, frameStats=False)
+        _, extra, _ = play.plan(['game'], {}, profile)
+        self.assertEqual(extra['SDL_VIDEO_DISPLAY_PRIORITY'], 'DP-1')
+        _, extra, _ = play.plan(['game'], {'SDL_VIDEO_DISPLAY_PRIORITY': 'HDMI-A-1'}, profile)
+        self.assertNotIn('SDL_VIDEO_DISPLAY_PRIORITY', extra)
+        _, extra, _ = play.plan(['game'], {}, dict(profile, screen=''))
+        self.assertNotIn('SDL_VIDEO_DISPLAY_PRIORITY', extra)
+
+    def test_a_screen_needs_the_launch_option(self):
+        self.assertTrue(play.hook_wanted(settings(screen='DP-1'), mangohud=False))
+        self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'screen': 'DP-1'}}), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(profiles={'steam-1': {'screen': 'auto', 'fullscreen': True}}), mangohud=False))
+
+    def test_the_settings_read_the_game_screen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, 'interface.json').write_text(json.dumps({'gameScreen': 'DP-1'}))
+            self.assertEqual(play.load_settings(directory)['screen'], 'DP-1')
+            Path(directory, 'interface.json').write_text(json.dumps({'gameScreen': 'bad name'}))
+            self.assertEqual(play.load_settings(directory)['screen'], '')

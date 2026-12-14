@@ -5,6 +5,7 @@ import {
   validateGraphics, validGameKey, validGameProfiles, withGameProfile,
 } from '../../quickshell/logic/game-graphics.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
+import * as graphics from '../../quickshell/logic/game-graphics.mjs';
 
 const valid = Object.assign({}, graphicsDefaults, { gameProfiles: {} });
 
@@ -109,4 +110,45 @@ test('a game line names only what differs from the defaults', async () => {
     [{ text: 'FSR Balanced' }, { text: '{fps} FPS', args: { fps: 60 } }, { text: 'Low latency' }]);
   assert.deepEqual(profileSummary({ upscale: 'off', fpsLimit: 0, lowLatency: false }),
     [{ text: 'No upscaling' }, { text: 'No frame limit' }, { text: 'Normal latency' }]);
+});
+
+test('a game screen and full screen come from the settings, a profile overrides them, auto clears the screen', () => {
+  const settings = graphics.graphicsSettings({ gameScreen: 'DP-1', gameFullscreen: true,
+    gameProfiles: { 'steam-1': { screen: 'auto', fullscreen: false }, 'steam-2': { screen: 'HDMI-A-1' } } });
+  assert.deepEqual([settings.screen, settings.fullscreen], ['DP-1', true]);
+  const own = graphics.shellProfile(settings, 'steam-1');
+  assert.deepEqual([own.screen, own.fullscreen], ['', false]);
+  assert.equal(graphics.shellProfile(settings, 'steam-2').screen, 'HDMI-A-1');
+  assert.deepEqual([graphics.shellProfile(settings, 'steam-3').screen, graphics.shellProfile(settings, 'steam-3').fullscreen], ['DP-1', true]);
+  assert.equal(graphics.graphicsSettings({ gameScreen: 'bad name' }).screen, '');
+  assert.equal(graphics.validProfile({ screen: 'DP 1' }), false);
+  assert.equal(graphics.validProfile({ fullscreen: 'yes' }), false);
+  assert.throws(() => graphics.validateGraphics(Object.assign({}, graphics.graphicsDefaults, { gameProfiles: {}, gameScreen: 'a b' })));
+  assert.doesNotThrow(() => graphics.validateGraphics(Object.assign({}, graphics.graphicsDefaults, { gameProfiles: {} })));
+});
+
+test('a game screen needs the launch option, full screen alone does not', () => {
+  assert.equal(graphics.launchHookWanted(graphics.graphicsSettings({ gameScreen: 'DP-1' })), true);
+  assert.equal(graphics.launchHookWanted(graphics.graphicsSettings({ gameFullscreen: true })), false);
+  assert.equal(graphics.launchHookWanted(graphics.graphicsSettings({ gameProfiles: { 'steam-1': { screen: 'DP-1' } } })), true);
+});
+
+test('a game on another screen is moved there and made full screen, once each is wanted', () => {
+  const window = { address: '0xabc', monitor: 'HDMI-A-1', fullscreen: 0 };
+  const steps = graphics.placementDispatches(window, { screen: 'DP-1', fullscreen: true });
+  assert.deepEqual(steps.map(step => step.lua), [
+    'hl.dsp.window.move({ window = "address:0xabc", monitor = "DP-1", follow = true })',
+    'hl.dsp.window.fullscreen({ window = "address:0xabc", mode = "fullscreen", action = "set" })']);
+  assert.deepEqual(steps.map(step => step.legacy), ['movewindow mon:DP-1', 'fullscreenstate 2 -1']);
+  // Its own Play workspace goes with it.
+  assert.equal(graphics.placementDispatches(window, { screen: 'DP-1', fullscreen: false }, '91')[0].lua,
+    'hl.dsp.workspace.move({ workspace = "91", monitor = "DP-1" })');
+  assert.deepEqual(graphics.placementDispatches({ address: '0xabc', monitor: 'DP-1', fullscreen: 2 }, { screen: 'DP-1', fullscreen: true }), []);
+  assert.deepEqual(graphics.placementDispatches(window, { screen: '', fullscreen: false }), []);
+  assert.deepEqual(graphics.placementDispatches({ address: 'nope', monitor: 'HDMI-A-1' }, { screen: 'DP-1' }), []);
+});
+
+test('the per-game line names its screen and full screen', () => {
+  assert.deepEqual(graphics.profileSummary({ screen: 'DP-1', fullscreen: true }),
+    [{ text: 'On {screen}', args: { screen: 'DP-1' } }, { text: 'Full screen' }]);
 });

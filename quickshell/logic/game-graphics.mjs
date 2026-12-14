@@ -5,11 +5,18 @@
 //
 //   interface.gameProfiles { "<game>": { upscale?: "off" | <quality>, fpsLimit?: <limit>, lowLatency?: bool,
 //                                        replayLength?: <seconds>, refresh?: "max" | <Hz>,
-//                                        voiceLevel?: <percent>, musicLevel?: <percent> } }
+//                                        voiceLevel?: <percent>, musicLevel?: <percent>,
+//                                        screen?: "auto" | <output>, fullscreen?: bool } }
 //
 // The first three reach the game through `pentad play`; the rest the shell applies itself while the
 // game is open (services/GameHub.qml): its own instant replay length, the screen's refresh rate, and
-// how loud voice chat and music play next to it.
+// how loud voice chat and music play next to it. The screen does both: `pentad play` puts it first in
+// the game's list of displays (SDL_VIDEO_DISPLAY_PRIORITY), so the game picks it and its resolution
+// itself (an upscaled game renders at that screen's size), and the shell moves the window there if it still opens
+// elsewhere. Full screen is the shell's alone: the game's window is made full screen when it opens.
+//
+//   interface.gameScreen       "" for wherever the game opens, or an output name (DP-1…)
+//   interface.gameFullscreen   every game full screen
 //
 // Game keys are the ids of Spotlight's games source: steam-<appid>, heroic-<runner>-<app>, lutris-<id>.
 
@@ -24,7 +31,12 @@ export const maxGameProfiles = 500;
 export const replayLengths = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
 export const refreshChoices = Object.freeze(['max', 60, 75, 100, 120, 144, 165, 180, 240, 280, 360]);
 export const mixLevels = Object.freeze([0, 10, 25, 50, 75, 100]);
-export const profileFields = Object.freeze(['upscale', 'fpsLimit', 'lowLatency', 'replayLength', 'refresh', 'voiceLevel', 'musicLevel']);
+export const profileFields = Object.freeze(['upscale', 'fpsLimit', 'lowLatency', 'replayLength', 'refresh', 'voiceLevel', 'musicLevel',
+  'screen', 'fullscreen']);
+// An output name as Hyprland gives it (DP-1, HDMI-A-1, eDP-1); a profile's "auto" is wherever the game opens.
+const outputPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const validOutput = value => typeof value === 'string' && outputPattern.test(value);
+const validScreenSetting = value => value === '' || validOutput(value);
 export const qualityLabels = Object.freeze({ ultra: 'FSR Ultra quality', quality: 'FSR Quality', balanced: 'FSR Balanced', performance: 'FSR Performance' });
 
 export const graphicsDefaults = Object.freeze({
@@ -33,6 +45,8 @@ export const graphicsDefaults = Object.freeze({
   gameUpscaleSharpness: 50,
   gameFpsLimit: 0,
   gameLowLatency: false,
+  gameScreen: '',
+  gameFullscreen: false,
 });
 
 const keyPattern = /^(?:steam-\d{1,12}|lutris-\d{1,12}|heroic-(?:legendary|gog|nile|sideload)-[^\s/]{1,200})$/;
@@ -52,6 +66,8 @@ export function validProfile(profile) {
     if (field === 'replayLength') return replayLengths.includes(value);
     if (field === 'refresh') return refreshChoices.includes(value);
     if (field === 'voiceLevel' || field === 'musicLevel') return mixLevels.includes(value);
+    if (field === 'screen') return value === 'auto' || validOutput(value);
+    if (field === 'fullscreen') return typeof value === 'boolean';
     return false;
   });
 }
@@ -69,6 +85,8 @@ export function validateGraphics(value) {
   if (!validSharpness(value.gameUpscaleSharpness)) throw new Error('Invalid upscaling sharpness');
   if (!fpsLimits.includes(value.gameFpsLimit)) throw new Error('Invalid frame limit');
   if (typeof value.gameLowLatency !== 'boolean') throw new Error('Invalid low latency toggle');
+  if (!validScreenSetting(value.gameScreen)) throw new Error('Invalid game screen');
+  if (typeof value.gameFullscreen !== 'boolean') throw new Error('Invalid game full screen toggle');
   if (!validGameProfiles(value.gameProfiles)) throw new Error('Invalid game profiles');
 }
 
@@ -80,6 +98,8 @@ export function graphicsSettings(preferences) {
     sharpness: validSharpness(value.gameUpscaleSharpness) ? value.gameUpscaleSharpness : graphicsDefaults.gameUpscaleSharpness,
     fpsLimit: fpsLimits.includes(value.gameFpsLimit) ? value.gameFpsLimit : graphicsDefaults.gameFpsLimit,
     lowLatency: typeof value.gameLowLatency === 'boolean' ? value.gameLowLatency : graphicsDefaults.gameLowLatency,
+    screen: validScreenSetting(value.gameScreen) ? value.gameScreen : graphicsDefaults.gameScreen,
+    fullscreen: typeof value.gameFullscreen === 'boolean' ? value.gameFullscreen : graphicsDefaults.gameFullscreen,
     profiles: validGameProfiles(value.gameProfiles) ? value.gameProfiles : {},
   };
 }
@@ -113,9 +133,10 @@ export function withGameProfile(profiles, key, field, value) {
 // Whether the launchers need Pentad's launch option: something has to change when a game starts.
 export function launchHookWanted(settings) {
   const value = isObject(settings) ? settings : graphicsSettings({});
-  if (value.upscale || value.fpsLimit > 0 || value.lowLatency) return true;
+  if (value.upscale || value.fpsLimit > 0 || value.lowLatency || validOutput(value.screen)) return true;
   return Object.values(isObject(value.profiles) ? value.profiles : {}).some(profile =>
-    (profile.upscale !== undefined && profile.upscale !== 'off') || profile.fpsLimit > 0 || profile.lowLatency === true);
+    (profile.upscale !== undefined && profile.upscale !== 'off') || profile.fpsLimit > 0 || profile.lowLatency === true
+    || validOutput(profile.screen));
 }
 
 // The game's resolution for an output and a quality: even numbers, never above the output.
@@ -186,7 +207,9 @@ export function lengthText(seconds) {
 }
 
 // What the shell does for a game while it is open (services/GameHub.qml), from its profile: 0 and ''
-// leave the replay length and the refresh rate as they are, -1 leaves a sound level alone.
+// leave the replay length and the refresh rate as they are, -1 leaves a sound level alone. `screen`
+// is the output the game belongs on ('' for wherever it opens) and `fullscreen` whether its window is
+// made full screen; both fall back to the settings for every game.
 export function shellProfile(settings, key) {
   const base = isObject(settings) ? settings : graphicsSettings({});
   const own = key && isObject(base.profiles) && isObject(base.profiles[key]) ? base.profiles[key] : {};
@@ -195,7 +218,34 @@ export function shellProfile(settings, key) {
     refresh: refreshChoices.includes(own.refresh) ? own.refresh : '',
     voiceLevel: mixLevels.includes(own.voiceLevel) ? own.voiceLevel : -1,
     musicLevel: mixLevels.includes(own.musicLevel) ? own.musicLevel : -1,
+    screen: own.screen === 'auto' ? '' : validOutput(own.screen) ? own.screen
+      : validScreenSetting(base.screen) ? base.screen : '',
+    fullscreen: typeof own.fullscreen === 'boolean' ? own.fullscreen : base.fullscreen === true,
   };
+}
+
+// The dispatches that put a game's window where its profile wants it, for hyprland.dispatch(lua,
+// legacy), in order: onto the output `profile.screen` (to the workspace shown there) and full screen.
+// `window` is { address, monitor (output name), fullscreen (Hyprland's 0-3) }; nothing is sent for
+// what is already right. `playWorkspace` is the game's own Play workspace (services/GameMode.qml) when
+// it has one: that workspace goes to the screen with it. The legacy dispatches act on the focused
+// window, which the game is when it opens and after the move (follow).
+export function placementDispatches(window, profile, playWorkspace) {
+  if (!isObject(window) || !/^0x[0-9a-fA-F]{1,16}$/.test(String(window.address)) || !isObject(profile)) return [];
+  const selector = JSON.stringify('address:' + window.address);
+  const steps = [];
+  if (validOutput(profile.screen) && validOutput(window.monitor) && window.monitor !== profile.screen) {
+    const space = String(playWorkspace || '');
+    if (/^\d{1,6}$/.test(space)) steps.push({ lua: 'hl.dsp.workspace.move({ workspace = ' + JSON.stringify(space) + ', monitor = '
+      + JSON.stringify(profile.screen) + ' })', legacy: 'moveworkspacetomonitor ' + space + ' ' + profile.screen });
+    else steps.push({ lua: 'hl.dsp.window.move({ window = ' + selector + ', monitor = ' + JSON.stringify(profile.screen) + ', follow = true })',
+      legacy: 'movewindow mon:' + profile.screen });
+  }
+  if (profile.fullscreen === true && !(Number(window.fullscreen) >= 2)) {
+    steps.push({ lua: 'hl.dsp.window.fullscreen({ window = ' + selector + ', mode = "fullscreen", action = "set" })',
+      legacy: 'fullscreenstate 2 -1' });
+  }
+  return steps;
 }
 
 // The refresh rate to switch an output to for a game, or 0 to leave it: "max" is the fastest mode at
@@ -230,6 +280,10 @@ export function profileSummary(profile) {
   else if (refreshChoices.includes(own.refresh)) parts.push({ text: '{hz} Hz', args: { hz: own.refresh } });
   if (mixLevels.includes(own.voiceLevel)) parts.push({ text: 'Voice {percent}%', args: { percent: own.voiceLevel } });
   if (mixLevels.includes(own.musicLevel)) parts.push({ text: 'Music {percent}%', args: { percent: own.musicLevel } });
+  if (own.screen === 'auto') parts.push({ text: 'Any screen' });
+  else if (validOutput(own.screen)) parts.push({ text: 'On {screen}', args: { screen: own.screen } });
+  if (own.fullscreen === true) parts.push({ text: 'Full screen' });
+  else if (own.fullscreen === false) parts.push({ text: 'Not forced full screen' });
   return parts.length ? parts : [{ text: 'Uses the defaults' }];
 }
 
