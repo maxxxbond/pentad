@@ -30,6 +30,17 @@ test('returns null for missing or broken data', () => {
     assert.equal(keyboardLayoutState(devices([{ main: true, layout: '', active_keymap: '' }])), null);
 });
 
+test('an unfinished keyboard read keeps the previous layout, but a valid empty list clears it', () => {
+    const reply = (index, active_keymap) => devices([{ main: true, layout: 'us,ua,de', active_layout_index: index, active_keymap }]);
+    const previous = keyboardLayoutState(reply(1, 'Ukrainian'));
+    const virtual = reply(1, 'Ukrainian').replace(/\]\}$/, ',{"name":"hl-virtual-keyboard-wtype","active_layout_index":none}]}');
+    assert.equal(keyboardLayoutState(virtual, previous), previous);
+    assert.equal(keyboardLayoutState('{"mice":[]}', previous), previous);
+    assert.equal(keyboardLayoutState(reply(null, 'none'), previous), previous);
+    assert.equal(keyboardLayoutState(reply(2, 'German'), previous).label, 'DE');
+    assert.equal(keyboardLayoutState(devices([]), previous), null);
+});
+
 test('names layouts and variants from the XKB registry', () => {
     const names = keyboardLayoutNames([
         '! model', '  pc105           Generic 105-key PC',

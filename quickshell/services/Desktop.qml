@@ -912,7 +912,7 @@ QtObject {
     }
 
     function applyKeyboardLayout(text) {
-        keyboardLayoutValue = KeyboardLayout.keyboardLayoutState(text);
+        keyboardLayoutValue = KeyboardLayout.keyboardLayoutState(text, keyboardLayoutValue);
     }
 
     // "keyboard-layout" moves to the next layout, "keyboard-layout:<index>" picks one from the list.
