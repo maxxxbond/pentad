@@ -807,6 +807,24 @@ PanelWindow {
                                         }
                                     }
                             }
+                            // This action never displaces a ranked result or competes with a batch.
+                            readonly property int footerHeight: selectionBar.visible ? selectionBar.height
+                                : packages.visible ? packages.height + Metrics.space2 : 0
+                            PentadButton {
+                                id: packages
+                                objectName: 'spotlight-find-package'
+                                property string pressedUrl: ''
+                                x: Metrics.space1
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: Metrics.space1
+                                visible: list.visible && !selectionBar.count && !!window.spotlight.packageUrl
+                                focusPolicy: Qt.NoFocus
+                                variant: 'quiet'
+                                width: Math.min(implicitWidth, Math.max(0, list.width - 2 * Metrics.space1))
+                                text: window.services.text('Search Arch Packages')
+                                onPressed: pressedUrl = window.spotlight.packageUrl
+                                onClicked: window.spotlight.findPackage(pressedUrl)
+                            }
                             SpotlightSelectionBar {
                                 id: selectionBar
                                 services: window.services
@@ -817,7 +835,7 @@ PanelWindow {
                             ListView {
                                 id: list
                                 width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
-                                height: Math.max(0, parent.height - (selectionBar.visible ? selectionBar.height : 0))
+                                height: Math.max(0, parent.height - body.footerHeight)
                                 clip: true
                                 onHeightChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                                 visible: opacity > 0 && window.spotlight.page !== 'details' && !window.emojiMode
@@ -1196,7 +1214,7 @@ PanelWindow {
                             width: Math.min((list.visible ? list.width : body.width) - 32, noticeRow.implicitWidth + 2 * Metrics.space4)
                             height: 36
                             // Under the list, clear of the preview's key hints.
-                            x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2 - (selectionBar.visible ? selectionBar.height : 0)
+                            x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2 - body.footerHeight
                             extent: height / 2; clipContent: false
                             fill: Theme.tokens.surfaceOverlay
                             castsShadow: true

@@ -127,7 +127,9 @@ QtObject {
         ...(selectedResult.category === 'file' ? [
             { id: 'reveal', label: tr('Show in folder'), shortcut: 'Shift+Enter' },
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
-        { id: 'details', label: Search.quickLookUri(selectedResult) ? tr('Preview') : tr('Show details'), shortcut: 'Ctrl+Space' }
+        { id: 'details', label: Search.quickLookUri(selectedResult) ? tr('Preview') : tr('Show details'), shortcut: 'Ctrl+Space' },
+        ...(selectedResult.category === 'web' && packageUrl
+            ? [{ id: 'find-package', label: tr('Search Arch Packages'), shortcut: '' }] : [])
         ] : [])
     ]
     // What Enter, Shift+Enter and Tab do for the selection, for the hints at the foot of the preview.
@@ -419,6 +421,7 @@ QtObject {
         const providers = Search.createDefaultProviders({
             // A game the games source lists replaces its launcher's desktop shortcut.
             apps: Sources.withoutSourceDuplicates(catalog, sources.some(source => source.id === 'games') ? [sourceItems.games] : []), clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
+            webTitle: text => tr('Search the web for {query}', { query: text }),
             options: services.config.documents.spotlight || {}
         });
         providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
@@ -564,6 +567,25 @@ QtObject {
             web: tr('Web search'), window: tr('Windows'), command: tr('Commands'),
             source: result.group || '' })[result.category] || '';
     }
+    // External search is deliberately outside ranking, launch history and default Enter.
+    readonly property string packageUrl: visible && !pending && query === rankedQuery && page !== 'details'
+        && !services.safeMode && !services.preview && !sources.some(source => Sources.sourceQueryText(query, source) !== null)
+        ? Search.packageSearchUrl(query, results, services.config.documents.spotlight) : ''
+    function findPackage(expectedUrl) {
+        if (!expectedUrl || expectedUrl !== packageUrl) return false;
+        page = 'results';
+        const token = session.token();
+        actionPending = true;
+        error = ''; status = '';
+        request({ operation: 'spawn', argv: ['xdg-open', expectedUrl] }, reply => {
+            if (!session.live(token)) return;
+            actionPending = false;
+            if (!session.current(token)) return;
+            if (reply.ok) close();
+            else error = tr('Could not open Arch Packages.');
+        });
+        return true;
+    }
     function runAction(id) {
         if (id === 'mode-app' || id === 'mode-clipboard' || id === 'mode-emoji' || id === 'mode-command') {
             const nextQuery = id === 'mode-app' ? '' : id === 'mode-clipboard' ? 'cb ' : id === 'mode-command' ? '> ' : ':';
@@ -574,7 +596,9 @@ QtObject {
         } else if (pending) {
             return;
         } else if (id === 'pin') pin();
-        else if (id === 'details') showDetails();
+        else if (id === 'find-package') {
+            if (page === 'actions' && selectedResult?.category === 'web') findPackage(packageUrl);
+        } else if (id === 'details') showDetails();
         else if (id === 'copy-path') activate(selectedIndex, false, true);
         else if (id === 'copy') activate(selectedIndex, false, false, false, false);
         else if (id === 'paste') activate(selectedIndex, false, false, false, true);
