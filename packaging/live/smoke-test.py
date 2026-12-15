@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Boot the live ISO in QEMU and check that the live session comes up: Hyprland and Pentad running.
+"""Boot the live ISO in QEMU and check that the live session comes up.
 
     packaging/live/smoke-test.py ISO OUT_DIR [--timeout SECONDS]
 
 It talks to the guest through the QEMU guest agent (qemu-guest-agent is on the image), so nothing has to be
 typed into the VM. OUT_DIR gets screenshots, the session log, the journal and a summary. The VM has a plain
 virtio GPU without 3D, so Hyprland renders in software there; on real hardware it is faster.
-Exit status: 0 when the live user is logged in and Hyprland and Pentad run, 1 otherwise.
+Exit status: 0 when the live user is logged in, Hyprland runs, and Pentad answers its IPC ping
+in normal mode through a short warm-up. This does not test individual widgets.
 """
 
 from __future__ import annotations
@@ -14,7 +15,9 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -28,25 +31,45 @@ class Channel:
     """One JSON-lines conversation over a QEMU unix socket (QMP or the guest agent)."""
 
     def __init__(self, path: Path, timeout: float = 10.0):
+        self.deadline = time.monotonic() + timeout
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(timeout)
-        self.sock.connect(str(path))
+        try:
+            self.sock.settimeout(self.remaining())
+            self.sock.connect(str(path))
+        except BaseException:
+            self.sock.close()
+            raise
         self.buffer = b""
 
+    def remaining(self) -> float:
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("QEMU socket deadline expired")
+        return remaining
+
     def read(self) -> dict:
+        self.remaining()
         while b"\n" not in self.buffer:
+            self.sock.settimeout(self.remaining())
             chunk = self.sock.recv(65536)
             if not chunk:
                 raise ConnectionError("socket closed")
             self.buffer += chunk
         line, self.buffer = self.buffer.split(b"\n", 1)
-        return json.loads(line)
+        reply = json.loads(line)
+        if not isinstance(reply, dict):
+            raise RuntimeError("Invalid QEMU reply")
+        return reply
+
+    def send(self, message: dict) -> None:
+        self.sock.settimeout(self.remaining())
+        self.sock.sendall(json.dumps(message).encode() + b"\n")
 
     def call(self, command: str, **arguments) -> dict:
         message = {"execute": command}
         if arguments:
             message["arguments"] = arguments
-        self.sock.sendall(json.dumps(message).encode() + b"\n")
+        self.send(message)
         while True:
             reply = self.read()
             if "return" in reply or "error" in reply:
@@ -58,67 +81,154 @@ class Channel:
         self.sock.close()
 
 
-def guest_run(qga_path: Path, script: str, timeout: float = 30.0) -> tuple[int, str]:
-    """Run a shell script in the guest as root; return its exit code and output."""
+def guest_run(qga_path: Path, script: str, timeout: float = 30.0) -> tuple[int, str, str]:
+    """Run a fixed script in the guest; return exit code, stdout and stderr separately."""
     channel = Channel(qga_path, timeout=timeout)
     try:
         # A sync with a fresh id drops replies left over from an earlier, interrupted conversation.
-        token = int(time.time() * 1000) % 2_000_000_000
-        channel.sock.sendall(json.dumps({"execute": "guest-sync", "arguments": {"id": token}}).encode() + b"\n")
+        token = secrets.randbelow(2_000_000_000)
+        channel.send({"execute": "guest-sync", "arguments": {"id": token}})
         while channel.read().get("return") != token:
             pass
         pid = channel.call("guest-exec", path="/bin/sh", arg=["-c", script], **{"capture-output": True})["pid"]
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
+        while True:
             status = channel.call("guest-exec-status", pid=pid)
             if status.get("exited"):
-                output = base64.b64decode(status.get("out-data", "")) + base64.b64decode(status.get("err-data", ""))
-                return status.get("exitcode", -1), output.decode("utf-8", "replace")
-            time.sleep(0.5)
-        return -1, "timed out"
+                stdout = base64.b64decode(status.get("out-data", "")).decode("utf-8", "replace")
+                stderr = base64.b64decode(status.get("err-data", "")).decode("utf-8", "replace")
+                code = -1 if status.get("out-truncated") else status.get("exitcode", -1)
+                return code, stdout, stderr
+            time.sleep(min(0.5, channel.remaining()))
     finally:
         channel.close()
 
 
-def guest_alive(qga_path: Path) -> bool:
+def guest_alive(qga_path: Path, timeout: float = 3.0) -> bool:
     try:
-        channel = Channel(qga_path, timeout=3)
+        channel = Channel(qga_path, timeout=timeout)
         try:
             channel.call("guest-ping")
             return True
         finally:
             channel.close()
-    except (OSError, ConnectionError, RuntimeError, json.JSONDecodeError):
+    except (OSError, RuntimeError, ValueError):
         return False
 
 
-def screenshot(qmp_path: Path, target: Path) -> None:
+def screenshot(qmp_path: Path, target: Path, timeout: float = 10.0) -> None:
     try:
-        channel = Channel(qmp_path)
+        channel = Channel(qmp_path, timeout=timeout)
         try:
             channel.read()  # greeting
             channel.call("qmp_capabilities")
             channel.call("screendump", filename=str(target), format="png")
         finally:
             channel.close()
-    except (OSError, ConnectionError, RuntimeError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         print(f"screenshot failed: {error}")
 
 
 STATE = r"""
 who | grep -q '^liveuser ' && echo login=yes || echo login=no
-pgrep -x Hyprland >/dev/null && echo hyprland=yes || echo hyprland=no
-pgrep -f -- '--path /usr/share/pentad/quickshell' >/dev/null && echo pentad=yes || echo pentad=no
+pgrep -u liveuser -x Hyprland >/dev/null && echo hyprland=yes || echo hyprland=no
+"""
+
+PING = r"""
+uid=$(id -u liveuser) || exit 1
+exec runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+  timeout --kill-after=1s 5s /usr/bin/pentad ping --path /usr/share/pentad/quickshell
 """
 
 COLLECT = r"""
 echo '== versions'; cat /home/liveuser/iso_package_versions
 echo '== processes'; ps -eo pid,user,etimes,args --sort=etimes | grep -E 'Hyprland|quickshell|qs |pentad' | grep -v grep
-echo '== pentad status'; runuser -u liveuser -- env XDG_RUNTIME_DIR=/run/user/1000 pentad status 2>&1
+echo '== pentad ping'
+uid=$(id -u liveuser) && runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+  timeout --kill-after=1s 5s /usr/bin/pentad ping --path /usr/share/pentad/quickshell
 echo '== session log'; cat /tmp/pentad-live-session.log 2>&1 | tail -n 200
 echo '== GPU'; ls -l /dev/dri 2>&1
 echo '== failed units'; systemctl --failed --no-legend 2>&1
 """
+
+
+CHECK_INTERVAL = 10.0
+WARMUP = 30.0  # keep sampling while the shell draws the welcome tour
+PROBE_TIMEOUT = 8.0
+EMPTY_STATE = {"login": "no", "hyprland": "no", "pentad": "no"}
+
+
+def try_guest_run(qga_path: Path, script: str, timeout: float) -> tuple[int, str, str]:
+    try:
+        return guest_run(qga_path, script, timeout)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+        return -1, "", str(error) + "\n"
+
+
+def live_reply(code: int, output: str) -> bool:
+    if code != 0:
+        return False
+    try:
+        reply = json.loads(output)
+    except (ValueError, RecursionError):
+        return False
+    # IpcBridge.request("ping") returns this string API version and the actual runtime flags.
+    return (isinstance(reply, dict) and reply.get("ok") is True and reply.get("apiVersion") == "1"
+            and reply.get("preview") is False and reply.get("safeMode") is False)
+
+
+def probe_session(qga_path: Path, deadline: float) -> dict[str, str]:
+    state = dict(EMPTY_STATE)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return state
+    code, output, _ = try_guest_run(qga_path, STATE, min(PROBE_TIMEOUT, remaining))
+    if code == 0:
+        flags = output.splitlines()
+        state["login"] = "yes" if "login=yes" in flags else "no"
+        state["hyprland"] = "yes" if "hyprland=yes" in flags else "no"
+    remaining = deadline - time.monotonic()
+    if state["login"] == state["hyprland"] == "yes" and remaining > 0:
+        code, output, _ = try_guest_run(qga_path, PING, min(PROBE_TIMEOUT, remaining))
+        if live_reply(code, output):
+            state["pentad"] = "yes"
+    return state
+
+
+def wait_session(vm: subprocess.Popen, qga_path: Path, deadline: float) -> tuple[dict[str, str], bool, bool]:
+    booted = False
+    state = dict(EMPTY_STATE)
+    ready_since = None
+    while vm.poll() is None and (remaining := deadline - time.monotonic()) > 0:
+        if not booted:
+            booted = guest_alive(qga_path, min(3.0, remaining))
+            if booted:
+                print("guest agent answered")
+        if booted:
+            state = probe_session(qga_path, deadline)
+            print(state)
+            now = time.monotonic()
+            if all(value == "yes" for value in state.values()):
+                if ready_since is None:
+                    ready_since = now
+                elif now - ready_since >= WARMUP and now <= deadline and vm.poll() is None:
+                    return state, booted, True
+            else:
+                ready_since = None
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(CHECK_INTERVAL, remaining))
+    return state, booted, False
+
+
+def stop_vm(vm: subprocess.Popen) -> None:
+    if vm.poll() is not None:
+        return
+    vm.terminate()
+    try:
+        vm.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        vm.kill()
+        vm.wait(timeout=5)
 
 
 def main() -> int:
@@ -127,6 +237,8 @@ def main() -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--timeout", type=float, default=600.0, help="seconds to wait for the session")
     args = parser.parse_args()
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be a positive finite number")
     args.out.mkdir(parents=True, exist_ok=True)
     qemu = shutil.which("qemu-system-x86_64")
     if not qemu:
@@ -149,46 +261,28 @@ def main() -> int:
             print("No /dev/kvm: booting without acceleration, which is slow.")
         vm = subprocess.Popen(command)
         started = time.monotonic()
-        state: dict[str, str] = {}
+        deadline = started + args.timeout
         try:
             # Screenshots of the boot menu and the boot, whatever happens later.
-            time.sleep(8)
-            screenshot(qmp_path, args.out / "1-boot-menu.png")
-            booted = False
-            while time.monotonic() - started < args.timeout and vm.poll() is None:
-                time.sleep(10)
-                if not booted:
-                    booted = guest_alive(qga_path)
-                    if booted:
-                        print(f"guest agent answered after {time.monotonic() - started:.0f} s")
-                    continue
-                code, output = guest_run(qga_path, STATE)
-                state = dict(line.split("=", 1) for line in output.split() if "=" in line)
-                print(f"{time.monotonic() - started:4.0f} s  {state}")
-                if state.get("hyprland") == "yes" and state.get("pentad") == "yes":
-                    time.sleep(30)  # let Pentad draw its first frames and the welcome tour
-                    break
+            time.sleep(min(8.0, args.timeout))
+            remaining = deadline - time.monotonic()
+            if remaining > 0 and vm.poll() is None:
+                screenshot(qmp_path, args.out / "1-boot-menu.png", min(10.0, remaining))
+            state, booted, ready = wait_session(vm, qga_path, deadline)
             screenshot(qmp_path, args.out / "2-session.png")
             if booted:
-                _, output = guest_run(qga_path, STATE)
-                state = dict(line.split("=", 1) for line in output.split() if "=" in line)
-                _, report = guest_run(qga_path, COLLECT, timeout=60)
-                (args.out / "guest-report.txt").write_text(report)
-                _, journal = guest_run(qga_path, "journalctl -b --no-pager | tail -n 400", timeout=60)
-                (args.out / "journal.txt").write_text(journal)
+                _, report, error = try_guest_run(qga_path, COLLECT, timeout=30)
+                (args.out / "guest-report.txt").write_text(report + error, encoding="utf-8")
+                _, journal, error = try_guest_run(qga_path, "journalctl -b --no-pager | tail -n 400", timeout=30)
+                (args.out / "journal.txt").write_text(journal + error, encoding="utf-8")
+            ready = ready and vm.poll() is None
         finally:
-            vm.terminate()
-            try:
-                vm.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                vm.kill()
-                vm.wait()
+            stop_vm(vm)
 
-    summary = {"login": state.get("login", "no"), "hyprland": state.get("hyprland", "no"),
-               "pentad": state.get("pentad", "no"), "seconds": round(time.monotonic() - started)}
+    summary = {**state, "ready": ready, "seconds": round(time.monotonic() - started)}
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary))
-    return 0 if all(summary[key] == "yes" for key in ("login", "hyprland", "pentad")) else 1
+    return 0 if ready else 1
 
 
 if __name__ == "__main__":
