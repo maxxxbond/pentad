@@ -2,6 +2,7 @@ Services 1.0 Services.qml
 Spotlight 1.0 Spotlight.qml
 SpotlightHelper 1.0 SpotlightHelper.qml
 SpotlightCommand 1.0 SpotlightCommand.qml
+SpotlightFilePreview 1.0 SpotlightFilePreview.qml
 Screenshot 1.0 Screenshot.qml
 CaptureHistory 1.0 CaptureHistory.qml
 CapturePins 1.0 CapturePins.qml

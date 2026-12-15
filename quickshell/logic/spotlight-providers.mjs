@@ -245,6 +245,25 @@ export function fileKind(name, directory = false) {
   return FILE_KINDS.find(([, extensions]) => extensions.includes(extension))?.[0] || 'other';
 }
 
+// The preview and Stash use the same local URI as dragging a result out of the list.
+export function fileUrl(path) {
+  return 'file://' + path.split('/').map(encodeURIComponent).join('/');
+}
+
+// Never hand a widget, clipboard entry or remote URL to the local file previewer.
+// Check the full path, not the ellipsized title. The helper verifies the file itself.
+export function quickLookUri(result) {
+  const file = result?.preview, path = file?.path;
+  if (result?.category !== 'file' || file?.type !== 'file' || !['image', 'pdf'].includes(file.kind)
+      || typeof path !== 'string' || path.length > 8192 || !/^\/[^/]/.test(path)
+      || /[\u0000-\u001f\u007f]/.test(path) || /\/\.{1,2}(\/|$)/.test(path)
+      || fileKind(path.split('/').pop()) !== file.kind) return '';
+  try {
+    const uri = fileUrl(path);
+    return uri.length <= 8192 ? uri : '';
+  } catch (error) { return ''; }
+}
+
 export function formatFileSize(bytes, units = ['B', 'KB', 'MB', 'GB', 'TB']) {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   let value = bytes, unit = 0;

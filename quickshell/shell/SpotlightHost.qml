@@ -39,8 +39,12 @@ PanelWindow {
     }
     // Surfaces are frosted: translucent here, blurred by the compositor's layer rule for 'pentad-spotlight'.
     readonly property color glassFill: Qt.alpha(Theme.tokens.surfaceRaised, 0.9)
-    readonly property var search: content.item ? content.item.searchField : null
-    readonly property var emojiGrid: content.item ? content.item.emojiPicker : null
+    readonly property var activeContent: content.item
+    readonly property var search: activeContent?.searchField || null
+    readonly property var resultKeys: activeContent?.resultKeys || null
+    readonly property var quickLook: activeContent?.quickLook || null
+    readonly property var emojiGrid: activeContent?.emojiPicker || null
+    property var previewFile: null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
     // Opening drops the capsule in and lets the drop-down follow; closing fades both out quickly.
     // The window stays mapped until the fade ends, so `shown` (not `visible`) means "open".
@@ -89,6 +93,10 @@ PanelWindow {
     Connections {
         target: window.spotlight
         function onQueryChanged() { if (window.spotlight.query.trim()) window.browseAll = false; }
+        function onPageChanged() {
+            const result = window.spotlight.selectedResult;
+            window.previewFile = window.spotlight.page === 'details' && Search.quickLookUri(result) ? result : null;
+        }
     }
     // The actions menu opens at the pointer after a right-click or a ⋯ button; from the keyboard,
     // beside the selected row. Coordinates are in the content item.
@@ -126,10 +134,24 @@ PanelWindow {
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
         pointerSelects = false;
+        if (search?.inputMethodComposing) return;
+        const rowFocus = resultKeys?.activeFocus;
+        const space = event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier;
         if (event.key === Qt.Key_Escape) {
             if (spotlight.back()) menuPoint = Qt.point(-1, -1);
             else if (browseAll && !spotlight.query.trim()) browseAll = false;
             else spotlight.close();
+        }
+        // The text field owns Space until the user actually navigates to a result.
+        else if (space && rowFocus && (previewFile || (spotlight.page === 'results' && Search.quickLookUri(spotlight.selectedResult)))) {
+            if (!event.isAutoRepeat) {
+                if (previewFile) spotlight.back();
+                else spotlight.showDetails();
+            }
+        } else if (previewFile && ctrl && event.key === Qt.Key_S) {
+            if (!event.isAutoRepeat) quickLook?.stash();
+        } else if (previewFile && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            if (shift && !event.isAutoRepeat) quickLook?.reveal();
         }
         // Tab opens the selected result's actions, as in Raycast; Ctrl+K stays for muscle memory.
         else if ((ctrl && event.key === Qt.Key_K) || ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !ctrl && !alt))
@@ -160,8 +182,11 @@ PanelWindow {
         } else if (home && spotlight.page === 'results' && spotlight.selectedIndex === 6
             && (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)))
             spotlight.selectedIndex = 0;
-        else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) spotlight.move(1);
-        else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) spotlight.move(-1);
+        else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up || (ctrl && [Qt.Key_N, Qt.Key_P].includes(event.key))) {
+            spotlight.move(event.key === Qt.Key_Down || event.key === Qt.Key_N ? 1 : -1);
+            if (spotlight.page === 'results' && !spotlight.pending && Search.quickLookUri(spotlight.selectedResult))
+                resultKeys.forceActiveFocus(Qt.TabFocusReason);
+        }
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             // Shift+Enter runs the clipboard's other choice: copy when Enter pastes, paste when it copies.
             if (shift && spotlight.page === 'results' && spotlight.selectedResult?.category === 'clipboard')
@@ -174,7 +199,12 @@ PanelWindow {
                 spotlight.runAction('reveal');
             else if (spotlight.page === 'actions') spotlight.runAction(spotlight.actions[spotlight.actionIndex]?.id);
             else spotlight.activate();
-        } else return;
+        } else {
+            // A printable key, caret movement, paste or selection returns to ordinary editing.
+            if (rowFocus && ![Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta].includes(event.key))
+                search.forceActiveFocus();
+            return;
+        }
         event.accepted = true;
     }
     // A circular icon button inside the search capsule; a state layer instead of an accent fill.
@@ -292,7 +322,6 @@ PanelWindow {
         return Qt.resolvedUrl('../assets/icons/spotlight/' + (kind === 'folder' ? 'folder' : kind === 'image' ? 'image' : 'file') + '.svg');
     }
     // A file:// URL for an absolute path; each segment is encoded so '#' or '?' in names stay literal.
-    function fileUrl(path) { return 'file://' + path.split('/').map(encodeURIComponent).join('/'); }
     function modifiedText(ms) {
         if (!(ms > 0)) return '';
         const language = services.config.documents.interface?.language;
@@ -314,6 +343,8 @@ PanelWindow {
             Item {
                 id: root
                 readonly property alias searchField: search
+                readonly property alias resultKeys: rowKeys
+                readonly property alias quickLook: look.item
                 readonly property alias emojiPicker: emojiGrid
                 MouseArea { anchors.fill: parent; onClicked: window.spotlight.close() }
                 // One result row, shared by the list and the home screen. modelData is the result's index.
@@ -366,7 +397,7 @@ PanelWindow {
                                     && !window.services.preview && !window.services.safeMode
                                 sourceComponent: Sidebar.FileDragSource {
                                     services: window.services
-                                    uris: [window.fileUrl(entry.result.preview.path)]
+                                    uris: [Search.fileUrl(entry.result.preview.path)]
                                     onActivated: window.spotlight.activate(entry.at)
                                     onDraggingChanged: window.dragOut = dragging
                                 }
@@ -390,7 +421,7 @@ PanelWindow {
                                     Image {
                                         anchors.fill: parent
                                         visible: entry.picture
-                                        source: entry.picture ? window.fileUrl(entry.result.icon) : ''
+                                        source: entry.picture ? Search.fileUrl(entry.result.icon) : ''
                                         sourceSize: Qt.size(64, 64)
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
@@ -502,6 +533,13 @@ PanelWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.min(window.height / 8, Math.max(12, window.services.config.documents.layout.barHeight + 24))
                     Keys.onPressed: event => window.handleKey(event)
+                    // This stays alive when the list is hidden. Forwarding to the same field preserves
+                    // its cursor, selection, editing shortcuts and IME handling across Escape.
+                    Item {
+                        id: rowKeys
+                        objectName: 'spotlight-result-keys'
+                        Keys.forwardTo: [search]
+                    }
                     // Opacity reaches 1 early; the overshoot of the spatial curve shows only in the drop.
                     opacity: Math.min(1, window.reveal * 2) * dragFade
                     property real dragFade: window.dragOut ? 0.15 : 1
@@ -811,8 +849,8 @@ PanelWindow {
                                 readonly property bool fileIconShown: category === 'file' && (!fileImage || picture.status === Image.Error)
                                 // Art a source item brings (a game's header) fills the hero like a picture file does.
                                 readonly property bool sourceImage: category === 'source' && (preview.image || '').length > 0
-                                readonly property string imageSource: fileImage ? window.fileUrl(preview.path)
-                                    : sourceImage ? window.fileUrl(preview.image)
+                                readonly property string imageSource: fileImage ? Search.fileUrl(preview.path)
+                                    : sourceImage ? Search.fileUrl(preview.image)
                                     : category === 'clipboard' ? window.spotlight.selectionImage : ''
                                 readonly property bool clipText: category === 'clipboard' && preview.type !== 'image'
                                 readonly property bool clipColor: category === 'clipboard' && preview.kind === 'color'
@@ -1060,17 +1098,26 @@ PanelWindow {
                                                 Keycap {
                                                     id: keycap
                                                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                                    keys: hint.modelData.keys
+                                                    keys: hint.modelData.id === 'details' && rowKeys.activeFocus ? 'Space' : hint.modelData.keys
                                                 }
                                             }
                                         }
                                     }
                                 }
                             }
+                            Loader {
+                                id: look
+                                anchors.fill: parent
+                                active: window.shown && !!window.previewFile
+                                sourceComponent: SpotlightQuickLook {
+                                    services: window.services
+                                    result: window.previewFile
+                                }
+                            }
                             Flickable {
                                 id: details
                                 anchors.fill: parent; clip: true
-                                visible: window.spotlight.page === 'details'
+                                visible: window.spotlight.page === 'details' && !look.active
                                 contentWidth: width; contentHeight: detailContent.implicitHeight + 24
                                 boundsBehavior: Flickable.StopAtBounds
                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
