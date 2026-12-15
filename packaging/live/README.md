@@ -19,7 +19,7 @@ When Hyprland cannot start (a virtual machine without 3D acceleration, a graphic
 
 ## Build
 
-The [Live ISO workflow](../../.github/workflows/live-iso.yml) builds it in an `archlinux` container, boots the result in QEMU with [smoke-test.py](smoke-test.py) and checks that Hyprland and Pentad run, keeping screenshots and logs as an artifact. It runs only for releases: from the release workflow with the new tag, or by hand (Actions → Live ISO) with an existing tag. Either way the ISO and its checksum are attached to that release.
+The [Live ISO workflow](../../.github/workflows/live-iso.yml) builds it in an `archlinux` container and boots the result in QEMU with [smoke-test.py](smoke-test.py). The smoke test checks the live user's login and Hyprland separately, then requires the running shell's `pentad ping` reply in normal mode, including after a 30-second warm-up. It keeps screenshots and logs as an artifact; it does not test individual widgets or hardware. It runs only for releases: from the release workflow with the new tag, or by hand (Actions → Live ISO) with an existing tag. Either way the ISO and its checksum are attached to that release.
 
 To build it yourself, as root on Arch Linux:
 
