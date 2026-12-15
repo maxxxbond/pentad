@@ -1,4 +1,5 @@
 import { fileUri } from './local-file-uri.mjs';
+import { detectIntent } from './spotlight-intent.mjs';
 
 const MAX_QUERY = 256;
 const MAX_APPS = 2000;
@@ -326,6 +327,17 @@ export function buildWebSearchUrl(query, template = 'https://duckduckgo.com/?q=%
   return template.replace('%s', encodeURIComponent(clean));
 }
 
+// An opt-in address, not a result: Enter must never send an unmatched query to a
+// new destination. Keep paths, URLs, commands and other special modes out.
+export function packageSearchUrl(query, results, options) {
+  if (options?.webSearch === false || !Array.isArray(results)
+      || results.some(item => item?.category === 'app' || item?.category === 'window')) return '';
+  const intent = detectIntent(query);
+  if (intent.mode !== 'all' || intent.isMathExpression || !/^[a-zA-Z0-9][a-zA-Z0-9.+_ -]{1,79}$/.test(intent.cleanQuery)
+      || !/[a-zA-Z]/.test(intent.cleanQuery)) return '';
+  return buildWebSearchUrl(intent.cleanQuery, 'https://archlinux.org/packages/?q=%s');
+}
+
 export const webSearchEngines = Object.freeze([
   Object.freeze({ id: 'duckduckgo', name: 'DuckDuckGo', template: 'https://duckduckgo.com/?q=%s' }),
   Object.freeze({ id: 'google', name: 'Google', template: 'https://www.google.com/search?q=%s' }),
@@ -394,7 +406,7 @@ export function parseSpotlightOptions(input) {
   return value;
 }
 
-export function createWebSearchProvider(template, engineName = 'DuckDuckGo') {
+export function createWebSearchProvider(template, engineName = 'DuckDuckGo', titleFor) {
   return {
     id: 'web', category: 'web', matches: query => query.trim().length > 0,
     search(query, signal) {
@@ -402,7 +414,7 @@ export function createWebSearchProvider(template, engineName = 'DuckDuckGo') {
       const clean = query.trim().startsWith('?') ? query.trim().slice(1).trim() : query.trim();
       const url = buildWebSearchUrl(clean, template || 'https://duckduckgo.com/?q=%s');
       if (!url) return Promise.resolve([]);
-      return Promise.resolve([{ id: `web-${clean}`, category: 'web', title: `Search the web for ${clean}`,
+      return Promise.resolve([{ id: `web-${clean}`, category: 'web', title: titleFor ? titleFor(clean) : `Search the web for ${clean}`,
         subtitle: url, icon: 'world-search', score: 20,
         actions: [action('open-web', 'Search in browser', 'Enter', { url })],
         preview: { type: 'text', content: url, metadata: { Query: clean, Engine: engineName } } }]);
@@ -586,12 +598,12 @@ export function createEmojiProvider(recordsByLocale, options = {}) {
     search(query, signal) { return Promise.resolve(searchEmojiRecords(query, recordsByLocale, options, signal)); } };
 }
 
-export function createDefaultProviders({ apps = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, options = {} } = {}) {
+export function createDefaultProviders({ apps = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, webTitle, options = {} } = {}) {
   const settings = Object.assign({}, spotlightOptionDefaults, options);
   const engine = webSearchEngines.find(item => item.id === settings.webEngine) || webSearchEngines[0];
   const providers = [createAppsProvider(apps), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
     createFilesProvider(files, filesQuery)];
   if (settings.calculator !== false) providers.unshift(createMathProvider());
-  if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name));
+  if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name, webTitle));
   return providers;
 }
