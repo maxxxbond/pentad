@@ -98,6 +98,13 @@ ShellRoot {
                 root.managerProbe.close();
                 root.checks.push({ name: 'activity-facade-forwards-artwork-service', passed:
                     !!bar.activityController && bar.activityController.serviceFacade.artwork === root.services.artwork });
+                const activityController = bar.activityController;
+                const missingIslandServices = ['gameHub', 'gamepad', 'calendars', 'instantReplay', 'notifications', 'wallpaper']
+                    .filter(name => !activityController || !root.services[name]
+                        || activityController.services[name] !== root.services[name]
+                        || bar.activityServices[name] !== root.services[name]);
+                root.check('activity-facade-forwards-live-island-services',
+                    missingIslandServices.length === 0, missingIslandServices.join(', '));
                 root.check('right-bar-press-dispatched', root.pointer.mousePress(bar.barFace,
                     bar.barFace.width - 2, bar.barFace.height / 2, Qt.LeftButton, Qt.NoModifier, 0));
                 root.check('right-menu-owner-opens-on-press', root.services.popups.surface === 'right');

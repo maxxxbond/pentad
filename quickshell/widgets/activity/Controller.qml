@@ -128,6 +128,13 @@ QtObject {
         readonly property var quickSettings: root.services.quickSettings
         readonly property var focusSessions: root.services.focusSessions
         readonly property var gameMode: root.services.gameMode
+        // Shared service identities for the island's additional activities and indicators.
+        readonly property var gameHub: root.services.gameHub
+        readonly property var gamepad: root.services.gamepad
+        readonly property var calendars: root.services.calendars
+        readonly property var instantReplay: root.services.instantReplay
+        readonly property var notifications: root.services.notifications
+        readonly property var wallpaper: root.services.wallpaper
         // The island menu's sound mix: the game, voice chat and music levels and their devices.
         readonly property var audio: root.services.audio
         readonly property var toolWorkspace: root.services.toolWorkspace
