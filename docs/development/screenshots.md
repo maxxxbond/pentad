@@ -243,13 +243,23 @@ in what it reads. With reduced motion the beam stands still and the wash breathe
 
 ### Recording countdown and frame
 
+Right-click Capture or Record to see the recording controls before starting. **Full screen output**
+chooses the display for **Record full screen**. **Record area** still asks for a region in the Capture
+overlay. The summary shows the selected full-screen display, whether a microphone is requested
+and available, and Pentad's current Do not disturb status. Recording does not change Do not disturb.
+If the microphone you chose is missing, reconnect it, choose another input, or deliberately change
+the audio mode. A recording never falls back to silent audio on its own.
+
 A recording starts after a 3-2-1 (`RECORD_COUNTDOWN` in `logic/capture.mjs`). `Desktop.beginRecording`
 holds the request and counts down in `recordCountdown`, with the area or output in `recordTarget`;
-pressing record again during the count cancels it. `features/system/RecordOverlay.qml` (one
+pressing record again during the count cancels it. The exact output is checked through recorder
+start; if it disconnects, the start fails rather than selecting another display. If the area no
+longer fits the chosen display, repeat the selection. `features/system/RecordOverlay.qml` (one
 input-transparent overlay per output) shows the number in a disc over the area's middle and, for an
 area recording, a frame just outside the area: accent while counting, red and breathing while it
 records (static with reduced motion). `recordingPlacement` puts the frame a few pixels outside the
-area, so the video never shows it, and the countdown is gone before the recorder starts.
+area, so the video never shows it, and the countdown is gone before the recorder starts. This is a
+local recording check, not a check of the screen-sharing portal used by other applications.
 
 ### Live text
 

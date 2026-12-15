@@ -107,6 +107,12 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
     case 'missing-grim': return { tone: 'error', title: text('Needs grim'), detail: '' };
     case 'record-failed': return { tone: 'error', title: text('Recording stopped'), detail: text('See the notification') };
     case 'no-screen': return { tone: 'error', title: text('No screen to capture'), detail: '' };
+    case 'record-output-missing': return { tone: 'error', title: text('Screen unavailable'), detail: text('Choose a screen') };
+    case 'record-area-moved': return { tone: 'error', title: text('Display layout changed'), detail: text('Select the area again') };
+    case 'record-microphone-missing': return { tone: 'error', title: text('Microphone unavailable'), detail: text('Check Capture audio') };
+    case 'record-audio-unavailable': return { tone: 'error', title: text('Audio unavailable'), detail: text('Check Capture audio') };
+    case 'record-recorder-missing': return { tone: 'error', title: text('Needs wf-recorder'), detail: '' };
+    case 'record-mixer-missing': return { tone: 'error', title: text('Needs FFmpeg to mix audio'), detail: text('Check Capture audio') };
     case 'instant': return { tone: 'error', title: text(result.message || 'The tool failed'), detail: '' };
     case 'no-text': return { tone: 'error', title: kind === 'qr-scan' ? text('No code found') : text('No text found'),
       detail: text('Try a larger area') };
