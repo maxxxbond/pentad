@@ -231,7 +231,9 @@ ShellRoot {
                 root.stablePresentedCount = root.fakeNotifications.presentedCalls;
                 // A popup card is often created before its window shows; the detail must appear once it does.
                 const build = root.fakeNotifications.state.popups.find(function(record) { return record.title === "Build completed"; });
-                root.lateCard = lateCardComponent.createObject(lateHost, { services: root.fakeUiServices, record: build, popup: true });
+                const missingIcon = Qt.resolvedUrl("fixtures/exited-app-icon.png").toString();
+                root.lateCard = lateCardComponent.createObject(lateHost, { services: root.fakeUiServices,
+                    record: Object.assign({}, build, { icon: missingIcon }), popup: true });
                 lateHost.visible = true;
             } else if (root.step === 5) {
                 root.check("sticky-popups-remain-after-multiple-frames", secondHost.localRecords.length === 3
@@ -240,6 +242,10 @@ ShellRoot {
                 const lateDetail = root.lateCard ? root.findNamed(root.lateCard, "notification-detail") : null;
                 root.check("detail-shows-when-created-hidden", !!lateDetail && lateDetail.visible && lateDetail.height > 0,
                     lateDetail ? "visible=" + lateDetail.visible + " height=" + lateDetail.height : "no card");
+                const appIcon = root.findNamed(root.lateCard, "notification-app-icon");
+                const glyph = root.findNamed(root.lateCard, "notification-app-icon-fallback");
+                root.check("missing-app-icon-shows-the-default-glyph", !!appIcon && appIcon.imageStatus === Image.Error
+                    && !appIcon.visible && !!glyph && glyph.visible && glyph.imageStatus === Image.Ready);
                 if (root.lateCard) root.lateCard.destroy();
                 root.capture(secondHost.cardColumn, "");
                 const restHeadline = root.findNamed(root.popupCards()[0], "notification-headline");

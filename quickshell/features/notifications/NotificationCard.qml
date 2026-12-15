@@ -377,14 +377,26 @@ FocusScope {
                         }
                     }
                     PentadIcon {
+                        id: appIcon
+                        objectName: "notification-app-icon"
                         anchors.centerIn: parent
-                        pixelSize: root.appIconSource !== "" ? Math.round(root.iconSize * 2 / 3)
-                            : root.notice ? Metrics.panelIcon
+                        pixelSize: Math.round(root.iconSize * 2 / 3)
+                        symbolic: false
+                        source: root.appIconSource
+                        visible: imageStatus === Image.Ready
+                        accessibleName: visible ? root.appName : ""
+                    }
+                    // An archived icon can point to a temporary file its app removed on exit.
+                    // Keep the failed image's source intact, so showing the glyph cannot reset its status.
+                    PentadIcon {
+                        objectName: "notification-app-icon-fallback"
+                        anchors.centerIn: parent
+                        pixelSize: root.notice ? Metrics.panelIcon
                             : root.variant === "line" ? Metrics.exposedIcon : Metrics.statusIcon
-                        symbolic: root.appIconSource === ""
                         color: root.critical ? Theme.tokens.error : Theme.tokens.text
-                        source: root.appIconSource !== "" ? root.appIconSource : root.glyphSource
-                        accessibleName: root.appName
+                        source: appIcon.imageStatus === Image.Ready ? "" : root.glyphSource
+                        visible: appIcon.imageStatus !== Image.Ready
+                        accessibleName: visible ? root.appName : ""
                     }
                 }
 
