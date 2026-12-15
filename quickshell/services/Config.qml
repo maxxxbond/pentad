@@ -182,14 +182,16 @@ QtObject {
         return request({ operation: 'restore', name: name, checkpointId: checkpointId,
             expectedRevision: revisions[name] || null });
     }
-    function save(name, value) {
+    function save(name, value, expectedRevision) {
         var parsed = Rules.parseDocument(name, JSON.stringify(value));
         if (!parsed.ok) {
             var id = 'file-' + (++serial);
             Qt.callLater(function() { store.commandFinished(id, parsed); });
             return id;
         }
-        return request({ operation: 'write', name: name, text: JSON.stringify(parsed.value), expectedRevision: revisions[name] || null });
+        // A queued snapshot may be based on a specific successful write, not the latest read.
+        const revision = expectedRevision === undefined ? revisions[name] || null : expectedRevision;
+        return request({ operation: 'write', name: name, text: JSON.stringify(parsed.value), expectedRevision: revision });
     }
     property Variants watches: Variants {
         model: store.preview ? [] : store.names
