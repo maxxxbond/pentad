@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import QtTest
@@ -8,6 +9,7 @@ import qs.features.layout
 import qs.theme
 import "../logic/i18n.mjs" as I18nLogic
 import "../logic/pentads.mjs" as Pentads
+import "../logic/layout-presets.mjs" as Presets
 
 // The layout editor with a real pointer: both menus show their widgets as they look, a carried
 // widget shows itself in the place it is pointed at, and a drop saves a layout every widget can
@@ -81,13 +83,15 @@ ShellRoot {
             }
             function entryFor(id, slot) { return id === "fixture.media" || id === "fixture.plain" ? root.registry.entryFor(id, slot) : null; }
         }
-        property QtObject settings: QtObject {
-            property var layoutGaps: null
+        property SettingsController settings: SettingsController {
+            services: fake
+            layoutEditOpen: true
         }
         property QtObject config: QtObject {
             property var documents: ({
                     layout: {
                         barHeight: 40,
+                        presets: [],
                         widgets: [
                             { instanceId: "a", moduleId: "fixture.media", slot: "sidebar-left", enabled: true, settings: { _zones: ["left-menu"] } },
                             { instanceId: "b", moduleId: "fixture.plain", slot: "sidebar-left", enabled: true, settings: { "_zones": ["left-menu"], "_order_left-menu": 2 } }
@@ -95,13 +99,32 @@ ShellRoot {
                     }
                 })
             property int saves: 0
+            property bool delayed: false
+            property var queued: []
+            property string revision: ""
             signal commandFinished(string requestId, var result)
-            function save(name, value) {
-                const id = "save-" + (++saves);
-                // The real store writes JSON and reads it back.
-                documents = { layout: JSON.parse(JSON.stringify(value)) };
-                Qt.callLater(function () { commandFinished(id, { ok: true }); });
-                return id;
+            function confirm(request) {
+                if (request.expected !== undefined && request.expected !== revision) {
+                    commandFinished(request.id, { ok: false, reason: "conflict" });
+                    return;
+                }
+                documents = { layout: JSON.parse(JSON.stringify(request.value)) };
+                revision = request.id;
+                commandFinished(request.id, { ok: true, revision: revision });
+            }
+            function confirmNext() {
+                const request = queued[0];
+                if (!request) return;
+                queued = queued.slice(1);
+                confirm(request);
+            }
+            function save(name, value, expectedRevision) {
+                const request = { id: "save-" + (++saves), value: value, expected: expectedRevision };
+                if (delayed)
+                    queued = queued.concat([request]);
+                else
+                    Qt.callLater(function() { confirm(request); });
+                return request.id;
             }
         }
         property QtObject media: QtObject {
@@ -127,13 +150,19 @@ ShellRoot {
         implicitWidth: 1280
         implicitHeight: 800
         color: Theme.tokens.surfaceRaised
-        LayoutEditView {
-            id: view
+        Loader {
+            id: editor
+            active: fake.settings.layoutEditOpen
             anchors.fill: parent
-            services: root.fakeServices
             focus: true
+            sourceComponent: LayoutEditView {
+                services: root.fakeServices
+                focus: true
+                onDone: fake.settings.closeLayoutEdit()
+            }
         }
     }
+    readonly property var view: editor.item
 
     // A pointer press on one item's middle that moves, in small steps as a hand does, to another's.
     property point dragEnd: Qt.point(0, 0)
@@ -210,6 +239,24 @@ ShellRoot {
                 const at = root.center(entry);
                 pointer.mouseClick(view, at.x, at.y, Qt.LeftButton, Qt.NoModifier, 0);
                 root.check("tap-chooses-the-widget", !!view.selected && view.selected.instanceId === "a", JSON.stringify(view.selected));
+                // Keep one save in flight, then queue a second edit and destroy the view with Done.
+                fake.config.delayed = true;
+                view.store(Presets.savePreset(view.layout, view.catalog, "First"));
+                view.store(Presets.savePreset(view.layout, view.catalog, "Second"));
+                view.done();
+            } else if (root.step === 9) {
+                root.check("done-releases-layout-editor", !editor.item);
+                fake.config.confirmNext();
+                root.check("queued-layout-is-written-after-done", fake.config.queued.length === 1
+                    && fake.config.queued[0].value.presets.length === 2
+                    && fake.config.queued[0].expected === fake.config.revision);
+                fake.settings.openLayoutEdit();
+            } else if (root.step === 10) {
+                root.check("reopened-editor-follows-pending-layout", !!view && view.layout.presets.length === 2
+                    && view.history.length === 0);
+                fake.config.confirmNext();
+                root.check("last-edit-is-confirmed", fake.config.documents.layout.presets.length === 2
+                    && fake.config.queued.length === 0);
                 console.log("PENTAD_TEST " + JSON.stringify({
                     status: root.checks.length > 0 && root.checks.every(function (item) { return item.passed; }) ? "pass" : "fail",
                     checks: root.checks
