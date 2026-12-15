@@ -15,7 +15,15 @@ ShellRoot {
     property bool finishing: false
     property bool translatedRecording: false
     property var recordResponses: []
-    property Desktop recordingDesktop: Desktop { preview: false; safeMode: false; telemetryEnabled: false }
+    readonly property var firstScreen: ({ name: 'DP-1', x: 0, y: 0, width: 1280, height: 720 })
+    readonly property var secondScreen: ({ name: 'HDMI-A-1', x: 1280, y: 0, width: 1280, height: 720 })
+    property var recordScreens: [firstScreen, secondScreen]
+    property Desktop recordingDesktop: Desktop {
+        preview: false
+        safeMode: false
+        telemetryEnabled: false
+        recordingScreens: root.recordScreens
+    }
     Connections {
         target: root.recordingDesktop
         function onCommandFinished(requestId, result) {
@@ -30,7 +38,9 @@ ShellRoot {
         property bool preview: false
         property bool safeMode: false
         property var state: ({ kind: "ready", value: root.desktopValue })
-        property var recordingDevices: ({ ok: true, mixing: true,
+        property var recordingOutputs: ['DP-1', 'HDMI-A-1']
+        property string recordingDefaultOutput: 'DP-1'
+        property var recordingDevices: ({ ok: true, mixing: true, defaultMicrophone: 'fixture-mic',
             microphones: [{ id: 'fixture-mic', label: 'Fixture USB microphone' }] })
         function refreshRecordingDevices() {}
         function cancelRecordingDevices() {}
@@ -107,18 +117,30 @@ ShellRoot {
     }
 
     function testRecorderLifecycle() {
+        const countdown = recordingDesktop.command('record-screen:HDMI-A-1');
+        check('explicit-start-pins-the-second-output', recordingDesktop.recordCountdown === 3
+            && recordingDesktop.recordTarget.output === 'HDMI-A-1');
+        root.recordScreens = [root.firstScreen];
+        const vanished = recorderReply(countdown);
+        check('monitor-removal-cancels-countdown-without-starting-another-screen',
+            vanished.reason === 'record-output-missing' && !recordingDesktop.recordPending
+            && !recordingDesktop.recorderProcess.running && recordingDesktop.recordCountdown === 0);
+        const stale = recorderReply(recordingDesktop.command('record-screen:HDMI-A-1'));
+        check('starting-with-a-stale-selection-is-refused', stale.reason === 'record-output-missing'
+            && !recordingDesktop.recordPending && !recordingDesktop.recorderProcess.running);
+        root.recordScreens = [root.firstScreen, root.secondScreen];
         for (const mode of ['none', 'system', 'microphone', 'both']) {
             recordingDesktop.barTools = { recording: { audio: mode, microphone: 'mic ; $(literal)' } };
-            const started = recorderReply(recordingDesktop.command('record-screen'));
+            const started = recorderReply(recordingDesktop.command('record-screen:HDMI-A-1'));
             check('desktop-starts-' + mode + '-recording', started.ok && recordingDesktop.recording
-                && !recordingDesktop.recordPending, JSON.stringify(started));
+                && !recordingDesktop.recordPending && recordingDesktop.recordTarget.output === 'HDMI-A-1', JSON.stringify(started));
             const stopped = recorderReply(recordingDesktop.command('record'));
             check('desktop-finishes-' + mode + '-recording', stopped.ok && !recordingDesktop.recording
                 && !recordingDesktop.recordPending, JSON.stringify(stopped));
         }
         recordingDesktop.barTools = { recording: { audio: 'microphone', microphone: 'removed-microphone' } };
         const missing = recorderReply(recordingDesktop.command('record-screen'));
-        check('desktop-reports-a-missing-microphone-and-clears-pending', !missing.ok
+        check('desktop-reports-a-missing-microphone-and-clears-pending', !missing.ok && missing.reason === 'record-microphone-missing'
             && !recordingDesktop.recording && !recordingDesktop.recordPending, JSON.stringify(missing));
         recordingDesktop.safeMode = true;
         const denied = recorderReply(recordingDesktop.command('record-screen'));
@@ -345,6 +367,8 @@ ShellRoot {
             wait(40);
             root.check('audio-choice-is-saved-and-microphone-picker-shown', fakeConfig.documents.layout.barTools.recording.audio === 'both'
                 && mic && mic.visible && mic.count === 2);
+            root.check('saving-audio-options-keeps-the-menu-on-its-original-button',
+                popup.opened && popup.anchorItem === record && toolWidget.contextControl === record);
             if (mic) {
                 pointer.mouseClick(mic, mic.width / 2, mic.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 wait(40);
@@ -363,27 +387,44 @@ ShellRoot {
             wait(40);
             root.check('removed-microphone-is-kept-visible', mic.currentText === 'Disconnected microphone',
                 JSON.stringify({ text: mic.currentText, index: mic.currentIndex }));
+            const chosenScreen = root.findNamed(popup.contentItem, 'recording-output');
+            const screenAction = root.findButton(popup.contentItem, 'Record full screen');
+            const readiness = root.findNamed(popup.contentItem, 'recording-readiness');
+            root.check('missing-mic-blocks-start', screenAction && !screenAction.requestedEnabled
+                && readiness && readiness.text.indexOf('Mic missing') >= 0);
             root.translatedRecording = true;
             wait(40);
             root.check('translated-audio-mode-fits-the-menu', mode.currentText === '[System + microphone extended]'
                 && mode.width > 0 && mode.width <= popup.contentItem.availableWidth,
                 JSON.stringify({ text: mode.currentText, index: mode.currentIndex, width: mode.width, available: popup.contentItem.availableWidth }));
             root.translatedRecording = false;
-            fakeDesktop.recordingDevices = { ok: true, mixing: true, microphones: [{ id: 'fixture-mic', label: 'Fixture USB microphone' }] };
+            fakeDesktop.recordingDevices = { ok: true, mixing: true, defaultMicrophone: 'fixture-mic',
+                microphones: [{ id: 'fixture-mic', label: 'Fixture USB microphone' }] };
             const controls = root.findNamed(popup.contentItem, 'recording-controls');
+            if (chosenScreen) chosenScreen.activated(1);
+            fakeNotifications.state = { status: 'available', dnd: false, focus: true };
+            wait(40);
+            root.check('status-shows-selected-screen-microphone-and-read-only-dnd',
+                readiness && readiness.text === 'HDMI-A-1 · Mic ready · DND on' && root.actions.length === 1);
+            fakeDesktop.recordingOutputs = ['DP-1'];
+            wait(40);
+            root.check('disconnected-selection-stays-selected-and-blocks-full-screen', screenAction
+                && !screenAction.requestedEnabled && controls.selectedOutput === 'HDMI-A-1');
+            fakeDesktop.recordingOutputs = ['DP-1', 'HDMI-A-1'];
+            wait(40);
             controls.message = Array(60).join('Long audio device error for an overflow check. ');
             wait(40);
             const scroll = popup.contentItem.contentItem;
             root.check('long-recording-errors-scroll-within-the-output', popup.contentItem.contentHeight > popup.availableContentHeight
                 && popup.window.surfaceHeight <= popup.window.sourceScreen.height);
             root.actions = [];
-            const screenAction = root.findButton(popup.contentItem, 'Record full screen');
             if (screenAction) {
                 scroll.contentY = Math.max(0, screenAction.mapToItem(scroll.contentItem, 0, 0).y - scroll.height / 2);
                 wait(40);
                 pointer.mouseClick(screenAction, screenAction.width / 2, screenAction.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
             }
-            root.check('full-screen-action-from-record-button-is-forwarded', root.actions.length === 1 && root.actions[0] === 'record-screen');
+            root.check('full-screen-action-from-record-button-forwards-the-selected-output',
+                root.actions.length === 1 && root.actions[0] === 'record-screen:HDMI-A-1');
 
             popup.close();
             wait(120);
