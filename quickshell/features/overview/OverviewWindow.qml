@@ -55,6 +55,8 @@ Item {
         { keys: ['Ctrl', 'M'], label: tr('Move') },
         { keys: ['Esc'], label: tr('Close') }
     ]
+    readonly property var workSet: services.sessionRestore || null
+    readonly property string footerStatus: root.status || (root.workSet?.workSetStatus || "")
     readonly property var captureIds: captureCandidates()
     readonly property bool moveHereAvailable: !!navigation.moveHereDestination && !!navigation.selectedWindow
         && (!navigation.query || matchesQuery(navigation.selectedWindow))
@@ -420,11 +422,12 @@ Item {
         cellPadding: root.layout.padding
     }
     PentadText {
-        visible: root.status.length > 0
+        visible: root.footerStatus.length > 0
         x: root.layout.footer.x; y: root.layout.footer.y
-        width: root.layout.footer.width; height: root.layout.footer.height
+        width: Math.max(0, root.layout.footer.width - (workSetActions.visible ? workSetActions.width + Metrics.space2 : 0))
+        height: root.layout.footer.height
         verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
-        text: root.status
+        text: root.footerStatus
         textFormat: Text.PlainText; elide: Text.ElideRight; wrapMode: Text.NoWrap
         color: root.navigation.error ? Theme.tokens.error : Theme.tokens.textMuted
     }
@@ -432,8 +435,9 @@ Item {
     Row {
         id: hintRow
         objectName: 'overview-hints'
-        visible: root.status.length === 0 && width <= root.layout.footer.width
-        x: root.layout.footer.x + (root.layout.footer.width - width) / 2
+        readonly property real availableWidth: root.layout.footer.width - (workSetActions.visible ? workSetActions.width + Metrics.space2 : 0)
+        visible: root.footerStatus.length === 0 && width <= availableWidth
+        x: root.layout.footer.x + (availableWidth - width) / 2
         y: root.layout.footer.y + (root.layout.footer.height - height) / 2
         spacing: Metrics.space5
         Repeater {
@@ -459,6 +463,29 @@ Item {
                     color: Theme.tokens.textMuted
                 }
             }
+        }
+    }
+    Row {
+        id: workSetActions
+        visible: !!root.workSet?.workSetAvailable && !root.dragging && root.layout.footer.height >= Metrics.controlSmall
+            && width <= root.layout.footer.width
+        x: root.layout.footer.x + root.layout.footer.width - width
+        y: root.layout.footer.y + (root.layout.footer.height - height) / 2
+        spacing: Metrics.space2
+        PentadButton {
+            objectName: "overview-save-work-set"
+            variant: "quiet"
+            controlHeight: Metrics.controlSmall
+            text: root.tr("Save work set")
+            requestedEnabled: !root.workSet?.workSetBusy
+            onClicked: root.workSet.saveWorkSet()
+        }
+        PentadButton {
+            objectName: "overview-open-work-set"
+            controlHeight: Metrics.controlSmall
+            text: root.tr("Open work set")
+            requestedEnabled: !root.workSet?.workSetBusy
+            onClicked: root.workSet.openWorkSet(root.navigation.cancel)
         }
     }
     Item { id: dragOverlay; anchors.fill: parent; z: 100 }
