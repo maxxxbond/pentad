@@ -16,6 +16,12 @@ export function memoryUsage(text) {
         ? { used: total - available, total } : null;
 }
 
+export function memoryRatio(memory) {
+    return memory && Number.isFinite(memory.total) && memory.total > 0
+        && Number.isFinite(memory.used) && memory.used >= 0 && memory.used <= memory.total
+        ? memory.used / memory.total : null;
+}
+
 export function networkBytes(text) {
     let received = 0, sent = 0, count = 0;
     for (const line of text.split('\n')) {
@@ -76,8 +82,13 @@ export function rates(previous, next, elapsedSeconds) {
         txBytesPerSecond: (next.sent - previous.sent) / elapsedSeconds };
 }
 
+function validRate(bytes) {
+    return Number.isFinite(bytes) && bytes >= 0;
+}
+
 export function compactByteRate(bytes) {
-    if (!Number.isFinite(bytes) || bytes < 0) return '—';
+    if (!validRate(bytes)) return '';
+    if (bytes > 0 && bytes < 1) return '<1B';
     const units = ['B', 'K', 'M', 'G', 'T'];
     let value = bytes, unit = 0;
     while (value >= 999.5 && unit < units.length - 1) { value /= 1024; unit++; }
@@ -87,13 +98,28 @@ export function compactByteRate(bytes) {
 
 export function compactDetailByteRate(bytes) {
     const compact = compactByteRate(bytes);
-    return compact === '—' ? compact : compact.replace(/\.0(?=[KMGT]$)/, '') + '/s';
+    return compact ? compact.replace(/\.0(?=[KMGT]$)/, '') + '/s' : '';
 }
 
+// Accessible labels use explicit binary units, rather than the space-saving characters in the UI.
 export function byteRate(bytes) {
-    if (!Number.isFinite(bytes) || bytes < 0) return '—';
-    const value = bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB/s` : `${Math.round(bytes / 1024)} kB/s`;
-    return value;
+    if (!validRate(bytes)) return '';
+    if (bytes > 0 && bytes < 1) return '<1 B/s';
+    const units = ['B/s', 'KiB/s', 'MiB/s', 'GiB/s', 'TiB/s', 'PiB/s'];
+    let reading = bytes, unit = 0;
+    while (reading >= 1024 && unit < units.length - 1) { reading /= 1024; unit++; }
+    return `${Number(reading.toFixed(unit > 0 ? 1 : 0))} ${units[unit]}`;
+}
+
+// Each direction stands on its own; partial readings must never become a total or a false zero.
+export function networkReadings(sample) {
+    function reading(bytes) {
+        return { compact: compactDetailByteRate(bytes), full: byteRate(bytes) };
+    }
+    return {
+        download: reading(sample?.rxBytesPerSecond),
+        upload: reading(sample?.txBytesPerSecond)
+    };
 }
 
 // How far a bar disc must be from the reading before it moves. A 20 px disc shows a few percent as
