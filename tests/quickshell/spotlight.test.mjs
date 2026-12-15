@@ -8,7 +8,7 @@ import {
   createAppsProvider, createClipboardProvider, createFilesProvider, fileKind, formatFileSize, searchFileEntries, createDefaultProviders, createMathProvider, createWebSearchProvider,
   evaluateExpression, fuzzyScore, keyboardEmojiLayouts, parseCliphistLine, parseEmojiPreferences,
   resolveEmojiLanguages, searchClipboardEntries, searchEmojiRecords, clipboardKind, pasteKeys, parseSpotlightOptions,
-  searchIndexedApps, quickLookUri,
+  searchIndexedApps, quickLookUri, selectionUri,
 } from '../../quickshell/logic/spotlight-providers.mjs';
 
 const app = (name, score = 100) => ({ id: `app-${name}`, category: 'app', title: name, score, actions: [] });
@@ -80,6 +80,22 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   assert.equal(moves.at(-1), 'preview');
   assert.equal(key('Key_Left'), false);
   assert.equal(key('Key_Space'), false, 'caret movement returns to the query');
+  context.fileSelection = {
+    visible: true, toggle(result) { moves.push(result.preview.path); },
+    clear() { moves.push('clear'); }, stash() { moves.push('batch'); },
+  };
+  assert.equal(key('Key_M', Qt.ControlModifier), true);
+  assert.equal(moves.at(-1), '/sample.pdf');
+  assert.equal(key('Key_S', Qt.ControlModifier), true);
+  assert.equal(moves.at(-1), 'batch');
+  context.previewFile = context.spotlight.selectedResult;
+  context.quickLook = { stash() { moves.push('single'); } };
+  context.spotlight.page = 'details';
+  assert.equal(key('Key_S', Qt.ControlModifier), true);
+  assert.equal(moves.at(-1), 'single');
+  context.spotlight.page = 'results';
+  assert.equal(key('Key_M', Qt.ControlModifier | Qt.ShiftModifier), true);
+  assert.equal(moves.at(-1), 'clear');
 });
 
 test('intent precedence, clean queries and input length are bounded', () => {
@@ -361,4 +377,16 @@ test('Spotlight options drop the calculator or web row and pick the web engine',
   const [result] = await web.search('pentad shell');
   assert.equal(result.subtitle, 'https://search.brave.com/search?q=pentad%20shell');
   assert.equal(result.preview.metadata.Engine, 'Brave Search');
+});
+
+test('only local file results are markable and their URI is stable across re-ranking', () => {
+  const local = path => ({ category: 'file', title: 'short', preview: { kind: 'other', type: 'file', path } });
+  const doc = local('/home/demo/notes #1?%23.txt');
+  assert.equal(selectionUri(doc), 'file:///home/demo/notes%20%231%3F%2523.txt');
+  assert.equal(selectionUri({ ...doc, title: 'renamed label' }), selectionUri(doc));
+  for (const path of ['relative', '//server/f', '/a/../b', '/a/./b', '/a\nb', '/bad\ud800', '/α'.repeat(3000)])
+    assert.equal(selectionUri(local(path)), '');
+  for (const category of ['clipboard', 'source', 'app', 'web'])
+    assert.equal(selectionUri({ ...doc, category }), '');
+  assert.equal(selectionUri({ ...doc, preview: { ...doc.preview, kind: 'folder' } }), '');
 });

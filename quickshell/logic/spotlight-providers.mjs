@@ -1,3 +1,5 @@
+import { fileUri } from './local-file-uri.mjs';
+
 const MAX_QUERY = 256;
 const MAX_APPS = 2000;
 const MAX_CLIPS = 1000;
@@ -245,23 +247,25 @@ export function fileKind(name, directory = false) {
   return FILE_KINDS.find(([, extensions]) => extensions.includes(extension))?.[0] || 'other';
 }
 
-// The preview and Stash use the same local URI as dragging a result out of the list.
-export function fileUrl(path) {
-  return 'file://' + path.split('/').map(encodeURIComponent).join('/');
-}
+// Dragging, Quick Look and Stash use the same local URI. Keep the existing fileUrl export.
+export const fileUrl = fileUri;
 
-// Never hand a widget, clipboard entry or remote URL to the local file previewer.
-// Check the full path, not the ellipsized title. The helper verifies the file itself.
-export function quickLookUri(result) {
+// Never accept clipboard or plugin data as files. The absolute path, not its abbreviated
+// display name or row index, identifies a result across search revisions.
+export function selectionUri(result) {
   const file = result?.preview, path = file?.path;
-  if (result?.category !== 'file' || file?.type !== 'file' || !['image', 'pdf'].includes(file.kind)
+  if (result?.category !== 'file' || file?.type !== 'file' || file.kind === 'folder'
       || typeof path !== 'string' || path.length > 8192 || !/^\/[^/]/.test(path)
-      || /[\u0000-\u001f\u007f]/.test(path) || /\/\.{1,2}(\/|$)/.test(path)
-      || fileKind(path.split('/').pop()) !== file.kind) return '';
+      || /[\u0000-\u001f\u007f]/.test(path) || /\/\.{1,2}(\/|$)/.test(path)) return '';
   try {
     const uri = fileUrl(path);
     return uri.length <= 8192 ? uri : '';
   } catch (error) { return ''; }
+}
+
+export function quickLookUri(result) {
+  const uri = selectionUri(result), file = result?.preview;
+  return uri && ['image', 'pdf'].includes(file.kind) && fileKind(file.path.split('/').pop()) === file.kind ? uri : '';
 }
 
 export function formatFileSize(bytes, units = ['B', 'KB', 'MB', 'GB', 'TB']) {

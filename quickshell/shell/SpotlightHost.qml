@@ -44,6 +44,7 @@ PanelWindow {
     readonly property var resultKeys: activeContent?.resultKeys || null
     readonly property var quickLook: activeContent?.quickLook || null
     readonly property var emojiGrid: activeContent?.emojiPicker || null
+    readonly property var fileSelection: activeContent?.fileSelection || null
     property var previewFile: null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
     // Opening drops the capsule in and lets the drop-down follow; closing fades both out quickly.
@@ -53,6 +54,7 @@ PanelWindow {
     readonly property bool settled: shown && reveal === 1
     visible: shown || reveal > 0
     onShownChanged: {
+        if (!shown) fileSelection?.reset();
         revealAnimation.stop();
         revealAnimation.to = shown ? 1 : 0;
         revealAnimation.duration = shown ? Motion.defaultSpatial : Motion.state;
@@ -148,6 +150,13 @@ PanelWindow {
                 if (previewFile) spotlight.back();
                 else spotlight.showDetails();
             }
+        } else if (spotlight.page === 'results' && ctrl && !alt && event.key === Qt.Key_M) {
+            if (!event.isAutoRepeat) {
+                if (shift) fileSelection?.clear();
+                else fileSelection?.toggle(spotlight.selectedResult);
+            }
+        } else if (spotlight.page === 'results' && event.modifiers === Qt.ControlModifier && event.key === Qt.Key_S && fileSelection?.visible) {
+            if (!event.isAutoRepeat) fileSelection.stash();
         } else if (previewFile && ctrl && event.key === Qt.Key_S) {
             if (!event.isAutoRepeat) quickLook?.stash();
         } else if (previewFile && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
@@ -345,6 +354,7 @@ PanelWindow {
                 readonly property alias searchField: search
                 readonly property alias resultKeys: rowKeys
                 readonly property alias quickLook: look.item
+                readonly property alias fileSelection: selectionBar
                 readonly property alias emojiPicker: emojiGrid
                 MouseArea { anchors.fill: parent; onClicked: window.spotlight.close() }
                 // One result row, shared by the list and the home screen. modelData is the result's index.
@@ -359,6 +369,8 @@ PanelWindow {
                         readonly property bool section: group.length > 0 && (at === 0 || (window.home && at === 6)
                             || group !== window.spotlight.group(window.spotlight.results[at - 1]))
                         readonly property bool selected: at === window.spotlight.selectedIndex
+                        readonly property string fileUri: Search.selectionUri(result)
+                        readonly property bool marked: !!fileUri && selectionBar.uris.includes(fileUri)
                         readonly property bool pinned: window.spotlight.history.pinned.includes(result.id)
                         readonly property string themedIcon: result.category === 'file' ? window.fileIcon(result.icon) : ''
                         readonly property bool appIcon: result.category === 'app' || result.category === 'window' || themedIcon.length > 0
@@ -514,6 +526,20 @@ PanelWindow {
                                             window.spotlight.selectedIndex = entry.at;
                                             window.openMenu(more, more.width, more.height);
                                             search.forceActiveFocus();
+                                        }
+                                    }
+                                    RowButton {
+                                        objectName: 'spotlight-mark-' + entry.at
+                                        visible: !!entry.fileUri && selectionBar.writable && (entry.marked || entry.selected || accessory.quick)
+                                        enabled: !selectionBar.busy && !window.spotlight.pending
+                                        active: entry.marked
+                                        label: (entry.marked ? window.services.text('Deselect file') : window.services.text('Select file')) + ' · Ctrl+M'
+                                        iconSource: Qt.resolvedUrl(entry.marked ? '../assets/icons/material/activity/check-circle-symbolic.svg'
+                                            : '../assets/icons/material/controls/add-symbolic.svg')
+                                        onClicked: {
+                                            window.spotlight.selectedIndex = entry.at;
+                                            selectionBar.toggle(entry.result);
+                                            rowKeys.forceActiveFocus(Qt.MouseFocusReason);
                                         }
                                     }
                                 }
@@ -781,10 +807,19 @@ PanelWindow {
                                         }
                                     }
                             }
+                            SpotlightSelectionBar {
+                                id: selectionBar
+                                services: window.services
+                                width: list.width
+                                anchors.bottom: parent.bottom
+                                visible: count > 0 && list.visible && window.spotlight.page === 'results'
+                            }
                             ListView {
                                 id: list
                                 width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
-                                height: parent.height; clip: true
+                                height: Math.max(0, parent.height - (selectionBar.visible ? selectionBar.height : 0))
+                                clip: true
+                                onHeightChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                                 visible: opacity > 0 && window.spotlight.page !== 'details' && !window.emojiMode
                                 opacity: window.home ? 0 : 1
                                 Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
@@ -1161,7 +1196,7 @@ PanelWindow {
                             width: Math.min((list.visible ? list.width : body.width) - 32, noticeRow.implicitWidth + 2 * Metrics.space4)
                             height: 36
                             // Under the list, clear of the preview's key hints.
-                            x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2
+                            x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2 - (selectionBar.visible ? selectionBar.height : 0)
                             extent: height / 2; clipContent: false
                             fill: Theme.tokens.surfaceOverlay
                             castsShadow: true

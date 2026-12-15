@@ -79,6 +79,8 @@ The helper speaks JSON lines on its standard input and output (protocol 2): `{"i
 
 Files arrive after applications, calculator and web results, so a slow disk never delays them. Enter opens a file with `xdg-open`; the actions menu adds **Show in folder** and **Copy path** (also Ctrl+C). File names and paths are passed as argument arrays, never through a shell string. Nothing about file searches is persisted.
 
+**Collect files.** Use ↑ or ↓ and Ctrl+M, or click the plus beside a file. Each checkmark tracks the original path even if you refine the query. In the results list, Ctrl+S or **Add to Stash** sends the marked references together and keeps Spotlight open at the current result. The originals are not moved or copied. Ctrl+Shift+M clears the marks; closing Spotlight discards them. Select up to 100 files at once. If Stash cannot save, the selection stays for a retry. Inside Quick Look, Ctrl+S still applies only to the previewed file.
+
 **Quick Look.** Use ↑ or ↓ to select a local image or PDF, then press Space. While editing the query, Space still types a space. Ctrl+Space or **Preview** also works without moving to the list. Escape returns to the same result. **Show in folder** (Shift+Enter) opens the containing folder; **Add to Stash** (Ctrl+S) saves a reference to the original, not a copy.
 
 Quick Look uses the Stash renderer in a separate process, not another index. It reads a picture with GdkPixbuf or the first page of a PDF with `pdftoppm`. The preview is optional: missing decoders, unsupported formats, files of 64 MB or more, links, network mounts and unavailable files do not block search. The request times out after five seconds and is canceled when the preview closes.
