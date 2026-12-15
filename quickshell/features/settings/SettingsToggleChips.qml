@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/settings-bindings.mjs" as Bindings
@@ -30,28 +29,23 @@ FocusScope {
         layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
         Repeater {
             model: root.items
-            delegate: Control {
+            delegate: PentadChip {
                 id: chip
                 required property var modelData
                 readonly property bool confirmed: !!Bindings.readValue(root.documents, modelData)
                 property bool hasDesired: false
                 property bool desired: false
                 property string requestId: ""
-                readonly property bool on: hasDesired ? desired : confirmed
-                readonly property string label: root.t(modelData.chipLabel !== undefined ? modelData.chipLabel : modelData.label, modelData.labelArgs)
                 objectName: "settings-chip-" + String(modelData.key)
-                width: content.implicitWidth + 2 * Metrics.space3
-                height: Metrics.controlSmall
-                activeFocusOnTab: true
+                checked: hasDesired ? desired : confirmed
+                text: root.t(modelData.chipLabel !== undefined ? modelData.chipLabel : modelData.label, modelData.labelArgs)
                 enabled: !root.blocked || requestId !== ""
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: label
-                Accessible.checked: on
                 Accessible.description: modelData.help !== undefined ? root.t(modelData.help) : ""
-                Accessible.onPressAction: toggle()
-                function toggle() {
-                    if (root.blocked) return;
-                    const value = !on;
+                Accessible.onPressAction: requestChange()
+                onToggled: requestChange()
+                function requestChange() {
+                    if (!enabled || root.blocked) return;
+                    const value = !checked;
                     const id = root.controller.commit(modelData, value);
                     if (id) {
                         requestId = id;
@@ -59,8 +53,6 @@ FocusScope {
                         hasDesired = true;
                     }
                 }
-                // The hub sheet and other pad paths press a focused control through click().
-                function click() { toggle(); }
                 Connections {
                     target: root.controller
                     function onPendingIdChanged() {
@@ -70,44 +62,7 @@ FocusScope {
                         }
                     }
                 }
-                Keys.onPressed: function(event) {
-                    if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        chip.toggle();
-                        event.accepted = true;
-                    }
-                }
-                ContinuousSurface {
-                    anchors.fill: parent
-                    fill: chip.on ? Theme.tokens.surfaceOverlay : hover.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
-                    edge: chip.visualFocus ? Theme.tokens.accent : "transparent"
-                    edgeWidth: Metrics.focusRing
-                    capsule: true
-                    Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                }
-                Row {
-                    id: content
-                    anchors.centerIn: parent
-                    spacing: Metrics.space1
-                    PentadIcon {
-                        visible: chip.on
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
-                        pixelSize: Metrics.panelIcon
-                        color: Theme.tokens.accent
-                        Accessible.ignored: true
-                    }
-                    PentadText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: chip.label
-                        textFormat: Text.PlainText
-                        role: "caption"
-                        font.weight: chip.on ? Font.Medium : Font.Normal
-                        color: chip.on || hover.hovered ? Theme.tokens.text : Theme.tokens.textMuted
-                        wrapMode: Text.NoWrap
-                    }
-                }
-                HoverHandler { id: hover; enabled: chip.enabled; cursorShape: Qt.PointingHandCursor }
-                TapHandler { enabled: chip.enabled; onTapped: { chip.forceActiveFocus(); chip.toggle(); } }
+                HoverHandler { enabled: chip.enabled; cursorShape: Qt.PointingHandCursor }
             }
         }
     }
