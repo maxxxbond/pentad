@@ -125,9 +125,9 @@ QtObject {
         ...(selectedResult.category === 'source' ? selectedResult.actions.slice(1).map((item, index) => ({
             id: 'source-' + (index + 1), label: tr(item.label), shortcut: '' })) : []),
         ...(selectedResult.category === 'file' ? [
-            { id: 'reveal', label: tr('Show in folder'), shortcut: '' },
+            { id: 'reveal', label: tr('Show in folder'), shortcut: 'Shift+Enter' },
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
-        { id: 'details', label: tr('Show details'), shortcut: 'Ctrl+Space' }
+        { id: 'details', label: Search.quickLookUri(selectedResult) ? tr('Preview') : tr('Show details'), shortcut: 'Ctrl+Space' }
         ] : [])
     ]
     // What Enter, Shift+Enter and Tab do for the selection, for the hints at the foot of the preview.
@@ -136,6 +136,7 @@ QtObject {
         ...(appWindowFor(selectedResult) ? [{ id: 'new-window', label: tr('New window'), keys: '⇧↵' }]
             : selectedResult.category === 'clipboard' && clipboardPastes ? [{ id: 'copy', label: tr('Copy'), keys: '⇧↵' }]
             : selectedResult.category === 'clipboard' && pasteTarget ? [{ id: 'paste', label: tr('Paste'), keys: '⇧↵' }]
+            : Search.quickLookUri(selectedResult) ? [{ id: 'details', label: tr('Preview'), keys: 'Ctrl+Space' }]
             : selectedResult.category === 'file' ? [{ id: 'reveal', label: tr('Show in folder'), keys: '⇧↵' }] : []),
         { id: 'more', label: tr('More actions'), keys: 'Tab' }
     ]

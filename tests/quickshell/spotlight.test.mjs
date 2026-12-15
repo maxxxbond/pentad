@@ -8,7 +8,7 @@ import {
   createAppsProvider, createClipboardProvider, createFilesProvider, fileKind, formatFileSize, searchFileEntries, createDefaultProviders, createMathProvider, createWebSearchProvider,
   evaluateExpression, fuzzyScore, keyboardEmojiLayouts, parseCliphistLine, parseEmojiPreferences,
   resolveEmojiLanguages, searchClipboardEntries, searchEmojiRecords, clipboardKind, pasteKeys, parseSpotlightOptions,
-  searchIndexedApps,
+  searchIndexedApps, quickLookUri,
 } from '../../quickshell/logic/spotlight-providers.mjs';
 
 const app = (name, score = 100) => ({ id: `app-${name}`, category: 'app', title: name, score, actions: [] });
@@ -29,13 +29,15 @@ test('emoji grid navigation handles empty data, boundaries and a partial final r
 test('Spotlight keys route emoji navigation while preserving text editing and other pages', () => {
   const source = readFileSync(new URL('../../quickshell/shell/SpotlightHost.qml', import.meta.url), 'utf8');
   const handler = source.match(/    function handleKey\(event\) \{(.*?)\n    \}/s)[1];
-  const Qt = { ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
+  const Qt = { NoModifier: 0, ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
   for (const [, key] of handler.matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
   const moves = [];
   const context = vm.createContext({ Qt, emojiMode: true, home: false, homeCount: 0, browseAll: false,
     openMenu() { moves.push('menu'); },
-    search: { cursorPosition: 3, length: 3, selectedText: '' },
-    spotlight: { pending: false, page: 'results', move(delta) { moves.push(delta); } },
+    Search: { quickLookUri }, previewFile: null,
+    resultKeys: { activeFocus: false, forceActiveFocus() { this.activeFocus = true; } },
+    search: { cursorPosition: 3, length: 3, selectedText: '', forceActiveFocus() { context.resultKeys.activeFocus = false; } },
+    spotlight: { pending: false, page: 'results', move(delta) { moves.push(delta); }, showDetails() { moves.push('preview'); } },
     emojiGrid: { move(direction) { moves.push(direction); } },
   });
   function key(name, modifiers = 0) {
@@ -70,6 +72,14 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   assert.equal(context.browseAll, true, '↓ past the last row lists all apps');
   assert.equal(key('Key_Tab'), true);
   assert.equal(moves.at(-1), 'menu', 'Tab opens the actions menu');
+  context.home = false;
+  context.spotlight.selectedResult = { category: 'file', preview: { kind: 'pdf', type: 'file', path: '/sample.pdf' } };
+  assert.equal(key('Key_Space'), false, 'a matched file alone must not steal a query space');
+  key('Key_Down');
+  assert.equal(key('Key_Space'), true);
+  assert.equal(moves.at(-1), 'preview');
+  assert.equal(key('Key_Left'), false);
+  assert.equal(key('Key_Space'), false, 'caret movement returns to the query');
 });
 
 test('intent precedence, clean queries and input length are bounded', () => {
@@ -317,6 +327,20 @@ test('file results match every word of the name and rank between applications an
   const ranked = rankResults(dispatched, { pinned: [], recent: [] });
   assert.deepEqual(ranked.map(item => item.category), ['app', 'file', 'file', 'file', 'web']);
   assert.deepEqual(await createSearchDispatcher([provider]).query('= sunset'), [], 'other modes leave files out');
+});
+
+test('Quick Look takes only local PDF/image results and encodes the exact Stash URI', () => {
+  const file = (path, kind = 'image') => ({ category: 'file', preview: { path, kind, type: 'file' } });
+  assert.equal(quickLookUri(file('/tmp/Sea #3%?.JPG')), 'file:///tmp/Sea%20%233%25%3F.JPG');
+  assert.equal(quickLookUri(file('/tmp/notes.pdf', 'pdf')), 'file:///tmp/notes.pdf');
+  assert.equal(quickLookUri(file('/tmp/' + 'a'.repeat(540) + '.png')).length, 556);
+  for (const path of ['//host/share.jpg', 'file:///tmp/a.jpg', 'relative.jpg', '/tmp/../doc.jpg',
+    '/tmp/\0.png', '/tmp/\n.png', '/tmp/\ud800.png', '/tmp/notes.pdf', '/tmp/video.mp4', 'https://host/example.png'])
+    assert.equal(quickLookUri(file(path)), '', path);
+  for (const category of ['source', 'clipboard', 'app'])
+    assert.equal(quickLookUri({ ...file('/tmp/file.jpg'), category }), '');
+  assert.equal(quickLookUri(file('/tmp/folder.jpg', 'folder')), '');
+  assert.equal(quickLookUri(null), '');
 });
 
 test('file kinds and sizes read naturally', () => {

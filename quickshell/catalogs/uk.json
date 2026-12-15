@@ -1773,6 +1773,7 @@
     "This action is unavailable right now.": "Ця дія зараз недоступна.",
     "This computer shares its connection (for example Ethernet) over Wi-Fi. While the hotspot is on, this Wi-Fi adapter does not join other networks.": "Комп’ютер роздає своє з’єднання (наприклад, Ethernet) через Wi-Fi. Поки точка доступу ввімкнена, цей адаптер Wi-Fi не підключається до інших мереж.",
     "This file does not look like a VPN profile.": "Цей файл не схожий на налаштування VPN.",
+    "This file is too large to preview.": "Файл завеликий для попереднього перегляду.",
     "This file is written by `pentad setup`; changes here may be overwritten.": "Цей файл пише `pentad setup`; зміни тут можуть бути перезаписані.",
     "This is not a Hyprland session right now, so it is unknown who draws the wallpaper and panels, and the changes above are only a preview. Run pentad setup inside a Hyprland session.": "Зараз це не сеанс Hyprland, тож невідомо, хто малює шпалери й панелі, і зміни вище лише показано. Запустіть pentad setup усередині сеансу Hyprland.",
     "This is not a Hyprland session right now; Pentad runs inside Hyprland.": "Зараз це не сеанс Hyprland; Pentad запускається всередині Hyprland.",

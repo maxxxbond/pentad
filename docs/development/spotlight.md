@@ -79,6 +79,10 @@ The helper speaks JSON lines on its standard input and output (protocol 2): `{"i
 
 Files arrive after applications, calculator and web results, so a slow disk never delays them. Enter opens a file with `xdg-open`; the actions menu adds **Show in folder** and **Copy path** (also Ctrl+C). File names and paths are passed as argument arrays, never through a shell string. Nothing about file searches is persisted.
 
+**Quick Look.** Use ↑ or ↓ to select a local image or PDF, then press Space. While editing the query, Space still types a space. Ctrl+Space or **Preview** also works without moving to the list. Escape returns to the same result. **Show in folder** (Shift+Enter) opens the containing folder; **Add to Stash** (Ctrl+S) saves a reference to the original, not a copy.
+
+Quick Look uses the Stash renderer in a separate process, not another index. It reads a picture with GdkPixbuf or the first page of a PDF with `pdftoppm`. The preview is optional: missing decoders, unsupported formats, files of 64 MB or more, links, network mounts and unavailable files do not block search. The request times out after five seconds and is canceled when the preview closes.
+
 ## Emoji languages
 
 The complete offline emoji dictionary contains 3,979 sequences in 28 languages. Search names, keywords, English shortcodes and associations: `:вогонь`, `:fire`, `:feuer`, `:flag_ua`, `:woman technologist`. Search ignores case and accents, accepts small typos in words of at least four characters, and requires every word to match. Exact names rank ahead of broad keywords. Up to 60 results are shown; translations of the same emoji appear once. Enter copies the full Unicode sequence.
