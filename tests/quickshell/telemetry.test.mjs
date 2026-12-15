@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCpu, cpuUsage, memoryUsage, networkBytes, rates, compactByteRate, compactDetailByteRate, gpuSample, gpuPercent,
-    drmCards, gpuSamplesFromReadings, gpuRetryDelay, discRatio } from '../../quickshell/logic/telemetry.mjs';
+    drmCards, gpuSamplesFromReadings, gpuRetryDelay, discRatio, memoryRatio, networkReadings, byteRate } from '../../quickshell/logic/telemetry.mjs';
 
 test('lists DRM card directories once, without connectors', () => {
     assert.deepEqual(drmCards('card1\ncard0-DP-1\nrenderD128\ncard0\nversion\n'), ['card0', 'card1']);
@@ -46,6 +46,13 @@ test('uses MemAvailable and rejects invalid totals', () => {
     assert.equal(memoryUsage('MemTotal: 10 kB\nMemAvailable: 20 kB'), null);
 });
 
+test('only reports a memory percentage for a complete sample, including zero used', () => {
+    assert.equal(memoryRatio({used: 0, total: 4}), 0);
+    assert.equal(memoryRatio({used: 1, total: 4}), 0.25);
+    for (const sample of [null, {}, {used: null, total: 4}, {used: 5, total: 4}, {used: 0, total: 0}])
+        assert.equal(memoryRatio(sample), null);
+});
+
 test('aggregates non-loopback interfaces and computes byte rates', () => {
     const row = (name, rx, tx) => `${name}: ${rx} 0 0 0 0 0 0 0 ${tx} 0 0 0 0 0 0 0`;
     const first = networkBytes(`${row('lo', 1000, 1000)}\n${row('eth0', 100, 200)}\n${row('wlan0', 300, 400)}`);
@@ -75,7 +82,29 @@ test('keeps network circle rates short with explicit per-second units', () => {
     assert.equal(compactDetailByteRate(16 * 1024), '16K/s');
     assert.equal(compactDetailByteRate(12.3 * 1024 ** 2), '12.3M/s');
     assert.equal(compactDetailByteRate(987.6 * 1024 ** 2), '988M/s');
-    for (const value of [null, undefined, NaN, -1]) assert.equal(compactDetailByteRate(value), '—');
+});
+
+test('network readings retain direction for zero, unknown, and partial data', () => {
+    const unknown = { compact: '', full: '' };
+    const zero = { compact: '0B/s', full: '0 B/s' };
+    assert.deepEqual(networkReadings(null), { download: unknown, upload: unknown });
+    for (const value of [null, undefined, NaN, Infinity, -1, '0']) {
+        assert.deepEqual(networkReadings({ rxBytesPerSecond: value, txBytesPerSecond: 0 }),
+            { download: unknown, upload: zero });
+        assert.deepEqual(networkReadings({ rxBytesPerSecond: 0, txBytesPerSecond: value }),
+            { download: zero, upload: unknown });
+    }
+    assert.deepEqual(networkReadings({ rxBytesPerSecond: 1024, txBytesPerSecond: 2048 }),
+        { download: { compact: '1K/s', full: '1 KiB/s' }, upload: { compact: '2K/s', full: '2 KiB/s' } });
+});
+
+test('accessible network values use explicit binary units and do not round small activity to zero', () => {
+    assert.equal(byteRate(618), '618 B/s');
+    assert.equal(byteRate(1024 ** 2 * 1.2), '1.2 MiB/s');
+    assert.equal(byteRate(1024 ** 3 * 2), '2 GiB/s');
+    assert.equal(byteRate(0.5), '<1 B/s');
+    assert.equal(compactDetailByteRate(0.5), '<1B/s');
+    assert.equal(compactDetailByteRate(1024 ** 6), '999T+/s');
 });
 
 test('bar discs move only on a visible change and keep whole percent', () => {

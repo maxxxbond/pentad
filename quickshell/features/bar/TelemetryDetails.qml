@@ -30,10 +30,13 @@ Item {
         return typeof services.text === "function" ? services.text(source, args) : source;
     }
     function percent(ratio) {
-        return Number.isFinite(ratio) ? Math.round(ratio * 100) + "%" : "—";
+        return Number.isFinite(ratio) ? Math.round(ratio * 100) + "%" : "";
     }
     function gb(bytes) {
-        return Number.isFinite(bytes) ? (bytes / 1073741824).toFixed(1).replace(/\.0$/, "") : "—";
+        return (bytes / 1073741824).toFixed(1).replace(/\.0$/, "");
+    }
+    function memoryText(sample) {
+        return Telemetry.memoryRatio(sample) === null ? "" : gb(sample.used) + "/" + gb(sample.total) + " GB";
     }
 
     component ResourceGauge: Item {
@@ -48,7 +51,8 @@ Item {
         width: root.cellWidth
         height: 96
         Accessible.role: Accessible.StaticText
-        Accessible.name: label + ": " + root.percent(ratio) + ". " + description
+        Accessible.name: label + ": " + (root.percent(ratio) || root.text("Unavailable"))
+            + (description ? ". " + description : "")
 
         Item {
             width: Math.max(0, Math.min(76, parent.width))
@@ -102,12 +106,13 @@ Item {
                 PentadText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: root.percent(Number.isFinite(resource.ratio) ? ring.displayedFraction : null)
+                    visible: Number.isFinite(resource.ratio)
+                    text: visible ? root.percent(ring.displayedFraction) : ""
                     role: "title"
                     solid: true
                     font.weight: Font.Medium
                     font.features: ({ tnum: 1 })
-                    color: Number.isFinite(resource.ratio) ? Theme.tokens.text : Theme.tokens.textMuted
+                    color: Theme.tokens.text
                 }
             }
         }
@@ -115,7 +120,7 @@ Item {
             y: 80
             width: parent.width
             visible: text.length > 0
-            text: resource.detail
+            text: resource.detail || (Number.isFinite(resource.ratio) ? "" : root.text("Unavailable"))
             role: "caption"
             color: Theme.tokens.textMuted
             font.features: ({ tnum: 1 })
@@ -141,86 +146,106 @@ Item {
                 slot: index + 1
                 label: root.gpus.length > 1 && modelData ? "GPU " + modelData.id.replace(/^card/, "") : "GPU"
                 ratio: modelData ? modelData.load : null
-                detail: modelData && modelData.memory ? root.gb(modelData.memory.used) + "/" + root.gb(modelData.memory.total) + " GB" : "—"
-                description: modelData && modelData.memory ? "VRAM: " + detail : root.text("Sensors unavailable")
+                detail: root.memoryText(modelData && modelData.memory)
+                description: detail ? "VRAM: " + detail : ""
             }
         }
         ResourceGauge {
             slot: Math.max(1, root.gpus.length) + 1
             label: "RAM"
-            ratio: root.memory && root.memory.total > 0 ? root.memory.used / root.memory.total : null
-            detail: root.memory ? root.gb(root.memory.used) + "/" + root.gb(root.memory.total) + " GB" : "—"
-            description: detail + (root.memory ? " · " + root.gb(root.memory.total - root.memory.used)
+            ratio: Telemetry.memoryRatio(root.memory)
+            detail: root.memoryText(root.memory)
+            description: detail + (detail ? " · " + root.gb(root.memory.total - root.memory.used)
                 + root.text(" GB free") : "")
         }
         Item {
             id: networkCell
             objectName: "telemetry-network-cell"
+            readonly property var network: Telemetry.networkReadings(root.value)
+            readonly property bool available: network.download.compact !== "" || network.upload.compact !== ""
             x: root.slotX(root.metricCount - 1)
             y: root.cell(root.metricCount - 1).y
             width: root.cellWidth
             height: 96
+            Accessible.role: Accessible.StaticText
+            Accessible.name: root.text("Network") + ". "
+                + root.text("Download: ") + (network.download.full || root.text("Unavailable")) + ". "
+                + root.text("Upload: ") + (network.upload.full || root.text("Unavailable"))
+
             Item {
                 id: networkCircle
                 objectName: "telemetry-network-circle"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.max(0, Math.min(76, parent.width))
+                width: Math.min(76, parent.width)
                 height: width
-                Shape {
+                LayoutMirroring.enabled: false
+                LayoutMirroring.childrenInherit: true
+                Accessible.ignored: true
+                Rectangle {
+                    visible: !networkCell.available
                     anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: Theme.tokens.surfaceRaised
-                        strokeColor: "transparent"
-                        strokeWidth: 3
-                        PathAngleArc {
-                            centerX: networkCircle.width / 2; centerY: networkCircle.height / 2
-                            radiusX: Math.max(0, networkCircle.width / 2 - 2); radiusY: radiusX
-                            startAngle: 0; sweepAngle: 360
-                        }
+                    radius: width / 2
+                    color: Theme.tokens.surfaceRaised
+                    PentadText {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        role: "caption"
+                        color: Theme.tokens.textMuted
+                        text: root.text("Network")
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
                     }
                 }
-                Column {
-                    anchors.centerIn: parent
-                    width: parent.width - 12
-                    Repeater {
-                        model: ["receive", "send"]
-                        delegate: Row {
-                            required property string modelData
-                            readonly property bool receiving: modelData === "receive"
-                            width: parent.width
-                            spacing: Metrics.space1
-                            PentadText {
-                                id: direction
-                                role: "caption"
-                                solid: true
-                                text: parent.receiving ? "↓" : "↑"
-                                color: Theme.tokens.textMuted
-                            }
-                            PentadText {
-                                objectName: parent.receiving ? "telemetry-download" : "telemetry-upload"
-                                width: parent.width - direction.width - parent.spacing
-                                role: "caption"
-                                solid: true
-                                font.features: ({ tnum: 1 })
-                                wrapMode: Text.NoWrap
-                                text: Telemetry.compactDetailByteRate(root.value
-                                    ? parent.receiving ? root.value.rxBytesPerSecond : root.value.txBytesPerSecond : null)
-                                Accessible.name: (parent.receiving ? root.text("Download: ")
-                                    : root.text("Upload: ")) + Telemetry.byteRate(root.value
-                                        ? parent.receiving ? root.value.rxBytesPerSecond : root.value.txBytesPerSecond : null)
-                            }
+                Repeater {
+                    model: networkCell.available ? 2 : 0
+                    delegate: Item {
+                        id: half
+                        required property int index
+                        readonly property bool receiving: index === 0
+                        readonly property string reading: (receiving
+                            ? networkCell.network.download : networkCell.network.upload).compact
+                        width: networkCircle.width
+                        height: Math.max(0, networkCircle.height / 2 - 1)
+                        y: receiving ? 0 : networkCircle.height - height
+                        clip: true
+                        // Fixed silhouettes, not percentage rings: link capacity is unknown.
+                        Rectangle {
+                            width: networkCircle.width
+                            height: width
+                            y: half.receiving ? 0 : half.height - height
+                            radius: width / 2
+                            color: half.receiving ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+                        }
+                        PentadText {
+                            objectName: half.receiving ? "telemetry-download" : "telemetry-upload"
+                            width: Math.max(0, parent.width - (parent.width < 76 ? Metrics.space3 : Metrics.space4 + 2))
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenterOffset: half.receiving ? Metrics.space1 + 1 : -Metrics.space1 - 1
+                            horizontalAlignment: Text.AlignHCenter
+                            color: half.reading ? Theme.tokens.text : Theme.tokens.textMuted
+                            font.weight: Font.Medium
+                            font.features: ({ tnum: 1 })
+                            wrapMode: Text.NoWrap
+                            minimumPixelSize: Metrics.textCaption
+                            fontSizeMode: Text.HorizontalFit
+                            text: (half.receiving ? "↓" : "↑") + (half.reading ? "\u2009" + half.reading : "")
                         }
                     }
                 }
             }
             PentadText {
+                objectName: "telemetry-network-caption"
                 y: 80
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.text("Network")
+                text: networkCell.available ? root.text("Network") : root.text("Unavailable")
                 role: "caption"
                 color: Theme.tokens.textMuted
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+                Accessible.ignored: true
             }
         }
     }

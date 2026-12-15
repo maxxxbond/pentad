@@ -315,15 +315,26 @@ ShellRoot {
                     && telemetryProbe.detailsPopover.manager === root.fixtureServices.popups);
                 root.check('telemetry-gauges-show-cpu-gpu-and-memory-values',
                     JSON.stringify(root.gaugeFractions(telemetryProbe.detailsPopover.contentItem)) === JSON.stringify([0, 0.12, 0.25]));
+                const metrics = telemetryProbe.metricRepeater;
+                root.check('telemetry-missing-gpu-leaves-no-bar-gap', !metrics.itemAt(1).visible
+                    && metrics.itemAt(2).x === metrics.itemAt(0).width + Metrics.space2);
                 const networkCircle = root.findNamedItem(telemetryProbe.detailsPopover.contentItem, 'telemetry-network-circle');
                 const download = root.findNamedItem(networkCircle, 'telemetry-download');
                 const upload = root.findNamedItem(networkCircle, 'telemetry-upload');
-                const downloadPoint = download.mapToItem(networkCircle, 0, 0);
-                const uploadPoint = upload.mapToItem(networkCircle, 0, 0);
-                root.check('telemetry-network-rates-are-two-rows-inside-circle', networkCircle.width === networkCircle.height
-                    && downloadPoint.y < uploadPoint.y && downloadPoint.x >= 0 && uploadPoint.x >= 0
-                    && downloadPoint.x + download.width <= networkCircle.width
-                    && uploadPoint.y + upload.height <= networkCircle.height);
+                const downloadPoint = download?.mapToItem(networkCircle, 0, 0);
+                const uploadPoint = upload?.mapToItem(networkCircle, 0, 0);
+                root.check('telemetry-network-rates-are-two-halves-within-a-circle', !!downloadPoint && !!uploadPoint
+                    && networkCircle.width === networkCircle.height && download.text.endsWith('1K/s') && upload.text.endsWith('2K/s')
+                    && downloadPoint.y + download.height <= networkCircle.height / 2
+                    && uploadPoint.y >= networkCircle.height / 2 && uploadPoint.y + upload.height <= networkCircle.height);
+                const barDownload = root.findNamedItem(metrics.itemAt(2), 'telemetry-bar-download');
+                const barUpload = root.findNamedItem(metrics.itemAt(2), 'telemetry-bar-upload');
+                root.check('telemetry-bar-keeps-directional-rates-separate', !!barDownload && !!barUpload
+                    && barDownload.text === '1K/s' && barUpload.text === '2K/s'
+                    && barDownload.mapToItem(telemetryProbe, barDownload.width, 0).x
+                        === barUpload.mapToItem(telemetryProbe, barUpload.width, 0).x
+                    && telemetryProbe.capsuleItem.Accessible.name.includes('1 KiB/s')
+                    && telemetryProbe.capsuleItem.Accessible.name.includes('2 KiB/s'));
                 root.check('telemetry-popup-input-follows-continuous-contour', telemetryProbe.detailsInputRegion.rows.length > 0
                     && telemetryProbe.detailsInputRegion.containsPoint(telemetryProbe.detailsPopup.width / 2, 70)
                     && !telemetryProbe.detailsInputRegion.containsPoint(0, telemetryProbe.detailsPopup.height - 1));
@@ -421,8 +432,8 @@ ShellRoot {
                     return Array.from(item.children || []).every(fillsAreEmpty);
                 }
                 root.check('telemetry-missing-data-has-empty-meters-and-no-fabricated-rates', fillsAreEmpty(content)
-                    && root.findNamedItem(content, 'telemetry-download').text === '—'
-                    && root.findNamedItem(content, 'telemetry-upload').text === '—');
+                    && !root.findNamedItem(content, 'telemetry-download').visible
+                    && !root.findNamedItem(content, 'telemetry-upload').visible);
                 telemetryProbe.visible = false;
             } else if (step === 15) {
                 const content = telemetryProbe.detailsPopover.contentItem;
