@@ -33,26 +33,34 @@ QtObject {
         });
         worker.running = true;
     }
-    // A page may be built twice in a row; a read that is already running is not started again.
+    // Reopening a page can share a read. A confirmed write needs a snapshot taken after it, so
+    // invalidate only that read key and replace the in-flight snapshot once it has drained.
     property var reading: ({})
-    function read(operation, apply) {
-        if (reading[operation]) return;
-        reading = Object.assign({}, reading, { [operation]: true });
+    function read(operation, apply, fresh) {
+        const state = reading[operation];
+        if (state) {
+            if (fresh === true && state !== "stale")
+                reading = Object.assign({}, reading, { [operation]: "stale" });
+            return;
+        }
+        reading = Object.assign({}, reading, { [operation]: "current" });
         request({ operation: operation }, function(result) {
             const next = Object.assign({}, root.reading);
+            const stale = next[operation] === "stale";
             delete next[operation];
             root.reading = next;
-            apply(result);
+            if (stale) root.read(operation, apply);
+            else apply(result);
         });
     }
     function refreshAbout() { read("about", function(result) { root.about = result.ok ? result : null; }); }
-    function refreshTime() { read("time", function(result) { root.time = result.ok ? result : null; }); }
+    function refreshTime(fresh) { read("time", function(result) { root.time = result.ok ? result : null; }, fresh); }
     function loadTimezones() {
         if (timezones.length > 0) return;
         read("timezones", function(result) { root.timezones = result.ok ? result.timezones : []; });
     }
-    function refreshDefaultApps() { read("default-apps", function(result) { root.defaultApps = result; }); }
-    function refreshIdle() { read("idle", function(result) { root.idle = result; }); }
+    function refreshDefaultApps(fresh) { read("default-apps", function(result) { root.defaultApps = result; }, fresh); }
+    function refreshIdle(fresh) { read("idle", function(result) { root.idle = result; }, fresh); }
     // Writes report through commandFinished and refresh what they changed.
     function write(payload, after) {
         const requestId = "system-" + (++serial);
@@ -64,8 +72,8 @@ QtObject {
             root.error = result.ok ? "" : result.reason || "failed";
             if (payload.operation === "set-idle-timeout" && result.ok && result.restartRequired)
                 root.idleRestartRequired = true;
+            after(result.ok === true);
             root.commandFinished(requestId, result);
-            after();
         });
         return requestId;
     }
