@@ -56,6 +56,8 @@ Item {
         { keys: ['Esc'], label: tr('Close') }
     ]
     readonly property var captureIds: captureCandidates()
+    readonly property bool moveHereAvailable: !!navigation.moveHereDestination && !!navigation.selectedWindow
+        && (!navigation.query || matchesQuery(navigation.selectedWindow))
     readonly property bool movedHere: navigation.moveState?.kind === 'moved'
         && navigation.selectedWindow?.instanceId === navigation.moveState.ref?.instanceId
     focus: true
@@ -200,6 +202,9 @@ Item {
             selectRelative(event.key === Qt.Key_Up || event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             activateSelection(); event.accepted = true;
+        } else if (event.key === Qt.Key_M && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
+            if (root.moveHereAvailable && !event.isAutoRepeat) root.navigation.moveHere();
+            event.accepted = true;
         } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ControlModifier)) {
             if (navigation.selectedWindow) navigation.openMovePicker();
             event.accepted = true;
@@ -219,18 +224,51 @@ Item {
         fill: Theme.tokens.surfaceRaised
         PentadIcon {
             id: searchIcon
+            visible: !root.moveHereAvailable || search.width >= 120
             x: Metrics.space4; anchors.verticalCenter: parent.verticalCenter
             pixelSize: Metrics.statusIcon
             source: Qt.resolvedUrl('../../assets/icons/material/media/search-symbolic.svg')
             color: Theme.tokens.textMuted
         }
         PentadText {
-            x: searchIcon.x + searchIcon.width + Metrics.space2
-            width: Math.max(0, parent.width - x - Metrics.space4)
+            id: searchText
+            x: searchIcon.visible ? searchIcon.x + searchIcon.width + Metrics.space2 : Metrics.space3
+            width: Math.max(0, (moveHere.visible ? moveHere.x - Metrics.space2 : parent.width - Metrics.space4) - x)
             anchors.verticalCenter: parent.verticalCenter
             text: root.navigation.query ? String(root.navigation.query) : root.tr('Type to find a window')
             textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
             color: root.navigation.query ? Theme.tokens.text : Theme.tokens.textMuted
+        }
+        PentadButton {
+            id: moveHere
+            objectName: 'overview-move-here'
+            visible: root.moveHereAvailable && x >= searchText.x && controlHeight >= Metrics.statusIcon
+            width: glyph ? controlHeight : implicitWidth
+            requestedEnabled: visible
+            anchors.right: parent.right; anchors.rightMargin: Metrics.space1
+            anchors.verticalCenter: parent.verticalCenter
+            controlHeight: Math.min(Metrics.controlMedium, Math.max(0, search.height - 2 * Metrics.space1))
+            focusPolicy: Qt.NoFocus
+            restFill: Theme.tokens.surfaceOverlay
+            text: root.tr('Move here')
+            leadingIcon: Qt.resolvedUrl('../../assets/icons/material/devices/desktop-windows-symbolic.svg')
+            iconSource: search.width < 240 ? leadingIcon : ''
+            Accessible.description: visible ? root.tr('Move {window} to {workspace}', {
+                window: root.navigation.selectedWindow?.title || '',
+                workspace: root.workspaceLabel(root.navigation.moveHereDestination)
+            }) + ' · Ctrl+Shift+M' : ''
+            PentadHint { text: moveHere.Accessible.description; shown: moveHere.visible && moveHere.hovered }
+            // Don't retarget a held press when the keyboard selection or active workspace changes.
+            property var intent: null
+            onPressed: intent = { instance: root.navigation.selectedWindow?.instanceId,
+                destination: root.navigation.moveHereDestination }
+            onCanceled: intent = null
+            onClicked: {
+                const same = !intent || (intent.instance === root.navigation.selectedWindow?.instanceId
+                    && intent.destination === root.navigation.moveHereDestination);
+                intent = null;
+                if (same && root.moveHereAvailable) root.navigation.moveHere();
+            }
         }
     }
     ToolButton {

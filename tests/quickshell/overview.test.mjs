@@ -7,6 +7,7 @@ import {
     createOverviewIdentityTracker,
     findWorkspace,
     groupOverview,
+    moveHereDestination,
     nativeSequenceToArray,
     normalizeOverviewClients,
     workspaceSelector,
@@ -27,6 +28,38 @@ const desktop = {
     ],
     focusedOutputId: '0',
 };
+
+test('Move here follows the Board output, not the focused monitor or a selected workspace', () => {
+    const client = { address: '0x1', instanceId: 'one', workspaceId: '22', monitorId: 'HDMI-A-1', grouped: [] };
+    const away = { ...desktop, focusedOutputId: '1' };
+    const move = (layout, selected = client) => moveHereDestination({ desktop: layout, clients: [selected] }, client, '0');
+    assert.equal(move(away), '1');
+    assert.equal(move({ ...away, outputs: [away.outputs[0]] }), '1', 'source monitor has gone away');
+    assert.equal(move({ ...away, outputs: [{ ...away.outputs[0], activeWorkspaceId: '2' }] }), '2');
+    const named = { id: 'dev', name: 'dev', monitor: 'DP-1' };
+    assert.equal(move({ ...away, outputs: [{ ...away.outputs[0], activeWorkspaceId: 'dev' }],
+        workspaces: [...away.workspaces, named] }), 'dev');
+    assert.equal(move(away, { ...client, workspaceId: '77', monitorId: '' }), '1', 'orphaned workspace');
+});
+
+test('Move here refuses ambiguous, stale, local, special, pinned and grouped targets', () => {
+    const ref = { address: '0x1', instanceId: 'one' };
+    const client = { ...ref, workspaceId: '22', monitorId: 'HDMI-A-1', grouped: [] };
+    const state = { desktop, clients: [client] };
+    assert.equal(moveHereDestination(null, ref, '0'), '');
+    assert.equal(moveHereDestination(state, null, '0'), '');
+    assert.equal(moveHereDestination(state, ref, 'gone'), '');
+    for (const patch of [{ instanceId: 'recycled' }, { address: '0x2' }, { pinned: true }, { grouped: ['0x3'] },
+            { mapped: false }, { hidden: true }, { workspaceId: '1' }, { workspaceId: '2' },
+            { monitorId: 'DP-1' }, { workspaceId: '-99' }, { workspaceId: 'gone' }]) {
+        assert.equal(moveHereDestination({ desktop, clients: [{ ...client, ...patch }] }, ref, '0'), '');
+    }
+    const workspaces = [...desktop.workspaces, { id: 'special', name: 'special', monitor: 'DP-1' }];
+    for (const activeWorkspaceId of ['', '-99', 'special', '22', '77', '9999']) {
+        const outputs = [{ id: '0', name: 'DP-1', activeWorkspaceId }];
+        assert.equal(moveHereDestination({ ...state, desktop: { ...desktop, outputs, workspaces } }, ref, '0'), '');
+    }
+});
 
 test('normalizes valid client metadata, resolving monitor indexes and clamping dimensions', () => {
     const clients = normalizeOverviewClients([

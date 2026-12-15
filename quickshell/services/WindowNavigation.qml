@@ -1,6 +1,7 @@
 import QtQuick
 import QtQml
 import '../logic/windowswitcher.mjs' as Switcher
+import '../logic/overview.mjs' as Overview
 
 QtObject {
     id: root
@@ -24,6 +25,9 @@ QtObject {
     property bool pickerOpen: false
     property var dragToken: null
     property var moveState: ({ kind: 'idle' })
+    readonly property string moveHereDestination: mode === 'overview' && !services.preview && !services.safeMode
+        && !pickerOpen && !dragToken && moveState.kind !== 'moving'
+        ? Overview.moveHereDestination(snapshot, selectedRef, outputId) : ''
     property string error: ''
     readonly property bool suppressWorkspaceExpansion: active
     property var _altHeld: ({})
@@ -295,6 +299,12 @@ QtObject {
         return true;
     }
     function moveSelected(id) { return selectedRef ? moveWindow(selectedRef, id) : false; }
+    function moveHere() {
+        // A hotplug or a recycled address can invalidate the displayed choice before the click.
+        var id = moveHereDestination;
+        if (!id || Overview.moveHereDestination(readySnapshot(), selectedRef, outputId) !== id) return false;
+        return moveSelected(id);
+    }
     // point: the drop spot in the destination workspace's global layout coordinates, if known.
     function drop(token, id, point) {
         if (!canDrop(token, id)) return false;
