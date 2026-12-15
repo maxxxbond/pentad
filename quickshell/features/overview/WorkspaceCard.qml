@@ -117,7 +117,7 @@ Rectangle {
         }
         ContinuousSurface {
             id: here
-            visible: root.selected
+            visible: root.selected && !root.otherOutput
             x: number.x + number.width + Metrics.space2
             anchors.verticalCenter: parent.verticalCenter
             width: visible ? hereLabel.implicitWidth + 2 * Metrics.space2 : 0
@@ -388,6 +388,12 @@ Rectangle {
                                 root.navigation.activateSelected();
                             }
                         }
+                    }
+                    // Select without opening, so pointer users can act on the window in the Board.
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        enabled: root.cell && !root.navigation.dragToken && !root.navigation.pickerOpen
+                        onTapped: root.navigation.selectWindow(windowItem.windowRef)
                     }
                     DragHandler {
                         id: dragHandler

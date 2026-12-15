@@ -1079,6 +1079,8 @@
     "Monochrome": "Монохромні",
     "More actions": "Більше дій",
     "Motion": "Рух",
+    "Move here": "Перенести сюди",
+    "Move {window} to {workspace}": "Перенести «{window}» на {workspace}",
     "Move panel": "Перемістити панель",
     "Move tab forward / backward": "Посунути вкладку вперед / назад",
     "Move this endpoint to Models": "Перенести адресу в Моделі",
