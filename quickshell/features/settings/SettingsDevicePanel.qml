@@ -35,7 +35,7 @@ Item {
     // A "Wi-Fi" row with its switch, then the control center's network list on the same card.
     Component {
         id: wifiPanel
-        RowCard {
+        SettingsRowCard {
             id: wifiCard
             objectName: "settings-panel-wifi"
             readonly property var network: root.services.network
@@ -112,7 +112,7 @@ Item {
     // output itself is on the page's hero card.
     Component {
         id: soundInputPanel
-        RowCard {
+        SettingsRowCard {
             id: micCard
             objectName: "settings-panel-sound-input"
             readonly property var audio: root.services.audio || null
@@ -172,7 +172,7 @@ Item {
     // filled accent disc used by the control center's lists.
     Component {
         id: soundOutputsPanel
-        RowCard {
+        SettingsRowCard {
             id: outputsCard
             objectName: "settings-panel-sound-outputs"
             readonly property var audio: root.services.audio || null
@@ -276,23 +276,9 @@ Item {
         }
     }
 
-    // Rows flatten onto this card exactly as they do inside a SettingsSection.
-    component RowCard: ContinuousSurface {
-        default property alias rows: rowColumn.data
-        width: root.width
-        implicitHeight: rowColumn.implicitHeight
-        fill: Theme.tokens.surfaceRaised
-        extent: Metrics.radiusCard
-        Column {
-            id: rowColumn
-            objectName: "settings-section-fields"
-            width: parent.width
-        }
-    }
-
     Component {
         id: powerPanel
-        RowCard {
+        SettingsRowCard {
             id: powerCard
             objectName: "settings-panel-power"
             readonly property var power: root.services.power
@@ -390,7 +376,7 @@ Item {
 
     Component {
         id: brightnessPanel
-        RowCard {
+        SettingsRowCard {
             id: brightnessCard
             objectName: "settings-panel-brightness"
             readonly property var outputs: Devices.brightnessOutputs(root.services.hyprland.state)
@@ -449,7 +435,7 @@ Item {
 
     Component {
         id: bluetoothPanel
-        RowCard {
+        SettingsRowCard {
             id: bluetoothCard
             objectName: "settings-panel-bluetooth"
             SettingsRow {
@@ -546,7 +532,7 @@ Item {
 
     Component {
         id: bluetoothDevicesPanel
-        RowCard {
+        SettingsRowCard {
             id: pairedCard
             objectName: "settings-panel-bluetooth-devices"
             readonly property var devices: Array.isArray(root.quickValue.bluetoothDevices) ? root.quickValue.bluetoothDevices : []
@@ -564,7 +550,7 @@ Item {
 
     Component {
         id: bluetoothNearbyPanel
-        RowCard {
+        SettingsRowCard {
             id: nearbyCard
             objectName: "settings-panel-bluetooth-nearby"
             readonly property var devices: Array.isArray(root.quickValue.bluetoothNearby) ? root.quickValue.bluetoothNearby : []
