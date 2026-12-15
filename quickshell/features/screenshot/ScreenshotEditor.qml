@@ -7,6 +7,7 @@ import "../../logic/screenshot.mjs" as Model
 import "../../logic/screenshot-settings.mjs" as Settings
 import "../../logic/screenshot-toolbar.mjs" as Dock
 import "../../logic/capture.mjs" as Capture
+import "../../logic/local-file-uri.mjs" as Files
 
 Item {
     id: root
@@ -380,7 +381,7 @@ Item {
             if (root.stashNext) {
                 root.stashNext = false;
                 if (result.saved && result.path && root.services.shelf)
-                    root.services.shelf.addUris([encodeURI('file://' + result.path)]);
+                    root.services.shelf.addUris([Files.fileUri(result.path)]);
             }
             if (result.pin) {
                 const placement = root.pinPlacement;
