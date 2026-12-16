@@ -1,0 +1,218 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import qs.components
+import qs.theme
+
+// Every assistant thread: the open ones (working or waiting for a click) first, then the finished
+// ones, newest first. A row opens its thread; the bin on hover deletes it.
+Item {
+    id: root
+    required property var services
+    readonly property var assistant: services.assistant || null
+    readonly property var threads: assistant ? assistant.threads : []
+    readonly property var open: threads.filter(thread => thread.status === 'needs' || thread.status === 'working')
+    readonly property var finished: threads.filter(thread => thread.status !== 'needs' && thread.status !== 'working')
+    readonly property var rows: (open.length ? [{ heading: t('Open', { context: 'open chats' }) }].concat(open) : [])
+        .concat(finished.length ? [{ heading: t('Finished', { context: 'finished chats' }) }].concat(finished) : [])
+    signal back
+    signal openThread(string id)
+    signal newThread
+
+    function t(source, args) {
+        if (services && typeof services.text === 'function')
+            return services.text(source, args);
+        return String(source).replace(/\{(\w+)\}/g, (match, key) => args && args[key] !== undefined ? String(args[key]) : match);
+    }
+    function icon(symbol) {
+        return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
+    }
+
+    component RoundButton: PentadButton {
+        property string symbol: ''
+        width: Metrics.controlMedium
+        controlHeight: Metrics.controlMedium
+        restFill: 'transparent'
+        iconSource: root.icon(symbol)
+        iconSize: Metrics.statusIcon
+        PentadToolTip {
+            visible: parent.hovered
+            text: parent.accessibleName
+        }
+    }
+
+    Item {
+        id: topBar
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: parent.top
+        }
+        height: Metrics.controlMedium
+        RoundButton {
+            id: backButton
+            objectName: 'threads-back'
+            symbol: 'media/arrow-back'
+            accessibleName: root.t('Back to Activity')
+            onClicked: root.back()
+        }
+        PentadText {
+            anchors {
+                left: backButton.right
+                leftMargin: Metrics.space2
+                verticalCenter: parent.verticalCenter
+            }
+            text: root.t('Chats')
+            role: 'section'
+            solid: true
+            font.weight: Font.Medium
+        }
+        RoundButton {
+            objectName: 'threads-new'
+            anchors.right: parent.right
+            visible: !!root.assistant
+            symbol: 'controls/add'
+            accessibleName: root.t('New chat')
+            onClicked: root.newThread()
+        }
+    }
+    ListView {
+        id: list
+        objectName: 'threads-list'
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: topBar.bottom
+            topMargin: Metrics.space2
+            bottom: parent.bottom
+        }
+        clip: true
+        spacing: Metrics.space1
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.rows
+        delegate: Loader {
+            id: slot
+            required property var modelData
+            width: list.width
+            sourceComponent: modelData.heading ? headingRow : threadRow
+            Component {
+                id: headingRow
+                Item {
+                    height: 28
+                    PentadText {
+                        x: 14
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Metrics.space1
+                        text: slot.modelData.heading
+                        role: 'caption'
+                        font.weight: Font.Medium
+                        color: Theme.tokens.textMuted
+                        Accessible.role: Accessible.Heading
+                    }
+                }
+            }
+            Component {
+                id: threadRow
+                AbstractButton {
+                    id: row
+                    readonly property var thread: slot.modelData
+                    height: 56
+                    hoverEnabled: true
+                    padding: 0
+                    horizontalPadding: 0
+                    Accessible.name: [thread.title, status.text, thread.summary].filter(Boolean).join(', ')
+                    onClicked: root.openThread(thread.id)
+                    background: ContinuousSurface {
+                        fill: row.down ? Theme.tokens.layerPressed : row.hovered || row.visualFocus ? Theme.tokens.layerHover : 'transparent'
+                        extent: Metrics.radiusMedium
+                    }
+                    contentItem: Item {
+                        Rectangle {
+                            id: well
+                            x: Metrics.space2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 32
+                            height: 32
+                            radius: Metrics.radiusMedium
+                            color: Theme.tokens.layerWell
+                            PentadIcon {
+                                anchors.centerIn: parent
+                                source: root.icon('tools/chat-bubble')
+                                pixelSize: Metrics.statusIcon
+                                color: Theme.tokens.textStrong
+                                Accessible.ignored: true
+                            }
+                        }
+                        Column {
+                            anchors {
+                                left: parent.left
+                                leftMargin: Metrics.space6 + Metrics.space4
+                                right: status.left
+                                rightMargin: Metrics.space2
+                                verticalCenter: parent.verticalCenter
+                            }
+                            spacing: Metrics.space1 / 2
+                            PentadText {
+                                width: parent.width
+                                text: row.thread.title
+                                font.weight: Font.Medium
+                                wrapMode: Text.NoWrap
+                                elide: Text.ElideRight
+                            }
+                            PentadText {
+                                width: parent.width
+                                visible: text !== ''
+                                text: row.thread.summary
+                                role: 'caption'
+                                color: Theme.tokens.textMuted
+                                wrapMode: Text.NoWrap
+                                elide: Text.ElideRight
+                            }
+                        }
+                        PentadText {
+                            id: status
+                            visible: !remove.visible
+                            anchors {
+                                right: parent.right
+                                rightMargin: Metrics.space3
+                                verticalCenter: parent.verticalCenter
+                            }
+                            text: row.thread.status === 'needs' ? root.t('Needs you') : row.thread.status === 'working' ? root.t('Working') : ''
+                            role: 'caption'
+                            font.weight: Font.Medium
+                            color: row.thread.status === 'needs' ? Theme.tokens.warning : Theme.tokens.textMuted
+                        }
+                        RoundButton {
+                            id: remove
+                            objectName: 'threads-remove'
+                            visible: row.hovered && row.thread.status !== 'working'
+                            anchors {
+                                right: parent.right
+                                rightMargin: Metrics.space1
+                                verticalCenter: parent.verticalCenter
+                            }
+                            width: Metrics.controlSmall
+                            controlHeight: Metrics.controlSmall
+                            symbol: 'tools/delete'
+                            iconSize: Metrics.panelIcon
+                            accessibleName: root.t('Delete {title}', {
+                                title: row.thread.title
+                            })
+                            onClicked: root.assistant.forget(row.thread.id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    PentadText {
+        visible: root.rows.length === 0
+        anchors.centerIn: list
+        width: list.width
+        horizontalAlignment: Text.AlignHCenter
+        text: root.t('No chats yet. Ask something in the search field.')
+        role: 'caption'
+        color: Theme.tokens.textMuted
+        wrapMode: Text.Wrap
+    }
+}

@@ -5,6 +5,9 @@ import qs.components
 import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/file-tools.mjs' as Files
+import '../../logic/settings-catalog.mjs' as SettingsCatalog
+import '../../logic/settings-search.mjs' as SettingsSearch
+import '../../logic/activity-feed.mjs' as Feed
 
 Item {
     id: root
@@ -17,7 +20,27 @@ Item {
     readonly property var pendingTiles: state.pendingInput ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
     readonly property var pinned: resting ? Tools.pinnedTools(sidebar.toolEntries, state.favorites, state.recent)
         .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
-    readonly property int activityCount: resting && sidebar.services.jobs ? sidebar.services.jobs.jobs.length : 0
+    // What the open sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
+    // of threads. A search always shows the catalog's results.
+    property string page: 'catalog'
+    property string threadId: ''
+    readonly property var assistant: sidebar.services.assistant || null
+    readonly property var jobsService: sidebar.services.jobs || null
+    readonly property bool feedShown: open && page === 'feed' && !state.searchQuery && !state.pendingInput
+    readonly property bool threadShown: open && (page === 'thread' || page === 'chats')
+    readonly property int threadCount: assistant ? assistant.threads.length : 0
+    readonly property int feedCount: activityFeed.count
+    // The assistant takes a question when it runs; the row offers setting up a model when none is.
+    readonly property bool canAsk: !!assistant && assistant.active
+    readonly property bool modelReady: canAsk && assistant.modelReady()
+    // Settings that match the search, the way the Settings window finds them.
+    // The search can become a question: the last row offers it whenever the assistant runs.
+    readonly property bool askOffered: canAsk && !!state.searchQuery.trim() && !state.pendingInput
+    readonly property var settingHits: state.searchQuery.trim() ? SettingsSearch.bestHits(SettingsCatalog.pages, state.searchQuery, sidebar.services.i18n, 4) : []
+    // At rest, one line above the search: a thread that waits for a click, or a result nobody saw.
+    readonly property var unseenJobs: jobsService ? jobsService.jobs.filter(job => (job.state === 'done' || job.state === 'failed') && job.finishedAt > jobsService.seenAt) : []
+    readonly property var peek: sidebar.sheetRests ? Feed.restingPeek(assistant ? assistant.threads : [], unseenJobs) : null
+    onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
     readonly property alias searchField: search
@@ -36,21 +59,28 @@ Item {
 
     function collapse() {
         expanded = false;
+        page = 'catalog';
+        threadId = '';
         state.searchQuery = '';
         state.catalogView = 'all';
         state.catalogCategory = '';
         search.focus = false;
     }
     // Filter chips: the views, then the categories. One is chosen at a time.
-    readonly property var chipModel: [{ id: 'all', kind: 'view', text: t('All', { context: 'tool view' }) }]
+    readonly property var chipModel: (feedCount > 0 ? [{ id: 'activity', kind: 'page', text: t('Activity') }] : [])
+        .concat([{ id: 'all', kind: 'view', text: t('All', { context: 'tool view' }) }])
         .concat(state.favorites.length || state.catalogView === 'favorites' ? [{ id: 'favorites', kind: 'view', text: t('Favorites') }] : [])
         .concat(state.recent.length || state.catalogView === 'recent' ? [{ id: 'recent', kind: 'view', text: t('Recent') }] : [])
         .concat(categories.map(category => ({ id: category, kind: 'category', text: t(category, { context: 'tool category' }) })))
     function chipChecked(chip) {
+        if (chip.kind === 'page') return false;
         return chip.kind === 'category' ? state.catalogCategory === chip.id : !state.catalogCategory && state.catalogView === chip.id;
     }
     function chooseChip(chip) {
-        if (chip.kind === 'category') {
+        if (chip.kind === 'page') {
+            state.searchQuery = '';
+            showFeed();
+        } else if (chip.kind === 'category') {
             state.catalogView = 'all';
             state.catalogCategory = state.catalogCategory === chip.id ? '' : chip.id;
         } else {
@@ -63,6 +93,75 @@ Item {
         state.catalogView = 'all';
         state.catalogCategory = '';
         search.forceActiveFocus();
+    }
+    function showFeed() {
+        page = 'feed';
+        expanded = true;
+    }
+    function showCatalog() {
+        page = 'catalog';
+        expanded = true;
+    }
+    function openThread(id) {
+        threadId = id;
+        page = 'thread';
+        expanded = true;
+    }
+    function showThreads() {
+        page = 'chats';
+        expanded = true;
+    }
+    // Starts a thread with the search text as its first message.
+    function ask() {
+        const words = state.searchQuery.trim();
+        if (!words || !canAsk)
+            return;
+        if (!modelReady) {
+            if (sidebar.services.settings)
+                sidebar.services.settings.openPage('models');
+            return;
+        }
+        const id = assistant.start();
+        assistant.send(id, words, false);
+        state.searchQuery = '';
+        openThread(id);
+    }
+    function settingPage(id) {
+        const page = SettingsCatalog.pages.find(entry => entry.id === id);
+        return page ? t(page.label) : '';
+    }
+    function openSetting(hit) {
+        if (sidebar.services.settings)
+            sidebar.services.settings.openPage(hit.pageId, hit.tabId);
+    }
+    // Enter opens the chosen tool; Ctrl+Enter asks Pentad.
+    function submit(event) {
+        if (event.modifiers & Qt.ControlModifier && canAsk && state.searchQuery.trim())
+            ask();
+        else
+            openCurrent();
+    }
+    // Leaves a thread or the list of threads for the feed, or for the catalog when the feed is empty.
+    function leaveThread() {
+        threadId = '';
+        if (feedCount > 0)
+            showFeed();
+        else
+            showCatalog();
+    }
+    function newThread() {
+        if (!canAsk)
+            return;
+        openThread(assistant.start());
+        Qt.callLater(() => threadView.field.forceActiveFocus());
+    }
+    function openPeek() {
+        if (!peek)
+            return;
+        if (peek.kind === 'thread')
+            openThread(peek.thread.id);
+        else
+            showFeed();
     }
     function moveSelection(delta) {
         if (!results.count) return;
@@ -93,7 +192,7 @@ Item {
     Shortcut {
         sequence: 'Ctrl+F'
         enabled: root.visible
-        onActivated: { root.expanded = true; search.forceActiveFocus(); search.selectAll(); }
+        onActivated: { root.showCatalog(); search.forceActiveFocus(); search.selectAll(); }
     }
     component Glyph: PentadIcon {
         property string symbol: ''
@@ -158,12 +257,58 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.open ? root.collapse() : root.expanded = true
+                    onClicked: root.open ? root.collapse() : root.feedCount > 0 ? root.showFeed() : root.showCatalog()
+                }
+            }
+            // At rest: one line for what waits, a thread that needs a click or a result nobody saw.
+            AbstractButton {
+                id: peekRow
+                objectName: 'sidebar-peek'
+                visible: !!root.peek && !root.open
+                width: parent.width
+                height: visible ? Metrics.controlMedium : 0
+                hoverEnabled: true
+                padding: 0
+                horizontalPadding: 0
+                readonly property bool needs: !!root.peek && root.peek.kind === 'thread'
+                readonly property string label: !root.peek ? ''
+                    : needs ? root.peek.thread.title
+                    : root.peek.count > 1 ? root.plural(root.peek.count, '{count} result', '{count} results')
+                    : root.peek.job.state === 'failed' ? root.t('Failed') : root.t('Done')
+                Accessible.name: needs ? root.t('{title} needs you', { title: label }) : label
+                onClicked: root.openPeek()
+                background: ContinuousSurface {
+                    fill: peekRow.down ? Theme.tokens.layerPressed : peekRow.hovered || peekRow.visualFocus ? Theme.tokens.layerHover : 'transparent'
+                    extent: Metrics.radiusMedium
+                    Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                }
+                contentItem: Item {
+                    Rectangle {
+                        id: peekDot
+                        x: Metrics.space2 + 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 8; height: 8; radius: Metrics.radiusPill
+                        color: peekRow.needs ? Theme.tokens.warning : root.peek && root.peek.kind === 'job' && root.peek.job.state === 'failed' ? Theme.tokens.error : Theme.tokens.accent
+                    }
+                    PentadText {
+                        x: Metrics.space6 + Metrics.space4
+                        width: parent.width - x - peekHint.implicitWidth - Metrics.space4
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: peekRow.label
+                        color: Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    }
+                    PentadText {
+                        id: peekHint
+                        anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
+                        text: peekRow.needs ? root.t('Needs you') : root.t('Activity')
+                        role: 'caption'; color: peekRow.needs ? Theme.tokens.warning : Theme.tokens.textMuted
+                    }
                 }
             }
             PentadTextField {
                 id: search
                 objectName: 'sidebar-tool-search'
+                visible: !root.threadShown
                 width: parent.width
                 placeholderText: root.t('Find a tool or action…')
                 accessibleName: root.t('Search tools by name, category or keyword')
@@ -188,8 +333,8 @@ Item {
                 }
                 Keys.onDownPressed: root.moveSelection(1)
                 Keys.onUpPressed: root.moveSelection(-1)
-                Keys.onReturnPressed: root.openCurrent()
-                Keys.onEnterPressed: root.openCurrent()
+                Keys.onReturnPressed: function(event) { root.submit(event); }
+                Keys.onEnterPressed: function(event) { root.submit(event); }
                 Keys.onEscapePressed: function(event) {
                     if (text) root.state.searchQuery = '';
                     else if (root.sidebar.sheetRests && root.open) root.collapse();
@@ -232,7 +377,7 @@ Item {
                 padding: 0
                 horizontalPadding: 0
                 Accessible.name: root.t('Show all tools')
-                onClicked: root.expanded = true
+                onClicked: root.showCatalog()
                 scale: down ? 0.97 : 1
                 Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
                 background: ContinuousSurface {
@@ -278,11 +423,12 @@ Item {
             id: openTools
             objectName: 'sidebar-open-tools'
             anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: parent.bottom }
-            opacity: root.open ? 1 : 0
+            readonly property bool shown: root.open && !root.feedShown && !root.threadShown
+            opacity: shown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
             transform: Translate {
-                y: root.open ? 0 : 16
+                y: openTools.shown ? 0 : 16
                 Behavior on y { PentadSpatialAnimation {} }
             }
             ListView {
@@ -321,7 +467,8 @@ Item {
             Item {
                 id: countRow
                 anchors { left: parent.left; right: parent.right; top: chips.bottom; topMargin: visible ? 12 : 0 }
-                visible: !!root.state.pendingInput || !!root.state.searchQuery
+                // "0 tools found" says nothing when settings or the question answer the search instead.
+                visible: !!root.state.pendingInput || !!root.state.searchQuery && (root.entries.length > 0 || !root.settingHits.length && !root.askOffered)
                 height: visible ? (inputSummary.visible ? inputSummary.implicitHeight + 4 : 18) : 0
                 PentadText {
                     visible: !inputSummary.visible
@@ -366,7 +513,75 @@ Item {
                 width: results.width
                 spacing: Metrics.space2
                 topPadding: Metrics.space3
-                bottomPadding: root.pendingTiles.length || root.pinned.length || root.activityCount ? 4 : 0
+                bottomPadding: root.pendingTiles.length || root.pinned.length || root.settingHits.length ? 4 : 0
+                // Settings that match the search open their page in Settings.
+                PentadText {
+                    visible: root.settingHits.length > 0
+                    x: 14; height: 20
+                    verticalAlignment: Text.AlignBottom
+                    text: root.t('Settings')
+                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
+                }
+                Repeater {
+                    model: root.settingHits
+                    delegate: AbstractButton {
+                        id: hitRow
+                        required property var modelData
+                        objectName: 'sidebar-setting-' + modelData.key
+                        width: results.width
+                        height: 56
+                        hoverEnabled: true
+                        padding: 0
+                        horizontalPadding: 0
+                        readonly property string label: root.t(modelData.label, modelData.labelArgs)
+                        Accessible.name: root.t('{setting} in Settings', { setting: label })
+                        onClicked: root.openSetting(modelData)
+                        scale: down ? 0.97 : 1
+                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
+                        background: ContinuousSurface {
+                            fill: hitRow.down ? Theme.tokens.layerPressed
+                                : hitRow.visualFocus ? Theme.tokens.surfaceOverlay
+                                : hitRow.hovered ? Theme.tokens.layerHover : 'transparent'
+                            extent: Metrics.radiusMedium
+                            Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                        }
+                        contentItem: Item {
+                            Rectangle {
+                                id: hitWell
+                                x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
+                                width: 32; height: 32; radius: Metrics.radiusMedium
+                                color: Theme.tokens.layerWell
+                            }
+                            Glyph { anchors.centerIn: hitWell; symbol: 'tools/tune'; color: Theme.tokens.textStrong }
+                            Column {
+                                x: 48; width: parent.width - 56
+                                anchors.verticalCenter: parent.verticalCenter
+                                PentadText {
+                                    width: parent.width
+                                    text: hitRow.label
+                                    color: hitRow.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
+                                    font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                }
+                                PentadText {
+                                    width: parent.width
+                                    text: root.settingPage(hitRow.modelData.pageId)
+                                    role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                }
+                            }
+                            Glyph {
+                                anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                                symbol: 'media/arrow-forward'; pixelSize: Metrics.panelIcon
+                            }
+                        }
+                    }
+                }
+                PentadText {
+                    visible: root.settingHits.length > 0 && results.count > 0
+                    x: 14; height: 20
+                    verticalAlignment: Text.AlignBottom
+                    text: root.t('Tools')
+                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
+                }
                 Grid {
                     objectName: 'sidebar-pending-actions'
                     visible: root.pendingTiles.length > 0
@@ -405,11 +620,65 @@ Item {
                         }
                     }
                 }
-                ActivityList {
-                    objectName: 'sidebar-activity'
-                    visible: root.resting && count > 0
+            }
+            // The last row turns the search into a question for Pentad.
+            footer: Item {
+                width: results.width
+                height: root.askOffered ? 56 + Metrics.space1 : 0
+                AbstractButton {
+                    id: askRow
+                    objectName: 'sidebar-ask'
+                    visible: root.askOffered
+                    y: Metrics.space1
                     width: parent.width
-                    services: root.sidebar.services
+                    height: 56
+                    hoverEnabled: true
+                    padding: 0
+                    horizontalPadding: 0
+                    readonly property string title: root.modelReady ? root.t('Ask Pentad') : root.t('Set up a model to ask Pentad')
+                    Accessible.name: title
+                    Accessible.description: root.state.searchQuery
+                    onClicked: root.ask()
+                    scale: down ? 0.97 : 1
+                    Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
+                    background: ContinuousSurface {
+                        fill: askRow.down ? Theme.tokens.layerPressed
+                            : askRow.visualFocus ? Theme.tokens.surfaceOverlay
+                            : askRow.hovered ? Theme.tokens.layerHover : 'transparent'
+                        extent: Metrics.radiusMedium
+                        Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                    }
+                    contentItem: Item {
+                        Rectangle {
+                            id: askWell
+                            x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
+                            width: 32; height: 32; radius: Metrics.radiusMedium
+                            color: Theme.tokens.layerWell
+                        }
+                        Glyph { anchors.centerIn: askWell; symbol: 'tools/chat-bubble'; color: Theme.tokens.textStrong }
+                        Column {
+                            x: 48; width: parent.width - x - askKeys.implicitWidth - Metrics.space4
+                            anchors.verticalCenter: parent.verticalCenter
+                            PentadText {
+                                width: parent.width
+                                text: askRow.title
+                                color: askRow.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
+                                font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            }
+                            PentadText {
+                                width: parent.width
+                                text: '\u201c' + root.state.searchQuery.trim() + '\u201d'
+                                role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            }
+                        }
+                        PentadText {
+                            id: askKeys
+                            visible: root.modelReady
+                            anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
+                            text: root.t('Ctrl+Enter')
+                            role: 'caption'; color: Theme.tokens.textMuted
+                        }
+                    }
                 }
             }
             boundsBehavior: Flickable.StopAtBounds
@@ -528,7 +797,7 @@ Item {
                 }
             }
             Column {
-                visible: results.count === 0
+                visible: results.count === 0 && !root.settingHits.length && !root.askOffered
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space6 }
                 spacing: Metrics.space3
                 PentadText { width: parent.width; text: root.state.pendingInput ? root.t('No compatible tools found') : root.t('No tools found'); role: 'section'; horizontalAlignment: Text.AlignHCenter; Accessible.role: Accessible.StaticText }
@@ -618,6 +887,83 @@ Item {
                 }
             }
         }
+        }
+        // Open on the feed: everything done from the panel, newest first.
+        Item {
+            id: feedPage
+            objectName: 'sidebar-feed-page'
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: parent.bottom }
+            opacity: root.feedShown ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { PentadEffectsAnimation {} }
+            Item {
+                id: feedHeader
+                width: parent.width
+                height: Metrics.controlSmall
+                PentadText {
+                    x: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.t('Activity')
+                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
+                }
+                Row {
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    spacing: Metrics.space2
+                    SidebarButton {
+                        objectName: 'sidebar-show-chats'
+                        visible: root.threadCount > 0
+                        text: root.t('Chats · {count}', { count: root.threadCount })
+                        controlHeight: Metrics.controlSmall
+                        onClicked: root.showThreads()
+                    }
+                    SidebarButton {
+                        objectName: 'sidebar-show-catalog'
+                        text: root.t('All tools', { context: 'tool view' })
+                        controlHeight: Metrics.controlSmall
+                        onClicked: root.showCatalog()
+                    }
+                }
+            }
+            ActivityFeed {
+                id: activityFeed
+                objectName: 'sidebar-activity'
+                anchors { left: parent.left; right: parent.right; top: feedHeader.bottom; topMargin: Metrics.space2; bottom: parent.bottom }
+                services: root.sidebar.services
+                onOpenThread: id => root.openThread(id)
+            }
+            PentadText {
+                visible: activityFeed.count === 0
+                anchors { left: parent.left; right: parent.right; top: feedHeader.bottom; topMargin: Metrics.space6 }
+                horizontalAlignment: Text.AlignHCenter
+                text: root.t('Nothing here yet')
+                color: Theme.tokens.textMuted
+            }
+        }
+        // One assistant thread, or the list of them, over the whole sheet under the grip.
+        Item {
+            id: threadPage
+            objectName: 'sidebar-thread-page'
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space2; bottom: parent.bottom }
+            opacity: root.threadShown ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { PentadEffectsAnimation {} }
+            ThreadView {
+                id: threadView
+                anchors.fill: parent
+                visible: root.page === 'thread'
+                services: root.sidebar.services
+                threadId: root.threadId
+                onBack: root.leaveThread()
+                onRemoved: root.leaveThread()
+            }
+            ThreadList {
+                anchors.fill: parent
+                visible: root.page === 'chats'
+                services: root.sidebar.services
+                onBack: root.leaveThread()
+                onOpenThread: id => root.openThread(id)
+                onNewThread: root.newThread()
+            }
         }
     }
 }
