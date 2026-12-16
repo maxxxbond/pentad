@@ -44,6 +44,7 @@ function fixture() {
       identityQueued: false, identities: { byAddress: {}, mru: [] }, lastActiveInstanceId: '' },
     pendingCommands: [], settleRefreshesLeft: 0, settleSignature: null, placementRun: null,
     nativeRefreshTimer: timer(), settleRefreshTimer: timer(), fullscreenRead: timer(),
+    fullscreenOutputs: [],
   });
   c.root = c;
   vm.runInContext(methods, c, { timeout: 1000 });
@@ -222,10 +223,12 @@ test('a maximised window does not count as fullscreen; a window covering the scr
   assert.equal(c.fullscreenRead.running, true);
   c.resolveActiveFullscreen();
   assert.equal(c.activeFullscreen, false);
+  assert.deepEqual([...c.fullscreenOutputs], []);
 
   first.lastIpcObject.fullscreen = 2;
   c.resolveActiveFullscreen();
   assert.equal(c.activeFullscreen, true);
+  assert.deepEqual([...c.fullscreenOutputs], ['DP-1'], 'the output under the window is named');
 
   // Leaving fullscreen is known at once, whatever the last read of the window still says.
   native.workspace.hasFullscreen = false;
@@ -233,4 +236,21 @@ test('a maximised window does not count as fullscreen; a window covering the scr
   assert.equal(c.activeFullscreen, false);
   assert.equal(c.fullscreenRead.running, false);
   assert.equal(native.counts.toplevels, 1);
+  assert.deepEqual([...c.fullscreenOutputs], []);
+});
+
+test('a fullscreen game on a screen without focus still names that screen', () => {
+  const { c, native } = fixture();
+  const [first] = native.hyprland.toplevels.values;
+  const desk = { id: 2, name: '2', hasFullscreen: false };
+  const other = { id: 1, name: 'HDMI-A-1', activeWorkspace: desk };
+  native.hyprland.monitors.values.push(other);
+  native.hyprland.focusedWorkspace = desk;
+  native.workspace.hasFullscreen = true;
+  first.lastIpcObject.fullscreen = 2;
+  c.readActiveFullscreen();
+  assert.equal(c.fullscreenRead.running, true, 'another screen shows a fullscreen window');
+  c.resolveActiveFullscreen();
+  assert.equal(c.activeFullscreen, false, 'the focused screen has none');
+  assert.deepEqual([...c.fullscreenOutputs], ['DP-1']);
 });
