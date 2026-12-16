@@ -34,6 +34,8 @@ import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
 import { hubDefaults, validateHub } from './game-hub.mjs';
 import { soundDefaults, validateSounds } from './sounds.mjs';
+import { changesDefaults, parseChanges } from './change-journal.mjs';
+import { casesDefaults, parseCases } from './assistant-cases.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -105,6 +107,8 @@ export const defaults = {
   input: { schemaVersion: 1, overrides: {}, gestures: {} },
   calendars: calendarDefaults,
   hotkeys: hotkeyDefaults,
+  changes: changesDefaults,
+  cases: casesDefaults,
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -260,6 +264,8 @@ export function parseDocument(name, text) {
       for (const key of ['idlePlayer', 'idleSpotify', 'idleYouTubeMusic'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
+    else if (name === 'changes') return { ok: true, value: parseChanges(input) };
+    else if (name === 'cases') return { ok: true, value: parseCases(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);
       if (!archive) throw new Error('Invalid notification archive');

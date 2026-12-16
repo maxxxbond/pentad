@@ -40,6 +40,21 @@ QtObject {
         config: container.config
         localize: function(source, args) { return container.text(source, args); }
     }
+    // Every settings save lands in the change journal and can be rolled back (Settings, the assistant).
+    readonly property ChangeJournal changeJournal: ChangeJournal {
+        preview: container.preview
+        safeMode: container.safeMode
+        config: container.config
+    }
+    readonly property Assistant assistant: Assistant {
+        preview: container.preview
+        safeMode: container.safeMode
+        capabilities: container.capabilities
+        config: container.config
+        journal: container.changeJournal
+        settingsController: container.settings
+        localize: function(source, args) { return container.text(source, args); }
+    }
     readonly property Tray tray: Tray { services: container }
     readonly property SettingsController settings: SettingsController { services: container }
     readonly property Media media: Media { preview: container.preview; safeMode: container.safeMode }

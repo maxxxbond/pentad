@@ -25,6 +25,8 @@ QtObject {
     property var session
     property var weather
     property var chat: null
+    property var assistant: null
+    property var changeJournal: null
     property var tray
     property var settings
     property var media

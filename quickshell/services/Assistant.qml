@@ -1,0 +1,744 @@
+import QtQuick
+import Quickshell
+import "../logic/assistant-tools.mjs" as Tools
+import "../logic/assistant-conversation.mjs" as Talk
+import "../logic/assistant-cases.mjs" as Cases
+import "../logic/chat.mjs" as ChatLogic
+
+// The assistant broker. The model only answers with actions from the registry in
+// logic/assistant-tools.mjs; this service decides what each may do: reads run at once, settings
+// changes go through the config store (and so into the change journal, undoable), and anything
+// that waits for a click becomes a card built from the action itself. Process names and other
+// outside text taint the conversation, after which every change waits for a click. Nothing here
+// runs a shell, reads files or reaches the network; the model call goes through
+// services.capabilities like every other model call.
+QtObject {
+    id: root
+    required property bool preview
+    required property bool safeMode
+    property var capabilities: null
+    property var config: null
+    property var journal: null
+    property var settingsController: null
+    property var localize: null
+    readonly property string instanceId: 'pentad.assistant'
+    readonly property var manifest: ({
+            id: 'pentad.assistant',
+            capabilities: ['llm.chat']
+        })
+    readonly property var settingsList: Tools.assistantSettings()
+    readonly property string helperPath: decodeURIComponent(Qt.resolvedUrl('../helpers/pentad_processes.py').toString().replace(/^file:\/\//, ''))
+    readonly property bool active: !preview && !safeMode && !!capabilities && !!config
+    // id -> conversation (logic/assistant-conversation.mjs)
+    property var conversations: ({})
+    // conversation id -> model request id while it waits for the model
+    property var busy: ({})
+    // model request id -> { id, round, text }
+    property var streams: ({})
+    // config request id -> handler(result)
+    property var saves: ({})
+    // journal undo token -> handler(result)
+    property var undos: ({})
+    // conversation id -> { pid: process } from its last processes.top
+    property var listed: ({})
+    property int serial: 0
+    signal conversationChanged(string conversationId)
+
+    function text(source, args) {
+        return typeof localize === 'function' ? localize(source, args) : String(source).replace(/\{(\w+)\}/g, (_, key) => args && key in args ? args[key] : '');
+    }
+    function now() {
+        return Date.now();
+    }
+    // { available, reason, disclosure }: whether a model is set up for the assistant.
+    function availability() {
+        if (!capabilities)
+            return {
+                available: false,
+                reason: 'service-missing'
+            };
+        return capabilities.available('llm.chat', instanceId, {
+            role: 'chat'
+        });
+    }
+
+    function start() {
+        const id = 'a' + now().toString(36) + '-' + (++serial).toString(36);
+        put(Talk.newConversation(id, now()));
+        return id;
+    }
+    function conversation(id) {
+        return Object.prototype.hasOwnProperty.call(conversations, id) ? conversations[id] : null;
+    }
+    function put(next) {
+        const all = Object.assign({}, conversations);
+        all[next.id] = next;
+        conversations = all;
+        conversationChanged(next.id);
+    }
+    function forget(id) {
+        cancel(id);
+        const all = Object.assign({}, conversations);
+        delete all[id];
+        conversations = all;
+    }
+    function setBusy(id, requestId) {
+        const next = Object.assign({}, busy);
+        if (requestId)
+            next[id] = requestId;
+        else
+            delete next[id];
+        busy = next;
+    }
+
+    // The person's message. `outside` is true for text that came from a file, a notification or
+    // the Stash: the conversation is tainted from then on.
+    function send(id, message, outside) {
+        const current = conversation(id);
+        const words = String(message || '').trim();
+        if (!current || !words || busy[id])
+            return false;
+        put(Talk.addUser(current, words, outside === true));
+        if (!active) {
+            put(Talk.addNote(conversation(id), text(preview ? 'Chat does not run in preview.' : 'Chat is off in safe mode.')));
+            return true;
+        }
+        const ready = availability();
+        if (!ready.available) {
+            put(Talk.addNote(conversation(id), ChatLogic.chatFailureMessage(ready, root.text)));
+            return true;
+        }
+        ask(id, 0);
+        return true;
+    }
+    function ask(id, round) {
+        const current = conversation(id);
+        if (!current)
+            return;
+        const requestId = capabilities.call('llm.chat', {
+            messages: Talk.modelMessages(current)
+        }, {
+            instanceId: instanceId,
+            role: 'chat'
+        });
+        const next = Object.assign({}, streams);
+        next[requestId] = {
+            id: id,
+            round: round,
+            text: ''
+        };
+        streams = next;
+        setBusy(id, requestId);
+    }
+    function cancel(id) {
+        const requestId = busy[id];
+        if (!requestId)
+            return;
+        const next = Object.assign({}, streams);
+        delete next[requestId];
+        streams = next;
+        setBusy(id, '');
+        if (capabilities)
+            capabilities.cancel(requestId);
+    }
+
+    property Connections modelEvents: Connections {
+        target: root.capabilities
+        ignoreUnknownSignals: true
+        function onPartial(requestId, chunk) {
+            const entry = root.streams[requestId];
+            if (entry && chunk && typeof chunk.text === 'string')
+                entry.text += chunk.text;
+        }
+        function onCommandFinished(requestId, result) {
+            const entry = root.streams[requestId];
+            if (!entry)
+                return;
+            const next = Object.assign({}, root.streams);
+            delete next[requestId];
+            root.streams = next;
+            root.setBusy(entry.id, '');
+            const current = root.conversation(entry.id);
+            if (!current)
+                return;
+            if (!result || result.ok !== true) {
+                root.put(Talk.addNote(current, ChatLogic.chatFailureMessage(result, root.text)));
+                return;
+            }
+            const answer = result.value && typeof result.value.text === 'string' && result.value.text ? result.value.text : entry.text;
+            root.handleReply(entry.id, answer, entry.round);
+        }
+    }
+
+    function handleReply(id, answer, round) {
+        const reply = Tools.parseReply(answer);
+        let current = Talk.addAssistant(conversation(id), answer, reply.say);
+        put(current);
+        const results = reply.rejected.map(entry => ({
+                    action: entry.name,
+                    ok: false,
+                    error: entry.message
+                }));
+        let needsAnswer = results.length > 0;
+        let tainting = false;
+        const waits = [];
+        for (const action of reply.actions) {
+            const outcome = run(id, action);
+            if (outcome.wait)
+                waits.push(outcome.wait);
+            else
+                results.push(Object.assign({
+                    action: action.name
+                }, outcome.result));
+            if (Tools.actions[action.name].tier === 'read')
+                needsAnswer = true;
+            if (Tools.actions[action.name].tainting)
+                tainting = true;
+        }
+        Promise.all(waits).then(function (asyncResults) {
+            const all = results.concat(asyncResults);
+            const latest = root.conversation(id);
+            if (!latest || !all.length)
+                return;
+            root.put(Talk.addResults(latest, Tools.resultsMessage(all), tainting));
+            if (needsAnswer && round + 1 < Tools.MAX_ROUNDS)
+                root.ask(id, round + 1);
+        });
+    }
+
+    // Runs one action: { result } at once, or { wait: Promise<result> }.
+    function run(id, action) {
+        const args = action.args;
+        if (action.name === 'settings.search')
+            return {
+                result: {
+                    ok: true,
+                    settings: Tools.searchSettings(settingsList, args.query, config.documents, 8)
+                }
+            };
+        if (action.name === 'settings.open') {
+            const setting = settingsList.find(entry => entry.key === args.key);
+            if (!setting || !settingsController)
+                return {
+                    result: {
+                        ok: false,
+                        error: 'unknown setting'
+                    }
+                };
+            settingsController.openPage(setting.page);
+            return {
+                result: {
+                    ok: true,
+                    opened: setting.page
+                }
+            };
+        }
+        if (action.name === 'settings.set')
+            return {
+                result: proposeChange(id, args.key, args.value)
+            };
+        if (action.name === 'system.status')
+            return {
+                wait: helper({
+                    op: 'status'
+                })
+            };
+        if (action.name === 'processes.top')
+            return {
+                wait: helper({
+                    op: 'top',
+                    limit: 8
+                }).then(function (result) {
+                    if (result.ok === true && Array.isArray(result.processes)) {
+                        const byPid = {};
+                        for (const row of result.processes)
+                            byPid[row.pid] = row;
+                        const next = Object.assign({}, root.listed);
+                        next[id] = byPid;
+                        root.listed = next;
+                    }
+                    return Object.assign({
+                        action: 'processes.top'
+                    }, result);
+                })
+            };
+        if (action.name === 'process.stop') {
+            const known = listed[id] ? listed[id][args.pid] : null;
+            if (!known || known.name !== args.name)
+                return {
+                    result: {
+                        ok: false,
+                        error: 'run processes.top first and use a pid it listed'
+                    }
+                };
+            if (known.protected)
+                return {
+                    result: {
+                        ok: false,
+                        error: 'the desktop needs this process'
+                    }
+                };
+            addConfirm(id, action, {});
+            return {
+                result: {
+                    ok: true,
+                    waitingForClick: true
+                }
+            };
+        }
+        if (action.name === 'session.reboot') {
+            addConfirm(id, action, {});
+            return {
+                result: {
+                    ok: true,
+                    waitingForClick: true
+                }
+            };
+        }
+        if (action.name === 'case.open')
+            return {
+                result: openCase(id, args.symptom)
+            };
+        return {
+            result: {
+                ok: false,
+                error: 'no such action'
+            }
+        };
+    }
+
+    function proposeChange(id, key, value) {
+        const check = Tools.checkSettingChange(settingsList, config.documents, key, value);
+        if (!check.ok)
+            return {
+                ok: false,
+                error: check.message
+            };
+        if (!check.changed)
+            return {
+                ok: true,
+                unchanged: true
+            };
+        const current = conversation(id);
+        const tier = Tools.effectiveTier(check.tier, {
+            tainted: current.tainted,
+            changes: current.changes,
+            now: now()
+        });
+        if (tier === 'confirm') {
+            addConfirm(id, {
+                name: 'settings.set',
+                args: {
+                    key: key,
+                    value: value
+                }
+            }, {
+                label: check.setting.label,
+                before: check.before
+            });
+            return {
+                ok: true,
+                waitingForClick: true
+            };
+        }
+        apply(id, check);
+        return {
+            ok: true,
+            applied: true
+        };
+    }
+
+    function apply(id, check) {
+        let current = conversation(id);
+        const card = {
+            kind: 'change',
+            key: check.setting.key,
+            label: check.setting.label,
+            document: check.name,
+            field: String(check.setting.path).split('.')[0],
+            before: check.before,
+            after: check.after,
+            state: 'saving',
+            entries: []
+        };
+        current = Talk.addCard(current, card);
+        const cardId = current.items[current.items.length - 1].id;
+        put(Talk.noteChange(current, now()));
+        const requestId = config.save(check.name, check.document, {
+            source: 'assistant',
+            conversation: id,
+            label: check.setting.label
+        });
+        expectSave(requestId, function (result) {
+            const latest = root.conversation(id);
+            if (!latest)
+                return;
+            const ok = result && result.ok === true;
+            root.put(Talk.updateCard(latest, cardId, {
+                state: ok ? 'applied' : 'failed'
+            }));
+        });
+    }
+
+    function addConfirm(id, action, context) {
+        const words = Talk.confirmText(action, context, root.text);
+        put(Talk.addCard(conversation(id), {
+            kind: 'confirm',
+            action: action,
+            title: words.title,
+            detail: words.detail,
+            state: 'waiting'
+        }));
+    }
+
+    // The person clicked the card's button. The action is checked again: values may have moved.
+    function confirm(id, cardId) {
+        const current = conversation(id);
+        const card = current ? Talk.findCard(current, cardId) : null;
+        if (!card || card.kind !== 'confirm' || card.state !== 'waiting' || !active)
+            return false;
+        const action = card.action;
+        put(Talk.updateCard(current, cardId, {
+            state: 'running'
+        }));
+        const finish = function (result) {
+            const latest = root.conversation(id);
+            if (!latest)
+                return;
+            const ok = result && result.ok === true;
+            let next = Talk.updateCard(latest, cardId, {
+                state: ok ? 'done' : 'failed',
+                message: ok ? '' : root.failureText(result)
+            });
+            next = Talk.addResults(next, Tools.resultsMessage([Object.assign({
+                    action: action.name,
+                    clicked: true
+                }, result || {
+                    ok: false
+                })]), false);
+            root.put(next);
+        };
+        if (action.name === 'settings.set') {
+            const check = Tools.checkSettingChange(settingsList, config.documents, action.args.key, action.args.value);
+            if (!check.ok) {
+                finish({
+                    ok: false,
+                    error: check.message
+                });
+                return true;
+            }
+            if (!check.changed) {
+                finish({
+                    ok: true,
+                    unchanged: true
+                });
+                return true;
+            }
+            apply(id, check);
+            finish({
+                ok: true,
+                applied: true
+            });
+            return true;
+        }
+        if (action.name === 'process.stop') {
+            const known = listed[id] ? listed[id][action.args.pid] : null;
+            if (!known) {
+                finish({
+                    ok: false,
+                    error: 'not listed'
+                });
+                return true;
+            }
+            helper({
+                op: 'stop',
+                pid: known.pid,
+                start: known.start,
+                name: known.name,
+                force: action.args.force === true
+            }).then(function (result) {
+                finish(result);
+                if (result.ok === true)
+                    root.recordAttempt(id, root.text('Closed {name}', {
+                        name: known.name
+                    }), [], {
+                        name: known.name
+                    });
+            });
+            return true;
+        }
+        if (action.name === 'session.reboot') {
+            Quickshell.execDetached(['systemctl', 'reboot']);
+            finish({
+                ok: true
+            });
+            return true;
+        }
+        finish({
+            ok: false,
+            error: 'unknown action'
+        });
+        return true;
+    }
+    function decline(id, cardId) {
+        const current = conversation(id);
+        const card = current ? Talk.findCard(current, cardId) : null;
+        if (!card || card.kind !== 'confirm' || card.state !== 'waiting')
+            return false;
+        let next = Talk.updateCard(current, cardId, {
+            state: 'declined'
+        });
+        next = Talk.addResults(next, Tools.resultsMessage([
+            {
+                action: card.action.name,
+                ok: false,
+                declinedByPerson: true
+            }
+        ]), false);
+        put(next);
+        return true;
+    }
+    function failureText(result) {
+        if (!result)
+            return text('Could not do it.');
+        if (result.reason === 'denied')
+            return text('Not allowed for this process.');
+        if (result.reason === 'changed')
+            return text('The process is no longer the one shown.');
+        return typeof result.error === 'string' && result.error ? result.error : text('Could not do it.');
+    }
+
+    // Journal entries arrive after the save: they are tied to the change cards of their conversation.
+    property Connections journalEvents: Connections {
+        target: root.journal
+        ignoreUnknownSignals: true
+        function onRecorded(entries) {
+            for (let index = 0; index < entries.length; index++) {
+                const entry = entries[index];
+                if (entry.source !== 'assistant' || !entry.conversation)
+                    continue;
+                const current = root.conversation(entry.conversation);
+                if (!current)
+                    continue;
+                const keys = entry.changes.map(change => change.key);
+                const card = current.items.slice().reverse().find(item => item.kind === 'change' && item.document === entry.document && keys.indexOf(item.field) >= 0 && item.entries.indexOf(entry.id) < 0 && item.state !== 'undone');
+                if (!card)
+                    continue;
+                root.put(Talk.updateCard(current, card.id, {
+                    entries: card.entries.concat([entry.id])
+                }));
+                root.recordAttempt(entry.conversation, card.label, [entry.id], null);
+            }
+        }
+        function onUndoFinished(token, result) {
+            const handler = root.undos[token];
+            if (!handler)
+                return;
+            const next = Object.assign({}, root.undos);
+            delete next[token];
+            root.undos = next;
+            handler(result);
+        }
+    }
+
+    // The change card's own Undo.
+    function undoCard(id, cardId) {
+        const current = conversation(id);
+        const card = current ? Talk.findCard(current, cardId) : null;
+        if (!card || card.kind !== 'change' || card.state !== 'applied' || !card.entries.length || !journal)
+            return false;
+        const token = 'card:' + cardId;
+        expectUndo(token, function (result) {
+            const latest = root.conversation(id);
+            if (!latest)
+                return;
+            root.put(Talk.updateCard(latest, cardId, result && result.ok === true ? {
+                state: 'undone'
+            } : {
+                message: root.text('Changed again since, so it was left as it is.')
+            }));
+        });
+        journal.undo(card.entries, token);
+        return true;
+    }
+    // Rolls back every change this conversation made.
+    function undoAll(id) {
+        const current = conversation(id);
+        if (!current || !journal)
+            return false;
+        const token = 'conversation:' + id;
+        expectUndo(token, function (result) {
+            let latest = root.conversation(id);
+            if (!latest || !result || !Array.isArray(result.undone))
+                return;
+            for (const item of latest.items)
+                if (item.kind === 'change' && item.entries.some(entryId => result.undone.indexOf(entryId) >= 0))
+                    latest = Talk.updateCard(latest, item.id, {
+                        state: 'undone'
+                    });
+            root.put(latest);
+        });
+        return journal.undoConversation(id);
+    }
+    function expectUndo(token, handler) {
+        const next = Object.assign({}, undos);
+        next[token] = handler;
+        undos = next;
+    }
+
+    // Troubleshooting cases (logic/assistant-cases.mjs).
+    function openCase(id, symptom) {
+        const store = config.documents.cases;
+        const similar = Cases.similarCases(store, symptom, 3);
+        const opened = Cases.openCase(store, symptom, now());
+        if (!opened.ok)
+            return {
+                ok: false,
+                error: 'describe the problem'
+            };
+        saveCases(opened.store);
+        put(Object.assign({}, conversation(id), {
+            caseId: opened.case.id
+        }));
+        return {
+            ok: true,
+            caseId: opened.case.id,
+            similarEarlier: similar
+        };
+    }
+    function recordAttempt(id, label, entries, stopped) {
+        const current = conversation(id);
+        if (!current || !current.caseId)
+            return;
+        const added = Cases.addAttempt(config.documents.cases, current.caseId, {
+            label: label,
+            entries: entries,
+            stopped: stopped
+        }, now());
+        if (!added.ok)
+            return;
+        saveCases(added.store);
+        put(Talk.addCard(conversation(id), {
+            kind: 'verdict',
+            caseId: current.caseId,
+            attemptId: added.attempt.id,
+            label: added.attempt.label,
+            state: 'pending'
+        }));
+    }
+    // The person's verdict on an attempt; anything but "helped" rolls it back.
+    function verdict(id, cardId, value) {
+        const current = conversation(id);
+        const card = current ? Talk.findCard(current, cardId) : null;
+        if (!card || card.kind !== 'verdict' || card.state !== 'pending')
+            return false;
+        const judged = Cases.setVerdict(config.documents.cases, card.caseId, card.attemptId, value, now());
+        if (!judged.ok)
+            return false;
+        saveCases(judged.store);
+        if (judged.revert.length && journal)
+            journal.undo(judged.revert, 'verdict:' + cardId);
+        let next = Talk.updateCard(current, cardId, {
+            state: value
+        });
+        if (value === 'helped')
+            next = Object.assign({}, next, {
+                caseId: ''
+            });
+        next = Talk.addResults(next, Tools.resultsMessage([
+            {
+                attempt: card.label,
+                verdict: value,
+                rolledBack: judged.revert.length > 0
+            }
+        ]), false);
+        put(next);
+        return true;
+    }
+    function saveCases(store) {
+        if (!active)
+            return;
+        const state = config.documentStates ? config.documentStates.cases : null;
+        if (state && state.kind !== 'ready')
+            return;
+        config.save('cases', store);
+    }
+
+    function expectSave(requestId, handler) {
+        const next = Object.assign({}, saves);
+        next[requestId] = handler;
+        saves = next;
+    }
+    property Connections configEvents: Connections {
+        target: root.config
+        ignoreUnknownSignals: true
+        function onCommandFinished(requestId, result) {
+            const handler = root.saves[requestId];
+            if (!handler)
+                return;
+            const next = Object.assign({}, root.saves);
+            delete next[requestId];
+            root.saves = next;
+            handler(result);
+        }
+    }
+
+    // One run of tools/pentad_processes.py; resolves with its reply, never rejects.
+    function helper(payload) {
+        return new Promise(function (resolve) {
+            if (!root.active) {
+                resolve({
+                    ok: false,
+                    reason: 'unavailable'
+                });
+                return;
+            }
+            const component = Qt.createComponent('SystemRequest.qml');
+            const worker = component.status === Component.Ready ? component.createObject(root, {
+                helperPath: root.helperPath,
+                payload: payload,
+                timeout: 10000
+            }) : null;
+            if (!worker) {
+                resolve({
+                    ok: false,
+                    reason: 'unavailable'
+                });
+                return;
+            }
+            worker.finished.connect(function (reply) {
+                let result = null;
+                try {
+                    result = JSON.parse(reply);
+                } catch (error) {
+                    result = null;
+                }
+                resolve(result && typeof result === 'object' ? result : {
+                    ok: false,
+                    reason: 'io'
+                });
+            });
+            worker.running = true;
+        });
+    }
+
+    // The model call needs a built-in binding in services.capabilities, like a placed widget.
+    property var attachedTo: null
+    function bind() {
+        if (attachedTo === capabilities)
+            return;
+        if (attachedTo)
+            attachedTo.detach(instanceId);
+        attachedTo = capabilities && !preview ? capabilities : null;
+        if (attachedTo)
+            attachedTo.attach(instanceId, manifest, true);
+    }
+    onCapabilitiesChanged: bind()
+    Component.onCompleted: bind()
+    Component.onDestruction: {
+        for (const id of Object.keys(busy))
+            cancel(id);
+        if (attachedTo)
+            attachedTo.detach(instanceId);
+    }
+}
