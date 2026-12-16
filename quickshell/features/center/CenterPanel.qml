@@ -606,70 +606,18 @@ Item {
                         root.services.activity.karaoke = enabled;
                 }
             }
-            // Nothing playing: a blank cover where the cover stands, and the ways to start music.
-            Item {
-                id: idlePlayer
-                objectName: "center-music-empty"
-                readonly property var prefs: root.stashServices && root.stashServices.config && root.stashServices.config.documents.interface ? root.stashServices.config.documents.interface : ({})
+            // Nothing playing: the song that played last, ready to go on, and the music sources.
+            IdlePlayer {
                 visible: !musicPlayer.player
                 width: parent.width
                 height: CenterLogic.PLAYER_HEIGHT
-                function run(argv) {
-                    Quickshell.execDetached(argv);
-                    root.closeRequested();
-                }
-                Column {
-                    // No blank cover: it read as a broken player. The words and the ways to start music,
-                    // on the player's own left line.
-                    anchors.left: parent.left
-                    anchors.leftMargin: Metrics.space4 + Metrics.space1
-                    anchors.right: parent.right
-                    anchors.rightMargin: Metrics.space4 + Metrics.space1
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Metrics.space3
-                    PentadText {
-                        width: parent.width
-                        text: root.tr("Nothing playing")
-                        role: "title"
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                        renderType: Text.NativeRendering
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: Metrics.space1
-                        // A layer of the ink, so the capsules stand out on the notch whatever its tint.
-                        readonly property color capsuleFill: Theme.tokens.layerWell
-                        // The app set to open music files, or the Music folder when there is none.
-                        PentadButton {
-                            objectName: "center-music-open"
-                            controlHeight: Metrics.controlSmall
-                            restFill: parent.capsuleFill
-                            enabled: !root.readOnly
-                            text: root.tr("Music app")
-                            onPressed: idlePlayer.run(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
-                        }
-                        // The installed app (native or Flatpak), else the web player.
-                        PentadButton {
-                            objectName: "center-music-spotify"
-                            visible: idlePlayer.prefs.idleSpotify !== false
-                            controlHeight: Metrics.controlSmall
-                            restFill: parent.capsuleFill
-                            enabled: !root.readOnly
-                            text: "Spotify"
-                            onPressed: idlePlayer.run(["sh", "-c", 'gtk-launch spotify 2>/dev/null || gtk-launch com.spotify.Client 2>/dev/null || exec xdg-open https://open.spotify.com'])
-                        }
-                        PentadButton {
-                            objectName: "center-music-youtube"
-                            visible: idlePlayer.prefs.idleYouTubeMusic !== false
-                            controlHeight: Metrics.controlSmall
-                            restFill: parent.capsuleFill
-                            enabled: !root.readOnly
-                            text: "YouTube Music"
-                            onPressed: idlePlayer.run(["xdg-open", "https://music.youtube.com"])
-                        }
-                    }
-                }
+                services: root.services
+                stashServices: root.stashServices
+                readOnly: root.readOnly
+                outputId: root.outputId
+                text: root.tr
+                shown: visible && root.presented
+                onLaunched: root.closeRequested()
             }
         }
         // The game, voice chat and music, one level each: under the player while the song text is off.

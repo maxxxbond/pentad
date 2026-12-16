@@ -69,3 +69,4 @@ SettingsDayBand 1.0 SettingsDayBand.qml
 SettingsPictureArt 1.0 SettingsPictureArt.qml
 SettingsAppIcon 1.0 SettingsAppIcon.qml
 SettingsImportant 1.0 SettingsImportant.qml
+SettingsMusicSources 1.0 SettingsMusicSources.qml

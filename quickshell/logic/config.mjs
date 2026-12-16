@@ -16,6 +16,7 @@ import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validImportant } from './important.mjs';
+import { validMusicSources } from './music-sources.mjs';
 import { validProfiles } from './display-layout.mjs';
 import { parseSaved } from './layout-saved.mjs';
 import { validOverrides as validInputOverrides, keptGestures } from './input-settings.mjs';
@@ -266,6 +267,8 @@ export function parseDocument(name, text) {
       if (!sendMethods.includes(value.sendFiles)) throw new Error('Invalid send method');
       for (const key of ['idlePlayer', 'idleSpotify', 'idleYouTubeMusic'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
+      // Optional: the idle player's sources; without it the two switches above decide.
+      if (value.musicSources !== undefined && !validMusicSources(value.musicSources)) throw new Error('Invalid music sources');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
     else if (name === 'changes') return { ok: true, value: parseChanges(input) };
     else if (name === 'cases') return { ok: true, value: parseCases(input) };

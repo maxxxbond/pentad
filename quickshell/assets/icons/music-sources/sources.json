@@ -1,0 +1,42 @@
+{
+  "license": "CC0-1.0",
+  "revision": "16.41.0",
+  "note": "Brand marks of the music services, used only to name them. The services own their trademarks.",
+  "icons": [
+    {
+      "file": "spotify-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/spotify.svg",
+      "sha256": "b9ec9bec7769c35643981586d6ea0d675aaf3871b32f8a291bcac7a87fff0bc1"
+    },
+    {
+      "file": "youtubemusic-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/youtubemusic.svg",
+      "sha256": "f96c8a67f93717df8f9f57b0e96638b19e8fd80a165ddf83598592b5342612f5"
+    },
+    {
+      "file": "deezer-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/deezer.svg",
+      "sha256": "928ee1c513ccf49c125956f8cb300558701a112eb2adaede966d032408cc480c"
+    },
+    {
+      "file": "tidal-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/tidal.svg",
+      "sha256": "99f2c0efba4e756b58da03fa35b5d163f1033e77671f1bf2931df29f8694e4af"
+    },
+    {
+      "file": "soundcloud-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/soundcloud.svg",
+      "sha256": "02bac3d2cb8c1091aeae61219803dadbb4364dd636e50f60567d25dfcde7c12c"
+    },
+    {
+      "file": "applemusic-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/applemusic.svg",
+      "sha256": "365264bcf032a1acb6f18554cf7d34b1b2a75f7e571848629173bbfd0e1cadbb"
+    },
+    {
+      "file": "bandcamp-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.41.0/icons/bandcamp.svg",
+      "sha256": "d8aba588023c3dc412ec4f8780b1f1c5c49c5079bc3b8b05ad4e175e9445a4d8"
+    }
+  ]
+}

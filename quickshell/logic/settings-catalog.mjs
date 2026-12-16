@@ -277,11 +277,10 @@ export const pages = [
       { id: 'idle-player', label: 'Player', items: [
         toggle('idlePlayer', 'interface', 'idlePlayer', 'Player when nothing plays', true, {
           keywords: ['music', 'player', 'spotify', 'youtube music', 'island', 'panel'],
-          help: 'The island\'s panel keeps the player\'s place with buttons to start your music app or open a music service.' }),
-        toggle('idleSpotify', 'interface', 'idleSpotify', 'Spotify', true,
-          { visibleWhen: { key: 'idlePlayer', equals: true }, help: 'Opens the Spotify app when it is installed, else the web player.' }),
-        toggle('idleYouTubeMusic', 'interface', 'idleYouTubeMusic', 'YouTube Music', true,
-          { visibleWhen: { key: 'idlePlayer', equals: true }, help: 'Opens YouTube Music in your browser.' }),
+          help: 'The island\'s panel keeps the player\'s place: the song that played last, ready to go on, and your music sources.' }),
+        { key: 'musicSourcesPanel', kind: 'text', control: 'panel', panel: 'music-sources', label: 'Music sources',
+          visibleWhen: { key: 'idlePlayer', equals: true },
+          keywords: ['spotify', 'youtube music', 'deezer', 'tidal', 'soundcloud', 'apple music', 'bandcamp', 'music app', 'add source', 'streaming'] },
       ] },
       { id: 'feedback', label: 'Indicator', items: [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,

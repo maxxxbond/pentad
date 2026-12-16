@@ -268,6 +268,7 @@ SettingsRow {
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : field.item.panel === "important-notifications" ? importantComponent
+                : field.item.panel === "music-sources" ? musicSourcesComponent
                 : field.item.panel === "game-apps" ? gameAppsComponent
                 : field.item.panel === "game-launch" ? gameLaunchComponent
                 : field.item.panel === "game-stores" ? gameStoresComponent
@@ -323,6 +324,10 @@ SettingsRow {
     Component {
         id: importantComponent
         SettingsImportant { services: field.services }
+    }
+    Component {
+        id: musicSourcesComponent
+        SettingsMusicSources { services: field.services }
     }
     Component {
         id: gameAppsComponent
