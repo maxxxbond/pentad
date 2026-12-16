@@ -49,7 +49,9 @@ Item {
     property bool contentWidthFollowsPopover: false
     property bool contentHeightFollowsPopover: false
     property Item focusBeforeOpen: null
-    property Window focusWindowBeforeOpen: null
+    // var, not Window: Item.Window.window is a plain QQuickWindow under Quickshell, and assigning it to a
+    // Window property threw, so open() stopped before the popup appeared and no bar menu opened.
+    property var focusWindowBeforeOpen: null
     property bool wasOpened: false
     property bool focusRequestedForOpen: false
     property int focusGeneration: 0
