@@ -47,27 +47,32 @@ PanelWindow {
     readonly property var fileSelection: activeContent?.fileSelection || null
     property var previewFile: null
     screen: Quickshell.screens.find(screen => screen.name === spotlight.outputName) || null
-    // Opening drops the capsule in and lets the drop-down follow; closing fades both out quickly.
-    // The window stays mapped until the fade ends, so `shown` (not `visible`) means "open".
+    // The first frame already contains the full launcher. Only closing fades, so a
+    // second shortcut during that fade can reopen the same surface without remapping it.
     readonly property bool shown: spotlight.visible
     property real reveal: 0
     readonly property bool settled: shown && reveal === 1
     visible: shown || reveal > 0
     onShownChanged: {
-        if (!shown) fileSelection?.reset();
-        revealAnimation.stop();
-        revealAnimation.to = shown ? 1 : 0;
-        revealAnimation.duration = shown ? Motion.defaultSpatial : Motion.state;
-        revealAnimation.easing.bezierCurve = shown ? Motion.curveDefaultSpatial : Motion.curveFastEffects;
-        revealAnimation.start();
-        if (revealAnimation.duration <= 0) reveal = revealAnimation.to;
+        fadeOut.stop();
+        if (shown) {
+            reveal = 1;
+            pointerSelects = false; browseAll = false;
+            // A fast reopen reuses the loaded field, possibly with focus still on a row.
+            search?.forceActiveFocus();
+        } else {
+            fileSelection?.reset();
+            if (Motion.state > 0) fadeOut.start();
+            else reveal = 0;
+        }
     }
     Component.onCompleted: if (shown) reveal = 1
     NumberAnimation {
-        id: revealAnimation
-        target: window; property: 'reveal'
-        duration: Motion.defaultSpatial
+        id: fadeOut
+        target: window; property: 'reveal'; to: 0
+        duration: Motion.state
         easing.type: Easing.BezierSpline
+        easing.bezierCurve: Motion.curveFastEffects
     }
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -85,10 +90,11 @@ PanelWindow {
     }
     onVisibleChanged: {
         services.popups.hostVisibility('spotlight', visible);
-        pointerSelects = false; browseAll = false;
+        // Fallback for a layer focused only after mapping. Don't override row navigation.
         const generation = ++focusGeneration;
         if (visible) Qt.callLater(() => {
-            if (window.visible && generation === window.focusGeneration && window.search) window.search.forceActiveFocus();
+            if (window.visible && window.shown && generation === window.focusGeneration
+                && !window.search?.activeFocus && !window.resultKeys?.activeFocus) window.search?.forceActiveFocus();
         });
     }
     Component.onDestruction: services.popups.hostVisibility('spotlight', false)
@@ -112,7 +118,7 @@ PanelWindow {
     // Starts a typed mode from a chip: the field gets the prefix and keeps the focus.
     function typePrefix(prefix) {
         browseAll = false; spotlight.query = prefix;
-        if (search) { search.text = prefix; search.cursorPosition = prefix.length; search.forceActiveFocus(); }
+        if (search) { search.cursorPosition = prefix.length; search.forceActiveFocus(); }
     }
     function showAllApps() {
         browseAll = true; spotlight.runAction('mode-app');
@@ -348,6 +354,7 @@ PanelWindow {
         id: content
         anchors.fill: parent
         active: window.visible
+        onLoaded: if (window.shown) item.searchField.forceActiveFocus()
         sourceComponent: Component {
             Item {
                 id: root
@@ -566,14 +573,9 @@ PanelWindow {
                         objectName: 'spotlight-result-keys'
                         Keys.forwardTo: [search]
                     }
-                    // Opacity reaches 1 early; the overshoot of the spatial curve shows only in the drop.
-                    opacity: Math.min(1, window.reveal * 2) * dragFade
+                    opacity: window.reveal * dragFade
                     property real dragFade: window.dragOut ? 0.15 : 1
                     Behavior on dragFade { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
-                    transform: [
-                        Translate { y: -Metrics.space3 * (1 - window.reveal) },
-                        Scale { origin.x: dock.width / 2; origin.y: 0; xScale: 0.97 + 0.03 * window.reveal; yScale: xScale }
-                    ]
                     MouseArea { anchors.fill: parent; onClicked: search.forceActiveFocus() }
                     // The search capsule: the field, then the mode buttons at its end.
                     ContinuousSurface {
@@ -663,10 +665,6 @@ PanelWindow {
                         fill: window.glassFill
                         extent: Metrics.attachedRadius; clipContent: false
                         castsShadow: true
-                        // The drop-down follows the capsule a moment later.
-                        readonly property real follow: Math.max(0, Math.min(1, (window.reveal - 0.2) / 0.8))
-                        opacity: Math.min(1, follow * 1.5)
-                        transform: Translate { y: -Metrics.space2 * (1 - card.follow) }
                         Behavior on height { enabled: window.settled; PentadEffectsAnimation { speed: 'default' } }
                         Item {
                             id: body
@@ -691,9 +689,7 @@ PanelWindow {
                                 id: homeView
                                 objectName: 'spotlight-home'
                                 width: parent.width
-                                opacity: window.home ? 1 : 0
-                                visible: opacity > 0
-                                Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
+                                visible: window.home
                                 PentadText {
                                     x: 12; width: parent.width - 24; height: 24
                                     verticalAlignment: Text.AlignVCenter
@@ -713,10 +709,6 @@ PanelWindow {
                                             readonly property bool selected: index === window.spotlight.selectedIndex
                                             objectName: 'spotlight-tile-' + index
                                             width: tiles.width / 6; height: 92
-                                            // On opening the tiles arrive one after another, left to right.
-                                            readonly property real arrive: Math.max(0, Math.min(1, card.follow * 1.6 - tile.index * 0.1))
-                                            opacity: arrive
-                                            transform: Translate { y: Metrics.space2 * (1 - tile.arrive) }
                                             hoverEnabled: true; focusPolicy: Qt.NoFocus
                                             Accessible.name: result.title || ''
                                             padding: 0
@@ -763,7 +755,7 @@ PanelWindow {
                             // What can be typed: a click starts that mode. It rests at the foot of the sheet.
                             Flow {
                                     id: chips
-                                    visible: homeView.visible; opacity: homeView.opacity
+                                    visible: homeView.visible
                                     x: 6; width: parent.width - 12
                                     y: parent.height - height - Metrics.space2
                                     spacing: 6
@@ -834,14 +826,18 @@ PanelWindow {
                             }
                             ListView {
                                 id: list
+                                objectName: 'spotlight-result-list'
                                 width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
                                 height: Math.max(0, parent.height - body.footerHeight)
                                 clip: true
                                 onHeightChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-                                visible: opacity > 0 && window.spotlight.page !== 'details' && !window.emojiMode
-                                opacity: window.home ? 0 : 1
-                                Behavior on opacity { enabled: window.settled; PentadEffectsAnimation { speed: 'fast' } }
-                                model: window.spotlight.results.length
+                                // Home and the emoji grid already render their own results. Keep
+                                // the list under Quick Look, though, so Escape restores its scroll.
+                                readonly property bool useList: !window.home && !window.emojiMode
+                                visible: useList && window.spotlight.page !== 'details'
+                                // The first keystroke must not inflate the old home results as rows.
+                                model: useList && !(window.spotlight.searchPending && window.spotlight.rankedQuery === '')
+                                    ? window.spotlight.results.length : 0
                                 currentIndex: window.spotlight.selectedIndex
                                 // One highlight glides from row to row instead of each row lighting up on its own.
                                 // A child of the ListView lives in its content item, under the rows (z 1).
@@ -908,7 +904,7 @@ PanelWindow {
                                 readonly property bool clipText: category === 'clipboard' && preview.type !== 'image'
                                 readonly property bool clipColor: category === 'clipboard' && preview.kind === 'color'
                                 // An app's open windows, shown as pictures to pick one from.
-                                readonly property var appWindows: category === 'app' && typeof window.spotlight.appWindowsFor === 'function'
+                                readonly property var appWindows: body.previewing && category === 'app' && typeof window.spotlight.appWindowsFor === 'function'
                                     ? window.spotlight.appWindowsFor(result) : []
                                 readonly property int thumbRows: appWindows.length > 2 ? 2 : 1
                                 // One window fills the width as a wide picture; two to four share it two by two.
