@@ -90,14 +90,17 @@ test('rows: newest first with status and summary', () => {
   assert.deepEqual(rows.map(row => row.id), ['b', 'a']);
   assert.equal(rows[1].status, 'working');
   assert.equal(rows[0].summary, 'Done, it turns dark at 19:00.');
+  assert.equal(rows[0].reply, 'Done, it turns dark at 19:00.');
+  assert.ok(rows[0].asked.length > 0);
 });
 
 test('the pending card gives the feed row its buttons', () => {
   let c = conversation('p1');
   assert.equal(Threads.pendingCard(c), null);
-  c = Talk.addCard(c, { kind: 'confirm', action: { name: 'process.stop', args: { pid: 1, name: 'steam' } }, title: 'Close steam', state: 'waiting' });
+  c = Talk.addCard(c, { kind: 'confirm', action: { name: 'process.stop', args: { pid: 1, name: 'steam' } }, title: 'Close steam', detail: 'It uses 2.1 GB', state: 'waiting' });
   const pending = Threads.pendingCard(c);
   assert.equal(pending.kind, 'confirm');
+  assert.equal(pending.detail, 'It uses 2.1 GB');
   assert.equal(Talk.confirmVerb(pending.action), 'Close');
   assert.equal(Talk.confirmVerb({ name: 'process.stop', args: { force: true } }), 'Force quit');
   assert.equal(Threads.threadRows({ p1: c }, {})[0].pending.cardId, pending.cardId);

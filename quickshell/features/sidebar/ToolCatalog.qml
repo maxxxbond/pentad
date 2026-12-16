@@ -126,7 +126,8 @@ Item {
         const id = assistant.start();
         assistant.send(id, words, false);
         state.searchQuery = '';
-        openThread(id);
+        // The question and its answer show in the feed, as in a chat.
+        showFeed();
     }
     function settingPage(id) {
         const page = SettingsCatalog.pages.find(entry => entry.id === id);
@@ -136,9 +137,11 @@ Item {
         if (sidebar.services.settings)
             sidebar.services.settings.openPage(hit.pageId, hit.tabId);
     }
-    // Enter opens the chosen tool; Ctrl+Enter asks Pentad.
+    // Enter sends the words to Pentad as a chat when a model is set up, unless a tool was picked
+    // with the arrow keys; Ctrl+Enter always asks. Without a model Enter opens the first tool.
+    readonly property bool enterAsks: modelReady && !keyboardSelection && !state.pendingInput
     function submit(event) {
-        if (event.modifiers & Qt.ControlModifier && canAsk && state.searchQuery.trim())
+        if (canAsk && state.searchQuery.trim() && (event.modifiers & Qt.ControlModifier || enterAsks))
             ask();
         else
             openCurrent();
@@ -268,7 +271,7 @@ Item {
                 objectName: 'sidebar-peek'
                 visible: !!root.peek && !root.open
                 width: parent.width
-                height: visible ? Metrics.controlMedium : 0
+                height: visible ? Math.max(Metrics.controlMedium, peekLabel.implicitHeight + 2 * Metrics.space2) : 0
                 hoverEnabled: true
                 padding: 0
                 horizontalPadding: 0
@@ -293,11 +296,13 @@ Item {
                         color: peekRow.needs ? Theme.tokens.warning : root.peek && root.peek.kind === 'job' && root.peek.job.state === 'failed' ? Theme.tokens.error : Theme.tokens.accent
                     }
                     PentadText {
+                        id: peekLabel
                         x: Metrics.space6 + Metrics.space4
                         width: parent.width - x - peekHint.implicitWidth - Metrics.space4
                         anchors.verticalCenter: parent.verticalCenter
                         text: peekRow.label
-                        color: Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        color: Theme.tokens.textStrong; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                     PentadText {
                         id: peekHint
@@ -390,7 +395,7 @@ Item {
             // The input sits at the bottom of the sheet, where a chat's reply field is too.
             visible: !root.threadShown
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            placeholderText: root.canAsk ? root.t('Find a tool or start a chat…') : root.t('Find a tool or action…')
+            placeholderText: root.modelReady ? root.t('Find a tool or start a chat…') : root.t('Find a tool or action…')
             accessibleName: root.t('Search tools by name, category or keyword')
             leftPadding: 48; rightPadding: 40
             background: ContinuousSurface {
@@ -484,7 +489,7 @@ Item {
                     visible: !!root.state.pendingInput
                     width: parent.width - cancelInput.width - 8
                     text: root.t('Compatible with: {types}', { types: root.sidebar.pendingTypes })
-                    role: 'caption'; color: Theme.tokens.accent; maximumLineCount: 2; elide: Text.ElideRight
+                    role: 'caption'; color: Theme.tokens.accent; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
                 SidebarButton {
                     id: cancelInput
@@ -536,7 +541,7 @@ Item {
                             required property var modelData
                             objectName: 'sidebar-setting-' + modelData.key
                             width: results.width
-                            height: 56
+                            height: Math.max(56, hitWords.implicitHeight + 2 * Metrics.space3)
                             hoverEnabled: true
                             padding: 0
                             horizontalPadding: 0
@@ -561,18 +566,19 @@ Item {
                                 }
                                 Glyph { anchors.centerIn: hitWell; symbol: 'tools/tune'; color: Theme.tokens.textStrong }
                                 Column {
-                                    x: 48; width: parent.width - 56
+                                    id: hitWords
+                                    x: 48; width: parent.width - x - Metrics.space4 - Metrics.space1 - Metrics.panelIcon - Metrics.space2
                                     anchors.verticalCenter: parent.verticalCenter
                                     PentadText {
                                         width: parent.width
                                         text: hitRow.label
                                         color: hitRow.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
-                                        font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                        font.weight: Font.Medium; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                     }
                                     PentadText {
                                         width: parent.width
                                         text: root.settingPage(hitRow.modelData.pageId)
-                                        role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                        role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                     }
                                 }
                                 Glyph {
@@ -632,14 +638,14 @@ Item {
             // The last row turns the search into a question for Pentad.
             footer: Item {
                 width: results.width
-                height: root.askOffered ? 56 + Metrics.space1 : 0
+                height: root.askOffered ? askRow.height + Metrics.space1 : 0
                 AbstractButton {
                     id: askRow
                     objectName: 'sidebar-ask'
                     visible: root.askOffered
                     y: Metrics.space1
                     width: parent.width
-                    height: 56
+                    height: Math.max(56, askWords.implicitHeight + 2 * Metrics.space3)
                     hoverEnabled: true
                     padding: 0
                     horizontalPadding: 0
@@ -665,18 +671,20 @@ Item {
                         }
                         Glyph { anchors.centerIn: askWell; symbol: 'tools/chat-bubble'; color: Theme.tokens.textStrong }
                         Column {
-                            x: 48; width: parent.width - x - askKeys.implicitWidth - Metrics.space4
+                            id: askWords
+                            x: 48; width: parent.width - x - askKeys.implicitWidth - Metrics.space6
                             anchors.verticalCenter: parent.verticalCenter
                             PentadText {
                                 width: parent.width
                                 text: askRow.title
                                 color: askRow.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
-                                font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                font.weight: Font.Medium; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                             PentadText {
                                 width: parent.width
                                 text: '\u201c' + root.state.searchQuery.trim() + '\u201d'
-                                role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                         }
                         PentadText {
@@ -684,7 +692,7 @@ Item {
                             visible: root.modelReady
                             // Ends where the settings rows' arrows end.
                             anchors { right: parent.right; rightMargin: Metrics.space4 + Metrics.space1; verticalCenter: parent.verticalCenter }
-                            text: root.t('Ctrl+Enter')
+                            text: root.enterAsks ? root.t('Enter') : root.t('Ctrl+Enter')
                             role: 'caption'; color: Theme.tokens.textMuted
                         }
                     }
@@ -729,7 +737,7 @@ Item {
                 readonly property bool favorite: root.state.favorites.indexOf(manifest.id) >= 0
                 objectName: 'sidebar-tool-' + manifest.id
                 width: results.width
-                height: 56
+                height: Math.max(56, toolName.height + purpose.height + 2 * Metrics.space3)
                 ContinuousSurface {
                     anchors.fill: parent
                     objectName: 'sidebar-row-surface'
@@ -762,7 +770,7 @@ Item {
                                 id: toolName
                                 y: Math.round((parent.height - height - purpose.height) / 2)
                                 width: Math.min(implicitWidth, parent.width - (executionBadge.visible ? executionBadge.implicitWidth + 8 : 0))
-                                text: root.t(row.manifest.name); color: launch.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                text: root.t(row.manifest.name); color: launch.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; font.weight: Font.Medium; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                             PentadText {
                                 id: executionBadge
@@ -777,7 +785,7 @@ Item {
                                 anchors.top: toolName.bottom
                                 width: parent.width
                                 text: root.description(row.manifest)
-                                role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                         }
                     }
@@ -822,7 +830,7 @@ Item {
             Button {
                 id: fileImport
                 objectName: 'sidebar-choose-files'
-                width: parent.width; height: 56
+                width: parent.width; height: Math.max(56, importWords.implicitHeight + 2 * Metrics.space3)
                 enabled: !root.sidebar.fileReadRequestId && !(root.sidebar.services.filePicker && root.sidebar.services.filePicker.busy)
                 hoverEnabled: true
                 padding: 0; horizontalPadding: 0
@@ -857,19 +865,20 @@ Item {
                         color: Theme.tokens.textStrong
                     }
                     Column {
+                        id: importWords
                         x: 48; width: parent.width - 84
                         anchors.verticalCenter: parent.verticalCenter
                         PentadText {
                             objectName: 'sidebar-import-label'
                             width: parent.width
                             text: root.sidebar.dragHover.mime ? root.t('Release to find a tool') : root.t('Choose files')
-                            font.weight: Font.Medium; color: fileImport.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            font.weight: Font.Medium; color: fileImport.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                         PentadText {
                             visible: !root.sidebar.dragHover.mime
                             width: parent.width
                             text: root.t('or drop files, text or a link here')
-                            role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                     }
                     BusyIndicator {
@@ -936,26 +945,40 @@ Item {
                 services: root.sidebar.services
                 onOpenThread: id => root.openThread(id)
             }
-            // The pinned tools one click away under the feed, and the way into all of them.
-            ListView {
+            // The pinned tools one click away under the feed, and the way into all of them. Only
+            // whole capsules show: one that does not fit moves to a line that is not drawn.
+            Item {
                 id: toolChips
                 objectName: 'sidebar-feed-tools'
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: Metrics.controlSmall
-                orientation: ListView.Horizontal
-                spacing: Metrics.space2
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                model: root.pinned.slice(0, 3).concat([{ toolId: '', label: root.t('All {count}', { context: 'tool view', count: root.sidebar.toolEntries.length }), symbol: '' }])
-                delegate: PentadButton {
-                    required property var modelData
-                    objectName: 'sidebar-feed-tool-' + (modelData.toolId || 'all')
-                    text: modelData.label
-                    leadingIcon: modelData.symbol ? Qt.resolvedUrl('../../assets/icons/material/' + modelData.symbol + '-symbolic.svg') : ''
+                Flow {
+                    anchors { left: parent.left; right: allChip.left; rightMargin: Metrics.space2; top: parent.top }
+                    height: parent.height
+                    spacing: Metrics.space2
+                    clip: true
+                    Repeater {
+                        model: root.pinned.slice(0, 4)
+                        delegate: PentadButton {
+                            required property var modelData
+                            objectName: 'sidebar-feed-tool-' + modelData.toolId
+                            text: modelData.label
+                            leadingIcon: Qt.resolvedUrl('../../assets/icons/material/' + modelData.symbol + '-symbolic.svg')
+                            controlHeight: Metrics.controlSmall
+                            restFill: Theme.tokens.surfaceOverlay
+                            onClicked: root.openTool(modelData.toolId)
+                        }
+                    }
+                }
+                PentadButton {
+                    id: allChip
+                    objectName: 'sidebar-feed-tool-all'
+                    anchors.right: parent.right
+                    text: root.t('All {count}', { context: 'tool view', count: root.sidebar.toolEntries.length })
                     controlHeight: Metrics.controlSmall
                     restFill: Theme.tokens.surfaceOverlay
-                    accessibleName: modelData.toolId ? modelData.label : root.t('All tools', { context: 'tool view' })
-                    onClicked: modelData.toolId ? root.openTool(modelData.toolId) : root.showCatalog()
+                    accessibleName: root.t('All tools', { context: 'tool view' })
+                    onClicked: root.showCatalog()
                 }
             }
             PentadText {

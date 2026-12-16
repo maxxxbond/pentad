@@ -122,7 +122,7 @@ Item {
                 AbstractButton {
                     id: row
                     readonly property var thread: slot.modelData
-                    height: 56
+                    height: Math.max(56, words.implicitHeight + 2 * Metrics.space3)
                     hoverEnabled: true
                     padding: 0
                     horizontalPadding: 0
@@ -150,6 +150,7 @@ Item {
                             }
                         }
                         Column {
+                            id: words
                             anchors {
                                 left: parent.left
                                 leftMargin: Metrics.space6 + Metrics.space4
@@ -162,8 +163,8 @@ Item {
                                 width: parent.width
                                 text: row.thread.title
                                 font.weight: Font.Medium
-                                wrapMode: Text.NoWrap
-                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                             PentadText {
                                 width: parent.width
@@ -171,8 +172,8 @@ Item {
                                 text: row.thread.summary
                                 role: 'caption'
                                 color: Theme.tokens.textMuted
-                                wrapMode: Text.NoWrap
-                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                         }
                         PentadText {

@@ -17,3 +17,4 @@ JobRow 1.0 JobRow.qml
 ActivityFeed 1.0 ActivityFeed.qml
 ThreadView 1.0 ThreadView.qml
 ThreadList 1.0 ThreadList.qml
+ActionCard 1.0 ActionCard.qml

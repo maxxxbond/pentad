@@ -63,14 +63,15 @@ export function threadSummary(conversation, text) {
 }
 
 // The first thing in the thread that waits for the person, for buttons on its feed row:
-// { kind: 'confirm' | 'held', cardId, action, title, label }.
+// { kind: 'confirm' | 'held', cardId, action, title, detail, label, before, after, until }, drawn
+// on the feed as the same card the chat shows.
 export function pendingCard(conversation) {
   if (!isObject(conversation) || !Array.isArray(conversation.items)) return null;
   for (const item of conversation.items) {
     if (item.kind === 'confirm' && item.state === 'waiting')
-      return { kind: 'confirm', cardId: item.id, action: item.action, title: String(item.title || ''), label: '' };
+      return { kind: 'confirm', cardId: item.id, action: item.action, title: String(item.title || ''), detail: String(item.detail || ''), label: '' };
     if (item.kind === 'change' && item.state === 'held')
-      return { kind: 'held', cardId: item.id, action: null, title: '', label: String(item.label || ''), until: item.until || 0 };
+      return { kind: 'held', cardId: item.id, action: null, title: '', detail: '', label: String(item.label || ''), before: item.before, after: item.after, until: item.until || 0 };
   }
   return null;
 }
@@ -159,6 +160,17 @@ export function parseThreads(input) {
 }
 
 // Rows for the thread list and the feed, newest first.
+function lastText(conversation, kinds, limit) {
+  for (let index = conversation.items.length - 1; index >= 0; index--) {
+    const item = conversation.items[index];
+    if (kinds.indexOf(item.kind) >= 0 && String(item.text || '').trim()) {
+      const words = String(item.text).trim();
+      return words.length > limit ? words.slice(0, limit - 1) + '…' : words;
+    }
+  }
+  return '';
+}
+
 export function threadRows(conversations, busy, text) {
   const all = isObject(conversations) ? Object.keys(conversations).map(id => conversations[id]) : [];
   return all.filter(conversation => isObject(conversation) && Array.isArray(conversation.items) && conversation.items.length)
@@ -173,6 +185,9 @@ export function threadRows(conversations, busy, text) {
         changes: appliedChanges(conversation),
         pending: pendingCard(conversation),
         tainted: conversation.tainted === true,
+        // For the feed, which shows a chat as a chat: the latest question and the latest answer, whole.
+        asked: lastText(conversation, ['user'], 600),
+        reply: lastText(conversation, ['assistant', 'note'], 1200),
       };
     })
     .sort((a, b) => b.at - a.at);

@@ -51,3 +51,10 @@ test('the resting peek: a waiting thread first, then the newest unseen result', 
   assert.equal(peek.count, 2);
   assert.equal(Feed.restingPeek([], []), null);
 });
+
+test('in chat order each day heading follows its rows, for a list laid out bottom to top', async () => {
+  const { chatOrder } = await import('../../quickshell/logic/activity-feed.mjs');
+  const rows = [{ kind: 'day', key: 'now' }, { kind: 'thread', key: 'a' }, { kind: 'day', key: 'today' }, { kind: 'job', key: 'b' }, { kind: 'job', key: 'c' }];
+  assert.deepEqual(chatOrder(rows).map(row => row.key), ['a', 'now', 'b', 'c', 'today']);
+  assert.deepEqual(chatOrder([]), []);
+});
