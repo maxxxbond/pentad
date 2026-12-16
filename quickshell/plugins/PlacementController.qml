@@ -29,10 +29,15 @@ QtObject {
         item = component.createObject(wrapper, {
             instanceId: instanceId, settings: settings, services: widgetServices
         });
+        if (!item) detachCapability();
     }
-    Component.onDestruction: {
-        if (capabilityBound && services && services.capabilities) services.capabilities.detach(instanceId);
+    function detachCapability() {
+        if (!capabilityBound) return;
+        capabilityBound = false;
+        if (services && services.capabilities) services.capabilities.detach(instanceId);
+        widgetServices.bindCapabilities(null, '');
     }
+    Component.onDestruction: detachCapability()
     Component.onCompleted: {
         widgetServices.adopt(() => wrapper.services, () => !!wrapper.entry && wrapper.entry.builtin === true,
             () => {

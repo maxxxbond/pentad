@@ -130,3 +130,32 @@ test('a loaded view is bound to its manifest in services.capabilities and unboun
   assert.deepEqual(widgetServices.bound.at(-1), [null, '']);
   assert.equal(loader.source, 'file:///other/View.qml');
 });
+
+test('a failed view releases only its own reference and can load a corrected source', () => {
+  const { host, loader, calls, widgetServices } = fixture();
+  const live = new Map([['fake-1', 1]]); // a separate healthy output or controller
+  host.services = { capabilities: {
+    attach(id) { live.set(id, (live.get(id) ?? 0) + 1); },
+    detach(id) { live.set(id, live.get(id) - 1); },
+  } };
+  host.componentReady = true;
+  host.loadView();
+  assert.equal(live.get('fake-1'), 2);
+  assert.equal(loader.source, 'file:///fake/View.qml');
+  loader.status = 3;
+  host.handleLoadError();
+  host.handleLoadError();
+  assert.equal(live.get('fake-1'), 1, 'failure leaves the healthy owner untouched');
+  assert.match(host.diagnostic, /Cannot load pentad.fake/);
+  assert.deepEqual(widgetServices.bound.at(-1), [null, '']);
+  const setter = loader.setSource.bind(loader);
+  loader.setSource = (url, properties) => {
+    assert.equal(loader.source, '', 'the failed URL was cleared before retry');
+    setter(url, properties);
+  };
+  host.loadView();
+  assert.equal(calls.length, 2);
+  assert.equal(live.get('fake-1'), 2);
+  assert.equal(host.diagnostic, '');
+  assert.equal(loader.source, 'file:///fake/View.qml');
+});
