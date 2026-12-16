@@ -19,6 +19,14 @@ You pick the pieces; Pentad keeps them consistent and pleasant to use.
 
 ![Pentad on Hyprland: the bar on an emerald wallpaper, Crawling by Linkin Park on the live island, the control center open on the right](docs/assets/readme/control-center.png)
 
+```sh
+curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
+```
+
+<sub>Arch Linux and Arch-based distributions. The installer shows its plan and waits for your yes. [Details](#install) · [Try it from a USB stick](https://github.com/maxxxbond/pentad/releases/latest)</sub>
+
+If Pentad gives you some time back, a ⭐ helps other people find it.
+
 [Highlights](#highlights) · [Principles](#five-principles) · [Features](#capture-transform-route) · [Install](#install) · [First steps](#first-steps) · [Widgets](#widgets) · [Contributing](#contributing)
 
 </div>
@@ -147,7 +155,7 @@ Most of a working day is moving something from where it is to where it needs to 
 
 ## Install
 
-[Latest release](https://github.com/maxxxbond/pentad/releases/latest) · [Try from a live USB (ISO and SHA-256)](https://github.com/maxxxbond/pentad/releases/expanded_assets/v0.3.2)
+[Latest release](https://github.com/maxxxbond/pentad/releases/latest) · [Try from a live USB (ISO and SHA-256)](https://github.com/maxxxbond/pentad/releases/latest)
 
 **Requirements:** a 64-bit (x86_64) PC with 4 GB of RAM or more, and graphics with OpenGL ES 3.0, which Hyprland draws with: Intel HD Graphics 2000, NVIDIA GeForce 8 or AMD Radeon HD 2000 and newer. Older graphics, such as Intel GMA, cannot run Hyprland. `pentad doctor` and the installer warn when they find such a card.
 
