@@ -37,6 +37,8 @@ Plugins 1.0 Plugins.qml
 Weather 1.0 Weather.qml
 WeatherRequest 1.0 WeatherRequest.qml
 Chat 1.0 Chat.qml
+ChangeJournal 1.0 ChangeJournal.qml
+Assistant 1.0 Assistant.qml
 FileRequest 1.0 FileRequest.qml
 Hyprland 1.0 Hyprland.qml
 Audio 1.0 Audio.qml

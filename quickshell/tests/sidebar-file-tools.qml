@@ -366,7 +366,9 @@ ShellRoot {
             const pinned = root.findNamed(sidebar, 'sidebar-pinned');
             if (!activity || !pinned) return root.stageTicks > 40 ? root.check('catalog-shows-pinned-and-activity', false, !!activity + ' ' + !!pinned) : false;
             const done = root.fakeServices.jobs.groups.done;
-            root.check('catalog-shows-pinned-and-activity', pinned.visible && activity.visible && done.some(job => job.state === 'done' && job.outputs.some(item => item.name === 'sample')), JSON.stringify(done.map(job => job.state + ' ' + job.outputs.map(item => item.name))));
+            // Finished runs moved from the catalog to the Activity feed, one page away.
+            const fed = activity.rows.some(row => row.kind === 'job' && row.job.state === 'done' && row.job.outputs.some(item => item.name === 'sample'));
+            root.check('catalog-shows-pinned-and-activity', pinned.visible && fed && done.some(job => job.state === 'done' && job.outputs.some(item => item.name === 'sample')), JSON.stringify(done.map(job => job.state + ' ' + job.outputs.map(item => item.name))));
             const catalog = root.findNamed(sidebar, 'sidebar-catalog');
             root.check('resting-catalog-is-sectioned', catalog.resting && catalog.rows[0].section === 'Documents', catalog.rows.length ? catalog.rows[0].section : 'none');
             return root.capture('.catalog.png');
