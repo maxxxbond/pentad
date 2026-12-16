@@ -97,3 +97,36 @@ test('names, icons and messages', () => {
   assert.equal(summary(reading), 'DualSense 9%');
   assert.equal(summary(Object.assign({}, reading, { charging: true })), 'DualSense 9%, charging');
 });
+
+test('bad sensor values cannot trigger a critical warning or hide a valid second source', () => {
+  const connected = { id: 'A0:AB:51:12:34:56', label: 'Pad', connected: true, battery: 62 };
+  for (const percentage of [null, '', '0.03', false, -1, 1.5, NaN, Infinity]) {
+    const list = merge([pad({ percentage })], [connected]);
+    assert.equal(list[0].percent, 62);
+    assert.equal(step(list, {}).warnings.length, 0);
+  }
+  for (const battery of [-1, 110, false, null, NaN]) assert.equal(fromBluetooth({ ...connected, battery }), null);
+  assert.equal(fromBluetooth({ ...connected, battery: 0 }).percent, 0);
+  assert.equal(step(merge([pad({ percentage: 0 })], []), {}).warnings[0].level.id, 'critical');
+});
+
+test('UPower supplies the reading while Bluetooth supplies identity even without its own battery data', () => {
+  const base = pad({ type: 28, typeName: 'Bluetooth Generic', model: 'Generic', state: 'charging' });
+  const connected = { id: 'A0:AB:51:12:34:56', label: 'Buds', kind: 'earbuds', connected: true, battery: null };
+  const list = merge([base], [connected]);
+  assert.deepEqual(list.map(item => [item.kind, item.label, item.percent, item.charging]), [['earbuds', 'Buds', 64, true]]);
+  assert.equal(merge([base], [{ ...connected, connected: false }])[0].label, 'Generic');
+  assert.deepEqual(merge([], [connected]), []);
+});
+
+test('Settings, accessory batteries and the island use identical device family icons', async () => {
+  const { bluetoothKindIcon } = await import('../../quickshell/logic/settings-devices.mjs');
+  const { activityPresentation } = await import('../../quickshell/logic/island-activities.mjs');
+  for (const kind of ['camera', 'printer', 'laptop', 'computer', 'tv', 'watch', 'earbuds', 'speaker', 'gamepad', 'other']) {
+    const name = kind === 'gamepad' ? 'DualSense' : 'Personal device';
+    const file = bluetoothKindIcon(kind, name);
+    assert.equal(kindIcon(kind, name), file);
+    const activity = activityPresentation({ kind: 'device', deviceKind: kind, label: name, battery: 75 });
+    assert.equal(activity.icon + '-symbolic.svg', 'devices/' + file);
+  }
+});

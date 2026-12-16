@@ -353,3 +353,76 @@ test('interactive children and visible menus still own focus alongside passive t
   m.hostVisibility('right', false);
   assert.equal(m.needsFocusGrab(), false, 'only passive hover content remains');
 });
+
+test('Escape follows its receiving surface, not the most recently opened menu on another screen', () => {
+  const { m } = fixture();
+  for (const name of ['left', 'right', 'activity']) {
+    const host = { surfaceName: name, outputId: 'DP-1' };
+    m.registerHost(host);
+    m.open(name, 'DP-1');
+    const menu = child(host); m.registerChild(menu);
+    m.open('left', 'DP-2');
+    const hover = { ...child({ screen: { name: 'DP-2' } }), grabFocus: false };
+    m.registerChild(hover);
+    m.dismissTop(name, 'DP-1');
+    assert.equal(menu.closed, 1);
+    assert.equal(hover.closed, 0);
+    assert.equal(m.isOpen(name, 'DP-1'), true);
+    m.dismissTop(name, 'DP-1');
+    m.dismissTop(name, 'DP-1');
+    assert.equal(m.isOpen(name, 'DP-1'), false);
+    assert.equal(m.isOpen('left', 'DP-2'), true);
+    m.dismissTop();
+    assert.equal(m.surface, '');
+    m.close();
+  }
+});
+
+test('Escape on another side does not touch an unrelated tray branch', () => {
+  const { m } = fixture();
+  const host = { surfaceName: 'right', outputId: 'eDP-1' };
+  m.registerHost(host);
+  m.open('right', 'eDP-1');
+  m.open('left', 'eDP-1');
+  const menu = child(host);
+  let dismissed = 0;
+  menu.dismissTop = () => ++dismissed;
+  m.registerChild(menu);
+  m.dismissTop('left', 'eDP-1');
+  assert.equal(dismissed, 0);
+  assert.equal(m.isOpen('left', 'eDP-1'), false);
+  m.dismissTop('right', 'eDP-1');
+  assert.equal(dismissed, 1);
+});
+
+test('bulk teardown closes nested windows from leaf to root, including reentrant unregister', () => {
+  for (const close of [m => m.close(), m => m.disposeOutput('DP-1'), m => m.closeSurface('right', 'DP-1')]) {
+    const { m } = fixture();
+    const host = { surfaceName: 'right', outputId: 'DP-1' };
+    m.registerHost(host); m.open('right', 'DP-1');
+    const log = [];
+    let owner = host;
+    for (const label of ['menu', 'submenu', 'leaf']) {
+      const item = { ownerWindow: owner, window: {},
+        close() { log.push(label); m.unregisterChild(this); } };
+      m.registerChild(item);
+      owner = item.window;
+    }
+    close(m); close(m);
+    assert.deepEqual(log, ['leaf', 'submenu', 'menu']);
+    assert.equal(m.children.length, 0);
+  }
+});
+
+test('a queued kept-frame callback cannot bypass the newer request to wait for hidden menus', () => {
+  const { m, flush, events } = fixture();
+  m.hostVisibility('DP-1/right', true);
+  m.prepareCapture(true);
+  m.prepareCapture(false);
+  flush();
+  assert.equal(events.includes('ready'), false);
+  assert.equal(m.capturePending, true);
+  m.hostVisibility('DP-1/right', false);
+  flush();
+  assert.equal(events.filter(event => event === 'ready').length, 1);
+});

@@ -127,6 +127,8 @@ Settings fields use `key`, a human `label` and one `kind`: `text`, `integer`, `n
 - `showWhen: { "key": "enabled", "equals": true }` controls a field's visibility in the generated widget settings page. The key names a setting and `equals` is a string, number or boolean. Legacy `SettingsForm` hosts use fallback labels and do not implement grouping or conditional visibility.
 - `labelKey` is an older form that is shown as it is; prefer `label`.
 - Put field defaults in `defaults` or on the field, preferably in one place. The settings validator fills field defaults, then manifest defaults, then supplied values, and validates the merged result so missing values retain defaults and defaults obey bounds. The generated editor uses the same precedence, including explicit empty strings, `false`, and `0`.
+- Give integer fields a range containing at least one safe JavaScript integer. A manifest without such a value can still load for compatibility, but the generated editor will not offer an implicit default or Reset for that field. When a range does have a value and no default is declared, the editor's Reset uses the valid value nearest zero.
+- The generated numeric editor uses a signed 32-bit Qt spin box, with three decimal places for `number` fields. If the entire range or the initial value is outside the editor's range, the field shows a value instead of a spin box. This does not narrow the manifest or stored-setting ranges.
 - Unknown settings are rejected. Keys that start with `_` are reserved for placement and frame settings.
 
 ## Text and translations

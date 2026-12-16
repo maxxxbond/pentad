@@ -164,7 +164,7 @@ Item {
         anchors.fill: parent
         clip: true
         focus: true
-        Keys.onEscapePressed: stage.services.popups.dismissTop()
+        Keys.onEscapePressed: stage.services.popups.dismissTop(stage.surfaceName, stage.outputId)
         HoverHandler { id: surfaceHover }
         DropArea {
             id: backgroundDrop
@@ -305,9 +305,5 @@ Item {
         approximate: stage.surfaceMoving
     }
     Component.onCompleted: services.popups.registerHost(stage)
-    Component.onDestruction: {
-        services.popups.unregisterHost(stage);
-        if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, false);
-        services.popups.closeSurface(surfaceName, outputId);
-    }
+    Component.onDestruction: services.popups.unregisterHost(stage)
 }

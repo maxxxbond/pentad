@@ -1,11 +1,12 @@
 """Video and audio operations of the sidebar file tools.
 """
+import math
 import re
 
 from pentad_tool_core import ToolError, _savings, choice, each, parse_time, reporter, reports_progress, run, split_name
 
 
-FFMPEG = ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error']
+FFMPEG = ['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-abort_on', 'empty_output']
 AUDIO_FORMATS = {
     'mp3': ('.mp3', ['-c:a', 'libmp3lame', '-q:a', '2']),
     'm4a': ('.m4a', ['-c:a', 'aac', '-b:a', '192k']),
@@ -16,13 +17,21 @@ AUDIO_FORMATS = {
 CRF = {'high': '20', 'balanced': '24', 'small': '29'}
 
 
-def _duration(job, name):
-    """Length of a media file in seconds, or 0 when ffprobe cannot tell."""
+def _duration(job, name, *, required=False):
+    """Only the progress display and optional seek validation may skip a failed probe."""
     try:
         _, out, _ = run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', name], job.work, 30)
-        return max(0.0, float(out.decode('utf-8', 'replace').strip() or 0))
-    except (ToolError, ValueError):
-        return 0.0
+        length = float(out.strip())
+        if math.isfinite(length) and length > 0:
+            return length
+    except ToolError:
+        if required:
+            raise
+    except ValueError:
+        pass
+    if required:
+        raise ToolError('Could not read the length of the video')
+    return 0.0
 
 
 def _ffmpeg(job, argv, timeout=3600, source=None):
@@ -79,14 +88,14 @@ VERTICAL_BLUR = ("split[back][front];"
 
 
 def _picture_size(job, name):
-    """Width and height of a video's picture, or (0, 0) when ffprobe cannot tell."""
+    """A reel requires these dimensions; an optional title can skip a failed probe."""
     try:
         _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
                          '-of', 'csv=p=0', name], job.work, 30)
-        width, height = out.decode('utf-8', 'replace').strip().split(',')[:2]
+        width, height = out.strip().partition(b'\n')[0].split(b',')[:2]
         return int(width), int(height)
-    except (ToolError, ValueError):
-        return 0, 0
+    except ValueError:
+        raise ToolError('No usable stream found') from None
 
 
 def _brand(job, path, name, options, fit):
@@ -151,7 +160,7 @@ def media_fit(job, options):
     end = parse_time(options.get('end'), 'End')
     for path in each(job.inputs):
         name = job.link(path)
-        whole = _duration(job, name)
+        whole = _duration(job, name, required=end is None)
         seconds = (min(end, whole) if end is not None and whole > 0 else end if end is not None else whole) - start
         if seconds <= 0:
             raise ToolError('Could not read the length of the video')
@@ -184,16 +193,6 @@ def media_fit(job, options):
 REEL_FADE = 0.5
 
 
-def _video_size(job, name):
-    try:
-        _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
-                         '-of', 'csv=p=0', name], job.work, 30)
-        width, height = (int(value) for value in out.decode('utf-8', 'replace').strip().split(',')[:2])
-        return width, height
-    except (ToolError, ValueError):
-        return 0, 0
-
-
 def media_reel(job, options):
     """The highlights of the day: clips joined in order with a short crossfade, at the first clip's
     size (at most 1080p) and 60 fps, every audio track of each clip mixed into one."""
@@ -201,11 +200,11 @@ def media_reel(job, options):
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', name):
         raise ToolError('Invalid name')
     links = [job.link(path) for path in job.inputs]
-    lengths = [_duration(job, link) for link in links]
+    lengths = [_duration(job, link, required=True) for link in links]
     clips = [(link, length) for link, length in zip(links, lengths) if length > REEL_FADE * 3]
     if len(clips) < 2:
         raise ToolError('Needs at least two clips')
-    width, height = _video_size(job, clips[0][0])
+    width, height = _picture_size(job, clips[0][0])
     if not width or not height:
         raise ToolError('No usable stream found')
     scale = min(1.0, 1920 / width, 1080 / height)
@@ -261,12 +260,15 @@ def redact_graph(boxes, width, height):
 
 def _audio_tracks(job, name):
     """How many audio tracks a file has: game sound and the microphone are recorded apart."""
-    try:
-        _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', name],
-                        job.work, 30)
-        return len([line for line in out.decode('utf-8', 'replace').splitlines() if line.strip()])
-    except ToolError:
-        return 1
+    # An empty listing is silence. A failed listing tells us nothing: assuming a
+    # single track can silently omit the microphone from an otherwise valid export.
+    _, out, _ = run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', name],
+                    job.work, 30)
+    # MPEG-TS can list a stream both under its program and at top level.
+    tracks = {line.strip().split(b',', 1)[0] for line in out.splitlines() if line.strip()}
+    if any(not index.isdigit() for index in tracks):
+        raise ToolError('Could not read the audio tracks', reason='invalid-response')
+    return len(tracks)
 
 
 def media_video(job, options):
@@ -310,6 +312,12 @@ def media_trim(job, options):
         raise ToolError('End must be after start')
     path = job.inputs[0]
     name = job.link(path)
+    # Stream copy may otherwise seek backwards to the last keyframe and export
+    # an unrelated part of the input, even when the requested range is empty.
+    if start > 0:
+        duration = _duration(job, name)
+        if duration and start >= duration:
+            raise ToolError('Start must be before the end of the file', reason='invalid-input')
     suffix = split_name(path.name)[1].lower() or '.mp4'
     out = job.scratch(name + '.trim' + suffix)
     window = ['-ss', f'{start:.3f}'] + (['-to', f'{end:.3f}'] if end is not None else [])

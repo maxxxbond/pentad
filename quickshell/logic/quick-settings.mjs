@@ -1,3 +1,5 @@
+import { chargePercent } from './accessories.mjs';
+
 function splitEscaped(line) {
   const fields = [];
   let value = '', escaped = false;
@@ -41,7 +43,7 @@ export function parseTailscaleStatus(text) {
 }
 
 export function tailscaleProfile(status) {
-  if (!status) return null;
+  if (!status || status.state === 'unknown') return null;
   return { uuid: tailscaleUuid, kind: 'tailscale', name: 'Tailscale', detail: status.tailnet,
     active: status.active, needsLogin: status.state === 'needs-login' };
 }
@@ -187,8 +189,7 @@ function bluetoothDevice(device) {
   return {
     id: device.address || device.dbusPath, label, kind: bluetoothKind(device.icon, label),
     connected: device.connected === true, paired: device.paired === true, pairing: device.pairing === true,
-    battery: device.batteryAvailable === true && Number.isFinite(device.battery)
-      ? Math.round(Math.max(0, Math.min(1, device.battery)) * 100) : null,
+    battery: device.batteryAvailable === true ? chargePercent(device.battery) : null,
   };
 }
 const adapterDevices = (adapter) => adapter && adapter.devices && adapter.devices.values ? adapter.devices.values : [];

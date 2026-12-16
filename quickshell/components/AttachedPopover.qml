@@ -49,6 +49,7 @@ Item {
     property bool contentWidthFollowsPopover: false
     property bool contentHeightFollowsPopover: false
     property Item focusBeforeOpen: null
+    property Window focusWindowBeforeOpen: null
     property bool wasOpened: false
     property bool focusRequestedForOpen: false
     property int focusGeneration: 0
@@ -117,6 +118,8 @@ Item {
         const generation = ++focusGeneration;
         focusRequestedForOpen = grabFocus;
         focusBeforeOpen = grabFocus ? anchorItem.Window.window.activeFocusItem || anchorItem : null;
+        // The control can move to a different window while this menu is still open.
+        focusWindowBeforeOpen = focusBeforeOpen ? focusBeforeOpen.Window.window : null;
         wasOpened = true;
         if (manager && typeof manager.registerChild === "function") manager.registerChild(root);
         popup.visible = true;
@@ -136,10 +139,13 @@ Item {
         if (manager && typeof manager.unregisterChild === "function") manager.unregisterChild(root);
         const target = focusBeforeOpen;
         focusBeforeOpen = null;
-        if (restore && target && (!manager || !manager.childSurface)) Qt.callLater(function() {
+        const owner = focusWindowBeforeOpen;
+        focusWindowBeforeOpen = null;
+        if (restore && owner && (!manager || !manager.childSurface)) Qt.callLater(function() {
             if (generation === root.focusGeneration && !root.opened
                 && (!root.manager || !root.manager.childSurface)
-                && target.Window && target.Window.window)
+                && target && target.visible !== false && target.enabled !== false
+                && owner && target.Window && target.Window.window === owner)
                 target.forceActiveFocus(Qt.PopupFocusReason);
         });
         closed();

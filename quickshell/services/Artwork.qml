@@ -53,6 +53,12 @@ QtObject {
         helper({ operation: 'artwork-remove', requestId: requestId }, function() {});
     }
 
+    function cleanupReservation(task) {
+        var requestId = task.requestId;
+        task.requestId = 0;
+        cleanup(requestId);
+    }
+
     function cancel(consumerId) {
         var old = requests[consumerId];
         var next = Object.assign({}, requests);
@@ -65,7 +71,7 @@ QtObject {
             if (process.running) process.signal(9);
             process.destroy();
         }
-        cleanup(old.requestId);
+        cleanupReservation(old);
     }
 
     function release(consumerId) {
@@ -79,8 +85,9 @@ QtObject {
     function reject(consumerId, source) {
         var previous = stateFor(consumerId);
         if (previous.kind !== 'ready' || previous.source !== source) return;
-        if (previous.requestUrl && cache[previous.requestUrl]) {
-            var requestId = cache[previous.requestUrl].requestId;
+        var cached = previous.requestUrl && cache[previous.requestUrl];
+        if (cached && cached.url === source) {
+            var requestId = cached.requestId;
             forgetCacheId(requestId);
             cleanup(requestId);
         }
@@ -153,31 +160,35 @@ QtObject {
         }
 
         var requestId = ++serial;
-        task.requestId = requestId;
         // A local file or a data: URL (mpv's embedded covers) is copied into the cache by the helper;
         // only http(s) is downloaded.
         var scheme = url.slice(0, 5).toLowerCase();
         var local = scheme === 'file:' || scheme === 'data:';
-        task.process = helper(scheme === 'file:'
+        // Give the preparation its reply even after cancellation. A numeric ID alone is not
+        // proof of ownership: an unsuccessful prepare may have collided with a live reservation.
+        helper(scheme === 'file:'
             ? { operation: 'artwork-copy-local', requestId: requestId, uri: url }
             : scheme === 'data:' ? { operation: 'artwork-decode-data', requestId: requestId, uri: url }
             : { operation: 'artwork-prepare', requestId: requestId }, function(prepared) {
-                if (!isCurrent(consumerId, task)) { cleanup(requestId); return; }
-                task.process = null;
-                if (!prepared.ok || !prepared.path) {
-                    cleanup(requestId);
-                    task.requestId = 0;
+                var reserved = prepared && prepared.ok === true && typeof prepared.path === 'string' && prepared.path;
+                if (!isCurrent(consumerId, task)) {
+                    if (reserved) cleanup(requestId);
+                    return;
+                }
+                if (!reserved) {
                     task.index++;
                     loadCandidate(consumerId, candidates, task);
                     return;
                 }
+                task.requestId = requestId;
                 if (local) finishDownload(consumerId, candidates, task, url, 0, true);
                 else download(consumerId, candidates, task, url, prepared.path);
             });
     }
 
     function download(consumerId, candidates, task, url, stagePath) {
-        if (!isCurrent(consumerId, task)) { cleanup(task.requestId); return; }
+        if (!isCurrent(consumerId, task)) return;
+        var requestId = task.requestId;
         var process = downloadComponent.createObject(root, { url: url, stagePath: stagePath });
         if (!process) {
             finishDownload(consumerId, candidates, task, url, -1, false);
@@ -185,7 +196,7 @@ QtObject {
         }
         task.process = process;
         process.finished.connect(function(code, status, httpStatus) {
-            if (!isCurrent(consumerId, task)) { cleanup(task.requestId); return; }
+            if (!isCurrent(consumerId, task) || task.requestId !== requestId) return;
             task.process = null;
             finishDownload(consumerId, candidates, task, url, code, httpStatus >= 200 && httpStatus < 300);
         });
@@ -193,30 +204,30 @@ QtObject {
     }
 
     function finishDownload(consumerId, candidates, task, url, code, ok) {
-        if (!isCurrent(consumerId, task)) { cleanup(task.requestId); return; }
+        if (!isCurrent(consumerId, task) || !task.requestId) return;
         if (!ok || code !== 0) {
-            cleanup(task.requestId);
-            task.requestId = 0;
+            cleanupReservation(task);
             task.index++;
             loadCandidate(consumerId, candidates, task);
             return;
         }
-        helper({ operation: 'artwork-commit', requestId: task.requestId }, function(result) {
-            if (!isCurrent(consumerId, task)) { cleanup(task.requestId); return; }
-            if (!result.ok || !result.path) {
-                cleanup(task.requestId);
-                task.requestId = 0;
+        // The active commit owns the reservation until it replies. Cancellation must not race it.
+        var requestId = task.requestId;
+        task.requestId = 0;
+        helper({ operation: 'artwork-commit', requestId: requestId }, function(result) {
+            if (!isCurrent(consumerId, task)) { cleanup(requestId); return; }
+            if (!result || !result.ok || !result.path) {
+                cleanup(requestId);
                 task.index++;
                 loadCandidate(consumerId, candidates, task);
                 return;
             }
             (result.evicted || []).forEach(forgetCacheId);
             var source = result.url || Qt.url('file://' + result.path).toString();
-            var nextCache = Object.assign({}, cache, { [url]: { requestId: task.requestId, url: source } });
+            var nextCache = Object.assign({}, cache, { [url]: { requestId: requestId, url: source } });
             cache = nextCache;
             setState(consumerId, { kind: 'ready', source: source, key: task.key, requestUrl: url,
                 candidates: candidates, candidateIndex: task.index });
-            task.requestId = 0;
             var next = Object.assign({}, requests);
             delete next[consumerId];
             requests = next;

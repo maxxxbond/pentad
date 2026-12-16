@@ -2,7 +2,7 @@
 """
 import os
 
-from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, each, page_ranges, parse_pages, run, secret, split_name
+from pentad_tool_core import MAX_TEXT, ToolError, _savings, check_cancelled, choice, each, page_ranges, parse_pages, run, secret, split_name
 
 
 def _pdf(job, path):
@@ -40,8 +40,13 @@ def pdf_extract(job, options):
 def pdf_delete(job, options):
     name = _plain_pdf(job, job.inputs[0])
     count = _page_count(job, name)
-    removed = parse_pages(options.get('pages'), count)
-    kept = [page for page in range(1, count + 1) if page not in removed]
+    removed = set(parse_pages(options.get('pages'), count))
+    kept = []
+    for page in range(1, count + 1):
+        if page % 1024 == 0:
+            check_cancelled()
+        if page not in removed:
+            kept.append(page)
     if not kept:
         raise ToolError('At least one page must remain')
     run(['qpdf', name, '--pages', name, page_ranges(kept), '--', 'out.pdf'], job.work, 300, ok_codes=(0, 3))
@@ -58,6 +63,7 @@ def pdf_split(job, options):
     run(['qpdf', f'--split-pages={every}', name, str(folder / 'part-%d.pdf')], job.work, 300, ok_codes=(0, 3))
     parts = sorted(folder.iterdir())
     for part in parts:
+        check_cancelled()
         part.rename(folder / f'{stem} {part.name[5:]}')
     job.publish(folder, stem + '-split')
     return {'summary': f'{len(parts)} files'}
@@ -124,14 +130,32 @@ def pdf_images(job, options):
     return {'summary': f'{len(pages)} image{"s" if len(pages) != 1 else ""}'}
 
 
-def pdf_text(job, options):
+def extract_text(job, count_words=False):
+    """Read only the preview for the worker. An explicit export also needs a full word
+    count, but never needs the whole extracted document in memory."""
     name = _plain_pdf(job, job.inputs[0])
     run(['pdftotext', '-layout', '-enc', 'UTF-8', name, 'out.txt'], job.work, 300)
-    text = job.scratch('out.txt').read_text('utf-8', 'replace')
+    with job.scratch('out.txt').open(encoding='utf-8', errors='replace') as handle:
+        check_cancelled()
+        preview = handle.read(MAX_TEXT + 1)
+        truncated = len(preview) > MAX_TEXT
+        words = 0
+        if count_words:
+            chunk, inside = preview, False
+            while chunk:
+                check_cancelled()
+                words += len(chunk.split()) - int(inside and not chunk[0].isspace())
+                inside = not chunk[-1].isspace()
+                chunk = handle.read(65536)
+    return preview[:MAX_TEXT], truncated, words
+
+
+def pdf_text(job, options):
+    text, truncated, words = extract_text(job, count_words=True)
     job.publish(job.scratch('out.txt'), split_name(job.inputs[0].name)[0], '.txt')
-    if not text.strip():
+    if not words:
         return {'summary': 'No text layer found; the PDF may be scanned', 'text': ''}
-    return {'text': text[:MAX_TEXT], 'summary': f'{len(text.split())} words' + (' (preview truncated)' if len(text) > MAX_TEXT else '')}
+    return {'text': text, 'summary': f'{words} words' + (' (preview truncated)' if truncated else '')}
 
 
 def _argfile(job, lines):
@@ -150,7 +174,9 @@ def pdf_unlock(job, options):
     try:
         run(['qpdf', _argfile(job, [f'--password={password}']), '--decrypt', name, 'out.pdf'], job.work, 300, ok_codes=(0, 3))
     except ToolError as error:
-        raise ToolError('Wrong password' if 'password' in str(error).lower() else str(error)) from None
+        if error.reason == 'io' and 'password' in str(error).lower():
+            raise ToolError('Wrong password') from None
+        raise
     job.publish(job.scratch('out.pdf'), split_name(job.inputs[0].name)[0] + '-unlocked', '.pdf')
     return {}
 

@@ -258,3 +258,49 @@ test('repairPlacementSettings keeps valid keys and ordinary settings, drops brok
   assert.deepEqual(repaired.settings, { city: 'X', _margin: 4 });
   assert.deepEqual(repaired.dropped.sort(), ['_order_right', '_zones']);
 });
+
+test('QML zone sequences survive placement and editing without losing a section', () => {
+  const seq = { 0: 'right', 1: 'left-menu', length: 2 };
+  assert.deepEqual(resolvePlacement(manifestWithFields, { _zones: seq }, 'center').zones, ['left-menu', 'right']);
+  assert.deepEqual(toggleZone(seq, 'center').zones, ['left-menu', 'center', 'right']);
+  assert.equal(canClear({ 0: 'right', length: 1 }, 'right'), false);
+  assert.deepEqual(resolvePlacement(manifestWithFields, { _zones: { 0: 'unknown', length: 1 } }, 'center').zones, ['center']);
+});
+
+test('resetting bounded widget fields without defaults gives runtime-valid settings', () => {
+  const manifest = { ...base, settingsFields: [
+    { key: 'interval', label: 'Interval', kind: 'integer', min: 2.5, max: 20 },
+    { key: 'threshold', label: 'Threshold', kind: 'number', max: -1.5 },
+    { key: 'offset', label: 'Offset', kind: 'integer', min: -4, max: -0.5 },
+    { key: 'largeMin', label: 'Large minimum', kind: 'integer', min: 3000000000 },
+    { key: 'largeMax', label: 'Large maximum', kind: 'integer', max: -3000000000 },
+    { key: 'bias', label: 'Bias', kind: 'number', min: -2, max: 2 },
+    { key: 'level', label: 'Level', kind: 'integer', min: 1, max: 10, default: 6 },
+  ] };
+  assert.equal(validateManifest(manifest).ok, true);
+  const items = widgetSettingsPage(manifest).sections[0].items;
+  const defaults = Object.fromEntries(items.map(item => [item.key, item.default]));
+  assert.deepEqual(defaults, { interval: 3, threshold: -1.5, offset: -1, largeMin: 3000000000, largeMax: -3000000000, bias: 0, level: 6 });
+  assert.equal(validateSettings(manifest, defaults).ok, true);
+  assert.deepEqual(items.filter(item => ['interval', 'offset'].includes(item.key)).map(item => [item.min, item.max]), [[3, 20], [-4, -1]]);
+  assert.deepEqual(items.filter(item => item.key.startsWith('large')).map(item => item.control), ['value', 'value'], 'the Qt spin box cannot represent these ranges');
+
+  // Keep old manifests loadable, but the editor cannot offer a Reset for a range with no valid integer.
+  const impossible = { ...base, settingsFields: [{ key: 'n', kind: 'integer', label: 'Count', min: 0.2, max: 0.8 }] };
+  assert.equal(validateManifest(impossible).ok, true);
+  const [item] = widgetSettingsPage(impossible).sections[0].items;
+  assert.equal(item.control, 'value');
+  assert.equal(item.default, undefined);
+});
+
+test('the placement picker and the active zone agree on an existing non-first slot', async () => {
+  const { readValue } = await import('../../quickshell/logic/settings-bindings.mjs');
+  for (const slot of ['system', 'center', 'sidebar-left']) {
+    const settings = {};
+    const zones = resolvePlacement(manifestWithFields, settings, slot).zones;
+    const page = widgetSettingsPage(manifestWithFields, { slot, settings: { _zones: zones } });
+    const picker = page.sections.find(section => section.id === 'placement').items[0];
+    assert.deepEqual(readValue({ layout: { settings } }, picker), zones);
+    assert.deepEqual(readValue({ layout: { settings: { _zones: ['left-menu', 'right'] } } }, picker), ['left-menu', 'right']);
+  }
+});

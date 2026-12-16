@@ -23,7 +23,7 @@ if _HERE not in sys.path:
 
 from pentad_tool_archive import archive_create, archive_extract, checksum
 # page_ranges, parse_pages, parse_time and split_name are re-exported for the unit tests.
-from pentad_tool_core import (MAX_INPUTS, MAX_REQUEST, MAX_TEXT, Cancelled, Job, ToolError, _cancel, describe,
+from pentad_tool_core import (MAX_INPUTS, MAX_REQUEST, MAX_TEXT, Cancelled, Job, ToolError, _cancel, check_cancelled, describe,
                               file_path, page_ranges, parse_pages, parse_time, run, split_name)
 from pentad_tool_image import (image_barcode, image_compress, image_convert, image_ocr, image_pdf, image_resize,
                                image_rotate, image_strip, ocr_languages)
@@ -90,27 +90,31 @@ def execute(request):
     if not minimum <= len(uris) <= maximum or (not uris and text is None):
         raise ToolError(f'This action takes {minimum}–{maximum} files' if maximum > 1 else 'This action takes one file')
     inputs = []
+    input_bytes = 0
     for uri in uris:
+        check_cancelled()
         path = file_path(uri)
         try:
-            mode = path.stat().st_mode
+            info = path.stat()
         except FileNotFoundError:
             raise ToolError(f'{path.name} no longer exists') from None
-        if not stat.S_ISREG(mode):
+        if not stat.S_ISREG(info.st_mode):
             raise ToolError(f'{path.name} is not a regular file')
+        input_bytes += info.st_size
         inputs.append(path.resolve())
     if handler is checksum:
         return {'ok': True, **checksum(_InputsOnly(inputs), options, text)}
     job = Job(inputs)
     try:
         result = handler(job, options)
+        check_cancelled()
         outputs = [describe(path) for path in job.outputs]
+        check_cancelled()
     except BaseException:
         job.discard_outputs()
         raise
     finally:
         job.cleanup()
-    input_bytes = sum(path.stat().st_size for path in inputs)
     return {'ok': True, 'outputs': outputs, 'inputBytes': input_bytes,
             'outputBytes': sum(item['sizeBytes'] for item in outputs), **result}
 

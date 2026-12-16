@@ -219,3 +219,10 @@ test('Tailscale commands switch with up/down and defer to the app when sign-in i
   assert.deepEqual([...tailscaleStatusCommand], ['tailscale', 'status', '--json', '--peers=false']);
   assert.equal(Object.isFrozen(tailscaleStatusCommand), true);
 });
+
+test('a Bluetooth sensor outside its native range is unknown, not empty or fully charged', () => {
+  const snapshot = battery => bluetoothState({ enabled: true, devices: { values: [
+    { address: 'pad', connected: true, batteryAvailable: true, battery },
+  ] } }).devices[0].battery;
+  assert.deepEqual([-1, 0, 0.752, 1, 1.1].map(snapshot), [null, 0, 75, 100, null]);
+});
