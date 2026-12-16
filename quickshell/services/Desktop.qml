@@ -1038,7 +1038,10 @@ QtObject {
         else if (name === "focus")
             run(["sh", "-c", 'f="$1"; if [ -e "$f" ]; then rm -f "$f"; else mkdir -p "${f%/*}" && : > "$f"; fi', "pentad", focusMarker], "focus", requestId);
         else if (name === "inhibit" && inhibitProcess.running) {
-            inhibitRequest = requestId; inhibitStopping = true; inhibitProcess.signal(2);
+            // SIGTERM, not SIGINT: systemd-inhibit ignores SIGINT (it leaves it to its child, which a
+            // signal sent to its own pid never reaches), so an interrupt left Keep awake on until the
+            // stop deadline killed it five seconds later.
+            inhibitRequest = requestId; inhibitStopping = true; inhibitProcess.signal(15);
         } else if (name === "inhibit") {
             inhibitSeconds = Tools.inhibitDurations.indexOf(inhibitFor) >= 0 ? inhibitFor : 0;
             inhibitRequest = requestId; inhibitStarted = false; inhibitProcess.running = true;
