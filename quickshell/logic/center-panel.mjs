@@ -341,10 +341,36 @@ export function notchTabs(activities, music, important) {
   if (important && important.visible) tabs.push({ key: 'important', kind: 'important', activity: null, light: important });
   return tabs;
 }
-// Which scene the notch shows: the one asked for while it still runs, else the music, else the most
-// urgent process.
-export function notchScene(tabs, requested) {
+// What the notch can start, offered in the row after what runs, so the row is never one lonely tab:
+// a press starts it, and its own item (the timer's, the recording's) or card (focus, under the player)
+// takes over. `runs` is the kind that shows once it runs; a starter steps aside while that runs.
+export const NOTCH_STARTERS = Object.freeze([
+  Object.freeze({ start: 'focus', label: 'Focus', icon: 'focus', runs: 'focus' }),
+  Object.freeze({ start: 'timer', label: 'Timer', icon: 'activity/timer', runs: 'timer' }),
+  Object.freeze({ start: 'recording', label: 'Record', icon: 'radio-button-checked', runs: 'recording' }),
+]);
+// The row holds at most this many items with its starters, so it never grows wider than the player.
+export const NOTCH_ITEMS_MAX = 4;
+// The row with its starters: those this shell can start (`can[start]`) and that do not run now
+// (`running[start]`, or an item of their kind), in the room left up to NOTCH_ITEMS_MAX. They stand
+// before the important light, which stays last. A row with nothing that runs gets none.
+export function withStarters(tabs, can = {}, running = {}) {
   const list = Array.isArray(tabs) ? tabs : [];
+  if (!list.length) return list;
+  const kinds = list.map(tab => tab.kind);
+  const room = NOTCH_ITEMS_MAX - list.length;
+  const starters = NOTCH_STARTERS
+    .filter(item => can && can[item.start] && !(running && running[item.start]) && kinds.indexOf(item.runs) < 0)
+    .slice(0, Math.max(0, room))
+    .map(item => ({ key: `start-${item.start}`, kind: 'start', start: item.start, label: item.label, icon: item.icon, activity: null }));
+  if (!starters.length) return list;
+  const last = list[list.length - 1].kind === 'important' ? list.length - 1 : list.length;
+  return list.slice(0, last).concat(starters, list.slice(last));
+}
+// Which scene the notch shows: the one asked for while it still runs, else the music, else the most
+// urgent process. A starter is never a scene.
+export function notchScene(tabs, requested) {
+  const list = (Array.isArray(tabs) ? tabs : []).filter(tab => tab.kind !== 'start');
   if (requested && list.some(tab => tab.key === requested)) return requested;
   return list.length ? list[0].key : 'music';
 }

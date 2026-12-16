@@ -162,7 +162,15 @@ Item {
     // Important notifications wait as the row's last item (logic/important.mjs importantLight).
     readonly property var importantLight: stashServices && stashServices.notifications && stashServices.notifications.importantLight
         ? stashServices.notifications.importantLight : null
-    readonly property var tabs: CenterLogic.notchTabs(processes, available.music, importantLight)
+    // What the row can start beside what runs (logic/center-panel.mjs withStarters).
+    readonly property var focusSessions: stashServices && stashServices.focusSessions ? stashServices.focusSessions : null
+    readonly property var starterAbilities: ({
+            focus: !!focusSessions,
+            timer: !!services.activity && typeof services.activity.timerCommand === "function",
+            recording: !!(stashServices && stashServices.desktop)
+        })
+    readonly property var tabs: CenterLogic.withStarters(CenterLogic.notchTabs(processes, available.music, importantLight),
+        starterAbilities, { focus: !!focusSessions && focusSessions.phase !== "idle" })
     readonly property string requestedScene: services.activity && services.activity.scene ? services.activity.scene : ""
     readonly property string sceneKey: CenterLogic.notchScene(tabs, requestedScene)
     readonly property bool musicScene: sceneKey === "music"
@@ -294,7 +302,9 @@ Item {
             return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
         }
         onPicked: key => {
-            if (key === root.sceneKey)
+            if (key.indexOf("start-") === 0)
+                root.startFromRow(key.slice(6));
+            else if (key === root.sceneKey)
                 root.closeRequested();
             else
                 root.pickScene(key);
@@ -312,6 +322,23 @@ Item {
             notifications: !!(stashServices && stashServices.popups),
             steam: !!(stashServices && stashServices.gameHub)
         })
+    // A starter in the row: focus shows as its card under the player, the timer as its own item; a
+    // recording first picks what to record, so the notch steps out of its way.
+    function startFromRow(what) {
+        if (readOnly)
+            return;
+        if (what === "focus" && focusSessions) {
+            focusSessions.start();
+            pickScene("music");
+        } else if (what === "timer" && services.activity) {
+            services.activity.timerCommand("start");
+            pickScene("timer");
+        } else if (what === "recording" && stashServices.desktop) {
+            pickScene("recording");
+            closeRequested();
+            stashServices.desktop.command("record");
+        }
+    }
     function runSceneAction(id) {
         if (readOnly)
             return;
