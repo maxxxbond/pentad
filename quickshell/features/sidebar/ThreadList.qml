@@ -49,27 +49,33 @@ Item {
             top: parent.top
         }
         height: Metrics.controlMedium
+        // The icon buttons sit on the rows' well line, 24 px in from each side; the title on the text line.
         RoundButton {
             id: backButton
             objectName: 'threads-back'
+            x: Metrics.space5 - width / 2
+            anchors.verticalCenter: parent.verticalCenter
             symbol: 'media/arrow-back'
             accessibleName: root.t('Back to Activity')
             onClicked: root.back()
         }
         PentadText {
             anchors {
-                left: backButton.right
-                leftMargin: Metrics.space2
+                left: parent.left
+                leftMargin: Metrics.space6 + Metrics.space4
                 verticalCenter: parent.verticalCenter
             }
             text: root.t('Chats')
             role: 'section'
-            solid: true
             font.weight: Font.Medium
         }
         RoundButton {
             objectName: 'threads-new'
-            anchors.right: parent.right
+            anchors {
+                right: parent.right
+                rightMargin: Metrics.space5 - width / 2
+                verticalCenter: parent.verticalCenter
+            }
             visible: !!root.assistant
             symbol: 'controls/add'
             accessibleName: root.t('New chat')

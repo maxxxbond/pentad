@@ -117,7 +117,8 @@ Item {
                 id: well
                 width: 32
                 height: 32
-                radius: width / 2
+                // The same well as the feed's rows: one shape for the same kind of mark.
+                radius: Metrics.radiusMedium
                 color: card.wellFill
                 Glyph {
                     anchors.centerIn: parent
@@ -130,7 +131,7 @@ Item {
                 id: words
                 anchors {
                     left: well.right
-                    leftMargin: Metrics.space3
+                    leftMargin: Metrics.space2
                     right: parent.right
                     verticalCenter: well.verticalCenter
                 }
@@ -183,24 +184,26 @@ Item {
             top: parent.top
         }
         height: Metrics.controlMedium
+        // The icon buttons sit on the rows' well line, 24 px in from each side; the title on the text line.
         RoundButton {
             id: backButton
             objectName: 'thread-back'
+            x: Metrics.space5 - width / 2
+            anchors.verticalCenter: parent.verticalCenter
             symbol: 'media/arrow-back'
             accessibleName: root.t('Back to Activity')
             onClicked: root.back()
         }
         PentadText {
             anchors {
-                left: backButton.right
-                leftMargin: Metrics.space2
+                left: parent.left
+                leftMargin: Metrics.space6 + Metrics.space4
                 right: actions.left
                 rightMargin: Metrics.space2
                 verticalCenter: parent.verticalCenter
             }
             text: root.conversation ? Threads.threadTitle(root.conversation) : root.t('New chat')
             role: 'section'
-            solid: true
             font.weight: Font.Medium
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
@@ -209,6 +212,7 @@ Item {
             id: actions
             anchors {
                 right: parent.right
+                rightMargin: Metrics.space5 - Metrics.controlMedium / 2
                 verticalCenter: parent.verticalCenter
             }
             spacing: Metrics.space1
@@ -358,7 +362,7 @@ Item {
             Component {
                 id: textItem
                 PentadText {
-                    leftPadding: Metrics.space1
+                    leftPadding: Metrics.space2
                     rightPadding: Metrics.space4
                     text: slot.modelData.text
                     role: slot.modelData.kind === 'note' ? 'caption' : 'body'
@@ -494,9 +498,10 @@ Item {
         Keys.onEscapePressed: root.back()
         PentadButton {
             objectName: 'thread-send'
+            // Equal room right and above, so the circle sits concentric in the field's end.
             anchors {
                 right: parent.right
-                rightMargin: Metrics.space1
+                rightMargin: (composer.height - height) / 2
                 verticalCenter: parent.verticalCenter
             }
             width: Metrics.controlSmall
