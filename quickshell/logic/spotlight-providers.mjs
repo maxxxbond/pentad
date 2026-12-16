@@ -50,7 +50,24 @@ export function wordStartScore(query, target) {
   return 0;
 }
 
-export function searchIndexedApps(query, apps) {
+// An alternate reading must start a word in the visible name. Never use a fuzzy
+// subsequence or a hidden keyword to suggest an unrelated app in a different layout.
+export function layoutMatch(queries, title, alias = '') {
+  let best = null;
+  for (const query of queries) {
+    const score = Math.max(wordStartScore(query, title), alias ? wordStartScore(query, alias) * 0.9 : 0);
+    if (score > (best?.score || 0)) best = { layoutQuery: query, score };
+  }
+  return best;
+}
+
+// Apply this before the per-provider cap as well as in final ranking. Otherwise
+// popular suggestions can evict results actually matching the typed query.
+export function localMatchOrder(a, b) {
+  return !!a.layoutQuery === !!b.layoutQuery ? b.score - a.score : a.layoutQuery ? 1 : -1;
+}
+
+export function searchIndexedApps(query, apps, layoutQueries = []) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!Array.isArray(apps)) return [];
   const scored = [];
@@ -61,24 +78,28 @@ export function searchIndexedApps(query, apps) {
     const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, wordStartScore(clean, keyword)), 0) : 0;
     const score = Math.round(Math.max(nameScore, commentScore, keywordScore));
     if (score > 15 || !clean) scored.push({ app, score });
+    else if (layoutQueries.length) {
+      const match = layoutMatch(layoutQueries, app.name);
+      if (match) scored.push({ app, score: match.score * 1.5, layoutQuery: match.layoutQuery });
+    }
   }
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, clean ? 40 : 500).map(({ app, score }) => ({
+  scored.sort(localMatchOrder);
+  return scored.slice(0, clean ? 40 : 500).map(({ app, score, layoutQuery }) => ({
     id: `app-${app.id}`, category: 'app', title: app.name, subtitle: app.comment || app.exec || '',
-    icon: app.iconName || 'application-x-executable', score,
+    icon: app.iconName || 'application-x-executable', score, layoutQuery,
     actions: [action('launch-app', `Launch ${app.name}`, 'Enter', { desktopId: app.id })],
     preview: { type: 'app-info', content: app.comment || app.name,
       metadata: { Name: app.name, Executable: app.exec || '', Keywords: Array.isArray(app.keywords) ? app.keywords.join(', ') || 'None' : 'None' } },
   }));
 }
 
-export function createAppsProvider(initialApps = []) {
+export function createAppsProvider(initialApps = [], layoutQueries = []) {
   let apps = Array.isArray(initialApps) ? initialApps.slice(0, MAX_APPS) : [];
   return {
     id: 'apps', category: 'app', matches: query => typeof query === 'string' && query.trim().length > 0,
     setApps(value) { apps = Array.isArray(value) ? value.slice(0, MAX_APPS) : []; },
     browse(signal) { return this.search('', signal); },
-    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchIndexedApps(query, apps)); },
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchIndexedApps(query, apps, layoutQueries)); },
   };
 }
 
@@ -349,7 +370,7 @@ export const webSearchEngines = Object.freeze([
 export const clipboardEnterActions = Object.freeze(['paste', 'copy']);
 export const pasteShortcuts = Object.freeze(['auto', 'ctrl-v', 'ctrl-shift-v', 'shift-insert']);
 export const spotlightOptionDefaults = Object.freeze({ calculator: true, webSearch: true, webEngine: 'duckduckgo',
-  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true,
+  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true, layoutFallback: false,
   sources: Object.freeze({ ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true }) });
 
 // Terminals paste with Ctrl+Shift+V because Ctrl+V reaches the program inside them.
@@ -379,7 +400,7 @@ export function pasteKeys(shortcut, windowClass) {
 export function parseSpotlightOptions(input) {
   const value = Object.assign({}, spotlightOptionDefaults);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return value;
-  for (const key of ['calculator', 'webSearch', 'windows', 'fileIndex']) {
+  for (const key of ['calculator', 'webSearch', 'windows', 'fileIndex', 'layoutFallback']) {
     if (input[key] === undefined) continue;
     if (typeof input[key] !== 'boolean') throw new Error(key + ' must be a boolean');
     value[key] = input[key];
@@ -598,10 +619,10 @@ export function createEmojiProvider(recordsByLocale, options = {}) {
     search(query, signal) { return Promise.resolve(searchEmojiRecords(query, recordsByLocale, options, signal)); } };
 }
 
-export function createDefaultProviders({ apps = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, webTitle, options = {} } = {}) {
+export function createDefaultProviders({ apps = [], layoutQueries = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, webTitle, options = {} } = {}) {
   const settings = Object.assign({}, spotlightOptionDefaults, options);
   const engine = webSearchEngines.find(item => item.id === settings.webEngine) || webSearchEngines[0];
-  const providers = [createAppsProvider(apps), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
+  const providers = [createAppsProvider(apps, layoutQueries), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
     createFilesProvider(files, filesQuery)];
   if (settings.calculator !== false) providers.unshift(createMathProvider());
   if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name, webTitle));

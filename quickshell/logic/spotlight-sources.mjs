@@ -2,7 +2,9 @@
 // result sources, lists of items that widgets and the built-in sources (SSH hosts, editor projects,
 // terminal sessions, notes) hand to Spotlight. Everything a source sends is untrusted: it is
 // validated here before it can become a result or an action.
-import { fuzzyScore, searchIndexedApps } from './spotlight-providers.mjs';
+import { otherLayoutQueries } from './keyboard-layout.mjs';
+import { detectIntent } from './spotlight-intent.mjs';
+import { fuzzyScore, searchIndexedApps, layoutMatch, localMatchOrder } from './spotlight-providers.mjs';
 
 const MAX_QUERY = 256;
 const MAX_SOURCE_ITEMS = 500;
@@ -113,6 +115,14 @@ export function sourceQueryText(query, source) {
   if (!source || !source.keyword || commandQuery(raw) !== null) return null;
   if (raw === source.keyword) return '';
   return raw.startsWith(source.keyword + ' ') ? raw.slice(source.keyword.length).trim() : null;
+}
+
+// Only an ordinary local search can have a second reading. Source keywords belong
+// to their providers, even if a keyboard mapping also spells an installed app.
+export function layoutSearchQueries(query, keyboard, sources = []) {
+  const intent = detectIntent(query);
+  if (intent.mode !== 'all' || intent.isMathExpression || sources.some(source => sourceQueryText(query, source) !== null)) return [];
+  return otherLayoutQueries(query, keyboard);
 }
 
 function itemScore(query, item) {
@@ -259,7 +269,7 @@ export function windowIcon(windowClass, apps = []) {
   return app?.iconName || name;
 }
 
-export function searchWindows(query, windows, apps = []) {
+export function searchWindows(query, windows, apps = [], layoutQueries = []) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!clean || commandQuery(clean) !== null || !Array.isArray(windows)) return [];
   const results = [];
@@ -267,23 +277,27 @@ export function searchWindows(query, windows, apps = []) {
     if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]+$/i.test(window.address)) continue;
     const title = cleanText(window.title, 256), windowClass = cleanText(window.class, 128);
     const score = Math.max(fuzzyScore(clean, title), fuzzyScore(clean, windowClass) * 0.9);
-    if (score <= 15) continue;
+    const match = score <= 15 && layoutQueries.length ? layoutMatch(layoutQueries, title, windowClass) : null;
+    if (score <= 15 && !match) continue;
     const workspace = cleanText(String(window.workspace ?? ''), 32);
-    results.push({
-      id: `window-${window.address}`, category: 'window', title: title || windowClass, subtitle: windowClass,
-      icon: windowIcon(windowClass, apps), score: score * 0.9, workspace,
-      actions: [action('focus-window', 'Switch to window', 'Enter', { address: window.address })],
-      preview: { type: 'window', content: title, metadata: { Application: windowClass, Workspace: workspace } },
-    });
+    results.push({ address: window.address, title, windowClass, workspace,
+      score: (match ? match.score : score) * 0.9, layoutQuery: match?.layoutQuery });
   }
-  return results.sort((a, b) => b.score - a.score).slice(0, 10);
+  // An icon lookup can walk the entire app list. Resolve only the retained windows,
+  // even when a short alternate spelling matches hundreds of browser tabs.
+  return results.sort(localMatchOrder).slice(0, 10).map(({ address, title, windowClass, workspace, score, layoutQuery }) => ({
+    id: `window-${address}`, category: 'window', title: title || windowClass, subtitle: windowClass,
+    icon: windowIcon(windowClass, apps), score, workspace, layoutQuery,
+    actions: [action('focus-window', 'Switch to window', 'Enter', { address })],
+    preview: { type: 'window', content: title, metadata: { Application: windowClass, Workspace: workspace } },
+  }));
 }
 
-export function createWindowsProvider(windows, apps) {
+export function createWindowsProvider(windows, apps, layoutQueries = []) {
   return {
     id: 'windows', category: 'window',
     matches: query => typeof query === 'string' && query.trim().length > 0 && commandQuery(query) === null,
-    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchWindows(query, windows, apps)); },
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchWindows(query, windows, apps, layoutQueries)); },
   };
 }
 
