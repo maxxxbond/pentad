@@ -105,6 +105,21 @@ export function coversScreen(details) {
   return Number.isFinite(details.fullscreen) && details.fullscreen >= 2;
 }
 
+// The outputs whose shown workspace has a window covering the screen. `monitors` holds
+// { name, workspace } and `windows` holds { workspace, details } with Hyprland's client record as
+// details; a workspace is compared by identity, so any object or id works. A maximised window does
+// not count: the bar still shows and Hyprland does not scan it out.
+export function fullscreenOutputs(monitors, windows) {
+  const list = Array.isArray(windows) ? windows : [];
+  const names = [];
+  for (const monitor of Array.isArray(monitors) ? monitors : []) {
+    if (!isObject(monitor) || !monitor.name || monitor.workspace === null || monitor.workspace === undefined) continue;
+    if (list.some(window => isObject(window) && window.workspace === monitor.workspace && coversScreen(window.details)))
+      names.push(String(monitor.name));
+  }
+  return names;
+}
+
 export function focusSettings(preferences) {
   const value = isObject(preferences) ? preferences : {};
   const flag = (key) => typeof value[key] === 'boolean' ? value[key] : focusDefaults[key];

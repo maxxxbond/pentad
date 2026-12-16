@@ -59,10 +59,17 @@ PanelWindow {
     // `open` is whether the surface is shown. The layer surface itself stays mapped once it has been
     // opened, parked as a single transparent pixel without input: Quickshell destroys a hidden layer
     // window, and building a new window and scene graph on every open cost the first frame 15-25 ms.
+    // The exception is an overlay surface (the side panels) on a screen showing a fullscreen window
+    // (a game, a video): any mapped overlay surface, even a transparent pixel, stops Hyprland from
+    // scanning the window out directly and from tearing, so there the parked surface goes away and
+    // the next open builds it again. Top-layer surfaces sit under a fullscreen window and stay.
     property bool open: false
     property bool warm: false
     readonly property bool parked: !open
-    visible: open || warm
+    readonly property bool fullscreenBelow: (surfaceName === 'left' || surfaceName === 'right')
+        && !!services.hyprland && Array.isArray(services.hyprland.fullscreenOutputs)
+        && services.hyprland.fullscreenOutputs.indexOf(outputId) >= 0
+    visible: open || (warm && !fullscreenBelow)
     screen: barWindow.screen
     WlrLayershell.namespace: "pentad-surface"
     // Fixed per host, so a parked surface never changes layer (which would rebuild it).

@@ -88,22 +88,52 @@ QtObject {
         function onFocusedWorkspaceChanged() { root.readActiveFullscreen(); }
     }
 
+    // The outputs whose shown workspace has a window covering the screen, on any monitor, focused or
+    // not. Surfaces that would sit over such a window unmap there, so Hyprland can hand the window's
+    // buffers straight to the display (direct scanout) and let a game tear.
+    property var fullscreenOutputs: []
+
     // Hyprland sets the workspace flag and the "fullscreen" event for a maximised window as well. Only a
     // window that covers the screen counts here, and that is in the window's own state, which is read
     // again from Hyprland first: without a fullscreen window the answer is known at once, otherwise it
     // follows a moment later.
     function readActiveFullscreen() {
         if (preview) return;
-        var workspace = Hyprland.focusedWorkspace;
-        if (workspace && workspace.hasFullscreen === false) {
+        if (!anyShownFullscreen()) {
             fullscreenRead.stop();
             activeFullscreen = false;
+            if (fullscreenOutputs.length) fullscreenOutputs = [];
             return;
         }
         Hyprland.refreshToplevels();
         fullscreenRead.restart();
     }
+    function anyShownFullscreen() {
+        const focused = Hyprland.focusedWorkspace;
+        if (!focused || focused.hasFullscreen !== false) return true;
+        const monitors = Hyprland.monitors.values;
+        for (let i = 0; i < monitors.length; i++) {
+            const shown = monitors[i] ? monitors[i].activeWorkspace : null;
+            if (shown && shown.hasFullscreen !== false) return true;
+        }
+        return false;
+    }
+    function resolveFullscreenOutputs() {
+        const monitors = [];
+        const monitorValues = Hyprland.monitors.values;
+        for (let i = 0; i < monitorValues.length; i++) {
+            if (monitorValues[i]) monitors.push({ name: monitorValues[i].name, workspace: monitorValues[i].activeWorkspace });
+        }
+        const windows = [];
+        const toplevels = Hyprland.toplevels.values;
+        for (let j = 0; j < toplevels.length; j++) {
+            if (toplevels[j]) windows.push({ workspace: toplevels[j].workspace, details: toplevels[j].lastIpcObject });
+        }
+        const names = NotificationFocus.fullscreenOutputs(monitors, windows);
+        if (JSON.stringify(names) !== JSON.stringify(fullscreenOutputs)) fullscreenOutputs = names;
+    }
     function resolveActiveFullscreen() {
+        resolveFullscreenOutputs();
         var workspace = Hyprland.focusedWorkspace;
         if (workspace && workspace.hasFullscreen === false) { activeFullscreen = false; return; }
         if (!workspace) {
@@ -129,7 +159,7 @@ QtObject {
             screencastState = ScreencastLogic.screencastEvent(screencastState, name, data, Date.now());
             updateScreencasting();
         } else if (name === 'fullscreen' || name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
-            || name === 'movewindowv2') Qt.callLater(root.readActiveFullscreen);
+            || name === 'movewindowv2' || name === 'workspace' || name === 'openwindow') Qt.callLater(root.readActiveFullscreen);
     }
 
     readonly property var state: preview ? ({ kind: 'ready', value: previewState })

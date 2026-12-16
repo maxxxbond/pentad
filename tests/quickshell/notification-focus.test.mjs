@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appKey, coversScreen, focusSettings, focusState, inWindow, isTime, keepSnooze, knownApps, nextScheduleChange, ruleFor,
+  appKey, coversScreen, fullscreenOutputs, focusSettings, focusState, inWindow, isTime, keepSnooze, knownApps, nextScheduleChange, ruleFor,
   validRules, withRule, maxRules,
 } from '../../quickshell/logic/notification-focus.mjs';
 
@@ -104,4 +104,18 @@ test('a maximised window is not fullscreen; only one that covers the screen is',
   assert.equal(coversScreen({ fullscreen: true, fullscreenMode: 0 }), true);
   assert.equal(coversScreen({}), false);
   assert.equal(coversScreen(null), false);
+});
+
+test('only outputs showing a window that covers the screen count as fullscreen', () => {
+  const game = {}; const desk = {}; const hidden = {};
+  const monitors = [{ name: 'DP-1', workspace: game }, { name: 'HDMI-A-1', workspace: desk }, { name: 'eDP-1', workspace: null }];
+  const windows = [
+    { workspace: game, details: { fullscreen: 2 } },
+    { workspace: desk, details: { fullscreen: 1 } },
+    { workspace: hidden, details: { fullscreen: 2 } },
+  ];
+  assert.deepEqual(fullscreenOutputs(monitors, windows), ['DP-1']);
+  assert.deepEqual(fullscreenOutputs(monitors, []), []);
+  assert.deepEqual(fullscreenOutputs(null, windows), []);
+  assert.deepEqual(fullscreenOutputs([{ name: 'DP-1', workspace: 3 }], [{ workspace: 3, details: { fullscreen: 3 } }]), ['DP-1']);
 });
