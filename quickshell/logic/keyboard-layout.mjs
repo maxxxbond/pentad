@@ -57,3 +57,39 @@ export function keyboardLayoutAfter(index, count, steps) {
     const start = index >= 0 && index < count ? index : 0;
     return ((start + steps) % count + count) % count;
 }
+
+// Same physical keys on the three letter rows, not phonetic transliteration. A variant
+// can move letters (Dvorak, phonetic, …), so never infer one from its base layout.
+const qwerty = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+const keyRows = new Map([
+    ['us', qwerty], ['gb', qwerty],
+    ['de', 'qwertzuiopü+asdfghjklöäyxcvbnm,.'],
+    ['ua', 'йцукенгшщзхїфівапролджєячсмитьбю'],
+    ['ru', 'йцукенгшщзхъфывапролджэячсмитьбю'],
+]);
+
+// Work only with Desktop's existing main-keyboard snapshot. Do not query or change
+// the system layout, infer a language from the UI locale, or retain any typed text.
+export function otherLayoutQueries(text, state) {
+    if (typeof text !== 'string' || text.length > 64 || !Array.isArray(state?.layouts)) return [];
+    const query = text.trim().toLowerCase();
+    if (query.length < 2 || !/[a-zа-яіїєäöü]/.test(query)) return [];
+    const layouts = state.layouts.slice(0, 4);
+    const rows = layout => layout && !layout.variant && keyRows.get(layout.code);
+    const from = rows(layouts.find(layout => layout?.index === state.index));
+    if (!from) return [];
+    const alternatives = [];
+    for (const layout of layouts) {
+        const to = rows(layout);
+        if (!to || to === from) continue;
+        let mapped = '';
+        for (const key of query) {
+            const index = from.indexOf(key);
+            if (index >= 0) mapped += to[index];
+            else if (/[0-9 ]/.test(key)) mapped += key;
+            else return []; // Mixed scripts, paths or an unsupported key.
+        }
+        if (mapped !== query && !alternatives.includes(mapped)) alternatives.push(mapped);
+    }
+    return alternatives;
+}

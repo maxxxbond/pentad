@@ -418,14 +418,17 @@ QtObject {
             settleQuery(token);
             return;
         }
+        const layoutQueries = services.config.documents.spotlight?.layoutFallback === true
+            ? Sources.layoutSearchQueries(query, services.desktop?.keyboardLayoutValue, sources) : [];
         const providers = Search.createDefaultProviders({
+            layoutQueries: layoutQueries,
             // A game the games source lists replaces its launcher's desktop shortcut.
             apps: Sources.withoutSourceDuplicates(catalog, sources.some(source => source.id === 'games') ? [sourceItems.games] : []), clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
             webTitle: text => tr('Search the web for {query}', { query: text }),
             options: services.config.documents.spotlight || {}
         });
         providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
-        if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog));
+        if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog, layoutQueries));
         for (const source of sources) if (sourceItems[source.id]?.length)
             providers.push(Sources.createSourceProvider(source, sourceItems[source.id], sourceAnswered[source.id] || ''));
         dispatcher = Dispatch.createSearchDispatcher(providers);
@@ -558,6 +561,7 @@ QtObject {
     }
     function group(result) {
         if (!result) return '';
+        if (result.layoutQuery) return tr('Other layout: {query}', { query: result.layoutQuery });
         if (!query.trim() && result.category === 'app') {
             if (history.pinned.includes(result.id)) return tr('Pinned');
             if (history.recent.some(item => item.id === result.id)) return tr('Recent');

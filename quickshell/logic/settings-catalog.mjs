@@ -480,6 +480,9 @@ export const pages = [
           { icon: 'tabler/device-desktop-symbolic.svg', help: 'Finds windows by title or app and switches to them.' }),
         toggle('fileIndex', 'spotlight', 'fileIndex', 'Live file index', true,
           { icon: 'spotlight/folder.svg', help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
+        toggle('layoutFallback', 'spotlight', 'layoutFallback', 'Try other layouts', false,
+          { icon: 'tabler/keyboard-symbolic.svg', keywords: ['keyboard', 'language', 'wrong layout'],
+            help: 'Find apps and windows using the same keys on another keyboard layout. Your text stays unchanged.' }),
       ] },
       { id: 'sources', tiles: true, label: 'Sources', summary: 'Extra places Spotlight looks in', items: [
         toggle('sourceSsh', 'spotlight', 'sources.ssh', 'SSH hosts', true,

@@ -80,7 +80,7 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
 
   assert.deepEqual(parseDocument('spotlight', '{"emoji":{"languages":["de"]}}').value,
     { emoji: { languages: ['de'] }, calculator: true, webSearch: true, webEngine: 'duckduckgo', clipboardEnter: 'paste', pasteShortcut: 'auto',
-      windows: true, fileIndex: true, sources: { ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true } });
+      windows: true, fileIndex: true, layoutFallback: false, sources: { ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true } });
   assert.equal(parseDocument('spotlight', '{"webSearch":false,"webEngine":"brave"}').value.webEngine, 'brave');
   assert.equal(parseDocument('spotlight', '{"webEngine":"altavista"}').ok, false);
   assert.equal(parseDocument('spotlight', '{"calculator":"no"}').ok, false);
@@ -88,6 +88,8 @@ test('clock, battery, workspace, interface and Spotlight options are validated a
     { ssh: false, vscode: true, tmux: true, obsidian: true, captures: true, games: true, 'example.hosts': false });
   assert.equal(parseDocument('spotlight', '{"sources":{"ssh":"off"}}').ok, false);
   assert.equal(parseDocument('spotlight', '{"fileIndex":1}').ok, false);
+  assert.equal(parseDocument('spotlight', '{"layoutFallback":true}').value.layoutFallback, true);
+  assert.equal(parseDocument('spotlight', '{"layoutFallback":"false"}').ok, false);
 });
 test('interface.stashWindow defaults to overlay, keeps window and rejects anything else', () => {
   assert.equal(defaults.interface.stashWindow, 'overlay');
