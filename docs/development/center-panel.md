@@ -111,10 +111,20 @@ the files as separate decoded absolute paths, never a shell string.
 
 ## With nothing playing
 
-The player keeps its place (Settings → Sound → Player). It shows "Nothing playing" on the player's left
-line and text buttons: Music app (the app set to open music files, or the Music folder), Spotify (the installed
-app, native or Flatpak, else the web player) and YouTube Music (in the browser). Each service has its
-own switch; with the whole setting off the player's region goes away while nothing plays.
+The player keeps its place (Settings → Sound → Player; `features/center/IdlePlayer.qml`). It shows the
+song that played last (`services/Media.qml` keeps it in `$XDG_STATE_HOME/pentad/last-played.json`): cover,
+source, title, artist and, when it was paused, the place it stopped. Play starts the source's app and
+presses play once its MPRIS player appears (`Media.playWhenReady`, 20 s window); a song from a browser or
+a file opens its own link instead. Under it the music sources sit as round marks, then a + disc that
+opens Settings → Sound. Before anything has played it says "Nothing playing" and the sources carry their
+names.
+
+Sources (`logic/music-sources.mjs`, stored as `interface.musicSources = { shown, custom }`) are the
+presets (Music app, Spotify, YouTube Music, Deezer, Tidal, SoundCloud, Apple Music, Bandcamp) and the
+user's own, added by name and an app id or an https link. Without a stored list the older
+`idleSpotify` / `idleYouTubeMusic` switches decide. Brand marks are Simple Icons (CC0,
+`docs/third-party/simple-icons.md`). With the whole setting off the player's region goes away while
+nothing plays.
 
 ## The room under the player
 
