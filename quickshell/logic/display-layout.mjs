@@ -203,6 +203,54 @@ function nearest(spots, x, y) {
   return best;
 }
 
+// Drag magnet: the hit radius is supplied in layout coordinates by the scaled canvas.
+// Keep the same neighbour and side for a slightly wider radius so the guide does not
+// flicker at the boundary. The release position can be used as-is by placed().
+export function magnetSpot(outputs, name, x, y, radius, held = null) {
+  const output = outputs.find(item => item.enabled && item.name === name);
+  if (!output || ![x, y, radius].every(Number.isFinite) || radius <= 0) return null;
+  const { width, height } = layoutSize(output);
+  const others = outputs.filter(item => item.enabled && item.name !== name)
+    .map(item => Object.assign(rect(item), { name: item.name }));
+  let best = null, sticky = null;
+  for (const other of others) {
+    for (const [side, vertical, line, fixed] of [
+      ['left', true, other.x, other.x - width],
+      ['right', true, other.x + other.width, other.x + other.width],
+      ['up', false, other.y, other.y - height],
+      ['down', false, other.y + other.height, other.y + other.height],
+    ]) {
+      const wasHeld = held?.neighbour === other.name && held?.side === side;
+      const gap = Math.abs((vertical ? x : y) - fixed);
+      if (gap > radius * (wasHeld ? 1.55 : 1)) continue;
+      const loose = vertical ? y : x;
+      const start = vertical ? other.y : other.x;
+      const length = vertical ? other.height : other.width;
+      const own = vertical ? height : width;
+      const corners = [start, start + length - own, start + (length - own) / 2]
+        .filter(value => Math.abs(value - loose) <= radius * 0.6)
+        .sort((a, b) => Math.abs(a - loose) - Math.abs(b - loose));
+      for (const along of corners.concat([loose])) {
+        const spot = { x: vertical ? fixed : Math.round(along),
+          y: vertical ? Math.round(along) : fixed, width, height };
+        if (!touches(spot, other) || others.some(item => overlaps(spot, item))) continue;
+        const axisStart = vertical ? spot.y : spot.x;
+        const result = { x: spot.x, y: spot.y, neighbour: other.name, side, vertical, line,
+          start: Math.max(start, axisStart), end: Math.min(start + length, axisStart + own) };
+        if (wasHeld) sticky = result;
+        const distance = Math.hypot(spot.x - x, spot.y - y);
+        const seam = result.end - result.start;
+        const key = other.name + ':' + side;
+        if (gap <= radius && (!best || distance < best.distance
+            || (distance === best.distance && (seam > best.seam || (seam === best.seam && key < best.key)))))
+          best = { distance, seam, key, result };
+        break;
+      }
+    }
+  }
+  return sticky || best?.result || null;
+}
+
 function moved(outputs, name, spot) {
   return normalized(outputs.map(output => output.name === name ? Object.assign({}, output, { x: spot.x, y: spot.y }) : output));
 }
@@ -212,7 +260,13 @@ function moved(outputs, name, spot) {
 export function placed(outputs, name, x, y) {
   const moving = outputs.find(output => output.name === name);
   if (!moving) return outputs;
-  if (!outputs.some(output => output.enabled && output.name !== name)) return moved(outputs, name, { x: 0, y: 0 });
+  const others = outputs.filter(output => output.enabled && output.name !== name).map(rect);
+  if (others.length === 0) return moved(outputs, name, { x: 0, y: 0 });
+  // An exact, valid preview already touches a real edge. Don't snap it again
+  // against another monitor's alignment or the tile would jump on release.
+  const atContact = Object.assign(layoutSize(moving), { x, y });
+  if (others.some(other => touches(atContact, other)) && !others.some(other => overlaps(atContact, other)))
+    return moved(outputs, name, atContact);
   const best = nearest(freeSpots(outputs, name, x, y), x, y);
   return best ? moved(outputs, name, best) : outputs;
 }

@@ -84,7 +84,7 @@ Item {
                 };
             }
             // Room is left around the layout so a display can be dragged to any side of another.
-            readonly property real factor: Math.min((width - 2 * inset) / (bounds.width * 1.6), (height - 2 * inset) / (bounds.height * 1.6))
+            readonly property real factor: Math.max(0, Math.min((width - 2 * inset) / (bounds.width * 1.6), (height - 2 * inset) / (bounds.height * 1.6)))
             readonly property real originX: (width - bounds.width * factor) / 2 - bounds.x * factor
             readonly property real originY: (height - bounds.height * factor) / 2 - bounds.y * factor
             width: rows.width
@@ -101,11 +101,11 @@ Item {
                     readonly property real homeX: stage.originX + modelData.x * stage.factor
                     readonly property real homeY: stage.originY + modelData.y * stage.factor
                     objectName: "settings-display-tile-" + modelData.name
-                    x: homeX
-                    y: homeY
+                    x: grab.moving ? (grab.snap ? stage.originX + grab.snap.x * stage.factor : grab.rawX) : homeX
+                    y: grab.moving ? (grab.snap ? stage.originY + grab.snap.y * stage.factor : grab.rawY) : homeY
                     width: Math.max(Metrics.space6, size.width * stage.factor - 2)
                     height: Math.max(Metrics.space6, size.height * stage.factor - 2)
-                    z: grab.drag.active ? 2 : chosen ? 1 : 0
+                    z: grab.moving ? 2 : chosen ? 1 : 0
                     // From the keyboard: Tab reaches a display and chooses it, and an arrow puts it on
                     // that side of the others, where a drag would drop it.
                     function nudge(side) {
@@ -155,21 +155,71 @@ Item {
                             elide: Text.ElideRight
                         }
                     }
+                    Rectangle {
+                        readonly property var contact: grab.snap
+                        objectName: "settings-display-magnet-guide-" + tile.modelData.name
+                        visible: grab.moving && !!contact
+                        color: Theme.tokens.accent
+                        radius: Math.min(width, height) / 2
+                        z: 1
+                        x: !contact ? 0 : contact.vertical ? (contact.line - contact.x) * stage.factor - 2 : (contact.start - contact.x) * stage.factor
+                        y: !contact ? 0 : contact.vertical ? (contact.start - contact.y) * stage.factor : (contact.line - contact.y) * stage.factor - 2
+                        width: !contact || contact.vertical ? 2 : Math.max(2, (contact.end - contact.start) * stage.factor - 2)
+                        height: !contact || !contact.vertical ? 2 : Math.max(2, (contact.end - contact.start) * stage.factor - 2)
+                    }
                     MouseArea {
                         id: grab
+                        objectName: "settings-display-grab-" + tile.modelData.name
                         anchors.fill: parent
-                        cursorShape: root.locked ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                        drag.target: root.locked || root.active.length < 2 ? null : tile
-                        drag.threshold: 4
-                        onPressed: root.displays.select(tile.modelData.name)
-                        onReleased: {
-                            if (!grab.drag.target)
-                                return;
-                            const x = (tile.x - stage.originX) / stage.factor;
-                            const y = (tile.y - stage.originY) / stage.factor;
+                        enabled: !root.locked
+                        preventStealing: pressed && root.active.length > 1
+                        property bool armed: false
+                        property bool moving: false
+                        property point start: Qt.point(0, 0)
+                        property real rawX: 0
+                        property real rawY: 0
+                        property var snap: null
+                        readonly property bool canMove: enabled && root.active.length > 1 && stage.factor > 0
+                        cursorShape: !canMove ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        function reset() {
+                            armed = false;
+                            moving = false;
+                            snap = null;
+                        }
+                        function track(mouse) {
+                            if (!armed || !canMove) return;
+                            const pointer = mapToItem(stage, mouse.x, mouse.y);
+                            const dx = pointer.x - start.x, dy = pointer.y - start.y;
+                            if (!moving && Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
+                            rawX = tile.homeX + dx;
+                            rawY = tile.homeY + dy;
+                            snap = Layout.magnetSpot(root.active, tile.modelData.name,
+                                (rawX - stage.originX) / stage.factor, (rawY - stage.originY) / stage.factor,
+                                9 / stage.factor, snap);
+                            moving = true;
+                        }
+                        onPressed: function(mouse) {
+                            reset();
+                            start = mapToItem(stage, mouse.x, mouse.y);
+                            armed = canMove;
+                            root.displays.select(tile.modelData.name);
+                        }
+                        onPositionChanged: function(mouse) { track(mouse); }
+                        onCanceled: reset()
+                        onCanMoveChanged: if (!canMove) reset()
+                        onReleased: function(mouse) {
+                            if (!moving || !armed || !canMove) { reset(); return; }
+                            track(mouse);
+                            const x = snap ? snap.x : (rawX - stage.originX) / stage.factor;
+                            const y = snap ? snap.y : (rawY - stage.originY) / stage.factor;
+                            reset();
                             root.displays.move(tile.modelData.name, x, y);
-                            tile.x = Qt.binding(() => tile.homeX);
-                            tile.y = Qt.binding(() => tile.homeY);
+                        }
+                        Connections {
+                            target: stage
+                            function onFactorChanged() { grab.reset(); }
+                            function onOriginXChanged() { grab.reset(); }
+                            function onOriginYChanged() { grab.reset(); }
                         }
                     }
                 }
