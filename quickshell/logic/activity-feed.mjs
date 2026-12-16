@@ -134,3 +134,26 @@ export function restingPeek(threads, unseenJobs) {
   const jobs = Array.isArray(unseenJobs) ? unseenJobs : [];
   return jobs.length ? { kind: 'job', job: jobs[jobs.length - 1], count: jobs.length } : null;
 }
+
+// The feed reads like a chat: the newest at the bottom, next to the field. A list laid out bottom
+// to top takes the rows newest first, so each day's heading moves after its rows (it then stands
+// above them on screen).
+export function chatOrder(rows) {
+  const out = [];
+  let heading = null;
+  let group = [];
+  const flush = () => {
+    out.push(...group);
+    if (heading) out.push(heading);
+    heading = null;
+    group = [];
+  };
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (row && row.kind === 'day') {
+      flush();
+      heading = row;
+    } else group.push(row);
+  }
+  flush();
+  return out;
+}

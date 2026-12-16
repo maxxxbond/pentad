@@ -230,3 +230,10 @@ test('unseen results count jobs that ended after the Activity list was last open
   assert.deepEqual(unseenResults(jobs, 500), { count: 0, failed: 0 });
   assert.deepEqual(unseenResults(null, 0), { count: 0, failed: 0 });
 });
+
+test('a helper error reads as words, not a Python errno', async () => {
+  const { readableReason } = await import('../../quickshell/logic/jobs.mjs');
+  assert.equal(readableReason("[Errno 2] No such file or directory: '/home/a/Replay.mp4'"), 'The file is no longer there');
+  assert.equal(readableReason('[Errno 5] Input/output error: \'/dev/x\''), 'Input/output error');
+  assert.equal(readableReason('Wrong password'), 'Wrong password');
+});

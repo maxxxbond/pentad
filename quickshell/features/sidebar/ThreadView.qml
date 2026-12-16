@@ -87,95 +87,6 @@ Item {
         controlHeight: Metrics.controlSmall
         restFill: Theme.tokens.surfaceOverlay
     }
-    // A card the shell draws: a 32 px well, a title and a line under it, buttons on the right or below.
-    component Card: Item {
-        id: card
-        property string symbol: ''
-        property color ink: Theme.tokens.textStrong
-        property color wellFill: Theme.tokens.layerWell
-        property string title: ''
-        property string detail: ''
-        property string note: ''
-        property bool dim: false
-        default property alias buttons: buttonRow.data
-        readonly property bool hasButtons: buttonRow.children.length > 0 && buttonRow.implicitWidth > 0
-        height: body.height + (hasButtons ? buttonRow.height + Metrics.space2 : 0) + 2 * Metrics.space2
-        Accessible.role: Accessible.Grouping
-        Accessible.name: [title, detail, note].filter(Boolean).join(', ')
-        ContinuousSurface {
-            anchors.fill: parent
-            fill: Theme.tokens.layerWash
-            extent: Metrics.radiusCard
-        }
-        Item {
-            id: body
-            x: Metrics.space2
-            y: Metrics.space2
-            width: parent.width - 2 * Metrics.space2
-            height: Math.max(32, words.implicitHeight)
-            Rectangle {
-                id: well
-                width: 32
-                height: 32
-                // The same well as the feed's rows: one shape for the same kind of mark.
-                radius: Metrics.radiusMedium
-                color: card.wellFill
-                Glyph {
-                    anchors.centerIn: parent
-                    symbol: card.symbol
-                    color: card.ink
-                    pixelSize: Metrics.panelIcon + 2
-                }
-            }
-            Column {
-                id: words
-                anchors {
-                    left: well.right
-                    leftMargin: Metrics.space2
-                    right: parent.right
-                    verticalCenter: well.verticalCenter
-                }
-                spacing: Metrics.space1 / 2
-                PentadText {
-                    width: parent.width
-                    text: card.title
-                    font.weight: Font.Medium
-                    color: card.dim ? Theme.tokens.textMuted : Theme.tokens.text
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                }
-                PentadText {
-                    width: parent.width
-                    visible: text !== ''
-                    text: card.detail
-                    role: 'caption'
-                    color: Theme.tokens.textMuted
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                }
-                PentadText {
-                    width: parent.width
-                    visible: text !== ''
-                    text: card.note
-                    role: 'caption'
-                    color: Theme.tokens.warning
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                }
-            }
-        }
-        Row {
-            id: buttonRow
-            anchors {
-                right: parent.right
-                rightMargin: Metrics.space2
-                bottom: parent.bottom
-                bottomMargin: Metrics.space2
-            }
-            spacing: Metrics.space2
-        }
-    }
-
     Item {
         id: topBar
         anchors {
@@ -183,7 +94,7 @@ Item {
             right: parent.right
             top: parent.top
         }
-        height: Metrics.controlMedium
+        height: Math.max(Metrics.controlMedium, threadTitle.implicitHeight)
         // The icon buttons sit on the rows' well line, 24 px in from each side; the title on the text line.
         RoundButton {
             id: backButton
@@ -195,6 +106,7 @@ Item {
             onClicked: root.back()
         }
         PentadText {
+            id: threadTitle
             anchors {
                 left: parent.left
                 leftMargin: Metrics.space6 + Metrics.space4
@@ -205,8 +117,8 @@ Item {
             text: root.conversation ? Threads.threadTitle(root.conversation) : root.t('New chat')
             role: 'section'
             font.weight: Font.Medium
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         }
         Row {
             id: actions
@@ -263,8 +175,8 @@ Item {
                 id: taint
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, taintText.implicitWidth + 2 * Metrics.space3 + Metrics.panelIcon + Metrics.space1)
-                height: Metrics.controlSmall
-                radius: height / 2
+                height: Math.max(Metrics.controlSmall, taintText.height + Metrics.space2)
+                radius: Math.min(height / 2, Metrics.radiusCard)
                 color: Qt.alpha(Theme.tokens.warning, 0.12)
                 Row {
                     anchors.centerIn: parent
@@ -279,9 +191,10 @@ Item {
                         id: taintText
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.t('Outside text here · every change asks first')
+                        width: Math.min(implicitWidth, messages.width - 2 * Metrics.space3 - Metrics.panelIcon - Metrics.space1)
                         role: 'caption'
                         color: Theme.tokens.warning
-                        wrapMode: Text.NoWrap
+                        wrapMode: Text.Wrap
                     }
                 }
             }
@@ -373,7 +286,7 @@ Item {
             }
             Component {
                 id: changeItem
-                Card {
+                ActionCard {
                     id: changeCard
                     readonly property var item: slot.modelData
                     readonly property bool held: item.state === 'held'
@@ -404,7 +317,7 @@ Item {
             }
             Component {
                 id: confirmItem
-                Card {
+                ActionCard {
                     id: confirmCard
                     readonly property var item: slot.modelData
                     readonly property bool waiting: item.state === 'waiting'
@@ -434,7 +347,7 @@ Item {
             }
             Component {
                 id: verdictItem
-                Card {
+                ActionCard {
                     id: verdictCard
                     readonly property var item: slot.modelData
                     readonly property bool asking: item.state === 'pending'

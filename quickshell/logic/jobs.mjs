@@ -316,6 +316,16 @@ export function jobPresentation(job, jobs, now, text = english, plural = english
     case 'interrupted':
       return { title: doing, state: text('Interrupted'), tone: 'text', detail: text('the shell restarted'), action: 'retry' };
     default:
-      return { title: doing, state: text('Stopped'), tone: 'error', detail: text(job.reason), action: 'retry' };
+      return { title: doing, state: text('Stopped'), tone: 'error', detail: readableReason(job.reason, text), action: 'retry' };
   }
+}
+
+// A helper's error in words a person reads: Python's "[Errno 2] No such file or directory: '/…'" becomes
+// "The file is no longer there"; other reasons lose only the errno prefix.
+export function readableReason(reason, text = english) {
+  const words = String(reason || '');
+  const errno = /^\[Errno (\d+)\]\s*/.exec(words);
+  if (!errno) return text(words);
+  const known = { 2: 'The file is no longer there', 13: 'No permission for this file', 28: 'Not enough space' };
+  return known[errno[1]] ? text(known[errno[1]]) : text(words.slice(errno[0].length).replace(/:\s*'[^']*'$/, ''));
 }

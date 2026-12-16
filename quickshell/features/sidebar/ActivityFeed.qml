@@ -6,7 +6,7 @@ import qs.theme
 import '../../logic/activity-feed.mjs' as Feed
 import '../../logic/assistant-conversation.mjs' as Talk
 
-// The Activity feed: everything done from the left panel, newest first. Tool runs (from a button,
+// The Activity feed: everything done from the left panel, read like a chat with the newest at the bottom. Tool runs (from a button,
 // a drop or the assistant), settings changes with their Undo, and one row per assistant thread.
 // A thread that waits for a click carries its buttons on the row, so the person can answer
 // without opening it. The rows come from logic/activity-feed.mjs.
@@ -27,6 +27,7 @@ Item {
         tr: services.i18n
     })
     readonly property int count: rows.length
+    readonly property var chat: Feed.chatOrder(rows)
     readonly property alias list: feedList
     signal openThread(string id)
 
@@ -34,6 +35,11 @@ Item {
         if (services && typeof services.text === 'function')
             return services.text(source, args);
         return String(source).replace(/\{(\w+)\}/g, (match, key) => args && args[key] !== undefined ? String(args[key]) : match);
+    }
+    function plural(count, one, other) {
+        if (services && typeof services.plural === 'function')
+            return services.plural(count, one, other);
+        return (count === 1 ? one : other).replace('{count}', String(count));
     }
     function icon(symbol) {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
@@ -80,7 +86,12 @@ Item {
         clip: true
         spacing: Metrics.space1
         boundsBehavior: Flickable.StopAtBounds
-        model: root.rows
+        // Newest at the bottom, next to the field, as in a chat.
+        verticalLayoutDirection: ListView.BottomToTop
+        // A count, not the rows: the clock refreshes the rows every second while a change counts
+        // down, and a new array would throw the list back to its newest row each time. Rows
+        // update in place; only a new or removed row moves the list.
+        model: root.chat.length
         ScrollBar.vertical: ScrollBar {
             id: feedBar
             policy: ScrollBar.AsNeeded
@@ -101,15 +112,17 @@ Item {
         }
         delegate: Loader {
             id: slot
-            required property var modelData
+            required property int index
+            readonly property var modelData: root.chat[index] || ({})
             width: feedList.width
             sourceComponent: modelData.kind === 'day' ? dayRow : modelData.kind === 'job' ? jobRow : modelData.kind === 'change' ? changeRow : threadRow
             Component {
                 id: dayRow
+                // A day starts in the middle, as in a chat.
                 Item {
-                    height: 28
+                    height: Metrics.controlSmall
                     PentadText {
-                        x: 14
+                        anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: Metrics.space1
                         text: slot.modelData.label
@@ -133,7 +146,7 @@ Item {
                 Item {
                     id: change
                     readonly property var row: slot.modelData
-                    height: 56
+                    height: Math.max(56, changeWords.implicitHeight + 2 * Metrics.space3)
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [row.label, row.undone ? root.t('Undone') : row.detail].join(', ')
                     Well {
@@ -142,6 +155,7 @@ Item {
                         ink: change.row.undone ? Theme.tokens.textMuted : Theme.tokens.textStrong
                     }
                     Column {
+                        id: changeWords
                         anchors {
                             left: parent.left
                             leftMargin: root.textLine
@@ -157,16 +171,14 @@ Item {
                                 count: change.row.more
                             }) : change.row.label
                             color: change.row.undone ? Theme.tokens.textMuted : Theme.tokens.text
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
                         }
                         PentadText {
                             width: parent.width
                             text: (change.row.undone ? root.t('Undone') : change.row.detail) + (change.row.place ? ' · ' + change.row.place : '')
                             role: 'caption'
                             color: Theme.tokens.textMuted
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
                         }
                     }
                     SmallButton {
@@ -189,103 +201,65 @@ Item {
             }
             Component {
                 id: threadRow
-                Item {
+                // A chat as a chat: the person's latest words in a bubble on the right, the answer
+                // under it as plain text, the question that waits with its buttons, and a line that
+                // opens the whole chat.
+                Column {
                     id: thread
                     readonly property var row: slot.modelData.thread
                     readonly property var pending: row.pending
                     readonly property bool asks: row.status === 'needs' && !!pending
-                    height: 56 + (asks ? Metrics.controlSmall + Metrics.space2 : 0)
+                    readonly property bool working: row.status === 'working'
+                    spacing: Metrics.space2
+                    topPadding: Metrics.space1
+                    bottomPadding: Metrics.space1
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: [row.title, statusLabel.text, row.summary].filter(Boolean).join(', ')
-                    AbstractButton {
-                        id: open
-                        objectName: 'activity-open-thread'
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                        }
-                        height: 56
-                        hoverEnabled: true
-                        padding: 0
-                        horizontalPadding: 0
-                        Accessible.name: root.t('Open {title}', {
-                            title: thread.row.title
-                        })
-                        onClicked: root.openThread(thread.row.id)
-                        background: ContinuousSurface {
-                            fill: open.down ? Theme.tokens.layerPressed : open.hovered || open.visualFocus ? Theme.tokens.layerHover : 'transparent'
-                            extent: Metrics.radiusMedium
-                        }
-                        contentItem: Item {
-                            Well {
-                                anchors.verticalCenter: parent.verticalCenter
-                                symbol: 'tools/chat-bubble'
-                            }
-                            Column {
-                                anchors {
-                                    left: parent.left
-                                    leftMargin: root.textLine
-                                    right: statusLabel.left
-                                    rightMargin: Metrics.space2
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                spacing: Metrics.space1 / 2
-                                PentadText {
-                                    width: parent.width
-                                    text: thread.row.title
-                                    font.weight: Font.Medium
-                                    wrapMode: Text.NoWrap
-                                    elide: Text.ElideRight
-                                }
-                                PentadText {
-                                    width: parent.width
-                                    visible: text !== ''
-                                    // The seconds come first, so a narrow panel cuts the label and not the countdown.
-                                    text: thread.row.status === 'working' ? root.t('Thinking…') : thread.pending && thread.pending.kind === 'held' ? root.t('Goes back in {seconds} s: {label}', {
-                                        label: thread.pending.label,
-                                        seconds: root.secondsLeft(thread.pending.until)
-                                    }) : thread.pending ? thread.pending.title : thread.row.summary
-                                    role: 'caption'
-                                    color: Theme.tokens.textMuted
-                                    wrapMode: Text.NoWrap
-                                    elide: Text.ElideRight
-                                }
-                            }
+                    Accessible.name: [row.asked || row.title, row.reply].filter(Boolean).join(', ')
+                    Item {
+                        width: parent.width
+                        height: bubble.height
+                        visible: !!(thread.row.asked || thread.row.title)
+                        Rectangle {
+                            id: bubble
+                            anchors.right: parent.right
+                            width: Math.min(parent.width * 0.85, asked.implicitWidth + 2 * Metrics.space3)
+                            height: asked.implicitHeight + 2 * Metrics.space2
+                            radius: Metrics.radiusCard
+                            color: Theme.tokens.surfaceOverlay
                             PentadText {
-                                id: statusLabel
-                                anchors {
-                                    right: parent.right
-                                    rightMargin: Metrics.space3
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                // A thread that asks says so beside its buttons; the title keeps the width.
-                                text: thread.row.status === 'needs' && !thread.asks ? root.t('Needs you') : thread.row.status === 'working' ? root.t('Working') : ''
-                                role: 'caption'
-                                font.weight: Font.Medium
-                                color: thread.row.status === 'needs' ? Theme.tokens.warning : Theme.tokens.textMuted
+                                id: asked
+                                x: Metrics.space3
+                                y: Metrics.space2
+                                width: Math.min(implicitWidth, thread.width * 0.85 - 2 * Metrics.space3)
+                                text: thread.row.asked || thread.row.title
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
                             }
                         }
                     }
-                    // The question of the thread, answered from the feed.
                     PentadText {
-                        visible: thread.asks
-                        x: root.textLine
-                        anchors.verticalCenter: answers.verticalCenter
-                        text: root.t('Needs you')
-                        role: 'caption'
-                        font.weight: Font.Medium
-                        color: Theme.tokens.warning
+                        width: parent.width
+                        visible: text !== ''
+                        leftPadding: Metrics.space2
+                        rightPadding: Metrics.space4
+                        text: thread.working ? root.t('Thinking…') : thread.row.reply
+                        color: thread.working ? Theme.tokens.textMuted : Theme.tokens.text
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
                     }
-                    Row {
-                        id: answers
+                    // The question that waits, as the same card the chat draws, answered here
+                    // without opening the chat.
+                    ActionCard {
+                        readonly property bool held: !!thread.pending && thread.pending.kind === 'held'
+                        width: parent.width
                         visible: thread.asks
-                        anchors {
-                            right: parent.right
-                            rightMargin: Metrics.space3
-                            top: open.bottom
-                        }
-                        spacing: Metrics.space2
+                        symbol: held ? 'activity/timer' : 'shield'
+                        wellFill: Qt.alpha(Theme.tokens.warning, 0.18)
+                        ink: Theme.tokens.warning
+                        title: !thread.pending ? '' : held ? root.t(thread.pending.label) : thread.pending.title
+                        detail: !thread.pending ? '' : held ? Talk.shown(thread.pending.before, root.t) + ' → ' + Talk.shown(thread.pending.after, root.t) + ' · ' + root.t('back in {seconds} s', {
+                            seconds: root.secondsLeft(thread.pending.until)
+                        }) : thread.pending.detail
                         SmallButton {
                             objectName: 'activity-thread-decline'
                             text: thread.pending && thread.pending.kind === 'held' ? root.t('Undo') : root.t('Not now')
@@ -300,7 +274,78 @@ Item {
                             onClicked: thread.pending.kind === 'held' ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId)
                         }
                     }
+                    // The way into the whole chat, with its state.
+                    AbstractButton {
+                        id: open
+                        objectName: 'activity-open-thread'
+                        width: parent.width
+                        height: Metrics.controlSmall
+                        hoverEnabled: true
+                        padding: 0
+                        horizontalPadding: 0
+                        Accessible.name: root.t('Open {title}', {
+                            title: thread.row.title
+                        })
+                        onClicked: root.openThread(thread.row.id)
+                        background: ContinuousSurface {
+                            fill: open.down ? Theme.tokens.layerPressed : open.hovered || open.visualFocus ? Theme.tokens.layerHover : 'transparent'
+                            extent: Metrics.radiusMedium
+                        }
+                        contentItem: Item {
+                            PentadIcon {
+                                id: openGlyph
+                                x: Metrics.space2
+                                anchors.verticalCenter: parent.verticalCenter
+                                source: root.icon('tools/chat-bubble')
+                                pixelSize: Metrics.panelIcon
+                                color: Theme.tokens.textMuted
+                                Accessible.ignored: true
+                            }
+                            PentadText {
+                                anchors {
+                                    left: openGlyph.right
+                                    leftMargin: Metrics.space2
+                                    right: parent.right
+                                    rightMargin: Metrics.space2
+                                    verticalCenter: parent.verticalCenter
+                                }
+                                text: [thread.row.status === 'needs' ? root.t('Needs you') : thread.working ? root.t('Working') : root.t('Open chat'),
+                                    thread.row.changes > 0 ? root.plural(thread.row.changes, '{count} change', '{count} changes') : ''].filter(Boolean).join(' · ')
+                                role: 'caption'
+                                font.weight: Font.Medium
+                                color: thread.row.status === 'needs' ? Theme.tokens.warning : Theme.tokens.textMuted
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
                 }
+            }
+        }
+    }
+    // Older rows slide under the header through a fade, so a row cut by the scroll edge never reads as cut text.
+    Rectangle {
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: parent.top
+        }
+        height: Metrics.space5
+        visible: feedList.contentHeight > feedList.height
+        opacity: feedList.atYBeginning ? 0 : 1
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Theme.tokens.surfaceRaised
+            }
+            GradientStop {
+                position: 1
+                color: Qt.alpha(Theme.tokens.surfaceRaised, 0)
+            }
+        }
+        Behavior on opacity {
+            enabled: !Theme.tokens.reducedMotion
+            NumberAnimation {
+                duration: Motion.short
             }
         }
     }

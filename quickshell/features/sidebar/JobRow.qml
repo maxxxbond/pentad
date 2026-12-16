@@ -45,7 +45,8 @@ Item {
     readonly property bool extras: hasFiles && rowHover.hovered
     readonly property color toneColor: view.tone === 'success' ? Theme.tokens.success : view.tone === 'error' ? Theme.tokens.error : Theme.tokens.text
     implicitWidth: 320
-    height: 56
+    // Names and details wrap instead of being cut; the row grows and keeps 12 px above and below.
+    height: Math.max(56, words.implicitHeight + 2 * Metrics.space3)
     Accessible.role: Accessible.ListItem
     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
 
@@ -79,33 +80,46 @@ Item {
         }
     }
     Column {
+        id: words
         anchors { left: parent.left; leftMargin: row.textLine; right: extraButtons.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
         spacing: Metrics.space1 / 2
         PentadText {
             width: parent.width
             text: row.view.title || ''
-            // One line: a long file name keeps its start and its extension.
-            wrapMode: Text.NoWrap
-            maximumLineCount: 1
-            elide: Text.ElideMiddle
+            // The whole name, on as many lines as it needs: a file name breaks anywhere.
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            textFormat: Text.PlainText
         }
-        Row {
+        // The state word in its tone, then the detail: on the same line when it fits, under it in
+        // full when it does not. Plain text only: a detail can hold a file name.
+        Item {
+            id: stateLine
+            readonly property string detail: row.view.detail || ''
+            readonly property bool inline: !detail || stateWord.implicitWidth + Metrics.space1 + detailMetrics.advanceWidth <= width
             width: parent.width
-            spacing: 0
+            height: stateWord.height + (detail && !inline ? detailText.height : 0)
             PentadText {
                 id: stateWord
                 text: row.view.state || ''
                 role: 'caption'
                 color: row.toneColor
+                wrapMode: Text.NoWrap
+            }
+            TextMetrics {
+                id: detailMetrics
+                font: detailText.font
+                text: '· ' + stateLine.detail
             }
             PentadText {
-                width: Math.max(0, parent.width - stateWord.width)
-                text: row.view.detail ? ' · ' + row.view.detail : ''
+                id: detailText
+                visible: stateLine.detail !== ''
+                x: stateLine.inline ? stateWord.implicitWidth + Metrics.space1 : 0
+                y: stateLine.inline ? 0 : stateWord.height
+                width: stateLine.width - x
+                text: stateLine.inline ? '· ' + stateLine.detail : stateLine.detail
                 role: 'caption'
                 color: Theme.tokens.textMuted
-                wrapMode: Text.NoWrap
-                maximumLineCount: 1
-                elide: Text.ElideRight
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
         }
         Rectangle {
