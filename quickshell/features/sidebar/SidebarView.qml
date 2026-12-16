@@ -424,15 +424,15 @@ Item {
             root.loadUris(parsed.items.map(item => item.uri || item.value), '');
         }
     }
-    // Things first: the Stash card stands at the top of the drawer (its newest photos and entries, a
-    // drop in, a drag out, All of Stash), the widgets below it and the tools last. It gives way when the
-    // tools sheet opens over the widgets, a tool is open or something is dragged in.
+    // Things first: the Stash is one line at the top of the drawer (its name and count, the newest
+    // photos and entries, a drop in, a drag out, the rest of the Stash), the widgets below it and the
+    // tools last. It stays above the tools sheet when that opens, and gives way only to an open tool.
     Item {
         id: stashSection
         objectName: 'sidebar-stash'
         readonly property bool shown: !!root.services.shelf && !root.toolState.selectedTool
         // A drag keeps it in view: the Stash takes a drop like any tool, so it stays on top of the plan.
-        readonly property bool covered: root.sheetRests && catalog.open && !catalog.dragging
+        readonly property bool covered: false
         visible: shown && opacity > 0
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space4 }
         height: shown ? stashQuick.implicitHeight : 0
@@ -452,8 +452,7 @@ Item {
             objectName: 'sidebar-stash-quick'
             width: parent.width
             height: implicitHeight
-            strip: false
-            headed: true
+            strip: true
             services: root.services
             readOnly: root.services.preview === true || root.services.safeMode === true
             // Over the Stash card the drag is still the drawer's: the plan under it stays.
@@ -465,10 +464,9 @@ Item {
         id: catalog
         sidebar: root
         visible: !root.toolState.selectedTool
-        // Without widgets the catalog follows the Stash card, and so does the drop plan during a drag.
-        readonly property bool underStash: !root.sheetRests || catalog.dragging
+        // The catalog always follows the one-line Stash: open, at rest and as the drop plan.
         anchors { fill: parent; margins: Metrics.space4 }
-        anchors.topMargin: Metrics.space4 + (underStash ? root.stashBlock : 0)
+        anchors.topMargin: Metrics.space4 + root.stashBlock
         Behavior on anchors.topMargin { PentadSpatialAnimation {} }
     }
     Item {

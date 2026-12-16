@@ -22,11 +22,12 @@ Item {
         .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
     // What the open sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
     // of threads. A search always shows the catalog's results.
-    property string page: 'catalog'
+    property string page: 'feed'
     property string threadId: ''
     readonly property var assistant: sidebar.services.assistant || null
     readonly property var jobsService: sidebar.services.jobs || null
-    readonly property bool feedShown: open && page === 'feed' && !state.searchQuery && !state.pendingInput
+    // The open sheet lands on the feed; with nothing in it, on the catalog.
+    readonly property bool feedShown: open && page === 'feed' && feedCount > 0 && !state.searchQuery && !state.pendingInput
     readonly property bool threadShown: open && (page === 'thread' || page === 'chats')
     readonly property int threadCount: assistant ? assistant.threads.length : 0
     readonly property int feedCount: activityFeed.count
@@ -54,12 +55,13 @@ Item {
     readonly property bool open: !sidebar.sheetRests || expanded || !resting || search.activeFocus || !!search.text
     // Over the widgets: the sheet is open or the drop plan is shown.
     readonly property bool covering: open || dragging
-    readonly property real restingHeight: sidebar.sheetRests ? sheetTop.implicitHeight + restingTools.implicitHeight : height
+    // At rest: the grip and what waits on top, the pinned tools, and the field at the bottom.
+    readonly property real restingHeight: sidebar.sheetRests ? sheetTop.implicitHeight + restingTools.implicitHeight + Metrics.space3 + search.height : height
     objectName: 'sidebar-catalog'
 
     function collapse() {
         expanded = false;
-        page = 'catalog';
+        page = 'feed';
         threadId = '';
         state.searchQuery = '';
         state.catalogView = 'all';
@@ -257,7 +259,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.open ? root.collapse() : root.feedCount > 0 ? root.showFeed() : root.showCatalog()
+                    onClicked: root.open ? root.collapse() : root.showFeed()
                 }
             }
             // At rest: one line for what waits, a thread that needs a click or a result nobody saw.
@@ -303,42 +305,6 @@ Item {
                         text: peekRow.needs ? root.t('Needs you') : root.t('Activity')
                         role: 'caption'; color: peekRow.needs ? Theme.tokens.warning : Theme.tokens.textMuted
                     }
-                }
-            }
-            PentadTextField {
-                id: search
-                objectName: 'sidebar-tool-search'
-                visible: !root.threadShown
-                width: parent.width
-                placeholderText: root.t('Find a tool or action…')
-                accessibleName: root.t('Search tools by name, category or keyword')
-                leftPadding: 48; rightPadding: 40
-                background: ContinuousSurface {
-                    objectName: 'sidebar-search-surface'
-                    // On the card the field rests in the tiles' wash and lifts while typing.
-                    fill: search.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
-                    extent: Metrics.radiusSmall
-                    Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                }
-                text: root.state.searchQuery
-                onTextChanged: root.state.searchQuery = text
-                Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: 'media/search' }
-                SidebarButton {
-                    visible: !!search.text
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
-                    width: 32; text: ''; accessibleName: root.t('Clear search')
-                    background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusTag }
-                    Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
-                    onClicked: { root.state.searchQuery = ''; search.forceActiveFocus(); }
-                }
-                Keys.onDownPressed: root.moveSelection(1)
-                Keys.onUpPressed: root.moveSelection(-1)
-                Keys.onReturnPressed: function(event) { root.submit(event); }
-                Keys.onEnterPressed: function(event) { root.submit(event); }
-                Keys.onEscapePressed: function(event) {
-                    if (text) root.state.searchQuery = '';
-                    else if (root.sidebar.sheetRests && root.open) root.collapse();
-                    else event.accepted = false;
                 }
             }
         }
@@ -418,11 +384,48 @@ Item {
                 }
             }
         }
+        PentadTextField {
+            id: search
+            objectName: 'sidebar-tool-search'
+            // The input sits at the bottom of the sheet, where a chat's reply field is too.
+            visible: !root.threadShown
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            placeholderText: root.canAsk ? root.t('Find a tool or start a chat…') : root.t('Find a tool or action…')
+            accessibleName: root.t('Search tools by name, category or keyword')
+            leftPadding: 48; rightPadding: 40
+            background: ContinuousSurface {
+                objectName: 'sidebar-search-surface'
+                // On the card the field rests in the tiles' wash and lifts while typing.
+                fill: search.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
+                extent: Metrics.radiusSmall
+                Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+            }
+            text: root.state.searchQuery
+            onTextChanged: root.state.searchQuery = text
+            Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: 'media/search' }
+            SidebarButton {
+                visible: !!search.text
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
+                width: 32; text: ''; accessibleName: root.t('Clear search')
+                background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusTag }
+                Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
+                onClicked: { root.state.searchQuery = ''; search.forceActiveFocus(); }
+            }
+            Keys.onDownPressed: root.moveSelection(1)
+            Keys.onUpPressed: root.moveSelection(-1)
+            Keys.onReturnPressed: function(event) { root.submit(event); }
+            Keys.onEnterPressed: function(event) { root.submit(event); }
+            Keys.onEscapePressed: function(event) {
+                if (text) root.state.searchQuery = '';
+                else if (root.sidebar.sheetRests && root.open) root.collapse();
+                else event.accepted = false;
+            }
+        }
         // Open: filters, the list and the file chooser.
         Item {
             id: openTools
             objectName: 'sidebar-open-tools'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: search.top; bottomMargin: Metrics.space3 }
             readonly property bool shown: root.open && !root.feedShown && !root.threadShown
             opacity: shown ? 1 : 0
             visible: opacity > 0
@@ -898,7 +901,7 @@ Item {
         Item {
             id: feedPage
             objectName: 'sidebar-feed-page'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: search.top; bottomMargin: Metrics.space3 }
             opacity: root.feedShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
@@ -924,21 +927,36 @@ Item {
                         restFill: Theme.tokens.surfaceOverlay
                         onClicked: root.showThreads()
                     }
-                    PentadButton {
-                        objectName: 'sidebar-show-catalog'
-                        text: root.t('All tools', { context: 'tool view' })
-                        controlHeight: Metrics.controlSmall
-                        restFill: Theme.tokens.surfaceOverlay
-                        onClicked: root.showCatalog()
-                    }
                 }
             }
             ActivityFeed {
                 id: activityFeed
                 objectName: 'sidebar-activity'
-                anchors { left: parent.left; right: parent.right; top: feedHeader.bottom; topMargin: Metrics.space2; bottom: parent.bottom }
+                anchors { left: parent.left; right: parent.right; top: feedHeader.bottom; topMargin: Metrics.space2; bottom: toolChips.top; bottomMargin: Metrics.space2 }
                 services: root.sidebar.services
                 onOpenThread: id => root.openThread(id)
+            }
+            // The pinned tools one click away under the feed, and the way into all of them.
+            ListView {
+                id: toolChips
+                objectName: 'sidebar-feed-tools'
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Metrics.controlSmall
+                orientation: ListView.Horizontal
+                spacing: Metrics.space2
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.pinned.slice(0, 3).concat([{ toolId: '', label: root.t('All {count}', { context: 'tool view', count: root.sidebar.toolEntries.length }), symbol: '' }])
+                delegate: PentadButton {
+                    required property var modelData
+                    objectName: 'sidebar-feed-tool-' + (modelData.toolId || 'all')
+                    text: modelData.label
+                    leadingIcon: modelData.symbol ? Qt.resolvedUrl('../../assets/icons/material/' + modelData.symbol + '-symbolic.svg') : ''
+                    controlHeight: Metrics.controlSmall
+                    restFill: Theme.tokens.surfaceOverlay
+                    accessibleName: modelData.toolId ? modelData.label : root.t('All tools', { context: 'tool view' })
+                    onClicked: modelData.toolId ? root.openTool(modelData.toolId) : root.showCatalog()
+                }
             }
             PentadText {
                 visible: activityFeed.count === 0
