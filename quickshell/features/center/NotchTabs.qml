@@ -181,11 +181,13 @@ Item {
                 readonly property bool music: entry.kind === "music"
                 // The light of important notifications: always the last item, its disc alone.
                 readonly property bool important: entry.kind === "important"
+                // Something the row can start (logic/center-panel.mjs withStarters): its icon and name, quiet.
+                readonly property bool starter: entry.kind === "start"
                 readonly property bool lit: modelData === root.current
-                readonly property var view: music || important ? null : IslandLogic.activityPresentation(entry.activity, root.text, root.plural)
+                readonly property var view: music || important || starter ? null : IslandLogic.activityPresentation(entry.activity, root.text, root.plural)
                 // A process says only its number (time, share done); one without (a game) is its disc alone,
                 // so the row stays as narrow as the scene below. Its name is in the accessible name.
-                readonly property string label: music ? (root.musicTitle || root.text("Music")) : important || !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
+                readonly property string label: music ? (root.musicTitle || root.text("Music")) : starter ? root.text(entry.label) : important || !view ? "" : view.progress !== null && view.progress !== undefined ? Math.round(view.progress * 100) + "%" : view.value || ""
                 readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
                 objectName: "center-notch-tab"
                 // The row comes in with the tab: the island's own face gives way first (LiveIsland).
@@ -196,8 +198,8 @@ Item {
                 rightPadding: label ? Metrics.space3 : Metrics.space1 + 2
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
-                Accessible.role: Accessible.PageTab
-                Accessible.name: music ? label : important ? root.plural(entry.light ? entry.light.count : 0, "{count} important notification", "{count} important notifications") : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
+                Accessible.role: starter ? Accessible.Button : Accessible.PageTab
+                Accessible.name: music || starter ? label : important ? root.plural(entry.light ? entry.light.count : 0, "{count} important notification", "{count} important notifications") : view ? [view.title, view.value].filter(Boolean).join(", ") : ""
                 Accessible.checked: lit
                 onClicked: root.picked(modelData)
                 background: Rectangle {
@@ -258,9 +260,16 @@ Item {
                             light: tab.important ? tab.entry.light || null : null
                             hidden: root.sharing
                         }
+                        PentadIcon {
+                            anchors.centerIn: parent
+                            visible: tab.starter
+                            source: tab.starter ? Qt.resolvedUrl("../../assets/icons/material/" + tab.entry.icon + "-symbolic.svg") : ""
+                            pixelSize: Metrics.space4
+                            color: tab.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                        }
                         IslandBadge {
                             anchors.centerIn: parent
-                            visible: !tab.music && !tab.important
+                            visible: !tab.music && !tab.important && !tab.starter
                             size: Metrics.space5
                             presentation: tab.view
                         }

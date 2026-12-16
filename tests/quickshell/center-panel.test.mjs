@@ -290,6 +290,22 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.equal(logic.notchScene(tabs.slice(1), ''), 'recording');
   assert.equal(logic.notchScene([], ''), 'music');
 
+  // Starters fill the row beside what runs; they step aside while theirs runs and never become a scene.
+  const all = { focus: true, timer: true, recording: true };
+  const idle = logic.withStarters(logic.notchTabs([], true), all);
+  assert.deepEqual(idle.map(tab => tab.key), ['music', 'start-focus', 'start-timer', 'start-recording']);
+  assert.equal(idle[1].kind, 'start');
+  assert.equal(logic.notchScene(idle, 'start-timer'), 'music', 'a starter is never shown as a scene');
+  assert.deepEqual(logic.withStarters(logic.notchTabs([{ kind: 'timer', remainingSeconds: 9 }], true), all, { focus: true })
+    .map(tab => tab.key), ['music', 'timer', 'start-recording'], 'running things drop their starter');
+  assert.deepEqual(logic.withStarters(logic.notchTabs([{ kind: 'recording' }, { kind: 'downloads' }], true, light), all)
+    .map(tab => tab.key), ['music', 'recording', 'downloads', 'important'], 'the row stays at four items, the light last');
+  assert.deepEqual(logic.withStarters(logic.notchTabs([], true, light), all).map(tab => tab.key),
+    ['music', 'start-focus', 'start-timer', 'important']);
+  assert.deepEqual(logic.withStarters(logic.notchTabs([], true), { timer: true }).map(tab => tab.key), ['music', 'start-timer'],
+    'only what this shell can start');
+  assert.deepEqual(logic.withStarters([], all), [], 'nothing runs, nothing to offer');
+
   const rec = logic.sceneView({ kind: 'recording', elapsedSeconds: 754, source: 'screen', audio: 'both' }, { stopRecording: true });
   assert.equal(rec.hero, '12:34');
   assert.equal(rec.title, 'Recording the screen');
