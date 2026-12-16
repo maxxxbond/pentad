@@ -522,55 +522,60 @@ Item {
                     text: root.t('Settings')
                     role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
                 }
-                Repeater {
-                    model: root.settingHits
-                    delegate: AbstractButton {
-                        id: hitRow
-                        required property var modelData
-                        objectName: 'sidebar-setting-' + modelData.key
-                        width: results.width
-                        height: 56
-                        hoverEnabled: true
-                        padding: 0
-                        horizontalPadding: 0
-                        readonly property string label: root.t(modelData.label, modelData.labelArgs)
-                        Accessible.name: root.t('{setting} in Settings', { setting: label })
-                        onClicked: root.openSetting(modelData)
-                        scale: down ? 0.97 : 1
-                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
-                        background: ContinuousSurface {
-                            fill: hitRow.down ? Theme.tokens.layerPressed
-                                : hitRow.visualFocus ? Theme.tokens.surfaceOverlay
-                                : hitRow.hovered ? Theme.tokens.layerHover : 'transparent'
-                            extent: Metrics.radiusMedium
-                            Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                        }
-                        contentItem: Item {
-                            Rectangle {
-                                id: hitWell
-                                x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
-                                width: 32; height: 32; radius: Metrics.radiusMedium
-                                color: Theme.tokens.layerWell
+                // The rows keep the tool list's 4 px rhythm.
+                Column {
+                    width: parent.width
+                    spacing: Metrics.space1
+                    Repeater {
+                        model: root.settingHits
+                        delegate: AbstractButton {
+                            id: hitRow
+                            required property var modelData
+                            objectName: 'sidebar-setting-' + modelData.key
+                            width: results.width
+                            height: 56
+                            hoverEnabled: true
+                            padding: 0
+                            horizontalPadding: 0
+                            readonly property string label: root.t(modelData.label, modelData.labelArgs)
+                            Accessible.name: root.t('{setting} in Settings', { setting: label })
+                            onClicked: root.openSetting(modelData)
+                            scale: down ? 0.97 : 1
+                            Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
+                            background: ContinuousSurface {
+                                fill: hitRow.down ? Theme.tokens.layerPressed
+                                    : hitRow.visualFocus ? Theme.tokens.surfaceOverlay
+                                    : hitRow.hovered ? Theme.tokens.layerHover : 'transparent'
+                                extent: Metrics.radiusMedium
+                                Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                             }
-                            Glyph { anchors.centerIn: hitWell; symbol: 'tools/tune'; color: Theme.tokens.textStrong }
-                            Column {
-                                x: 48; width: parent.width - 56
-                                anchors.verticalCenter: parent.verticalCenter
-                                PentadText {
-                                    width: parent.width
-                                    text: hitRow.label
-                                    color: hitRow.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
-                                    font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                            contentItem: Item {
+                                Rectangle {
+                                    id: hitWell
+                                    x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
+                                    width: 32; height: 32; radius: Metrics.radiusMedium
+                                    color: Theme.tokens.layerWell
                                 }
-                                PentadText {
-                                    width: parent.width
-                                    text: root.settingPage(hitRow.modelData.pageId)
-                                    role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                Glyph { anchors.centerIn: hitWell; symbol: 'tools/tune'; color: Theme.tokens.textStrong }
+                                Column {
+                                    x: 48; width: parent.width - 56
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    PentadText {
+                                        width: parent.width
+                                        text: hitRow.label
+                                        color: hitRow.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
+                                        font.weight: Font.Medium; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                    }
+                                    PentadText {
+                                        width: parent.width
+                                        text: root.settingPage(hitRow.modelData.pageId)
+                                        role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                    }
                                 }
-                            }
-                            Glyph {
-                                anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
-                                symbol: 'media/arrow-forward'; pixelSize: Metrics.panelIcon
+                                Glyph {
+                                    anchors { right: parent.right; rightMargin: Metrics.space4 + Metrics.space1; verticalCenter: parent.verticalCenter }
+                                    symbol: 'media/arrow-forward'; pixelSize: Metrics.panelIcon
+                                }
                             }
                         }
                     }
@@ -674,7 +679,8 @@ Item {
                         PentadText {
                             id: askKeys
                             visible: root.modelReady
-                            anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
+                            // Ends where the settings rows' arrows end.
+                            anchors { right: parent.right; rightMargin: Metrics.space4 + Metrics.space1; verticalCenter: parent.verticalCenter }
                             text: root.t('Ctrl+Enter')
                             role: 'caption'; color: Theme.tokens.textMuted
                         }
@@ -873,7 +879,7 @@ Item {
                     }
                     Glyph {
                         visible: !importBusy.running
-                        anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                        anchors { right: parent.right; rightMargin: Metrics.space4 + Metrics.space1; verticalCenter: parent.verticalCenter }
                         symbol: 'media/arrow-forward'; pixelSize: Metrics.panelIcon
                     }
                 }
@@ -906,20 +912,23 @@ Item {
                     text: root.t('Activity')
                     role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
                 }
+                // The same capsules as the rows' buttons, ending on their 12 px line.
                 Row {
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
                     spacing: Metrics.space2
-                    SidebarButton {
+                    PentadButton {
                         objectName: 'sidebar-show-chats'
                         visible: root.threadCount > 0
                         text: root.t('Chats · {count}', { count: root.threadCount })
                         controlHeight: Metrics.controlSmall
+                        restFill: Theme.tokens.surfaceOverlay
                         onClicked: root.showThreads()
                     }
-                    SidebarButton {
+                    PentadButton {
                         objectName: 'sidebar-show-catalog'
                         text: root.t('All tools', { context: 'tool view' })
                         controlHeight: Metrics.controlSmall
+                        restFill: Theme.tokens.surfaceOverlay
                         onClicked: root.showCatalog()
                     }
                 }
