@@ -1,4 +1,4 @@
-import { familyIcon, familyOfName } from './gamepad.mjs';
+import { deviceIcon } from './accessories.mjs';
 import { formatTimer } from './clock.mjs';
 import { workingTitle } from './tool-feedback.mjs';
 import { duration } from './focus-session.mjs';
@@ -41,17 +41,6 @@ export function deviceEvent(previousDevices, nextDevices) {
   if (!device) return null;
   return { kind: 'device', id: String(device.id || ''), label: String(device.label || ''),
     deviceKind: String(device.kind || 'other'), battery: percentOf(device.battery) };
-}
-
-const deviceIcons = Object.freeze({
-  headphones: 'devices/headphones', headset: 'devices/headset-mic', speaker: 'volume-up',
-  keyboard: 'devices/keyboard', mouse: 'devices/mouse', phone: 'devices/smartphone',
-});
-
-// The icon of a device that connected: a gamepad shows its family (an Xbox, a DualSense, a Switch pad).
-function deviceIcon(activity) {
-  if (activity.deviceKind === 'gamepad') return familyIcon(familyOfName(activity.label));
-  return deviceIcons[activity.deviceKind] || 'devices/bluetooth';
 }
 
 // The gamepads the shell reads (services/Gamepad.qml `connected`, one name per pad) as devices for
@@ -466,7 +455,7 @@ function describe(activity, text, plural) {
       return { icon: 'activity/battery-android-alert', tone: 'error', title: text('Low battery'),
         detail: text('{percent}% left', { percent: activity.percent }) };
     case 'device':
-      return { icon: deviceIcon(activity), tone: 'text',
+      return { icon: deviceIcon(activity.deviceKind, activity.label), tone: 'text',
         title: activity.label || text('Bluetooth device'),
         detail: activity.battery === null ? text('Connected') : `${activity.battery}%` };
     case 'tool':

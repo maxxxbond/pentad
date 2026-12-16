@@ -73,7 +73,8 @@ export function zonesForSlots(slotList) {
 
 // Keeps known, allowed, unique ids in canonical order. Falls back to one section, never empty when any is allowed.
 export function normalizeZones(value, allowed = zoneIds, fallback) {
-  const list = Array.isArray(value) ? value : [];
+  const plain = listLike(value);
+  const list = Array.isArray(plain) ? plain : [];
   const permitted = zoneIds.filter(id => allowed.includes(id));
   const kept = permitted.filter(id => list.includes(id));
   if (kept.length) return kept;
@@ -82,7 +83,8 @@ export function normalizeZones(value, allowed = zoneIds, fallback) {
 
 // A section can be switched off only while at least one other stays on.
 export function canClear(selected, id) {
-  return !(Array.isArray(selected) && selected.includes(id) && selected.length <= 1);
+  const list = listLike(selected);
+  return !(Array.isArray(list) && list.includes(id) && list.length <= 1);
 }
 
 // Toggles one section. Refuses unknown/unsupported sections and clearing the last one.

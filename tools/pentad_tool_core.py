@@ -7,15 +7,19 @@ by SIGTERM. The resident worker (`pentad_worker.py`) runs jobs in threads instea
 groups from another thread.
 """
 import contextlib
+import ctypes
+import errno
 import mimetypes
 import os
 import re
+import selectors
 import shutil
 import signal
 import stat
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from urllib.request import url2pathname
@@ -165,8 +169,7 @@ def report(fraction):
 
 
 def reporter():
-    """report() for the step this thread is on now, as a function any thread may call (run()
-    reads a CLI's output on a reader thread)."""
+    """report() for the step this thread is on now, as a function any thread may call."""
     callback = getattr(_local, 'progress', None)
     index, total = getattr(_local, 'step', None) or (0, 1)
 
@@ -181,6 +184,7 @@ def each(items):
     items = list(items)
     try:
         for index, item in enumerate(items):
+            check_cancelled()
             _local.step = (index, len(items))
             report(0.0)
             yield item
@@ -227,33 +231,67 @@ def _die_with_parent():
 
 
 def _communicate_lines(process, stdin, timeout, on_line):
-    """communicate() that hands every stdout line to `on_line` as it arrives."""
-    out, err = [], []
+    """Read progress while draining both pipes. A stalled write or a descendant holding a
+    pipe open after its parent exits must count against the same deadline as the CLI."""
+    deadline = time.monotonic() + timeout
+    out, err = bytearray(), bytearray()
+    start = 0
 
-    def read_out():
-        for line in process.stdout:
-            out.append(line)
-            try:
-                on_line(line.decode('utf-8', 'replace').strip())
-            except Exception:
-                pass
+    def remaining():
+        check_cancelled()
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        return left
 
-    readers = [threading.Thread(target=read_out, daemon=True),
-               threading.Thread(target=lambda: err.append(process.stderr.read()), daemon=True)]
-    for reader in readers:
-        reader.start()
-    if stdin is not None:
-        with contextlib.suppress(OSError):
-            process.stdin.write(stdin)
-        with contextlib.suppress(OSError):
+    def notify(line):
+        try:
+            on_line(line.decode('utf-8', 'replace').strip())
+        except Exception:
+            pass
+        # The consumer itself is synchronous. As soon as it returns, stop
+        # delivering buffered records if cancellation or the deadline won.
+        remaining()
+
+    with selectors.DefaultSelector() as pipes:
+        pipes.register(process.stdout, selectors.EVENT_READ)
+        pipes.register(process.stderr, selectors.EVENT_READ)
+        if stdin:
+            pending = memoryview(stdin)
+            os.set_blocking(process.stdin.fileno(), False)
+            pipes.register(process.stdin, selectors.EVENT_WRITE)
+        elif process.stdin:
             process.stdin.close()
-    process.wait(timeout=timeout)
-    for reader in readers:
-        reader.join(5)
-    for pipe in (process.stdout, process.stderr):
-        with contextlib.suppress(OSError):
-            pipe.close()
-    return b''.join(out), b''.join(err)
+        while pipes.get_map():
+            for key, _ in pipes.select(remaining()):
+                pipe = key.fileobj
+                if pipe is process.stdin:
+                    try:
+                        pending = pending[os.write(key.fd, pending):]
+                        if pending:
+                            continue
+                    except BlockingIOError:
+                        continue
+                    except BrokenPipeError:
+                        pass
+                else:
+                    data = os.read(key.fd, 65536)
+                    if data:
+                        if pipe is process.stderr:
+                            err.extend(data)
+                        else:
+                            offset = len(out)
+                            out.extend(data)
+                            while (end := out.find(b'\n', offset)) != -1:
+                                notify(out[start:end])
+                                start = offset = end + 1
+                        continue
+                    if pipe is process.stdout and start < len(out):
+                        notify(out[start:])
+                pipes.unregister(pipe)
+                pipe.close()
+    process.wait(timeout=remaining())
+    return bytes(out), bytes(err)
 
 
 def run(argv, cwd, timeout, stdin=None, ok_codes=(0,), on_line=None):
@@ -291,6 +329,10 @@ def run(argv, cwd, timeout, stdin=None, ok_codes=(0,), on_line=None):
     finally:
         if scope is not None:
             scope.detach(process)
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            if pipe is not None:
+                with contextlib.suppress(OSError):
+                    pipe.close()
     if scope is not None:
         scope.check()
     if process.returncode not in ok_codes:
@@ -326,9 +368,91 @@ def split_name(name):
 def describe(path):
     info = path.stat()
     folder = stat.S_ISDIR(info.st_mode)
-    size = sum(child.stat().st_size for child in path.rglob('*') if child.is_file() and not child.is_symlink()) if folder else info.st_size
+    size = 0 if folder else info.st_size
+    if folder:
+        for child in path.rglob('*'):
+            check_cancelled()
+            try:
+                entry = child.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(entry.st_mode):
+                size += entry.st_size
     mime = 'inode/directory' if folder else mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
     return {'kind': 'folder' if folder else 'file', 'mimeType': mime, 'uri': file_uri(path), 'name': path.name, 'sizeBytes': size}
+
+
+def _publish_new(source, destination, folder):
+    """On Linux reserve and rename in one syscall. A placeholder followed by
+    os.replace() would overwrite a concurrent writer between the two calls."""
+    rename = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
+    if rename is not None:
+        at_fdcwd, no_replace = -100, 1
+        if rename(at_fdcwd, os.fsencode(source), at_fdcwd, os.fsencode(destination), no_replace) == 0:
+            return
+        error = ctypes.get_errno()
+        if error not in (errno.ENOSYS, errno.EINVAL, errno.ENOTSUP):
+            raise OSError(error, os.strerror(error), str(destination))
+    if folder:
+        raise ToolError('This filesystem cannot safely publish a folder', reason='unsupported')
+    # Hard links also fail atomically on collision. The work directory owns
+    # the original link until cleanup.
+    os.link(source, destination, follow_symlinks=False)
+
+
+def _entry(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _walk_error(error):
+    raise error
+
+
+def _manifest(path, *, cancellable):
+    """Record every entry without traversing links. A partial inventory never
+    authorizes removal. Bound the rollback metadata of very large archives."""
+    entries = {}
+    try:
+        for folder, dirs, files, fd in os.fwalk(path, onerror=_walk_error, follow_symlinks=False):
+            if not os.access('.', os.W_OK | os.X_OK, dir_fd=fd):
+                return None
+            relative = os.path.relpath(folder, path)
+            for name in dirs + files:
+                if cancellable:
+                    check_cancelled()
+                if len(entries) >= 32768:
+                    return None
+                info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                # Unlinking one hard link changes the ctime of every alias.
+                # Do not begin a rollback we cannot verify all the way through.
+                if not stat.S_ISDIR(info.st_mode) and info.st_nlink > 1:
+                    return None
+                entries[relative, name] = _entry(info)
+    except (OSError, RecursionError):
+        return None
+    return entries
+
+
+def _discard_folder(path, before, entries):
+    # Do not even start removing siblings if any nested item changed. Then
+    # recheck each name directly on its parent fd and remove empty dirs only.
+    if entries is None or _manifest(path, cancellable=False) != entries:
+        return
+    for folder, dirs, files, fd in os.fwalk(path, topdown=False, onerror=_walk_error, follow_symlinks=False):
+        relative = os.path.relpath(folder, path)
+        for name in dirs + files:
+            saved = entries.get((relative, name))
+            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if not saved or saved[:3] != _entry(info)[:3]:
+                return
+            if stat.S_ISDIR(info.st_mode):
+                os.rmdir(name, dir_fd=fd)
+            elif saved == _entry(info):
+                os.unlink(name, dir_fd=fd)
+            else:
+                return
+    if os.path.samestat(before, path.lstat()):
+        path.rmdir()
 
 
 class Job:
@@ -337,6 +461,7 @@ class Job:
         self.output_dir = self._output_dir(inputs[0].parent if inputs else None)
         self.work = Path(tempfile.mkdtemp(prefix='.pentad-tool-', dir=self.output_dir))
         self.outputs = []
+        self._published = {}
         self._links = 0
 
     @staticmethod
@@ -361,28 +486,23 @@ class Job:
 
     def publish(self, produced, stem, suffix=''):
         """Move a produced file or folder to a fresh name beside the inputs; never overwrite."""
+        check_cancelled()
         produced = Path(produced)
-        if not produced.exists():
-            raise ToolError('The tool finished without producing a file')
-        folder = produced.is_dir()
+        try:
+            info = produced.lstat()
+        except FileNotFoundError:
+            raise ToolError('The tool finished without producing a file') from None
+        folder = stat.S_ISDIR(info.st_mode)
+        entries = _manifest(produced, cancellable=True) if folder else None
         stem = (stem.strip() or 'Output')[:180]
         for index in range(1, 1000):
+            check_cancelled()
             candidate = self.output_dir / (f'{stem}{suffix}' if index == 1 else f'{stem} ({index}){suffix}')
             try:
-                if folder:
-                    candidate.mkdir()
-                else:
-                    os.close(os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))
+                _publish_new(produced, candidate, folder)
             except FileExistsError:
                 continue
-            try:
-                os.replace(produced, candidate)
-            except OSError:
-                if folder:
-                    candidate.rmdir()
-                else:
-                    candidate.unlink(missing_ok=True)
-                raise
+            self._published[candidate] = (info, entries)
             self.outputs.append(candidate)
             return candidate
         raise ToolError('Could not find a free output name')
@@ -391,11 +511,21 @@ class Job:
         shutil.rmtree(self.work, ignore_errors=True)
 
     def discard_outputs(self):
-        for path in self.outputs:
-            if path.is_dir():
-                shutil.rmtree(path, ignore_errors=True)
-            else:
-                path.unlink(missing_ok=True)
+        # A long batch can fail after an earlier result has already been moved,
+        # replaced or edited. A path alone is not evidence we still own it.
+        for path, (before, entries) in self._published.items():
+            try:
+                now = path.lstat()
+                if (not os.path.samestat(before, now) or before.st_mtime_ns != now.st_mtime_ns
+                        or before.st_size != now.st_size):
+                    continue
+                if stat.S_ISDIR(now.st_mode):
+                    _discard_folder(path, before, entries)
+                else:
+                    path.unlink(missing_ok=True)
+            except (OSError, RecursionError):
+                continue  # cleanup must not replace the original error
+        self._published.clear()
         self.outputs = []
 
 
@@ -429,8 +559,9 @@ def parse_pages(spec, count):
         if token in ('z', 'end', 'last'):
             return count
         return int(token)
-    pages = []
+    pages, seen = [], set()
     for part in spec.lower().replace(' ', '').split(','):
+        check_cancelled()
         if not part:
             continue
         match = re.fullmatch(r'(\d+|z|end|last)?(-(\d+|z|end|last)?)?', part)
@@ -443,7 +574,10 @@ def parse_pages(spec, count):
                 raise ToolError(f'Page {page} is outside 1–{count}')
         step = 1 if end >= start else -1
         for page in range(start, end + step, step):
-            if page not in pages:
+            if page % 1024 == 0:
+                check_cancelled()
+            if page not in seen:
+                seen.add(page)
                 pages.append(page)
     if not pages:
         raise ToolError('Enter pages, for example 1-3, 5')

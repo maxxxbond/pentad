@@ -186,16 +186,16 @@ PanelWindow {
     }
     Item {
         id: keyOwner
-        readonly property point pointerGlobalOrigin: Qt.point(
-            (popup.screen ? popup.screen.x : 0) + (popup.anchors.left ? popup.margins.left
+        readonly property point pointerGlobalOrigin: !popup.screen ? Qt.point(0, 0) : Qt.point(
+            popup.screen.x + (popup.anchors.left ? popup.margins.left
                 : popup.anchors.right ? popup.screen.width - popup.width - popup.margins.right
                 : (popup.screen.width - popup.width) / 2),
-            (popup.screen ? popup.screen.y : 0) + (popup.overBar ? 0 : Math.max(0, popup.barWindow.exclusiveZone)) + popup.margins.top)
+            popup.screen.y + (popup.overBar ? 0 : Math.max(0, popup.barWindow.exclusiveZone)) + popup.margins.top)
         anchors.fill: parent
         visible: popup.open
         clip: true
         focus: true
-        Keys.onEscapePressed: popup.services.popups.dismissTop()
+        Keys.onEscapePressed: popup.services.popups.dismissTop(popup.surfaceName, popup.outputId)
         HoverHandler { id: surfaceHover }
         DropArea {
             id: backgroundDrop
@@ -336,9 +336,5 @@ PanelWindow {
         approximate: popup.surfaceMoving
     }
     Component.onCompleted: services.popups.registerHost(popup)
-    Component.onDestruction: {
-        services.popups.unregisterHost(popup);
-        if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, false);
-        services.popups.closeSurface(surfaceName, outputId);
-    }
+    Component.onDestruction: services.popups.unregisterHost(popup)
 }

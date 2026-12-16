@@ -9,7 +9,7 @@ function fixture(grabFocus) {
   const calls = [], deferred = [];
   const previous = { Window: { window: {} }, forceActiveFocus() { calls.push('restore'); } };
   const p = vm.createContext({
-    grabFocus, focusBeforeOpen: null, focusRequestedForOpen: false, wasOpened: false, focusGeneration: 0,
+    grabFocus, focusBeforeOpen: null, focusWindowBeforeOpen: null, focusRequestedForOpen: false, wasOpened: false, focusGeneration: 0,
     closeReason: '', pointerIntent: { trace() {} },
     anchorItem: { Window: { window: { activeFocusItem: previous } } },
     contentHost: { forceActiveFocus() { calls.push('content'); } },
@@ -53,4 +53,31 @@ test('rapid reopen cancels the previous close focus restoration', () => {
   p.open(); flush(); p.close(); p.open(); flush();
   assert.equal(calls.filter(call => call === 'content').length, 2);
   assert.equal(calls.includes('restore'), false);
+});
+
+test('a delayed close never focuses a former control that was hidden, disabled or moved to another window', () => {
+  for (const change of [item => { item.visible = false; }, item => { item.enabled = false; },
+    item => { item.Window.window = {}; }, item => { item.Window.window = null; }]) {
+    const { p, calls, flush } = fixture(true);
+    const target = p.anchorItem.Window.window.activeFocusItem;
+    target.Window.window = p.anchorItem.Window.window;
+    p.open(); flush(); p.close();
+    change(target); flush();
+    assert.equal(calls.includes('restore'), false);
+  }
+});
+
+test('moving the previous control to a different window while a menu is open prevents focus return', () => {
+  const { p, calls, flush } = fixture(true);
+  const target = p.anchorItem.Window.window.activeFocusItem;
+  target.Window.window = p.anchorItem.Window.window;
+  p.open(); flush();
+  target.Window.window = {};
+  p.close(); flush();
+  assert.equal(calls.includes('restore'), false);
+
+  // The next opening must have its own owner, not a stale window from the previous opening.
+  target.Window.window = p.anchorItem.Window.window;
+  p.open(); flush(); p.close(); flush();
+  assert.equal(calls.filter(call => call === 'restore').length, 1);
 });

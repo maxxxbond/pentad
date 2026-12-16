@@ -15,7 +15,10 @@ import "../logic/bar-behaviour.mjs" as Behaviour
 PanelWindow {
     id: window
     required property Services services
-    readonly property string outputId: screen ? screen.name : ""
+    // One OutputHost delegate per screen. Qt can change or clear screen during unplug, before
+    // destruction. Release what this delegate actually registered, never the fallback monitor.
+    property string registeredOutput: ""
+    readonly property string outputId: registeredOutput || (screen ? screen.name : "")
     property var brightness: null
     property string lastSurface: 'activity'
     readonly property var popup: lastSurface === 'left' ? leftSurface : lastSurface === 'right' ? rightSurface : surface
@@ -42,7 +45,11 @@ PanelWindow {
             if (window.services.popups.outputId === window.outputId && window.services.popups.surface)
                 window.lastSurface = window.services.popups.surface;
             // A menu takes the keyboard from here on.
-            if (window.services.popups.surface || window.services.popups.children.length > 0)
+            if (window.services.popups.surface) window.leaveKeyboard();
+        }
+        function onChildrenChanged() {
+            // Tray menus register children directly and do not send the main-surface changed signal.
+            if (window.keyboardActive && window.services.popups.children.some(entry => entry.child.grabFocus !== false))
                 window.leaveKeyboard();
         }
     }
@@ -57,7 +64,8 @@ PanelWindow {
     readonly property bool menuOpenHere: {
         const popups = window.services.popups;
         if (!popups) return false;
-        return popups.surfaces.some(entry => entry.output === window.outputId) || popups.children.length > 0;
+        return popups.surfaces.some(entry => entry.output === window.outputId)
+            || popups.children.some(entry => entry.output === window.outputId);
     }
     property bool edgeHovered: false
     property bool dragAtEdge: false
@@ -97,6 +105,7 @@ PanelWindow {
     // ---- keyboard (Settings → Shortcuts → Focus the bar, Super+F2) ----
     // The bar takes the keyboard until Escape, an activation, a click elsewhere or a menu opening.
     property bool keyboardActive: false
+    onGameHiddenChanged: if (window.gameHidden) window.leaveKeyboard()
     function enterKeyboard() {
         if (window.services.preview || window.gameHidden) return;
         window.keyboardActive = true;
@@ -112,8 +121,7 @@ PanelWindow {
     Connections {
         target: window.services
         function onBarFocusRequested(output) {
-            if (output !== window.outputId) return;
-            if (window.keyboardActive) window.leaveKeyboard();
+            if (output !== window.outputId || window.keyboardActive) window.leaveKeyboard();
             else window.enterKeyboard();
         }
     }
@@ -132,9 +140,25 @@ PanelWindow {
         return wrapper ? wrapper.item : null;
     }
     readonly property var activityServices: activityController ? activityController.serviceFacade : services
-    onOutputIdChanged: Qt.callLater(function() {
-        if (window.outputId) window.brightness = window.services.brightnessFor(window.outputId);
-    })
+    function registerOutput() {
+        if (registeredOutput || !outputId) return;
+        registeredOutput = outputId;
+        const settings = services.settings;
+        if (settings && typeof settings.registerLayoutBar === "function")
+            settings.registerLayoutBar(registeredOutput, bar);
+        brightness = services.brightnessFor(registeredOutput);
+    }
+    function unregisterOutput() {
+        if (!registeredOutput) return;
+        const settings = services.settings;
+        const current = settings && settings.layoutBars && settings.layoutBars[registeredOutput];
+        if (current && current !== bar) return;
+        if (settings && typeof settings.registerLayoutBar === "function")
+            settings.registerLayoutBar(registeredOutput, null);
+        services.popups.disposeOutput(registeredOutput);
+        services.releaseBrightness(registeredOutput);
+    }
+    onOutputIdChanged: if (!registeredOutput && outputId) Qt.callLater(window.registerOutput)
     function toggleSaver() {
         const power = window.services.power;
         const state = power.profileState;
@@ -216,14 +240,6 @@ PanelWindow {
         onKeyboardLeaveRequested: window.leaveKeyboard()
         services: window.services
         outputId: window.outputId
-        // The layout editor reads the live bar of its screen through this.
-        function announce(face) {
-            const settings = window.services.settings;
-            if (settings && typeof settings.registerLayoutBar === "function")
-                settings.registerLayoutBar(window.outputId, face);
-        }
-        Component.onCompleted: announce(bar)
-        Component.onDestruction: announce(null)
         brightness: window.brightness
         workspaceHeld: window.services.workspaceHeld && !window.services.navigation.active
         onSideRequested: function(side) { window.services.popups.toggle(side, window.outputId) }
@@ -341,6 +357,6 @@ PanelWindow {
         presented: rightSurface.open
     } }
     Component { id: sidebarPanel; SidebarView { services: window.services; outputId: window.outputId } }
-    Component.onDestruction: { services.popups.disposeOutput(outputId); services.releaseBrightness(outputId); }
-    Component.onCompleted: brightness = services.brightnessFor(outputId)
+    Component.onDestruction: unregisterOutput()
+    Component.onCompleted: registerOutput()
 }

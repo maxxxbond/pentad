@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.features.layout
-import "../logic/workspaces.mjs" as Workspaces
 
 // Edit layout, over the focused screen. The window covers the whole screen, bar included, and
 // draws its drop marks over the live bar under it, which shows every change as it is saved.
@@ -10,18 +9,15 @@ import "../logic/workspaces.mjs" as Workspaces
 PanelWindow {
     id: window
     required property var services
-    // Opens on the focused output and stays there while open, even when the pointer and the focus
-    // move to another output.
-    property var heldScreen: null
-    screen: {
-        if (heldScreen && Quickshell.screens.indexOf(heldScreen) >= 0)
-            return heldScreen;
-        const focused = Workspaces.focusedOutput(services.hyprland.state);
-        return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
+    HeldScreen {
+        id: screenHold
+        outputs: Quickshell.screens.slice()
+        hyprland: window.services.hyprland
+        active: window.visible
     }
+    screen: screenHold.target
     visible: services.settings.layoutEditOpen
     onVisibleChanged: {
-        heldScreen = visible ? screen : null;
         services.popups.hostVisibility('layout-edit', visible);
         if (visible)
             editor.forceActiveFocus();

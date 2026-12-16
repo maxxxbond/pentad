@@ -3,7 +3,7 @@
 // Two sources feed the list. UPower lists every battery the kernel or BlueZ reports (wired and 2.4 GHz
 // gamepads through their HID driver, Logitech receivers, Bluetooth devices). Quickshell.Bluetooth adds the
 // Bluetooth devices UPower has not picked up. The same device in both is kept once, matched by its address.
-import { familyIcon, familyOfName } from './gamepad.mjs';
+import { chargePercent, deviceIconFile } from './accessories.mjs';
 
 // UPower's device types, by D-Bus number, for when Quickshell's type name is not available.
 const upowerTypes = Object.freeze([
@@ -32,8 +32,6 @@ export const LEVELS = Object.freeze([
 ]);
 export const RESET_ABOVE = 30;
 
-const clampPercent = value => Math.round(Math.max(0, Math.min(100, value)));
-
 export function typeName(type, name) {
   const normalized = typeof name === 'string' ? name.toLowerCase().replace(/[^a-z]/g, '') : '';
   if (normalized && upowerTypes.indexOf(normalized) >= 0) return normalized;
@@ -55,9 +53,8 @@ export function fromUPower(device) {
   const type = typeName(device.type, device.typeName);
   const kind = Object.prototype.hasOwnProperty.call(kindByType, type) ? kindByType[type] : null;
   if (!kind) return null;
-  const raw = Number(device.percentage);
-  if (!Number.isFinite(raw) || raw < 0) return null;
-  const percent = clampPercent(raw * 100);
+  const percent = chargePercent(device.percentage);
+  if (percent === null) return null;
   const address = addressOf(device.nativePath);
   const label = String(device.model || '').trim();
   return {
@@ -70,11 +67,12 @@ export function fromUPower(device) {
 
 // A connected Bluetooth device from QuickSettings' list ({ id, label, kind, connected, battery }).
 export function fromBluetooth(device) {
-  if (!device || device.connected !== true || !Number.isFinite(device.battery)) return null;
+  if (!device || device.connected !== true || !Number.isFinite(device.battery)
+      || device.battery < 0 || device.battery > 100) return null;
   const address = addressOf(device.id);
   return {
     id: address || String(device.id), address, kind: device.kind || 'other',
-    label: String(device.label || '').trim(), percent: clampPercent(device.battery), charging: false,
+    label: String(device.label || '').trim(), percent: Math.round(device.battery), charging: false,
     source: 'bluetooth',
   };
 }
@@ -90,9 +88,14 @@ export function merge(upowerDevices, bluetoothDevices) {
   const byId = new Map();
   const bluetooth = new Map();
   for (const device of Array.isArray(bluetoothDevices) ? bluetoothDevices : []) {
-    const reading = fromBluetooth(device);
-    if (reading && reading.address) bluetooth.set(reading.address, reading);
-    else if (reading) byId.set(reading.id, reading);
+    if (!device || device.connected !== true) continue;
+    // Alias and class remain useful when the only charge sensor is UPower.
+    const address = addressOf(device.id);
+    if (address) bluetooth.set(address, device);
+    else {
+      const reading = fromBluetooth(device);
+      if (reading) byId.set(reading.id, reading);
+    }
   }
   for (const device of Array.isArray(upowerDevices) ? upowerDevices : []) {
     const reading = fromUPower(device);
@@ -100,12 +103,16 @@ export function merge(upowerDevices, bluetoothDevices) {
     const twin = reading.address ? bluetooth.get(reading.address) : null;
     if (twin) {
       bluetooth.delete(reading.address);
-      if (twin.label) reading.label = twin.label;
-      if (reading.kind === 'other' || twin.kind === 'earbuds') reading.kind = twin.kind;
+      const alias = String(twin.label || '').trim();
+      if (alias) reading.label = alias;
+      if (twin.kind && (reading.kind === 'other' || twin.kind === 'earbuds')) reading.kind = twin.kind;
     }
     if (!byId.has(reading.id)) byId.set(reading.id, reading);
   }
-  for (const reading of bluetooth.values()) byId.set(reading.id, reading);
+  for (const device of bluetooth.values()) {
+    const reading = fromBluetooth(device);
+    if (reading) byId.set(reading.id, reading);
+  }
   const list = [];
   byId.forEach(reading => list.push(reading));
   return list.sort((a, b) => rank(a.kind) - rank(b.kind) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
@@ -182,15 +189,8 @@ export function notifyIcon(kind) {
   return Object.prototype.hasOwnProperty.call(notifyIcons, kind) ? notifyIcons[kind] : 'battery-caution';
 }
 
-// The icon file in assets/icons/material/devices/ for a kind.
-const kindIcons = Object.freeze({
-  gamepad: 'sports-esports', headset: 'headset-mic', headphones: 'headphones', earbuds: 'earbuds',
-  mouse: 'mouse', keyboard: 'keyboard', speaker: 'speaker', tablet: 'tablet', phone: 'smartphone', watch: 'watch',
-});
-// A gamepad's icon follows its family when its name says it (logic/gamepad.mjs).
 export function kindIcon(kind, name = '') {
-  if (kind === 'gamepad' && name) return familyIcon(familyOfName(name)).replace(/^devices\//, '') + '-symbolic.svg';
-  return (Object.prototype.hasOwnProperty.call(kindIcons, kind) ? kindIcons[kind] : 'bluetooth') + '-symbolic.svg';
+  return deviceIconFile(kind, name);
 }
 
 // "DualSense · 64%" for tooltips and screen readers, with "charging" when it charges.

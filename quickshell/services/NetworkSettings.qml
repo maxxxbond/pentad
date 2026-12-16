@@ -15,6 +15,8 @@ QtObject {
     property var status: null
     // Connection details by UUID, as the helper's `details` reply.
     property var details: ({})
+    // One active read per connection. The token also retires replies for forgotten profiles.
+    property var detailReads: ({})
     property int consumers: 0
     property int serial: 0
     readonly property bool live: consumers > 0 && !preview
@@ -54,10 +56,17 @@ QtObject {
         });
     }
     function loadDetails(uuid) {
+        if (!uuid) return;
+        const previous = detailReads[uuid];
+        if (previous) { previous.again = true; return; }
+        const token = { again: false };
+        detailReads[uuid] = token;
         request({ operation: "details", uuid: uuid }, function(result) {
-            const next = Object.assign({}, root.details);
-            next[uuid] = result;
-            root.details = next;
+            if (root.detailReads[uuid] !== token) return;
+            delete root.detailReads[uuid];
+            // A write or a later opening needs a fresh read, not a flash of the old values.
+            if (token.again) { root.loadDetails(uuid); return; }
+            root.details = Object.assign({}, root.details, { [uuid]: result });
         });
     }
 
@@ -71,7 +80,14 @@ QtObject {
         request(payload, function(result) {
             root.commandFinished(requestId, result);
             root.refresh();
-            if (payload.uuid && root.details[payload.uuid]) root.loadDetails(payload.uuid);
+            const uuid = payload.uuid;
+            if (!uuid) return;
+            if (payload.operation === "forget" && result.ok) {
+                delete root.detailReads[uuid];
+                const next = Object.assign({}, root.details);
+                delete next[uuid];
+                root.details = next;
+            } else if (root.details[uuid] || root.detailReads[uuid]) root.loadDetails(uuid);
         });
         return requestId;
     }

@@ -386,8 +386,10 @@ QtObject {
         if (isCurrentOperation(requestId)) {
             device.scannerEnabled = true;
             Qt.callLater(function() {
-                if (NetworkLogic.requestIsCurrent(operation, requestId, devicePresent(device)))
-                    finishOperation(true, "");
+                if (!NetworkLogic.requestIsCurrent(operation, requestId)) return;
+                if (!devicePresent(device)) finishOperation(false, "device-removed");
+                else if (!device.scannerEnabled) finishOperation(false, "scan-unavailable");
+                else finishOperation(true, "");
             });
         }
         return requestId;
@@ -399,9 +401,9 @@ QtObject {
         const requestId = `network-${nextRequestId++}`;
         if (device.scannerEnabled) device.scannerEnabled = false;
         Qt.callLater(function() {
-            if (devicePresent(device) && !device.scannerEnabled)
-                commandFinished(requestId, { ok: true });
-            else commandFinished(requestId, { ok: false, reason: "device-removed" });
+            if (!devicePresent(device)) commandFinished(requestId, { ok: false, reason: "device-removed" });
+            else if (device.scannerEnabled) commandFinished(requestId, { ok: false, reason: "scan-unavailable" });
+            else commandFinished(requestId, { ok: true });
         });
         return requestId;
     }

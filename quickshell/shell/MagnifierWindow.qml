@@ -4,7 +4,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.theme
 import qs.components
-import "../logic/workspaces.mjs" as Workspaces
 
 // Shows the enlarged capture made by the magnifier tool. Escape, a click, a click on another output
 // or the close hint dismisses it.
@@ -14,18 +13,15 @@ PanelWindow {
     required property var services
     readonly property string source: services.desktop.magnifierSource
     readonly property alias picture: picture
-    // Opens on the focused output and stays there while open, even when the pointer and the focus
-    // move to another output.
-    property var heldScreen: null
-    screen: {
-        if (heldScreen && Quickshell.screens.indexOf(heldScreen) >= 0)
-            return heldScreen;
-        const focused = Workspaces.focusedOutput(services.hyprland.state);
-        return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
+    HeldScreen {
+        id: screenHold
+        outputs: Quickshell.screens.slice()
+        hyprland: window.services.hyprland
+        active: window.visible
     }
+    screen: screenHold.target
     visible: source !== ""
     onVisibleChanged: {
-        heldScreen = visible ? screen : null;
         services.popups.hostVisibility('magnifier', visible);
         if (visible) stage.forceActiveFocus();
     }
