@@ -108,6 +108,25 @@ QtObject {
     property var clock: Care.idleClock()
     property bool reminding: false
     signal reminded(string kind, int played)
+    // When a game adapter last reported the end of a round (GameHub calls roundEnded), and a break
+    // reminder that waits for the next one ({ reminder, at }; Care.waitsForRound).
+    property real lastRound: 0
+    property var heldBreak: null
+    function roundEnded() {
+        lastRound = Date.now();
+        releaseBreak();
+    }
+    function releaseBreak() {
+        const reminder = Care.heldReminder(heldBreak, lastRound, Date.now());
+        if (!reminder) return;
+        heldBreak = null;
+        if (root.playing) showReminder(reminder);
+    }
+    function showReminder(reminder) {
+        root.reminding = true;
+        reminderTimer.restart();
+        root.reminded(reminder.kind, reminder.played);
+    }
     // A game closed after `played` seconds and nothing waited for the person.
     signal sessionEnded(string title, int played)
     // Steam downloads (tools/pentad_game_downloads.py) and why the computer stays on: 'game', 'download' or ''.
@@ -222,17 +241,20 @@ QtObject {
     function countPlayTime() {
         if (!root.settings.playTime) {
             if (root.clock.since) root.clock = Care.idleClock();
+            heldBreak = null;
             return;
         }
         const clock = Care.advanceClock(root.clock, root.playing, root.now);
         const date = new Date(root.now);
         const due = Care.playReminder(clock, root.care, root.now, { minutes: date.getHours() * 60 + date.getMinutes(), night: Care.nightOf(date) });
         if (due.clock !== root.clock) root.clock = due.clock;
-        if (due.reminder) {
-            root.reminding = true;
-            reminderTimer.restart();
-            root.reminded(due.reminder.kind, due.reminder.played);
-        }
+        if (!clock.since) heldBreak = null;
+        if (due.reminder && Care.waitsForRound(due.reminder, root.lastRound, root.now))
+            heldBreak = { reminder: due.reminder, at: root.now };
+        else if (due.reminder)
+            showReminder(due.reminder);
+        else if (heldBreak)
+            releaseBreak();
     }
 
     // A game left for another window is turned down and, when asked, frozen; it comes back the moment

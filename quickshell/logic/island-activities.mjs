@@ -75,7 +75,8 @@ export const SUMMARY_MS = 12000;
 
 export function transientMs(event) {
   if (event && event.kind === 'game-reminder') return REMINDER_MS;
-  if (event && event.kind === 'game-summary') return SUMMARY_MS;
+  if (event && (event.kind === 'game-summary' || event.kind === 'game-week')) return SUMMARY_MS;
+  if (event && event.kind === 'game-friends') return REMINDER_MS;
   return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
 }
 
@@ -101,6 +102,13 @@ export function gameSummaryEvent(summary) {
   if (event.stutters > 0 && typeof summary.lagCause === 'string')
     Object.assign(event, { lagCause: summary.lagCause, lagName: String(summary.lagName || '') });
   return event;
+}
+
+// Last week in games (logic/game-library.mjs weekRecap) as a passing event; pressing it opens the card.
+export function gameWeekEvent(recap) {
+  if (!recap || !(recap.total > 0) || !recap.top) return null;
+  return { kind: 'game-week', week: String(recap.week || ''), total: Math.floor(recap.total), top: String(recap.top.title || ''),
+    captures: Math.max(0, Math.floor(recap.captures || 0)) };
 }
 
 // Pressing the summary of a game with captures opens the game overlay with them.
@@ -378,6 +386,8 @@ function capsuleText(activity, view, text) {
     case 'timer': return activity.status === 'paused' ? text('Paused') : activity.status === 'finished' ? text('Timer finished') : '';
     case 'game-reminder':
     case 'game-played':
+    case 'game-week':
+    case 'game-friends':
     case 'downloads':
     case 'file-jobs':
     case 'tool-result': return join([view.title, view.detail]);
@@ -436,6 +446,20 @@ function describe(activity, text, plural) {
       return { icon: 'controls/speed', tone: 'warning',
         title: plural(activity.count, '{count} stutter', '{count} stutters') + (activity.title ? ` · ${activity.title}` : ''),
         detail: causeText(activity.cause, activity.name, text), hoverIcon: 'controls/speed', hoverTitle: text('Show why') };
+    case 'game-week': {
+      const parts = [duration(activity.total, text)];
+      if (activity.top) parts.push(text('Mostly {game}', { game: activity.top }));
+      if (activity.captures > 0) parts.push(plural(activity.captures, '{count} capture', '{count} captures'));
+      return { icon: 'activity/leaderboard', tone: 'accent', title: text('Your week in games'), detail: parts.join(' · '),
+        hoverIcon: 'activity/leaderboard', hoverTitle: text('Show the card') };
+    }
+    case 'game-friends': {
+      const names = activity.names.slice(0, 2).join(', ') + (activity.count > 2 ? ' +' + (activity.count - 2) : '');
+      return { icon: 'activity/sports-esports', tone: 'accent',
+        title: activity.count === 1 ? text('{name} is playing', { name: names }) : text('{names} are playing', { names }),
+        detail: activity.game || text('Different games'),
+        hoverIcon: 'tools/chat-bubble', hoverTitle: activity.id ? text('Message') : text('Open friends') };
+    }
     case 'game-played':
       return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
         detail: text('Played {time}', { time: duration(activity.played, text) }) };

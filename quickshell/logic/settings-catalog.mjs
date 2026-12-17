@@ -645,7 +645,7 @@ export const pages = [
         { key: 'gameBreakAfter', kind: 'select', control: 'steps', document: 'interface', path: 'gameBreakAfter', default: 120,
           label: 'Break reminder', keywords: ['break', 'rest', 'hours', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt(0, 'Off'), opt(60, '1 h'), opt(90, '1.5 h'), opt(120, '2 h'), opt(180, '3 h')],
-          help: 'After this much play without a ten-minute pause, and again after each further stretch.' },
+          help: 'After this much play without a ten-minute pause, and again after each further stretch. In a game whose adapter reports rounds, it waits for the round to end.' },
         { key: 'gameLateAt', rare: true, kind: 'select', control: 'steps', document: 'interface', path: 'gameLateAt', default: 'off',
           label: 'Late reminder', keywords: ['late', 'night', 'sleep', 'bedtime', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt('off', 'Off'), opt('22:00', '22:00'), opt('23:00', '23:00'), opt('00:00', '00:00'), opt('01:00', '01:00')],
@@ -675,6 +675,12 @@ export const pages = [
         toggle('gameSaveBackups', 'interface', 'gameSaveBackups', 'Back up saves before updates', true, {
           keywords: ['save', 'saves', 'backup', 'back up', 'update', 'proton', 'prefix', 'restore', 'progress'],
           help: 'The first time a Steam game starts after it or its Proton was updated, Pentad packs its saves first, to ~/.local/share/pentad/save-backups, and keeps the last five. Pentad adds its launch option to your games for it.' }),
+        toggle('gameWeekCard', 'interface', 'gameWeekCard', 'Your week in games on Monday', true, {
+          keywords: ['week', 'recap', 'summary', 'stats', 'monday', 'card', 'share', 'play time'],
+          help: 'On Monday the island offers a card of last week: hours played, the game you played most, your longest session, clips and highlights. You can save it as a picture or send it to your phone. It needs play time on.' }),
+        toggle('gameFriends', 'interface', 'gameFriends', 'Friends playing', false, {
+          keywords: ['friends', 'steam', 'online', 'playing', 'together', 'party', 'invite', 'chat'],
+          help: 'When a Steam friend starts a game while you are not playing, the island says who and what, and pressing it opens your chat with them. It needs a Steam Web API key (steamcommunity.com/dev/apikey) saved in ~/.config/pentad/steam-api-key; Pentad asks Steam every three minutes.' }),
       ] },
       { id: 'graphics', label: 'Graphics', items: [
         toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {

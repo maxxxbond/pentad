@@ -4,6 +4,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import "../logic/game-hub.mjs" as Hub
+import "../logic/game-library.mjs" as Library
 import "../logic/game-adapters.mjs" as Adapters
 import "../logic/game-diagnostics.mjs" as Diagnostics
 import "../logic/game-graphics.mjs" as Graphics
@@ -234,6 +235,11 @@ QtObject {
         return !!cam && instantReplay.saveLast(cam.save, "", cam.from);
     }
     function takeMoment(event) {
+        // The end of a round is no highlight: it only lets a waiting break reminder out.
+        if (event && event.kind === "round") {
+            if (live && gameMode && typeof gameMode.roundEnded === "function") gameMode.roundEnded();
+            return false;
+        }
         // Every moment an adapter catches is a mark on the replay timeline, also when no clip is saved for it.
         if (live && instantReplay && typeof instantReplay.writeMark === "function" && event && typeof event.label === "string" && event.label)
             instantReplay.writeMark("highlight", event.label, { source: "adapter" });
@@ -454,6 +460,95 @@ QtObject {
         watchChanges: false
         printErrors: false
         onLoaded: root.playTime = Hub.parsePlayTime(root.playFile.text())
+    }
+
+    // ---- the week card ----
+
+    // Last finished week (Library.weekRecap); on Monday, or the first day after it the shell runs, the
+    // island offers it once (game-week.json keeps which week it offered).
+    property string today: Hub.dayOf(new Date())
+    readonly property var weekRecap: root.countPlayTime ? Library.weekRecap(root.playTime, root.today) : null
+    property string weekOffered: ""
+    property bool weekRead: false
+    // The overlay's Stats tab shows the card while this is set (the island's press sets it).
+    property bool weekOpen: false
+    signal weekReady(var recap)
+    function offerWeek() {
+        root.today = Hub.dayOf(new Date());
+        const recap = root.weekRecap;
+        if (!root.live || !root.settings.weekCard || !root.weekRead || !recap || recap.week === root.weekOffered) return;
+        if (root.gameMode && root.gameMode.playing) return;
+        root.weekOffered = recap.week;
+        root.weekFile.setText(JSON.stringify({ offered: recap.week }));
+        root.weekReady(recap);
+    }
+    function showWeek() {
+        if (!root.instantReplay) return;
+        root.weekOpen = true;
+        root.instantReplay.openHub("stats");
+    }
+    property Timer weekTimer: Timer {
+        interval: 10 * 60 * 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.live && root.countPlayTime && root.settings.weekCard
+        onTriggered: root.offerWeek()
+    }
+    property FileView weekFile: FileView {
+        path: root.live && root.settings.weekCard ? root.stateRoot + "/game-week.json" : ""
+        atomicWrites: true
+        watchChanges: false
+        printErrors: false
+        onLoaded: {
+            try {
+                const data = JSON.parse(root.weekFile.text());
+                root.weekOffered = data && typeof data.offered === "string" ? data.offered : "";
+            } catch (error) {
+                root.weekOffered = "";
+            }
+            root.weekRead = true;
+            root.offerWeek();
+        }
+        onLoadFailed: {
+            root.weekRead = true;
+            root.offerWeek();
+        }
+    }
+
+    // ---- friends playing ----
+
+    // Steam friends in a game now (tools/pentad_steam_friends.py), asked every three minutes while
+    // the setting is on and no game of the person's own is open. `friendsProblem` says why the list
+    // is empty ('no-key', 'no-account', 'denied', 'offline' or '').
+    property var friendsPlaying: null
+    property var friendsTold: ({})
+    property string friendsProblem: ""
+    signal friendsStarted(var event)
+    property Timer friendsTimer: Timer {
+        interval: 3 * 60 * 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.live && root.settings.friends && root.helpersDir !== "" && root.games.length === 0
+        onTriggered: if (!root.friendsProbe.running) root.friendsProbe.running = true
+        onRunningChanged: if (!running) root.friendsPlaying = null
+    }
+    property Process friendsProbe: Process {
+        command: ["python3", root.helpersDir + "/pentad_steam_friends.py"]
+        stdout: StdioCollector { id: friendsOut }
+        onExited: function(code) {
+            const answer = Hub.parseFriends(friendsOut.text);
+            root.friendsProblem = answer.problem;
+            if (!answer.ok) return;
+            const step = Hub.friendsStarted(root.friendsPlaying, answer.playing, root.friendsTold, Date.now());
+            root.friendsPlaying = answer.playing;
+            root.friendsTold = step.told;
+            const event = Hub.friendsEvent(step.started);
+            if (event && root.games.length === 0) root.friendsStarted(event);
+        }
+    }
+    // The press on the island: a chat with the one friend, else Steam's friends list.
+    function openFriend(id) {
+        Quickshell.execDetached(["xdg-open", /^7656\d{13}$/.test(String(id || "")) ? "steam://friends/message/" + id : "steam://open/friends"]);
     }
 
     // ---- Steam downloads ----

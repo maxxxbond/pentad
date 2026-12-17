@@ -482,3 +482,72 @@ export function achievementRows(achievements) {
 export function achievementShare(row) {
   return isObject(row) && whole(row.goal) > 0 ? Math.min(1, whole(row.value) / whole(row.goal)) : 0;
 }
+
+// --- The week card ---------------------------------------------------------------------------------
+
+// The Monday that starts the week a day belongs to.
+export function weekStart(day) {
+  const [year, month, date] = String(day).split('-').map(Number);
+  const weekday = (new Date(year, month - 1, date).getDay() + 6) % 7;
+  return shiftDay(day, -weekday);
+}
+
+// The last finished week (Monday to Sunday) before `today`, for the card the hub offers each Monday:
+// { week (its Monday), from, to, total, previous (the week before it), games (how many), top
+// { title, seconds, share }, days (seconds per day, Monday first), busiest (index of the day played
+// most), sessions, longest { title, played } | null, captures, highlights, latest (the latest a
+// session ended, minutes after 18:00 counted past midnight, so 01:30 is 450) | -1 }; null when less
+// than ten minutes were played that week.
+export function weekRecap(playTime, today) {
+  const to = shiftDay(weekStart(today), -1), from = shiftDay(to, -6);
+  const previousFrom = shiftDay(from, -7);
+  const games = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
+  const days = [0, 0, 0, 0, 0, 0, 0];
+  let previous = 0, count = 0, top = null;
+  for (const [key, game] of Object.entries(games)) {
+    if (!isObject(game) || !isObject(game.days)) continue;
+    let seconds = 0;
+    for (const [day, value] of Object.entries(game.days)) {
+      const amount = whole(value);
+      if (day >= from && day <= to) {
+        seconds += amount;
+        for (let index = 0; index < 7; index++) if (shiftDay(from, index) === day) days[index] += amount;
+      } else if (day >= previousFrom && day < from) previous += amount;
+    }
+    if (seconds <= 0) continue;
+    count++;
+    const title = String(game.title || key);
+    if (!top || seconds > top.seconds || (seconds === top.seconds && title.localeCompare(top.title) < 0)) top = { title, seconds };
+  }
+  const total = days.reduce((sum, value) => sum + value, 0);
+  if (total < 600 || !top) return null;
+  const sessions = (isObject(playTime) && Array.isArray(playTime.recent) ? playTime.recent : [])
+    .filter(item => isObject(item) && item.ended > 0)
+    .filter(item => { const day = dayOf(new Date(item.ended)); return day >= from && day <= shiftDay(to, 1); })
+    // A session that ended before five on the Monday after still belongs to Sunday night.
+    .filter(item => { const end = new Date(item.ended), day = dayOf(end);
+      return (day <= to || end.getHours() < 5) && !(day === from && end.getHours() < 5); });
+  const longest = sessions.reduce((best, item) => !best || item.played > best.played ? item : best, null);
+  let latest = -1;
+  for (const item of sessions) {
+    const end = new Date(item.ended);
+    const minutes = (end.getHours() + (end.getHours() < 5 ? 24 : 0)) * 60 + end.getMinutes() - 18 * 60;
+    if (minutes >= 0) latest = Math.max(latest, minutes);
+  }
+  return {
+    week: from, from, to, total, previous, games: count,
+    top: { title: top.title, seconds: top.seconds, share: total > 0 ? top.seconds / total : 0 },
+    days, busiest: days.indexOf(Math.max(...days)),
+    sessions: sessions.length,
+    longest: longest ? { title: longest.title, played: whole(longest.played) } : null,
+    captures: sessions.reduce((sum, item) => sum + whole(item.captures), 0),
+    highlights: sessions.reduce((sum, item) => sum + whole(item.highlights), 0),
+    latest,
+  };
+}
+
+// "01:30" for a weekRecap's `latest`.
+export function latestClock(minutes) {
+  const value = (whole(minutes) + 18 * 60) % (24 * 60);
+  return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+}

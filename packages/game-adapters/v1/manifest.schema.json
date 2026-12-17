@@ -62,7 +62,7 @@
           "emit": {
             "type": "object", "additionalProperties": false, "required": ["kind", "label", "weight"],
             "properties": {
-              "kind": { "enum": ["multikill", "ace", "mvp", "clutch", "boss", "win", "death", "achievement", "custom"] },
+              "kind": { "enum": ["multikill", "ace", "mvp", "clutch", "boss", "win", "death", "achievement", "round", "custom"] },
               "label": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Up to 40 characters are shown; {m.<group>} and {vars.<name>} are filled in." },
               "weight": { "type": "number", "minimum": 0, "maximum": 1 },
               "seconds": { "type": "integer", "minimum": 5, "maximum": 120, "description": "Clip length for a rule without a scope." }

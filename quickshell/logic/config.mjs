@@ -97,7 +97,7 @@ export const defaults = {
     gameFullscreen: graphicsDefaults.gameFullscreen, gameProfiles: {},
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
-    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf, gameHubColour: hubDefaults.gameHubColour, gameHubCutouts: hubDefaults.gameHubCutouts, gameDiagnostics: hubDefaults.gameDiagnostics, gameSaveBackups: hubDefaults.gameSaveBackups,
+    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf, gameHubColour: hubDefaults.gameHubColour, gameHubCutouts: hubDefaults.gameHubCutouts, gameDiagnostics: hubDefaults.gameDiagnostics, gameSaveBackups: hubDefaults.gameSaveBackups, gameWeekCard: hubDefaults.gameWeekCard, gameFriends: hubDefaults.gameFriends,
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
