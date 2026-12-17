@@ -25,6 +25,10 @@ QtObject {
     property bool welcomeOpen: false
     // Edit layout (shell/LayoutEditWindow.qml): the five sections as drop targets over the desktop.
     property bool layoutEditOpen: false
+    readonly property LayoutEditSession layoutEditSession: LayoutEditSession {
+        config: root.services.config
+        readOnly: root.services.preview === true || root.services.safeMode === true
+    }
     // The live bar of each output, by output name, for the layout editor.
     property var layoutBars: ({})
     function registerLayoutBar(outputId, bar) {

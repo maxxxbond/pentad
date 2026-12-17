@@ -69,7 +69,6 @@ Loader {
             }
             // Reserves no space, and a bottom bar's exclusive zone still lifts it clear of that bar.
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: 0
             // The card sits Metrics.overlayShadowRoom above the bottom edge; the room also keeps its shadow.
             implicitHeight: card.height + 2 * Metrics.overlayShadowRoom
             color: 'transparent'

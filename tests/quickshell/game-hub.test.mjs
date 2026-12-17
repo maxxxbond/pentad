@@ -4,8 +4,9 @@ import {
   addPlayTime, addSession, dayOf, downloadActivity, downloadRate, highlightSeconds, hubDefaults, hubSettings,
   keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseKeys, parsePlayTime,
   playTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
+  parseFriends, friendsStarted, friendsEvent, FRIEND_QUIET_MS,
 } from '../../quickshell/logic/game-hub.mjs';
-import { LENGTHS, SAVE_WINDOWS } from '../../quickshell/logic/instant-replay.mjs';
+import { LENGTHS, SAVE_WINDOWS, gameSettings, overlayStatus, replaySettings } from '../../quickshell/logic/instant-replay.mjs';
 import {
   graphicsSettings, profileSummary, refreshTarget, replayLengths, shellProfile, validGameProfiles, withGameProfile,
 } from '../../quickshell/logic/game-graphics.mjs';
@@ -42,10 +43,27 @@ test('a game profile also keeps the replay length, refresh rate and sound levels
   profiles = withGameProfile(profiles, 'steam-730', 'musicLevel', 25);
   assert.deepEqual(profiles, { 'steam-730': { refresh: 240, musicLevel: 25 } });
   const settings = graphicsSettings({ gameProfiles: profiles });
-  assert.deepEqual(shellProfile(settings, 'steam-730'), { replayLength: 0, refresh: 240, voiceLevel: -1, musicLevel: 25 });
-  assert.deepEqual(shellProfile(settings, 'steam-1'), { replayLength: 0, refresh: '', voiceLevel: -1, musicLevel: -1 });
+  assert.deepEqual(shellProfile(settings, 'steam-730'), { replayLength: 0, replayQuality: '', refresh: 240, voiceLevel: -1, musicLevel: 25, screen: '', fullscreen: false });
+  assert.deepEqual(shellProfile(settings, 'steam-1'), { replayLength: 0, replayQuality: '', refresh: '', voiceLevel: -1, musicLevel: -1, screen: '', fullscreen: false });
   assert.deepEqual(profileSummary({ replayLength: 120, refresh: 'max', voiceLevel: 50 }).map(part => part.text),
     ['Replay {length}', 'Fastest refresh', 'Voice {percent}%']);
+});
+
+test('a game can skip the replay buffer or keep its own replay quality', () => {
+  assert.equal(validGameProfiles({ 'steam-730': { replayLength: 'off', replayQuality: 'ultra' } }), true);
+  assert.equal(validGameProfiles({ 'steam-730': { replayQuality: 'best' } }), false);
+  let profiles = withGameProfile({}, 'steam-730', 'replayLength', 'off');
+  profiles = withGameProfile(profiles, 'steam-1', 'replayQuality', 'standard');
+  const settings = graphicsSettings({ gameProfiles: profiles });
+  assert.equal(shellProfile(settings, 'steam-730').replayLength, -1);
+  assert.equal(shellProfile(settings, 'steam-1').replayQuality, 'standard');
+  assert.deepEqual(profileSummary({ replayLength: 'off', replayQuality: 'ultra' }).map(part => part.text), ['Not recorded']);
+  assert.deepEqual(profileSummary({ replayQuality: 'ultra' }).map(part => part.text), ['Ultra quality clips']);
+  const base = replaySettings({ replayBuffer: true, replayLength: 30, replayQuality: 'high' });
+  assert.equal(gameSettings(base, 0, ''), base);
+  assert.equal(gameSettings(base, -1, '').seconds, 30);
+  assert.deepEqual([gameSettings(base, 120, 'ultra').seconds, gameSettings(base, 120, 'ultra').quality], [120, 'ultra']);
+  assert.equal(overlayStatus({ settings: base, enabled: true, gameOpen: true, skipped: true }).title, 'Not recorded for this game');
 });
 
 test('the refresh rate for a game is the fastest mode at the screen size, or the one at or below the choice', () => {
@@ -118,16 +136,16 @@ test('play time is kept per game and day for 60 days', () => {
   assert.deepEqual(parsePlayTime('nope'), { games: {} });
 });
 
-test('finished sessions are kept for the hub, the newest 40', () => {
+test('finished sessions are kept for the hub, the newest 80', () => {
   let history = parsePlayTime('{"games":{},"recent":[{"title":"CS2","played":600,"ended":5},{"title":""}]}');
   assert.deepEqual(history.recent, [{ title: 'CS2', key: '', played: 600, ended: 5 }]);
-  history = addSession(history, { kind: 'game-summary', title: 'Dota 2', played: 3600, fps: 143.6, low1: 90 }, 'steam-570', 99);
-  assert.deepEqual(history.recent[1], { title: 'Dota 2', key: 'steam-570', played: 3600, ended: 99, fps: 143, low1: 90 });
+  history = addSession(history, { kind: 'game-summary', title: 'Dota 2', played: 3600, fps: 143.6, low1: 90, captures: 3, highlights: 2 }, 'steam-570', 99);
+  assert.deepEqual(history.recent[1], { title: 'Dota 2', key: 'steam-570', played: 3600, ended: 99, fps: 143, low1: 90, captures: 3, highlights: 2 });
   history = addPlayTime(history, 'steam-570', 'Dota 2', '2026-12-05', 60);
   assert.equal(history.recent.length, 2);
-  for (let index = 0; index < 50; index++) history = addSession(history, { title: 'G', played: 60 }, '', 100 + index);
-  assert.equal(history.recent.length, 40);
-  assert.equal(history.recent[39].ended, 149);
+  for (let index = 0; index < 90; index++) history = addSession(history, { title: 'G', played: 60 }, '', 100 + index);
+  assert.equal(history.recent.length, 80);
+  assert.equal(history.recent[79].ended, 189);
 });
 
 test('Steam downloads show their progress on the island', () => {
@@ -184,4 +202,25 @@ test('private surfaces are blurred only where and while they showed', () => {
   assert.deepEqual(redactions(spans, 'DP-1', 20000, 30000), []);
   assert.equal(redactions(spans, 'HDMI-A-1', 0, 30000)[0].to, 30);
   assert.equal(keepSpans(spans, 2000000, 60000).length, 1);
+});
+
+test('the island tells when a Steam friend starts a game, once per game in half an hour', () => {
+  const zed = { id: '76561198000000003', name: 'Zed', game: 'Counter-Strike 2', appid: '730' };
+  const ann = { id: '76561198000000004', name: 'Ann', game: 'Counter-Strike 2', appid: '730' };
+  assert.deepEqual(parseFriends('{"ok":true,"playing":[{"id":"76561198000000003","name":"Zed","game":"Counter-Strike 2","appid":"730"},{"id":"x"}]}'),
+    { ok: true, playing: [zed], problem: '' });
+  assert.deepEqual(parseFriends('{"ok":false,"problem":"no-key"}'), { ok: false, playing: [], problem: 'no-key' });
+  let step = friendsStarted(null, [zed], {}, 0);
+  assert.deepEqual(step.started, []);
+  step = friendsStarted([zed], [zed, ann], step.told, 1000);
+  assert.deepEqual(step.started, [ann]);
+  step = friendsStarted([zed], [], step.told, 2000);
+  step = friendsStarted([], [ann], step.told, 3000);
+  assert.deepEqual(step.started, [], 'the same game again within half an hour');
+  step = friendsStarted([], [ann], step.told, 1000 + FRIEND_QUIET_MS);
+  assert.deepEqual(step.started, [ann]);
+  assert.deepEqual(friendsEvent([zed]), { kind: 'game-friends', names: ['Zed'], count: 1, game: 'Counter-Strike 2', id: zed.id });
+  assert.deepEqual(friendsEvent([zed, Object.assign({}, ann, { game: 'Dota 2', appid: '570' })]),
+    { kind: 'game-friends', names: ['Zed', 'Ann'], count: 2, game: '', id: '' });
+  assert.equal(friendsEvent([]), null);
 });

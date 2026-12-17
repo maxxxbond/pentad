@@ -16,6 +16,8 @@ ShellRoot {
     NavigationHost { services: root.services }
     SpotlightHost { services: root.services }
     StashHost { services: root.services }
+    ShelfHost { services: root.services }
+    RingHost { services: root.services }
     CheatsheetHost { services: root.services }
     SubmapHintHost { services: root.services }
     ScreenshotHost { services: root.services }
@@ -56,7 +58,7 @@ ShellRoot {
         }
     }
     Loader {
-        active: !root.services.preview && !root.services.safeMode
+        active: !root.services.preview && !root.services.safeMode && root.services.compositor.capabilities.globalShortcuts
         sourceComponent: Component { NavigationShortcuts { services: root.services } }
     }
     Loader {

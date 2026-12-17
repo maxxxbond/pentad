@@ -1,7 +1,6 @@
 import QtQuick
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
 import '../logic/spotlight-apps.mjs' as Apps
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-dispatch.mjs' as Dispatch
@@ -125,9 +124,11 @@ QtObject {
         ...(selectedResult.category === 'source' ? selectedResult.actions.slice(1).map((item, index) => ({
             id: 'source-' + (index + 1), label: tr(item.label), shortcut: '' })) : []),
         ...(selectedResult.category === 'file' ? [
-            { id: 'reveal', label: tr('Show in folder'), shortcut: '' },
+            { id: 'reveal', label: tr('Show in folder'), shortcut: 'Shift+Enter' },
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
-        { id: 'details', label: tr('Show details'), shortcut: 'Ctrl+Space' }
+        { id: 'details', label: Search.quickLookUri(selectedResult) ? tr('Preview') : tr('Show details'), shortcut: 'Ctrl+Space' },
+        ...(selectedResult.category === 'web' && packageUrl
+            ? [{ id: 'find-package', label: tr('Search Arch Packages'), shortcut: '' }] : [])
         ] : [])
     ]
     // What Enter, Shift+Enter and Tab do for the selection, for the hints at the foot of the preview.
@@ -136,6 +137,7 @@ QtObject {
         ...(appWindowFor(selectedResult) ? [{ id: 'new-window', label: tr('New window'), keys: '⇧↵' }]
             : selectedResult.category === 'clipboard' && clipboardPastes ? [{ id: 'copy', label: tr('Copy'), keys: '⇧↵' }]
             : selectedResult.category === 'clipboard' && pasteTarget ? [{ id: 'paste', label: tr('Paste'), keys: '⇧↵' }]
+            : Search.quickLookUri(selectedResult) ? [{ id: 'details', label: tr('Preview'), keys: 'Ctrl+Space' }]
             : selectedResult.category === 'file' ? [{ id: 'reveal', label: tr('Show in folder'), keys: '⇧↵' }] : []),
         { id: 'more', label: tr('More actions'), keys: 'Tab' }
     ]
@@ -213,9 +215,9 @@ QtObject {
     readonly property var dismissEvents: ['focusedmon', 'focusedmonv2', 'workspace', 'workspacev2',
         'movewindow', 'movewindowv2', 'fullscreen', 'changefloatingmode', 'submap']
     property Connections hyprlandConnections: Connections {
-        target: Hyprland
+        target: root.services.compositor
         function onFocusedMonitorChanged() {
-            const monitor = Hyprland.focusedMonitor;
+            const monitor = root.services.compositor.focusedMonitor;
             if (root.visible && monitor && monitor.name !== root.outputName && root.pointerSeen) root.close();
         }
         function onRawEvent(event) {
@@ -415,13 +417,17 @@ QtObject {
             settleQuery(token);
             return;
         }
+        const layoutQueries = services.config.documents.spotlight?.layoutFallback === true
+            ? Sources.layoutSearchQueries(query, services.desktop?.keyboardLayoutValue, sources) : [];
         const providers = Search.createDefaultProviders({
+            layoutQueries: layoutQueries,
             // A game the games source lists replaces its launcher's desktop shortcut.
             apps: Sources.withoutSourceDuplicates(catalog, sources.some(source => source.id === 'games') ? [sourceItems.games] : []), clipboard: clipboard, emojiRecords: emojiRecords, emoji: emojiOptions, files: files, filesQuery: filesQuery,
+            webTitle: text => tr('Search the web for {query}', { query: text }),
             options: services.config.documents.spotlight || {}
         });
         providers.push(Sources.createCommandsProvider(commands, (source, args) => tr(source, args)));
-        if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog));
+        if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog, layoutQueries));
         for (const source of sources) if (sourceItems[source.id]?.length)
             providers.push(Sources.createSourceProvider(source, sourceItems[source.id], sourceAnswered[source.id] || ''));
         dispatcher = Dispatch.createSearchDispatcher(providers);
@@ -554,6 +560,7 @@ QtObject {
     }
     function group(result) {
         if (!result) return '';
+        if (result.layoutQuery) return tr('Other layout: {query}', { query: result.layoutQuery });
         if (!query.trim() && result.category === 'app') {
             if (history.pinned.includes(result.id)) return tr('Pinned');
             if (history.recent.some(item => item.id === result.id)) return tr('Recent');
@@ -562,6 +569,25 @@ QtObject {
             clipboard: tr('Clipboard'), emoji: 'Emoji', file: tr('Files'),
             web: tr('Web search'), window: tr('Windows'), command: tr('Commands'),
             source: result.group || '' })[result.category] || '';
+    }
+    // External search is deliberately outside ranking, launch history and default Enter.
+    readonly property string packageUrl: visible && !pending && query === rankedQuery && page !== 'details'
+        && !services.safeMode && !services.preview && !sources.some(source => Sources.sourceQueryText(query, source) !== null)
+        ? Search.packageSearchUrl(query, results, services.config.documents.spotlight) : ''
+    function findPackage(expectedUrl) {
+        if (!expectedUrl || expectedUrl !== packageUrl) return false;
+        page = 'results';
+        const token = session.token();
+        actionPending = true;
+        error = ''; status = '';
+        request({ operation: 'spawn', argv: ['xdg-open', expectedUrl] }, reply => {
+            if (!session.live(token)) return;
+            actionPending = false;
+            if (!session.current(token)) return;
+            if (reply.ok) close();
+            else error = tr('Could not open Arch Packages.');
+        });
+        return true;
     }
     function runAction(id) {
         if (id === 'mode-app' || id === 'mode-clipboard' || id === 'mode-emoji' || id === 'mode-command') {
@@ -573,7 +599,9 @@ QtObject {
         } else if (pending) {
             return;
         } else if (id === 'pin') pin();
-        else if (id === 'details') showDetails();
+        else if (id === 'find-package') {
+            if (page === 'actions' && selectedResult?.category === 'web') findPackage(packageUrl);
+        } else if (id === 'details') showDetails();
         else if (id === 'copy-path') activate(selectedIndex, false, true);
         else if (id === 'copy') activate(selectedIndex, false, false, false, false);
         else if (id === 'paste') activate(selectedIndex, false, false, false, true);

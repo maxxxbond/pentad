@@ -194,6 +194,25 @@ export function findWorkspace(workspaces, id) {
     return workspaces.find(workspace => workspace.id === id);
 }
 
+// "Here" is the screen hosting the Board, even if focus has since changed. A window
+// may still be listed after its monitor disappears. Only the destination must be live.
+export function moveHereDestination(snapshot, ref, outputId) {
+    if (!outputId || !ref?.instanceId || !addressPattern.test(ref.address)) return '';
+    const desktop = snapshot?.desktop;
+    const output = desktop?.outputs?.find(item => item.id === outputId);
+    if (!output?.name || !output.activeWorkspaceId || !desktop.workspaces) return '';
+    const client = snapshot.clients?.find(item => item.address === ref.address && item.instanceId === ref.instanceId);
+    if (!client || client.mapped === false || client.hidden || !Array.isArray(client.grouped) || !canMoveClient(client))
+        return '';
+    const source = findWorkspace(desktop.workspaces, client.workspaceId);
+    const target = findWorkspace(desktop.workspaces, output.activeWorkspaceId);
+    const special = workspace => workspace.special || /^special(:|$)/.test(workspace.id);
+    if (!source || !target || special(source) || special(target) || source.id === target.id
+            || source.monitor === output.name || client.monitorId === output.name
+            || target.monitor !== output.name || !workspaceSelector(target)) return '';
+    return target.id;
+}
+
 export function confirmOverviewCommand(pending, snapshot, activeWorkspaceId, now) {
     if (!pending || typeof pending !== 'object') return { ok: false, reason: 'unsupported' };
     const clients = snapshot && Array.isArray(snapshot.clients) ? snapshot.clients : [];

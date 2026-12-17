@@ -1,5 +1,6 @@
 OutputHost 1.0 OutputHost.qml
 BarWindow 1.0 BarWindow.qml
+HeldScreen 1.0 HeldScreen.qml
 IpcBridge 1.0 IpcBridge.qml
 LayoutEditWindow 1.0 LayoutEditWindow.qml
 PopupManager 1.0 PopupManager.qml
@@ -7,6 +8,8 @@ SurfaceHost 1.0 SurfaceHost.qml
 ActivityStage 1.0 ActivityStage.qml
 NavigationHost 1.0 NavigationHost.qml
 SpotlightHost 1.0 SpotlightHost.qml
+SpotlightSelectionBar 1.0 SpotlightSelectionBar.qml
+SpotlightQuickLook 1.0 SpotlightQuickLook.qml
 SpotlightEmojiGrid 1.0 SpotlightEmojiGrid.qml
 NavigationShortcuts 1.0 NavigationShortcuts.qml
 ScreenshotHost 1.0 ScreenshotHost.qml
@@ -30,3 +33,7 @@ WelcomeWindow 1.0 WelcomeWindow.qml
 WelcomeHost 1.0 WelcomeHost.qml
 GameOverlayHost 1.0 GameOverlayHost.qml
 GameToastHost 1.0 GameToastHost.qml
+RingHost 1.0 RingHost.qml
+RingWindow 1.0 RingWindow.qml
+ShelfHost 1.0 ShelfHost.qml
+ShelfWindow 1.0 ShelfWindow.qml

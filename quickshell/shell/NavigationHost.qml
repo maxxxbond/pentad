@@ -1,8 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.components
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import '../features/overview' as Overview
 import '../features/windowswitcher' as Switcher
@@ -23,7 +23,6 @@ Variants {
         screen: modelData
         visible: ownsOutput && navigation.active && navigation.revealed
         anchors { top: true; bottom: true; left: true; right: true }
-        exclusiveZone: 0
         exclusionMode: ExclusionMode.Ignore
         color: 'transparent'
         WlrLayershell.namespace: 'pentad-navigation'
@@ -58,6 +57,17 @@ Variants {
                     window.navigation.activateSelected(); event.accepted = true;
                 } else if (window.navigation.mode !== 'overview' && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
                     window.navigation.stepSwitcher(event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
+                } else if (window.navigation.mode !== 'overview' && event.key === Qt.Key_Down) {
+                    window.navigation.openSwitcherStack(); event.accepted = true;
+                } else if (window.navigation.mode !== 'overview' && event.key === Qt.Key_Up) {
+                    window.navigation.foldSwitcherStack(); event.accepted = true;
+                }
+            }
+            // Without Hyprland's key observers the switcher itself sees Alt let go: it holds the keyboard.
+            Keys.onReleased: function(event) {
+                if (host.services.compositor.capabilities.globalShortcuts || window.navigation.mode === 'overview') return;
+                if (event.key === Qt.Key_Alt || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+                    window.navigation.commit(); event.accepted = true;
                 }
             }
             MouseArea { anchors.fill: parent; onClicked: window.navigation.cancel() }
@@ -88,7 +98,7 @@ Variants {
                 Switcher.WindowSwitcher { services: host.services; navigation: window.navigation; screenHeight: keys.height }
             }
         }
-        HyprlandFocusGrab {
+        OutsideGrab {
             active: window.visible
             windows: [window]
             onCleared: if (window.visible) window.navigation.cancel()

@@ -18,6 +18,7 @@ QtObject {
     property var apiVersion
     property var state
     property var calendarSources
+    property var compositor
     property var hyprland
     property var audio
     property var power
@@ -25,6 +26,9 @@ QtObject {
     property var session
     property var weather
     property var chat: null
+    property var assistant: null
+    property var changeJournal: null
+    property var gameDiagnostics: null
     property var tray
     property var settings
     property var media
@@ -49,6 +53,8 @@ QtObject {
     property var quickSettings
     property var systemSettings
     property var networkSettings
+    property var networkRate
+    property var privateNetworks
     property var displays
     property var inputSettings
     property var calendars

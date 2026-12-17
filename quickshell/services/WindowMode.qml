@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/window-mode.mjs" as Rules
 
 // Settings → Windows: tiled or floating windows (logic/window-mode.mjs).
@@ -15,10 +14,14 @@ import "../logic/window-mode.mjs" as Rules
 // Preview runs nothing; safe mode never applies.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property bool preview: false
     property bool safeMode: false
-    readonly property bool enabled: !preview && !safeMode
+    readonly property bool enabled: !preview && !safeMode && root.compositor.capabilities.runtimeConfig
     readonly property bool ready: !!config && !!config.documentStates && !!config.documentStates.interface && config.documentStates.interface.kind === 'ready'
     readonly property string mode: Rules.normalizeMode(config && config.documents && config.documents.interface ? config.documents.interface.windowMode : '')
     // The mode last applied; '' until the first apply, so start-up applies without lifting windows.
@@ -42,7 +45,7 @@ QtObject {
             return;
         root.applied = current;
         if (current === 'float') {
-            root.run([Rules.ruleCommand(!!Hyprland.usingLua)]);
+            root.run([Rules.ruleCommand(!!root.compositor.usingLua)]);
             // Only a change made while Pentad runs lifts open windows; a start in floating mode
             // leaves the windows the user arranged since.
             if (previous === 'tile')
@@ -54,7 +57,7 @@ QtObject {
     }
     function applyRule() {
         if (root.enabled && root.ready && root.mode === 'float')
-            root.run([Rules.ruleCommand(!!Hyprland.usingLua)]);
+            root.run([Rules.ruleCommand(!!root.compositor.usingLua)]);
     }
 
     // ---- reading windows ----
@@ -79,7 +82,7 @@ QtObject {
             const text = String(readerOut.text || '');
             const purpose = root.reader.purpose;
             if (code === 0 && text.length <= 4 * 1024 * 1024) {
-                const usingLua = !!Hyprland.usingLua;
+                const usingLua = !!root.compositor.usingLua;
                 if (purpose === 'lift') {
                     const addresses = Rules.tiledWindows(text).slice(0, 200);
                     root.lifted = root.lifted.concat(addresses.filter(address => root.lifted.indexOf(address) < 0));
@@ -129,7 +132,7 @@ QtObject {
 
     // A config reload drops runtime rules; floating mode adds its rule again.
     property Connections hyprEvents: Connections {
-        target: Hyprland
+        target: root.compositor
         enabled: root.enabled
         function onRawEvent(event) {
             if (event && event.name === 'configreloaded')

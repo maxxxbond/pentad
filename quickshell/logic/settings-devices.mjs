@@ -1,5 +1,5 @@
 // Presentation helpers for the device pages of the settings window (Network, Sound, Power).
-import { familyIcon, familyOfName } from './gamepad.mjs';
+import { deviceIconFile } from './accessories.mjs';
 
 const profileNames = Object.freeze({
   'power-saver': 'Power saver',
@@ -45,16 +45,8 @@ export function bluetoothError(reason, text) {
   return names ? text(names) : text('Could not finish the Bluetooth action') + ' (' + (reason || 'failed') + ')';
 }
 
-// The icon (in assets/icons/material/devices/) for a Bluetooth device kind from QuickSettings.
-const kindIcons = Object.freeze({
-  earbuds: 'earbuds', headphones: 'headphones', headset: 'headset-mic', speaker: 'speaker', phone: 'smartphone',
-  tablet: 'tablet', laptop: 'computer', computer: 'computer', desktop: 'desktop-windows', keyboard: 'keyboard',
-  mouse: 'mouse', gamepad: 'sports-esports', watch: 'watch', tv: 'tv', printer: 'print', camera: 'photo-camera',
-});
 export function bluetoothKindIcon(kind, name = '') {
-  if (kind === 'gamepad' && name) return familyIcon(familyOfName(name)).replace(/^devices\//, '') + '-symbolic.svg';
-  // The QML engine has no Object.hasOwn.
-  return (Object.prototype.hasOwnProperty.call(kindIcons, kind) ? kindIcons[kind] : 'bluetooth') + '-symbolic.svg';
+  return deviceIconFile(kind, name);
 }
 
 // The main action of a device row, shown as an icon button with a hint.

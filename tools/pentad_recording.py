@@ -14,6 +14,12 @@ import tempfile
 import time
 
 
+class RecordingError(ValueError):
+    def __init__(self, reason, message):
+        super().__init__(message)
+        self.reason = reason
+
+
 def emit(event, **values):
     print(json.dumps({"event": event, **values}), flush=True)
 
@@ -42,12 +48,17 @@ def microphones(values):
 
 
 def devices():
+    capabilities = {"mixing": shutil.which("ffmpeg") is not None, "recorder": shutil.which("wf-recorder") is not None}
     try:
         inputs = microphones(sources())
-        return {"ok": True, "microphones": inputs, "mixing": shutil.which("ffmpeg") is not None}
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {"ok": False, "microphones": [], "mixing": shutil.which("ffmpeg") is not None,
-                "message": "Audio devices are unavailable. Check the audio service and pactl."}
+        return {**capabilities, "ok": False, "microphones": [], "defaultMicrophone": ""}
+    try:
+        default = pactl("get-default-source").strip() if inputs else ""
+    except (OSError, ValueError, subprocess.SubprocessError):
+        default = ""
+    return {**capabilities, "ok": True, "microphones": inputs,
+            "defaultMicrophone": default if any(value["id"] == default for value in inputs) else ""}
 
 
 def audio_sources(mode, microphone):
@@ -59,12 +70,12 @@ def audio_sources(mode, microphone):
     if mode in ("system", "both"):
         system = pactl("get-default-sink").strip() + ".monitor"
         if system not in names:
-            raise ValueError("The system audio source is unavailable")
+            raise RecordingError("record-audio-unavailable", "The system audio source is unavailable")
     mic = ""
     if mode in ("microphone", "both"):
         mic = microphone or pactl("get-default-source").strip()
         if mic not in {value["id"] for value in microphones(values)}:
-            raise ValueError("The selected microphone is unavailable. Choose a microphone and try again.")
+            raise RecordingError("record-microphone-missing", "The selected microphone is unavailable. Choose a microphone and try again.")
     return system, mic
 
 
@@ -72,7 +83,9 @@ def recorder_command(path, geometry, output, source):
     command = ["wf-recorder"]
     if source:
         command.append("--audio=" + source)
-    command.extend(["-g", geometry] if geometry else ["-o", output])
+    command.extend(["-o", output])
+    if geometry:
+        command.extend(["-g", geometry])
     return command + ["-f", str(path)]
 
 
@@ -118,14 +131,22 @@ def record(args):
     path = Path(args.path)
     if not path.is_absolute() or path.exists():
         raise ValueError("The recording path is invalid or already exists")
-    if args.geometry and not re.fullmatch(r"-?\d+,-?\d+ [1-9]\d*x[1-9]\d*", args.geometry):
-        raise ValueError("The recording area is invalid")
-    if args.output and (len(args.output) > 1024 or any(ord(c) < 32 for c in args.output)):
+    if args.geometry is not None:
+        area = re.fullmatch(r"(-?[0-9]{1,10}),(-?[0-9]{1,10}) ([1-9][0-9]{0,9})x([1-9][0-9]{0,9})", args.geometry)
+        if not area:
+            raise ValueError("The recording area is invalid")
+        x, y, width, height = map(int, area.groups())
+        if not all(-2**31 <= value < 2**31 for value in (x, y, width, height, x + width, y + height)):
+            raise ValueError("The recording area is invalid")
+    # wf-recorder reserves "interactive" as its unspecified output. Never pass it or omit -o,
+    # even with a region: a different monitor may occupy those same coordinates now.
+    if (not args.output or args.output.strip() != args.output or args.output == "interactive"
+            or len(args.output) > 1024 or any(ord(c) < 32 or ord(c) == 127 for c in args.output)):
         raise ValueError("The recording output is invalid")
     if not shutil.which("wf-recorder"):
-        raise ValueError("Screen recording needs wf-recorder")
+        raise RecordingError("record-recorder-missing", "Screen recording needs wf-recorder")
     if args.audio == "both" and not shutil.which("ffmpeg"):
-        raise ValueError("Recording system audio and a microphone together needs FFmpeg")
+        raise RecordingError("record-mixer-missing", "Recording system audio and a microphone together needs FFmpeg")
     stopped = False
 
     def request_stop(_signum, _frame):
@@ -209,9 +230,8 @@ def main(argv=None):
     capture.add_argument("--path", required=True)
     capture.add_argument("--audio", choices=("none", "system", "microphone", "both"), default="system")
     capture.add_argument("--microphone", default="")
-    target = capture.add_mutually_exclusive_group(required=True)
-    target.add_argument("--geometry")
-    target.add_argument("--output")
+    capture.add_argument("--geometry")
+    capture.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "devices":
@@ -221,7 +241,7 @@ def main(argv=None):
         return 0
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         message = str(error) if isinstance(error, ValueError) else "Recording failed. Check the audio service and required programs."
-        emit("error", message=message)
+        emit("error", reason=getattr(error, "reason", "unavailable"), message=message)
         return 1
 
 

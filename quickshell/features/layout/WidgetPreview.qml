@@ -22,13 +22,21 @@ Item {
     required property string slot
     property string size: ""
     property string outputId: ""
+    // The state to show ("ready", "unavailable" or "error"), or "" for the widget's own. A view that
+    // draws the states says so with `previewStates: true`; the stand-in face draws them always.
+    property string previewState: ""
     // For the stand-in face.
     property string name: ""
     property url iconSource: ""
+    // The stand-in face's size; "" keeps the editor's row in a menu and label on the bar.
+    property string faceSize: ""
 
     readonly property bool menu: zone === "left-menu" || zone === "right-menu"
     // The view has something to show; otherwise the face stands in.
     readonly property bool drawn: host.view !== null && host.diagnostic === "" && host.implicitWidth > 0 && host.implicitHeight > 0
+    // A view is any widget's own type, so it is read as a plain value.
+    readonly property var view: host.view
+    readonly property bool showsStates: !drawn || view.previewStates === true
     implicitWidth: menu ? 0 : drawn ? host.implicitWidth + Metrics.space2 : face.implicitWidth
     implicitHeight: drawn ? host.implicitHeight : face.implicitHeight
 
@@ -48,7 +56,8 @@ Item {
                 compact: false,
                 preview: true,
                 placementZone: root.zone,
-                placementSize: root.size
+                placementSize: root.size,
+                previewState: root.previewState
             })
         services: root.services
         registry: root.services.plugins
@@ -59,10 +68,11 @@ Item {
         width: root.menu ? root.width : implicitWidth
         anchors.verticalCenter: parent.verticalCenter
         menu: root.menu
-        size: root.menu ? "row" : "label"
+        size: root.faceSize !== "" ? root.faceSize : root.menu ? "row" : "label"
         iconSource: root.iconSource
         title: root.name
         value: root.menu ? "" : root.name
+        status: root.previewState !== "" ? root.previewState : "ready"
     }
     // The widget underneath stays still: no hover, press or wheel reaches it. The editor lays its
     // own covers above this one.

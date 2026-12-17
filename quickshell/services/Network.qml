@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import Quickshell.Networking
+import qs.components
 import "../logic/network.mjs" as NetworkLogic
 
 QtObject {
@@ -41,7 +42,13 @@ QtObject {
     readonly property var actualWifiEnabled: wifiReadbackRequired
         ? (wifiReadbackReady && wifiReadbackKnown ? confirmedWifiEnabled : null)
         : (backendReady ? nativeBackend.wifiEnabled : null)
-    readonly property var state: {
+    // While NetworkManager scans, every access point reports its signal on its own, many times a
+    // second. Views read the settled copy, published only when the data changed and at most five
+    // times a second; the live network handles are not compared (logic/live-lists.mjs).
+    readonly property var state: settledState.value || liveState
+    property SettledValue settledState: SettledValue { source: root.liveState; skip: ["network"] }
+    onCommandFinished: settledState.flush()
+    readonly property var liveState: {
         if (!backendReady) {
             let reason = preview ? "preview" : "service-missing";
             if (nativeBackendAvailable && ownerProbeEnabled) reason = ownerProbeReason;
@@ -386,8 +393,10 @@ QtObject {
         if (isCurrentOperation(requestId)) {
             device.scannerEnabled = true;
             Qt.callLater(function() {
-                if (NetworkLogic.requestIsCurrent(operation, requestId, devicePresent(device)))
-                    finishOperation(true, "");
+                if (!NetworkLogic.requestIsCurrent(operation, requestId)) return;
+                if (!devicePresent(device)) finishOperation(false, "device-removed");
+                else if (!device.scannerEnabled) finishOperation(false, "scan-unavailable");
+                else finishOperation(true, "");
             });
         }
         return requestId;
@@ -399,9 +408,9 @@ QtObject {
         const requestId = `network-${nextRequestId++}`;
         if (device.scannerEnabled) device.scannerEnabled = false;
         Qt.callLater(function() {
-            if (devicePresent(device) && !device.scannerEnabled)
-                commandFinished(requestId, { ok: true });
-            else commandFinished(requestId, { ok: false, reason: "device-removed" });
+            if (!devicePresent(device)) commandFinished(requestId, { ok: false, reason: "device-removed" });
+            else if (device.scannerEnabled) commandFinished(requestId, { ok: false, reason: "scan-unavailable" });
+            else commandFinished(requestId, { ok: true });
         });
         return requestId;
     }

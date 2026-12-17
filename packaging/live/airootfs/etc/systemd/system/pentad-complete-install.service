@@ -1,0 +1,20 @@
+# First start of an installed system only: puts back the files the live image leaves out to stay small
+# (manuals, documentation, C headers, font weights) by reinstalling the packages they belong to, with
+# a full system update, as soon as there is a network. It runs until it has succeeded once.
+[Unit]
+Description=Complete the Pentad installation (files left out of the live image)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/var/lib/pentad/complete-install
+
+[Service]
+Type=oneshot
+# Exists while an attempt runs (also across the daemon-reexec a systemd update makes); the session's
+# session-start waits on it before it starts Pentad.
+RuntimeDirectory=pentad-complete-install
+ExecStart=/usr/lib/pentad-live/complete-install
+Restart=on-failure
+RestartSec=5min
+
+[Install]
+WantedBy=multi-user.target

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HUB_TABS, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
-  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats }
+import { HUB_TABS, weekRecap, weekStart, latestClock, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
+  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementShowcase, percentText, steamAppId }
   from '../../quickshell/logic/game-library.mjs';
 
 test('the hub opens on what runs now during a game, else on the library; LB and RB wrap', () => {
@@ -154,4 +154,96 @@ test('Fortnite names what Easy Anti-Cheat misses, Secure Boot first', async () =
   assert.equal(anticheatProblem(null, fortnite, kernelOnly), "Fortnite can't start yet. Missing: kexec switched off");
   const many = { ready: false, checks: ['uefi', 'secure-boot', 'tpm', 'iommu', 'kexec'].map(id => ({ id, state: 'missing', label: id })) };
   assert.equal(anticheatProblem(null, fortnite, many), "Fortnite can't start yet. Missing: secure-boot, uefi, tpm +2 more");
+});
+
+test('achievements: only what Steam records, rarest and latest unlocked, then the nearest locked', () => {
+  assert.equal(steamAppId({ key: 'steam-730' }), '730');
+  assert.equal(steamAppId({ key: 'heroic-x' }), '');
+  assert.equal(achievementShowcase(null), null);
+  assert.equal(achievementShowcase({ total: 0, unlocked: 0, items: [] }), null, 'a game without achievements');
+  const item = (name, unlocked, time, percent, hidden = false) => ({ name, icon: name + '.jpg', gray: name + '-gray.jpg', unlocked, time, percent, hidden });
+  const show = achievementShowcase({ total: 6, unlocked: 3, items: [
+    item('Common', true, 1000, 75.3), item('Rare', true, 2000, 5.4), item('Newest', true, 3000, 40),
+    item('Near', false, 0, 60), item('Far', false, 0, 3.5), item('Secret', false, 0, 50, true)] }, 5);
+  assert.equal(show.share, 0.5);
+  assert.equal(show.rarest.name, 'Rare');
+  assert.equal(show.latest.name, 'Newest');
+  assert.deepEqual(show.shelf.map(entry => entry.name), ['Newest', 'Rare', 'Common', 'Near', 'Far'], 'a hidden locked one keeps its secret');
+  assert.deepEqual(achievementShowcase({ total: 6, unlocked: 3, items: [item('A', true, 3, 1), item('B', true, 2, 1), item('C', true, 1, 1),
+    item('X', false, 0, 9), item('Y', false, 0, 8)] }, 4).shelf.map(entry => entry.name), ['A', 'B', 'X', 'Y'], 'half and half');
+  const bare = achievementShowcase({ total: 1, unlocked: 1, items: [item('Only', true, 0, -1)] });
+  assert.equal(bare.rarest, null, 'no rarity known');
+  assert.equal(bare.latest, null, 'no unlock time kept');
+  assert.equal(percentText(null, 5.43), '5.4%');
+  assert.equal(percentText(null, 0.04), '<0.1%');
+  assert.equal(percentText(null, -1), '');
+});
+
+test('moment tags come from the clip-moments file and follow a clip to its exports', async () => {
+  const { parseMoments, tagOf, captureTags, groupsTagged } = await import('../../quickshell/logic/game-library.mjs');
+  const moments = parseMoments(JSON.stringify({ 'Replay_1.mp4': '3 kills', 'Replay_2.mp4': 'Ace', 'Replay_3.mp4': '3 kills',
+    'bad/name.mp4': 'x', 'Replay_4.mp4': '  \u0001 ', 'Replay_5.mp4': 7 }));
+  assert.deepEqual(moments, { 'Replay_1.mp4': '3 kills', 'Replay_2.mp4': 'Ace', 'Replay_3.mp4': '3 kills' });
+  assert.deepEqual(parseMoments('nope'), {});
+  const groups = [
+    { lead: { path: '/c/CS2/Replay_1-vertical.mp4' }, versions: [{ path: '/c/CS2/Replay_1-vertical.mp4' }, { path: '/c/CS2/Replay_1.mp4' }] },
+    { lead: { path: '/c/CS2/Replay_2.mp4' }, versions: [{ path: '/c/CS2/Replay_2.mp4' }] },
+    { lead: { path: '/c/CS2/Replay_3.mp4' }, versions: [{ path: '/c/CS2/Replay_3.mp4' }] },
+    { lead: { path: '/c/CS2/Replay_9.mp4' }, versions: [{ path: '/c/CS2/Replay_9.mp4' }] },
+  ];
+  assert.equal(tagOf(groups[0], moments), '3 kills');
+  assert.equal(tagOf(groups[3], moments), '');
+  assert.deepEqual(captureTags(groups, moments), [{ tag: '3 kills', count: 2 }, { tag: 'Ace', count: 1 }]);
+  assert.equal(groupsTagged(groups, moments, 'Ace').length, 1);
+  assert.equal(groupsTagged(groups, moments, '').length, 4);
+});
+
+test('the launch advice turns the helper answer into facts and a tip', async () => {
+  const { launchAdvice, toolName } = await import('../../quickshell/logic/game-library.mjs');
+  assert.deepEqual(['proton_9', 'proton_experimental', 'GE-Proton9-20', 'proton_hotfix'].map(toolName), ['9.0', 'Experimental', 'GE 9-20', 'Hotfix']);
+  const good = launchAdvice({ tool: '', toolDefault: 'proton_9', options: '', rating: { tier: 'platinum', trending: 'platinum', total: 900 } });
+  assert.deepEqual(good.facts.map(fact => [fact.value, fact.label]), [['Platinum', 'on ProtonDB'], ['9.0', 'Proton']]);
+  assert.equal(good.tip, '');
+  const own = launchAdvice({ tool: 'GE-Proton9-20', toolDefault: 'proton_9', options: '%command% -novid', rating: null });
+  assert.deepEqual(own.facts, [{ value: 'GE 9-20', label: 'Proton for it' }]);
+  assert.equal(own.options, '%command% -novid');
+  assert.match(launchAdvice({ rating: { tier: 'bronze' } }).tip, /GE-Proton/);
+  assert.match(launchAdvice({ rating: { tier: 'borked' } }).tip, /does not start/);
+  assert.match(launchAdvice({ rating: { tier: 'platinum', trending: 'silver' } }).tip, /Recent reports/);
+  assert.deepEqual(launchAdvice({ rating: { tier: 'pending' } }).facts, []);
+  assert.deepEqual(launchAdvice(null), { facts: [], tip: '', options: '' });
+});
+
+test('the week card sums the last finished week, Monday to Sunday', () => {
+  const at = (day, hour, minute = 0) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, hour, minute).getTime(); };
+  const playTime = {
+    games: {
+      'steam-730': { title: 'Counter-Strike 2', days: { '2026-12-07': 3600, '2026-12-09': 7200, '2026-12-13': 1800, '2026-12-14': 999, '2026-12-01': 600 } },
+      'steam-570': { title: 'Dota 2', days: { '2026-12-10': 1800 } },
+    },
+    recent: [
+      { title: 'Counter-Strike 2', played: 7200, ended: at('2026-12-09', 23, 10), captures: 2, highlights: 3 },
+      { title: 'Dota 2', played: 1800, ended: at('2026-12-10', 20), captures: 1 },
+      { title: 'Counter-Strike 2', played: 1800, ended: at('2026-12-14', 1, 30) },
+      { title: 'Counter-Strike 2', played: 999, ended: at('2026-12-16', 21) },
+      { title: 'Old', played: 600, ended: at('2026-12-07', 2) },
+    ],
+  };
+  assert.equal(weekStart('2026-12-17'), '2026-12-14');
+  assert.equal(weekStart('2026-12-14'), '2026-12-14');
+  const recap = weekRecap(playTime, '2026-12-17');
+  assert.equal(recap.from, '2026-12-07');
+  assert.equal(recap.to, '2026-12-13');
+  assert.equal(recap.total, 14400);
+  assert.equal(recap.previous, 600);
+  assert.equal(recap.games, 2);
+  assert.deepEqual(recap.top, { title: 'Counter-Strike 2', seconds: 12600, share: 12600 / 14400 });
+  assert.deepEqual(recap.days, [3600, 0, 7200, 1800, 0, 0, 1800]);
+  assert.equal(recap.busiest, 2);
+  assert.equal(recap.sessions, 3);
+  assert.deepEqual(recap.longest, { title: 'Counter-Strike 2', played: 7200 });
+  assert.equal(recap.captures, 3);
+  assert.equal(recap.highlights, 3);
+  assert.equal(latestClock(recap.latest), '01:30');
+  assert.equal(weekRecap({ games: {} }, '2026-12-17'), null);
 });

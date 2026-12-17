@@ -201,6 +201,20 @@ ShellRoot {
                 root.check('escape-then-release-neither-moves-nor-activates', root.moves.length === 1
                     && root.calls.length === 1 && root.navigation.active && !root.navigation.dragToken
                     && root.navigation.moveState.kind === 'idle');
+                const remote = root.find(overview, 'overview-hit-c:1');
+                const here = root.find(overview, 'overview-move-here');
+                root.check('no-remote-selection-no-move-here', here && !here.visible);
+                if (remote) root.pointer.mouseClick(remote, remote.width / 2, remote.height / 2,
+                    Qt.RightButton, Qt.NoModifier, 0);
+                root.check('right-click-selects-a-remote-window-without-opening-it', here && here.visible
+                    && root.navigation.selectedWindow?.instanceId === 'c:1' && root.calls.length === 1
+                    && root.moves.length === 1 && root.navigation.active);
+                if (here && here.visible) root.pointer.mouseClick(here, here.width / 2, here.height / 2,
+                    Qt.LeftButton, Qt.NoModifier, 0);
+                root.check('move-here-only-moves-the-selection-once-and-keeps-the-board-open',
+                    root.moves.length === 2 && root.moves[1].ref.instanceId === 'c:1'
+                    && root.moves[1].destination === '1' && root.navigation.active && root.calls.length === 1
+                    && !here.visible && !root.navigation.moveHere());
                 root.navigation.cancel();
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed; })
                     ? 'pass' : 'fail', checks: root.checks }));

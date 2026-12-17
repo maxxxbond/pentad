@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.features.settings
+import qs.features.layout
+import "../logic/layout-edit.mjs" as Edit
 
 ShellRoot {
     id: root
@@ -11,8 +13,25 @@ ShellRoot {
     property string checkpointId: ''
     property var checks: []
     property int settleTicks: 0
-    property LayoutEditor layoutEditor: LayoutEditor {
-        services: ({ config: root.store, plugins: { catalog: {} } })
+    property string originalWidgets: ''
+    property string savedWidgets: ''
+    // This fixture checks persistence, not widget rendering. These are the three identities
+    // the default left menu orders; the layout-edit scenario exercises the rendered previews.
+    readonly property var catalog: ({
+        'pentad.workspaces': { manifest: { name: 'Workspaces', allowedSlots: ['sidebar-left'] } },
+        'pentad.weather': { manifest: { name: 'Weather', allowedSlots: ['sidebar-left'] } },
+        'pentad.chat': { manifest: { name: 'Chat', allowedSlots: ['sidebar-left'] } },
+    })
+    property LayoutEditSession layoutSession: LayoutEditSession { config: root.store }
+    property LayoutEditView layoutEditor: LayoutEditView {
+        width: 1280
+        height: 800
+        visible: false
+        active: false
+        services: ({
+            settings: { layoutEditSession: root.layoutSession },
+            plugins: { catalog: root.catalog },
+        })
     }
     property AppearanceSettings appearance: AppearanceSettings {
         services: ({ config: root.store })
@@ -20,6 +39,14 @@ ShellRoot {
 
     function record(name, passed, detail) {
         checks.push({ name: name, passed: passed, detail: detail || '' });
+    }
+
+    function withoutLeftOrder(widgets) {
+        return JSON.stringify(widgets.map(function(widget) {
+            const settings = Object.assign({}, widget.settings);
+            delete settings['_order_left-menu'];
+            return Object.assign({}, widget, { settings: settings });
+        }));
     }
 
     function finish() {
@@ -67,13 +94,36 @@ ShellRoot {
                         && root.store.documents.theme.accent === '#123456';
                 } catch (error) {}
                 root.record('recovery-read', recovered, recovered ? '' : (result.reason || 'Recovered value did not match checkpoint'));
+                root.originalWidgets = root.withoutLeftOrder(root.store.documents.layout.widgets);
                 root.phase = 7;
-                root.layoutEditor.move('clock-main', -1);
-                root.pendingId = root.layoutEditor.pendingId;
+                root.layoutEditor.choose('weather-main', 'left-menu');
+                root.layoutEditor.nudge(-1, false);
+                root.pendingId = root.layoutSession.pendingId;
+                if (!root.pendingId) {
+                    root.record('layout-save', false, 'The layout editor did not submit the move');
+                    root.finish();
+                }
             } else if (root.phase === 7) {
                 root.record('layout-save', result.ok, result.reason || '');
+                if (!result.ok) { root.finish(); return; }
                 root.phase = 8;
-                root.settleTicks = 0;
+                // Reread through the file helper, not the editor's optimistic draft.
+                Qt.callLater(function() { root.pendingId = root.store.reload('layout'); });
+            } else if (root.phase === 8) {
+                var widgets = root.store.documents.layout.widgets;
+                var weather = widgets.find(function(widget) { return widget.instanceId === 'weather-main'; });
+                var order = Edit.sectionEntries(widgets, root.catalog, 'left-menu').map(function(widget) { return widget.instanceId; });
+                root.record('layout-reorder-preserves-ids-and-settings', result.ok && typeof result.text === 'string'
+                    && JSON.stringify(order) === JSON.stringify(['weather-main', 'workspaces-main', 'chat-main'])
+                    && root.withoutLeftOrder(widgets) === root.originalWidgets
+                    && !!weather && weather.settings.units === 'celsius' && weather.settings.city === '',
+                    result.reason || JSON.stringify(order));
+                root.savedWidgets = JSON.stringify(widgets);
+                root.record('appearance-form-rejects-invalid-color', !root.appearance.themeEditor.change('accent', 'invalid-color')
+                    && !root.appearance.pendingId && root.store.documents.theme.accent === '#123456');
+                root.phase = 9;
+                root.appearance.themeEditor.change('accent', '#234567');
+                root.pendingId = root.appearance.pendingId;
             } else if (root.phase === 9) {
                 root.record('appearance-form-persists-confirmed-theme', result.ok
                     && root.store.documents.theme.accent === '#234567'
@@ -86,8 +136,7 @@ ShellRoot {
             } else if (root.phase === 10) {
                 root.record('bar-form-preserves-widget-settings', result.ok
                     && root.store.documents.layout.showSeconds === true
-                    && root.store.documents.layout.widgets.length === 10
-                    && root.store.documents.layout.widgets.find(function(widget) { return widget.instanceId === 'weather-main' }).settings.units === 'celsius');
+                    && JSON.stringify(root.store.documents.layout.widgets) === root.savedWidgets);
                 root.finish();
             }
         }
@@ -98,21 +147,6 @@ ShellRoot {
         running: true
         repeat: true
         onTriggered: {
-            if (root.phase === 8) {
-                root.settleTicks++;
-                if (root.settleTicks < 8) return;
-                var widgets = root.store.documents.layout.widgets;
-                var weather = widgets.find(function(widget) { return widget.instanceId === 'weather-main'; });
-                root.record('layout-reorder-preserves-ids-and-settings', widgets.length === 10
-                    && widgets[2].instanceId === 'clock-main' && widgets[3].instanceId === 'chat-main'
-                    && weather.settings.units === 'celsius' && weather.settings.city === '');
-                root.record('appearance-form-rejects-invalid-color', !root.appearance.themeEditor.change('accent', 'invalid-color')
-                    && !root.appearance.pendingId && root.store.documents.theme.accent === '#123456');
-                root.phase = 9;
-                root.appearance.themeEditor.change('accent', '#234567');
-                root.pendingId = root.appearance.pendingId;
-                return;
-            }
             if (root.phase !== 0) return;
             root.settleTicks++;
             if (root.settleTicks < 8) return;

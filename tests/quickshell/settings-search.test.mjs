@@ -108,3 +108,17 @@ test('search reports the tab of items that live in a tab', () => {
     { id: 'size', tab: 'layout', items: [{ key: 'height', label: 'Height' }] }] }];
   assert.deepEqual(search(pages, 'ocr'), [{ pageId: 'bar', sectionId: 'toggles', key: 'ocr', label: 'OCR', tabId: 'tools' }]);
 });
+
+test('the panel search puts settings named after the words before those found by their page', async () => {
+    const { bestHits } = await import('../../quickshell/logic/settings-search.mjs');
+    const pages = [
+        { id: 'bar', label: 'Bar', keywords: ['clock'], sections: [{ id: 'main', items: [
+            { key: 'title', label: 'Active window title' },
+            { key: 'battery', label: 'Battery percentage' },
+            { key: 'seconds', label: 'Seconds in clock' },
+        ] }] },
+    ];
+    assert.deepEqual(bestHits(pages, 'clock', null, 2).map(hit => hit.key), ['seconds', 'title']);
+    assert.deepEqual(bestHits(pages, 'battery').map(hit => hit.key), ['battery']);
+    assert.deepEqual(bestHits(pages, '  '), []);
+});

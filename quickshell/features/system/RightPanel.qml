@@ -42,7 +42,24 @@ Item {
     objectName: "right-control-center"
 
     function syncBrightness() { brightness = outputId ? services.brightnessFor(outputId) : null; }
+    // Pages opened from inside a details page, so Back returns to the page they came from.
+    property var detailsTrail: []
     function openDetails(section) {
+        detailsTrail = [];
+        showDetails(section);
+    }
+    function openSubDetails(section) {
+        if (detailsSection === "" || section === detailsSection) return;
+        detailsTrail = detailsTrail.concat([detailsSection]);
+        showDetails(section);
+    }
+    function backFromDetails() {
+        if (!detailsTrail.length) { closeDetails(); return; }
+        const previous = detailsTrail[detailsTrail.length - 1];
+        detailsTrail = detailsTrail.slice(0, -1);
+        showDetails(previous);
+    }
+    function showDetails(section) {
         quickGrid.finishEdit();
         renderedSection = section;
         detailsSection = section;
@@ -50,6 +67,7 @@ Item {
         detailProgress = 1;
     }
     function closeDetails() {
+        detailsTrail = [];
         if (detailsSection === "session" && services.session) services.session.cancel();
         detailsSection = "";
         detailProgress = 0;
@@ -105,7 +123,16 @@ Item {
         contentHeight: stage.height
         boundsBehavior: Flickable.StopAtBounds
         interactive: root.detailsSection === ""
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        // In the panel's right margin, beside the controls rather than over them: over them it took
+        // the press meant for the resize handle on a control's right corner while editing.
+        ScrollBar.vertical: ScrollBar {
+            parent: topScroll.parent
+            x: topScroll.x + topScroll.width + 2
+            y: topScroll.y
+            height: topScroll.height
+            implicitWidth: 8
+            policy: ScrollBar.AsNeeded
+        }
         Item {
             id: stage
             width: topScroll.width
@@ -202,7 +229,8 @@ Item {
                     anchors.margins: Metrics.space3
                     services: root.services
                     section: root.renderedSection
-                    onBackRequested: root.closeDetails()
+                    onBackRequested: root.backFromDetails()
+                    onPageRequested: function(section) { root.openSubDetails(section); }
                     onTrayscaleRequested: quickGrid.openTailscale()
                 }
             }

@@ -72,6 +72,9 @@ ShellRoot {
         readonly property var config: root.services.config
         readonly property var organizer: root.services.organizer
         readonly property var notifications: root.services.notifications
+        readonly property var networkSettings: root.services.networkSettings
+        readonly property var networkRate: root.services.networkRate
+        readonly property var privateNetworks: root.services.privateNetworks
         readonly property QtObject clock: QtObject {
             readonly property var locale: Qt.locale("en_GB")
             readonly property date date: new Date(2026, 9, 12, 13, 45, 0)
@@ -479,25 +482,37 @@ ShellRoot {
                 const remove = named("control-center-edit-remove-airplane");
                 root.check("pencil-enters-grid-editing", grid.editing && panel.sessionHeader.editing
                     && named("control-center-edit-bar").opacity > 0.99 && !panel.audioControls.enabled);
-                root.check("editing-shows-handles-and-true-sizes", !!handle && handle.opacity > 0.99 && !!remove
+                // At rest the editor shows the controls alone: no badges, no empty sockets, and the
+                // controls that are not placed wait on the shelf in their own shape.
+                root.check("editing-is-calm-until-pointed", !!handle && handle.opacity < 0.01 && !!remove
+                    && remove.opacity < 0.01 && !named("menu-grid-free-cell") && !!named("control-center-shelf-overnight"),
+                    JSON.stringify({ handle: handle ? handle.opacity : null, remove: remove ? remove.opacity : null }));
+                const airplaneCell = named("control-center-edit-cell-airplane");
+                root.pointer.mouseMove(airplaneCell, airplaneCell.width / 2, airplaneCell.height / 2, 0, Qt.NoButton, Qt.NoModifier);
+            } else if (root.editStep === 3) {
+                const handle = named("control-center-edit-resize-airplane");
+                const remove = named("control-center-edit-remove-airplane");
+                root.check("pointed-control-shows-handles-and-true-sizes", !!handle && handle.opacity > 0.99 && !!remove
                     && remove.opacity > 0.99 && grid.menuGrid.resolvedLayout.free.length === 0,
                     JSON.stringify({ handle: handle ? handle.opacity : null, remove: remove ? remove.opacity : null,
                         free: grid.menuGrid.resolvedLayout.free }));
                 const four = named("control-center-grid-columns-4");
                 if (four) root.pointer.mouseClick(four, four.width / 2, four.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-            } else if (root.editStep === 3) {
+            } else if (root.editStep === 4) {
                 const wifiCell = named("control-center-edit-cell-network");
                 root.check("grid-switches-to-four-columns-keeping-rows", grid.chosenColumns === 4
                     && grid.draft.items[0].columnSpan === 2 && grid.draft.items[0].template === "row"
                     && Math.abs(wifiCell.width - (grid.width - 8) / 2) < 1
-                    && grid.menuGrid.resolvedLayout.free.length === 2 && !!named("menu-grid-free-cell") && named("menu-grid-free-cell").opacity > 0.5,
-                    (function(f) { return f ? JSON.stringify({ o: f.opacity, x: f.x, y: f.y, w: f.width, h: f.height, v: f.visible, c: String(f.color), p: String(f.parent) }) : "none"; })(named("menu-grid-free-cell")));
+                    && grid.menuGrid.resolvedLayout.free.length === 2 && !named("menu-grid-free-cell"));
                 const six = named("control-center-grid-columns-6");
                 if (six) root.pointer.mouseClick(six, six.width / 2, six.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-            } else if (root.editStep === 4) {
+            } else if (root.editStep === 5) {
                 root.check("grid-returns-to-six-columns", grid.chosenColumns === 6
                     && JSON.stringify(grid.draft.items) === JSON.stringify(grid.savedMenu.items),
                     JSON.stringify(grid.draft) + " vs " + JSON.stringify(grid.savedMenu));
+                const airplaneCell = named("control-center-edit-cell-airplane");
+                root.pointer.mouseMove(airplaneCell, airplaneCell.width / 2, airplaneCell.height / 2, 0, Qt.NoButton, Qt.NoModifier);
+            } else if (root.editStep === 6) {
                 const handle = named("control-center-edit-resize-airplane");
                 const area = handle.children[handle.children.length - 1];
                 const step = grid.menuGrid.cellWidth + 8;
@@ -507,7 +522,7 @@ ShellRoot {
                 const airplane = grid.draft.items.find(function(item) { return item.instanceId === "airplane"; });
                 root.check("corner-handle-resizes-in-cells-and-picks-template", airplane.columnSpan === 3
                     && airplane.template === "row", JSON.stringify(airplane));
-            } else if (root.editStep === 5) {
+            } else if (root.editStep === 7) {
                 const drag = named("control-center-edit-drag-airplane");
                 const target = named("control-center-edit-cell-screenshot");
                 const point = target.mapToItem(drag, target.width / 2, target.height / 2);
@@ -519,24 +534,44 @@ ShellRoot {
                 const ids = order();
                 root.check("drag-drop-reorders-draft-only", ids.indexOf("airplane") > ids.indexOf("screenshot")
                     && grid.menuGrid.draggingId === "" && grid.pendingSave === "", ids.join(","));
-                const remove = named("control-center-edit-remove-dnd");
-                if (remove) root.pointer.mouseClick(remove, remove.width / 2, remove.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-            } else if (root.editStep === 6) {
-                const add = named("control-center-edit-add-dnd");
-                root.check("remove-hides-control-and-offers-it-in-tray", !!add && add.visible
+                // Carrying a placed control down onto the shelf takes it out of the panel.
+                const dnd = named("control-center-edit-drag-dnd");
+                const shelf = named("control-center-edit-shelf");
+                const below = shelf.mapToItem(dnd, shelf.width / 2, shelf.height / 2);
+                root.pointer.mousePress(dnd, dnd.width / 2, dnd.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                root.pointer.mouseMove(dnd, dnd.width / 2 + 10, dnd.height / 2, 0, Qt.LeftButton, Qt.NoModifier);
+                root.pointer.mouseMove(dnd, below.x, below.y, 0, Qt.LeftButton, Qt.NoModifier);
+                root.check("shelf-arms-removal-under-a-held-control", grid.removeArmed === true);
+                root.pointer.mouseRelease(dnd, below.x, below.y, Qt.LeftButton, Qt.NoModifier, 0);
+            } else if (root.editStep === 8) {
+                root.check("dropping-on-shelf-hides-control-and-offers-it-there", !grid.removeArmed
                     && grid.hiddenTiles.some(function(tile) { return tile.key === "dnd"; })
-                    && !grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; }));
-                if (add) root.pointer.mouseClick(add, add.width / 2, add.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-            } else if (root.editStep === 7) {
-                // Overnight mode stays in the tray: the default grid lists it hidden.
-                root.check("tray-adds-control-back", grid.hiddenTiles.map(function(tile) { return tile.key; }).join(",") === "overnight"
-                    && grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; }),
+                    && !grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; })
+                    && !!named("control-center-shelf-dnd"));
+                // Carried from the shelf over the grid, the control is placed for real and the grid parts for it.
+                const carry = named("control-center-shelf-drag-dnd");
+                const target = named("control-center-edit-cell-screenshot");
+                const point = target.mapToItem(carry, target.width / 2, target.height / 2);
+                root.pointer.mousePress(carry, carry.width / 2, carry.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                root.pointer.mouseMove(carry, carry.width / 2 + 10, carry.height / 2, 0, Qt.LeftButton, Qt.NoModifier);
+                root.pointer.mouseMove(carry, point.x, point.y, 0, Qt.LeftButton, Qt.NoModifier);
+                root.check("shelf-control-joins-grid-under-pointer", grid.carriedIn && grid.menuGrid.draggingId === "dnd"
+                    && grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; }));
+                root.pointer.mouseRelease(carry, point.x, point.y, Qt.LeftButton, Qt.NoModifier, 0);
+            } else if (root.editStep === 9) {
+                // Overnight mode stays on the shelf: the default grid lists it hidden.
+                root.check("shelf-adds-control-back", grid.hiddenTiles.map(function(tile) { return tile.key; }).join(",") === "overnight"
+                    && grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; })
+                    && grid.carryingId === "" && grid.menuGrid.draggingId === "",
                     JSON.stringify({ editing: grid.editing, hidden: grid.hiddenTiles.map(function(tile) { return tile.key; }) }));
                 // The level sliders are grid controls too: the corner handle stands volume up into a capsule.
                 root.check("level-sliders-have-edit-handles", ["brightness", "audio-output", "audio-input"].every(function(id) {
                     return !!named("control-center-edit-drag-" + id) && !!named("control-center-edit-remove-" + id)
                         && !!named("control-center-edit-resize-" + id);
                 }));
+                const volumeCell = named("control-center-edit-cell-audio-output");
+                root.pointer.mouseMove(volumeCell, volumeCell.width / 2, volumeCell.height / 2, 0, Qt.NoButton, Qt.NoModifier);
+            } else if (root.editStep === 10) {
                 const levelHandle = named("control-center-edit-resize-audio-output");
                 const levelArea = levelHandle.children[levelHandle.children.length - 1];
                 const across = grid.menuGrid.cellWidth + 8;
@@ -550,7 +585,7 @@ ShellRoot {
                     && panel.audioControls.compactOutputSlider.orientation === Qt.Vertical,
                     JSON.stringify({ volume: volume, presentation: panel.audioControls.presentation,
                         orientation: panel.audioControls.compactOutputSlider.orientation }));
-            } else if (root.editStep === 8) {
+            } else if (root.editStep === 11) {
                 // By now the cell has finished growing to three rows; the capsule follows its height
                 // and keeps the device chevron in its top slot.
                 const volumeCell = named("control-center-edit-cell-audio-output");
@@ -563,7 +598,7 @@ ShellRoot {
                 root.check("reset-restores-default-draft", JSON.stringify(grid.draft) === JSON.stringify(grid.savedMenu));
                 const done = named("control-center-edit-done");
                 if (done) root.pointer.mouseClick(done, done.width / 2, done.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
-            } else if (root.editStep === 9) {
+            } else if (root.editStep === 12) {
                 root.check("done-leaves-editing-without-saving-unchanged-layout", !grid.editing && grid.pendingSave === ""
                     && !panel.sessionHeader.editing && panel.audioControls.enabled
                     && grid.menuGrid.resolvedLayout.items.length === 13);

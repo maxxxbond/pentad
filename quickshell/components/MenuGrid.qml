@@ -12,6 +12,8 @@ Item {
     property Component delegate
     // Editing shows the true spans and the free cells; at rest a short line stretches to the edge.
     property bool editing: false
+    // Empty sockets mark where a carried control can land.
+    property bool showFree: editing
     property string draggingId: ""
     property point dragPosition: Qt.point(0, 0)
 
@@ -53,7 +55,7 @@ Item {
     }
 
     Repeater {
-        model: root.editing ? root.resolvedLayout.free : []
+        model: root.showFree ? root.resolvedLayout.free : []
         // An empty socket: a recessed stadium the size of one cell, so free space reads as a place to drop.
         delegate: Rectangle {
             required property var modelData

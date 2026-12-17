@@ -96,6 +96,23 @@ class SessionTests(unittest.TestCase):
             path.write_text('{"version": 2}')
             self.assertEqual(run({'operation': 'load'}, home), {'ok': False, 'reason': 'invalid'})
 
+    def test_work_set_is_private_and_never_touches_session_restore(self):
+        with tempfile.TemporaryDirectory() as home:
+            self.assertEqual(run({'operation': 'work-set-load'}, home), {'ok': True, 'entries': []})
+            entries = [{'desktopId': 'firefox.desktop', 'workspace': '2', 'command': ['bad']}]
+            self.assertEqual(run({'operation': 'work-set-save', 'entries': entries}, home), {'ok': True, 'count': 1})
+            self.assertEqual(run({'operation': 'work-set-load'}, home), {
+                'ok': True, 'entries': [{'desktopId': 'firefox.desktop', 'workspace': '2'}]})
+            target = Path(home) / 'pentad/work-set.json'
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertFalse((Path(home) / 'pentad/session.json').exists())
+            for wrong in [[], [{'desktopId': '../../bad.desktop', 'workspace': '1'}],
+                          [{'desktopId': 'good.desktop', 'workspace': 'special:bad'}], entries + entries]:
+                before = target.read_bytes()
+                self.assertEqual(run({'operation': 'work-set-save', 'entries': wrong}, home),
+                                 {'ok': False, 'reason': 'invalid'})
+                self.assertEqual(target.read_bytes(), before)
+
     def test_hyprctl_errors(self):
         with patch.object(session.subprocess, 'run', side_effect=FileNotFoundError()):
             with self.assertRaises(session.SessionError) as caught:

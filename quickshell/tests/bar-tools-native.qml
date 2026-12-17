@@ -34,7 +34,12 @@ ShellRoot {
         translate: { target: "UK", provider: "deepl", keyFile: Quickshell.env("PENTAD_BT_KEY") },
         search: { mode: root.scenario === "direct" ? "direct" : "ask", engine: "bing", engines: root.engines }
     })
-    property Desktop desktop: Desktop { telemetryEnabled: false; barTools: root.config; screenshotController: root.picker }
+    property Desktop desktop: Desktop {
+        telemetryEnabled: false
+        barTools: root.config
+        screenshotController: root.picker
+        recordingScreens: [{ name: "DP-1", x: 0, y: 0, width: 1280, height: 720 }]
+    }
     property var pending: ({})
     property var checks: []
     property int step: 0
@@ -54,7 +59,7 @@ ShellRoot {
             ["image-search", function(r) { return !r.ok && r.reason === "cancelled"; }]
         ],
         nokey: [["translate", function(r) { return !r.ok && r.reason === "missing-key"; }]],
-        nologic: [["record", function(r) { return !r.ok && r.reason === "unavailable"; }]],
+        nologic: [["record", function(r) { return !r.ok && r.reason === "record-area-moved"; }]],
         record: [
             ["record", function(r) { return r.ok && r.reason === "ok" && r.message === "Recording started"; }],
             ["record", function(r) { return r.ok && r.message === "Recording stopped"; }]

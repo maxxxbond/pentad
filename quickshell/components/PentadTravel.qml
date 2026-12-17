@@ -17,10 +17,14 @@ QtObject {
     property real to: 1
     property bool running: false
     property bool autoStep: true
+    // An item in the surface's window: the travel then steps once for every frame that window shows,
+    // at the screen's own rate (PentadFrameClock). Without one it steps by the program's timer.
+    property Item frameItem: null
     readonly property var style: JellyLogic.motionStyle(Theme.tokens.motionStyle)
     signal finished()
 
-    readonly property FrameAnimation driver: FrameAnimation {
+    readonly property PentadFrameClock driver: PentadFrameClock {
+        parent: root.frameItem
         running: root.running && root.autoStep
         onTriggered: root.step(frameTime)
     }

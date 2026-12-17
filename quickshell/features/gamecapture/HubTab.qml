@@ -1,4 +1,5 @@
 import QtQuick
+import qs.theme
 import "../../logic/game-library.mjs" as Library
 
 // One tab of the game hub (GameHubView.qml) and the focus that a gamepad or the arrow keys move
@@ -14,6 +15,8 @@ Item {
     // How much the hub zooms its 1920×1080 stage on this screen (GameHubView.qml): pictures and icons
     // are drawn that much larger so they stay sharp.
     property real zoom: 1
+    // The colours of the hub (GameHubView.qml): the shell's, or grown from the game's art.
+    property var tokens: Theme.tokens
     property var rows: []
     property int focusRow: 0
     property int focusCol: 0

@@ -1,8 +1,8 @@
-LayoutEditor 1.0 LayoutEditor.qml
 AppearanceSettings 1.0 AppearanceSettings.qml
 ScreenshotSettings 1.0 ScreenshotSettings.qml
 SettingsSection 1.0 SettingsSection.qml
 SettingsRow 1.0 SettingsRow.qml
+SettingsRowCard 1.0 SettingsRowCard.qml
 SettingsNavItem 1.0 SettingsNavItem.qml
 SettingsField 1.0 SettingsField.qml
 SettingsOptionList 1.0 SettingsOptionList.qml
@@ -50,6 +50,7 @@ SettingsGameAdapters 1.0 SettingsGameAdapters.qml
 SettingsGameApps 1.0 SettingsGameApps.qml
 SettingsGameLaunch 1.0 SettingsGameLaunch.qml
 SettingsGameStores 1.0 SettingsGameStores.qml
+SettingsGameArt 1.0 SettingsGameArt.qml
 SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
 SettingsFirewallPanel 1.0 SettingsFirewallPanel.qml
@@ -69,3 +70,7 @@ SettingsDayBand 1.0 SettingsDayBand.qml
 SettingsPictureArt 1.0 SettingsPictureArt.qml
 SettingsAppIcon 1.0 SettingsAppIcon.qml
 SettingsImportant 1.0 SettingsImportant.qml
+SettingsMusicSources 1.0 SettingsMusicSources.qml
+SettingsWidgetStand 1.0 SettingsWidgetStand.qml
+SettingsRing 1.0 SettingsRing.qml
+SettingsRingPiece 1.0 SettingsRingPiece.qml

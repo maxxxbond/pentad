@@ -27,6 +27,11 @@ export interface Context {
   readonly presented?: boolean;
   readonly placementZone?: WidgetZone;
   readonly placementSize?: WidgetSize;
+  /**
+   * Set only while `preview` is true, by a host that shows the widget in a chosen state (the live
+   * stand in Settings). A view that declares `previewStates: true` draws that state with sample text.
+   */
+  readonly previewState?: 'ready' | 'unavailable' | 'error';
 }
 export interface SettingsFieldMetadata {
   key: string;

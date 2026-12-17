@@ -31,6 +31,11 @@ ShellRoot {
         }
         return null;
     }
+    // Each bar reading is a Loader (network is a different face); the disc leads the CPU reading's row.
+    function cpuDisc() {
+        const reading = bar.metricRepeater.itemAt(0).item;
+        return reading ? reading.children[0] : null;
+    }
     function check(name, passed) { checks.push({ name: name, passed: !!passed }); }
     function finish() {
         console.log("PENTAD_TEST " + JSON.stringify({ status: checks.every(c => c.passed) ? "pass" : "fail", checks: checks }));
@@ -51,7 +56,7 @@ ShellRoot {
         onTriggered: {
             const cpu = root.find(details, "telemetry-resource-gauge");
             const gpu = details.gpuDelegates.itemAt(0);
-            const disc = bar.metricRepeater.itemAt(0).children[0];
+            const disc = root.cpuDisc();
             if (cpu !== root.savedCpu || gpu !== root.savedGpu || disc !== root.savedDisc) root.replacedFrames++;
             const gpuRing = root.find(gpu, "telemetry-resource-gauge");
             if (cpu.displayedFraction < 0.19 || gpuRing.displayedFraction < 0.19 || disc.displayedRatio < 0.19) root.resetFrames++;
@@ -71,7 +76,7 @@ ShellRoot {
             if (step === 1) {
                 root.savedCpu = root.find(details, "telemetry-resource-gauge");
                 root.savedGpu = details.gpuDelegates.itemAt(0);
-                root.savedDisc = bar.metricRepeater.itemAt(0).children[0];
+                root.savedDisc = root.cpuDisc();
             } else if (step <= 6) {
                 root.sample = root.snapshot(step % 2 ? 0.4 : 0.8);
             } else if (step === 7) {

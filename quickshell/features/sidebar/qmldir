@@ -13,3 +13,8 @@ DragChip 1.0 DragChip.qml
 DragFollower 1.0 DragFollower.qml
 ResultCard 1.0 ResultCard.qml
 ActionStage 1.0 ActionStage.qml
+JobRow 1.0 JobRow.qml
+ActivityFeed 1.0 ActivityFeed.qml
+ThreadView 1.0 ThreadView.qml
+ThreadList 1.0 ThreadList.qml
+ActionCard 1.0 ActionCard.qml

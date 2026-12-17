@@ -126,9 +126,8 @@ Item {
             // With nothing playing the player keeps its place to start music, unless that is switched off.
             music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
             agenda: !!organizer,
-            // Focus is a process here: it shows while a session or its break runs, and starts from the
-            // right panel.
-            focus: !!stashServices.focusSessions && stashServices.focusSessions.phase !== "idle",
+            // A focus session is one of the row's items with a scene of its own, as the timer is.
+            focus: false,
             stash: false,
             weather: !!weatherSettings && !!stashServices.weather,
             send: sendTarget !== "",
@@ -151,9 +150,14 @@ Item {
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
         maxWidth: maxWidth,
-        playerWidth: rowWidth
+        playerWidth: rowWidth,
+        inset: cardInset
     })
     readonly property string shownMessage: message
+    // The notch is the player's card. Every other card stands in from its edge by the room the notch
+    // keeps under its content, with a corner drawn from the same centre as the notch's.
+    readonly property real cardInset: Metrics.space3
+    readonly property real cardRadius: Metrics.radiusBlock - cardInset
 
     // The notch: the island's row lists what runs now (the music first, then the processes most
     // urgent first) and one of them is shown here. The island asks for a scene when it is pressed
@@ -162,15 +166,30 @@ Item {
     // Important notifications wait as the row's last item (logic/important.mjs importantLight).
     readonly property var importantLight: stashServices && stashServices.notifications && stashServices.notifications.importantLight
         ? stashServices.notifications.importantLight : null
-    readonly property var tabs: CenterLogic.notchTabs(processes, available.music, importantLight)
+    // What the row can start beside what runs (logic/center-panel.mjs withStarters).
+    readonly property var focusSessions: stashServices && stashServices.focusSessions ? stashServices.focusSessions : null
+    readonly property var starterAbilities: ({
+            focus: !!focusSessions,
+            timer: !!services.activity && typeof services.activity.timerCommand === "function",
+            recording: !!(stashServices && stashServices.desktop)
+        })
+    readonly property var tabs: CenterLogic.withStarters(CenterLogic.notchTabs(processes, available.music, importantLight),
+        starterAbilities, { focus: !!focusSessions && focusSessions.phase !== "idle" })
     readonly property string requestedScene: services.activity && services.activity.scene ? services.activity.scene : ""
     readonly property string sceneKey: CenterLogic.notchScene(tabs, requestedScene)
     readonly property bool musicScene: sceneKey === "music"
     readonly property bool importantScene: sceneKey === "important"
     readonly property var sceneActivity: {
         for (let i = 0; i < tabs.length; i++)
-            if (tabs[i].key === sceneKey)
-                return tabs[i].activity;
+            if (tabs[i].key === sceneKey) {
+                const activity = tabs[i].activity;
+                // A starter shows the length it would start with.
+                if (activity && activity.kind === "start")
+                    return Object.assign({}, activity, {
+                        totalSeconds: activity.start === "focus" && focusSessions ? (focusSessions.focusLength || 25) * 60 : activity.start === "timer" && services.activity && services.activity.timerSeconds > 0 ? services.activity.timerSeconds : 0
+                    });
+                return activity;
+            }
         return null;
     }
     // Two layers and no more: the host wraps the panel in the bar's colour, and inside it one card
@@ -223,7 +242,7 @@ Item {
     onNotchWidthChanged: if (services.activity && services.activity.notchWidth !== undefined)
         services.activity.notchWidth = notchWidth
     readonly property url notchCover: presented && musicPlayer.artState && musicPlayer.artState.kind === "ready" ? musicPlayer.artState.source : ""
-    implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? Metrics.space3 : 0)
+    implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? cardInset : 0)
     // How much of the panel its host shows while it opens or closes (-1: all). The card ends there with
     // its own corners, so it grows out of the bar instead of sliding.
     property real revealHeight: -1
@@ -267,18 +286,35 @@ Item {
 
     // The row of what runs now, on the bar: the music first, then the processes. Its lit item is the
     // notch's tab; another item switches the scene in place, the lit one again closes the notch.
-    NotchTabs {
-        id: notchRow
+    // The row shows only as wide as the island has made room on the bar (`barReveal`), so on the way out
+    // and back it never stands over the island's neighbours: it spreads with the island's capsule.
+    readonly property real barReveal: CenterLogic.barReveal(lead, services.activity ? services.activity.notchRoom : 0,
+        floatsFree ? capsuleHeight / 2 - capsulePad * lead : tabHeight / 2 * (1 - lead), width)
+    // Under a transparent bar the island's capsule is what spreads, so the row shows inside its height.
+    readonly property bool revealInCapsule: barReveal >= 0 && floatsFree && !!crownHost
+    Item {
+        id: crownClip
         parent: root.crownHost || root
         z: 1
+        x: root.barReveal < 0 ? 0 : (root.width - width) / 2
+        width: root.barReveal < 0 ? root.width : root.barReveal
+        y: root.revealInCapsule ? Math.max(0, (root.barHeight - root.capsuleHeight) / 2) : 0
+        height: root.revealInCapsule ? root.capsuleHeight : parent ? parent.height : 0
+        clip: root.barReveal >= 0
+    }
+    NotchTabs {
+        id: notchRow
+        parent: crownClip
+        x: -crownClip.x
+        faceShown: CenterLogic.rowFace(root.lead)
         wipe: root.headShown
         floating: root.floatsFree
         cardGap: root.cardGap
         tabHeight: root.tabHeight
         outerPath: root.outerShape.path || ""
         outerOrigin: Qt.point(-root.outerPad, -root.capsulePad)
-        rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1
-        y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise
+        rowShown: root.revealHeight >= 0 ? CenterLogic.rowShare(root.shownHeight, root.height) : 1
+        y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise - crownClip.y
         width: root.width
         height: implicitHeight
         visible: root.presented
@@ -310,12 +346,34 @@ Item {
             timer: !!services.activity && typeof services.activity.timerCommand === "function",
             activity: !!(stashServices && stashServices.toolWorkspace && stashServices.popups),
             notifications: !!(stashServices && stashServices.popups),
-            steam: !!(stashServices && stashServices.gameHub)
+            steam: !!(stashServices && stashServices.gameHub),
+            report: !!(stashServices && stashServices.gameDiagnostics),
+            focus: !!focusSessions,
+            recording: !!(stashServices && stashServices.desktop)
         })
+    // A starter's Start: focus and the timer then show as their own items; a
+    // recording first picks what to record, so the notch steps out of its way.
+    function startFromRow(what) {
+        if (readOnly)
+            return;
+        if (what === "focus" && focusSessions) {
+            focusSessions.start();
+            pickScene("focus");
+        } else if (what === "timer" && services.activity) {
+            services.activity.timerCommand("start");
+            pickScene("timer");
+        } else if (what === "recording" && stashServices.desktop) {
+            pickScene("recording");
+            closeRequested();
+            stashServices.desktop.command("record");
+        }
+    }
     function runSceneAction(id) {
         if (readOnly)
             return;
-        if (id === "stop-recording") {
+        if (id.indexOf("start-") === 0) {
+            startFromRow(id.slice(6));
+        } else if (id === "stop-recording") {
             if (replay && replay.recording)
                 replay.toggleRecording();
             else if (stashServices.desktop)
@@ -332,10 +390,19 @@ Item {
             closeRequested();
         } else if (id.indexOf("timer-") === 0 && services.activity) {
             services.activity.timerCommand(id.slice(6));
+        } else if (id === "end-focus" && focusSessions) {
+            focusSessions.toggle();
         } else if (id === "show-notifications" && stashServices.popups) {
             stashServices.popups.open("right", outputId);
             if (stashServices.gameMode)
                 stashServices.gameMode.clearMissed();
+        } else if (id === "copy-game-report" && stashServices.gameDiagnostics && sceneActivity) {
+            stashServices.gameDiagnostics.copyReport(sceneActivity);
+        } else if (id === "open-game-report" && stashServices.gameDiagnostics && sceneActivity) {
+            stashServices.gameDiagnostics.openReport(sceneActivity);
+            closeRequested();
+        } else if (id === "dismiss-game-report" && stashServices.gameDiagnostics && sceneActivity) {
+            stashServices.gameDiagnostics.dismiss(sceneActivity);
         } else if (id === "show-activity" && stashServices.toolWorkspace) {
             stashServices.toolWorkspace.showActivity();
             stashServices.popups.open("left", outputId);
@@ -459,7 +526,7 @@ Item {
     readonly property real contentShift: shownHeight - height
     // The notch's start, ahead of the card. The island of this output follows it (LiveIsland notchProgress).
     readonly property real lead: !presented ? 0 : revealHeight < 0 || height <= 0 ? 1
-        : Math.max(0, Math.min(1, 4 * (Math.max(0, headShown) + shownHeight) / (notchHead + height)))
+        : CenterLogic.notchLead(Math.max(0, headShown) + shownHeight, notchHead + height)
     // The notch unrolls from its tab's top (shell/ActivityStage.qml): how tall the part on the bar is,
     // and how much of it shows so far (-1: all).
     readonly property real notchHead: tabRise
@@ -536,7 +603,7 @@ Item {
                 y: modelData.y
                 width: modelData.width
                 height: modelData.height
-                extent: Metrics.radiusBlock
+                extent: root.cardRadius
                 fill: Theme.tokens.surface
                 clipContent: false
             }
@@ -579,70 +646,18 @@ Item {
                         root.services.activity.karaoke = enabled;
                 }
             }
-            // Nothing playing: a blank cover where the cover stands, and the ways to start music.
-            Item {
-                id: idlePlayer
-                objectName: "center-music-empty"
-                readonly property var prefs: root.stashServices && root.stashServices.config && root.stashServices.config.documents.interface ? root.stashServices.config.documents.interface : ({})
+            // Nothing playing: the song that played last, ready to go on, and the music sources.
+            IdlePlayer {
                 visible: !musicPlayer.player
                 width: parent.width
                 height: CenterLogic.PLAYER_HEIGHT
-                function run(argv) {
-                    Quickshell.execDetached(argv);
-                    root.closeRequested();
-                }
-                Column {
-                    // No blank cover: it read as a broken player. The words and the ways to start music,
-                    // on the player's own left line.
-                    anchors.left: parent.left
-                    anchors.leftMargin: Metrics.space4 + Metrics.space1
-                    anchors.right: parent.right
-                    anchors.rightMargin: Metrics.space4 + Metrics.space1
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Metrics.space3
-                    PentadText {
-                        width: parent.width
-                        text: root.tr("Nothing playing")
-                        role: "title"
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                        renderType: Text.NativeRendering
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: Metrics.space1
-                        // A layer of the ink, so the capsules stand out on the notch whatever its tint.
-                        readonly property color capsuleFill: Theme.tokens.layerWell
-                        // The app set to open music files, or the Music folder when there is none.
-                        PentadButton {
-                            objectName: "center-music-open"
-                            controlHeight: Metrics.controlSmall
-                            restFill: parent.capsuleFill
-                            enabled: !root.readOnly
-                            text: root.tr("Music app")
-                            onPressed: idlePlayer.run(["sh", "-c", 'app=$(xdg-mime query default audio/mpeg 2>/dev/null); if [ -n "$app" ]; then exec gtk-launch "${app%.desktop}"; fi; exec xdg-open "${XDG_MUSIC_DIR:-$HOME/Music}"'])
-                        }
-                        // The installed app (native or Flatpak), else the web player.
-                        PentadButton {
-                            objectName: "center-music-spotify"
-                            visible: idlePlayer.prefs.idleSpotify !== false
-                            controlHeight: Metrics.controlSmall
-                            restFill: parent.capsuleFill
-                            enabled: !root.readOnly
-                            text: "Spotify"
-                            onPressed: idlePlayer.run(["sh", "-c", 'gtk-launch spotify 2>/dev/null || gtk-launch com.spotify.Client 2>/dev/null || exec xdg-open https://open.spotify.com'])
-                        }
-                        PentadButton {
-                            objectName: "center-music-youtube"
-                            visible: idlePlayer.prefs.idleYouTubeMusic !== false
-                            controlHeight: Metrics.controlSmall
-                            restFill: parent.capsuleFill
-                            enabled: !root.readOnly
-                            text: "YouTube Music"
-                            onPressed: idlePlayer.run(["xdg-open", "https://music.youtube.com"])
-                        }
-                    }
-                }
+                services: root.services
+                stashServices: root.stashServices
+                readOnly: root.readOnly
+                outputId: root.outputId
+                text: root.tr
+                shown: visible && root.presented
+                onLaunched: root.closeRequested()
             }
         }
         // The game, voice chat and music, one level each: under the player while the song text is off.
@@ -683,6 +698,7 @@ Item {
         }
         FocusTile {
             objectName: "center-card-focus"
+            cornerRadius: root.cardRadius
             box: root.card("focus")
             sessions: root.stashServices.focusSessions || null
             text: root.tr
@@ -690,6 +706,7 @@ Item {
         }
         WeatherTile {
             objectName: "center-card-weather"
+            cornerRadius: root.cardRadius
             box: root.card("weather")
             weather: root.stashServices.weather || null
             settings: root.weatherSettings
@@ -699,6 +716,7 @@ Item {
         SendTile {
             id: sendCard
             objectName: "center-card-send"
+            cornerRadius: root.cardRadius
             box: root.card("send")
             target: root.sendTarget || "phone"
             phone: root.phone

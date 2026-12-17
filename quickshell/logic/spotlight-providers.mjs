@@ -1,3 +1,6 @@
+import { fileUri } from './local-file-uri.mjs';
+import { detectIntent } from './spotlight-intent.mjs';
+
 const MAX_QUERY = 256;
 const MAX_APPS = 2000;
 const MAX_CLIPS = 1000;
@@ -47,7 +50,24 @@ export function wordStartScore(query, target) {
   return 0;
 }
 
-export function searchIndexedApps(query, apps) {
+// An alternate reading must start a word in the visible name. Never use a fuzzy
+// subsequence or a hidden keyword to suggest an unrelated app in a different layout.
+export function layoutMatch(queries, title, alias = '') {
+  let best = null;
+  for (const query of queries) {
+    const score = Math.max(wordStartScore(query, title), alias ? wordStartScore(query, alias) * 0.9 : 0);
+    if (score > (best?.score || 0)) best = { layoutQuery: query, score };
+  }
+  return best;
+}
+
+// Apply this before the per-provider cap as well as in final ranking. Otherwise
+// popular suggestions can evict results actually matching the typed query.
+export function localMatchOrder(a, b) {
+  return !!a.layoutQuery === !!b.layoutQuery ? b.score - a.score : a.layoutQuery ? 1 : -1;
+}
+
+export function searchIndexedApps(query, apps, layoutQueries = []) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!Array.isArray(apps)) return [];
   const scored = [];
@@ -58,24 +78,28 @@ export function searchIndexedApps(query, apps) {
     const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, wordStartScore(clean, keyword)), 0) : 0;
     const score = Math.round(Math.max(nameScore, commentScore, keywordScore));
     if (score > 15 || !clean) scored.push({ app, score });
+    else if (layoutQueries.length) {
+      const match = layoutMatch(layoutQueries, app.name);
+      if (match) scored.push({ app, score: match.score * 1.5, layoutQuery: match.layoutQuery });
+    }
   }
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, clean ? 40 : 500).map(({ app, score }) => ({
+  scored.sort(localMatchOrder);
+  return scored.slice(0, clean ? 40 : 500).map(({ app, score, layoutQuery }) => ({
     id: `app-${app.id}`, category: 'app', title: app.name, subtitle: app.comment || app.exec || '',
-    icon: app.iconName || 'application-x-executable', score,
+    icon: app.iconName || 'application-x-executable', score, layoutQuery,
     actions: [action('launch-app', `Launch ${app.name}`, 'Enter', { desktopId: app.id })],
     preview: { type: 'app-info', content: app.comment || app.name,
       metadata: { Name: app.name, Executable: app.exec || '', Keywords: Array.isArray(app.keywords) ? app.keywords.join(', ') || 'None' : 'None' } },
   }));
 }
 
-export function createAppsProvider(initialApps = []) {
+export function createAppsProvider(initialApps = [], layoutQueries = []) {
   let apps = Array.isArray(initialApps) ? initialApps.slice(0, MAX_APPS) : [];
   return {
     id: 'apps', category: 'app', matches: query => typeof query === 'string' && query.trim().length > 0,
     setApps(value) { apps = Array.isArray(value) ? value.slice(0, MAX_APPS) : []; },
     browse(signal) { return this.search('', signal); },
-    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchIndexedApps(query, apps)); },
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchIndexedApps(query, apps, layoutQueries)); },
   };
 }
 
@@ -245,6 +269,27 @@ export function fileKind(name, directory = false) {
   return FILE_KINDS.find(([, extensions]) => extensions.includes(extension))?.[0] || 'other';
 }
 
+// Dragging, Quick Look and Stash use the same local URI. Keep the existing fileUrl export.
+export const fileUrl = fileUri;
+
+// Never accept clipboard or plugin data as files. The absolute path, not its abbreviated
+// display name or row index, identifies a result across search revisions.
+export function selectionUri(result) {
+  const file = result?.preview, path = file?.path;
+  if (result?.category !== 'file' || file?.type !== 'file' || file.kind === 'folder'
+      || typeof path !== 'string' || path.length > 8192 || !/^\/[^/]/.test(path)
+      || /[\u0000-\u001f\u007f]/.test(path) || /\/\.{1,2}(\/|$)/.test(path)) return '';
+  try {
+    const uri = fileUrl(path);
+    return uri.length <= 8192 ? uri : '';
+  } catch (error) { return ''; }
+}
+
+export function quickLookUri(result) {
+  const uri = selectionUri(result), file = result?.preview;
+  return uri && ['image', 'pdf'].includes(file.kind) && fileKind(file.path.split('/').pop()) === file.kind ? uri : '';
+}
+
 export function formatFileSize(bytes, units = ['B', 'KB', 'MB', 'GB', 'TB']) {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   let value = bytes, unit = 0;
@@ -303,6 +348,17 @@ export function buildWebSearchUrl(query, template = 'https://duckduckgo.com/?q=%
   return template.replace('%s', encodeURIComponent(clean));
 }
 
+// An opt-in address, not a result: Enter must never send an unmatched query to a
+// new destination. Keep paths, URLs, commands and other special modes out.
+export function packageSearchUrl(query, results, options) {
+  if (options?.webSearch === false || !Array.isArray(results)
+      || results.some(item => item?.category === 'app' || item?.category === 'window')) return '';
+  const intent = detectIntent(query);
+  if (intent.mode !== 'all' || intent.isMathExpression || !/^[a-zA-Z0-9][a-zA-Z0-9.+_ -]{1,79}$/.test(intent.cleanQuery)
+      || !/[a-zA-Z]/.test(intent.cleanQuery)) return '';
+  return buildWebSearchUrl(intent.cleanQuery, 'https://archlinux.org/packages/?q=%s');
+}
+
 export const webSearchEngines = Object.freeze([
   Object.freeze({ id: 'duckduckgo', name: 'DuckDuckGo', template: 'https://duckduckgo.com/?q=%s' }),
   Object.freeze({ id: 'google', name: 'Google', template: 'https://www.google.com/search?q=%s' }),
@@ -314,7 +370,7 @@ export const webSearchEngines = Object.freeze([
 export const clipboardEnterActions = Object.freeze(['paste', 'copy']);
 export const pasteShortcuts = Object.freeze(['auto', 'ctrl-v', 'ctrl-shift-v', 'shift-insert']);
 export const spotlightOptionDefaults = Object.freeze({ calculator: true, webSearch: true, webEngine: 'duckduckgo',
-  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true,
+  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true, layoutFallback: false,
   sources: Object.freeze({ ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true }) });
 
 // Terminals paste with Ctrl+Shift+V because Ctrl+V reaches the program inside them.
@@ -344,7 +400,7 @@ export function pasteKeys(shortcut, windowClass) {
 export function parseSpotlightOptions(input) {
   const value = Object.assign({}, spotlightOptionDefaults);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return value;
-  for (const key of ['calculator', 'webSearch', 'windows', 'fileIndex']) {
+  for (const key of ['calculator', 'webSearch', 'windows', 'fileIndex', 'layoutFallback']) {
     if (input[key] === undefined) continue;
     if (typeof input[key] !== 'boolean') throw new Error(key + ' must be a boolean');
     value[key] = input[key];
@@ -371,7 +427,7 @@ export function parseSpotlightOptions(input) {
   return value;
 }
 
-export function createWebSearchProvider(template, engineName = 'DuckDuckGo') {
+export function createWebSearchProvider(template, engineName = 'DuckDuckGo', titleFor) {
   return {
     id: 'web', category: 'web', matches: query => query.trim().length > 0,
     search(query, signal) {
@@ -379,7 +435,7 @@ export function createWebSearchProvider(template, engineName = 'DuckDuckGo') {
       const clean = query.trim().startsWith('?') ? query.trim().slice(1).trim() : query.trim();
       const url = buildWebSearchUrl(clean, template || 'https://duckduckgo.com/?q=%s');
       if (!url) return Promise.resolve([]);
-      return Promise.resolve([{ id: `web-${clean}`, category: 'web', title: `Search the web for ${clean}`,
+      return Promise.resolve([{ id: `web-${clean}`, category: 'web', title: titleFor ? titleFor(clean) : `Search the web for ${clean}`,
         subtitle: url, icon: 'world-search', score: 20,
         actions: [action('open-web', 'Search in browser', 'Enter', { url })],
         preview: { type: 'text', content: url, metadata: { Query: clean, Engine: engineName } } }]);
@@ -563,12 +619,12 @@ export function createEmojiProvider(recordsByLocale, options = {}) {
     search(query, signal) { return Promise.resolve(searchEmojiRecords(query, recordsByLocale, options, signal)); } };
 }
 
-export function createDefaultProviders({ apps = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, options = {} } = {}) {
+export function createDefaultProviders({ apps = [], layoutQueries = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, webTitle, options = {} } = {}) {
   const settings = Object.assign({}, spotlightOptionDefaults, options);
   const engine = webSearchEngines.find(item => item.id === settings.webEngine) || webSearchEngines[0];
-  const providers = [createAppsProvider(apps), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
+  const providers = [createAppsProvider(apps, layoutQueries), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
     createFilesProvider(files, filesQuery)];
   if (settings.calculator !== false) providers.unshift(createMathProvider());
-  if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name));
+  if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name, webTitle));
   return providers;
 }

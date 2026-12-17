@@ -17,7 +17,7 @@ export const MIN_GAP_MS = 20000;
 export const HOUR_LIMIT = 20;
 export const SAME_MOMENT_MS = 10000;
 export const FLOOD_LIMIT = 30;
-export const KINDS = Object.freeze(['multikill', 'ace', 'mvp', 'clutch', 'boss', 'win', 'death', 'achievement', 'custom']);
+export const KINDS = Object.freeze(['multikill', 'ace', 'mvp', 'clutch', 'boss', 'win', 'death', 'achievement', 'round', 'custom']);
 
 // The manifest ids an open game answers to: its key (steam-730, heroic-gog-…) and its window class.
 export function gameIds(key, windowClass) {

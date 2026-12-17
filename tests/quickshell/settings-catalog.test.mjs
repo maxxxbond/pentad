@@ -14,15 +14,15 @@ const documents = () => structuredClone({ theme: defaults.theme, layout: default
 const items = pages.flatMap(page => page.sections.flatMap(section => section.items.map(item => [page, item])));
 const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel'].includes(item.control));
 
-test('catalog has the twenty-two pages and validates', () => {
+test('catalog has the twenty-three pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
-    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'shortcuts', 'system', 'about']);
+    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'shortcuts', 'system', 'about']);
   // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the
-  // switch that reads them, and the widget, game adapter and game store installers sit with what they install;
+  // switch that reads them, and the widget, game adapter, game store and cut-out model installers sit with what they install;
   // every other panel shows a live device or system service.
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources'].includes(item.panel)))
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources'].includes(item.panel)))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
@@ -81,7 +81,7 @@ test('icons exist and the emoji languages key is listed once', () => {
   }
   assert.equal(items.filter(([, item]) => item.document === 'spotlight' && item.path === 'emoji.languages').length, 1);
   assert.deepEqual(pages.find(page => page.id === 'spotlight').sections.flatMap(s => s.items).map(item => item.key),
-    ['calculator', 'webSearch', 'webEngine', 'windows', 'fileIndex', 'sourceSsh', 'sourceVscode', 'sourceTmux',
+    ['calculator', 'webSearch', 'webEngine', 'windows', 'fileIndex', 'layoutFallback', 'sourceSsh', 'sourceVscode', 'sourceTmux',
     'sourceObsidian', 'sourceCaptures', 'sourceGames', 'clipboardEnter', 'pasteShortcut', 'emojiLanguages']);
 });
 

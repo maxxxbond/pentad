@@ -60,7 +60,6 @@ PanelWindow {
 
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
-    exclusiveZone: 0
     color: 'transparent'
     visible: root.phase !== 'idle' && !!root.localArea
     mask: Region {}

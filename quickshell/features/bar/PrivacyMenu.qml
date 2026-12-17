@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import '../../logic/privacy.mjs' as PrivacyLogic
 
 // The menu behind the bar's privacy dots: who uses the camera, the microphone and the screen, with
@@ -11,6 +10,9 @@ Item {
     id: root
 
     property var services: null
+    // The compositor's windows (services/Compositor.qml); empty while no services are set.
+    readonly property var compositor: services && services.compositor ? services.compositor
+        : ({ activeToplevel: null, toplevels: { values: [] }, workspaces: { values: [] } })
     property Item anchorItem: null
     readonly property bool opened: menu.opened
     property var entries: []
@@ -29,7 +31,7 @@ Item {
     function focusApp(key, pid) {
         const hyprland = root.services ? root.services.hyprland : null;
         if (!hyprland || hyprland.preview || hyprland.safeMode) return;
-        const windows = Array.from(Hyprland.toplevels.values).filter(function(item) { return item && item.lastIpcObject; });
+        const windows = Array.from(root.compositor.toplevels.values).filter(function(item) { return item && item.lastIpcObject; });
         const match = windows.find(function(item) { return pid > 0 && Number(item.lastIpcObject.pid) === pid; })
             || windows.find(function(item) {
                 const details = item.lastIpcObject;

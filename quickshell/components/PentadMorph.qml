@@ -60,7 +60,7 @@ Item {
         target: 1
         value: 1
     }
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && root.pair !== null && !progress.settled
         onTriggered: progress.advance(frameTime)
     }

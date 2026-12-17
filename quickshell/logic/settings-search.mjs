@@ -38,3 +38,26 @@ export function search(pages, query, tr) {
     }
     return results;
 }
+
+// The few hits worth showing outside Settings (the left panel's search): settings whose own name or
+// keywords match come first, then those found only through their page or section, in catalog order.
+export function bestHits(pages, query, tr, limit = 4) {
+    const t = orEnglish(tr);
+    const items = new Map();
+    for (const page of pages)
+        for (const section of page.sections ?? [])
+            for (const item of section.items ?? []) items.set(item.key, item);
+    const own = hit => {
+        const item = items.get(hit.key);
+        if (!item) return 1;
+        const words = [item.label, t.text(item.label, item.labelArgs), ...(item.keywords ?? []),
+            ...(item.keywords ?? []).map(word => t.text(word)),
+            ...(typeof t.keywords === 'function' ? t.keywords('item:' + item.key) : [])];
+        return matches(String(query ?? ''), words.join(' ')) ? 0 : 1;
+    };
+    return search(pages, query, tr)
+        .map((hit, index) => ({ hit, index, rank: own(hit) }))
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .slice(0, limit)
+        .map(entry => entry.hit);
+}

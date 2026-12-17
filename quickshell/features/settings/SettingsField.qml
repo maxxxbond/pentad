@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.components
 import qs.theme
 import "../../logic/settings-bindings.mjs" as Bindings
@@ -36,9 +37,24 @@ SettingsRow {
     // Languages are listed by their own names, so they are not translated.
     readonly property var languageOptions: item.optionsFrom === "interface-languages" && services && services.i18n
         ? services.i18n.languages.map(function(language) { return { value: language.code, label: language.name }; }) : []
+    // Screens are listed by their output name and size (DP-1 · 2560×1440); a saved screen that is not
+    // connected now stays in the list, so the choice still shows.
+    readonly property var screenOptions: {
+        if (item.optionsFrom !== "screens") return [];
+        const list = [];
+        const screens = Quickshell.screens;
+        for (let i = 0; i < screens.length; i++) {
+            const screen = screens[i];
+            if (!screen || !screen.name) continue;
+            list.push({ value: screen.name, label: field.t("{name} · {width}×{height}", { name: screen.name, width: screen.width, height: screen.height }) });
+        }
+        if (typeof confirmed === "string" && confirmed !== "" && !list.some(function(option) { return option.value === confirmed; }))
+            list.push({ value: confirmed, label: field.t("{name} (not connected)", { name: confirmed }) });
+        return list;
+    }
     readonly property var optionList: (item.options || []).map(function(option) {
         return { value: option.value, label: field.t(option.label, option.context ? { context: option.context } : undefined) };
-    }).concat(languageOptions)
+    }).concat(languageOptions).concat(screenOptions)
 
     // Reset support. SettingsRow may not declare `modified`/`resetRequested` yet, so both are feature-checked.
     readonly property bool rowHasModified: typeof field.modified !== "undefined"
@@ -252,9 +268,11 @@ SettingsRow {
             sourceComponent: field.item.panel === "idle" ? idlePanelComponent
                 : field.item.panel === "notification-apps" ? notificationAppsComponent
                 : field.item.panel === "important-notifications" ? importantComponent
+                : field.item.panel === "music-sources" ? musicSourcesComponent
                 : field.item.panel === "game-apps" ? gameAppsComponent
                 : field.item.panel === "game-launch" ? gameLaunchComponent
                 : field.item.panel === "game-stores" ? gameStoresComponent
+                : field.item.panel === "game-art" ? gameArtComponent
                 : field.item.panel === "game-profiles" ? gameProfilesComponent
                 : field.item.panel === "game-adapters" ? gameAdaptersComponent
                 : field.item.panel === "drag-motion" ? dragMotionComponent
@@ -265,6 +283,7 @@ SettingsRow {
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
+                : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
                 : String(field.item.panel).indexOf("network-") === 0 ? networkPanelComponent
                 : systemPanel ? systemPanelComponent : devicePanelComponent
@@ -309,6 +328,10 @@ SettingsRow {
         SettingsImportant { services: field.services }
     }
     Component {
+        id: musicSourcesComponent
+        SettingsMusicSources { services: field.services }
+    }
+    Component {
         id: gameAppsComponent
         SettingsGameApps { services: field.services }
     }
@@ -319,6 +342,10 @@ SettingsRow {
     Component {
         id: gameStoresComponent
         SettingsGameStores { services: field.services }
+    }
+    Component {
+        id: gameArtComponent
+        SettingsGameArt { services: field.services }
     }
     Component {
         id: gameProfilesComponent
@@ -333,6 +360,13 @@ SettingsRow {
         SettingsHotkeys {
             services: field.services
             group: String(field.item.panel).slice(8)
+        }
+    }
+    Component {
+        id: ringComponent
+        SettingsRing {
+            services: field.services
+            panel: field.item.panel
         }
     }
     Component {

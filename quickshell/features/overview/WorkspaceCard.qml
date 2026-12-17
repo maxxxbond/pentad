@@ -29,6 +29,13 @@ Rectangle {
     signal workspaceSelected(string id)
     property string query: ""
     property bool dropHover: false
+    // The pointer over this card during a drag, in global coordinates, and where the window lands.
+    property var dropPoint: null
+    readonly property var draggedClient: dropHover && navigation?.dragToken
+        ? (navigation.snapshot?.clients || []).find(c => c.instanceId === navigation.dragToken.ref?.instanceId) || null : null
+    readonly property var ghost: draggedClient && cell
+        ? Layout.projectWindow(Layout.dropGhost(clients, draggedClient.address, workspaceId, dropPoint || {}, workarea)
+            || workarea, workarea, { width: canvas.width, height: canvas.height }) : null
     readonly property string workspaceId: String(workspace?.id ?? '')
     readonly property bool occupied: clients.length > 0
     readonly property var game: Presentation.workspaceGame(workspace, clients)
@@ -63,6 +70,10 @@ Rectangle {
         + (otherOutput ? 22 : 0)
     height: implicitHeight
     clip: true
+    // The card a dragged window is over lifts toward it.
+    z: dropHover ? 2 : 0
+    scale: cell && dropHover ? 1.02 : 1
+    Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
     Accessible.name: game ? services.text('Game workspace: ') + game.title
         : occupied ? (workspace.name || workspaceId) + ', ' + clients.length + ' windows' : workspaceId
     Accessible.role: Accessible.Button
@@ -117,7 +128,7 @@ Rectangle {
         }
         ContinuousSurface {
             id: here
-            visible: root.selected
+            visible: root.selected && !root.otherOutput
             x: number.x + number.width + Metrics.space2
             anchors.verticalCenter: parent.verticalCenter
             width: visible ? hereLabel.implicitWidth + 2 * Metrics.space2 : 0
@@ -231,11 +242,14 @@ Rectangle {
         onEntered: drag => {
             drag.accepted = !!drag.source && root.navigation.canDrop(drag.source.windowToken, root.workspaceId);
             root.dropHover = drag.accepted;
+            root.dropPoint = drag.accepted ? root.globalPoint(drag) : null;
             if (drag.accepted) drag.accept(Qt.MoveAction);
         }
-        onExited: root.dropHover = false
+        onPositionChanged: drag => root.dropPoint = root.globalPoint(drag)
+        onExited: { root.dropHover = false; root.dropPoint = null; }
         onDropped: drag => {
             root.dropHover = false;
+            root.dropPoint = null;
             const local = destination.mapToItem(canvas, drag.x, drag.y);
             const point = Layout.unprojectPoint(local, root.workarea, { width: canvas.width, height: canvas.height });
             if (drag.source && root.navigation.drop(drag.source.windowToken, root.workspaceId, point))
@@ -247,16 +261,9 @@ Rectangle {
             function onDragTokenChanged() { if (!root.navigation.dragToken) root.dropHover = false; }
         }
     }
-    // While a window is dragged, every workspace that takes it shows its rim; the hovered one walks.
-    DropOutline {
-        z: 4
-        x: canvas.x + 4
-        y: canvas.y + 4
-        width: canvas.width - 8
-        height: canvas.height - 8
-        extent: Math.max(Metrics.radiusTag, canvas.extent - 4)
-        visible: root.dropHover || !!root.navigation && root.navigation.canDrop(root.navigation.dragToken, root.workspaceId)
-        active: root.dropHover
+    function globalPoint(drag) {
+        const local = destination.mapToItem(canvas, drag.x, drag.y);
+        return Layout.unprojectPoint(local, root.workarea, { width: canvas.width, height: canvas.height });
     }
     ContinuousSurface {
         id: canvas
@@ -274,6 +281,34 @@ Rectangle {
             anchors.centerIn: parent
             width: 30; height: 22; radius: Metrics.radiusSmall
             color: Theme.tokens.layerWell
+        }
+        // Where the dragged window will land: a lit field with its app, over the half it splits.
+        Item {
+            id: ghost
+            objectName: 'overview-drop-ghost-' + root.workspaceId
+            visible: !!root.ghost
+            z: 4
+            x: root.ghost?.x ?? 0; y: root.ghost?.y ?? 0
+            width: root.ghost?.width ?? 0; height: root.ghost?.height ?? 0
+            ContinuousSurface {
+                anchors.fill: parent; anchors.margins: Metrics.space1
+                extent: Math.max(Metrics.radiusTag, canvas.extent - Metrics.space1)
+                fill: Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover)
+            }
+            DropOutline {
+                anchors.fill: parent; anchors.margins: Metrics.space1
+                extent: Math.max(Metrics.radiusTag, canvas.extent - Metrics.space1)
+                active: true
+            }
+            // The held window shrinks over the middle of this place, so the words sit at its foot.
+            PentadText {
+                visible: ghost.width >= 96 && ghost.height >= 2 * Metrics.space6
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: Metrics.space4
+                font.weight: Font.Medium
+                text: root.services.text('Move here')
+                textFormat: Text.PlainText; wrapMode: Text.NoWrap
+            }
         }
         PentadText {
             visible: root.scene && !root.occupied && canvas.width >= 180 && canvas.height >= 100
@@ -301,11 +336,20 @@ Rectangle {
                 width: projection ? projection.width : 0
                 height: projection ? projection.height : 0
                 visible: projection !== null
-                opacity: proxy.windowToken ? 0.3
+                // A lifted window leaves an empty place behind, so it reads as picked up.
+                readonly property bool lifted: !!proxy.windowToken
+                opacity: lifted ? 1
                     : !root.miniature && root.windowSelectedHere && !selected && !hoverHandler.hovered ? 0.55 : 1
                 z: selected ? 2 : 1
                 Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short } }
+                DropOutline {
+                    visible: windowItem.lifted
+                    anchors.fill: parent; anchors.margins: 1
+                    extent: Metrics.radiusTag
+                    fill: Theme.tokens.layerWell
+                }
                 WindowPreview {
+                    visible: !windowItem.lifted
                     anchors.fill: parent; anchors.margins: 1
                     client: windowItem.client
                     showFallbackTitle: false
@@ -349,7 +393,13 @@ Rectangle {
                         visible: !!windowToken
                         radius: Metrics.radiusCard
                         color: Qt.alpha(Theme.tokens.surface, 0.95)
-                        opacity: 0.9
+                        opacity: 0.96
+                        // Held in the hand: a slight lean, like the drag card elsewhere in the shell.
+                        rotation: Theme.tokens.reducedMotion ? 0 : -2
+                        // Over a target it shrinks around the pointer, so the place it lands stays in view.
+                        property bool overTarget: !!Drag.target
+                        scale: overTarget ? 0.4 : 1
+                        Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
                         Drag.active: !!windowToken
                         Drag.source: proxy
                         Drag.keys: ['pentad-window']
@@ -388,6 +438,12 @@ Rectangle {
                                 root.navigation.activateSelected();
                             }
                         }
+                    }
+                    // Select without opening, so pointer users can act on the window in the Board.
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        enabled: root.cell && !root.navigation.dragToken && !root.navigation.pickerOpen
+                        onTapped: root.navigation.selectWindow(windowItem.windowRef)
                     }
                     DragHandler {
                         id: dragHandler

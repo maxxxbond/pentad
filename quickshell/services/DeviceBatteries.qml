@@ -40,7 +40,10 @@ QtObject {
         return list;
     }
     readonly property var bluetoothDevices: {
-        const state = active && quickSettings ? quickSettings.state : null;
+        if (!active || !quickSettings) return [];
+        // Unrelated Quick Settings changes must not postpone low-battery warnings.
+        if (quickSettings.bluetoothSnapshot) return quickSettings.bluetoothSnapshot.devices;
+        const state = quickSettings.state;
         return state && state.kind === "ready" && state.value ? state.value.bluetoothDevices || [] : [];
     }
     readonly property var devices: Rules.merge(upowerDevices, bluetoothDevices)

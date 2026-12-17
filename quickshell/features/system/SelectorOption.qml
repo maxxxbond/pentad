@@ -15,11 +15,14 @@ Button {
     property url iconSource: ""
     // 1..4 draws signal bars at the trailing edge; -1 hides them.
     property int signalLevel: -1
+    // 0..4 draws the Wi-Fi mark with this strength in the leading disc instead of the icon, so a
+    // network shows its strength once, on its own mark; -1 keeps the icon.
+    property int discSignal: -1
     // Draws a lock before the signal bars, for a network that asks for a key.
     property bool secured: false
     property string tooltipText: text
     property string accessibleName: text + (selected ? " · selected" : "")
-    readonly property bool hasDisc: iconSource.toString() !== ""
+    readonly property bool hasDisc: iconSource.toString() !== "" || discSignal >= 0
     readonly property int discSize: 32
     // Rows with a disc share one height whether or not they have a status line, so a list keeps one rhythm.
     implicitHeight: hasDisc ? 56 : subtitle ? 64 : 52
@@ -60,10 +63,19 @@ Button {
             Behavior on color { ColorAnimation { duration: Motion.state } }
             PentadIcon {
                 anchors.centerIn: parent
+                visible: root.discSignal < 0
                 source: root.iconSource
                 pixelSize: Metrics.exposedIcon
                 color: root.selected ? Theme.tokens.onAccent : Theme.tokens.text
                 Accessible.ignored: true
+            }
+            WifiGlyph {
+                anchors.centerIn: parent
+                visible: root.discSignal >= 0
+                width: Metrics.exposedIcon
+                height: Metrics.exposedIcon
+                level: root.discSignal
+                ink: root.selected ? Theme.tokens.onAccent : Theme.tokens.text
             }
         }
         Column {

@@ -5,6 +5,9 @@
 #
 #   sudo packaging/live/build.sh [OUT_DIR]
 #
+# The image carries Pentad's graphical installer (Calamares). Its package is built first with
+# packaging/live/build-calamares.sh; PENTAD_LIVE_PACKAGES names the folder with it (default: $work/packages).
+#
 # Runs as root on Arch Linux or EndeavourOS with archiso, git and squashfs-tools installed. The host's pacman
 # keyring has to trust the EndeavourOS and [pentad] keys, because the packages are installed with it;
 # packaging/live/prepare-host.sh sets that up in a fresh Arch container. README.md in this folder has the rest.
@@ -17,6 +20,7 @@ work=${PENTAD_LIVE_WORK:-/var/tmp/pentad-live}
 eos_url=${PENTAD_LIVE_EOS_URL:-https://github.com/endeavouros-team/EndeavourOS-ISO}
 eos_ref=$(tr -d '[:space:]' < "$here/eos-ref")
 repository=${PENTAD_LIVE_REPOSITORY:-https://maxxxbond.github.io/pentad}
+packages=${PENTAD_LIVE_PACKAGES:-$work/packages}
 version=${PENTAD_LIVE_VERSION:-$(sed -n 's/^ *"version": "\([^"]*\)",$/\1/p' "$repo_root/package.json")}
 
 [ "$(id -u)" -eq 0 ] || { echo 'Run this as root: mkarchiso needs it.' >&2; exit 1; }
@@ -25,7 +29,10 @@ for tool in git mksquashfs xorriso; do
 done
 
 profile=$work/profile
-rm -rf -- "$work"
+compgen -G "$packages/calamares-[0-9]*.pkg.tar.zst" >/dev/null \
+  || { echo "No Calamares package in $packages: run packaging/live/build-calamares.sh first." >&2; exit 1; }
+packages=$(realpath -- "$packages")
+rm -rf -- "$profile"
 mkdir -p -- "$profile" "$out"
 
 echo "==> EndeavourOS-ISO at $eos_ref"
@@ -41,6 +48,10 @@ install -m 644 "$here/packages.x86_64" "$profile/packages.x86_64"
 install -m 755 "$here/customize.sh" "$profile/run_before_squashfs.sh"
 cp -a "$here/airootfs/." "$profile/airootfs/"
 install -Dm 644 "$repo_root/packaging/pacman/pentad.asc" "$profile/airootfs/usr/share/pentad-live/pentad.asc"
+# Locally built packages, installed by customize.sh: the installer.
+install -d "$profile/airootfs/root/packages"
+install -m 644 "$packages"/calamares-[0-9]*.pkg.tar.zst "$profile/airootfs/root/packages/"
+sed -i "s|\${PENTAD_VERSION}|$version|g" "$profile/airootfs/etc/calamares/branding/pentad/branding.desc"
 chmod +x "$profile/mkarchiso"
 
 # [pentad] for the build and for pacman in the live system.
@@ -56,7 +67,10 @@ sed -i \
   -e 's|^iso_application=.*|iso_application="Pentad live system (EndeavourOS base)"|' \
   -e "s|^iso_version=.*|iso_version=\"$version\"|" \
   "$profile/profiledef.sh"
-sed -i 's|^)$|  ["/usr/bin/pentad-live-session"]="0:0:755"\n)|' "$profile/profiledef.sh"
+for file in /usr/bin/pentad-live-session /usr/bin/pentad-install /usr/bin/pentad-live-hint \
+  /usr/share/pentad-live/installed-cleanup.sh /usr/lib/pentad-live/complete-install /usr/lib/pentad-live/session-start; do
+  sed -i "s|^)\$|  [\"$file\"]=\"0:0:755\"\\n)|" "$profile/profiledef.sh"
+done
 sed -i -e 's/^MENU TITLE .*/MENU TITLE Pentad live/' -e '/^MENU LABEL/s/EndeavourOS/Pentad live/' "$profile/syslinux/"*.cfg
 sed -i '/^title/s/EndeavourOS/Pentad live/' "$profile/efiboot/loader/entries/"*.conf
 # The proprietary NVIDIA driver alone would push the ISO past GitHub's 2 GiB asset limit, so the image has

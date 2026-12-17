@@ -477,9 +477,9 @@ QtObject {
         const id = probe.nodeKey;
         const current = probes[id] === probe
             && (probeGenerations[id] || 0) === probe.generation
+            && containsNode(probe.node)
             && !operations[operationKey(probe.node, "volume")]
             && !operations[operationKey(probe.node, "mute")]
-            && containsNode(probe.node)
             && (!probe.node.isStream || mixerConsumersCount > 0);
         if (probes[id] === probe) {
             const next = Object.assign({}, probes); delete next[id]; probes = next;
@@ -604,6 +604,13 @@ QtObject {
         }
         return id;
     }
+    // A failed native write may leave an optimistic property behind. Subsequent input starts
+    // from what is shown, except for repeated toggles while a request is still in flight.
+    function requestedMute(node) {
+        const pending = operations[operationKey(node, "mute")];
+        const confirmed = confirmedAudio[audioKey(node)];
+        return pending ? pending.targetMuted : confirmed ? confirmed.muted : node.audio.muted;
+    }
     function toggleStreamMute(streamId) {
         const id = requestId();
         if (safeMode || !active) {
@@ -612,7 +619,7 @@ QtObject {
         }
         const node = streamNode(streamId);
         if (!node) { finishLater(id, { ok: false, reason: "device-removed" }); return id; }
-        const muted = !node.audio.muted, key = `mute:stream:${streamId}`;
+        const muted = !requestedMute(node), key = `mute:stream:${streamId}`;
         const operation = begin(key, id, "stream", node, "muted", 0, muted);
         if (operation && operations[key] === operation && containsNode(node) && existingIdentity(node) === streamId) {
             node.audio.muted = muted;
@@ -643,7 +650,9 @@ QtObject {
         }
         const worker = routeWorker.createObject(root, { streamId: streamId, command: command });
         if (!worker) { finishLater(id, { ok: false, reason: "unavailable" }); return id; }
-        routes = Object.assign({}, routes, { [streamId]: { requestId: id, targetId: outputId, worker: worker } });
+        routes = Object.assign({}, routes, { [streamId]: {
+            requestId: id, targetId: outputId, target: device, worker: worker
+        } });
         worker.running = true;
         return id;
     }
@@ -665,11 +674,14 @@ QtObject {
     function checkRoutes() {
         const ids = Object.keys(routes);
         if (!ids.length) return;
-        const outputs = active ? streamOutputs() : {};
+        const groups = active && backend.linkGroups ? backend.linkGroups.values : [];
         for (let i = 0; i < ids.length; ++i) {
             const route = routes[ids[i]], node = streamNode(ids[i]);
-            if (!node) finishRoute(ids[i], false, "device-removed");
-            else if (route.worker && route.worker.written && outputs[nodeId(node)] === route.targetId) finishRoute(ids[i], true, "ok");
+            // PipeWire can reuse a numeric id. Only the original endpoints confirm the move.
+            if (!node || !containsNode(route.target)) finishRoute(ids[i], false, "device-removed");
+            else if (route.worker && route.worker.written && groups.some(function(group) {
+                return group && group.source === node && group.target === route.target;
+            })) finishRoute(ids[i], true, "ok");
         }
     }
     property Component routeWorker: Component {
@@ -705,7 +717,10 @@ QtObject {
             finishLater(id, { ok: false, reason: node ? "unsupported" : "unavailable" });
             return id;
         }
-        const volume = AudioLogic.adjustedVolume(node.audio.volume, steps);
+        const pending = operations[operationKey(node, "volume")];
+        const confirmed = confirmedAudio[audioKey(node)];
+        const start = pending ? pending.targetValue : confirmed ? confirmed.volume : node.audio.volume;
+        const volume = AudioLogic.adjustedVolume(start, steps);
         return setVolume(kind, Math.round(volume * 100) / 100);
     }
     function toggleMute(kind) {
@@ -713,7 +728,7 @@ QtObject {
         if (error) { finishLater(id, { ok: false, reason: error }); return id; }
         const node = audioNode(kind);
         if (!node) { finishLater(id, { ok: false, reason: "unavailable" }); return id; }
-        const muted = !node.audio.muted;
+        const muted = !requestedMute(node);
         const key = `mute:${kind}:${nodeId(node)}`;
         const operation = begin(key, id, kind, node, "muted", 0, muted);
         if (operation && operations[key] === operation) {
@@ -730,8 +745,8 @@ QtObject {
         const node = audioNode(kind);
         if (!node) { finishLater(id, { ok: false, reason: "unavailable" }); return id; }
         const key = `mute:${kind}:${nodeId(node)}`;
-        if (node.audio.muted === muted && !operations[key]) {
-            finishLater(id, { ok: true, value: AudioLogic.roundVolume(node.audio.volume), muted: muted });
+        if (!operations[key] && node.audio.muted === muted && requestedMute(node) === muted) {
+            finishLater(id, { ok: true, value: describe(node).volume, muted: muted });
             return id;
         }
         const operation = begin(key, id, kind, node, "muted", 0, muted);
@@ -791,6 +806,7 @@ QtObject {
             return;
         }
         pruneNodeIdentities();
+        checkRoutes();
         const keys = Object.keys(operations);
         for (let i = 0; i < keys.length; ++i) {
             const operation = operations[keys[i]];

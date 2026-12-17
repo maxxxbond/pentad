@@ -16,6 +16,7 @@ import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
 import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validImportant } from './important.mjs';
+import { validMusicSources } from './music-sources.mjs';
 import { validProfiles } from './display-layout.mjs';
 import { parseSaved } from './layout-saved.mjs';
 import { validOverrides as validInputOverrides, keptGestures } from './input-settings.mjs';
@@ -30,10 +31,14 @@ import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { careDefaults, validCareChoices } from './game-care.mjs';
 import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
+import { defaults as ringDefaults, parseRing } from './ring.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
 import { hubDefaults, validateHub } from './game-hub.mjs';
 import { soundDefaults, validateSounds } from './sounds.mjs';
+import { changesDefaults, parseChanges } from './change-journal.mjs';
+import { casesDefaults, parseCases } from './assistant-cases.mjs';
+import { threadsDefaults, parseThreads } from './assistant-threads.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -85,16 +90,18 @@ export const defaults = {
     replayAudioSource: replayDefaults.replayAudioSource, replayPerGame: replayDefaults.replayPerGame,
     replayFolderLimit: replayDefaults.replayFolderLimit, replayCopy: replayDefaults.replayCopy,
     replaySound: replayDefaults.replaySound, replayIndicator: replayDefaults.replayIndicator, replayBrand: replayDefaults.replayBrand,
+    replayShoutMarks: replayDefaults.replayShoutMarks,
     gameUpscale: graphicsDefaults.gameUpscale, gameUpscaleQuality: graphicsDefaults.gameUpscaleQuality,
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
-    gameLowLatency: graphicsDefaults.gameLowLatency, gameProfiles: {},
+    gameLowLatency: graphicsDefaults.gameLowLatency, gameScreen: graphicsDefaults.gameScreen,
+    gameFullscreen: graphicsDefaults.gameFullscreen, gameProfiles: {},
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
-    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf,
+    gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf, gameHubColour: hubDefaults.gameHubColour, gameHubCutouts: hubDefaults.gameHubCutouts, gameDiagnostics: hubDefaults.gameDiagnostics, gameSaveBackups: hubDefaults.gameSaveBackups, gameWeekCard: hubDefaults.gameWeekCard, gameFriends: hubDefaults.gameFriends,
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
-    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors },
+    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors, assistantChat: true },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -105,6 +112,10 @@ export const defaults = {
   input: { schemaVersion: 1, overrides: {}, gestures: {} },
   calendars: calendarDefaults,
   hotkeys: hotkeyDefaults,
+  ring: ringDefaults,
+  changes: changesDefaults,
+  cases: casesDefaults,
+  threads: threadsDefaults,
 };
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value);
 export function parseDocument(name, text) {
@@ -114,6 +125,7 @@ export function parseDocument(name, text) {
     const value = Object.assign({}, defaults[name] || {}, input);
     if (name === 'screenshots') return { ok: true, value: parseScreenshotSettings(input) };
     if (name === 'hotkeys') return { ok: true, value: parseHotkeys(input) };
+    if (name === 'ring') return { ok: true, value: parseRing(input) };
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };
@@ -257,9 +269,15 @@ export function parseDocument(name, text) {
       if (!isHexColor(value.gamepadLightbarColor)) throw new Error('Invalid light bar color');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
       if (!sendMethods.includes(value.sendFiles)) throw new Error('Invalid send method');
+      if (typeof value.assistantChat !== 'boolean') throw new Error('Invalid assistantChat');
       for (const key of ['idlePlayer', 'idleSpotify', 'idleYouTubeMusic'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
+      // Optional: the idle player's sources; without it the two switches above decide.
+      if (value.musicSources !== undefined && !validMusicSources(value.musicSources)) throw new Error('Invalid music sources');
     } else if (name === 'organizer') return { ok: true, value: parseOrganizer(input) };
+    else if (name === 'changes') return { ok: true, value: parseChanges(input) };
+    else if (name === 'cases') return { ok: true, value: parseCases(input) };
+    else if (name === 'threads') return { ok: true, value: parseThreads(input) };
     else if (name === 'notifications') {
       const archive = parseNotificationArchive(input);
       if (!archive) throw new Error('Invalid notification archive');

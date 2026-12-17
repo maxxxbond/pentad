@@ -12,17 +12,19 @@
 // protocol) so the allowlist and remote consent become a real security boundary.
 
 // Container properties forwarded to built-in widgets.
-export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'state', 'calendarSources', 'hyprland',
+export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'state', 'calendarSources', 'compositor', 'hyprland',
   'audio', 'power', 'network', 'session', 'weather', 'tray', 'settings', 'media', 'artwork', 'lyrics', 'visualizer',
   'brightnessAdapters', 'desktop', 'popups', 'navigation', 'spotlight', 'screenshot', 'captureHistory', 'capturePins', 'workspaceHeld', 'activity',
-  'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'deviceBatteries', 'sessionRestore', 'focusSessions', 'gameMode', 'gamepad',
+  'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'networkRate', 'privateNetworks', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'deviceBatteries', 'sessionRestore', 'focusSessions', 'gameMode', 'gamepad',
   'shelf', 'stash', 'cheatsheet', 'submap', 'keybinds', 'hotkeys', 'instantText', 'instantReplay', 'gameHub', 'toolWorkspace', 'fileInput', 'fileTools', 'jobs', 'filePicker',
   'wallpaper', 'toolPreviews', 'plugins', 'i18n']);
 // Container functions forwarded to built-in widgets.
 export const forwardedFunctions = Object.freeze(['text', 'plural', 'brightnessFor', 'releaseBrightness']);
 // Forwarded to built-in widgets only, and null for every other widget: `chat` spends provider
-// keys on behalf of an instance id it is told.
-export const builtinOnly = Object.freeze(['chat']);
+// keys on behalf of an instance id it is told; the `assistant` changes settings and stops processes
+// on the person's behalf, the `changeJournal` rolls settings back, and `gameDiagnostics` holds lines
+// of a game's log.
+export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal', 'gameDiagnostics']);
 // Never forwarded, to any widget: the worker, the Models page's state (it stores keys), the drag
 // motion plugin, which builds and loads code into Hyprland, the game launch option, which
 // rewrites the settings of game launchers, the window mode, which sets Hyprland window rules,
@@ -30,8 +32,9 @@ export const builtinOnly = Object.freeze(['chat']);
 // which are not part of the widget API (a widget could make the shell play them), the firewall,
 // which opens the computer to the network, and privacy, which says who uses the camera and can end
 // a screen share (not part of the widget API), and compressed memory, a system setting that asks
-// for the administrator password.
-export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram']);
+// for the administrator password, the Ring, which runs the person's own commands and presses keys
+// in their windows, and the shelf at the pointer, a surface of the shell and not part of the widget API.
+export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'ring', 'pointerShelf']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',

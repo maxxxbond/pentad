@@ -70,6 +70,9 @@ QtObject {
     // A switch drawn as a tile (Spotlight sources, bar tools): the least width and the height.
     readonly property int settingsTileMin: 132
     readonly property int settingsTileHeight: 88
+    // A live stand (PentadStand) is a side menu's width (390) plus its inset on each side, so a
+    // widget stands on it at the size it has in the shell.
+    readonly property int standWidth: 422
     // The settings window grows to this size on screens that have room for it.
     readonly property int settingsWindowWidth: 1200
     readonly property int settingsWindowHeight: 780

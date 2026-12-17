@@ -5,23 +5,19 @@ import qs.theme
 import qs.components
 import "../features/settings"
 import "../logic/settings-state.mjs" as State
-import "../logic/workspaces.mjs" as Workspaces
 
 PanelWindow {
     id: window
     required property var services
-    // Opens on the focused output and stays there while open, even when the pointer and the focus
-    // move to another output.
-    property var heldScreen: null
-    screen: {
-        if (heldScreen && Quickshell.screens.indexOf(heldScreen) >= 0)
-            return heldScreen;
-        const focused = Workspaces.focusedOutput(services.hyprland.state);
-        return Quickshell.screens.find(output => focused && output.name === focused.name) || Quickshell.screens[0] || null;
+    HeldScreen {
+        id: screenHold
+        outputs: Quickshell.screens.slice()
+        hyprland: window.services.hyprland
+        active: window.visible
     }
+    screen: screenHold.target
     visible: services.settings.open
     onVisibleChanged: {
-        heldScreen = visible ? screen : null;
         services.popups.hostVisibility('settings', visible);
         if (visible) card.forceActiveFocus();
     }
@@ -33,7 +29,6 @@ PanelWindow {
         right: true
     }
     color: 'transparent'
-    exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: 'pentad-settings'
     WlrLayershell.layer: WlrLayer.Overlay

@@ -8,7 +8,7 @@ import {
   createAppsProvider, createClipboardProvider, createFilesProvider, fileKind, formatFileSize, searchFileEntries, createDefaultProviders, createMathProvider, createWebSearchProvider,
   evaluateExpression, fuzzyScore, keyboardEmojiLayouts, parseCliphistLine, parseEmojiPreferences,
   resolveEmojiLanguages, searchClipboardEntries, searchEmojiRecords, clipboardKind, pasteKeys, parseSpotlightOptions,
-  searchIndexedApps,
+  searchIndexedApps, quickLookUri, selectionUri,
 } from '../../quickshell/logic/spotlight-providers.mjs';
 
 const app = (name, score = 100) => ({ id: `app-${name}`, category: 'app', title: name, score, actions: [] });
@@ -29,13 +29,15 @@ test('emoji grid navigation handles empty data, boundaries and a partial final r
 test('Spotlight keys route emoji navigation while preserving text editing and other pages', () => {
   const source = readFileSync(new URL('../../quickshell/shell/SpotlightHost.qml', import.meta.url), 'utf8');
   const handler = source.match(/    function handleKey\(event\) \{(.*?)\n    \}/s)[1];
-  const Qt = { ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
+  const Qt = { NoModifier: 0, ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
   for (const [, key] of handler.matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
   const moves = [];
   const context = vm.createContext({ Qt, emojiMode: true, home: false, homeCount: 0, browseAll: false,
     openMenu() { moves.push('menu'); },
-    search: { cursorPosition: 3, length: 3, selectedText: '' },
-    spotlight: { pending: false, page: 'results', move(delta) { moves.push(delta); } },
+    Search: { quickLookUri }, previewFile: null,
+    resultKeys: { activeFocus: false, forceActiveFocus() { this.activeFocus = true; } },
+    search: { cursorPosition: 3, length: 3, selectedText: '', forceActiveFocus() { context.resultKeys.activeFocus = false; } },
+    spotlight: { pending: false, page: 'results', move(delta) { moves.push(delta); }, showDetails() { moves.push('preview'); } },
     emojiGrid: { move(direction) { moves.push(direction); } },
   });
   function key(name, modifiers = 0) {
@@ -70,6 +72,30 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   assert.equal(context.browseAll, true, '↓ past the last row lists all apps');
   assert.equal(key('Key_Tab'), true);
   assert.equal(moves.at(-1), 'menu', 'Tab opens the actions menu');
+  context.home = false;
+  context.spotlight.selectedResult = { category: 'file', preview: { kind: 'pdf', type: 'file', path: '/sample.pdf' } };
+  assert.equal(key('Key_Space'), false, 'a matched file alone must not steal a query space');
+  key('Key_Down');
+  assert.equal(key('Key_Space'), true);
+  assert.equal(moves.at(-1), 'preview');
+  assert.equal(key('Key_Left'), false);
+  assert.equal(key('Key_Space'), false, 'caret movement returns to the query');
+  context.fileSelection = {
+    visible: true, toggle(result) { moves.push(result.preview.path); },
+    clear() { moves.push('clear'); }, stash() { moves.push('batch'); },
+  };
+  assert.equal(key('Key_M', Qt.ControlModifier), true);
+  assert.equal(moves.at(-1), '/sample.pdf');
+  assert.equal(key('Key_S', Qt.ControlModifier), true);
+  assert.equal(moves.at(-1), 'batch');
+  context.previewFile = context.spotlight.selectedResult;
+  context.quickLook = { stash() { moves.push('single'); } };
+  context.spotlight.page = 'details';
+  assert.equal(key('Key_S', Qt.ControlModifier), true);
+  assert.equal(moves.at(-1), 'single');
+  context.spotlight.page = 'results';
+  assert.equal(key('Key_M', Qt.ControlModifier | Qt.ShiftModifier), true);
+  assert.equal(moves.at(-1), 'clear');
 });
 
 test('intent precedence, clean queries and input length are bounded', () => {
@@ -319,6 +345,20 @@ test('file results match every word of the name and rank between applications an
   assert.deepEqual(await createSearchDispatcher([provider]).query('= sunset'), [], 'other modes leave files out');
 });
 
+test('Quick Look takes only local PDF/image results and encodes the exact Stash URI', () => {
+  const file = (path, kind = 'image') => ({ category: 'file', preview: { path, kind, type: 'file' } });
+  assert.equal(quickLookUri(file('/tmp/Sea #3%?.JPG')), 'file:///tmp/Sea%20%233%25%3F.JPG');
+  assert.equal(quickLookUri(file('/tmp/notes.pdf', 'pdf')), 'file:///tmp/notes.pdf');
+  assert.equal(quickLookUri(file('/tmp/' + 'a'.repeat(540) + '.png')).length, 556);
+  for (const path of ['//host/share.jpg', 'file:///tmp/a.jpg', 'relative.jpg', '/tmp/../doc.jpg',
+    '/tmp/\0.png', '/tmp/\n.png', '/tmp/\ud800.png', '/tmp/notes.pdf', '/tmp/video.mp4', 'https://host/example.png'])
+    assert.equal(quickLookUri(file(path)), '', path);
+  for (const category of ['source', 'clipboard', 'app'])
+    assert.equal(quickLookUri({ ...file('/tmp/file.jpg'), category }), '');
+  assert.equal(quickLookUri(file('/tmp/folder.jpg', 'folder')), '');
+  assert.equal(quickLookUri(null), '');
+});
+
 test('file kinds and sizes read naturally', () => {
   assert.equal(fileKind('photo.JPEG'), 'image');
   assert.equal(fileKind('archive.tar.zst'), 'archive');
@@ -337,4 +377,16 @@ test('Spotlight options drop the calculator or web row and pick the web engine',
   const [result] = await web.search('pentad shell');
   assert.equal(result.subtitle, 'https://search.brave.com/search?q=pentad%20shell');
   assert.equal(result.preview.metadata.Engine, 'Brave Search');
+});
+
+test('only local file results are markable and their URI is stable across re-ranking', () => {
+  const local = path => ({ category: 'file', title: 'short', preview: { kind: 'other', type: 'file', path } });
+  const doc = local('/home/demo/notes #1?%23.txt');
+  assert.equal(selectionUri(doc), 'file:///home/demo/notes%20%231%3F%2523.txt');
+  assert.equal(selectionUri({ ...doc, title: 'renamed label' }), selectionUri(doc));
+  for (const path of ['relative', '//server/f', '/a/../b', '/a/./b', '/a\nb', '/bad\ud800', '/α'.repeat(3000)])
+    assert.equal(selectionUri(local(path)), '');
+  for (const category of ['clipboard', 'source', 'app', 'web'])
+    assert.equal(selectionUri({ ...doc, category }), '');
+  assert.equal(selectionUri({ ...doc, preview: { ...doc.preview, kind: 'folder' } }), '');
 });

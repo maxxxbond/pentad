@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import qs.components
 import qs.features.shelf
@@ -29,7 +28,6 @@ PanelWindow {
         left: true
         right: true
     }
-    exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore
     color: 'transparent'
     WlrLayershell.namespace: 'pentad-stash'
@@ -92,7 +90,7 @@ PanelWindow {
             onDetachRequested: window.detachRequested()
         }
     }
-    HyprlandFocusGrab {
+    OutsideGrab {
         active: window.visible && !window.passThrough
         windows: [window]
         onCleared: if (window.visible && !window.passThrough)

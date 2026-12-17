@@ -242,7 +242,7 @@ ShellRoot {
             check("displays-off-last", order.indexOf("hyprctl") > order.lastIndexOf("timeout")
                 && JSON.stringify(find(list, "hyprctl")) === '[["hyprctl","dispatch","hl.dsp.dpms({ action = \\"disable\\" })"]]',
                 JSON.stringify(order));
-            check("summary-names-the-end", JSON.stringify(find(list, "notify-send")) === '[["notify-send","-a","Pentad","Overnight mode on until 07:00"]]',
+            check("summary-names-the-end", JSON.stringify(find(list, "notify-send")) === '[["notify-send","-a","Pentad","--","Overnight mode on until 07:00"]]',
                 JSON.stringify(find(list, "notify-send")));
             // The user's own change during the night wins over the restore.
             fakePower.actual = "performance";
@@ -326,7 +326,7 @@ ShellRoot {
             check("refused-inhibitor-applies-nothing", JSON.stringify(programs) === '["python3:read","setpriv","systemd-inhibit","notify-send"]'
                 && fakePower.actual === "balanced" && fakePower.requests.length === requestMark && !fakeAudio.muted
                 && fakeNotifications.state.dnd === false, JSON.stringify(list));
-            check("refused-inhibitor-is-reported", find(list, "notify-send")[0][3] === "Overnight mode not turned on");
+            check("refused-inhibitor-is-reported", find(list, "notify-send")[0][4] === "Overnight mode not turned on");
             check("refused-inhibitor-clears-state", state("refused") === null && !instance.active);
             // The block is granted, then lost while the steps still run: the night is undone.
             write(stateHome + "/inhibit-mode", "drop");
@@ -344,8 +344,8 @@ ShellRoot {
             check("lost-block-undoes-the-night", fakePower.actual === "balanced" && !fakeAudio.muted
                 && fakeNotifications.state.dnd === false && state("dropped") === null && !instance.active,
                 JSON.stringify({ profile: fakePower.actual, muted: fakeAudio.muted, dnd: fakeNotifications.state.dnd }));
-            check("lost-block-is-reported", notices.length === 1 && notices[0][3] === "Overnight mode off"
-                && notices[0][4] === "The sleep block ended" && find(list, "hyprctl").length === 0, JSON.stringify(notices));
+            check("lost-block-is-reported", notices.length === 1 && notices[0][4] === "Overnight mode off"
+                && notices[0][5] === "The sleep block ended" && find(list, "hyprctl").length === 0, JSON.stringify(notices));
             write(stateHome + "/inhibit-mode", "ok");
             write(dir("broken") + "/overnight.json", "{broken");
             create("broken");
@@ -370,7 +370,7 @@ ShellRoot {
             const notices = find(list, "notify-send");
             check("failed-lock-keeps-displays-on", find(list, "loginctl").length === 1 && find(list, "hyprctl").length === 0,
                 JSON.stringify(list));
-            check("failed-lock-is-named", notices.length === 1 && /^Skipped: screen not locked/.test(notices[0][4] || ""),
+            check("failed-lock-is-named", notices.length === 1 && /^Skipped: screen not locked/.test(notices[0][5] || ""),
                 JSON.stringify(notices));
             check("failed-lock-keeps-the-night", instance.inhibitHeld && fakeAudio.muted, JSON.stringify(list));
             write(stateHome + "/lock-mode", "ok");

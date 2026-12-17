@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addControl,
+  naturalSpan,
+  offeredPlacement,
   builtinDefinitions,
   controlDefinition,
   defaultQuickMenu,
@@ -344,4 +346,24 @@ test("layoutMenu caps untrusted columns and spans to menu bounds", () => {
   assert.equal(placements.items[0].rowSpan, 8);
   assert.equal(placements.items[0].column, 0);
   assert.equal(placements.rows, 8);
+});
+
+test("a control joins the grid in the shape its content needs", () => {
+  assert.equal(naturalSpan(builtinDefinitions["audio-output"], 6), 6);
+  assert.equal(naturalSpan(builtinDefinitions.brightness, 4), 4);
+  assert.equal(naturalSpan(builtinDefinitions.network, 6), 3);
+  assert.equal(naturalSpan(builtinDefinitions.dnd, 6), 1);
+  const without = defaultQuickMenu.items.filter(entry => entry.instanceId !== "audio-output");
+  const volume = addControl(without, "audio-output", 6).at(-1);
+  assert.deepEqual([volume.template, volume.columnSpan, volume.rowSpan], ["range-horizontal", 6, 1]);
+  const wifi = offeredPlacement([], "network", 4);
+  assert.deepEqual([wifi.template, wifi.columnSpan, wifi.visible], ["row", 2, true]);
+  const dnd = offeredPlacement([], "dnd", 6);
+  assert.deepEqual([dnd.template, dnd.columnSpan], ["icon", 1]);
+  // A control hidden earlier comes back in the shape it had.
+  const tall = setItemVisible([{ instanceId: "audio-output", definitionId: "audio-output", template: "range-vertical",
+    columnSpan: 1, rowSpan: 3, visible: true }], "audio-output", false);
+  const back = offeredPlacement(tall, "audio-output", 6);
+  assert.deepEqual([back.template, back.columnSpan, back.rowSpan], ["range-vertical", 1, 3]);
+  assert.equal(offeredPlacement([], "no-such-control", 6), null);
 });

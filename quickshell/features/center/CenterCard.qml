@@ -20,6 +20,8 @@ Item {
     property string trailing: ""
     // Folded with others into one cell, the widget is one line: its icon, its name and this value.
     property string lineValue: ""
+    // The corner of the card the panel draws under it; its focus edge and hover wash follow it.
+    property real cornerRadius: Metrics.radiusBlock
     readonly property bool line: !!box && box.height < 60
     // The sheet's side inset and the room its header takes.
     readonly property int padding: Metrics.space4 + Metrics.space1
@@ -54,7 +56,7 @@ Item {
         anchors.fill: parent
         visible: card.activeFocus
         z: 2
-        radius: Metrics.radiusBlock
+        radius: card.cornerRadius
         color: "transparent"
         border.width: Metrics.focusRing
         border.color: Theme.tokens.accent
@@ -62,7 +64,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Metrics.radiusBlock
+        radius: card.cornerRadius
         color: Theme.tokens.text
         opacity: card.highlighted || card.pressable && hover.hovered ? Metrics.stateHover : 0
         Behavior on opacity {

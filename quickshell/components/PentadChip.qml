@@ -26,6 +26,8 @@ AbstractButton {
     implicitWidth: leftPadding + rightPadding + markSpace + Math.ceil(label.implicitWidth) + countSpace
     leftPadding: Metrics.space3
     rightPadding: Metrics.space3
+    // Let a host emphasize an unselected label without changing the default chip.
+    font.weight: Font.Normal
     topPadding: 0
     bottomPadding: 0
     hoverEnabled: true
@@ -66,7 +68,7 @@ AbstractButton {
                 textFormat: Text.PlainText
                 role: "caption"
                 color: root.foreground
-                font.weight: root.selectedLook ? Font.Medium : Font.Normal
+                font.weight: root.selectedLook ? Font.Medium : root.font.weight
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 maximumLineCount: 1

@@ -2,7 +2,8 @@
 # bootable from a USB stick without installing. It runs only for releases: the release workflow calls it with
 # the new tag, and it can be run by hand (Actions → Live ISO) with an existing tag. Every build boots in QEMU
 # and checks that Hyprland and Pentad come up, then the ISO and its checksum are attached to that release;
-# the screenshots and logs of the check are kept as a workflow artifact.
+# the screenshots and logs of the check are kept as a workflow artifact. Run by hand without a tag, it builds
+# and checks a test ISO from the chosen branch and keeps it as a workflow artifact instead of attaching it.
 name: Live ISO
 
 on:
@@ -20,8 +21,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to attach the ISO to (for example v0.3.0)
-        required: true
+        description: Existing release tag to attach the ISO to (for example v0.3.0); empty builds a test ISO
+        required: false
+        default: ''
+
 
 permissions:
   contents: read
@@ -48,11 +51,16 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: |
-          [[ $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
-          version=${BASH_REMATCH[1]}
+          if [ -z "$TAG" ]; then
+            version="$(jq -r .version package.json)-test.$(git rev-parse --short HEAD)"
+          else
+            [[ $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+            version=${BASH_REMATCH[1]}
+          fi
           mkdir -p out
-          sudo docker run --rm --privileged -v "$PWD:/src" -w /src -e PENTAD_LIVE_VERSION="$version" archlinux:latest \
-            bash -euo pipefail -c 'packaging/live/prepare-host.sh && packaging/live/build.sh /src/out'
+          sudo docker run --rm --privileged -v "$PWD:/src" -w /src -e PENTAD_LIVE_VERSION="$version" \
+            -e PENTAD_LIVE_PACKAGES=/src/out-packages archlinux:latest bash -euo pipefail -c \
+            'packaging/live/prepare-host.sh && packaging/live/build-calamares.sh /src/out-packages && packaging/live/build.sh /src/out'
           sudo chown -R "$(id -u):$(id -g)" out
           cd out
           iso=$(ls pentad-live-*.iso)
@@ -74,20 +82,32 @@ jobs:
         run: |
           cat smoke/summary.json smoke/guest-report.txt 2>/dev/null || true
           # The session screenshot as base64 PNG, for reading it without downloading the artifact.
-          if [ -f smoke/2-session.png ]; then
-            echo '::group::Session screenshot (base64 PNG)'; base64 -w0 smoke/2-session.png; echo; echo '::endgroup::'
-          fi
+          for shot in 2-session 3-installer; do
+            if [ -f "smoke/$shot.png" ]; then
+              echo "::group::$shot screenshot (base64 PNG)"; base64 -w0 "smoke/$shot.png"; echo; echo '::endgroup::'
+            fi
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: live-iso-smoke-test
           path: smoke/
           if-no-files-found: ignore
-      - env:
+      - name: Keep the test ISO
+        if: ${{ !cancelled() && inputs.tag == '' && env.ISO != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pentad-live-test-iso
+          path: out/pentad-live-*
+          compression-level: 0
+          retention-days: 7
+      - if: inputs.tag != ''
+        env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/pentad-live-*.iso out/pentad-live-*.iso.sha256
       - name: Rebuild pentad.mbxnd.com and mbxnd.com
+        if: inputs.tag != ''
         # Both sites read the newest release at build time. Each secret is the Workers Builds deploy hook URL
         # of that site's Worker (Cloudflare → Worker → Settings → Builds → Deploy Hooks): PENTAD_SITE_DEPLOY_HOOK
         # for pentad-site, MBXND_DEPLOY_HOOK for mbxnd. A missing secret skips that site.

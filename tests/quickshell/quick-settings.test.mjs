@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { actionForTile, airplaneSnapshot, bluetoothNearby, bluetoothState, parseRadioState, parseVpnProfiles, wifiTileState,
   readbackResult, requestIsCurrent, restoreAirplaneRadios, setting, parseTailscaleStatus, tailscaleProfile,
-  mergeVpnProfiles, tailscaleCommand, tailscaleStatusCommand } from '../../quickshell/logic/quick-settings.mjs';
+  mergeVpnProfiles, tailscaleCommand, tailscaleStatusCommand, toolRests, MISSING_TOOL_REST_MS } from '../../quickshell/logic/quick-settings.mjs';
 
 test('Tailscale opens its app without toggling a VPN and blocks unavailable or pending launches', () => {
   assert.deepEqual(actionForTile('appearance', { available: true, active: true }), { kind: 'appearance', appearance: 'light' });
@@ -218,4 +218,22 @@ test('Tailscale commands switch with up/down and defer to the app when sign-in i
   assert.equal(tailscaleCommand(null), null);
   assert.deepEqual([...tailscaleStatusCommand], ['tailscale', 'status', '--json', '--peers=false']);
   assert.equal(Object.isFrozen(tailscaleStatusCommand), true);
+});
+
+test('a Bluetooth sensor outside its native range is unknown, not empty or fully charged', () => {
+  const snapshot = battery => bluetoothState({ enabled: true, devices: { values: [
+    { address: 'pad', connected: true, batteryAvailable: true, battery },
+  ] } }).devices[0].battery;
+  assert.deepEqual([-1, 0, 0.752, 1, 1.1].map(snapshot), [null, 0, 75, 100, null]);
+});
+
+test('a probe whose program is not installed rests, then is tried again', () => {
+  const missing = { tailscale: 1000 };
+  assert.equal(toolRests(missing, 'tailscale', 1000), true);
+  assert.equal(toolRests(missing, 'tailscale', 1000 + MISSING_TOOL_REST_MS - 1), true);
+  assert.equal(toolRests(missing, 'tailscale', 1000 + MISSING_TOOL_REST_MS), false, 'a program installed meanwhile is found');
+  assert.equal(toolRests(missing, 'nmcli', 2000), false, 'other programs are not held back');
+  assert.equal(toolRests(missing, 'tailscale', 500), false, 'a clock that went back does not hold a probe forever');
+  assert.equal(toolRests({}, 'toString', 2000), false);
+  assert.equal(toolRests(null, 'tailscale', 2000), false);
 });

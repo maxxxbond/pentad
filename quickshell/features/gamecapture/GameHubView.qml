@@ -1,10 +1,14 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
 import "../../logic/spotlight-sources.mjs" as Sources
 import "../../logic/gamepad.mjs" as Pad
+import "../../logic/game-hub.mjs" as Hub
+import "../../logic/theme.mjs" as ThemeLogic
+import "../../logic/wallpaper-palette.mjs" as Palette
 
 // The game hub over the whole screen (shell/GameOverlayHost.qml): Now, Games, Replays and Stats
 // (logic/game-library.mjs). Alt+Z opens it on Now, the gamepad's guide button on Now during a game
@@ -28,6 +32,49 @@ Item {
         services.spotlight ? Sources.gameApps(services.spotlight.catalog || [], services.gameLaunch ? services.gameLaunch.games : []) : [],
         playTime, capture.captures, today)
     readonly property var featured: Library.featuredGame(library, playTime)
+    readonly property var hubSettings: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null)
+
+    // ---- the colour of the hub ----
+    // On Games the page takes the main colour of the shown game's art (Settings → Games → Colour of a
+    // game's page): the shell's palette grown from that colour, as the wallpaper's colours grow it, so
+    // every contrast rule still holds. A grey picture, or "From the shell", keeps the shell's colours.
+    readonly property var shownGame: tab === 'games' ? gamesTab.shown : null
+    readonly property string colourSource: shownGame ? (shownGame.hero || shownGame.cover || shownGame.image || '') : ''
+    property var colours: ({})
+    readonly property string gameColour: hubSettings.colour === 'game' && colourSource !== '' ? (colours[colourSource] || '') : ''
+    readonly property var tokens: {
+        if (gameColour === '') return Theme.tokens;
+        try {
+            return ThemeLogic.resolveTheme(Object.assign({}, Theme.config, { accent: gameColour, palette: 'wallpaper' }));
+        } catch (error) {
+            return Theme.tokens;
+        }
+    }
+    // A small copy of the art is read pixel by pixel once per picture.
+    Canvas {
+        id: sampler
+        objectName: 'game-hub-colour-sampler'
+        width: 48
+        height: 27
+        opacity: 0
+        enabled: false
+        property string asked: ''
+        readonly property string wanted: root.presented && root.hubSettings.colour === 'game' && root.colourSource !== '' && root.colours[root.colourSource] === undefined ? 'file://' + root.colourSource : ''
+        onWantedChanged: if (wanted !== '') { asked = wanted; loadImage(wanted); if (isImageLoaded(wanted)) requestPaint(); }
+        onImageLoaded: requestPaint()
+        onPaint: {
+            if (asked === '' || !isImageLoaded(asked)) return;
+            const context = getContext('2d');
+            context.clearRect(0, 0, width, height);
+            context.drawImage(asked, 0, 0, width, height);
+            const pixels = context.getImageData(0, 0, width, height).data;
+            const found = Palette.accentCandidates(pixels, { appearance: Theme.config.appearance, count: 1 });
+            const path = asked.replace(/^file:\/\//, '');
+            root.colours = Object.assign({}, root.colours, { [path]: found.length ? found[0].hex : '' });
+            unloadImage(asked);
+            asked = '';
+        }
+    }
     // The settings sheet of the tab in view (GameHubSettingsSheet.qml); Menu or ≡ opens it.
     property bool settingsOpen: false
     onTabChanged: settingsOpen = false
@@ -167,12 +214,17 @@ Item {
         onTriggered: root.now = Date.now()
     }
 
-    // ---- on Games, the focused game's picture over the whole screen ----
+    // ---- on Games, the page in the game's colours: its art, blurred, glowing through the surface ----
+    Rectangle {
+        anchors.fill: parent
+        color: root.tokens.surface
+        visible: root.tab === 'games'
+    }
     Item {
         id: backdrop
         objectName: 'game-hub-backdrop'
         anchors.fill: parent
-        readonly property var game: root.tab === 'games' ? gamesTab.shown : null
+        readonly property var game: root.shownGame
         readonly property string art: game ? (game.hero || game.image || game.cover || '') : ''
         opacity: art !== '' && picture.status === Image.Ready ? 1 : 0
         visible: opacity > 0
@@ -180,32 +232,34 @@ Item {
             enabled: !Theme.tokens.reducedMotion
             NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
         }
+        // Small on purpose: it is blurred anyway, and a small source blurs cheaply.
         Image {
             id: picture
             anchors.fill: parent
             source: backdrop.art
             fillMode: Image.PreserveAspectCrop
+            horizontalAlignment: Image.AlignRight
             asynchronous: true
-            sourceSize.width: Math.ceil(root.width)
+            sourceSize.width: 24
+            smooth: true
+            visible: false
         }
-        // Dark at the top (the tabs, the shelf), on the left (the name) and at the bottom (the clips);
-        // the picture shows through on the right.
+        MultiEffect {
+            anchors.fill: picture
+            source: picture
+            blurEnabled: true
+            blurMax: 64
+            blur: 1
+            saturation: 0.2
+            opacity: root.gameColour !== '' ? 0.2 : 0.1
+        }
+        // Darker towards the bottom, where the quests and the clips sit.
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surface, 0.85) }
-                GradientStop { position: 0.4; color: Qt.alpha(Theme.tokens.surface, 0.35) }
-                GradientStop { position: 0.75; color: Qt.alpha(Theme.tokens.surface, 0.55) }
-                GradientStop { position: 1; color: Qt.alpha(Theme.tokens.surface, 0.95) }
-            }
-        }
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Qt.alpha(Theme.tokens.surface, 0.9) }
-                GradientStop { position: 0.55; color: Qt.alpha(Theme.tokens.surface, 0.2) }
-                GradientStop { position: 1; color: 'transparent' }
+                GradientStop { position: 0; color: 'transparent' }
+                GradientStop { position: 0.55; color: 'transparent' }
+                GradientStop { position: 1; color: Qt.alpha(root.tokens.surface, 0.7) }
             }
         }
     }
@@ -251,6 +305,9 @@ Item {
                         scale: 1.2
                         rasterScale: stage.zoom * scale
                         transformOrigin: Item.TopLeft
+                        pillFill: root.tokens.accent
+                        selectedInk: root.tokens.onAccent
+                        focusColor: root.tokens.accent
                         panelHeight: 0
                         activateOnPress: true
                         accessibleName: root.t('Game hub')
@@ -284,14 +341,6 @@ Item {
                     accessibleName: root.t('{tab} settings', { tab: root.tabLabels[root.tab] || '' })
                     checked: root.settingsOpen
                     onClicked: root.settingsOpen = !root.settingsOpen
-                }
-                HubButtonHint {
-                    family: root.padFamily
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.padConnected
-                    button: 'menu'
-                    zoom: stage.zoom
-                    onClicked: root.command('settings')
                 }
             }
             Row {
@@ -351,6 +400,8 @@ Item {
             GameHubLibrary {
                 id: gamesTab
                 zoom: stage.zoom
+                tokens: root.tokens
+                cutouts: root.hubSettings.cutouts
                 anchors.fill: parent
                 visible: root.tab === 'games'
                 services: root.services
@@ -426,6 +477,17 @@ Item {
                 onClicked: root.command('secondary')
                 label: root.settingsOpen ? '' : root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
+            }
+            // The pad's menu key opens the settings; told here with the other keys, not beside the
+            // settings button, where it read as a second settings button.
+            HubButtonHint {
+                family: root.padFamily
+                anchors.verticalCenter: parent.verticalCenter
+                button: 'menu'
+                zoom: stage.zoom
+                label: root.t('Settings')
+                visible: !root.settingsOpen && !root.capture.editing
+                onClicked: root.command('settings')
             }
             HubButtonHint {
                 family: root.padFamily

@@ -10,7 +10,7 @@
 // A gamepad, the arrow keys or the mouse move one focus through a tab: `moveFocus` walks rows of
 // different lengths, so a row of buttons above a grid of tiles works the same way as the grid.
 
-import { formatDate, orEnglish, weekdayNames } from './i18n.mjs';
+import { decimal, formatDate, orEnglish, weekdayNames } from './i18n.mjs';
 import { formatBytes } from './instant-replay.mjs';
 
 export const HUB_TABS = Object.freeze(['now', 'games', 'replays', 'stats']);
@@ -301,6 +301,90 @@ export function capturesOf(captures, game) {
   return game ? list.filter(capture => capture.game === game) : list;
 }
 
+// --- How it starts ----------------------------------------------------------------------------------
+// tools/pentad_launch_advice.py's answer for a Steam game ({ tool, toolDefault, options, rating }), as
+// facts for the game page ({ value, label } in English source text) and one tip, or ''.
+
+const tierNames = Object.freeze({ platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze', borked: 'Borked', native: 'Native' });
+const tierRank = Object.freeze({ borked: 0, bronze: 1, silver: 2, gold: 3, platinum: 4, native: 5 });
+
+// "9.0", "Experimental", "GE 9-20" for Steam's name of a compatibility tool.
+export function toolName(name) {
+  const value = String(name || '');
+  let match = /^proton_(\d+)$/.exec(value);
+  if (match) return match[1] + '.0';
+  match = /^proton_(experimental|hotfix|next)$/.exec(value);
+  if (match) return match[1].charAt(0).toUpperCase() + match[1].slice(1);
+  match = /^GE-Proton(.+)$/.exec(value);
+  if (match) return 'GE ' + match[1];
+  return value.slice(0, 16);
+}
+
+export function launchAdvice(info) {
+  const value = isObject(info) ? info : {};
+  const facts = [];
+  const rating = isObject(value.rating) && tierNames[value.rating.tier] ? value.rating : null;
+  if (rating) facts.push({ value: tierNames[rating.tier], label: 'on ProtonDB', tier: rating.tier });
+  const tool = typeof value.tool === 'string' && value.tool ? value.tool : typeof value.toolDefault === 'string' ? value.toolDefault : '';
+  if (tool) facts.push({ value: toolName(tool), label: value.tool ? 'Proton for it' : 'Proton' });
+  let tip = '';
+  if (rating && rating.tier === 'borked') tip = 'Reports on ProtonDB say it does not start on Linux.';
+  else if (rating && rating.tier === 'bronze') tip = 'It runs poorly for many; Proton Experimental or GE-Proton may help.';
+  else if (rating && tierNames[rating.trending] && tierRank[rating.trending] + 2 <= tierRank[rating.tier])
+    tip = 'Recent reports are worse than older ones; a recent update may have broken something.';
+  const options = typeof value.options === 'string' ? value.options.trim() : '';
+  return { facts, tip, options };
+}
+
+// --- Moment tags ----------------------------------------------------------------------------------
+// What a game adapter caught in a clip ('3 kills', 'Ace'), as tools/pentad_clip_brand.py `note` keeps it
+// in $XDG_STATE_HOME/pentad/clip-moments.json: { "<clip file name>": "<text>" }. A clip's exports carry
+// the tag of the clip they were made from (logic/instant-replay.mjs groupVersions()).
+
+export function parseMoments(text) {
+  let data = null;
+  try { data = JSON.parse(String(text || '')); } catch (error) { return {}; }
+  if (!isObject(data)) return {};
+  const moments = {};
+  for (const [name, value] of Object.entries(data)) {
+    const tag = typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) : '';
+    if (name && !name.includes('/') && tag) moments[name] = tag;
+  }
+  return moments;
+}
+
+const fileName = path => String(path || '').split('/').pop();
+
+// The tag of a group of versions (or of one capture): its first version that has one, or ''.
+export function tagOf(group, moments) {
+  // A list that went through a QML property is array-like, not an Array.
+  const versions = isObject(group) ? group.versions : null;
+  const list = versions && typeof versions === 'object' && typeof versions.length === 'number' ? Array.prototype.slice.call(versions) : [group];
+  const known = isObject(moments) ? moments : {};
+  for (const item of list) {
+    const tag = isObject(item) ? known[fileName(item.path)] : '';
+    if (tag) return tag;
+  }
+  return '';
+}
+
+// The tags among groups, most common first, at most `limit`.
+export function captureTags(groups, moments, limit = 8) {
+  const counts = new Map();
+  for (const group of Array.isArray(groups) ? groups : []) {
+    const tag = tagOf(group, moments);
+    if (tag) counts.set(tag, (counts.get(tag) || 0) + 1);
+  }
+  return [...counts.entries()].map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).slice(0, limit);
+}
+
+// The groups with one tag ('' for all).
+export function groupsTagged(groups, moments, tag) {
+  const list = Array.isArray(groups) ? groups : [];
+  return tag ? list.filter(group => tagOf(group, moments) === tag) : list;
+}
+
 // --- Stats -----------------------------------------------------------------------------------------
 
 export function dayOf(date) {
@@ -357,4 +441,128 @@ export function sessionStats(recent, today) {
 export function durationParts(seconds) {
   const minutes = Math.floor(whole(seconds) / 60);
   return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}
+
+// --- Quests --------------------------------------------------------------------------------------
+
+// Hour marks a game's total heads for, in hours.
+// The Steam app id of a library game (its key is steam-<id>), or ''.
+export function steamAppId(game) {
+  const match = /^steam-(\d{1,12})$/.exec(isObject(game) ? String(game.key || '') : '');
+  return match ? match[1] : '';
+}
+
+// A game's Steam achievements for the hub's Games page, only what Steam itself records (no goals of
+// Pentad's own). `achievements` is tools/pentad_game_art.py achievements output:
+//   { total, unlocked, items: [{ name, description, icon, gray, unlocked, time, percent, hidden }] }
+// with `icon`/`gray` the cached pictures (colour/grey), `time` the unlock in ms (0 when Steam keeps
+// none), `percent` the share of all players that have it (-1 when unknown). Returns
+//   { total, unlocked, share, rarest, latest, shelf }
+// rarest: the unlocked one fewest players have (or null); latest: the last one unlocked (or null);
+// shelf: up to `count` pictures, half the newest unlocked, then the locked ones most players have
+// (the nearest to get); a hidden locked one keeps its secret, as in Steam, and is left out.
+// A game without Steam achievements gets null.
+export function achievementShowcase(achievements, count = 12) {
+  const steam = isObject(achievements) && whole(achievements.total) > 0 ? achievements : null;
+  if (!steam) return null;
+  const total = whole(steam.total);
+  const unlocked = Math.min(whole(steam.unlocked), total);
+  const items = (Array.isArray(steam.items) ? steam.items : []).filter(item => isObject(item) && text(item.name, 120))
+    .map(item => ({ name: text(item.name, 120), description: text(item.description, 200), icon: text(item.icon, 400), gray: text(item.gray, 400),
+      unlocked: !!item.unlocked, time: whole(item.time), percent: Number.isFinite(Number(item.percent)) ? Number(item.percent) : -1, hidden: !!item.hidden }));
+  const open = items.filter(item => item.unlocked);
+  const known = open.filter(item => item.percent >= 0).sort((x, y) => x.percent - y.percent);
+  const timed = open.filter(item => item.time > 0).sort((x, y) => y.time - x.time);
+  const locked = items.filter(item => !item.unlocked && !item.hidden).sort((x, y) => y.percent - x.percent);
+  const newest = open.slice().sort((x, y) => y.time - x.time);
+  return {
+    total, unlocked, share: unlocked / total,
+    rarest: known.length ? known[0] : null,
+    latest: timed.length ? timed[0] : null,
+    shelf: shelfOf(newest, locked, Math.max(0, count)),
+  };
+}
+
+// Half the shelf for the newest unlocked, the rest for the nearest locked; a side with too few
+// leaves its places to the other.
+function shelfOf(unlocked, locked, count) {
+  const lockedPart = Math.min(locked.length, Math.max(count - Math.ceil(count / 2), count - unlocked.length));
+  const unlockedPart = Math.min(unlocked.length, count - lockedPart);
+  return unlocked.slice(0, unlockedPart).concat(locked.slice(0, count - unlockedPart));
+}
+
+// "5.4%" with the locale's decimal sign, at most one decimal; under 0.1 says "<0.1%".
+export function percentText(tr, percent) {
+  if (!Number.isFinite(percent) || percent < 0) return '';
+  if (percent < 0.1) return '<0.1%';
+  return decimal(tr, String(Math.round(percent * 10) / 10)) + '%';
+}
+
+// --- The week card ---------------------------------------------------------------------------------
+
+// The Monday that starts the week a day belongs to.
+export function weekStart(day) {
+  const [year, month, date] = String(day).split('-').map(Number);
+  const weekday = (new Date(year, month - 1, date).getDay() + 6) % 7;
+  return shiftDay(day, -weekday);
+}
+
+// The last finished week (Monday to Sunday) before `today`, for the card the hub offers each Monday:
+// { week (its Monday), from, to, total, previous (the week before it), games (how many), top
+// { title, seconds, share }, days (seconds per day, Monday first), busiest (index of the day played
+// most), sessions, longest { title, played } | null, captures, highlights, latest (the latest a
+// session ended, minutes after 18:00 counted past midnight, so 01:30 is 450) | -1 }; null when less
+// than ten minutes were played that week.
+export function weekRecap(playTime, today) {
+  const to = shiftDay(weekStart(today), -1), from = shiftDay(to, -6);
+  const previousFrom = shiftDay(from, -7);
+  const games = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
+  const days = [0, 0, 0, 0, 0, 0, 0];
+  let previous = 0, count = 0, top = null;
+  for (const [key, game] of Object.entries(games)) {
+    if (!isObject(game) || !isObject(game.days)) continue;
+    let seconds = 0;
+    for (const [day, value] of Object.entries(game.days)) {
+      const amount = whole(value);
+      if (day >= from && day <= to) {
+        seconds += amount;
+        for (let index = 0; index < 7; index++) if (shiftDay(from, index) === day) days[index] += amount;
+      } else if (day >= previousFrom && day < from) previous += amount;
+    }
+    if (seconds <= 0) continue;
+    count++;
+    const title = String(game.title || key);
+    if (!top || seconds > top.seconds || (seconds === top.seconds && title.localeCompare(top.title) < 0)) top = { title, seconds };
+  }
+  const total = days.reduce((sum, value) => sum + value, 0);
+  if (total < 600 || !top) return null;
+  const sessions = (isObject(playTime) && Array.isArray(playTime.recent) ? playTime.recent : [])
+    .filter(item => isObject(item) && item.ended > 0)
+    .filter(item => { const day = dayOf(new Date(item.ended)); return day >= from && day <= shiftDay(to, 1); })
+    // A session that ended before five on the Monday after still belongs to Sunday night.
+    .filter(item => { const end = new Date(item.ended), day = dayOf(end);
+      return (day <= to || end.getHours() < 5) && !(day === from && end.getHours() < 5); });
+  const longest = sessions.reduce((best, item) => !best || item.played > best.played ? item : best, null);
+  let latest = -1;
+  for (const item of sessions) {
+    const end = new Date(item.ended);
+    const minutes = (end.getHours() + (end.getHours() < 5 ? 24 : 0)) * 60 + end.getMinutes() - 18 * 60;
+    if (minutes >= 0) latest = Math.max(latest, minutes);
+  }
+  return {
+    week: from, from, to, total, previous, games: count,
+    top: { title: top.title, seconds: top.seconds, share: total > 0 ? top.seconds / total : 0 },
+    days, busiest: days.indexOf(Math.max(...days)),
+    sessions: sessions.length,
+    longest: longest ? { title: longest.title, played: whole(longest.played) } : null,
+    captures: sessions.reduce((sum, item) => sum + whole(item.captures), 0),
+    highlights: sessions.reduce((sum, item) => sum + whole(item.highlights), 0),
+    latest,
+  };
+}
+
+// "01:30" for a weekRecap's `latest`.
+export function latestClock(minutes) {
+  const value = (whole(minutes) + 18 * 60) % (24 * 60);
+  return String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
 }

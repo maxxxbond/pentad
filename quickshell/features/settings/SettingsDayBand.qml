@@ -106,6 +106,10 @@ FocusScope {
             height: root.bandY + root.handleSize / 2
             z: activeFocus || dragging ? 2 : 1
             activeFocusOnTab: true
+            // An Item has no visualFocus of its own: focus shows the ring unless the pointer gave it.
+            property bool pointerFocus: false
+            readonly property bool visualFocus: activeFocus && !pointerFocus
+            onActiveFocusChanged: if (!activeFocus) pointerFocus = false
             enabled: !root.blocked || requestId !== ""
             Accessible.role: Accessible.Slider
             Accessible.name: label
@@ -168,6 +172,7 @@ FocusScope {
                 yAxis.enabled: false
                 onActiveChanged: {
                     if (active) {
+                        handle.pointerFocus = true;
                         handle.forceActiveFocus();
                         handle.dragMinutes = handle.minutes;
                         handle.dragging = true;

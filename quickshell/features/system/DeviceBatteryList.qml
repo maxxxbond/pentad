@@ -29,11 +29,14 @@ Item {
         x: Metrics.space3
         y: Metrics.space3
         width: parent.width - 2 * Metrics.space3
+        // Kept by device: a new battery reading updates its row in place (components/KeyedRows.qml).
+        KeyedRows { id: deviceRows; items: root.devices }
         Repeater {
-            model: root.devices
+            model: deviceRows.model
             delegate: Item {
                 id: line
-                required property var modelData
+                required property string key
+                readonly property var modelData: deviceRows.item(key) || ({ id: key, label: "" })
                 readonly property bool low: Rules.isLow(modelData)
                 readonly property color levelInk: low ? Theme.tokens.error : Theme.tokens.accent
                 objectName: "device-battery-row"

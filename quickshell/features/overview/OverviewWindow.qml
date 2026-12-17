@@ -55,7 +55,11 @@ Item {
         { keys: ['Ctrl', 'M'], label: tr('Move') },
         { keys: ['Esc'], label: tr('Close') }
     ]
+    readonly property var workSet: services.sessionRestore || null
+    readonly property string footerStatus: root.status || (root.workSet?.workSetStatus || "")
     readonly property var captureIds: captureCandidates()
+    readonly property bool moveHereAvailable: !!navigation.moveHereDestination && !!navigation.selectedWindow
+        && (!navigation.query || matchesQuery(navigation.selectedWindow))
     readonly property bool movedHere: navigation.moveState?.kind === 'moved'
         && navigation.selectedWindow?.instanceId === navigation.moveState.ref?.instanceId
     focus: true
@@ -200,6 +204,9 @@ Item {
             selectRelative(event.key === Qt.Key_Up || event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             activateSelection(); event.accepted = true;
+        } else if (event.key === Qt.Key_M && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
+            if (root.moveHereAvailable && !event.isAutoRepeat) root.navigation.moveHere();
+            event.accepted = true;
         } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ControlModifier)) {
             if (navigation.selectedWindow) navigation.openMovePicker();
             event.accepted = true;
@@ -219,18 +226,51 @@ Item {
         fill: Theme.tokens.surfaceRaised
         PentadIcon {
             id: searchIcon
+            visible: !root.moveHereAvailable || search.width >= 120
             x: Metrics.space4; anchors.verticalCenter: parent.verticalCenter
             pixelSize: Metrics.statusIcon
             source: Qt.resolvedUrl('../../assets/icons/material/media/search-symbolic.svg')
             color: Theme.tokens.textMuted
         }
         PentadText {
-            x: searchIcon.x + searchIcon.width + Metrics.space2
-            width: Math.max(0, parent.width - x - Metrics.space4)
+            id: searchText
+            x: searchIcon.visible ? searchIcon.x + searchIcon.width + Metrics.space2 : Metrics.space3
+            width: Math.max(0, (moveHere.visible ? moveHere.x - Metrics.space2 : parent.width - Metrics.space4) - x)
             anchors.verticalCenter: parent.verticalCenter
             text: root.navigation.query ? String(root.navigation.query) : root.tr('Type to find a window')
             textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
             color: root.navigation.query ? Theme.tokens.text : Theme.tokens.textMuted
+        }
+        PentadButton {
+            id: moveHere
+            objectName: 'overview-move-here'
+            visible: root.moveHereAvailable && x >= searchText.x && controlHeight >= Metrics.statusIcon
+            width: glyph ? controlHeight : implicitWidth
+            requestedEnabled: visible
+            anchors.right: parent.right; anchors.rightMargin: Metrics.space1
+            anchors.verticalCenter: parent.verticalCenter
+            controlHeight: Math.min(Metrics.controlMedium, Math.max(0, search.height - 2 * Metrics.space1))
+            focusPolicy: Qt.NoFocus
+            restFill: Theme.tokens.surfaceOverlay
+            text: root.tr('Move here')
+            leadingIcon: Qt.resolvedUrl('../../assets/icons/material/devices/desktop-windows-symbolic.svg')
+            iconSource: search.width < 240 ? leadingIcon : ''
+            Accessible.description: visible ? root.tr('Move {window} to {workspace}', {
+                window: root.navigation.selectedWindow?.title || '',
+                workspace: root.workspaceLabel(root.navigation.moveHereDestination)
+            }) + ' · Ctrl+Shift+M' : ''
+            PentadHint { text: moveHere.Accessible.description; shown: moveHere.visible && moveHere.hovered }
+            // Don't retarget a held press when the keyboard selection or active workspace changes.
+            property var intent: null
+            onPressed: intent = { instance: root.navigation.selectedWindow?.instanceId,
+                destination: root.navigation.moveHereDestination }
+            onCanceled: intent = null
+            onClicked: {
+                const same = !intent || (intent.instance === root.navigation.selectedWindow?.instanceId
+                    && intent.destination === root.navigation.moveHereDestination);
+                intent = null;
+                if (same && root.moveHereAvailable) root.navigation.moveHere();
+            }
         }
     }
     ToolButton {
@@ -350,6 +390,9 @@ Item {
                 required property int index
                 cell: true; play: true
                 cellPadding: 0; headerHeight: 0
+                // Only games go to Play: while another window is dragged the column steps back.
+                opacity: root.dragging && !root.offerPlay ? 0.5 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : Motion.short } }
                 query: root.navigation.query
                 readonly property var slot: root.layout.gameCells[index] || ({ x: root.layout.x, y: root.layout.y, width: 0, height: 0 })
                 x: slot.x - root.layout.x; y: slot.y - root.layout.y
@@ -368,8 +411,6 @@ Item {
         width: root.layout.newCell?.width ?? 0; height: root.layout.newCell?.height ?? 0
         services: root.services; navigation: root.navigation
         workspaceId: root.board.newId
-        workarea: root.workareaFor(null)
-        cellPadding: root.layout.padding; headerHeight: root.layout.headerHeight
     }
     NewSpaceField {
         visible: !!root.layout.newGameCell
@@ -377,16 +418,16 @@ Item {
         width: root.layout.newGameCell?.width ?? 0; height: root.layout.newGameCell?.height ?? 0
         services: root.services; navigation: root.navigation
         workspaceId: root.board.newPlayId
-        workarea: root.workareaFor(null)
         play: true
-        cellPadding: root.layout.padding
     }
     PentadText {
-        visible: root.status.length > 0
+        // During a drag the drop strips have the footer's place.
+        visible: root.footerStatus.length > 0 && !root.dragging
         x: root.layout.footer.x; y: root.layout.footer.y
-        width: root.layout.footer.width; height: root.layout.footer.height
+        width: Math.max(0, root.layout.footer.width - (workSetActions.visible ? workSetActions.width + Metrics.space2 : 0))
+        height: root.layout.footer.height
         verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter
-        text: root.status
+        text: root.footerStatus
         textFormat: Text.PlainText; elide: Text.ElideRight; wrapMode: Text.NoWrap
         color: root.navigation.error ? Theme.tokens.error : Theme.tokens.textMuted
     }
@@ -394,8 +435,9 @@ Item {
     Row {
         id: hintRow
         objectName: 'overview-hints'
-        visible: root.status.length === 0 && width <= root.layout.footer.width
-        x: root.layout.footer.x + (root.layout.footer.width - width) / 2
+        readonly property real availableWidth: root.layout.footer.width - (workSetActions.visible ? workSetActions.width + Metrics.space2 : 0)
+        visible: root.footerStatus.length === 0 && !root.dragging && width <= availableWidth
+        x: root.layout.footer.x + (availableWidth - width) / 2
         y: root.layout.footer.y + (root.layout.footer.height - height) / 2
         spacing: Metrics.space5
         Repeater {
@@ -421,6 +463,29 @@ Item {
                     color: Theme.tokens.textMuted
                 }
             }
+        }
+    }
+    Row {
+        id: workSetActions
+        visible: !!root.workSet?.workSetAvailable && !root.dragging && root.layout.footer.height >= Metrics.controlSmall
+            && width <= root.layout.footer.width
+        x: root.layout.footer.x + root.layout.footer.width - width
+        y: root.layout.footer.y + (root.layout.footer.height - height) / 2
+        spacing: Metrics.space2
+        PentadButton {
+            objectName: "overview-save-work-set"
+            variant: "quiet"
+            controlHeight: Metrics.controlSmall
+            text: root.tr("Save work set")
+            requestedEnabled: !root.workSet?.workSetBusy
+            onClicked: root.workSet.saveWorkSet()
+        }
+        PentadButton {
+            objectName: "overview-open-work-set"
+            controlHeight: Metrics.controlSmall
+            text: root.tr("Open work set")
+            requestedEnabled: !root.workSet?.workSetBusy
+            onClicked: root.workSet.openWorkSet(root.navigation.cancel)
         }
     }
     Item { id: dragOverlay; anchors.fill: parent; z: 100 }

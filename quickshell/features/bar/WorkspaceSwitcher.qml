@@ -134,7 +134,11 @@ Item {
         width: parent.width
         height: 36
         radius: Metrics.radiusPill
-        color: activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+        // Under a transparent bar this capsule is the left end's plate, so it takes the plates' colour
+        // (BarFace): a raised well there stood out lighter than every other capsule on the wallpaper.
+        color: activeFocus ? Theme.tokens.surfaceOverlay
+            : root.services.config && root.services.config.documents.layout.barTransparent === true
+            ? Theme.tokens.surface : Theme.tokens.surfaceRaised
         border.width: 0
         clip: true
 
@@ -346,7 +350,7 @@ Item {
                 PentadSpring {
                     id: rightEdge
                 }
-                FrameAnimation {
+                PentadFrameClock {
                     running: strip.visible && !(leftEdge.settled && rightEdge.settled)
                     onTriggered: {
                         leftEdge.advance(frameTime);

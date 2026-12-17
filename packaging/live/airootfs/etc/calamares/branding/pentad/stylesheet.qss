@@ -1,0 +1,211 @@
+/* Pentad's dark palette and shapes for the installer: no outlines, capsule buttons, 8 px fields,
+   accent on the one primary button (Next / Install) and on progress. Colours are Pentad's theme tokens
+   (quickshell/logic/theme.mjs, dark): surface #0D0F0D, raised #191D18, overlay #242A22, outline #2E352B,
+   text #F2F4F1, muted #989F93, accent #869677, error #FF786B. */
+
+* {
+    font-family: "Geist";
+    font-size: 14px;
+}
+
+#mainApp, #viewManager, #viewManagerStack, QDialog, QScrollArea, #scrollAreaWidgetContents {
+    background-color: #0D0F0D;
+    color: #F2F4F1;
+}
+
+/* Every widget on the dark surface: without this, panels that paint the palette's light window
+   colour (the summary, dialogs) show light boxes with light text. */
+QWidget {
+    background-color: #0D0F0D;
+    color: #F2F4F1;
+    selection-background-color: #869677;
+    selection-color: #0D0F0D;
+}
+
+QLabel, QCheckBox, QRadioButton {
+    background: transparent;
+}
+
+QMessageBox, QDialog {
+    background-color: #191D18;
+}
+
+#sidebarApp, #sidebarMenuApp {
+    background-color: #191D18;
+    border: none;
+}
+
+#logoApp {
+    padding: 24px 0px 12px 0px;
+}
+
+/* Check boxes and radio buttons draw their marks from these rules: an empty ring or square when off,
+   filled with the accent when on. */
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 14px;
+    height: 14px;
+    border: 2px solid #989F93;
+    background-color: transparent;
+}
+
+QCheckBox::indicator {
+    border-radius: 4px;
+}
+
+QRadioButton::indicator {
+    border-radius: 9px;
+}
+
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+    border-color: #869677;
+    background-color: #869677;
+}
+
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
+    border-color: #2E352B;
+}
+
+QFrame, QQuickWidget {
+    border: none;
+}
+
+QPushButton {
+    background-color: #242A22;
+    color: #F2F4F1;
+    border: none;
+    border-radius: 18px;
+    min-height: 36px;
+    padding: 0px 20px;
+}
+
+QPushButton:hover {
+    background-color: #2E352B;
+}
+
+QPushButton:disabled {
+    background-color: #191D18;
+    color: #989F93;
+}
+
+#view-button-next {
+    background-color: #869677;
+    color: #0D0F0D;
+    font-weight: 600;
+}
+
+#view-button-next:hover {
+    background-color: #95A486;
+}
+
+#view-button-next:disabled {
+    background-color: #242A22;
+    color: #989F93;
+}
+
+#view-button-cancel {
+    background-color: transparent;
+    color: #989F93;
+}
+
+#view-button-cancel:hover {
+    color: #F2F4F1;
+}
+
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit, QTextBrowser {
+    background-color: #191D18;
+    color: #F2F4F1;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+
+QLineEdit:focus, QComboBox:focus {
+    background-color: #242A22;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 28px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #191D18;
+    color: #F2F4F1;
+    border: none;
+    selection-background-color: #242A22;
+    selection-color: #F2F4F1;
+}
+
+QListView, QTreeView, QTableView, QListWidget {
+    background-color: #191D18;
+    alternate-background-color: #191D18;
+    color: #F2F4F1;
+    border: none;
+    border-radius: 8px;
+    outline: 0;
+}
+
+QListView::item, QTreeView::item, QListWidget::item {
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+
+QListView::item:selected, QTreeView::item:selected, QListWidget::item:selected {
+    background-color: #2E352B;
+    color: #F2F4F1;
+}
+
+QHeaderView::section {
+    background-color: #191D18;
+    color: #989F93;
+    border: none;
+    padding: 4px 8px;
+}
+
+QGroupBox {
+    border: none;
+    margin-top: 20px;
+}
+
+QGroupBox::title {
+    color: #989F93;
+}
+
+QProgressBar {
+    background-color: #191D18;
+    color: #F2F4F1;
+    border: none;
+    border-radius: 4px;
+    max-height: 8px;
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    background-color: #869677;
+    border-radius: 4px;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: #2E352B;
+    border-radius: 3px;
+    min-height: 32px;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {
+    background: none;
+    height: 0px;
+    width: 0px;
+}
+
+QToolTip {
+    background-color: #242A22;
+    color: #F2F4F1;
+    border: none;
+    padding: 4px 8px;
+}

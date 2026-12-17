@@ -21,6 +21,9 @@ import "../logic/game-graphics.mjs" as Graphics
 // the games and again after an install. `stores` says which of Steam, Heroic and Lutris are installed
 // and how this PC would install the others (tools/pentad_stores.py); installStore(id) opens a terminal
 // for it, since pacman needs the person's password, and reads the stores again once it closes.
+// `art` and `achievements` are what the hub's Games page shows for a game (tools/pentad_game_art.py),
+// asked for one game at a time with requestArt(game): the characters of its wide art cut out (by a
+// model the person downloads once, installCutouts()) and its Steam achievements from Steam's cache.
 QtObject {
     id: root
 
@@ -32,6 +35,22 @@ QtObject {
     readonly property string epicPath: helperPath.replace(/pentad_play\.py$/, "pentad_epic.py")
     readonly property string anticheatPath: helperPath.replace(/pentad_play\.py$/, "pentad_anticheat.py")
     readonly property string storesPath: helperPath.replace(/pentad_play\.py$/, "pentad_stores.py")
+    readonly property string artPath: helperPath.replace(/pentad_play\.py$/, "pentad_game_art.py")
+    readonly property string advicePath: helperPath.replace(/pentad_play\.py$/, "pentad_launch_advice.py")
+    // Picture path → { cutout: "/cache/….png" | "", reason: "missing"|"poor"|"failed"|"" }.
+    property var art: ({})
+    // Steam app id → { total, unlocked, progress: [{ name, value, max }] } or {}.
+    property var achievements: ({})
+    // How each Steam game starts (tools/pentad_launch_advice.py): appid → { tool, toolDefault, options, rating }.
+    property var advice: ({})
+    // Whether the cut-out model is downloaded; null while unknown.
+    property var cutoutsReady: null
+    readonly property bool installingCutouts: cutoutInstaller.running
+    property real cutoutProgress: 0
+    // Why the last download failed: "network", "failed"; "" after none.
+    property string cutoutError: ""
+    // What is still to be asked: [{ kind: "cutout"|"achievements", value }].
+    property var artQueue: []
     // [] while unknown, else [{ id: "steam"|"heroic"|"lutris", installed, way: "pacman"|"aur"|"flatpak"|"" }].
     property var stores: []
     // The store whose install terminal is open, "" when none.
@@ -60,7 +79,11 @@ QtObject {
     // The frame rate in the summary after a game also needs the option, but only where MangoHud is
     // installed; the helper decides that part ("sync").
     readonly property bool frameStats: documentValue.gameFrameStats !== false
-    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats
+    // The crash catcher keeps the game's output and exit status through the same launch option.
+    readonly property bool diagnostics: documentValue.gameDiagnostics !== false
+    // So does the save backup before the first start after an update.
+    readonly property bool saveBackups: documentValue.gameSaveBackups !== false
+    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats || diagnostics || saveBackups
     readonly property bool active: !preview && !safeMode && settled && helperPath !== ""
     property var launchers: []
     property string launchOption: ""
@@ -109,6 +132,44 @@ QtObject {
         root.epicError = "";
         root.epicProgress = 0;
         epicInstaller.running = true;
+    }
+
+    // The art and achievements of the game the hub shows; each is asked once per session.
+    function requestArt(game, cutouts) {
+        if (root.preview || root.safeMode || root.helperPath === "" || !game)
+            return;
+        const queue = root.artQueue.slice();
+        const hero = typeof game.hero === "string" ? game.hero : "";
+        if (cutouts && hero.startsWith("/") && root.art[hero] === undefined && !queue.some(entry => entry.value === hero))
+            queue.push({ kind: "cutout", value: hero });
+        const match = /^steam-(\d{1,12})$/.exec(String(game.key || ""));
+        if (match && root.achievements[match[1]] === undefined && !queue.some(entry => entry.kind === "achievements" && entry.value === match[1]))
+            queue.unshift({ kind: "achievements", value: match[1] });
+        if (match && root.advice[match[1]] === undefined && !queue.some(entry => entry.kind === "advice" && entry.value === match[1]))
+            queue.push({ kind: "advice", value: match[1] });
+        root.artQueue = queue;
+        root.nextArt();
+    }
+    function nextArt() {
+        if (artReader.running || root.artQueue.length === 0)
+            return;
+        const entry = root.artQueue[0];
+        root.artQueue = root.artQueue.slice(1);
+        artReader.entry = entry;
+        artReader.command = entry.kind === "advice" ? ["python3", root.advicePath, entry.value] : ["python3", root.artPath, entry.kind, entry.value];
+        artReader.running = true;
+    }
+    function checkCutouts() {
+        if (root.preview || root.helperPath === "" || cutoutStatus.running || cutoutInstaller.running)
+            return;
+        cutoutStatus.running = true;
+    }
+    function installCutouts() {
+        if (root.preview || root.safeMode || root.helperPath === "" || cutoutInstaller.running)
+            return;
+        root.cutoutError = "";
+        root.cutoutProgress = 0;
+        cutoutInstaller.running = true;
     }
 
     // A notice when a game that Easy Anti-Cheat guards is started on a PC it would refuse; the game
@@ -274,6 +335,84 @@ QtObject {
             storesReader.running = true;
             if (reply && reply.installed === true && !gameReader.running)
                 gameReader.running = true;
+        }
+    }
+
+    property Process artReader: Process {
+        property var entry: null
+        stdout: StdioCollector {
+            id: artOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            let reply = null;
+            try {
+                reply = code === 0 ? JSON.parse(artOut.text) : null;
+            } catch (error) {
+                reply = null;
+            }
+            const asked = artReader.entry;
+            if (asked && asked.kind === "cutout") {
+                const result = reply && typeof reply.cutout === "string" ? { cutout: reply.cutout, reason: String(reply.reason || "") } : { cutout: "", reason: "failed" };
+                // A missing model is asked again once it is downloaded.
+                root.art = Object.assign({}, root.art, { [asked.value]: result });
+            } else if (asked && asked.kind === "advice") {
+                root.advice = Object.assign({}, root.advice, { [asked.value]: reply && typeof reply === "object" ? reply : {} });
+            } else if (asked) {
+                root.achievements = Object.assign({}, root.achievements, { [asked.value]: reply && typeof reply === "object" ? reply : {} });
+            }
+            Qt.callLater(root.nextArt);
+        }
+    }
+    property Process cutoutStatus: Process {
+        command: ["python3", root.artPath, "status"]
+        stdout: StdioCollector {
+            id: statusOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            try {
+                const reply = code === 0 ? JSON.parse(statusOut.text) : null;
+                root.cutoutsReady = !!reply && reply.cutouts === true;
+            } catch (error) {
+                root.cutoutsReady = false;
+            }
+        }
+    }
+    property Process cutoutInstaller: Process {
+        property string outcome: ""
+        command: ["python3", root.artPath, "setup"]
+        onStarted: outcome = ""
+        stdout: SplitParser {
+            onRead: function (line) {
+                let step = null;
+                try {
+                    step = JSON.parse(line);
+                } catch (error) {
+                    return;
+                }
+                if (!step)
+                    return;
+                if (typeof step.progress === "number")
+                    root.cutoutProgress = Math.max(0, Math.min(1, step.progress));
+                if (step.done === true)
+                    cutoutInstaller.outcome = "done";
+                else if (step.done === false)
+                    cutoutInstaller.outcome = typeof step.error === "string" ? step.error : "failed";
+            }
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            root.cutoutError = code === 0 && outcome === "done" ? "" : (outcome && outcome !== "done" ? outcome : "failed");
+            root.cutoutsReady = root.cutoutError === "";
+            // Pictures that waited for the model are cut out the next time the hub shows them.
+            if (root.cutoutsReady) {
+                const kept = {};
+                for (const path in root.art)
+                    if (root.art[path].reason !== "missing")
+                        kept[path] = root.art[path];
+                root.art = kept;
+            }
         }
     }
 }

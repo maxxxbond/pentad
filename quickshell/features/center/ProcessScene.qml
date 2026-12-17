@@ -76,7 +76,9 @@ Item {
                 Item {
                     id: lead
                     readonly property bool cover: !!root.scene && !!root.scene.art
-                    width: cover ? Metrics.controlLarge + Metrics.space1 : Metrics.controlSmall
+                    // Nothing runs yet (a starter): no badge, the title starts the line.
+                    visible: cover || !!root.view
+                    width: visible ? (cover ? Metrics.controlLarge + Metrics.space1 : Metrics.controlSmall) : 0
                     height: width
                     anchors.verticalCenter: parent.verticalCenter
                     IslandBadge {
@@ -111,7 +113,7 @@ Item {
                     }
                 }
                 Column {
-                    width: parent.width - lead.width - parent.spacing
+                    width: parent.width - (lead.visible ? lead.width + parent.spacing : 0)
                     anchors.verticalCenter: parent.verticalCenter
                     PentadText {
                         width: parent.width
@@ -145,6 +147,18 @@ Item {
                     })
                 color: root.heroColor
                 wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+            }
+            // Small print under the row: the line of a game's log that explains a crash.
+            PentadText {
+                objectName: "center-process-note"
+                visible: text !== ""
+                width: parent.width
+                text: root.scene && root.scene.note ? root.scene.note : ""
+                role: "caption"
+                color: Theme.tokens.textMuted
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
             }
             // The sound going into a recording, as a strip of level bars that runs from right to left.
@@ -271,7 +285,7 @@ Item {
                 PentadText {
                     width: parent.width
                     visible: text !== ""
-                    text: root.activity && root.activity.totalSeconds > 0 ? root.text("{minutes} min timer", {
+                    text: root.activity && root.activity.totalSeconds > 0 ? root.text((root.activity.start || root.activity.kind) === "timer" ? "{minutes} min timer" : (root.activity.start || root.activity.kind) === "focus" ? "{minutes} min session" : "{minutes} min break", {
                         minutes: Math.round(root.activity.totalSeconds / 60)
                     }) + (root.activity.status === "paused" ? " · " + root.text("paused") : "") : ""
                     role: "caption"

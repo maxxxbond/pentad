@@ -17,7 +17,6 @@ PanelWindow {
     visible: debugEnabled && debugActive
     color: "transparent"
     anchors { top: true; left: true; right: true; bottom: true }
-    exclusiveZone: 0
     exclusionMode: ExclusionMode.Normal
     margins.top: intent ? -intent.topReservation : 0
     mask: Region {}

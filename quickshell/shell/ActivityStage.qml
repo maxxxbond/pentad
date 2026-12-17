@@ -140,14 +140,15 @@ Item {
     // room, so nothing opens at the seam.
     readonly property real travel: Math.min(1, Math.max(0, slideProgress))
     readonly property real overshoot: Math.max(0, slideProgress - 1)
-    PentadJelly { id: jelly; velocity: stage.slideVelocity * outline.height; extent: outline.height; active: stage.open }
+    PentadJelly { id: jelly; frameItem: stage; velocity: stage.slideVelocity * outline.height; extent: outline.height; active: stage.open }
     readonly property int jellyMargin: Math.round(Metrics.overlayShadowBlur / 2)
     readonly property real contentReveal: jelly.reveal(travel)
     readonly property bool surfaceMoving: slideIn.running || slideOut.running || !jelly.resting
-    PentadTravel { id: slideIn; target: stage; to: 1 }
+    PentadTravel { id: slideIn; target: stage; frameItem: stage; to: 1 }
     PentadTravel {
         id: slideOut
         target: stage
+        frameItem: stage
         to: 0
         onFinished: stage.open = false
     }
@@ -164,7 +165,7 @@ Item {
         anchors.fill: parent
         clip: true
         focus: true
-        Keys.onEscapePressed: stage.services.popups.dismissTop()
+        Keys.onEscapePressed: stage.services.popups.dismissTop(stage.surfaceName, stage.outputId)
         HoverHandler { id: surfaceHover }
         DropArea {
             id: backgroundDrop
@@ -305,9 +306,5 @@ Item {
         approximate: stage.surfaceMoving
     }
     Component.onCompleted: services.popups.registerHost(stage)
-    Component.onDestruction: {
-        services.popups.unregisterHost(stage);
-        if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, false);
-        services.popups.closeSurface(surfaceName, outputId);
-    }
+    Component.onDestruction: services.popups.unregisterHost(stage)
 }

@@ -46,6 +46,11 @@ ShellRoot {
         property var lastExport: null
         // Like the real service: no image-search engines outside a pick that offers them.
         property var pickEngines: []
+        // Like the real service: live text over the chosen area (Screenshot.liveText).
+        property var liveText: ({ state: 'idle', words: [], rect: null, message: '' })
+        function readText(rect) { return false; }
+        function copyText(text) { return false; }
+        function clearLiveText() { liveText = { state: 'idle', words: [], rect: null, message: '' }; }
         signal exported(bool closeAfter)
         function chooseOutput(output) { return true; }
         function exportImage(document, action, closeAfter) { return true; }

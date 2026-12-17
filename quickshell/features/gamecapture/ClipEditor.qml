@@ -3,12 +3,17 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/instant-replay.mjs" as Rules
+import "../../logic/timeline.mjs" as Timeline
+import "../../logic/phone.mjs" as PhoneLogic
 
 // The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
 // trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
 // the island shows their progress too; the hub stays open and lists them under the buttons
 // (ClipExports.qml) with the finished file to watch, so another format can be started meanwhile. Copy puts the whole clip on the clipboard as a file. In the game hub a gamepad works it
 // too: `rows` are its focus stops (HubTab), on the picture left and right wind the clip and A plays,
+// The clip's moments (logic/timeline.mjs) sit on the range bar: highlights, marks, loud moments, voice
+// notes, screenshots and the game diagnostics' stutters. N and P jump to the next and previous one, a
+// row under the bar names the one at the playhead and cuts the clip around it.
 // on a trim handle A picks it up and the d-pad moves it; X plays from anywhere (GameHubReplays).
 Item {
     id: root
@@ -19,6 +24,8 @@ Item {
     property var capture: null
     // Starts playing once the clip has loaded (Watch), instead of waiting at the trim handles.
     property bool autoplay: false
+    // Where autoplay starts, in seconds (the killcam's moment before a death).
+    property real playFrom: 0
     // The game hub's focus (HubTab.focusedItem), to mark it.
     property var focusedItem: null
     signal backRequested
@@ -34,14 +41,16 @@ Item {
     property var versions: []
     property var versionLabel: path => ''
 
-    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy, folder, trash]
+    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy].concat(phoneButton.visible ? [phoneButton] : []).concat([linkButton, folder, trash]).concat(linkPanel.visible ? [stopLink] : [])
     readonly property var versionChips: {
         const list = [];
         for (let index = 0; index < versionRepeater.count; index++)
             list.push(versionRepeater.itemAt(index));
         return list.filter(Boolean);
     }
-    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle], exportButtons]).concat(exports.stops)
+    readonly property var momentStops: marks.length ? [previousMoment, nextMoment].concat(aroundButton.visible ? [aroundButton] : []).concat(noteButton.visible ? [noteButton] : []) : []
+    readonly property var angleStops: angle ? [angleButton].concat(angleOn ? [earlier, later] : []) : []
+    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle]]).concat(momentStops.length ? [momentStops] : []).concat(angleStops.length ? [angleStops] : []).concat([exportButtons]).concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -61,8 +70,153 @@ Item {
     // Set for a picture of the editor with no clip to play.
     property real previewDuration: 0
 
+    // The clip's moments: read from the timeline once its length is known (marks come by time, and
+    // some only after the game closed, so every open reads them again).
+    readonly property var readMarks: capture && services.instantReplay && services.instantReplay.clipMarks ? services.instantReplay.clipMarks[path] || [] : []
+    // Set for a picture of the editor: marks as the timeline helper prints them.
+    property var previewMarks: null
+    readonly property var clipSpan: capture && typeof capture === 'object' ? Timeline.clipWindow(capture, duration) : null
+    readonly property var clipMarks: Timeline.marksInClip(previewMarks || readMarks, clipSpan, duration, t)
+    // The dots on the bar; the game's state (rounds, deaths) is the band under it instead.
+    readonly property var marks: clipMarks.filter(mark => mark.kind !== 'state')
+    readonly property var stateBand: Timeline.stateBand(clipMarks, duration)
+    // A friend's clip of the same moments (Timeline.angleCandidates), shown in the corner and kept in
+    // step with this one; `angleShift` corrects clocks that differ between the two computers.
+    readonly property var angle: {
+        const list = Timeline.angleCandidates(capture, duration, services.instantReplay && services.instantReplay.captures ? services.instantReplay.captures : []);
+        return list.length ? list[0] : null;
+    }
+    property bool angleOn: false
+    property real angleShift: 0
+    // Whether the other clip holds the moment playing now.
+    property bool angleCovers: true
+    readonly property var anglePlayer: angleLoader.item
+    function syncAngle() {
+        if (!angleOn || !anglePlayer || !player || !(anglePlayer.duration > 0))
+            return;
+        const there = Timeline.anglePosition(player.position, { end: Timeline.clipEnd(path, capture ? capture.modified : 0), seconds: duration },
+            { end: Timeline.clipEnd(angle.path, angle.modified), seconds: anglePlayer.duration }, angleShift);
+        angleCovers = there >= 0;
+        if (there < 0) {
+            anglePlayer.pause();
+            return;
+        }
+        if (Math.abs(anglePlayer.position - there) > 0.3)
+            anglePlayer.seek(there);
+        if (player.playing && !anglePlayer.playing)
+            anglePlayer.play();
+        else if (!player.playing && anglePlayer.playing)
+            anglePlayer.pause();
+    }
+    Timer {
+        interval: 250
+        repeat: true
+        running: root.angleOn && root.visible
+        onTriggered: root.syncAngle()
+    }
+    readonly property real playhead: player ? player.position : previewPosition
+    property real previewPosition: 0
+    // The moment the playhead is at: the nearest within five seconds.
+    readonly property int currentMark: {
+        let best = -1;
+        for (let index = 0; index < marks.length; index++) {
+            const distance = Math.abs(marks[index].at - playhead);
+            if (distance <= 5 && (best < 0 || distance < Math.abs(marks[best].at - playhead)))
+                best = index;
+        }
+        return best;
+    }
+    readonly property int shownMark: trim.hovered >= 0 ? trim.hovered : currentMark
+    readonly property var shown: shownMark >= 0 && shownMark < marks.length ? marks[shownMark] : null
+    function askMarks() {
+        if (!clipSpan || !visible || previewMarks || !services.instantReplay || typeof services.instantReplay.marksFor !== 'function')
+            return;
+        services.instantReplay.marksFor(capture, duration);
+    }
+    onClipSpanChanged: Qt.callLater(askMarks)
+    onVisibleChanged: {
+        Qt.callLater(askMarks);
+        holdPhone();
+    }
+
+    // The phone paired through KDE Connect (services/Phone.qml): its list is read while the editor is open,
+    // and "To phone" sends the file shown now, an export as well as the clip.
+    readonly property var phoneService: services.phone || null
+    readonly property var phone: phoneService ? phoneService.primary : null
+    // '', 'sending', 'sent' or 'failed' for the file shown now.
+    property string phoneState: ''
+    function holdPhone() {
+        if (!phoneService)
+            return;
+        if (visible)
+            phoneService.acquire('clip-editor');
+        else
+            phoneService.release('clip-editor');
+    }
+    function sendToPhone() {
+        if (!PhoneLogic.can(phone, 'share') || path === '' || phoneState === 'sending')
+            return;
+        const sent = path;
+        phoneState = 'sending';
+        phoneService.share(phone.id, [Rules.fileUri(sent)], function (result) {
+            if (root.path !== sent)
+                return;
+            root.phoneState = result && result.ok ? 'sent' : 'failed';
+        });
+    }
+    // The phone link (services/InstantReplay.qml shareLink()) while it lends the file shown now.
+    readonly property var replay: services.instantReplay || null
+    readonly property bool linkShown: !!replay && replay.linkPath !== '' && replay.linkPath === path
+    onLinkShownChanged: linkNow = Date.now()
+    property double linkNow: Date.now()
+    readonly property int linkMinutes: replay && replay.linkUntil > 0 ? Math.max(1, Math.ceil((replay.linkUntil - linkNow) / 60000)) : 0
+    readonly property string linkTitle: {
+        const state = replay ? replay.linkState : '';
+        if (state === 'starting') return t('Starting the link…');
+        if (state === 'no-network') return t('No network connection');
+        if (state === 'missing' || state === 'failed') return t('Could not share this file');
+        return t('Open it on your phone');
+    }
+    readonly property string linkDetail: {
+        const state = replay ? replay.linkState : '';
+        if (state === 'no-network') return t('Connect to Wi-Fi or a cable, then try again.');
+        if (state === 'missing' || state === 'failed' || state === 'starting') return '';
+        if (state === 'missing-qrencode') return t('Install qrencode to see a QR code; the link below works too.');
+        return plural(linkMinutes, 'Scan it with a phone on the same network. The link stops in {count} minute.', 'Scan it with a phone on the same network. The link stops in {count} minutes.');
+    }
+    Timer {
+        running: root.linkShown && root.visible
+        interval: 15000
+        repeat: true
+        onTriggered: root.linkNow = Date.now()
+    }
+    Component.onCompleted: holdPhone()
+    Component.onDestruction: if (phoneService) phoneService.release('clip-editor')
+    function jumpTo(mark) {
+        if (!mark || !player)
+            return;
+        player.seek(Timeline.playFrom(mark));
+        if (!player.playing)
+            player.play();
+    }
+    function stepMoment(direction) {
+        jumpTo(Timeline.stepMark(marks, playhead, direction));
+    }
+    function keepAround(mark) {
+        if (!mark || !hasRange)
+            return;
+        const range = Timeline.rangeAround(mark.at, duration);
+        start = range.start;
+        end = range.end;
+        if (player)
+            player.seek(start);
+    }
+
     function t(source, args) {
         return typeof services.text === 'function' ? services.text(source, args) : source;
+    }
+    function plural(count, one, other) {
+        return typeof services.plural === 'function' ? services.plural(count, one, other, { count: count }) : (count === 1 ? one : other).replace('{count}', count);
     }
     function icon(symbol) {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
@@ -79,6 +233,9 @@ Item {
         start = 0;
         end = probed[path] > 0 ? probed[path] : 0;
         started = false;
+        phoneState = '';
+        angleOn = false;
+        angleShift = 0;
         if (player)
             player.source = path ? 'file://' + path : '';
     }
@@ -91,6 +248,8 @@ Item {
                 root.end = root.duration;
             if (root.autoplay && !root.started && root.player.ready) {
                 root.started = true;
+                if (root.playFrom > 0 && root.duration > root.playFrom)
+                    root.player.seek(root.playFrom);
                 root.player.play();
             }
         }
@@ -165,6 +324,10 @@ Item {
         case Qt.Key_O:
             if (hasRange && at > start)
                 end = Math.min(duration, at);
+            return true;
+        case Qt.Key_N:
+        case Qt.Key_P:
+            stepMoment(event.key === Qt.Key_N ? 1 : -1);
             return true;
         }
         return false;
@@ -280,6 +443,49 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
             }
+            // The friend's angle, in the corner.
+            Rectangle {
+                id: angleFrame
+                z: 2
+                visible: root.angleOn && !!root.angle
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: Metrics.space3
+                width: Math.round(parent.width * 0.32)
+                height: Math.round(width * 9 / 16)
+                radius: Metrics.radiusSmall
+                // A thin frame of the surface's colour sets it off the clip behind it.
+                readonly property int frame: Metrics.space1 / 2
+                color: Theme.tokens.surface
+                clip: true
+                Loader {
+                    id: angleLoader
+                    anchors.fill: parent
+                    anchors.margins: angleFrame.frame
+                    active: angleFrame.visible && root.previewDuration <= 0
+                    source: Qt.resolvedUrl('ClipPlayer.qml')
+                    onLoaded: {
+                        item.muted = true;
+                        item.source = 'file://' + root.angle.path;
+                    }
+                }
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: angleFrame.frame
+                    visible: !root.anglePlayer || !root.anglePlayer.ready || !root.angleCovers
+                    opacity: root.angleCovers ? 1 : 0.35
+                    source: root.angle ? root.services.instantReplay.thumbnailFor(root.angle) : ''
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+                PentadText {
+                    anchors.centerIn: parent
+                    visible: !root.angleCovers
+                    role: 'caption'
+                    color: Theme.tokens.onGlass
+                    text: root.t('Not in their clip here')
+                }
+            }
             PentadText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -324,7 +530,13 @@ Item {
             total: root.duration
             start: root.start
             end: root.end
-            position: root.player ? root.player.position : root.start
+            position: root.player ? root.player.position : root.previewPosition > 0 ? root.previewPosition : root.start
+            marks: root.marks
+            band: root.stateBand
+            current: root.currentMark
+            onMarkPressed: function (index) {
+                root.jumpTo(root.marks[index]);
+            }
             startName: root.t('Start of the clip')
             endName: root.t('End of the clip')
             onRangeMoved: function (from, to) {
@@ -363,6 +575,178 @@ Item {
                 solid: true
                 color: Theme.tokens.textMuted
                 text: Rules.formatClock(root.end, true)
+            }
+        }
+
+        // The moment at the playhead: back and forward between moments, what it is, and the clip cut
+        // around it (or a voice note to hear).
+        Item {
+            id: momentRow
+            width: parent.width
+            height: Metrics.controlMedium
+            visible: root.marks.length > 0
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: previousMoment
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Metrics.controlMedium
+                restFill: Theme.tokens.surfaceOverlay
+                iconSource: root.icon('media/skip-previous')
+                iconSize: Metrics.statusIcon
+                accessibleName: root.t('Previous moment')
+                onClicked: root.stepMoment(-1)
+                HubFocusRing { shown: root.focusedItem === previousMoment }
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: nextMoment
+                anchors.left: previousMoment.right
+                anchors.leftMargin: Metrics.space2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Metrics.controlMedium
+                restFill: Theme.tokens.surfaceOverlay
+                iconSource: root.icon('media/skip-next')
+                iconSize: Metrics.statusIcon
+                accessibleName: root.t('Next moment')
+                onClicked: root.stepMoment(1)
+                HubFocusRing { shown: root.focusedItem === nextMoment }
+            }
+            Rectangle {
+                id: momentDot
+                anchors.left: nextMoment.right
+                anchors.leftMargin: Metrics.space4
+                anchors.verticalCenter: parent.verticalCenter
+                // On the middle of the figures beside it, which sit a pixel above the box's centre.
+                anchors.verticalCenterOffset: -1
+                visible: !!root.shown
+                width: 10
+                height: 10
+                radius: width / 2
+                readonly property string tone: root.shown ? root.shown.tone : 'muted'
+                color: tone === 'accent' ? Theme.tokens.accent : tone === 'strong' ? Theme.tokens.textStrong : tone === 'warning' ? Theme.tokens.warning : tone === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
+            }
+            PentadText {
+                anchors.left: root.shown ? momentDot.right : nextMoment.right
+                anchors.leftMargin: root.shown ? Metrics.space2 : Metrics.space4
+                anchors.right: momentActions.left
+                anchors.rightMargin: Metrics.space3
+                anchors.verticalCenter: parent.verticalCenter
+                // Not solid: centred like the buttons' labels beside it.
+                role: 'body'
+                color: root.shown ? Theme.tokens.text : Theme.tokens.textMuted
+                text: root.shown ? Rules.formatClock(root.shown.at) + '  ·  ' + root.shown.text
+                    : root.plural(root.marks.length, '{count} moment on this clip', '{count} moments on this clip')
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+            Row {
+                id: momentActions
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: noteButton
+                    visible: !!root.shown && root.shown.kind === 'note' && !!root.shown.detail && typeof root.shown.detail.audio === 'string'
+                    restFill: Theme.tokens.surfaceOverlay
+                    leadingIcon: root.icon('media/mic')
+                    text: root.t('Hear the note')
+                    onClicked: root.services.instantReplay.playNote(root.shown.detail.audio)
+                    HubFocusRing { shown: root.focusedItem === noteButton }
+                }
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: aroundButton
+                    visible: !!root.shown
+                    restFill: Theme.tokens.surfaceOverlay
+                    leadingIcon: root.icon('tools/content-cut')
+                    text: root.t('Keep this moment')
+                    accessibleName: root.t('Keep 10 seconds before this moment and 5 after')
+                    onClicked: root.keepAround(root.shown)
+                    HubFocusRing { shown: root.focusedItem === aroundButton }
+                }
+            }
+        }
+
+        // A friend's angle of the same moments: on and off, and nudged when their clock runs apart.
+        Item {
+            id: angleRow
+            width: parent.width
+            height: Metrics.controlMedium
+            visible: !!root.angle
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: angleButton
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                restFill: Theme.tokens.surfaceOverlay
+                filledChecked: true
+                checkable: true
+                checked: root.angleOn
+                leadingIcon: root.icon('media/photo-camera')
+                text: root.t('Their angle')
+                accessibleName: root.t("Show your friend's clip of the same moments")
+                onClicked: {
+                    root.angleOn = !root.angleOn;
+                    checked = Qt.binding(() => root.angleOn);
+                    root.syncAngle();
+                }
+                HubFocusRing { shown: root.focusedItem === angleButton }
+            }
+            PentadText {
+                anchors.left: angleButton.right
+                anchors.leftMargin: Metrics.space3
+                anchors.right: angleTools.left
+                anchors.rightMargin: Metrics.space3
+                anchors.verticalCenter: parent.verticalCenter
+                role: 'body'
+                color: Theme.tokens.textMuted
+                elide: Text.ElideMiddle
+                wrapMode: Text.NoWrap
+                text: root.angle ? root.angle.path.split('/').pop() : ''
+            }
+            Row {
+                id: angleTools
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                visible: root.angleOn
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: earlier
+                    width: Metrics.controlMedium
+                    restFill: Theme.tokens.surfaceOverlay
+                    iconSource: root.icon('media/remove')
+                    accessibleName: root.t('Their clip a tenth of a second earlier')
+                    onClicked: {
+                        root.angleShift = Math.round((root.angleShift - 0.1) * 10) / 10;
+                        root.syncAngle();
+                    }
+                    HubFocusRing { shown: root.focusedItem === earlier }
+                }
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.controlLarge * 2
+                    horizontalAlignment: Text.AlignHCenter
+                    role: 'body'
+                    font.features: { 'tnum': 1 }
+                    color: Theme.tokens.text
+                    text: root.angleShift === 0 ? root.t('In sync') : root.t('{seconds} s', { seconds: (root.angleShift > 0 ? '+' : '−') + Math.abs(root.angleShift).toFixed(1) })
+                }
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: later
+                    width: Metrics.controlMedium
+                    restFill: Theme.tokens.surfaceOverlay
+                    iconSource: root.icon('media/add')
+                    accessibleName: root.t('Their clip a tenth of a second later')
+                    onClicked: {
+                        root.angleShift = Math.round((root.angleShift + 0.1) * 10) / 10;
+                        root.syncAngle();
+                    }
+                    HubFocusRing { shown: root.focusedItem === later }
+                }
             }
         }
 
@@ -444,6 +828,36 @@ Item {
             }
             PentadButton {
                 iconRasterScale: root.zoom
+                id: phoneButton
+                variant: 'quiet'
+                visible: PhoneLogic.can(root.phone, 'share')
+                leadingIcon: root.icon('devices/smartphone')
+                text: root.phoneState === 'sending' ? root.t('Sending…') : root.phoneState === 'sent' ? root.t('Sent') : root.phoneState === 'failed' ? root.t('Not sent') : root.t('To phone')
+                accessibleName: root.t('Send this file to {name}', {
+                    name: root.phone ? root.phone.name : ''
+                })
+                enabled: root.path !== '' && root.phoneState !== 'sending'
+                onClicked: root.sendToPhone()
+                HubFocusRing { shown: root.focusedItem === phoneButton }
+                Timer {
+                    running: root.phoneState === 'sent' || root.phoneState === 'failed'
+                    interval: 3000
+                    onTriggered: root.phoneState = ''
+                }
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: linkButton
+                variant: 'quiet'
+                leadingIcon: root.icon('tools/qr-code-2')
+                text: root.t('Phone link')
+                accessibleName: root.t('Show a QR code that opens this file on a phone on the same network')
+                enabled: root.path !== '' && !!root.replay && root.replay.linkHelper !== ''
+                onClicked: root.linkShown ? root.replay.stopLink() : root.replay.shareLink(root.path)
+                HubFocusRing { shown: root.focusedItem === linkButton }
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
                 id: folder
                 variant: 'quiet'
                 leadingIcon: root.icon('tools/folder-open')
@@ -483,6 +897,72 @@ Item {
                     function onPathChanged() {
                         trash.asking = false;
                     }
+                }
+            }
+        }
+        // The phone link: a QR code for the file shown now, served on this network for ten minutes.
+        Item {
+            id: linkPanel
+            width: parent.width
+            height: visible ? Math.max(linkCode.height, linkWords.implicitHeight) : 0
+            visible: root.linkShown
+            ContinuousSurface {
+                id: linkCode
+                visible: root.replay.linkSvg !== ''
+                width: visible ? 132 : 0
+                height: 132
+                extent: Metrics.radiusMedium
+                fill: Theme.tokens.textStrong
+                Accessible.role: Accessible.Graphic
+                Accessible.name: root.t('QR code')
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: Metrics.space2
+                    source: root.replay.linkSvg ? 'data:image/svg+xml,' + encodeURIComponent(root.replay.linkSvg) : ''
+                    sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+                    fillMode: Image.PreserveAspectFit
+                    smooth: false
+                    cache: false
+                }
+            }
+            Column {
+                id: linkWords
+                anchors.left: linkCode.right
+                anchors.leftMargin: linkCode.visible ? Metrics.space4 : 0
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                PentadText {
+                    width: parent.width
+                    role: 'section'
+                    font.weight: Font.DemiBold
+                    color: Theme.tokens.textStrong
+                    text: root.linkTitle
+                }
+                PentadText {
+                    width: parent.width
+                    role: 'body'
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.Wrap
+                    text: root.linkDetail
+                }
+                PentadText {
+                    width: parent.width
+                    visible: root.replay.linkUrl !== ''
+                    role: 'caption'
+                    color: Theme.tokens.textMuted
+                    elide: Text.ElideMiddle
+                    wrapMode: Text.NoWrap
+                    text: root.replay.linkUrl
+                }
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: stopLink
+                    restFill: Theme.tokens.surfaceOverlay
+                    leadingIcon: root.icon('close')
+                    text: root.replay.linkUrl !== '' ? root.t('Stop sharing') : root.t('Close')
+                    onClicked: root.replay.stopLink()
+                    HubFocusRing { shown: root.focusedItem === stopLink }
                 }
             }
         }
