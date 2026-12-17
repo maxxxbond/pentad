@@ -29,7 +29,9 @@ QtObject {
         })
     readonly property var settingsList: Tools.assistantSettings()
     readonly property string helperPath: decodeURIComponent(Qt.resolvedUrl('../helpers/pentad_processes.py').toString().replace(/^file:\/\//, ''))
-    readonly property bool active: !preview && !safeMode && !!capabilities && !!config
+    // interface.assistantChat: off, there is no chat anywhere and the left panel is only tools.
+    readonly property bool wanted: !config || !config.documents || !config.documents.interface || config.documents.interface.assistantChat !== false
+    readonly property bool active: !preview && !safeMode && !!capabilities && !!config && wanted
     // id -> conversation (logic/assistant-conversation.mjs)
     property var conversations: ({})
     // conversation id -> model request id while it waits for the model

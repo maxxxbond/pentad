@@ -30,7 +30,7 @@ Item {
     readonly property var jobsService: sidebar.services.jobs || null
     // The open sheet lands on the journal and its field, also while nothing is in it yet: the
     // panel is where you talk to Pentad; the catalog is one icon away.
-    readonly property bool feedShown: open && page === 'feed' && !state.searchQuery && !state.pendingInput
+    readonly property bool feedShown: open && page === 'feed' && !state.searchQuery && !state.pendingInput && (canAsk || feedCount > 0)
     readonly property bool threadShown: open && (page === 'thread' || page === 'chats')
     readonly property int threadCount: assistant ? assistant.threads.length : 0
     readonly property int feedCount: activityFeed.count
@@ -43,7 +43,8 @@ Item {
     readonly property var settingHits: state.searchQuery.trim() ? SettingsSearch.bestHits(SettingsCatalog.pages, state.searchQuery, sidebar.services.i18n, 4) : []
     // At rest, one line above the search: a thread that waits for a click, or a result nobody saw.
     readonly property var unseenJobs: jobsService ? jobsService.jobs.filter(job => (job.state === 'done' || job.state === 'failed') && job.finishedAt > jobsService.seenAt) : []
-    readonly property var peek: sidebar.sheetRests ? Feed.restingPeek(assistant ? assistant.threads : [], unseenJobs) : null
+    readonly property var peek: sidebar.sheetRests ? Feed.restingPeek(canAsk ? assistant.threads : [], unseenJobs) : null
+    onCanAskChanged: if (!canAsk && threadShown) leaveThread()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
@@ -405,7 +406,7 @@ Item {
             visible: !root.threadShown
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             placeholderText: root.canAsk ? root.t('Ask Pentad or find a tool…') : root.t('Find a tool or action…')
-            accessibleName: root.t('Search tools by name, category or keyword')
+            accessibleName: root.canAsk ? root.t('Message Pentad, or search tools by name, category or keyword') : root.t('Search tools by name, category or keyword')
             leftPadding: 48; rightPadding: 40
             background: ContinuousSurface {
                 objectName: 'sidebar-search-surface'
@@ -416,7 +417,8 @@ Item {
             }
             text: root.state.searchQuery
             onTextChanged: root.state.searchQuery = text
-            Glyph { x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: 'media/search' }
+            // A message to Pentad first, a search second: the loupe stays only where there is no chat.
+            Glyph { objectName: 'sidebar-field-mark'; x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search' }
             SidebarButton {
                 visible: !!search.text
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
@@ -452,6 +454,7 @@ Item {
             IconButton {
                 id: feedBack
                 objectName: 'sidebar-back-to-feed'
+                visible: root.canAsk || root.feedCount > 0
                 anchors { left: parent.left; verticalCenter: chips.verticalCenter }
                 width: visible ? Metrics.controlMedium : 0
                 symbol: 'media/arrow-back'
@@ -1012,7 +1015,7 @@ Item {
                     }
                     IconButton {
                         objectName: 'sidebar-show-chats'
-                        visible: root.threadCount > 0
+                        visible: root.canAsk && root.threadCount > 0
                         symbol: 'tools/chat-bubble'
                         accessibleName: root.t('Chats · {count}', { count: root.threadCount })
                         onClicked: root.showThreads()
@@ -1037,7 +1040,7 @@ Item {
             Column {
                 id: welcome
                 objectName: 'sidebar-welcome'
-                visible: activityFeed.count === 0
+                visible: activityFeed.count === 0 && root.canAsk
                 anchors { left: parent.left; right: parent.right; bottom: toolChips.top; bottomMargin: Metrics.space4 }
                 spacing: Metrics.space3
                 readonly property var ideas: [root.t('Show seconds in the clock'), root.t('Make the bar transparent'), root.t('Hide the bar automatically')]
@@ -1045,7 +1048,7 @@ Item {
                     width: parent.width
                     leftPadding: Metrics.space2
                     rightPadding: Metrics.space2
-                    text: root.canAsk ? root.t('Ask Pentad in your own words') : root.t('Nothing here yet')
+                    text: root.t('Ask Pentad in your own words')
                     role: 'section'
                     font.weight: Font.Medium
                     wrapMode: Text.Wrap
@@ -1054,7 +1057,7 @@ Item {
                     width: parent.width
                     leftPadding: Metrics.space2
                     rightPadding: Metrics.space2
-                    text: root.canAsk ? root.t('It changes settings and works on files for you. What you and it do shows up here, with a way back.') : root.t('What you do with the tools shows up here.')
+                    text: root.t('It changes settings and works on files for you. What you and it do shows up here, with a way back.')
                     color: Theme.tokens.textMuted
                     wrapMode: Text.Wrap
                 }
@@ -1075,22 +1078,49 @@ Item {
                         onClicked: if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models')
                     }
                 }
-                Flow {
+                // Things to write, set as quoted words and not as buttons: a tap puts them in the
+                // field, where they can be changed before they are sent.
+                Column {
                     width: parent.width
                     visible: root.modelReady
-                    spacing: Metrics.space2
+                    spacing: 0
+                    PentadText {
+                        leftPadding: Metrics.space2
+                        bottomPadding: Metrics.space1
+                        text: root.t('For example')
+                        role: 'caption'
+                        color: Theme.tokens.textMuted
+                    }
                     Repeater {
                         model: welcome.ideas
-                        delegate: PentadButton {
+                        delegate: Item {
+                            id: idea
                             required property string modelData
                             objectName: 'sidebar-welcome-idea'
-                            controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
-                            text: modelData
-                            onClicked: {
+                            width: parent.width
+                            height: ideaText.implicitHeight + Metrics.space2
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.t('Write “{words}” in the field', { words: modelData })
+                            function use() {
                                 root.state.searchQuery = modelData;
-                                root.ask();
+                                search.forceActiveFocus();
+                                search.cursorPosition = search.text.length;
                             }
+                            Keys.onReturnPressed: use()
+                            Keys.onSpacePressed: use()
+                            PentadText {
+                                id: ideaText
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                                leftPadding: Metrics.space2
+                                rightPadding: Metrics.space2
+                                text: '“' + idea.modelData + '”'
+                                font.italic: true
+                                color: ideaHover.hovered || idea.activeFocus ? Theme.tokens.text : Theme.tokens.textMuted
+                                wrapMode: Text.Wrap
+                            }
+                            HoverHandler { id: ideaHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: idea.use() }
                         }
                     }
                 }

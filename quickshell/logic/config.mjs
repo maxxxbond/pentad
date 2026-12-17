@@ -101,7 +101,7 @@ export const defaults = {
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
-    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors },
+    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors, assistantChat: true },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },
@@ -269,6 +269,7 @@ export function parseDocument(name, text) {
       if (!isHexColor(value.gamepadLightbarColor)) throw new Error('Invalid light bar color');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
       if (!sendMethods.includes(value.sendFiles)) throw new Error('Invalid send method');
+      if (typeof value.assistantChat !== 'boolean') throw new Error('Invalid assistantChat');
       for (const key of ['idlePlayer', 'idleSpotify', 'idleYouTubeMusic'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       // Optional: the idle player's sources; without it the two switches above decide.
