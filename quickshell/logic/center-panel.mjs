@@ -474,7 +474,9 @@ export function listHeight(rows) {
 
 // `available` and the sheet as for sheetLayout. options: `lyricsHeight` (the song text under the
 // player, 0 when off), `underHeight` (what the sound mix asks for), `listRows` (rows each list has to
-// show, by id), `maxWidth`. Returns { width, height, cards: [{ id, kind, x, y, width, height }] }.
+// show, by id), `maxWidth`, `inset` (how far a drawn card keeps from the sheet's own edge when the
+// sheet is itself a card, as the notch is: the player lies on it bare, every other card stands in
+// from its top and sides by that much). Returns { width, height, cards: [{ id, kind, x, y, width, height }] }.
 // Columns end on one line. A small widget keeps its one size, so the slack goes to the column's list
 // (more room for rows) or, in the player's column, to its last card.
 function lineUp(columns) {
@@ -501,15 +503,18 @@ export function cardLayout(sheet, available, options) {
   const rowsOf = id => opts.listRows && Number.isFinite(opts.listRows[id]) ? opts.listRows[id] : LIST_MAX_ROWS;
   const cards = [];
   const columns = [];
+  const inset = Number.isFinite(opts.inset) && opts.inset > 0 ? opts.inset : 0;
   let x = 0;
   const column = (kind, width) => {
-    const item = { kind, x, width, height: 0, cards: [] };
+    // A column of drawn cards at the sheet's left edge starts in from it.
+    if (!columns.length && kind !== 'player') x = inset;
+    const item = { kind, x, width, height: 0, top: kind === 'player' ? 0 : inset, cards: [] };
     columns.push(item);
     x += width + GAP;
     return item;
   };
   const put = (col, id, kind, height) => {
-    const card = { id, kind, x: col.x, y: col.height ? col.height + GAP : 0, width: col.width, height };
+    const card = { id, kind, x: col.x, y: col.height ? col.height + GAP : col.top, width: col.width, height };
     col.cards.push(card);
     col.height = card.y + height;
     cards.push(card);
@@ -538,7 +543,9 @@ export function cardLayout(sheet, available, options) {
     // The sound mix stays with the player while the song text is off: it is about what plays.
     if (!(opts.lyricsHeight > 0) && small.includes('sound-mix')) {
       const wanted = Number.isFinite(opts.underHeight) ? opts.underHeight : 0;
-      put(main, 'sound-mix', 'small', Math.max(SMALL_HEIGHT, wanted));
+      const mix = put(main, 'sound-mix', 'small', Math.max(SMALL_HEIGHT, wanted));
+      mix.x += inset;
+      mix.width -= 2 * inset;
       small = small.filter(id => id !== 'sound-mix');
     }
   }
@@ -553,7 +560,7 @@ export function cardLayout(sheet, available, options) {
     // that would otherwise stand alone in a row of its own.
     const grows = opts.lyricsHeight > 0;
     for (const col of order) {
-      while (small.length && (col.height + (col.height ? GAP : 0) + SMALL_HEIGHT <= main.height
+      while (small.length && ((col.height ? col.height + GAP : col.top) + SMALL_HEIGHT <= main.height
           || grows && small.length === 1 && small[0] !== 'sound-mix')) put(col, small.shift(), 'small', SMALL_HEIGHT);
     }
     // The edges line up: the last card of a shorter column reaches the player's bottom, and a taller
@@ -568,20 +575,22 @@ export function cardLayout(sheet, available, options) {
   }
 
   let width = columns.length ? x - GAP : 0;
+  // A column of drawn cards at the right edge keeps the same distance from it.
+  if (columns.length && columns[columns.length - 1].kind !== 'player') width += inset;
   if (!width && (small.length || shown('stash'))) width = PLAYER_WIDTH;
   let y = columns.length ? Math.max(...columns.map(col => col.height)) : 0;
   // What is left makes rows of up to four equal cards across the whole width.
   for (let start = 0; start < small.length; start += BAND_COLUMNS) {
     const row = small.slice(start, start + BAND_COLUMNS);
     const top = y ? y + GAP : 0;
-    const cardWidth = (width - GAP * (row.length - 1)) / row.length;
-    row.forEach((id, index) => cards.push({ id, kind: 'small', x: Math.round(index * (cardWidth + GAP)), y: top,
+    const cardWidth = (width - 2 * inset - GAP * (row.length - 1)) / row.length;
+    row.forEach((id, index) => cards.push({ id, kind: 'small', x: inset + Math.round(index * (cardWidth + GAP)), y: top,
       width: Math.round((index + 1) * (cardWidth + GAP) - GAP) - Math.round(index * (cardWidth + GAP)), height: SMALL_HEIGHT }));
     y = top + SMALL_HEIGHT;
   }
   if (shown('stash') && width > 0) {
     const top = y ? y + GAP : 0;
-    cards.push({ id: 'stash', kind: 'shelf', x: 0, y: top, width, height: SHELF_HEIGHT });
+    cards.push({ id: 'stash', kind: 'shelf', x: inset, y: top, width: width - 2 * inset, height: SHELF_HEIGHT });
     y = top + SHELF_HEIGHT;
   }
   return { width, height: y, cards };

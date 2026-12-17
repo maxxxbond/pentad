@@ -151,9 +151,14 @@ Item {
         // One 44 px level per sound role, 4 px apart, with the sheet's inset above and below.
         underHeight: soundMix.groups.length * (Metrics.controlLarge + Metrics.space1) - Metrics.space1 + 2 * Metrics.space3,
         maxWidth: maxWidth,
-        playerWidth: rowWidth
+        playerWidth: rowWidth,
+        inset: cardInset
     })
     readonly property string shownMessage: message
+    // The notch is the player's card. Every other card stands in from its edge by the room the notch
+    // keeps under its content, with a corner drawn from the same centre as the notch's.
+    readonly property real cardInset: Metrics.space3
+    readonly property real cardRadius: Metrics.radiusBlock - cardInset
 
     // The notch: the island's row lists what runs now (the music first, then the processes most
     // urgent first) and one of them is shown here. The island asks for a scene when it is pressed
@@ -231,7 +236,7 @@ Item {
     onNotchWidthChanged: if (services.activity && services.activity.notchWidth !== undefined)
         services.activity.notchWidth = notchWidth
     readonly property url notchCover: presented && musicPlayer.artState && musicPlayer.artState.kind === "ready" ? musicPlayer.artState.source : ""
-    implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? Metrics.space3 : 0)
+    implicitHeight: tabsHeight + contentHeight + (messageText.visible ? Metrics.space2 + messageText.implicitHeight : 0) + (musicScene ? cardInset : 0)
     // How much of the panel its host shows while it opens or closes (-1: all). The card ends there with
     // its own corners, so it grows out of the bar instead of sliding.
     property real revealHeight: -1
@@ -571,7 +576,7 @@ Item {
                 y: modelData.y
                 width: modelData.width
                 height: modelData.height
-                extent: Metrics.radiusBlock
+                extent: root.cardRadius
                 fill: Theme.tokens.surface
                 clipContent: false
             }
@@ -666,6 +671,7 @@ Item {
         }
         FocusTile {
             objectName: "center-card-focus"
+            cornerRadius: root.cardRadius
             box: root.card("focus")
             sessions: root.stashServices.focusSessions || null
             text: root.tr
@@ -673,6 +679,7 @@ Item {
         }
         WeatherTile {
             objectName: "center-card-weather"
+            cornerRadius: root.cardRadius
             box: root.card("weather")
             weather: root.stashServices.weather || null
             settings: root.weatherSettings
@@ -682,6 +689,7 @@ Item {
         SendTile {
             id: sendCard
             objectName: "center-card-send"
+            cornerRadius: root.cardRadius
             box: root.card("send")
             target: root.sendTarget || "phone"
             phone: root.phone
