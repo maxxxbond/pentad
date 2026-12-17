@@ -5,7 +5,7 @@ import {
   keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseKeys, parsePlayTime,
   playTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
 } from '../../quickshell/logic/game-hub.mjs';
-import { LENGTHS, SAVE_WINDOWS } from '../../quickshell/logic/instant-replay.mjs';
+import { LENGTHS, SAVE_WINDOWS, gameSettings, overlayStatus, replaySettings } from '../../quickshell/logic/instant-replay.mjs';
 import {
   graphicsSettings, profileSummary, refreshTarget, replayLengths, shellProfile, validGameProfiles, withGameProfile,
 } from '../../quickshell/logic/game-graphics.mjs';
@@ -42,10 +42,27 @@ test('a game profile also keeps the replay length, refresh rate and sound levels
   profiles = withGameProfile(profiles, 'steam-730', 'musicLevel', 25);
   assert.deepEqual(profiles, { 'steam-730': { refresh: 240, musicLevel: 25 } });
   const settings = graphicsSettings({ gameProfiles: profiles });
-  assert.deepEqual(shellProfile(settings, 'steam-730'), { replayLength: 0, refresh: 240, voiceLevel: -1, musicLevel: 25, screen: '', fullscreen: false });
-  assert.deepEqual(shellProfile(settings, 'steam-1'), { replayLength: 0, refresh: '', voiceLevel: -1, musicLevel: -1, screen: '', fullscreen: false });
+  assert.deepEqual(shellProfile(settings, 'steam-730'), { replayLength: 0, replayQuality: '', refresh: 240, voiceLevel: -1, musicLevel: 25, screen: '', fullscreen: false });
+  assert.deepEqual(shellProfile(settings, 'steam-1'), { replayLength: 0, replayQuality: '', refresh: '', voiceLevel: -1, musicLevel: -1, screen: '', fullscreen: false });
   assert.deepEqual(profileSummary({ replayLength: 120, refresh: 'max', voiceLevel: 50 }).map(part => part.text),
     ['Replay {length}', 'Fastest refresh', 'Voice {percent}%']);
+});
+
+test('a game can skip the replay buffer or keep its own replay quality', () => {
+  assert.equal(validGameProfiles({ 'steam-730': { replayLength: 'off', replayQuality: 'ultra' } }), true);
+  assert.equal(validGameProfiles({ 'steam-730': { replayQuality: 'best' } }), false);
+  let profiles = withGameProfile({}, 'steam-730', 'replayLength', 'off');
+  profiles = withGameProfile(profiles, 'steam-1', 'replayQuality', 'standard');
+  const settings = graphicsSettings({ gameProfiles: profiles });
+  assert.equal(shellProfile(settings, 'steam-730').replayLength, -1);
+  assert.equal(shellProfile(settings, 'steam-1').replayQuality, 'standard');
+  assert.deepEqual(profileSummary({ replayLength: 'off', replayQuality: 'ultra' }).map(part => part.text), ['Not recorded']);
+  assert.deepEqual(profileSummary({ replayQuality: 'ultra' }).map(part => part.text), ['Ultra quality clips']);
+  const base = replaySettings({ replayBuffer: true, replayLength: 30, replayQuality: 'high' });
+  assert.equal(gameSettings(base, 0, ''), base);
+  assert.equal(gameSettings(base, -1, '').seconds, 30);
+  assert.deepEqual([gameSettings(base, 120, 'ultra').seconds, gameSettings(base, 120, 'ultra').quality], [120, 'ultra']);
+  assert.equal(overlayStatus({ settings: base, enabled: true, gameOpen: true, skipped: true }).title, 'Not recorded for this game');
 });
 
 test('the refresh rate for a game is the fastest mode at the screen size, or the one at or below the choice', () => {

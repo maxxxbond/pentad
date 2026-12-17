@@ -4,7 +4,8 @@
 // Gamescope has to start the game itself. A profile keeps only the fields that differ from the defaults.
 //
 //   interface.gameProfiles { "<game>": { upscale?: "off" | <quality>, fpsLimit?: <limit>, lowLatency?: bool,
-//                                        replayLength?: <seconds>, refresh?: "max" | <Hz>,
+//                                        replayLength?: <seconds> | "off", replayQuality?: <quality>,
+//                                        refresh?: "max" | <Hz>,
 //                                        voiceLevel?: <percent>, musicLevel?: <percent>,
 //                                        screen?: "auto" | <output>, fullscreen?: bool } }
 //
@@ -29,10 +30,15 @@ export const maxGameProfiles = 500;
 // game can ask its screen for ("max" is the fastest the screen has at its resolution), and the levels
 // of voice chat and music while the game plays.
 export const replayLengths = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
+// A game's own replay quality (logic/instant-replay.mjs QUALITIES). Its replay length "off" keeps the
+// background buffer stopped while that game is open; the record key still records it on purpose.
+export const replayQualities = Object.freeze(['standard', 'high', 'ultra']);
+export const replayQualityLabels = Object.freeze({ standard: 'Standard', high: 'High', ultra: 'Ultra' });
+const replayClipLabels = Object.freeze({ standard: 'Standard clips', high: 'High quality clips', ultra: 'Ultra quality clips' });
 export const refreshChoices = Object.freeze(['max', 60, 75, 100, 120, 144, 165, 180, 240, 280, 360]);
 export const mixLevels = Object.freeze([0, 10, 25, 50, 75, 100]);
-export const profileFields = Object.freeze(['upscale', 'fpsLimit', 'lowLatency', 'replayLength', 'refresh', 'voiceLevel', 'musicLevel',
-  'screen', 'fullscreen']);
+export const profileFields = Object.freeze(['upscale', 'fpsLimit', 'lowLatency', 'replayLength', 'replayQuality', 'refresh',
+  'voiceLevel', 'musicLevel', 'screen', 'fullscreen']);
 // An output name as Hyprland gives it (DP-1, HDMI-A-1, eDP-1); a profile's "auto" is wherever the game opens.
 const outputPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export const validOutput = value => typeof value === 'string' && outputPattern.test(value);
@@ -63,7 +69,8 @@ export function validProfile(profile) {
     if (field === 'upscale') return value === 'off' || upscaleQualities.includes(value);
     if (field === 'fpsLimit') return fpsLimits.includes(value);
     if (field === 'lowLatency') return typeof value === 'boolean';
-    if (field === 'replayLength') return replayLengths.includes(value);
+    if (field === 'replayLength') return value === 'off' || replayLengths.includes(value);
+    if (field === 'replayQuality') return replayQualities.includes(value);
     if (field === 'refresh') return refreshChoices.includes(value);
     if (field === 'voiceLevel' || field === 'musicLevel') return mixLevels.includes(value);
     if (field === 'screen') return value === 'auto' || validOutput(value);
@@ -207,14 +214,16 @@ export function lengthText(seconds) {
 }
 
 // What the shell does for a game while it is open (services/GameHub.qml), from its profile: 0 and ''
-// leave the replay length and the refresh rate as they are, -1 leaves a sound level alone. `screen`
+// leave the replay length, its quality and the refresh rate as they are, a replay length of -1 keeps
+// the buffer stopped for the game, and -1 leaves a sound level alone. `screen`
 // is the output the game belongs on ('' for wherever it opens) and `fullscreen` whether its window is
 // made full screen; both fall back to the settings for every game.
 export function shellProfile(settings, key) {
   const base = isObject(settings) ? settings : graphicsSettings({});
   const own = key && isObject(base.profiles) && isObject(base.profiles[key]) ? base.profiles[key] : {};
   return {
-    replayLength: replayLengths.includes(own.replayLength) ? own.replayLength : 0,
+    replayLength: own.replayLength === 'off' ? -1 : replayLengths.includes(own.replayLength) ? own.replayLength : 0,
+    replayQuality: replayQualities.includes(own.replayQuality) ? own.replayQuality : '',
     refresh: refreshChoices.includes(own.refresh) ? own.refresh : '',
     voiceLevel: mixLevels.includes(own.voiceLevel) ? own.voiceLevel : -1,
     musicLevel: mixLevels.includes(own.musicLevel) ? own.musicLevel : -1,
@@ -275,7 +284,11 @@ export function profileSummary(profile) {
   else if (fpsLimits.includes(own.fpsLimit)) parts.push({ text: '{fps} FPS', args: { fps: own.fpsLimit } });
   if (own.lowLatency === true) parts.push({ text: 'Low latency' });
   else if (own.lowLatency === false) parts.push({ text: 'Normal latency' });
-  if (replayLengths.includes(own.replayLength)) parts.push({ text: 'Replay {length}', args: { length: lengthText(own.replayLength) } });
+  if (own.replayLength === 'off') parts.push({ text: 'Not recorded' });
+  else if (replayLengths.includes(own.replayLength)) parts.push({ text: 'Replay {length}', args: { length: lengthText(own.replayLength) } });
+  if (replayQualities.includes(own.replayQuality) && own.replayLength !== 'off') {
+    parts.push({ text: replayClipLabels[own.replayQuality] });
+  }
   if (own.refresh === 'max') parts.push({ text: 'Fastest refresh' });
   else if (refreshChoices.includes(own.refresh)) parts.push({ text: '{hz} Hz', args: { hz: own.refresh } });
   if (mixLevels.includes(own.voiceLevel)) parts.push({ text: 'Voice {percent}%', args: { percent: own.voiceLevel } });

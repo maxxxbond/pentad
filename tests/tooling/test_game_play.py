@@ -110,6 +110,8 @@ class SettingsTest(unittest.TestCase):
         # The crash catcher needs the game's output, so it asks for the launch option by itself.
         self.assertTrue(play.hook_wanted(settings(frameStats=False), mangohud=False))
         self.assertTrue(play.valid_profile({'replayLength': 60, 'refresh': 'max', 'voiceLevel': 50, 'musicLevel': 0}))
+        self.assertTrue(play.valid_profile({'replayLength': 'off', 'replayQuality': 'ultra'}))
+        self.assertFalse(play.valid_profile({'replayQuality': 'best'}))
         self.assertFalse(play.valid_profile({'refresh': 59}))
         self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'fpsLimit': 60}})))
         self.assertTrue(play.hook_wanted(settings(lowLatency=True)))

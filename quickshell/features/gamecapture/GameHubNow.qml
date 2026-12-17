@@ -37,7 +37,8 @@ HubTab {
         recording: capture.recording,
         recordingSeconds: capture.recordingSince > 0 ? (now - capture.recordingSince) / 1000 : 0,
         bytes: capture.bufferBytes,
-        storage: capture.bufferStorage
+        storage: capture.bufferStorage,
+        skipped: capture.gameSkipped
     }, t)
     readonly property var quickSaves: Rules.quickSaves(capture.settings.seconds)
     readonly property var moments: capture && capture.active ? Timeline.bufferMoments(capture.bufferMarks, now, capture.settings.seconds, capture.startedAt) : []

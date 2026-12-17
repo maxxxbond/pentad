@@ -224,6 +224,7 @@ QtObject {
         desktop: container.desktop
         i18n: container.i18n
         gameLength: container.gameHub.replayLength
+        gameQuality: container.gameHub.replayQuality
         privacy: container.gameHub
         sounds: container.sounds
         preview: container.preview

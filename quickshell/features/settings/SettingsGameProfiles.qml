@@ -44,6 +44,11 @@ Item {
             choices: replayChoices
         },
         {
+            field: "replayQuality",
+            label: t("Replay quality"),
+            choices: replayQualityChoices
+        },
+        {
             field: "refresh",
             label: t("Refresh rate"),
             choices: refreshChoices
@@ -149,10 +154,26 @@ Item {
             label: t("Default ({value})", {
                 value: Graphics.lengthText(replayDefault)
             })
+        },
+        {
+            value: "off",
+            label: t("Don't record")
         }
     ].concat(Graphics.replayLengths.map(length => ({
                 value: length,
                 label: Graphics.lengthText(length)
+            })))
+    readonly property string replayQualityDefault: (documents.interface && documents.interface.replayQuality) || "high"
+    readonly property var replayQualityChoices: [
+        {
+            value: "default",
+            label: t("Default ({value})", {
+                value: t(Graphics.replayQualityLabels[replayQualityDefault] || "High")
+            })
+        }
+    ].concat(Graphics.replayQualities.map(quality => ({
+                value: quality,
+                label: t(Graphics.replayQualityLabels[quality])
             })))
     readonly property var refreshChoices: [
         {

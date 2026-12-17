@@ -106,6 +106,7 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
     // Short enough for the island's 240 px: what stops the save, and where to fix it when that fits.
     case 'replay-off': return { tone: 'error', title: text('Replay is off'), detail: text('See Settings') };
     case 'replay-waiting': return { tone: 'error', title: text('No game is open'), detail: '' };
+    case 'replay-game-off': return { tone: 'error', title: text('Not recorded for this game'), detail: text('Settings → Games → Each game') };
     case 'replay-starting': return { tone: 'error', title: text('Replay is starting'), detail: '' };
     case 'replay-failed': return { tone: 'error', title: text('Replay stopped'), detail: text('See the notification') };
     case 'missing-recorder': return { tone: 'error', title: text('Needs gpu-screen-recorder'), detail: '' };

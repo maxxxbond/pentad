@@ -120,6 +120,16 @@ export function replaySettings(preferences) {
 }
 
 // Whether the buffer should be filling now. `gameOpen`: a game is on screen or waiting in the background.
+// The settings while a game is open, with its own length (seconds, 0 or less for the setting) and
+// quality ('' for the setting) from its profile (logic/game-graphics.mjs shellProfile()).
+export function gameSettings(settings, length, quality) {
+  if (!settings) return settings;
+  const own = {};
+  if (LENGTHS.includes(length)) own.seconds = length;
+  if (QUALITIES.includes(quality)) own.quality = quality;
+  return Object.keys(own).length ? Object.assign({}, settings, own) : settings;
+}
+
 export function shouldRecord(settings, gameOpen) {
   if (!settings || !settings.enabled) return false;
   return settings.when === 'always' || gameOpen === true;
@@ -701,11 +711,13 @@ export function formatClock(seconds, tenths) {
 }
 
 // The overlay's first line: what the buffer does now. `tone` is 'active', 'recording', 'off' or 'error'.
+// `skipped` is a game whose profile says "Don't record" (logic/game-graphics.mjs).
 export function overlayStatus({ settings = null, enabled = false, gameOpen = false, available = true, active = false,
-  failed = false, recording = false, recordingSeconds = 0, bytes = 0, storage = 'ram' } = {}, text) {
+  failed = false, recording = false, recordingSeconds = 0, bytes = 0, storage = 'ram', skipped = false } = {}, text) {
   const say = typeof text === 'function' ? text : (source, args) => String(source).replace(/\{(\w+)\}/g,
     (match, key) => args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
   if (recording) return { tone: 'recording', title: say('Recording the game'), detail: formatClock(recordingSeconds) };
+  if (skipped && enabled) return { tone: 'off', title: say('Not recorded for this game'), detail: say('Settings → Games → Each game') };
   const state = saveState({ settings: enabled ? settings : null, gameOpen, available, running: active, failed });
   const length = settings ? formatLength(settings.seconds) : '';
   switch (state) {
