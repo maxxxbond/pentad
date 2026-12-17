@@ -49,7 +49,8 @@ ShellRoot {
         property bool preview: false
         property var seed: ({ schemaVersion: 2, entries: [] })
         property string helperPath: decodeURIComponent(Qt.resolvedUrl('helpers/pentad-files.py').toString().replace(/^file:\/\//, ''))
-        property var documents: ({ interface: { language: 'auto' } })
+        property var documents: ({ interface: { language: 'auto' }, shelf: seed })
+        property var documentStates: ({ shelf: { kind: 'ready' } })
         property int serial: 0
         property int saves: 0
         property int failSaves: 0
@@ -57,8 +58,6 @@ ShellRoot {
         signal documentChanged(string name)
         function reload(name) {
             var requestId = 'read-' + (++serial);
-            if (documents.shelf === undefined)
-                documents = Object.assign({}, documents, { shelf: seed });
             Qt.callLater(function() { commandFinished(requestId, { ok: true }); });
             return requestId;
         }
