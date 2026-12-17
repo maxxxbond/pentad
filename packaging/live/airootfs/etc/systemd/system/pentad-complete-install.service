@@ -9,6 +9,9 @@ ConditionPathExists=/var/lib/pentad/complete-install
 
 [Service]
 Type=oneshot
+# Exists while an attempt runs (also across the daemon-reexec a systemd update makes); the session's
+# session-start waits on it before it starts Pentad.
+RuntimeDirectory=pentad-complete-install
 ExecStart=/usr/lib/pentad-live/complete-install
 Restart=on-failure
 RestartSec=5min
