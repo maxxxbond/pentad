@@ -318,6 +318,15 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property NetworkRate networkRate: NetworkRate {
+        network: container.network
+        preview: container.preview
+    }
+    readonly property PrivateNetworks privateNetworks: PrivateNetworks {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Shelf shelf: Shelf {
         config: container.config
         preview: container.preview

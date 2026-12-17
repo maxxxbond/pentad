@@ -72,6 +72,9 @@ ShellRoot {
         readonly property var config: root.services.config
         readonly property var organizer: root.services.organizer
         readonly property var notifications: root.services.notifications
+        readonly property var networkSettings: root.services.networkSettings
+        readonly property var networkRate: root.services.networkRate
+        readonly property var privateNetworks: root.services.privateNetworks
         readonly property QtObject clock: QtObject {
             readonly property var locale: Qt.locale("en_GB")
             readonly property date date: new Date(2026, 9, 12, 13, 45, 0)

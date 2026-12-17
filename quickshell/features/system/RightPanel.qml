@@ -42,7 +42,24 @@ Item {
     objectName: "right-control-center"
 
     function syncBrightness() { brightness = outputId ? services.brightnessFor(outputId) : null; }
+    // Pages opened from inside a details page, so Back returns to the page they came from.
+    property var detailsTrail: []
     function openDetails(section) {
+        detailsTrail = [];
+        showDetails(section);
+    }
+    function openSubDetails(section) {
+        if (detailsSection === "" || section === detailsSection) return;
+        detailsTrail = detailsTrail.concat([detailsSection]);
+        showDetails(section);
+    }
+    function backFromDetails() {
+        if (!detailsTrail.length) { closeDetails(); return; }
+        const previous = detailsTrail[detailsTrail.length - 1];
+        detailsTrail = detailsTrail.slice(0, -1);
+        showDetails(previous);
+    }
+    function showDetails(section) {
         quickGrid.finishEdit();
         renderedSection = section;
         detailsSection = section;
@@ -50,6 +67,7 @@ Item {
         detailProgress = 1;
     }
     function closeDetails() {
+        detailsTrail = [];
         if (detailsSection === "session" && services.session) services.session.cancel();
         detailsSection = "";
         detailProgress = 0;
@@ -202,7 +220,8 @@ Item {
                     anchors.margins: Metrics.space3
                     services: root.services
                     section: root.renderedSection
-                    onBackRequested: root.closeDetails()
+                    onBackRequested: root.backFromDetails()
+                    onPageRequested: function(section) { root.openSubDetails(section); }
                     onTrayscaleRequested: quickGrid.openTailscale()
                 }
             }

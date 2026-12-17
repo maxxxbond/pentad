@@ -15,7 +15,7 @@
 export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'state', 'calendarSources', 'compositor', 'hyprland',
   'audio', 'power', 'network', 'session', 'weather', 'tray', 'settings', 'media', 'artwork', 'lyrics', 'visualizer',
   'brightnessAdapters', 'desktop', 'popups', 'navigation', 'spotlight', 'screenshot', 'captureHistory', 'capturePins', 'workspaceHeld', 'activity',
-  'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'deviceBatteries', 'sessionRestore', 'focusSessions', 'gameMode', 'gamepad',
+  'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'networkRate', 'privateNetworks', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'deviceBatteries', 'sessionRestore', 'focusSessions', 'gameMode', 'gamepad',
   'shelf', 'stash', 'cheatsheet', 'submap', 'keybinds', 'hotkeys', 'instantText', 'instantReplay', 'gameHub', 'toolWorkspace', 'fileInput', 'fileTools', 'jobs', 'filePicker',
   'wallpaper', 'toolPreviews', 'plugins', 'i18n']);
 // Container functions forwarded to built-in widgets.

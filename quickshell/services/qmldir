@@ -65,6 +65,8 @@ LayoutEditSession 1.0 LayoutEditSession.qml
 SystemSettings 1.0 SystemSettings.qml
 SystemRequest 1.0 SystemRequest.qml
 NetworkSettings 1.0 NetworkSettings.qml
+NetworkRate 1.0 NetworkRate.qml
+PrivateNetworks 1.0 PrivateNetworks.qml
 I18n 1.0 I18n.qml
 Phone 1.0 Phone.qml
 Firewall 1.0 Firewall.qml
