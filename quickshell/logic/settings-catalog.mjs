@@ -760,6 +760,9 @@ export const pages = [
         toggle('replayMic', 'interface', 'replayMic', 'Record the microphone', false, {
           keywords: ['replay', 'microphone', 'mic', 'voice', 'track'],
           help: 'On its own audio track, so a video editor can turn your voice down or remove it.' }),
+        toggle('replayShoutMarks', 'interface', 'replayShoutMarks', 'Mark loud moments', false, {
+          keywords: ['replay', 'microphone', 'mic', 'shout', 'scream', 'loud', 'mark', 'timeline', 'moment'],
+          help: 'When you shout or laugh much louder than the room, the moment gets a mark on the clip\'s timeline, in any game. Only the loudness is measured; nothing is recorded or sent. The microphone stays in use while a game is open.' }),
         { key: 'replayAudioSource', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayAudioSource', default: 'everything',
           label: 'Sound in clips', keywords: ['replay', 'audio', 'game sound', 'discord', 'music', 'app audio'],
           visibleWhen: { key: 'replayAudio', equals: true },
