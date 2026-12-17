@@ -43,7 +43,7 @@ Row {
             source: Qt.resolvedUrl("../../assets/icons/" + networkIndicator.indicator.icon)
             color: networkIndicator.indicator.problem ? root.problemColor : Theme.tokens.textStrong
         }
-        MouseArea { anchors.fill: parent; onPressed: root.activate() }
+        MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onPressed: root.activate() }
         PentadToolTip {
             objectName: "network-tooltip"
             visible: networkMouse.containsMouse
@@ -99,6 +99,7 @@ Row {
                 id: audioMouse
                 objectName: "audio-indicator-" + modelData
                 anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 hoverEnabled: true
                 onClicked: function(mouse) {
@@ -298,7 +299,7 @@ Row {
                 wrapMode: Text.NoWrap
                 color: deviceBattery.ink
             }
-            MouseArea { id: deviceMouse; anchors.fill: parent; hoverEnabled: true; onPressed: root.activate() }
+            MouseArea { id: deviceMouse; cursorShape: Qt.PointingHandCursor; anchors.fill: parent; hoverEnabled: true; onPressed: root.activate() }
             PentadToolTip {
                 objectName: "device-battery-tooltip"
                 visible: deviceMouse.containsMouse
@@ -350,7 +351,7 @@ Row {
                 return Qt.resolvedUrl("../../assets/icons/material/battery-full-symbolic.svg");
             }
         }
-        MouseArea { id: batteryMouse; anchors.fill: parent; hoverEnabled: true; onPressed: root.activate() }
+        MouseArea { id: batteryMouse; cursorShape: Qt.PointingHandCursor; anchors.fill: parent; hoverEnabled: true; onPressed: root.activate() }
         PentadToolTip {
             objectName: "battery-tooltip"
             visible: batteryMouse.containsMouse

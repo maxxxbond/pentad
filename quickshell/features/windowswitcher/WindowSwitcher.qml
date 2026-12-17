@@ -207,7 +207,7 @@ Item {
                 color: Theme.tokens.text
             }
         }
-        MouseArea { anchors.fill: parent; onClicked: root.press(card.client, card.count) }
+        MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: root.press(card.client, card.count) }
     }
 
     ContinuousSurface {

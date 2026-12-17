@@ -92,6 +92,7 @@ Column {
                         }
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         enabled: selector.listOpen
                         onPressed: {

@@ -117,6 +117,7 @@ Item {
     HoverHandler {
         id: hover
         enabled: card.pressable
+        cursorShape: Qt.PointingHandCursor
     }
     TapHandler {
         enabled: card.pressable

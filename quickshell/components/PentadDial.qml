@@ -105,7 +105,7 @@ ListView {
             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             lineHeight: 0.9
         }
-        HoverHandler { id: hover; enabled: root.interactive }
+        HoverHandler { id: hover; enabled: root.interactive; cursorShape: cellItem.chosen ? Qt.ArrowCursor : Qt.PointingHandCursor }
         TapHandler {
             enabled: root.interactive
             onTapped: if (!cellItem.chosen) root.picked(cellItem.modelData.id)

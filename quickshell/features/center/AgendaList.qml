@@ -126,6 +126,7 @@ Item {
                 }
                 HoverHandler {
                     id: tabHover
+                    cursorShape: Qt.PointingHandCursor
                 }
                 TapHandler {
                     onTapped: root.tab = tabButton.modelData.id
@@ -265,6 +266,7 @@ Item {
                     elide: Text.ElideRight
                     renderType: Text.NativeRendering
                 }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler {
                     onTapped: taskRow.toggle()
                 }

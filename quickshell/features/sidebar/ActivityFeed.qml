@@ -146,6 +146,7 @@ Item {
         height: Math.max(root.lineHeight, words.y + words.implicitHeight + (noteWords.visible ? noteWords.implicitHeight + Metrics.space1 / 2 : 0) + Metrics.space2)
         HoverHandler {
             id: lineHover
+            cursorShape: Qt.PointingHandCursor
         }
         Rectangle {
             anchors.fill: parent

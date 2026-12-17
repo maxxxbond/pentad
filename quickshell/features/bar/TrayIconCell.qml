@@ -119,6 +119,7 @@ Item {
     MouseArea {
         id: pointer
         anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
         onPressed: cell.forceActiveFocus()

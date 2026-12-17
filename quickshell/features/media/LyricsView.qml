@@ -275,6 +275,7 @@ Column {
                     }
                 }
                 MouseArea {
+                    cursorShape: Qt.PointingHandCursor
                     anchors.fill: parent
                     enabled: modelData.at !== undefined && !!root.player && !!root.player.canSeek && !!root.player.trackId && Number(root.player.lengthMicros || 0) > 0
                     onPressed: {
@@ -399,6 +400,7 @@ Column {
                             Text { textFormat: Text.PlainText; width: lyricText.width; text: modelData.text || "♪"; color: root.accent; font: lyricText.font; wrapMode: Text.WordWrap }
                         }
                         MouseArea {
+                            cursorShape: Qt.PointingHandCursor
                             anchors.fill: parent
                             enabled: !!root.player && !!root.player.canSeek && !!root.player.trackId && Number(root.player.lengthMicros || 0) > 0
                             onPressed: {

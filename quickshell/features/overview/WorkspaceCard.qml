@@ -227,6 +227,7 @@ Rectangle {
         elide: Text.ElideRight; width: parent.width - 24
     }
     MouseArea {
+        cursorShape: Qt.PointingHandCursor
         anchors.fill: parent
         onClicked: {
             if (root.miniature) root.workspaceSelected(root.workspaceId);
@@ -428,6 +429,7 @@ Rectangle {
                     Component.onDestruction: cancelDrag()
                     HoverHandler { id: hoverHandler }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onPressed: hitTarget.dragged = false
                         onClicked: {

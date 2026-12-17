@@ -218,6 +218,7 @@ Item {
                 }
             }
         }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler {
             acceptedButtons: Qt.LeftButton
             onTapped: root.toggleDetails()
