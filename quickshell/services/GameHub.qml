@@ -66,8 +66,10 @@ QtObject {
         : gameMode.playing ? (games.find(game => game.address === gameMode.session.address) || null) : gameMode.pickedGame
     readonly property string currentKey: currentGame ? keyOf(currentGame) : ""
     readonly property var profile: Graphics.shellProfile(graphics, currentKey)
-    // The instant replay length the open game asks for, 0 for the setting.
+    // The instant replay length the open game asks for, 0 for the setting, -1 for no buffer at all.
     readonly property int replayLength: live && currentGame ? profile.replayLength : 0
+    // Its replay quality, "" for the setting.
+    readonly property string replayQuality: live && currentGame ? profile.replayQuality : ""
 
     function keyOf(game) {
         if (!game) return "";
