@@ -139,7 +139,7 @@ Item {
     }
     readonly property string linkDetail: {
         const state = replay ? replay.linkState : '';
-        if (state === 'no-network') return t('Connect to Wi‑Fi or a cable, then try again.');
+        if (state === 'no-network') return t('Connect to Wi-Fi or a cable, then try again.');
         if (state === 'missing' || state === 'failed' || state === 'starting') return '';
         if (state === 'missing-qrencode') return t('Install qrencode to see a QR code; the link below works too.');
         return plural(linkMinutes, 'Scan it with a phone on the same network. The link stops in {count} minute.', 'Scan it with a phone on the same network. The link stops in {count} minutes.');
