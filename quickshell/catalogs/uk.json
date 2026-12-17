@@ -4,6 +4,11 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Back up saves before updates": "Копія сейвів перед оновленням",
+    "The first time a Steam game starts after it or its Proton was updated, Pentad packs its saves first, to ~/.local/share/pentad/save-backups, and keeps the last five. Pentad adds its launch option to your games for it.": "Коли гра зі Steam уперше запускається після оновлення самої гри або її Proton, Pentad спершу пакує її сейви в ~/.local/share/pentad/save-backups і зберігає п'ять останніх копій. Для цього Pentad додає свій параметр запуску до ваших ігор.",
+    "Saves backed up": "Сейви збережено в резервну копію",
+    "Before the game update": "Перед оновленням гри",
+    "Before the Proton update": "Перед оновленням Proton",
     "Killcam": "Кілкам",
     "Watch it": "Переглянути",
     "Save the moments before your death and play them": "Зберегти моменти перед смертю і відтворити їх",

@@ -126,6 +126,7 @@ def load_settings(root=None):
         screen=value('gameScreen', lambda v: isinstance(v, str) and (v == '' or bool(OUTPUT.match(v)))),
         frameStats=document.get('gameFrameStats', True) is not False,
         diagnostics=document.get('gameDiagnostics', True) is not False,
+        saveBackups=document.get('gameSaveBackups', True) is not False,
         profiles=profiles)
 
 
@@ -155,7 +156,7 @@ def hook_wanted(settings, mangohud=None):
         return True
     if settings.get('frameStats') and (mangohud_available() if mangohud is None else mangohud):
         return True
-    if settings.get('diagnostics'):
+    if settings.get('diagnostics') or settings.get('saveBackups'):
         return True
     return any(profile.get('upscale', 'off') != 'off' or profile.get('fpsLimit', 0) or profile.get('lowLatency') is True
                or profile.get('screen', 'auto') != 'auto' for profile in settings['profiles'].values())
@@ -336,6 +337,33 @@ def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=No
     return command, extra, notes
 
 
+def compat_tool(env):
+    """The folder of the Proton a Steam game starts through (STEAM_COMPAT_TOOL_PATHS), or ''."""
+    for folder in str(env.get('STEAM_COMPAT_TOOL_PATHS', '')).split(':'):
+        if folder.startswith('/') and (Path(folder) / 'version').is_file():
+            return folder
+    return ''
+
+
+def back_up_saves(key, env, run=subprocess.Popen):
+    """Before a Steam game's first start on a new build or a new Proton, its saves are packed
+    (tools/pentad_save_backup.py); the island hears of it through a notification."""
+    if not key.startswith('steam-'):
+        return None
+    import pentad_save_backup as saves
+    result = saves.before_start(key[len('steam-'):], compat_tool(env))
+    if result and result.get('ok') and shutil.which('notify-send', path=env.get('PATH')):
+        from pentad_i18n import Text
+        text = Text.from_env(env)
+        reason = 'Before the game update' if Path(result['path']).name.endswith('_update.tar.gz') else 'Before the Proton update'
+        try:
+            run(['notify-send', '-a', 'Pentad', '-i', 'document-save', '--', text('Saves backed up'), text(reason)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+    return result
+
+
 def play(arguments, env=None, settings_root=None):
     env = dict(os.environ if env is None else env)
     dry = False
@@ -365,6 +393,13 @@ def play(arguments, env=None, settings_root=None):
     if dry:
         print(json.dumps(dict(game=key, command=command, environment=extra, notes=notes)))
         return 0
+    try:
+        if key and load_settings(settings_root).get('saveBackups', True):
+            saved = back_up_saves(key, env)
+            if saved and not saved.get('ok'):
+                notes.append(f"saves not backed up: {saved.get('reason')}")
+    except Exception as error:  # a backup never keeps a game from starting
+        notes.append(f'saves not backed up: {error}')
     for note in notes:
         print(f'pentad play: {note}', file=sys.stderr)
     env.update(extra)
