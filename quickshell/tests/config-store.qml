@@ -8,11 +8,12 @@ import "../logic/layout-edit.mjs" as Edit
 ShellRoot {
     id: root
     property Config store: Config { preview: false }
+    property Shelf shelf: Shelf { config: root.store }
+    property var activityStore: null
     property int phase: 0
     property string pendingId: ''
     property string checkpointId: ''
     property var checks: []
-    property int settleTicks: 0
     property string originalWidgets: ''
     property string savedWidgets: ''
     // This fixture checks persistence, not widget rendering. These are the three identities
@@ -36,6 +37,11 @@ ShellRoot {
     property AppearanceSettings appearance: AppearanceSettings {
         services: ({ config: root.store })
     }
+    Component.onCompleted: {
+        const component = Qt.createComponent('services/Activities.qml');
+        if (component.status === Component.Ready)
+            activityStore = component.createObject(root, { config: store });
+    }
 
     function record(name, passed, detail) {
         checks.push({ name: name, passed: passed, detail: detail || '' });
@@ -50,7 +56,7 @@ ShellRoot {
     }
 
     function finish() {
-        var passed = checks.length === 11 && checks.every(function(check) { return check.passed; });
+        var passed = checks.length === 13 && checks.every(function(check) { return check.passed; });
         console.log('PENTAD_TEST ' + JSON.stringify({ status: passed ? 'pass' : 'fail', checks: checks }));
         Qt.quit();
     }
@@ -147,9 +153,12 @@ ShellRoot {
         running: true
         repeat: true
         onTriggered: {
-            if (root.phase !== 0) return;
-            root.settleTicks++;
-            if (root.settleTicks < 8) return;
+            if (root.phase !== 0 || !root.store.settled) return;
+            root.record('one-startup-read-per-document', root.store.serial === 1 && root.store.names.every(function(name) {
+                return root.store.generations[name] === 1 && root.store.documentStates[name].kind === 'ready';
+            }), JSON.stringify(root.store.generations));
+            root.record('missing-state-loads-from-batch', root.shelf.ready && !root.shelf.loadError && !root.shelf.entries.length
+                && root.activityStore !== null && root.activityStore.ready && !root.activityStore.loadError && !root.activityStore.activities.length);
             root.phase = 1;
             root.pendingId = root.store.reload('theme');
         }
