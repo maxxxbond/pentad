@@ -177,3 +177,22 @@ test('quests: the next hour mark, the usual week, the nearest Steam achievement 
   assert.equal(questShare({ value: 9, goal: 5 }), 1);
   assert.equal(questShare({ value: 1, goal: 0 }), 0);
 });
+
+test('moment tags come from the clip-moments file and follow a clip to its exports', async () => {
+  const { parseMoments, tagOf, captureTags, groupsTagged } = await import('../../quickshell/logic/game-library.mjs');
+  const moments = parseMoments(JSON.stringify({ 'Replay_1.mp4': '3 kills', 'Replay_2.mp4': 'Ace', 'Replay_3.mp4': '3 kills',
+    'bad/name.mp4': 'x', 'Replay_4.mp4': '  \u0001 ', 'Replay_5.mp4': 7 }));
+  assert.deepEqual(moments, { 'Replay_1.mp4': '3 kills', 'Replay_2.mp4': 'Ace', 'Replay_3.mp4': '3 kills' });
+  assert.deepEqual(parseMoments('nope'), {});
+  const groups = [
+    { lead: { path: '/c/CS2/Replay_1-vertical.mp4' }, versions: [{ path: '/c/CS2/Replay_1-vertical.mp4' }, { path: '/c/CS2/Replay_1.mp4' }] },
+    { lead: { path: '/c/CS2/Replay_2.mp4' }, versions: [{ path: '/c/CS2/Replay_2.mp4' }] },
+    { lead: { path: '/c/CS2/Replay_3.mp4' }, versions: [{ path: '/c/CS2/Replay_3.mp4' }] },
+    { lead: { path: '/c/CS2/Replay_9.mp4' }, versions: [{ path: '/c/CS2/Replay_9.mp4' }] },
+  ];
+  assert.equal(tagOf(groups[0], moments), '3 kills');
+  assert.equal(tagOf(groups[3], moments), '');
+  assert.deepEqual(captureTags(groups, moments), [{ tag: '3 kills', count: 2 }, { tag: 'Ace', count: 1 }]);
+  assert.equal(groupsTagged(groups, moments, 'Ace').length, 1);
+  assert.equal(groupsTagged(groups, moments, '').length, 4);
+});

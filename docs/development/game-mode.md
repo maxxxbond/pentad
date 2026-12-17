@@ -138,6 +138,12 @@ While any setting would change a game, `services/GameLaunch.qml` runs `pentad_pl
 
 A crash stays on the island as "… crashed" (or "… did not start" within the first 45 s) until it is dismissed; its scene in the notch names the cause and the line that gave it away, with Copy for report, Show log and Dismiss. Five stutters or more leave a card of their own with the main cause; fewer are only named in the summary after the game. A game that ends badly before it ever has a window is noticed through `$XDG_STATE_HOME/pentad/game-exit.json`, which `pentad play` writes when a game exits.
 
+## Clips to a phone and moment tags
+
+- **To phone.** The clip editor sends the file shown now (the clip or one of its exports) to the phone paired in KDE Connect (`services/Phone.qml` share, `tools/pentad_phone.py`); the button shows only while a phone that takes files is in reach, and the editor holds the phone list while it is open.
+- **Phone link.** Without KDE Connect, Phone link lends the file to the local network: `tools/pentad_lan_share.py serve PATH` serves that one file over plain HTTP at a link with a random secret part, on the first free TCP port of 47610-47619 (one firewall rule lets phones in), answers byte ranges so a phone's player can seek, and stops after ten minutes, on Stop sharing or when another file is lent. The editor shows the link as a QR code (`qrencode`, optional; the link text works without it). The link is not encrypted: anyone on the network who sees it can fetch the file until it stops. Tests: `tests/tools/test_pentad_lan_share.py`.
+- **Moment tags.** What a game adapter caught in a clip ("3 kills", "Ace") is kept by file name in `$XDG_STATE_HOME/pentad/clip-moments.json` (`tools/pentad_clip_brand.py note`). The Replays tab shows it as a tag on the tile and as a second row of chips that keeps the clips with one moment (`logic/game-library.mjs` parseMoments, tagOf, captureTags, groupsTagged); exports carry the tag of their clip.
+
 ## Replay timeline
 
 Moments worth finding again in a clip are marks on the replay timeline: `quickshell/logic/timeline.mjs` with the helper `tools/pentad_timeline.py` (also `pentad timeline mark|read`). A mark is one JSON line in `$XDG_STATE_HOME/pentad/timeline/*.jsonl`: `{"t": <unix ms>, "kind", "label", "source", "detail"?}`. Every writer appends to a file of its own and readers take every file and pick marks by time, so a writer never needs to know which clip a mark lands in. Files older than 30 days go.
