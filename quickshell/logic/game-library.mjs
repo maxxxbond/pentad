@@ -453,19 +453,27 @@ export function steamAppId(game) {
 }
 
 // A game's Steam achievements for the hub's Games page, only what Steam itself records (no goals of
-// Pentad's own): the count unlocked of all, then up to two locked achievements whose progress Steam
-// tracks, nearest to done first. Each row is { kind: 'achievements' | 'achievement', name, value, goal }.
+// Pentad's own): the count unlocked of all, then up to three locked ones, first those whose progress
+// Steam tracks (nearest to done first, with a bar), then those it keeps no count for (in the game's
+// order, with their description and no bar). Rows:
+//   { kind: 'achievements', name: '', value, goal }
+//   { kind: 'achievement', name, value, goal }      progress that Steam tracks
+//   { kind: 'locked', name, description }            no progress to show
 // `achievements` is tools/pentad_game_art.py achievements output, or null; a game without Steam
 // achievements gets [].
 export function achievementRows(achievements) {
   const steam = isObject(achievements) && whole(achievements.total) > 0 ? achievements : null;
   if (!steam) return [];
   const rows = [{ kind: 'achievements', name: '', value: Math.min(whole(steam.unlocked), whole(steam.total)), goal: whole(steam.total) }];
-  const progress = Array.isArray(steam.progress) ? steam.progress : [];
-  for (const entry of progress) {
-    if (rows.length >= 3) break;
+  for (const entry of Array.isArray(steam.progress) ? steam.progress : []) {
+    if (rows.length >= 4) break;
     if (isObject(entry) && text(entry.name, 120) && whole(entry.max) > 0)
       rows.push({ kind: 'achievement', name: text(entry.name, 120), value: Math.min(whole(entry.value), whole(entry.max)), goal: whole(entry.max) });
+  }
+  for (const entry of Array.isArray(steam.locked) ? steam.locked : []) {
+    if (rows.length >= 4) break;
+    if (isObject(entry) && text(entry.name, 120))
+      rows.push({ kind: 'locked', name: text(entry.name, 120), description: text(entry.description, 200) });
   }
   return rows;
 }

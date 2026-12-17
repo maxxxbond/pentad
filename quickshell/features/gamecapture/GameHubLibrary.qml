@@ -39,7 +39,6 @@ HubTab {
     readonly property int clipGap: Metrics.space5 - Metrics.space1
     readonly property int questInset: Metrics.space5 + Metrics.space1
     readonly property int clipTileWidth: Math.floor((rightWidth - 2 * clipGap) / 3)
-    readonly property int clipContentHeight: clipHeading.implicitHeight + Metrics.space3 + Math.round(clipTileWidth * 9 / 16)
     readonly property var cutout: shown && shown.hero && launcher && launcher.art[shown.hero] ? launcher.art[shown.hero] : null
     readonly property string cutoutPath: cutouts && cutout && cutout.cutout ? cutout.cutout : ''
     readonly property string appId: Library.steamAppId(shown)
@@ -56,7 +55,7 @@ HubTab {
             launcher.requestArt(shown, cutouts);
     }
     function questLabel(quest) {
-        return quest.kind === 'achievement' ? quest.name : t('Unlocked');
+        return quest.kind === 'achievements' ? t('Unlocked') : quest.name;
     }
     function questValue(quest) {
         return String(quest.value);
@@ -650,7 +649,7 @@ HubTab {
                         height: questName.implicitHeight
                         PentadText {
                             id: questName
-                            width: parent.width - questNumbers.implicitWidth - Metrics.space4
+                            width: parent.width - (questNumbers.visible ? questNumbers.implicitWidth + Metrics.space4 : 0)
                             solid: true
                             elide: Text.ElideRight
                             font.pixelSize: Metrics.textSection + Metrics.space1 / 2
@@ -661,6 +660,7 @@ HubTab {
                         // The number reached, strong, then what it heads for, muted.
                         Row {
                             id: questNumbers
+                            visible: quest.modelData.kind !== 'locked'
                             // A Row has no baseline of its own; its texts share the name's size, so their tops line up.
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -682,7 +682,18 @@ HubTab {
                             }
                         }
                     }
+                    // One Steam keeps no count for: what it asks for, in place of a bar.
+                    PentadText {
+                        width: parent.width
+                        visible: quest.modelData.kind === 'locked' && text !== ''
+                        solid: true
+                        elide: Text.ElideRight
+                        font.pixelSize: Metrics.textSection
+                        color: Qt.alpha(root.tokens.textStrong, 0.6)
+                        text: quest.modelData.description || ''
+                    }
                     Rectangle {
+                        visible: quest.modelData.kind !== 'locked'
                         width: parent.width
                         height: Metrics.space2 + Metrics.space1 / 2
                         radius: height / 2
@@ -707,8 +718,6 @@ HubTab {
         x: root.rightX
         anchors.bottom: parent.bottom
         spacing: Metrics.space3
-        // Its heading on the quests' top line when the quests stand taller.
-        topPadding: questCard.visible ? Math.max(0, questColumn.implicitHeight + 2 * root.questInset - root.clipContentHeight) : 0
         visible: root.clips.length > 0
         PentadText {
             id: clipHeading

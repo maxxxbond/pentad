@@ -39,6 +39,8 @@ SCHEMA = {'1145360': {'gamename': 'Hades', 'stats': {
               'progress': {'max_val': '10', 'value': {'operand1': 'stat_runs'}}},
         '3': {'name': 'ACH_TEN', 'bit': 3, 'display': {'name': {'english': 'Ten runs'}},
               'progress': {'max_val': '10', 'value': {'operand1': 'stat_runs'}}},
+        '4': {'name': 'ACH_BOSS', 'bit': 4, 'display': {'name': {'english': 'Beat the boss', 'ukrainian': 'Перемогти боса'},
+              'desc': {'english': 'Win against the last boss.', 'ukrainian': 'Здолайте останнього боса.'}}},
     }},
 }}}
 USER = {'cache': {'crc': 1, '1': {'data': 34}, '2': {'data': 0b1001}}}
@@ -55,14 +57,16 @@ class KeyValuesTest(unittest.TestCase):
 class AchievementsTest(unittest.TestCase):
     def test_counts_and_nearest_locked_progress(self):
         result = art.summarize(art.read_kv(kv(SCHEMA)), art.read_kv(kv(USER)), 'ukrainian')
-        self.assertEqual(result['total'], 4)
+        self.assertEqual(result['total'], 5)
         self.assertEqual(result['unlocked'], 2)
         # Ten runs is unlocked (bit 3), the hidden one stays hidden: only Fifty runs is left to chase.
         self.assertEqual(result['progress'], [{'name': 'П’ятдесят забігів', 'value': 34, 'max': 50}])
+        # A locked one that Steam keeps no count for comes with its description and no bar.
+        self.assertEqual(result['locked'], [{'name': 'Перемогти боса', 'description': 'Здолайте останнього боса.'}])
 
     def test_no_stats_file_of_the_player(self):
         result = art.summarize(art.read_kv(kv(SCHEMA)), {}, 'english')
-        self.assertEqual((result['total'], result['unlocked']), (4, 0))
+        self.assertEqual((result['total'], result['unlocked']), (5, 0))
         self.assertEqual(result['progress'][0], {'name': 'Fifty runs', 'value': 0, 'max': 50})
 
     def test_reads_steam_cache_folder(self):
