@@ -1,0 +1,44 @@
+# Maintainer: maxxxbond
+# Calamares, the graphical installer on the Pentad live ISO. Arch and EndeavourOS ship no Calamares package,
+# so packaging/live/build-calamares.sh builds this one for every ISO and build.sh puts it on the image.
+# The source is EndeavourOS's Calamares fork, which follows current Arch (Qt 6, KPMcore); the installer's
+# configuration is Pentad's own (packaging/live/airootfs/etc/calamares), so the fork's EndeavourOS
+# configuration is not installed, and the modules the Pentad configuration does not use are not built.
+pkgname=calamares
+pkgver=26.03.2.3
+pkgrel=1
+pkgdesc='Distribution-independent installer framework (built for the Pentad live ISO)'
+arch=('x86_64')
+url='https://github.com/endeavouros-team/calamares'
+license=('GPL-3.0-or-later')
+depends=('ckbcomp' 'cryptsetup' 'dmidecode' 'gptfdisk' 'icu' 'kcoreaddons' 'kpmcore' 'libpwquality'
+         'parted' 'polkit-qt6' 'python' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'rsync' 'squashfs-tools'
+         'yaml-cpp')
+makedepends=('cmake' 'extra-cmake-modules' 'ninja' 'qt6-tools')
+conflicts=('calamares-git')
+options=('!debug' '!emptydirs')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/endeavouros-team/calamares/archive/refs/tags/$pkgver.tar.gz")
+sha256sums=('fcf6b52c82f6f55f81b9586e6888db481d4a40e1814cef9727e5b699510dbc27')
+
+build() {
+  cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DWITH_QT6=ON \
+    -DINSTALL_CONFIG=OFF \
+    -DBUILD_TESTING=OFF \
+    -DBUILD_SCHEMA_TESTING=OFF \
+    -DBUILD_CRASH_REPORTING=OFF \
+    -DSKIP_MODULES="contextualprocess copy_kernel dracut dracutlukscfg dummycpp dummyprocess dummypython \
+      dummypythonqt eos_arm eos_bootloader eos_pacman eos_script finishedq fsresizer initramfs \
+      initramfscfg interactiveterminal keyboardq license localeq mkinitfs netinstall notesqml oemid \
+      openrcdmcryptcfg packagechooser packagechooserq packages pacstrap plasmalnf plymouthcfg \
+      preservefiles rawfs services-openrc summaryq tracking userpkglist usersq webview welcomeq \
+      windowsbootentry zfs zfshostid"
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

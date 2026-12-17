@@ -228,3 +228,17 @@ eos-rankmirrors
 rate-mirrors
 yay
 ckbcomp
+
+## Pentad installer (Calamares, built by build-calamares.sh): its libraries, and GRUB with os-prober for the installed system
+grub
+os-prober
+librsvg
+icu
+kcoreaddons
+kpmcore
+libpwquality
+parted
+polkit-qt6
+qt6-declarative
+squashfs-tools
+yaml-cpp

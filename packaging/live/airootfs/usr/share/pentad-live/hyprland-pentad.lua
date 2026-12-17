@@ -1,4 +1,4 @@
-
+-- Pentad session ----------------------------------------------------------------------------------------
 -- Pentad live session -------------------------------------------------------------------------------
 -- Pentad's key bindings (Super for search, Super+Tab overview, Alt+Tab windows, Super+/ every shortcut).
 dofile("/usr/share/pentad/quickshell/defaults/hyprland-quickshell.lua")
