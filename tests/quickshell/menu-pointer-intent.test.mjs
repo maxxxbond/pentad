@@ -32,7 +32,7 @@ function fixture() {
     anchorItem, surfaceItem, coordinateItem: null, useAnchorCorridor: false,
     lastPoint: { x: 112, y: 28 }, previousPoint: { x: 112, y: 20 },
     intentOrigin: null, aimTargetItem: null, startedAt: 0, graceMs: 350, buffer: 4,
-    farDismissDistance: 80, freshPointMaxAge: 160,
+    farDismissDistance: 80, freshPointMaxAge: 160, cursorSampled: true,
     closeTimer: { running: false, interval: 0, stop() { this.running = false; },
       start() { this.running = true; }, restart() { this.running = true; } },
     dismissRequested() { events.push('dismiss'); }, aimDeferred() {},
@@ -438,6 +438,29 @@ test('cursor polling stays light and a gap sample outlives one poll interval', (
     intentOrigin: { x: 112, y: 28 }, lastPoint: { x: 258, y: 300 }, lastObservedAt: 2000, draggingOutside: false });
   // The grace timer fires just before the next sample lands, plus some event-loop jitter.
   c.Date = { now: () => 2000 + interval + 30 };
+  vm.runInContext(`(function() { ${closeCallback} })()`, c, { timeout: 1000 });
+  assert.deepEqual(events, ['dismiss']);
+});
+
+test('without a cursor sampler, leaving anchor and surface closes once the grace runs out', () => {
+  const { c, events } = fixture();
+  c.cursorSampled = false;
+  c.anchorHovered = false;
+  c.surfaceHovered = false;
+  c.lastObservedAt = 0;
+  c.Date = { now: () => 5000 };
+  c.beginLeave(null);
+  assert.equal(c.closeTimer.running, true);
+  assert.equal(c.closeTimer.interval, 350);
+  assert.deepEqual(events, []);
+  c.surfaceHovered = true;
+  vm.runInContext(`(function() { ${closeCallback} })()`, c, { timeout: 1000 });
+  assert.deepEqual(events, []);
+  c.surfaceHovered = false;
+  c.draggingOutside = true;
+  vm.runInContext(`(function() { ${closeCallback} })()`, c, { timeout: 1000 });
+  assert.deepEqual(events, []);
+  c.draggingOutside = false;
   vm.runInContext(`(function() { ${closeCallback} })()`, c, { timeout: 1000 });
   assert.deepEqual(events, ['dismiss']);
 });
