@@ -110,6 +110,9 @@ Item {
         id: line
         property string title: ''
         property string fact: ''
+        // What the fact started from ("5.9 MB →"), quieter than the fact it leads to.
+        property string factLead: ''
+        property color factColor: Theme.tokens.textMuted
         property real at: 0
         property bool dim: false
         property bool strong: false
@@ -125,7 +128,8 @@ Item {
         // The fact stands at the edge while the words and it share one line; with a long name it
         // goes under the words, so a name never breaks to make room for it.
         readonly property bool factFits: fact === '' || note !== '' || titleWidth.advanceWidth + factWidth.advanceWidth + Metrics.space2 <= width - root.textLine - Metrics.space3
-        readonly property string under: note !== '' ? note : factFits ? '' : [fact, time].join(' · ')
+        readonly property string wholeFact: [factLead, fact].filter(Boolean).join(' ')
+        readonly property string under: note !== '' ? note : factFits ? '' : [wholeFact, time].filter(Boolean).join(' · ')
         TextMetrics {
             id: titleWidth
             font: words.font
@@ -134,7 +138,7 @@ Item {
         TextMetrics {
             id: factWidth
             font: edgeWords.font
-            text: [line.fact, line.time].filter(Boolean).join(' · ')
+            text: [line.wholeFact, line.time].filter(Boolean).join(' · ')
         }
         readonly property bool acting: (hovered || pinEdge) && edgeRow.implicitWidth > 0
         signal tapped
@@ -186,7 +190,8 @@ Item {
             }
             text: line.under
             role: 'caption'
-            color: line.noteColor
+            // A fact that went under the words keeps its colour when it stands alone.
+            color: line.note !== '' ? line.noteColor : line.factLead === '' && line.time === '' ? line.factColor : Theme.tokens.textMuted
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             textFormat: Text.PlainText
         }
@@ -202,15 +207,35 @@ Item {
             // The words keep their room when the buttons come: nothing in the row moves.
             width: line.pinEdge ? edgeRow.implicitWidth : edgeWords.implicitWidth
             height: root.lineHeight
-            PentadText {
+            Row {
                 id: edgeWords
+                readonly property font font: edgeTime.font
                 visible: !line.acting
                 anchors.verticalCenter: parent.verticalCenter
-                text: line.factFits ? [line.fact, line.time].filter(Boolean).join(' · ') : ''
-                role: 'caption'
-                color: Theme.tokens.textMuted
-                wrapMode: Text.NoWrap
-                textFormat: Text.PlainText
+                spacing: Metrics.space1
+                PentadText {
+                    visible: line.factFits && line.factLead !== ''
+                    text: line.factLead
+                    role: 'caption'
+                    color: Theme.tokens.textMuted
+                    textFormat: Text.PlainText
+                }
+                PentadText {
+                    visible: line.factFits && line.fact !== ''
+                    text: line.fact
+                    role: 'caption'
+                    font.weight: line.factLead !== '' ? Font.Medium : Font.Normal
+                    color: line.factColor
+                    textFormat: Text.PlainText
+                }
+                PentadText {
+                    id: edgeTime
+                    visible: line.factFits && line.time !== ''
+                    text: line.fact !== '' ? '· ' + line.time : line.time
+                    role: 'caption'
+                    color: Theme.tokens.textMuted
+                    textFormat: Text.PlainText
+                }
             }
             // The buttons stand on the row's own fill; the words under them fade out instead of
             // being cut.
@@ -262,6 +287,32 @@ Item {
         pixelSize: Metrics.panelIcon
         color: Theme.tokens.textMuted
         Accessible.ignored: true
+    }
+    // A row's mark: a small well in the colour of what the row says (ready, waits for you,
+    // stopped, changed), with a glyph or a count in it. One shape for every mark, the file's
+    // picture included.
+    component Mark: Rectangle {
+        id: markWell
+        property color tone: Theme.tokens.textMuted
+        property bool toned: true
+        property string symbol: ''
+        property string label: ''
+        anchors.fill: parent
+        radius: Metrics.radiusSmall
+        color: toned ? Qt.alpha(tone, 0.16) : Theme.tokens.layerWell
+        Glyph {
+            visible: markWell.label === ''
+            symbol: markWell.symbol
+            color: markWell.tone
+        }
+        PentadText {
+            visible: markWell.label !== ''
+            anchors.centerIn: parent
+            text: markWell.label
+            role: 'caption'
+            font.weight: Font.DemiBold
+            color: markWell.tone
+        }
     }
 
     ListView {
@@ -352,7 +403,20 @@ Item {
                         text: day.folded ? day.row.label + ' · ' + day.row.count : day.row.label
                         role: 'caption'
                         font.weight: Font.Medium
-                        color: Theme.tokens.textMuted
+                        // What goes on now is the one heading in colour.
+                        color: day.row.key === 'day:now' ? Theme.tokens.accent : Theme.tokens.textMuted
+                    }
+                    // A hairline carries the heading to the edge: the days read as sections.
+                    Rectangle {
+                        anchors {
+                            left: dayWords.right
+                            leftMargin: Metrics.space2
+                            right: parent.right
+                            rightMargin: Metrics.space3
+                            verticalCenter: parent.verticalCenter
+                        }
+                        height: 1
+                        color: Theme.tokens.layerTrack
                     }
                 }
             }
@@ -367,10 +431,19 @@ Item {
                     Accessible.role: Accessible.Button
                     Accessible.name: row.title
                     onTapped: root.toggle(row.key)
-                    mark: PentadChevron {
-                        anchors.centerIn: parent
-                        direction: fold.row.open ? 'down' : 'right'
-                        engaged: fold.hovered
+                    // How many rows wait behind this one, in the colour of their kind.
+                    mark: Mark {
+                        label: String(fold.row.count)
+                        tone: fold.row.of === 'job' ? Theme.tokens.success : Theme.tokens.accent
+                    }
+                    edge: Item {
+                        implicitWidth: Metrics.controlSmall
+                        implicitHeight: Metrics.controlSmall
+                        PentadChevron {
+                            anchors.centerIn: parent
+                            direction: fold.row.open ? 'down' : 'right'
+                            engaged: true
+                        }
                     }
                 }
             }
@@ -383,13 +456,18 @@ Item {
                         label: row.label,
                         count: row.more
                     }) : row.label
-                    fact: row.undone ? root.t('Undone') : row.detail
+                    readonly property var parts: Feed.factParts(row.detail)
+                    factLead: row.undone ? '' : parts.lead
+                    fact: row.undone ? root.t('Undone') : parts.fact
+                    factColor: row.undone ? Theme.tokens.textMuted : Theme.tokens.text
                     at: row.at
                     dim: row.undone
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: [title, fact, row.place].filter(Boolean).join(', ')
-                    mark: Glyph {
+                    Accessible.name: [title, row.undone ? fact : row.detail, row.place].filter(Boolean).join(', ')
+                    mark: Mark {
                         symbol: 'tools/tune'
+                        tone: change.row.undone ? Theme.tokens.textMuted : Theme.tokens.accent
+                        toned: !change.row.undone
                     }
                     edge: SmallButton {
                         objectName: 'activity-undo-change'
@@ -414,7 +492,11 @@ Item {
                     readonly property var shown: job.outputs.length ? job.outputs[0] : job.inputs[0] || null
                     readonly property bool hasFiles: job.outputs.length > 0
                     title: view.title || ''
-                    fact: job.text ? root.t('Copied') : Jobs.jobFacts(job, root.plural)
+                    readonly property var parts: Feed.factParts(job.text ? root.t('Copied') : Jobs.jobFacts(job, root.plural))
+                    factLead: parts.lead
+                    fact: parts.fact
+                    // What a run saved or made is its result: the one fact in the colour of success.
+                    factColor: parts.lead !== '' || job.text ? Theme.tokens.success : Theme.tokens.textMuted
                     at: job.finishedAt
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
@@ -478,9 +560,10 @@ Item {
                     pinEdge: true
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
-                    mark: Glyph {
+                    mark: Mark {
                         symbol: stop.failed ? 'activity/error' : 'activity/stop-circle'
-                        color: stop.failed ? Theme.tokens.error : Theme.tokens.textMuted
+                        tone: stop.failed ? Theme.tokens.error : Theme.tokens.textMuted
+                        toned: stop.failed
                     }
                     edge: [
                         EdgeButton {
@@ -501,95 +584,137 @@ Item {
             }
             Component {
                 id: jobRow
-                // A job that works or waits stays whole: its state, how far it is, the way to cancel.
-                JobRow {
-                    services: root.services
-                    modelData: slot.modelData.job
-                    now: root.now
+                // A run that works or waits: the ring fills as it goes, the way to cancel stays in sight.
+                Line {
+                    id: live
+                    readonly property var job: slot.modelData.job
+                    readonly property var progress: root.jobs && root.jobs.progress ? root.jobs.progress[job.id] : undefined
+                    readonly property var view: Jobs.jobPresentation(job, root.jobs ? root.jobs.jobs : [], root.now, root.t, root.plural, progress) || ({})
+                    readonly property bool running: job.state === 'running'
+                    title: view.title || ''
+                    note: [view.state, view.detail].filter(Boolean).join(' · ')
+                    noteColor: running ? Theme.tokens.accent : Theme.tokens.textMuted
+                    pinEdge: true
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
+                    mark: [
+                        Mark {
+                            visible: !live.running
+                            symbol: 'tools/schedule'
+                            toned: false
+                        },
+                        PentadProgressRing {
+                            anchors.centerIn: parent
+                            visible: live.running
+                            running: visible
+                            progress: typeof live.progress === 'number' ? live.progress : -1
+                        }
+                    ]
+                    edge: EdgeButton {
+                        objectName: 'activity-cancel'
+                        symbol: 'close'
+                        accessibleName: root.t('Cancel')
+                        onClicked: root.jobs.cancel(live.job.id)
+                    }
                 }
             }
             Component {
                 id: threadRow
                 // A chat as one entry: a status mark, what was asked, the answer under it. The steps
                 // live inside the chat; a question that waits shows here with its buttons.
-                Column {
+                Item {
                     id: thread
                     readonly property var row: slot.modelData.thread || ({})
                     readonly property var pending: row.pending
                     readonly property bool asks: row.status === 'needs' && !!pending
                     readonly property bool working: row.status === 'working'
                     readonly property int steps: row.changes && row.changes.length ? row.changes.length : 0
-                    spacing: Metrics.space1
-                    bottomPadding: asks ? Metrics.space2 : 0
+                    readonly property color tone: asks ? Theme.tokens.warning : working ? Theme.tokens.accent : Theme.tokens.success
+                    height: card.height + Metrics.space2
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [row.asked || row.title, row.reply].filter(Boolean).join(', ')
-                    Line {
-                        id: head
-                        objectName: 'activity-open-thread'
-                        width: parent.width
-                        title: thread.row.asked || thread.row.title
-                        strong: true
-                        at: thread.working || thread.asks ? 0 : thread.row.at
-                        fact: thread.steps > 0 ? root.plural(thread.steps, '{count} change', '{count} changes') : ''
-                        onTapped: root.openThread(thread.row.id)
-                        mark: [
-                            PentadProgressRing {
-                                anchors.centerIn: parent
-                                visible: thread.working
-                                running: visible
-                            },
-                            Glyph {
-                                visible: !thread.working
-                                symbol: thread.asks ? 'activity/radio-button-checked' : 'activity/check-circle'
-                                color: thread.asks ? Theme.tokens.warning : Theme.tokens.textMuted
-                            }
-                        ]
-                        edge: EdgeButton {
-                            symbol: 'window/arrow-forward'
-                            accessibleName: root.t('Open chat')
-                            onClicked: root.openThread(thread.row.id)
-                        }
+                    // A chat is the one thing in the journal that stands on a card: what was said
+                    // and answered reads first, the lines around it second.
+                    ContinuousSurface {
+                        anchors.fill: card
+                        fill: Theme.tokens.layerWash
+                        extent: Metrics.radiusCard
                     }
-                    PentadText {
+                    Column {
+                        id: card
+                        y: Metrics.space1
                         width: parent.width
-                        visible: text !== ''
-                        leftPadding: root.textLine
-                        rightPadding: Metrics.space3
-                        bottomPadding: Metrics.space2
-                        text: thread.working ? root.t('Thinking…') : thread.row.reply
-                        color: Theme.tokens.textMuted
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        TapHandler {
-                            cursorShape: Qt.PointingHandCursor
+                        bottomPadding: thread.asks ? 0 : Metrics.space1
+                        Line {
+                            id: head
+                            objectName: 'activity-open-thread'
+                            width: parent.width
+                            title: thread.row.asked || thread.row.title
+                            strong: true
+                            at: thread.working || thread.asks ? 0 : thread.row.at
+                            fact: thread.asks ? root.t('Needs you') : thread.working ? root.t('Thinking…') : thread.steps > 0 ? root.plural(thread.steps, '{count} change', '{count} changes') : ''
+                            factColor: thread.asks || thread.working ? thread.tone : Theme.tokens.textMuted
                             onTapped: root.openThread(thread.row.id)
+                            mark: [
+                                Mark {
+                                    visible: !thread.working
+                                    symbol: thread.asks ? 'activity/radio-button-checked' : 'activity/check-circle'
+                                    tone: thread.tone
+                                },
+                                PentadProgressRing {
+                                    anchors.centerIn: parent
+                                    visible: thread.working
+                                    running: visible
+                                }
+                            ]
+                            edge: EdgeButton {
+                                symbol: 'window/arrow-forward'
+                                accessibleName: root.t('Open chat')
+                                onClicked: root.openThread(thread.row.id)
+                            }
                         }
-                    }
-                    // The question that waits, as the same card the chat draws, answered here
-                    // without opening the chat.
-                    ActionCard {
-                        readonly property bool held: !!thread.pending && thread.pending.kind === 'held'
-                        width: parent.width
-                        visible: thread.asks
-                        symbol: held ? 'activity/timer' : 'shield'
-                        wellFill: Qt.alpha(Theme.tokens.warning, 0.18)
-                        ink: Theme.tokens.warning
-                        title: !thread.pending ? '' : held ? root.t(thread.pending.label) : thread.pending.title
-                        detail: !thread.pending ? '' : held ? Talk.shown(thread.pending.before, root.t) + ' → ' + Talk.shown(thread.pending.after, root.t) + ' · ' + root.t('back in {seconds} s', {
-                            seconds: root.secondsLeft(thread.pending.until)
-                        }) : thread.pending.detail
-                        SmallButton {
-                            objectName: 'activity-thread-decline'
-                            text: thread.pending && thread.pending.kind === 'held' ? root.t('Undo') : root.t('Not now')
-                            onClicked: thread.pending.kind === 'held' ? root.assistant.undoCard(thread.row.id, thread.pending.cardId) : root.assistant.decline(thread.row.id, thread.pending.cardId)
+                        PentadText {
+                            width: parent.width
+                            visible: text !== ''
+                            leftPadding: root.textLine
+                            rightPadding: Metrics.space3
+                            bottomPadding: Metrics.space2
+                            text: thread.working ? '' : thread.row.reply
+                            color: Theme.tokens.text
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            TapHandler {
+                                cursorShape: Qt.PointingHandCursor
+                                onTapped: root.openThread(thread.row.id)
+                            }
                         }
-                        PentadButton {
-                            objectName: 'activity-thread-confirm'
-                            controlHeight: Metrics.controlSmall
-                            variant: 'primary'
-                            text: thread.pending && thread.pending.kind === 'held' ? root.t('Keep') : Talk.confirmVerb(thread.pending ? thread.pending.action : null, root.t)
-                            accessibleName: thread.pending && thread.pending.kind === 'confirm' ? thread.pending.title : text
-                            onClicked: thread.pending.kind === 'held' ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId)
+                        // The question that waits, as the card the chat draws, answered here
+                        // without opening the chat.
+                        ActionCard {
+                            readonly property bool held: !!thread.pending && thread.pending.kind === 'held'
+                            width: parent.width
+                            visible: thread.asks
+                            flat: true
+                            symbol: held ? 'activity/timer' : 'shield'
+                            wellFill: Qt.alpha(Theme.tokens.warning, 0.18)
+                            ink: Theme.tokens.warning
+                            title: !thread.pending ? '' : held ? root.t(thread.pending.label) : thread.pending.title
+                            detail: !thread.pending ? '' : held ? Talk.shown(thread.pending.before, root.t) + ' → ' + Talk.shown(thread.pending.after, root.t) + ' · ' + root.t('back in {seconds} s', {
+                                seconds: root.secondsLeft(thread.pending.until)
+                            }) : thread.pending.detail
+                            SmallButton {
+                                objectName: 'activity-thread-decline'
+                                text: thread.pending && thread.pending.kind === 'held' ? root.t('Undo') : root.t('Not now')
+                                onClicked: thread.pending.kind === 'held' ? root.assistant.undoCard(thread.row.id, thread.pending.cardId) : root.assistant.decline(thread.row.id, thread.pending.cardId)
+                            }
+                            PentadButton {
+                                objectName: 'activity-thread-confirm'
+                                controlHeight: Metrics.controlSmall
+                                variant: 'primary'
+                                text: thread.pending && thread.pending.kind === 'held' ? root.t('Keep') : Talk.confirmVerb(thread.pending ? thread.pending.action : null, root.t)
+                                accessibleName: thread.pending && thread.pending.kind === 'confirm' ? thread.pending.title : text
+                                onClicked: thread.pending.kind === 'held' ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId)
+                            }
                         }
                     }
                 }

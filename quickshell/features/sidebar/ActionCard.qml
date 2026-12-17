@@ -13,12 +13,15 @@ Item {
     property string detail: ''
     property string note: ''
     property bool dim: false
+    // Inside another card (a chat's entry in the journal) the card draws no surface of its own.
+    property bool flat: false
     default property alias buttons: buttonRow.data
     readonly property bool hasButtons: buttonRow.children.length > 0 && buttonRow.implicitWidth > 0
     height: body.height + (hasButtons ? buttonRow.height + Metrics.space2 : 0) + 2 * Metrics.space2
     Accessible.role: Accessible.Grouping
     Accessible.name: [title, detail, note].filter(Boolean).join(', ')
     ContinuousSurface {
+        visible: !card.flat
         anchors.fill: parent
         fill: Theme.tokens.layerWash
         extent: Metrics.radiusCard

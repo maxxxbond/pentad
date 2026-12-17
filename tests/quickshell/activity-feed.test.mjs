@@ -122,3 +122,9 @@ test('short times for the edge of a row', () => {
   assert.equal(Feed.shortAgo(3 * HOUR), '3h');
   assert.equal(Feed.shortAgo(50 * HOUR), '2d');
 });
+
+test('a fact splits into where it started and what it came to', () => {
+  assert.deepEqual(Feed.factParts('5.9 MB → 1.3 MB'), { lead: '5.9 MB →', fact: '1.3 MB' });
+  assert.deepEqual(Feed.factParts('3 files'), { lead: '', fact: '3 files' });
+  assert.deepEqual(Feed.factParts(''), { lead: '', fact: '' });
+});
