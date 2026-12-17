@@ -623,6 +623,7 @@ Item {
                     onItemAdded: widgetColumn.cardsRevision++
                     onItemRemoved: widgetColumn.cardsRevision++
                     delegate: PentadCard {
+                        id: placementCard
                         required property var modelData
                         required property int index
                         readonly property real ownHeight: widget.implicitHeight + 24 + 2 * framePadding
@@ -637,9 +638,9 @@ Item {
                         PluginHost {
                             id: widget
                             objectName: 'sidebar-widget-' + modelData.instanceId
-                            x: 12 + framePadding; y: 12 + framePadding
-                            width: parent.width - 24 - 2 * framePadding
-                            height: parent.height - 24 - 2 * framePadding
+                            x: 12 + placementCard.framePadding; y: 12 + placementCard.framePadding
+                            width: placementCard.width - 24 - 2 * placementCard.framePadding
+                            height: placementCard.height - 24 - 2 * placementCard.framePadding
                             instanceId: modelData.instanceId
                             moduleId: modelData.moduleId
                             settings: modelData.settings

@@ -146,7 +146,8 @@ Control {
                 readonly property bool selected: index === root.selectedIndex
                 objectName: root.segmentObjectName !== "" ? root.segmentObjectName + index : ""
                 width: root.segmentWidth
-                height: parent.height
+                // The row's height, not parent.height: a delegate torn down with its tool has no parent.
+                height: root.height - 2 * root.inset
                 Accessible.name: modelData.label
                 Accessible.description: modelData.description !== undefined ? String(modelData.description) : ""
                 Accessible.role: root.tabList ? Accessible.PageTab : Accessible.RadioButton

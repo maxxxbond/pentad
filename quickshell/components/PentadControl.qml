@@ -104,8 +104,13 @@ Item {
             return Qt.resolvedUrl("../assets/icons/material/" + icon)
         const aliases = {
             "audio-volume-high-symbolic": "volume-up-symbolic",
-            "audio-input-microphone-symbolic": "mic-symbolic",
-            "camera-photo-symbolic": "photo-camera-symbolic",
+            "audio-input-microphone-symbolic": "media/mic-symbolic",
+            "camera-photo-symbolic": "media/photo-camera-symbolic",
+            "media-record-symbolic": "videocam-symbolic",
+            "network-wireless-symbolic": "controls/wifi-symbolic",
+            "weather-clear-night-symbolic": "controls/bedtime-symbolic",
+            "alarm-symbolic": "activity/timer-symbolic",
+            "utilities-system-monitor-symbolic": "memory-symbolic",
             "notifications-disabled-symbolic": "controls/notifications-off-symbolic",
             "system-lock-screen-symbolic": "controls/lock-symbolic",
             "night-light-symbolic": "controls/dark-mode-symbolic",
