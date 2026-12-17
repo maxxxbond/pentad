@@ -78,7 +78,7 @@ try {
     ['picker-ran-with-format', /hyprpicker -a -f hex/.test(logText)],
     ['yandex-opened', /open https:\/\/yandex\.com\/images\//.test(logText)],
     ['image-search-copied-png', /wl-copy --type image\/png/.test(logText)],
-    ['ruler-size-copied', /clipboard:\d+x\d+/.test(logText) && /notify -a Pentad Size copied \d+x\d+ px/.test(logText)],
+    ['ruler-size-copied', /clipboard:\d+x\d+/.test(logText) && /notify -a Pentad -- Size copied \d+x\d+ px/.test(logText)],
     ['night-light-set', /hyprctl hyprsunset temperature 4000/.test(logText)],
     ['airplane-radios-off', /nmcli radio all off/.test(logText)],
     ['power-saver-set', /busctl .*set-property .*ActiveProfile s power-saver/.test(logText)],

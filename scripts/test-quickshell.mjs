@@ -69,6 +69,12 @@ export async function main(args = process.argv.slice(2)) {
     console.error('Usage: node scripts/test-quickshell.mjs --scenario <' + [...known].join('|') + '> --report <path>');
     return 2;
   }
+  // bar-tools-ui clicks the radio, power, night-light and capture tools for real; only the stand-ins that
+  // tests/tooling/bar-tools-ui.mjs puts first in PATH keep those clicks away from the machine.
+  if (scenario === 'bar-tools-ui' && !process.env.PENTAD_BT_LOG) {
+    console.error('Run bar-tools-ui through node tests/tooling/bar-tools-ui.mjs: it supplies the stand-ins the fixture needs.');
+    return 2;
+  }
 
   const sourceFixture = scenario === 'shell-entrypoint'
     ? path.join(repo, 'quickshell/shell.qml')
@@ -189,6 +195,10 @@ export async function main(args = process.argv.slice(2)) {
           ddcutil: record + '[ "$1" = detect ] && printf \'Display 1\\n   I2C bus:          /dev/i2c-7\\n   DRM connector:    card1-HDMI-A-1\\n\\n'
             + 'Display 2\\n   I2C bus:          /dev/i2c-9\\n   DRM connector:    card1-DP-1\\n\'\nexit 0\n',
           openrgb: record, hyprctl: record, 'notify-send': record, timeout: record,
+          // The lock (logic/session-actions.mjs) asks logind only while hypridle runs, otherwise it starts
+          // `pentad lock`; these silent stand-ins report a running hypridle, so the lock is the recorded
+          // loginctl call and Pentad's real lock screen never starts.
+          pgrep: 'exit 0\n', id: 'echo 1000\n',
         };
         for (const [name, body] of Object.entries(fakes))
           await writeFile(path.join(fakeBin, name), '#!/bin/sh\n' + body, { mode: 0o700 });
@@ -413,11 +423,14 @@ export async function main(args = process.argv.slice(2)) {
       child.stdout.setEncoding('utf8').on('data', (chunk) => { output += chunk; });
       child.stderr.setEncoding('utf8').on('data', (chunk) => { output += chunk; });
       let timedOut = false;
+      // The showcase renders many scenes; bar-tools-ui walks every bar tool through the overlay and ends
+      // itself after 170 s (its own watchdog), so the runner waits a little longer than that.
+      const limitSeconds = scenario === 'showcase' ? 120 : scenario === 'bar-tools-ui' ? 180 : 30;
       const timer = setTimeout(() => {
         timedOut = true;
         child.kill('SIGTERM');
         setTimeout(() => child.kill('SIGKILL'), 1000).unref();
-      }, scenario === 'showcase' ? 120000 : 30000);
+      }, limitSeconds * 1000);
       const closed = await new Promise((resolve) => {
         child.once('error', (error) => resolve({ error }));
         child.once('close', (code, signal) => resolve({ code, signal }));
@@ -432,7 +445,7 @@ export async function main(args = process.argv.slice(2)) {
         report.checks.push({ status: 'blocked', detail: `Could not launch qs: ${closed.error.message}` });
       } else if (timedOut) {
         report.status = 'blocked';
-        report.checks.push({ status: 'blocked', detail: `Fixture exceeded the ${scenario === 'showcase' ? 120 : 30} second timeout.` });
+        report.checks.push({ status: 'blocked', detail: `Fixture exceeded the ${limitSeconds} second timeout.` });
       } else if (errors.length) {
         report.status = 'blocked';
         report.checks.push({ status: 'blocked', detail: errors.join('\n') });

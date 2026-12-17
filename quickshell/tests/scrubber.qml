@@ -202,10 +202,12 @@ ShellRoot {
         const quiet = !loud.visualFocus && loud.thumbLevel === 0 && !loud.active;
         // Custom text replaces the number; the default shows the value to its decimals.
         const texts = loud.shownValue === "64%" && held.shownValue === "0.10";
-        // A disabled scrubber is dimmed and ignores keys.
+        // A disabled scrubber is dimmed to the one disabled strength (the faint ink's, which differs per
+        // palette) and ignores keys.
         off.forceActiveFocus(Qt.TabFocusReason);
         keys.keyClick(Qt.Key_End, Qt.NoModifier, 0);
-        const disabled = off.opacity < 0.5 && off.value === 0.7;
+        const disabled = Math.abs(off.opacity - Metrics.stateDisabled) < 0.001 && off.opacity < 0.75
+            && off.value === 0.7;
         // Asked and real level: the fill stops at the device's level and the band runs on to the asked one;
         // a confirmed level shows no band.
         const band = root.findNamed(pending, "scrubberAskedBand");

@@ -21,6 +21,7 @@ ShellRoot {
         property bool preview: false
         property bool safeMode: false
         property var hyprland: ({ state: { kind: 'ready', value: { outputs: [], focusedOutputId: '' } } })
+        property Native.Compositor compositor: Native.Compositor { preview: true; safeMode: true }
         property QtObject popups: QtObject {
             property string surface: ''
             signal changed()

@@ -794,6 +794,11 @@ ShellRoot {
         property string error: ''
         property var lastExport: null
         property var pickEngines: []
+        // Like the real service: live text over the chosen area (Screenshot.liveText).
+        property var liveText: ({ state: 'idle', words: [], rect: null, message: '' })
+        function readText(rect) { return false; }
+        function copyText(text) { return false; }
+        function clearLiveText() { liveText = { state: 'idle', words: [], rect: null, message: '' }; }
         signal exported(bool closeAfter)
         function chooseOutput(output) { return true; }
         function exportImage(document, action, closeAfter) { return true; }
@@ -1458,10 +1463,11 @@ ShellRoot {
                 stop();
                 root.save('.island-music.png', function() { root.islandState = 'recording'; steps.start(); });
             } else if (step === 22) {
-                // The island counts from the moment the recording started; start it 42 seconds ago.
-                const island = root.findBy(bar, function(item) { return item.recordingSince !== undefined && item.activityNow !== undefined; });
+                // The island counts from the moment the area recording started (recordingSince follows
+                // areaRecordingSince for a screen recording); start it 42 seconds ago.
+                const island = root.findBy(bar, function(item) { return item.areaRecordingSince !== undefined && item.activityNow !== undefined; });
                 root.check('island-found', !!island);
-                if (island) { island.recordingSince = Date.now() - 42000 - 200; island.activityNow = Date.now(); }
+                if (island) { island.areaRecordingSince = Date.now() - 42000 - 200; island.activityNow = Date.now(); }
             } else if (step === 23) {
                 stop();
                 root.save('.island-recording.png', function() { root.islandState = 'job'; steps.start(); });
