@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { occupiedSlots, placementsForSlot } from '../../quickshell/logic/placement.mjs';
+import { occupiedSlots, placementsForSlot, standPlaces } from '../../quickshell/logic/placement.mjs';
 
 const clock = { id: 'pentad.clock', allowedSlots: ['system', 'tools', 'center'], pentads: ['left', 'center', 'right'] };
 const weather = { id: 'pentad.weather', allowedSlots: ['sidebar-left', 'sidebar-right'], pentads: ['left-menu', 'right-menu'] };
@@ -52,4 +52,15 @@ test('invalid stored values fall back to defaults instead of breaking the slot',
   const widgets = [widget('a', 'pentad.weather', 'sidebar-left', { _margin: 7, _bg: 'neon' })];
   const [entry] = placementsForSlot(widgets, catalog, 'sidebar-left');
   assert.deepEqual(entry.frame, { margin: 0, padding: 0, background: 'none' });
+});
+
+test('a stand gets one place per active section, with the shell\'s slot, surface kind, size and frame', () => {
+  const placement = widget('c', 'pentad.clock', 'system', { _zones: ['center', 'right'], _size_right: 'full', _margin: 4, _bg: 'subtle' }, false);
+  assert.deepEqual(standPlaces(clock, placement), [
+    { zone: 'center', slot: 'center', kind: 'bar', size: 'icon', frame: { margin: 4, padding: 0, background: 'subtle' } },
+    { zone: 'right', slot: 'tools', kind: 'bar', size: 'full', frame: { margin: 4, padding: 0, background: 'subtle' } },
+  ]);
+  const menu = standPlaces(weather, widget('w', 'pentad.weather', 'sidebar-right'));
+  assert.deepEqual(menu.map(place => [place.zone, place.slot, place.kind, place.size]), [['right-menu', 'sidebar-right', 'menu', 'row']]);
+  assert.deepEqual(standPlaces(clock, null), []);
 });

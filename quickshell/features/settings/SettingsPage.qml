@@ -26,6 +26,8 @@ Item {
     readonly property var tabList: page && page.tabs ? page.tabs : []
     readonly property bool hasTabs: tabList.length > 0
     readonly property real gutter: Metrics.space5
+    // Where the first card starts, for what stands beside the page (the live stand).
+    readonly property real bodyTop: header.height + Metrics.space4
     // Header API, driven by the settings controller.
     property int modifiedCount: root.page ? State.modifiedItems(root.documents, root.page).length : 0
     // "" | "saving" | "saved" | "undo"

@@ -9,6 +9,9 @@ import qs.theme
 //   In a menu (`menu: true`): no fill of its own, the menu frames it. "icon" is one line with the
 //   title and the reading, "row" adds the detail under the title, "tile" sets the reading large.
 // A widget that draws its faces with this looks at home in every section it is dropped into.
+// `status` follows the widget API's State: "ready", "unavailable" (nothing to read, such as no device
+// or no service: the face goes faint) or "error" (reading failed: a softened red edge on the bar, a red
+// icon in a menu). `message` says why and stands in for the detail line while the face is not ready.
 Item {
     id: root
     property bool menu: false
@@ -20,11 +23,21 @@ Item {
     // Whether a press does something; a face that only shows a reading stays still under the pointer.
     property bool interactive: false
     property bool active: false
+    property string status: "ready"
+    property string message: ""
     signal activated
+
+    readonly property bool faint: status === "unavailable"
+    readonly property bool failed: status === "error"
+    readonly property string detailText: status !== "ready" && message !== "" ? message : detail
+    readonly property color iconColor: failed ? Theme.tokens.error : faint ? Theme.tokens.textFaint : Theme.tokens.textStrong
+    readonly property color valueColor: faint ? Theme.tokens.textFaint : Theme.tokens.textStrong
+    readonly property color detailColor: failed ? Theme.tokens.error : Theme.tokens.textMuted
+    readonly property color wellColor: failed ? Qt.tint(Theme.tokens.layerWell, Qt.alpha(Theme.tokens.error, 0.12)) : Theme.tokens.layerWell
 
     readonly property bool hasIcon: iconSource.toString() !== ""
     readonly property bool showValue: value !== "" && (menu || size !== "icon" || !hasIcon)
-    readonly property bool showDetail: detail !== "" && (menu ? size !== "icon" : size === "full")
+    readonly property bool showDetail: detailText !== "" && (menu ? size !== "icon" : size === "full")
     readonly property bool tile: menu && size === "tile"
     readonly property alias capsuleItem: capsule
     readonly property int well: 32
@@ -33,7 +46,7 @@ Item {
     implicitHeight: menu ? (tile ? tileFace.implicitHeight : rowFace.implicitHeight) : Metrics.panelControl
 
     Accessible.role: interactive ? Accessible.Button : Accessible.StaticText
-    Accessible.name: [title, value, detail].filter(function (part) {
+    Accessible.name: [title, value, detailText].filter(function (part) {
         return part !== "";
     }).join(", ")
     Accessible.onPressAction: if (interactive)
@@ -66,6 +79,9 @@ Item {
         width: Math.max(height, barRow.implicitWidth + 2 * (root.showValue || root.showDetail ? Metrics.space3 - 2 : Metrics.space1))
         radius: Metrics.radiusPill
         color: root.active ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+        // Borderless at rest; only the error state draws a softened status edge.
+        border.width: root.failed ? 1 : 0
+        border.color: Qt.alpha(Theme.tokens.error, 0.7)
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -89,13 +105,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 source: root.iconSource
                 pixelSize: Metrics.panelIcon + 2
-                color: Theme.tokens.textStrong
+                color: root.iconColor
             }
             PentadText {
                 visible: root.showValue
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.value
-                color: Theme.tokens.textStrong
+                color: root.valueColor
                 font.pixelSize: Metrics.panelFont
                 font.features: ({
                         tnum: 1
@@ -105,8 +121,8 @@ Item {
             PentadText {
                 visible: root.showDetail
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.detail
-                color: Theme.tokens.textMuted
+                text: root.detailText
+                color: root.detailColor
                 font.pixelSize: Metrics.panelFont
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
@@ -129,11 +145,12 @@ Item {
             height: root.well
             radius: Metrics.radiusMedium
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.tokens.layerWell
+            color: root.wellColor
             PentadIcon {
                 anchors.centerIn: parent
                 source: root.iconSource
                 pixelSize: Metrics.statusIcon
+                color: root.iconColor
             }
         }
         Column {
@@ -153,9 +170,9 @@ Item {
             PentadText {
                 visible: root.showDetail
                 width: parent.width
-                text: root.detail
+                text: root.detailText
                 role: "caption"
-                color: Theme.tokens.textMuted
+                color: root.detailColor
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }
@@ -166,7 +183,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: root.value
             role: "section"
-            color: Theme.tokens.textStrong
+            color: root.valueColor
             font.features: ({
                     tnum: 1
                 })
@@ -189,11 +206,12 @@ Item {
                 width: root.well
                 height: root.well
                 radius: Metrics.radiusMedium
-                color: Theme.tokens.layerWell
+                color: root.wellColor
                 PentadIcon {
                     anchors.centerIn: parent
                     source: root.iconSource
                     pixelSize: Metrics.statusIcon
+                    color: root.iconColor
                 }
             }
             PentadText {
@@ -211,7 +229,7 @@ Item {
             text: root.value
             role: "display"
             solid: true
-            color: Theme.tokens.textStrong
+            color: root.valueColor
             font.features: ({
                     tnum: 1
                 })
@@ -219,11 +237,11 @@ Item {
             elide: Text.ElideRight
         }
         PentadText {
-            visible: root.detail !== ""
+            visible: root.detailText !== ""
             width: parent.width
-            text: root.detail
+            text: root.detailText
             role: "caption"
-            color: Theme.tokens.textMuted
+            color: root.detailColor
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
         }

@@ -162,6 +162,9 @@ test('widget settings page: General and Placement tabs, Frame group and per-sect
   assert.deepEqual(Object.keys(byId), ['group-settings', 'group-Style', 'frame', 'placement', 'zone-left-menu', 'zone-center']);
   assert.equal(byId.frame.tab, 'general');
   assert.deepEqual(byId.frame.items.map(i => i.key), ['_framePreview', '_margin', '_padding', '_bg']);
+  const besideStand = widgetSettingsPage(manifestWithFields, { pathPrefix: 'widgets.2.settings', settings: { _zones: ['center'] }, framePreview: false });
+  assert.deepEqual(besideStand.sections.find(s => s.id === 'frame').items.map(i => i.key), ['_margin', '_padding', '_bg'],
+    'beside the live stand the frame is seen on the widget itself');
   const items = Object.fromEntries(page.sections.flatMap(s => s.items).map(i => [i.key, i]));
   assert.equal(items.greeting.label, 'Greeting');
   assert.equal(items.greeting.path, 'widgets.2.settings.greeting'); assert.equal(items.greeting.document, 'layout');

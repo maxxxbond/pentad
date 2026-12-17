@@ -8,6 +8,8 @@ import "../../logic/widget-settings.mjs" as Builder
 // Settings of one widget instance, built from its manifest: General (fields + Frame) and Placement.
 // The page is rendered by SettingsPage, so it shares its header, tabs, Reset and Saved/Undo.
 // The host (settings window) shows it instead of a catalog page and listens to `back`.
+// Beside the page, while the window has room for both, a live stand shows the widget itself in
+// one of its sections, so an edit of its size, frame or settings shows at once.
 Item {
     id: root
     required property var services
@@ -28,20 +30,38 @@ Item {
     readonly property var page: {
         if (!manifest || !placement) return null;
         return Builder.widgetSettingsPage(manifest, { pathPrefix: "widgets." + index + ".settings",
-            settings: { _zones: zonesKey.split(",") }, slot: placement.slot });
+            settings: { _zones: zonesKey.split(",") }, slot: placement.slot, framePreview: !standBeside });
     }
+
+    // The page keeps at least this much beside the stand, or the stand steps aside.
+    readonly property real pageMin: 480
+    readonly property bool standBeside: manifest !== null && placement !== null && width - Metrics.standWidth - 2 * Metrics.space5 >= pageMin
 
     function t(source, args) { return services.text(source, args); }
 
     SettingsPage {
         id: inner
         objectName: "widget-settings-page"
-        anchors.fill: parent
+        width: root.standBeside ? root.width - Metrics.standWidth - Metrics.space5 : root.width
+        height: root.height
         visible: root.page !== null
         services: root.services
         pageOverride: root.page
         backLabel: root.backLabel
         onBack: root.back()
+    }
+
+    // Built only while it is shown: a stand that stepped aside runs no widget.
+    Loader {
+        x: inner.width
+        y: inner.bodyTop
+        width: Metrics.standWidth
+        active: root.standBeside
+        sourceComponent: SettingsWidgetStand {
+            services: root.services
+            placement: root.placement
+            manifest: root.manifest
+        }
     }
 
     PentadText {
