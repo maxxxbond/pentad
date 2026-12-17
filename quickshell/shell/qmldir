@@ -33,3 +33,7 @@ WelcomeWindow 1.0 WelcomeWindow.qml
 WelcomeHost 1.0 WelcomeHost.qml
 GameOverlayHost 1.0 GameOverlayHost.qml
 GameToastHost 1.0 GameToastHost.qml
+RingHost 1.0 RingHost.qml
+RingWindow 1.0 RingWindow.qml
+ShelfHost 1.0 ShelfHost.qml
+ShelfWindow 1.0 ShelfWindow.qml

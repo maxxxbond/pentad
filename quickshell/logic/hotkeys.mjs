@@ -37,6 +37,13 @@ export const ACTIONS = Object.freeze([
   action('tools', 'shell', 'Tools panel', 'Super+T'),
   action('activity-list', 'shell', 'Tool activity', ''),
   action('stash', 'shell', 'Stash', 'Super+B'),
+  // The Stash as a small card beside the pointer (shell/ShelfWindow.qml): it takes a drop and hands
+  // everything collected back as one stack.
+  action('shelf', 'shell', 'Shelf at the pointer', 'Super+Shift+B'),
+  // The Ring (logic/ring.mjs): hold, move towards a piece, release. `pointer` actions are bound to a
+  // mouse button, chosen on the Ring page instead of recorded on the Shortcuts page.
+  action('ring', 'shell', 'Ring', 'Super+`'),
+  action('ring-button', 'shell', 'Ring on a mouse button', '', { pointer: true }),
   action('control-center', 'shell', 'Control center', 'Super+A'),
   action('settings', 'shell', 'Settings', 'Super+,'),
   // Arrows move through the bar, Enter opens, Escape leaves; macOS has Ctrl+F2 for its menu bar.
@@ -150,6 +157,11 @@ const KEY_CODES = { 20: '-', 21: '=', 23: 'Tab', 34: '[', 35: ']', 47: ';', 48: 
 // Keys a Pentad hotkey may never take: bare modifiers, which the shell watches on its own.
 const MODIFIER_KEYS = ['super_l', 'super_r', 'alt_l', 'alt_r', 'control_l', 'control_r', 'shift_l', 'shift_r', 'caps_lock'];
 const MOD_BITS = { Super: 64, Ctrl: 4, Alt: 8, Shift: 1 };
+// Mouse buttons a `pointer` action can take, as key names: Mouse3 is the middle button, Mouse4 and
+// Mouse5 the side buttons, up to Mouse8. Hyprland knows them by their evdev code (`mouse:274`...).
+const MOUSE_KEY = /^Mouse([3-8])$/;
+const MOUSE_BASE = 271;
+export const MOUSE_BUTTONS = Object.freeze(['Mouse3', 'Mouse4', 'Mouse5', 'Mouse6', 'Mouse7', 'Mouse8']);
 const MOD_ALIASES = { super: 'Super', meta: 'Super', ctrl: 'Ctrl', control: 'Ctrl', alt: 'Alt', shift: 'Shift' };
 
 // A combination in its one stored spelling ("Super+Shift+/"), or '' when it is not one.
@@ -162,9 +174,12 @@ export function canonical(combo) {
   let key = parts.pop();
   if (Object.prototype.hasOwnProperty.call(SHIFTED, key)) key = SHIFTED[key];
   if (key.length === 1) key = key.toUpperCase();
+  else if (/^mouse\d$/i.test(key)) key = 'Mouse' + key.slice(5);
   const given = parts.map(function(part) { return MOD_ALIASES[part.toLowerCase()] || ''; });
   const mods = ORDER.filter(function(name) { return given.indexOf(name) >= 0; });
   if (mods.length !== parts.length) return '';
+  // A mouse button needs no modifier.
+  if (MOUSE_KEY.test(key)) return mods.concat([key]).join('+');
   const text = mods.concat([key]).join('+');
   return isShortcut(text) ? text : '';
 }
@@ -175,12 +190,14 @@ export function hyprKeys(combo) {
   if (!text) return null;
   const parts = text.split('+');
   const key = parts.pop();
-  const sym = Object.prototype.hasOwnProperty.call(TO_KEYSYM, key) ? TO_KEYSYM[key] : key;
+  const button = MOUSE_KEY.exec(key);
+  const sym = button ? 'mouse:' + (MOUSE_BASE + Number(button[1]))
+    : Object.prototype.hasOwnProperty.call(TO_KEYSYM, key) ? TO_KEYSYM[key] : key;
   return { mods: parts.map(function(mod) { return mod.toUpperCase(); }), key: sym };
 }
 
 // A bind from `hyprctl binds -j` as our combination, or '' when it is not a plain key bind
-// (a submap, a mouse button, a bare modifier, a mask with Caps or Mod keys).
+// (a submap, a mouse drag, a main mouse button, a bare modifier, a mask with Caps or Mod keys).
 export function bindCombo(entry) {
   if (!entry || typeof entry !== 'object') return '';
   if (typeof entry.submap === 'string' && entry.submap !== '') return '';
@@ -194,8 +211,10 @@ export function bindCombo(entry) {
   else if (!raw && Number.isInteger(entry.keycode) && entry.keycode > 0) key = KEY_CODES[entry.keycode] || '';
   else if (raw) {
     const lower = raw.toLowerCase();
-    if (MODIFIER_KEYS.indexOf(lower) >= 0 || lower.indexOf('mouse') === 0) return '';
-    if (Object.prototype.hasOwnProperty.call(FROM_KEYSYM, lower)) key = FROM_KEYSYM[lower];
+    const button = /^mouse:(\d{3})$/.exec(lower);
+    if (button && Number(button[1]) - MOUSE_BASE >= 3 && Number(button[1]) - MOUSE_BASE <= 8) key = 'Mouse' + (Number(button[1]) - MOUSE_BASE);
+    else if (MODIFIER_KEYS.indexOf(lower) >= 0 || lower.indexOf('mouse') === 0) return '';
+    else if (Object.prototype.hasOwnProperty.call(FROM_KEYSYM, lower)) key = FROM_KEYSYM[lower];
     else if (/^[a-z0-9]$/i.test(raw)) key = raw.toUpperCase();
     else if (/^f\d{1,2}$/i.test(raw)) key = raw.toUpperCase();
     else key = raw;

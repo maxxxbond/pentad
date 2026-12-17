@@ -887,6 +887,22 @@ export const pages = [
     ],
   },
   {
+    id: 'ring', group: 'system', icon: 'material/radio-button-checked-symbolic.svg', label: 'Ring',
+    summary: 'Your own actions in a circle around the pointer',
+    keywords: ['ring', 'radial', 'pie', 'menu', 'circle', 'wheel', 'mouse', 'button', 'pointer', 'cursor', 'quick',
+      'actions', 'launcher', 'command', 'keys', 'macro'],
+    sections: [
+      { id: 'ring-keys', label: 'Opens with',
+        help: 'The ring opens where the pointer is. Esc or the middle of the ring closes it without running anything.', items: [
+        { key: 'ringKeys', kind: 'text', control: 'panel', panel: 'ring-keys', label: 'Opens with' },
+      ] },
+      { id: 'ring-pieces', label: 'Pieces',
+        help: 'Eight places. Each runs a Pentad action, an app, a command or keys, or opens a group of up to five more.', items: [
+        { key: 'ringPieces', kind: 'text', control: 'panel', panel: 'ring-pieces', label: 'Pieces' },
+      ] },
+    ],
+  },
+  {
     id: 'shortcuts', group: 'system', icon: 'material/keyboard-symbolic.svg', label: 'Shortcuts',
     summary: 'A key for any feature, tool or text action',
     keywords: ['shortcuts', 'keys', 'hotkeys', 'keyboard', 'bind', 'binding', 'global', 'capture', 'screenshot',

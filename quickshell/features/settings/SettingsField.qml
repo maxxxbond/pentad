@@ -283,6 +283,7 @@ SettingsRow {
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
+                : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
                 : String(field.item.panel).indexOf("network-") === 0 ? networkPanelComponent
                 : systemPanel ? systemPanelComponent : devicePanelComponent
@@ -359,6 +360,13 @@ SettingsRow {
         SettingsHotkeys {
             services: field.services
             group: String(field.item.panel).slice(8)
+        }
+    }
+    Component {
+        id: ringComponent
+        SettingsRing {
+            services: field.services
+            panel: field.item.panel
         }
     }
     Component {

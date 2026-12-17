@@ -31,6 +31,7 @@ import { gameDefaults, gameToggleKeys, validGameRules } from './game-mode.mjs';
 import { careDefaults, validCareChoices } from './game-care.mjs';
 import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
+import { defaults as ringDefaults, parseRing } from './ring.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
 import { hubDefaults, validateHub } from './game-hub.mjs';
@@ -110,6 +111,7 @@ export const defaults = {
   input: { schemaVersion: 1, overrides: {}, gestures: {} },
   calendars: calendarDefaults,
   hotkeys: hotkeyDefaults,
+  ring: ringDefaults,
   changes: changesDefaults,
   cases: casesDefaults,
   threads: threadsDefaults,
@@ -122,6 +124,7 @@ export function parseDocument(name, text) {
     const value = Object.assign({}, defaults[name] || {}, input);
     if (name === 'screenshots') return { ok: true, value: parseScreenshotSettings(input) };
     if (name === 'hotkeys') return { ok: true, value: parseHotkeys(input) };
+    if (name === 'ring') return { ok: true, value: parseRing(input) };
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };

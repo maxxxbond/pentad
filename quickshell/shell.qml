@@ -16,6 +16,8 @@ ShellRoot {
     NavigationHost { services: root.services }
     SpotlightHost { services: root.services }
     StashHost { services: root.services }
+    ShelfHost { services: root.services }
+    RingHost { services: root.services }
     CheatsheetHost { services: root.services }
     SubmapHintHost { services: root.services }
     ScreenshotHost { services: root.services }

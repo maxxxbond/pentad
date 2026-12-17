@@ -32,8 +32,9 @@ export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal', 
 // which are not part of the widget API (a widget could make the shell play them), the firewall,
 // which opens the computer to the network, and privacy, which says who uses the camera and can end
 // a screen share (not part of the widget API), and compressed memory, a system setting that asks
-// for the administrator password.
-export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram']);
+// for the administrator password, the Ring, which runs the person's own commands and presses keys
+// in their windows, and the shelf at the pointer, a surface of the shell and not part of the widget API.
+export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'ring', 'pointerShelf']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',

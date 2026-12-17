@@ -328,6 +328,12 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    // The shelf at the pointer: a small card that collects drops into the Stash (logic/pointer-shelf.mjs).
+    readonly property PointerShelf pointerShelf: PointerShelf {
+        shelf: container.shelf
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property CheatsheetController cheatsheet: CheatsheetController {
         hyprland: container.hyprland
         // A document without the key, or with anything but the known values, draws the Pentad logo.
@@ -354,6 +360,14 @@ QtObject {
         config: container.config
         plugins: container.plugins
         settings: container.settings
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // The Ring: a round menu of the person's own actions at the pointer (logic/ring.mjs).
+    readonly property Ring ring: Ring {
+        config: container.config
+        hotkeys: container.hotkeys
+        hyprland: container.hyprland
         preview: container.preview
         safeMode: container.safeMode
     }
