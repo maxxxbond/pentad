@@ -123,7 +123,16 @@ Item {
         contentHeight: stage.height
         boundsBehavior: Flickable.StopAtBounds
         interactive: root.detailsSection === ""
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        // In the panel's right margin, beside the controls rather than over them: over them it took
+        // the press meant for the resize handle on a control's right corner while editing.
+        ScrollBar.vertical: ScrollBar {
+            parent: topScroll.parent
+            x: topScroll.x + topScroll.width + 2
+            y: topScroll.y
+            height: topScroll.height
+            implicitWidth: 8
+            policy: ScrollBar.AsNeeded
+        }
         Item {
             id: stage
             width: topScroll.width

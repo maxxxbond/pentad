@@ -34,7 +34,9 @@ Popup {
     readonly property real inset: 8
     readonly property real maxWidth: Math.max(160, (parent && parent.Window.window ? parent.Window.window.width : 320) - 16)
     // Re-measured on every open: the item may have moved since the last one.
-    readonly property var placement: place(width, height, visible)
+    // A hint torn down with its menu can still have this binding re-run once its functions are gone.
+    readonly property var placement: typeof bubble.place === "function" ? bubble.place(width, height, visible)
+        : ({ x: 0, y: 0, side: horizontal ? "right" : "below", tail: 0 })
     readonly property string side: placement.side
     // Wrapped text is balanced across its lines instead of leaving one word on the last.
     readonly property real textLimit: Math.min(264, maxWidth) - 4 * inset
