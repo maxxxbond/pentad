@@ -5,6 +5,7 @@ import "../logic/assistant-conversation.mjs" as Talk
 import "../logic/assistant-cases.mjs" as Cases
 import "../logic/assistant-threads.mjs" as Threads
 import "../logic/chat.mjs" as ChatLogic
+import "../logic/models.mjs" as Models
 
 // The assistant broker. The model only answers with actions from the registry in
 // logic/assistant-tools.mjs; this service decides what each may do: reads run at once, settings
@@ -69,6 +70,18 @@ QtObject {
             };
         return capabilities.available('llm.chat', instanceId, {
             role: 'chat'
+        });
+    }
+
+    // The chat model a local Ollama would give Pentad, '' when there is none or Ollama does not
+    // answer. Asked only while no model is set, so the panel can offer it in one click.
+    property string localChat: ''
+    function probeLocal() {
+        if (!active || !capabilities || typeof capabilities.listModels !== 'function')
+            return;
+        capabilities.listModels(instanceId, Models.localOllama, function (result) {
+            const models = result.ok && result.value && Array.isArray(result.value.models) ? result.value.models : [];
+            root.localChat = Models.chooseLocalRoles(models).chat;
         });
     }
 

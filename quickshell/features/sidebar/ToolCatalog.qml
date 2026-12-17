@@ -1065,21 +1065,56 @@ Item {
                     color: Theme.tokens.textMuted
                     wrapMode: Text.Wrap
                 }
+                // No model yet: a local Ollama is offered in one click (its models are bound to the
+                // empty roles, as on the Models page); without one, the way to the Models page.
                 ActionCard {
+                    id: modelCard
                     objectName: 'sidebar-welcome-model'
                     width: parent.width
                     visible: root.canAsk && !root.modelReady
+                    onVisibleChanged: if (visible) root.assistant.probeLocal()
+                    Component.onCompleted: if (visible) root.assistant.probeLocal()
+                    readonly property var chat: root.sidebar.services.chat || null
+                    readonly property string local: root.canAsk ? root.assistant.localChat : ''
+                    readonly property bool connecting: !!chat && !!chat.busy && !!chat.busy[root.assistant.instanceId]
+                    property string failure: ''
                     symbol: 'tools/chat-bubble'
                     wellFill: Qt.alpha(Theme.tokens.accent, 0.18)
                     ink: Theme.tokens.accent
-                    title: root.t('Choose a model first')
-                    detail: root.t('One that runs on this computer works too.')
+                    title: local ? root.t('Ollama is on this computer') : root.t('Choose a model first')
+                    detail: failure ? failure
+                        : local ? root.t('Pentad can talk with {model}. Nothing leaves this computer.', { model: local })
+                        : root.t('One that runs on this computer works too.')
+                    Connections {
+                        target: modelCard.chat
+                        ignoreUnknownSignals: true
+                        function onSetupFinished(instanceId, result) {
+                            if (instanceId !== root.assistant.instanceId) return;
+                            modelCard.failure = result && result.ok ? '' : root.t('Ollama did not answer. Choose a model in Settings instead.');
+                        }
+                    }
+                    PentadButton {
+                        objectName: 'sidebar-welcome-other-model'
+                        visible: !!modelCard.local
+                        controlHeight: Metrics.controlSmall
+                        variant: 'quiet'
+                        text: root.t('Another model')
+                        onClicked: if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models')
+                    }
                     PentadButton {
                         objectName: 'sidebar-welcome-choose-model'
                         controlHeight: Metrics.controlSmall
                         variant: 'primary'
-                        text: root.t('Choose a model')
-                        onClicked: if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models')
+                        enabled: !modelCard.connecting
+                        text: !modelCard.local ? root.t('Choose a model') : modelCard.connecting ? root.t('Connecting…') : root.t('Use Ollama')
+                        onClicked: {
+                            if (modelCard.local && modelCard.chat) {
+                                modelCard.failure = '';
+                                modelCard.chat.connectLocalOllama(root.assistant.instanceId);
+                            } else if (root.sidebar.services.settings) {
+                                root.sidebar.services.settings.openPage('models');
+                            }
+                        }
                     }
                 }
                 // Things to write, set as quoted words and not as buttons: a tap puts them in the
