@@ -153,8 +153,16 @@ Scope {
         }
     }
 
+    // `pentad hotkey <id>`: how a compositor without global shortcuts runs an action from its own bind.
+    Connections {
+        target: root.hotkeys
+        function onTriggered(id) {
+            root.run(id);
+        }
+    }
+
     Instantiator {
-        model: root.hotkeys.actions.map(item => item.id)
+        model: root.services.compositor.capabilities.globalShortcuts ? root.hotkeys.actions.map(item => item.id) : []
         delegate: GlobalShortcut {
             required property string modelData
             appid: 'pentad'

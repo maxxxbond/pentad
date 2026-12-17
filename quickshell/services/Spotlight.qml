@@ -1,7 +1,6 @@
 import QtQuick
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
 import '../logic/spotlight-apps.mjs' as Apps
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-dispatch.mjs' as Dispatch
@@ -216,9 +215,9 @@ QtObject {
     readonly property var dismissEvents: ['focusedmon', 'focusedmonv2', 'workspace', 'workspacev2',
         'movewindow', 'movewindowv2', 'fullscreen', 'changefloatingmode', 'submap']
     property Connections hyprlandConnections: Connections {
-        target: Hyprland
+        target: root.services.compositor
         function onFocusedMonitorChanged() {
-            const monitor = Hyprland.focusedMonitor;
+            const monitor = root.services.compositor.focusedMonitor;
             if (root.visible && monitor && monitor.name !== root.outputName && root.pointerSeen) root.close();
         }
         function onRawEvent(event) {

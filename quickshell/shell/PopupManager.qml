@@ -1,6 +1,6 @@
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
+import qs.components
 
 QtObject {
     id: manager
@@ -38,7 +38,7 @@ QtObject {
             && (Object.keys(visibleHosts).length > 0 || children.some(entry => entry.child.grabFocus !== false))
             && !hosts.some(host => host.dragOutActive);
     }
-    property HyprlandFocusGrab focusGrab: HyprlandFocusGrab {
+    property OutsideGrab focusGrab: OutsideGrab {
         active: manager.focusActive
         windows: manager.focusWindows
         onCleared: if (manager.focusActive) {

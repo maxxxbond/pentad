@@ -33,6 +33,7 @@ MenuGrid 1.0 MenuGrid.qml
 AttachedPopover 1.0 AttachedPopover.qml
 MenuPointerIntent 1.0 MenuPointerIntent.qml
 MenuPointerIntentOverlay 1.0 MenuPointerIntentOverlay.qml
+OutsideGrab 1.0 OutsideGrab.qml
 PentadChevron 1.0 PentadChevron.qml
 PentadDragHandle 1.0 PentadDragHandle.qml
 DropOutline 1.0 DropOutline.qml

@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/game-hub.mjs" as Hub
 import "../logic/game-adapters.mjs" as Adapters
 import "../logic/game-diagnostics.mjs" as Diagnostics
@@ -34,6 +33,10 @@ import "../logic/instant-replay.mjs" as Replay
 // Nothing runs in preview or safe mode, and nothing leaves the computer.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property var gameMode
     property var instantReplay
@@ -48,7 +51,7 @@ QtObject {
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var settings: Hub.hubSettings(documentValue)
     readonly property var graphics: Graphics.graphicsSettings(documentValue)
-    readonly property bool live: !preview && !safeMode
+    readonly property bool live: !preview && !safeMode && root.compositor.capabilities.runtimeConfig
     readonly property string helpersDir: config && config.helperPath ? String(config.helperPath).replace(/\/[^\/]*$/, "") : ""
     readonly property string stateRoot: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/pentad"
     readonly property bool countPlayTime: live && !!gameMode && gameMode.settings.playTime === true
@@ -126,12 +129,12 @@ QtObject {
             const rate = output ? Graphics.refreshTarget(output, wanted) : 0;
             if (!rate) return;
             root.refreshed = { address: root.currentGame.address, original: output };
-            Quickshell.execDetached(Layout.command(Object.assign({}, output, { refresh: rate }), !!Hyprland.usingLua));
+            Quickshell.execDetached(Layout.command(Object.assign({}, output, { refresh: rate }), !!root.compositor.usingLua));
         }
     }
     function restoreRefresh() {
         if (!refreshed) return;
-        Quickshell.execDetached(Layout.command(refreshed.original, !!Hyprland.usingLua));
+        Quickshell.execDetached(Layout.command(refreshed.original, !!root.compositor.usingLua));
         refreshed = null;
     }
 
@@ -161,7 +164,7 @@ QtObject {
             } catch (error) {
                 return;
             }
-            const screens = Hyprland.monitors.values;
+            const screens = root.compositor.monitors.values;
             for (let i = 0; i < screens.length; i++) monitors[screens[i].id] = screens[i].name;
             const route = root.gameMode.route;
             for (const game of root.games) {

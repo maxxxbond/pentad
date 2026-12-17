@@ -56,7 +56,7 @@ ShellRoot {
         }
     }
     Loader {
-        active: !root.services.preview && !root.services.safeMode
+        active: !root.services.preview && !root.services.safeMode && root.services.compositor.capabilities.globalShortcuts
         sourceComponent: Component { NavigationShortcuts { services: root.services } }
     }
     Loader {

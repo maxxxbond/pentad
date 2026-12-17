@@ -2,7 +2,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/telemetry.mjs" as Telemetry
 import "../logic/bar-tools.mjs" as Tools
 import "../logic/capture.mjs" as Capture
@@ -11,6 +10,10 @@ import "../logic/keyboard-layout.mjs" as KeyboardLayout
 
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property bool preview: false
     property bool safeMode: false
     property var screenshotController: null
@@ -50,7 +53,7 @@ QtObject {
     }))
     readonly property var recordingOutputs: recordingScreens.map(screen => screen.name)
     readonly property string recordingDefaultOutput: Capture.recordingOutput(recordingOutputs,
-        Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.name) : "")
+        root.compositor.focusedMonitor ? String(root.compositor.focusedMonitor.name) : "")
     onRecordingScreensChanged: if (recordRequest && recordTarget && !recording)
         validateRecordingTarget(recordRequest)
     property int recordCountdown: 0
@@ -220,11 +223,22 @@ QtObject {
         onRunningChanged: if (!running && root.keyboardLayoutStale) root.readKeyboardLayout()
     }
     property Connections keyboardLayoutEvents: Connections {
-        target: root.preview || root.safeMode ? null : Hyprland
+        target: root.preview || root.safeMode ? null : root.compositor
         function onRawEvent(event) {
             const name = event ? event.name : "";
             if (name === "activelayout" || name === "configreloaded") root.readKeyboardLayout();
         }
+    }
+    // A compositor that reports its layouts itself (services/Compositor.qml keyboardLayouts).
+    property Connections compositorLayouts: Connections {
+        target: root.preview || root.safeMode || root.compositor.kind === "hyprland" ? null : root.compositor
+        function onKeyboardLayoutsChanged() { root.applyCompositorLayouts(); }
+    }
+    function applyCompositorLayouts() {
+        const layouts = root.compositor.keyboardLayouts;
+        if (!layouts || !Array.isArray(layouts.names) || !layouts.names.length) return;
+        applyKeyboardLayout(JSON.stringify({ keyboards: [{ main: true, layout: layouts.names.join(","),
+            active_layout_index: layouts.current, active_keymap: layouts.names[layouts.current] || "" }] }));
     }
     // Names for the layout list; without the registry the list falls back to the short codes.
     property FileView keyboardLayoutRegistry: FileView {
@@ -232,7 +246,7 @@ QtObject {
         watchChanges: false; printErrors: false
         onLoaded: root.keyboardLayoutNames = KeyboardLayout.keyboardLayoutNames(text())
     }
-    Component.onCompleted: readKeyboardLayout()
+    Component.onCompleted: { readKeyboardLayout(); applyCompositorLayouts(); }
 
     // The focus marker is the same file that puts the repository's agents in quiet mode.
     // The watch sees the marker created, deleted or replaced; it also watches the parent directory.
@@ -949,6 +963,7 @@ QtObject {
     function readKeyboardLayout() {
         if (preview || safeMode) return;
         keyboardLayoutStale = keyboardLayoutReader.running;
+        if (root.compositor.kind !== 'hyprland') return;
         if (!keyboardLayoutReader.running) keyboardLayoutReader.running = true;
     }
 
@@ -1011,6 +1026,11 @@ QtObject {
             trackTool(requestId, "record");
             recordRequest = requestId;
             startPick("record", requestId, "");
+        }
+        else if ((name === "keyboard-layout" || name.startsWith("keyboard-layout:")) && root.compositor.kind !== "hyprland") {
+            const layoutIndex = name === "keyboard-layout" ? -1 : Number(name.slice("keyboard-layout:".length));
+            const switched = root.compositor.switchKeyboardLayout(layoutIndex);
+            Qt.callLater(function() { root.commandFinished(requestId, switched ? { ok: true } : { ok: false, reason: "unavailable" }); });
         }
         else if (name === "keyboard-layout" || name.startsWith("keyboard-layout:")) {
             const argv = keyboardLayoutCommand(name);

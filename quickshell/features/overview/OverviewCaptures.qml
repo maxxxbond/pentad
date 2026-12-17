@@ -22,7 +22,8 @@ Item {
     onClientsChanged: reconcile()
     Component.onCompleted: reconcile()
     Repeater {
-        model: ScriptModel { values: pool.retainedIds }
+        // A compositor that cannot hand over single windows gets no capture views at all; cards show icons.
+        model: ScriptModel { values: pool.services?.compositor?.capabilities?.windowCapture === false ? [] : pool.retainedIds }
         onItemAdded: (index, item) => { pool.frames = Object.assign({}, pool.frames, { [item.modelData]: item }); }
         onItemRemoved: (index, item) => {
             if (pool.frames[item.modelData] !== item) return;

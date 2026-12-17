@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/instant-replay.mjs" as Rules
 import "../logic/game-care.mjs" as Care
 import "../logic/sounds.mjs" as Sounds
@@ -32,6 +31,10 @@ import "../logic/game-library.mjs" as Library
 // (tools/pentad_redact.py).
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property var gameMode
     property var desktop
@@ -147,7 +150,7 @@ QtObject {
     }
 
     function focusedScreen() {
-        const monitor = Hyprland.focusedMonitor;
+        const monitor = root.compositor.focusedMonitor;
         if (!monitor) return null;
         const details = monitor.lastIpcObject || ({});
         return { name: String(monitor.name || ""), width: Number(monitor.width || details.width || 0),

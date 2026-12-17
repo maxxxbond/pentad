@@ -36,7 +36,7 @@ function fixture() {
   const timer = () => ({ running: false, restart() { this.running = true; }, start() { this.running = true; },
     stop() { this.running = false; } });
   const c = vm.createContext({
-    Overview, OverviewLayout, HyprlandPreview, NotificationFocus, Hyprland: native.hyprland,
+    Overview, OverviewLayout, HyprlandPreview, NotificationFocus, compositor: native.hyprland,
     Qt: { callLater(callback) { deferred.push(callback); } },
     preview: false, safeMode: false, serial: 0, overviewDemanded: false,
     identityTracker: Overview.createOverviewIdentityTracker(128),
@@ -94,7 +94,7 @@ test('title-only events skip identity sync but still invalidate the overview mod
   flush();
   assert.equal(stats.identitySyncs, syncsBefore);
   assert.equal(c.overviewCache.identityQueued, false);
-  c.Hyprland.toplevels.values[1].title = 'renamed';
+  c.compositor.toplevels.values[1].title = 'renamed';
   const second = c.currentOverviewSnapshot();
   assert.notEqual(second, first);
   assert.equal(second.value.clients.find(client => client.address === '0xb').title, 'renamed');
@@ -150,7 +150,7 @@ test('with demand, a burst publishes one fresh snapshot per turn', () => {
 
 test('without outputs the overview is unavailable', () => {
   const { c } = fixture();
-  c.Hyprland.monitors.values = [];
+  c.compositor.monitors.values = [];
   c.invalidateOverview();
   assert.deepEqual({ ...c.currentOverviewSnapshot() }, { kind: 'unavailable', reason: 'disconnected' });
 });

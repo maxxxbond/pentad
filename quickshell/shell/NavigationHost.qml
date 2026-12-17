@@ -1,8 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.components
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import '../features/overview' as Overview
 import '../features/windowswitcher' as Switcher
@@ -59,6 +59,13 @@ Variants {
                     window.navigation.stepSwitcher(event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
                 }
             }
+            // Without Hyprland's key observers the switcher itself sees Alt let go: it holds the keyboard.
+            Keys.onReleased: function(event) {
+                if (host.services.compositor.capabilities.globalShortcuts || window.navigation.mode === 'overview') return;
+                if (event.key === Qt.Key_Alt || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+                    window.navigation.commit(); event.accepted = true;
+                }
+            }
             MouseArea { anchors.fill: parent; onClicked: window.navigation.cancel() }
             Loader {
                 id: body
@@ -87,7 +94,7 @@ Variants {
                 Switcher.WindowSwitcher { services: host.services; navigation: window.navigation; screenHeight: keys.height }
             }
         }
-        HyprlandFocusGrab {
+        OutsideGrab {
             active: window.visible
             windows: [window]
             onCleared: if (window.visible) window.navigation.cancel()

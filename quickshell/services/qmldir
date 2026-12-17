@@ -41,6 +41,9 @@ ChangeJournal 1.0 ChangeJournal.qml
 Assistant 1.0 Assistant.qml
 FileRequest 1.0 FileRequest.qml
 Hyprland 1.0 Hyprland.qml
+Compositor 1.0 Compositor.qml
+CompositorHyprland 1.0 CompositorHyprland.qml
+CompositorIpc 1.0 CompositorIpc.qml
 Audio 1.0 Audio.qml
 Power 1.0 Power.qml
 Overnight 1.0 Overnight.qml

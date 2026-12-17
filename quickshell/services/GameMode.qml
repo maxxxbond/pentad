@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/game-mode.mjs" as Rules
 import "../logic/game-care.mjs" as Care
 import "../logic/game-identification.mjs" as Identification
@@ -44,6 +43,10 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 // start a session.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property var hyprland
     property var power
@@ -56,7 +59,9 @@ QtObject {
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var settings: Rules.gameSettings(documentValue)
     readonly property var care: Care.careSettings(documentValue)
-    readonly property bool enabled: settings.enabled && !preview && !safeMode
+    // Game mode writes Hyprland window rules and options while the session runs; other compositors
+    // have no such call yet, so it stays off there.
+    readonly property bool enabled: settings.enabled && !preview && !safeMode && root.compositor.capabilities.runtimeConfig
     property var session: Rules.idleGame()
     property double now: Date.now()
     readonly property string phase: session.phase
@@ -144,7 +149,7 @@ QtObject {
 
     function listOpenApps() {
         const apps = [];
-        const toplevels = Hyprland.toplevels.values;
+        const toplevels = root.compositor.toplevels.values;
         for (let i = 0; i < toplevels.length; i++) {
             const info = details(toplevels[i]);
             const key = Rules.gameKey(info.class || info.initialClass || "");
@@ -166,7 +171,7 @@ QtObject {
             if (Object.keys(root.background).length) root.releaseAll();
             return;
         }
-        const top = Hyprland.activeToplevel;
+        const top = root.compositor.activeToplevel;
         const info = details(top);
         const reason = top ? reasonFor(top) : "";
         const key = Rules.gameKey(info.class || info.initialClass || "");
@@ -174,7 +179,7 @@ QtObject {
         if (reason) remember(key, String(entry && entry.name || top.title || key));
         const covers = !!root.hyprland && root.hyprland.activeFullscreen === true && NotificationFocus.coversScreen(info);
         const open = [];
-        const toplevels = Hyprland.toplevels.values;
+        const toplevels = root.compositor.toplevels.values;
         for (let i = 0; i < toplevels.length; i++) open.push(address(toplevels[i]));
         const next = Rules.advanceGame(root.session, {
             focused: reason && covers ? { address: address(top), key: key,
@@ -319,9 +324,9 @@ QtObject {
     function enter() {
         leaveTimer.stop();
         if (root.applied) return;
-        const top = Hyprland.activeToplevel;
+        const top = root.compositor.activeToplevel;
         const own = !!top && address(top) === root.session.address;
-        const monitor = Hyprland.focusedMonitor;
+        const monitor = root.compositor.focusedMonitor;
         const plan = Rules.enterEffects(root.settings, {
             night: !!root.quickSettings && root.quickSettings.night === true,
             nightAvailable: !!root.quickSettings && root.quickSettings.nightAvailable === true,
@@ -359,15 +364,15 @@ QtObject {
         root.syncApplied = null;
         if (!changes) return;
         // Detached, so the options come back even when the shell is quitting.
-        const commands = Rules.syncCommands(changes, !!Hyprland.usingLua, true);
+        const commands = Rules.syncCommands(changes, !!root.compositor.usingLua, true);
         for (let i = 0; i < commands.length; i++) Quickshell.execDetached(commands[i]);
     }
     function moveToPlaySpace() {
         if (!root.settings.playSpace || !root.hyprland) return;
-        const top = Hyprland.activeToplevel;
+        const top = root.compositor.activeToplevel;
         if (!top || address(top) !== root.session.address || !top.workspace) return;
         const taken = [];
-        const workspaces = Hyprland.workspaces.values;
+        const workspaces = root.compositor.workspaces.values;
         for (let i = 0; i < workspaces.length; i++) taken.push(String(workspaces[i].id));
         const move = Rules.playSpaceMove({ address: root.session.address, workspaceId: String(top.workspace.id) }, taken);
         if (!move) return;
@@ -376,7 +381,7 @@ QtObject {
     }
     function finish(ended) {
         const back = Rules.playSpaceReturn(root.route && root.route.address === ended.address ? root.route : null,
-            Hyprland.focusedWorkspace ? String(Hyprland.focusedWorkspace.id) : "");
+            root.compositor.focusedWorkspace ? String(root.compositor.focusedWorkspace.id) : "");
         root.route = null;
         if (back && root.hyprland) root.hyprland.dispatch(back.lua, back.legacy);
         const played = Math.max(0, Math.floor((Date.now() - ended.since) / 1000));
@@ -476,7 +481,7 @@ QtObject {
         onTriggered: root.look()
     }
     property Connections activeWindow: Connections {
-        target: root.enabled ? Hyprland : null
+        target: root.enabled ? root.compositor : null
         function onActiveToplevelChanged() { Qt.callLater(root.look); }
     }
     property Connections fullscreen: Connections {
@@ -484,7 +489,7 @@ QtObject {
         function onActiveFullscreenChanged() { Qt.callLater(root.look); }
     }
     property Connections windows: Connections {
-        target: root.preview || root.safeMode ? null : Hyprland.toplevels
+        target: root.preview || root.safeMode ? null : root.compositor.toplevels
         function onValuesChanged() { Qt.callLater(root.look); }
     }
     // Keeps the screen awake for as long as the game has it.
@@ -508,7 +513,7 @@ QtObject {
             const changes = Rules.syncChanges(plan, Rules.parseSyncOptions(syncOut.text));
             if (!changes.vrr && !changes.tearing) return;
             root.syncApplied = changes;
-            const commands = Rules.syncCommands(changes, !!Hyprland.usingLua);
+            const commands = Rules.syncCommands(changes, !!root.compositor.usingLua);
             for (let i = 0; i < commands.length; i++) Quickshell.execDetached(commands[i]);
         }
     }

@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "../services"
 import "../features/bar"
 import '../features/center'
@@ -125,7 +124,7 @@ PanelWindow {
             else window.enterKeyboard();
         }
     }
-    HyprlandFocusGrab {
+    OutsideGrab {
         active: window.keyboardActive
         windows: [window]
         onCleared: window.leaveKeyboard()
@@ -281,6 +280,8 @@ PanelWindow {
     // It sits beside the bar inside the stage, because it anchors to it.
     PentadRecolorVeil { source: bar }
     }
+    // What the open centre menu covers below the bar, for the sheet that closes menus on an outside press.
+    readonly property var outsideExempt: surface.open ? [surface.activitySurface] : []
     mask: Region {
         regions: window.gameHidden ? [] : window.barHidden ? [edgeRegion]
             : [barRegion].concat(bar.inputRegions).concat(surface.open ? [surface.inputRegion] : [])

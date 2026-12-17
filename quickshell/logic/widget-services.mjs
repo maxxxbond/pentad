@@ -12,7 +12,7 @@
 // protocol) so the allowlist and remote consent become a real security boundary.
 
 // Container properties forwarded to built-in widgets.
-export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'state', 'calendarSources', 'hyprland',
+export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'state', 'calendarSources', 'compositor', 'hyprland',
   'audio', 'power', 'network', 'session', 'weather', 'tray', 'settings', 'media', 'artwork', 'lyrics', 'visualizer',
   'brightnessAdapters', 'desktop', 'popups', 'navigation', 'spotlight', 'screenshot', 'captureHistory', 'capturePins', 'workspaceHeld', 'activity',
   'clock', 'config', 'organizer', 'notifications', 'overnight', 'quickSettings', 'systemSettings', 'networkSettings', 'displays', 'inputSettings', 'calendars', 'phone', 'updates', 'batteryCare', 'deviceBatteries', 'sessionRestore', 'focusSessions', 'gameMode', 'gamepad',

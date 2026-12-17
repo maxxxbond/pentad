@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/display-layout.mjs" as Layout
 
 // Displays: what is connected, a draft the Displays page edits, and the profiles Pentad restores.
@@ -18,6 +17,10 @@ import "../logic/display-layout.mjs" as Layout
 // Preview mode shows two sample displays and runs nothing; safe mode reads but never applies.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property bool preview: false
     property bool safeMode: false
@@ -49,12 +52,19 @@ QtObject {
     signal applied(bool ok, string reason)
 
     function usingLua() {
-        return !!Hyprland.usingLua;
+        return !!root.compositor.usingLua;
     }
 
     function refresh() {
         if (root.preview) {
             root.accept(root.sample());
+            return;
+        }
+        if (!root.compositor.capabilities.runtimeConfig) {
+            root.state = {
+                kind: 'unavailable',
+                reason: 'unsupported'
+            };
             return;
         }
         if (root.reader.running) {
@@ -280,7 +290,7 @@ QtObject {
     }
 
     property Connections events: Connections {
-        target: Hyprland
+        target: root.compositor
         enabled: !root.preview
         function onRawEvent(event) {
             if (!event)

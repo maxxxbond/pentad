@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/session-restore.mjs" as Rules
 import "../logic/spotlight-apps.mjs" as Apps
 import "../logic/work-set.mjs" as WorkSet
@@ -18,6 +17,10 @@ import "../logic/work-set.mjs" as WorkSet
 // restart later in the session does nothing, with or without windows open. Preview and safe mode never save or start anything.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property var hyprland
     property var i18n
@@ -184,7 +187,7 @@ QtObject {
     }
 
     function windows() {
-        const values = Hyprland.toplevels ? Hyprland.toplevels.values : [];
+        const values = root.compositor.toplevels ? root.compositor.toplevels.values : [];
         const list = [];
         for (let i = 0; i < values.length; i++) {
             const item = values[i];
@@ -269,7 +272,7 @@ QtObject {
         interval: 500
         repeat: true
         onTriggered: {
-            if (typeof Hyprland.refreshToplevels === "function") Hyprland.refreshToplevels();
+            if (typeof root.compositor.refreshToplevels === "function") root.compositor.refreshToplevels();
             root.matchNew();
         }
     }
@@ -284,7 +287,7 @@ QtObject {
         onTriggered: root.save()
     }
     property Connections windowList: Connections {
-        target: root.active ? Hyprland.toplevels : null
+        target: root.active ? root.compositor.toplevels : null
         function onValuesChanged() { if (root.startupChecked) root.saveLater.restart(); }
     }
 }

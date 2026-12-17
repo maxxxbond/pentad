@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import "../logic/overnight.mjs" as Night
 import "../logic/bar-tools.mjs" as Tools
@@ -12,6 +11,10 @@ import "../logic/bar-tools.mjs" as Tools
 // file is written before anything changes, so a restarted shell can hold or finish the night.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property bool preview: false
     property bool safeMode: false
     property var services: null
@@ -569,7 +572,7 @@ QtObject {
         onTriggered: if (root.dark && root.ddcPending.length) root.run(Night.ddcDetectCommand(), "ddc-detect", 15000)
     }
     property Connections hyprlandEvents: Connections {
-        target: Hyprland
+        target: root.compositor
         function onRawEvent(event) { root.hyprlandEvent(event ? event.name : "", event ? event.data : ""); }
     }
     // Enabled only while dark, so the shell does not watch input the rest of the time.
