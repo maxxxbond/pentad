@@ -27,9 +27,11 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -120,6 +122,7 @@ def load_settings(root=None):
         lowLatency=value('gameLowLatency', lambda v: isinstance(v, bool)),
         screen=value('gameScreen', lambda v: isinstance(v, str) and (v == '' or bool(OUTPUT.match(v)))),
         frameStats=document.get('gameFrameStats', True) is not False,
+        diagnostics=document.get('gameDiagnostics', True) is not False,
         profiles=profiles)
 
 
@@ -129,7 +132,8 @@ def effective_profile(settings, key):
     screen = own.get('screen', settings.get('screen', ''))
     return dict(screen='' if screen == 'auto' else screen, upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
                 sharpness=settings['sharpness'], fpsLimit=own.get('fpsLimit', settings['fpsLimit']),
-                lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True))
+                lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True),
+                diagnostics=settings.get('diagnostics', True))
 
 
 def mangohud_available(layers=MANGOHUD_LAYERS):
@@ -147,6 +151,8 @@ def hook_wanted(settings, mangohud=None):
     if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency'] or settings.get('screen'):
         return True
     if settings.get('frameStats') and (mangohud_available() if mangohud is None else mangohud):
+        return True
+    if settings.get('diagnostics'):
         return True
     return any(profile.get('upscale', 'off') != 'off' or profile.get('fpsLimit', 0) or profile.get('lowLatency') is True
                or profile.get('screen', 'auto') != 'auto' for profile in settings['profiles'].values())
@@ -337,10 +343,11 @@ def play(arguments, env=None, settings_root=None):
     if not arguments:
         print('Usage: pentad play [--dry-run] -- COMMAND...', file=sys.stderr)
         return 2
-    command, extra, notes, key = arguments, {}, [], ''
+    command, extra, notes, key, watched = arguments, {}, [], '', False
     try:
         key = game_key(env)
         profile = effective_profile(load_settings(settings_root), key)
+        watched = profile['diagnostics']
         size = output_size(name=profile.get('screen', '')) if profile['upscale'] != 'off' else None
         vendor = gpu_vendor()
         frames, frame_note = frame_log(env, mangohud_available(), (CONFIG / 'MangoHud' / 'MangoHud.conf').is_file()) \
@@ -358,11 +365,47 @@ def play(arguments, env=None, settings_root=None):
     for note in notes:
         print(f'pentad play: {note}', file=sys.stderr)
     env.update(extra)
+    if watched:
+        try:
+            return play_watched(command, env, key)
+        except Exception as error:  # diagnostics never keep a game from starting
+            print(f'pentad play: diagnostics off for this launch: {error}', file=sys.stderr)
     try:
         os.execvpe(command[0], command, env)
     except OSError as error:
         print(f'pentad play: cannot start {command[0]}: {error}', file=sys.stderr)
         return 127
+
+
+def play_watched(command, env, key, diag=None, popen=subprocess.Popen):
+    """Starts the game as a child instead of replacing this process, so what it prints goes to a log
+    and how it ended is known (tools/pentad_game_diag.py reads both when the game closes). Signals
+    sent to this process reach the game. Raises before the game starts when the log cannot be made."""
+    if diag is None:
+        import pentad_game_diag as diag
+    started = time.time()
+    path, log = diag.open_log(key, started)
+    env = dict(env)
+    env.update(diag.launch_environment(env))
+    try:
+        child = popen(command, env=env, stdout=log, stderr=log)
+    finally:
+        os.close(log)
+    record = dict(key=key, pid=child.pid, started=started, log=str(path), proton=diag.proton_of(command),
+                  command=os.path.basename(command[0]))
+    try:
+        diag.write_run(record)
+    except OSError:
+        pass
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, lambda received, _frame: child.send_signal(received) if child.poll() is None else None)
+    code = child.wait()
+    record.update(ended=time.time(), code=code if code >= 0 else None, signal=-code if code < 0 else 0)
+    try:
+        diag.write_run(record)
+    except OSError:
+        pass
+    return code if code >= 0 else 128 - code
 
 
 # ---- the launchers -------------------------------------------------------------------------------

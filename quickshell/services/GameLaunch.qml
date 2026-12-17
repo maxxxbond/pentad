@@ -76,7 +76,9 @@ QtObject {
     // The frame rate in the summary after a game also needs the option, but only where MangoHud is
     // installed; the helper decides that part ("sync").
     readonly property bool frameStats: documentValue.gameFrameStats !== false
-    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats
+    // The crash catcher keeps the game's output and exit status through the same launch option.
+    readonly property bool diagnostics: documentValue.gameDiagnostics !== false
+    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats || diagnostics
     readonly property bool active: !preview && !safeMode && settled && helperPath !== ""
     property var launchers: []
     property string launchOption: ""

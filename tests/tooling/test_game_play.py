@@ -41,7 +41,7 @@ LOCALCONFIG = '''"UserLocalConfigStore"
 
 
 def settings(**values):
-    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, screen='', frameStats=True, profiles={})
+    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True, profiles={})
     base.update(values)
     return base
 
@@ -82,7 +82,7 @@ class SettingsTest(unittest.TestCase):
                 'gameUpscale': True, 'gameUpscaleQuality': 'turbo', 'gameUpscaleSharpness': 80, 'gameFpsLimit': 61,
                 'gameLowLatency': 'yes', 'gameProfiles': {'steam-570': {'upscale': 'off', 'fpsLimit': 60}}}))
             value = play.load_settings(directory)
-        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, screen='', frameStats=True,
+        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True,
                                      profiles={'steam-570': {'upscale': 'off', 'fpsLimit': 60}}))
 
     def test_one_wrong_profile_drops_them_all_like_the_shell_does(self):
@@ -97,16 +97,18 @@ class SettingsTest(unittest.TestCase):
     def test_a_profile_overrides_only_its_own_fields(self):
         value = settings(upscale=True, fpsLimit=120, lowLatency=True, profiles={'steam-570': {'upscale': 'off'}})
         self.assertEqual(play.effective_profile(value, 'steam-570'),
-                         dict(screen='', upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, frameStats=True))
+                         dict(screen='', upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, frameStats=True, diagnostics=True))
         self.assertEqual(play.effective_profile(value, 'steam-730')['upscale'], 'quality')
         self.assertEqual(play.effective_profile(value, '')['upscale'], 'quality')
 
     def test_the_hook_is_wanted_only_when_a_game_would_change(self):
-        self.assertFalse(play.hook_wanted(settings(), mangohud=False))
-        self.assertFalse(play.hook_wanted(settings(profiles={'steam-1': {'upscale': 'off'}}), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(diagnostics=False), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(diagnostics=False, profiles={'steam-1': {'upscale': 'off'}}), mangohud=False))
         # Frame rates for the summary after a game need the launch option, but only with MangoHud.
         self.assertTrue(play.hook_wanted(settings(), mangohud=True))
-        self.assertFalse(play.hook_wanted(settings(frameStats=False), mangohud=True))
+        self.assertFalse(play.hook_wanted(settings(frameStats=False, diagnostics=False), mangohud=True))
+        # The crash catcher needs the game's output, so it asks for the launch option by itself.
+        self.assertTrue(play.hook_wanted(settings(frameStats=False), mangohud=False))
         self.assertTrue(play.valid_profile({'replayLength': 60, 'refresh': 'max', 'voiceLevel': 50, 'musicLevel': 0}))
         self.assertFalse(play.valid_profile({'refresh': 59}))
         self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'fpsLimit': 60}})))
@@ -396,7 +398,7 @@ class ScreenTest(unittest.TestCase):
     def test_a_screen_needs_the_launch_option(self):
         self.assertTrue(play.hook_wanted(settings(screen='DP-1'), mangohud=False))
         self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'screen': 'DP-1'}}), mangohud=False))
-        self.assertFalse(play.hook_wanted(settings(profiles={'steam-1': {'screen': 'auto', 'fullscreen': True}}), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(diagnostics=False, profiles={'steam-1': {'screen': 'auto', 'fullscreen': True}}), mangohud=False))
 
     def test_the_settings_read_the_game_screen(self):
         with tempfile.TemporaryDirectory() as directory:

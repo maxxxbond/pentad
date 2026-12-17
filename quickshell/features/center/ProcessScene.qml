@@ -147,6 +147,18 @@ Item {
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }
+            // Small print under the row: the line of a game's log that explains a crash.
+            PentadText {
+                objectName: "center-process-note"
+                visible: text !== ""
+                width: parent.width
+                text: root.scene && root.scene.note ? root.scene.note : ""
+                role: "caption"
+                color: Theme.tokens.textMuted
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
             // The sound going into a recording, as a strip of level bars that runs from right to left.
             Item {
                 id: wave

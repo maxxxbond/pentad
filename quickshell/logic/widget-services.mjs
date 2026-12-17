@@ -22,8 +22,9 @@ export const forwarded = Object.freeze(['safeMode', 'preview', 'apiVersion', 'st
 export const forwardedFunctions = Object.freeze(['text', 'plural', 'brightnessFor', 'releaseBrightness']);
 // Forwarded to built-in widgets only, and null for every other widget: `chat` spends provider
 // keys on behalf of an instance id it is told; the `assistant` changes settings and stops processes
-// on the person's behalf, and the `changeJournal` rolls settings back.
-export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal']);
+// on the person's behalf, the `changeJournal` rolls settings back, and `gameDiagnostics` holds lines
+// of a game's log.
+export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal', 'gameDiagnostics']);
 // Never forwarded, to any widget: the worker, the Models page's state (it stores keys), the drag
 // motion plugin, which builds and loads code into Hyprland, the game launch option, which
 // rewrites the settings of game launchers, the window mode, which sets Hyprland window rules,

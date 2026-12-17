@@ -9,6 +9,7 @@
 // the island.
 
 import { formatTimer } from './clock.mjs';
+import { causeText } from './game-diagnostics.mjs';
 
 export const LIST_WIDTH = 290;
 export const PLAYER_WIDTH = 420;
@@ -312,7 +313,7 @@ export const BAND_COLUMNS = 4;
 // downloads, file jobs). Focus has its own card, music its player, and passing notices (a result, a
 // device) stay on the island.
 export const PROCESS_MAX = 4;
-const PROCESS_ORDER = Object.freeze(['game-missed', 'recording', 'screen-share', 'game', 'timer', 'tool', 'recolor',
+const PROCESS_ORDER = Object.freeze(['game-crash', 'game-lag', 'game-missed', 'recording', 'screen-share', 'game', 'timer', 'tool', 'recolor',
   'downloads', 'file-jobs']);
 export function centerProcesses(activities) {
   const list = Array.isArray(activities) ? activities : [];
@@ -386,11 +387,12 @@ const percent = value => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`
 // { id, label, icon, tone } with tone 'primary', 'danger' or ''. `can` says which services are there:
 // { replay, resume, stopRecording, timer, activity, notifications, steam }. Labels are English source
 // text; `title` and `detail` (translated through `text`) replace the island's when set; `layout` is
-// 'row', 'ring' (a timer) or 'centre' (a game); `art` a picture on disk; `wave` the live sound.
+// 'row', 'ring' (a timer) or 'centre' (a game); `art` a picture on disk; `wave` the live sound;
+// `note` a line or two of small print under the row (a crash's line from the game's log).
 export function sceneView(activity, can = {}, text = sceneEnglish) {
   if (!activity) return null;
   const actions = [];
-  let hero = '', progress = null, title = '', detail = '', layout = 'row', art = '', wave = false;
+  let hero = '', progress = null, title = '', detail = '', layout = 'row', art = '', wave = false, note = '';
   switch (activity.kind) {
     case 'recording':
       hero = formatTimer(activity.elapsedSeconds);
@@ -409,6 +411,26 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       hero = formatTimer(activity.elapsedSeconds);
       if (can.replay) actions.push({ id: 'save-replay', label: 'Save last 30 s', icon: 'activity/replay', tone: 'primary' });
       if (can.resume) actions.push({ id: 'resume-game', label: 'Back to the game', icon: 'activity/sports-esports', tone: can.replay ? '' : 'primary' });
+      break;
+    case 'game-crash':
+      // The cause under the game's name, then the line of the log that gave it away.
+      detail = causeText(activity.cause, activity.name, text);
+      note = activity.evidence || '';
+      if (can.report && activity.reportPath) {
+        actions.push({ id: 'copy-game-report', label: 'Copy for report', icon: 'screenshot/content-copy', tone: 'primary' });
+        actions.push({ id: 'open-game-report', label: 'Show log', icon: 'stash/open-in-new', tone: '' });
+      }
+      if (can.report) actions.push({ id: 'dismiss-game-report', label: 'Dismiss', icon: 'close', tone: '' });
+      break;
+    case 'game-lag':
+      detail = causeText(activity.cause, activity.name, text);
+      note = [activity.share > 0 && activity.share < 1 ? text('{percent}% of the stutters', { percent: Math.round(activity.share * 100) }) : '',
+        activity.worstMs > 0 ? text('Worst frame {ms} ms', { ms: activity.worstMs }) : ''].filter(Boolean).join(' · ');
+      if (can.report && activity.reportPath) {
+        actions.push({ id: 'open-game-report', label: 'Show each stutter', icon: 'stash/open-in-new', tone: 'primary' });
+        actions.push({ id: 'copy-game-report', label: 'Copy', icon: 'screenshot/content-copy', tone: '' });
+      }
+      if (can.report) actions.push({ id: 'dismiss-game-report', label: 'Dismiss', icon: 'close', tone: '' });
       break;
     case 'game-missed':
       hero = String(activity.count || 0);
@@ -442,7 +464,7 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
     default:
       return null;
   }
-  return { hero, progress, actions: actions.slice(0, 3), title, detail, layout, art, wave };
+  return { hero, progress, actions: actions.slice(0, 3), title, detail, layout, art, wave, note };
 }
 
 export function listHeight(rows) {

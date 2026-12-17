@@ -238,9 +238,16 @@ QtObject {
         gameMode: container.gameMode
         instantReplay: container.instantReplay
         adapters: container.gameAdapters
+        diagnostics: container.gameDiagnostics
         audio: container.audio
         desktop: container.desktop
         jobs: container.jobs
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Why a game crashed or stuttered (logic/game-diagnostics.mjs).
+    readonly property GameDiagnostics gameDiagnostics: GameDiagnostics {
+        config: container.config
         preview: container.preview
         safeMode: container.safeMode
     }

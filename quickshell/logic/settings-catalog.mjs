@@ -669,6 +669,9 @@ export const pages = [
         toggle('gameFrameStats', 'interface', 'gameFrameStats', 'Measure the frame rate', true, {
           keywords: ['fps', 'frame rate', '1% low', 'lows', 'mangohud', 'benchmark', 'stutter'], visibleWhen: { key: 'gameSummary', equals: true },
           help: 'MangoHud logs every game in the background, without its overlay, so the summary shows the average frame rate and the 1% lows. Pentad adds its launch option to your games for it. Needs mangohud; settings of your own for MangoHud are left alone.' }),
+        toggle('gameDiagnostics', 'interface', 'gameDiagnostics', 'Explain crashes and stutters', true, {
+          keywords: ['crash', 'stutter', 'lag', 'freeze', 'drops', 'proton', 'wine', 'log', 'report', 'diagnostics', 'vram', 'shader'],
+          help: 'While a game is open Pentad notes what else loads the computer and what the game prints. After a crash the island names the likely cause with the last lines of the log, ready to copy into a report; after stutters it says what was busy at that moment. Pentad adds its launch option to your games for it. Nothing leaves the computer, and the notes are deleted after a week.' }),
       ] },
       { id: 'graphics', label: 'Graphics', items: [
         toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {
