@@ -76,7 +76,9 @@ Item {
                 Item {
                     id: lead
                     readonly property bool cover: !!root.scene && !!root.scene.art
-                    width: cover ? Metrics.controlLarge + Metrics.space1 : Metrics.controlSmall
+                    // Nothing runs yet (a starter): no badge, the title starts the line.
+                    visible: cover || !!root.view
+                    width: visible ? (cover ? Metrics.controlLarge + Metrics.space1 : Metrics.controlSmall) : 0
                     height: width
                     anchors.verticalCenter: parent.verticalCenter
                     IslandBadge {
@@ -111,7 +113,7 @@ Item {
                     }
                 }
                 Column {
-                    width: parent.width - lead.width - parent.spacing
+                    width: parent.width - (lead.visible ? lead.width + parent.spacing : 0)
                     anchors.verticalCenter: parent.verticalCenter
                     PentadText {
                         width: parent.width
@@ -283,7 +285,7 @@ Item {
                 PentadText {
                     width: parent.width
                     visible: text !== ""
-                    text: root.activity && root.activity.totalSeconds > 0 ? root.text(root.activity.kind === "timer" ? "{minutes} min timer" : root.activity.kind === "focus" ? "{minutes} min session" : "{minutes} min break", {
+                    text: root.activity && root.activity.totalSeconds > 0 ? root.text((root.activity.start || root.activity.kind) === "timer" ? "{minutes} min timer" : (root.activity.start || root.activity.kind) === "focus" ? "{minutes} min session" : "{minutes} min break", {
                         minutes: Math.round(root.activity.totalSeconds / 60)
                     }) + (root.activity.status === "paused" ? " · " + root.text("paused") : "") : ""
                     role: "caption"

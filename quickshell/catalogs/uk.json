@@ -1680,6 +1680,7 @@
     "Recolors the image toward the theme and follows theme changes. Needs ImageMagick.": "Перефарбовує зображення в кольори теми й оновлює його разом з темою. Потрібен ImageMagick.",
     "Recommended": "Рекомендовано",
     "Record": "Записати",
+    "Record the screen": "Запис екрана",
     "Record area": "Запис області",
     "Record full screen": "Записати весь екран",
     "Recover": "Відновити",

@@ -309,12 +309,12 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.equal(logic.notchScene(tabs.slice(1), ''), 'recording');
   assert.equal(logic.notchScene([], ''), 'music');
 
-  // Starters fill the row beside what runs; they step aside while theirs runs and never become a scene.
+  // Starters fill the row beside what runs; they step aside while theirs runs; a pressed one opens its scene.
   const all = { focus: true, timer: true, recording: true };
   const idle = logic.withStarters(logic.notchTabs([], true), all);
   assert.deepEqual(idle.map(tab => tab.key), ['music', 'start-focus', 'start-timer', 'start-recording']);
   assert.equal(idle[1].kind, 'start');
-  assert.equal(logic.notchScene(idle, 'start-timer'), 'music', 'a starter is never shown as a scene');
+  assert.equal(logic.notchScene(idle, ''), 'music', 'a starter is never shown by itself');
   assert.deepEqual(logic.withStarters(logic.notchTabs([{ kind: 'timer', remainingSeconds: 9 }], true), all, { focus: true })
     .map(tab => tab.key), ['music', 'timer', 'start-recording'], 'running things drop their starter');
   assert.deepEqual(logic.withStarters(logic.notchTabs([{ kind: 'recording' }, { kind: 'downloads' }], true, light), all)
@@ -364,4 +364,18 @@ test('a focus session is a row item with its own ring, not a card beside the pla
   assert.equal(view.hero, '24:58');
   assert.deepEqual(view.actions.map(action => action.id), ['end-focus']);
   assert.equal(Panel.sceneView({ kind: 'focus-break', remainingSeconds: 60, totalSeconds: 300 }, { focus: true }).actions[0].label, 'End break');
+});
+
+test('a starter in the row opens its scene with a Start button instead of starting at once', async () => {
+  const Panel = await import('../../quickshell/logic/center-panel.mjs');
+  const row = Panel.withStarters(Panel.notchTabs([], true, null), { focus: true, timer: true, recording: true }, {});
+  assert.deepEqual(row.map(tab => tab.key), ['music', 'start-focus', 'start-timer', 'start-recording']);
+  assert.equal(Panel.notchScene(row, ''), 'music', 'a starter is never shown by itself');
+  assert.equal(Panel.notchScene(row, 'start-timer'), 'start-timer');
+  const timer = Panel.sceneView(Object.assign({}, row[2].activity, { totalSeconds: 600 }), { timer: true });
+  assert.equal(timer.title, 'Timer');
+  assert.equal(timer.hero, '10:00');
+  assert.deepEqual(timer.actions.map(action => action.id), ['start-timer']);
+  const record = Panel.sceneView(row[3].activity, { recording: true });
+  assert.deepEqual(record.actions.map(action => action.id), ['start-recording']);
 });

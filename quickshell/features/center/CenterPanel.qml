@@ -181,8 +181,15 @@ Item {
     readonly property bool importantScene: sceneKey === "important"
     readonly property var sceneActivity: {
         for (let i = 0; i < tabs.length; i++)
-            if (tabs[i].key === sceneKey)
-                return tabs[i].activity;
+            if (tabs[i].key === sceneKey) {
+                const activity = tabs[i].activity;
+                // A starter shows the length it would start with.
+                if (activity && activity.kind === "start")
+                    return Object.assign({}, activity, {
+                        totalSeconds: activity.start === "focus" && focusSessions ? (focusSessions.focusLength || 25) * 60 : activity.start === "timer" && services.activity && services.activity.timerSeconds > 0 ? services.activity.timerSeconds : 0
+                    });
+                return activity;
+            }
         return null;
     }
     // Two layers and no more: the host wraps the panel in the bar's colour, and inside it one card
@@ -306,9 +313,7 @@ Item {
             return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
         }
         onPicked: key => {
-            if (key.indexOf("start-") === 0)
-                root.startFromRow(key.slice(6));
-            else if (key === root.sceneKey)
+            if (key === root.sceneKey)
                 root.closeRequested();
             else
                 root.pickScene(key);
@@ -326,9 +331,10 @@ Item {
             notifications: !!(stashServices && stashServices.popups),
             steam: !!(stashServices && stashServices.gameHub),
             report: !!(stashServices && stashServices.gameDiagnostics),
-            focus: !!focusSessions
+            focus: !!focusSessions,
+            recording: !!(stashServices && stashServices.desktop)
         })
-    // A starter in the row: focus and the timer show as their own items; a
+    // A starter's Start: focus and the timer then show as their own items; a
     // recording first picks what to record, so the notch steps out of its way.
     function startFromRow(what) {
         if (readOnly)
@@ -348,7 +354,9 @@ Item {
     function runSceneAction(id) {
         if (readOnly)
             return;
-        if (id === "stop-recording") {
+        if (id.indexOf("start-") === 0) {
+            startFromRow(id.slice(6));
+        } else if (id === "stop-recording") {
             if (replay && replay.recording)
                 replay.toggleRecording();
             else if (stashServices.desktop)

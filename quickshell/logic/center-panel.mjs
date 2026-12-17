@@ -343,7 +343,8 @@ export function notchTabs(activities, music, important) {
   return tabs;
 }
 // What the notch can start, offered in the row after what runs, so the row is never one lonely tab:
-// a press starts it, and its own item (the session's, the timer's, the recording's) takes over. `runs` is the kind that shows once it runs; a starter steps aside while that runs.
+// a press only opens it, as any item does, with its length and a Start button; Start starts it, and its
+// own item (the session's, the timer's, the recording's) takes over. `runs` is the kind that shows once it runs; a starter steps aside while that runs.
 export const NOTCH_STARTERS = Object.freeze([
   Object.freeze({ start: 'focus', label: 'Focus', icon: 'focus', runs: 'focus' }),
   Object.freeze({ start: 'timer', label: 'Timer', icon: 'activity/timer', runs: 'timer' }),
@@ -362,16 +363,18 @@ export function withStarters(tabs, can = {}, running = {}) {
   const starters = NOTCH_STARTERS
     .filter(item => can && can[item.start] && !(running && running[item.start]) && kinds.indexOf(item.runs) < 0)
     .slice(0, Math.max(0, room))
-    .map(item => ({ key: `start-${item.start}`, kind: 'start', start: item.start, label: item.label, icon: item.icon, activity: null }));
+    .map(item => ({ key: `start-${item.start}`, kind: 'start', start: item.start, label: item.label, icon: item.icon,
+      activity: { kind: 'start', start: item.start } }));
   if (!starters.length) return list;
   const last = list[list.length - 1].kind === 'important' ? list.length - 1 : list.length;
   return list.slice(0, last).concat(starters, list.slice(last));
 }
-// Which scene the notch shows: the one asked for while it still runs, else the music, else the most
-// urgent process. A starter is never a scene.
+// Which scene the notch shows: the one asked for while it is still in the row (a starter too, once
+// pressed), else the music, else the most urgent process. A starter is never shown by itself.
 export function notchScene(tabs, requested) {
-  const list = (Array.isArray(tabs) ? tabs : []).filter(tab => tab.kind !== 'start');
-  if (requested && list.some(tab => tab.key === requested)) return requested;
+  const all = Array.isArray(tabs) ? tabs : [];
+  if (requested && all.some(tab => tab.key === requested)) return requested;
+  const list = all.filter(tab => tab.kind !== 'start');
   return list.length ? list[0].key : 'music';
 }
 
@@ -454,6 +457,22 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       const total = Number(activity.totalSeconds);
       if (total > 0) progress = 1 - Math.max(0, Number(activity.remainingSeconds) || 0) / total;
       if (can.focus) actions.push({ id: 'end-focus', label: activity.kind === 'focus' ? 'End focus' : 'End break', icon: 'activity/stop-circle', tone: '' });
+      break;
+    }
+    case 'start': {
+      // Something the notch can start, shown before it starts: its length on the timer's ring, or
+      // what a recording will do, and one button that starts it.
+      const name = { focus: 'Focus', timer: 'Timer', recording: 'Record the screen' }[activity.start];
+      if (!name) return null;
+      title = text(name);
+      if (activity.start === 'recording') {
+        if (can.recording) actions.push({ id: 'start-recording', label: 'Record', icon: 'radio-button-checked', tone: 'primary' });
+        break;
+      }
+      layout = 'ring';
+      hero = formatTimer(Math.max(0, Number(activity.totalSeconds) || 0));
+      progress = 0;
+      if (can[activity.start]) actions.push({ id: `start-${activity.start}`, label: 'Start', icon: 'media/play-arrow', tone: 'primary' });
       break;
     }
     case 'downloads':
