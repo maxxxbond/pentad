@@ -173,3 +173,12 @@ Moments worth finding again in a clip are marks on the replay timeline: `quicksh
 ## Friends playing
 
 With `gameFriends` on and no game open, `services/GameHub.qml` runs `tools/pentad_steam_friends.py` every three minutes. It reads the person's Steam Web API key from `~/.config/pentad/steam-api-key` and the account last signed in from `config/loginusers.vdf`, asks `api.steampowered.com` for the friend list and the friends' summaries, and prints those in a game. `logic/game-hub.mjs` friendsStarted compares it with the last answer, so the first answer after start tells nothing and each friend and game is told about at most once in 30 minutes; the island names who started what and pressing it opens the chat with that friend (`steam://friends/message/<id>`). Problems are reported as `no-key`, `no-account`, `denied` (a private friend list) or `offline`. Tests: `tests/tools/test_pentad_steam_friends.py`, `tests/quickshell/game-hub.test.mjs`.
+
+## Long buffers, the game-state band and two angles
+
+Replay lengths of 1 h and 2 h (`replayLength` 3600, 7200; gpu-screen-recorder takes up to 86400 s) always keep the buffer on the disk (`logic/instant-replay.mjs` bufferStorage, `SESSION_SECONDS`), so the whole session can be saved from the overlay and scrubbed and cut in the clip editor with its marks. Saving waits 20 ms more per second of clip (`saveTimeoutMs`).
+
+A game adapter's `round` and `death` moments are also `state` marks on the replay timeline (`detail.state` `round` or `dead`, `services/GameHub.qml` markState). The clip editor draws them as a band under the trim bar instead of dots (`logic/timeline.mjs` stateBand): rounds alternate in two shades, and a death marks the rest of its round.
+
+A friend's Pentad clip copied into the `Friends` folder inside the clips folder is offered in the editor of a clip that covers the same moments (`logic/timeline.mjs` angleCandidates, by the time in the file names, which survives sending the file). Their angle plays muted in the corner, kept within 0.3 s of the clip open (anglePosition); − and + move it by a tenth of a second when the two computers' clocks differ.
+

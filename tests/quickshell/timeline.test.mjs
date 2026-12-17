@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { existsSync } from 'node:fs';
 import {
-  KINDS, bufferMoments, clipWindow, markCommand, marksInClip, markText, notePath, noteCommand, parseMarks, playFrom, rangeAround,
+  KINDS, markIcon, markTone, stateBand, clipEnd, angleCandidates, anglePosition, bufferMoments, clipWindow, markCommand, marksInClip, markText, notePath, noteCommand, parseMarks, playFrom, rangeAround,
   readCommand, saveWindowFor, shoutCommand, stepMark, tone,
 } from '../../quickshell/logic/timeline.mjs';
 
@@ -110,4 +111,52 @@ test('the killcam reaches back to a death that is still in the buffer', async ()
   assert.equal(killcam({ t: now - 100_000 }, now, 300, 0), null, 'too old');
   assert.equal(killcam(death, now, 15, 0).save, 0, 'a short buffer saves all of it');
   assert.equal(killcam(null, now, 300, 0), null);
+});
+
+test('round and death marks make the game-state band under a clip', () => {
+  const state = (at, value) => ({ at, kind: 'state', detail: { state: value } });
+  const band = stateBand([state(20, 'round'), { at: 30, kind: 'highlight' }, state(50, 'dead'), state(70, 'round'), state(119.6, 'round')], 120);
+  assert.deepEqual(band, [
+    { from: 0, to: 20, state: 'round', round: 1 },
+    { from: 20, to: 70, state: 'round', round: 2 },
+    { from: 70, to: 119.6, state: 'round', round: 3 },
+    { from: 50, to: 70, state: 'dead', round: 0 },
+  ]);
+  assert.deepEqual(stateBand([state(90, 'dead')], 120), [{ from: 90, to: 120, state: 'dead', round: 0 }]);
+  assert.deepEqual(stateBand([], 60), []);
+});
+
+test("a friend's clip of the same moments is a second angle, kept in step", () => {
+  const end = new Date(2026, 11, 17, 21, 40, 12).getTime();
+  assert.equal(clipEnd('/c/Counter-Strike 2/Replay_2026-12-17_21-40-12.mp4', 5), end);
+  assert.equal(clipEnd('/c/x.mp4', 5), 5);
+  const mine = { path: '/c/Counter-Strike 2/Replay_2026-12-17_21-40-12.mp4', kind: 'clip', modified: 1, game: 'Counter-Strike 2' };
+  const near = { path: '/c/Friends/Replay_2026-12-17_21-40-30.mp4', kind: 'clip', modified: 1, game: 'Friends' };
+  const far = { path: '/c/Friends/Replay_2026-12-17_23-59-00.mp4', kind: 'clip', modified: 1, game: 'Friends' };
+  const before = { path: '/c/Friends/Replay_2026-12-17_21-30-00.mp4', kind: 'clip', modified: 1, game: 'Friends' };
+  const mineToo = { path: '/c/Counter-Strike 2/Replay_2026-12-17_21-40-20.mp4', kind: 'clip', modified: 1, game: 'Counter-Strike 2' };
+  assert.deepEqual(angleCandidates(mine, 60, [mine, far, before, near, mineToo]), [near]);
+  const main = { end, seconds: 60 };
+  const other = { end: end + 18000, seconds: 30 };
+  // The friend's clip starts 48 s into mine.
+  assert.equal(anglePosition(48, main, other, 0), 0);
+  assert.equal(anglePosition(55, main, other, 0), 7);
+  assert.equal(anglePosition(55, main, other, 0.5), 7.5);
+  assert.equal(anglePosition(10, main, other, 0), -1);
+});
+
+test('a mark wears the glyph of its kind, and a highlight the glyph of its game event', () => {
+  assert.equal(markIcon({ kind: 'highlight', detail: { event: 'death' } }), 'activity/skull');
+  assert.equal(markIcon({ kind: 'highlight', detail: { event: 'ace' } }), 'activity/target');
+  assert.equal(markIcon({ kind: 'highlight', detail: { event: 'mvp' } }), 'activity/trophy');
+  assert.equal(markIcon({ kind: 'highlight' }), 'activity/star');
+  assert.equal(markIcon({ kind: 'note' }), 'media/mic');
+  assert.equal(markIcon({ kind: 'player' }), 'activity/bookmark');
+  assert.equal(markIcon({ kind: 'stutter' }), 'speed');
+  assert.equal(markIcon(null), 'activity/star');
+  assert.equal(markTone({ kind: 'highlight', detail: { event: 'death' } }), 'error');
+  assert.equal(markTone({ kind: 'highlight', detail: { event: 'ace' } }), 'strong');
+  const root = new URL('../../quickshell/assets/icons/material/', import.meta.url);
+  for (const kind of KINDS) for (const event of ['', 'death', 'ace', 'boss', 'mvp', 'win', 'achievement', 'clutch', 'round'])
+    assert.ok(existsSync(new URL(markIcon({ kind, detail: { event } }) + '-symbolic.svg', root)), kind + ' ' + event);
 });

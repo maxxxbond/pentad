@@ -23,7 +23,29 @@ export const NOTE_MAX_SECONDS = 30;
 // Two marks closer than this on a clip count as one place for "next" and "previous".
 const SAME_PLACE = 0.4;
 
+// The glyph a mark wears on the bar (a Material symbol under assets/icons/material, without
+// "-symbolic.svg"). An adapter's highlight keeps its event kind in detail.event, so a death reads
+// as a death and an ace as an ace.
+const ICONS = Object.freeze({ player: 'activity/bookmark', shout: 'media/graphic-eq', note: 'media/mic', shot: 'media/photo-camera',
+  stutter: 'speed', error: 'activity/error', crash: 'activity/error', state: 'activity/flag' });
+const EVENT_ICONS = Object.freeze({ death: 'activity/skull', multikill: 'activity/target', ace: 'activity/target', boss: 'activity/target',
+  mvp: 'activity/trophy', win: 'activity/trophy', achievement: 'activity/trophy', clutch: 'activity/bolt', round: 'activity/flag' });
+
 export function tone(kind) { return TONES[kind] || 'muted'; }
+// A mark's tone on the bar: its kind's, except that a death reads in the error colour, like the
+// stretch of the state band it starts.
+export function markTone(mark) {
+  if (mark && mark.kind === 'highlight' && mark.detail && mark.detail.event === 'death') return 'error';
+  return tone(mark && mark.kind);
+}
+export function markIcon(mark) {
+  if (!mark || typeof mark !== 'object') return 'activity/star';
+  if (mark.kind === 'highlight') {
+    const event = mark.detail && typeof mark.detail.event === 'string' ? mark.detail.event : '';
+    return EVENT_ICONS[event] || 'activity/star';
+  }
+  return ICONS[mark.kind] || 'activity/star';
+}
 export function kindName(kind) { return NAMES[kind] || 'Mark'; }
 
 function cleanText(value, limit) {
@@ -61,12 +83,12 @@ export function markText(mark, text = value => value) {
   return label;
 }
 
-// The marks of a clip: [{ at (seconds into the clip), kind, label, tone, text, detail, t }].
+// The marks of a clip: [{ at (seconds into the clip), kind, label, tone, icon, text, detail, t }].
 export function marksInClip(marks, window, seconds, text) {
   if (!window || !Array.isArray(marks)) return [];
   return marks.filter(mark => mark.t >= window.from && mark.t <= window.to)
     .map(mark => ({ at: Math.max(0, Math.min(seconds, (mark.t - window.from) / 1000)), kind: mark.kind, label: mark.label,
-      tone: tone(mark.kind), text: markText(mark, text), detail: mark.detail, t: mark.t }));
+      tone: markTone(mark), icon: markIcon(mark), text: markText(mark, text), detail: mark.detail, t: mark.t }));
 }
 
 // The next (direction 1) or previous (−1) mark from `position`, or null.
@@ -156,4 +178,79 @@ export function notePath(folder, date) {
   const stamp = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + '_'
     + pad(date.getHours()) + '-' + pad(date.getMinutes()) + '-' + pad(date.getSeconds());
   return String(folder || '').replace(/\/+$/, '') + '/notes/note-' + stamp + '.ogg';
+}
+
+// --- The game-state band -----------------------------------------------------------------------------
+
+// A game adapter's state marks (kind 'state', detail.state 'round' when a round ended, 'dead' when the
+// player died) as a band under the clip: [{ from, to (seconds), state: 'round' | 'dead', round }].
+// Each round is a stretch from one round's end to the next, numbered from 1 within the clip, the
+// first starting at the clip's start; a death dims the rest of its round. Without round marks there
+// are no round stretches, only the dead ones up to the clip's end.
+export function stateBand(marks, seconds) {
+  const list = (Array.isArray(marks) ? marks : [])
+    .filter(mark => mark && mark.kind === 'state' && mark.detail && Number.isFinite(mark.at))
+    .slice().sort((a, b) => a.at - b.at);
+  const ends = list.filter(mark => mark.detail.state === 'round').map(mark => Math.max(0, Math.min(seconds, mark.at)));
+  const band = [];
+  if (ends.length) {
+    let from = 0;
+    for (const end of ends.concat([seconds])) {
+      if (end - from >= 1) band.push({ from, to: end, state: 'round', round: band.length + 1 });
+      from = end;
+    }
+  }
+  for (const mark of list) {
+    if (mark.detail.state !== 'dead') continue;
+    const from = Math.max(0, Math.min(seconds, mark.at));
+    const next = ends.find(end => end > from);
+    const to = next === undefined ? seconds : next;
+    if (to - from >= 0.5) band.push({ from, to, state: 'dead', round: 0 });
+  }
+  return band;
+}
+
+// --- Two angles ---------------------------------------------------------------------------------------
+
+// Friends' clips go in this folder inside the clips folder; the editor offers one that covers the same
+// moments as the clip open as a second angle.
+export const FRIENDS_FOLDER = 'Friends';
+// The longest clip Pentad saves (a two-hour buffer), in seconds.
+const LONGEST_CLIP = 7200;
+
+// When a clip ended, in ms, from the time Pentad and gpu-screen-recorder put in its name
+// (Replay_2026-12-17_21-40-12.mp4), read as local time; else `fallback` (the file's time). The name
+// survives sending the file to a friend, its time does not.
+export function clipEnd(path, fallback) {
+  const name = String(path || '').split('/').pop();
+  const match = /_(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)\.[A-Za-z0-9]+$/.exec(name);
+  if (!match) return Number.isFinite(fallback) ? fallback : 0;
+  const [, year, month, day, hour, minute, second] = match.map(Number);
+  return new Date(year, month - 1, day, hour, minute, second).getTime();
+}
+
+// Friends' clips that may hold the same moments as `capture` (a clip `seconds` long): video captures
+// in the Friends folder whose end lies between the clip's start and two hours after its end, the
+// nearest end first.
+export function angleCandidates(capture, seconds, captures) {
+  if (!capture || !capture.path || !(seconds > 0)) return [];
+  const end = clipEnd(capture.path, capture.modified);
+  const start = end - seconds * 1000;
+  return (Array.isArray(captures) ? captures : [])
+    .filter(item => item && item.path !== capture.path && item.game === FRIENDS_FOLDER
+      && (item.kind === 'clip' || item.kind === 'recording'))
+    .map(item => ({ capture: item, end: clipEnd(item.path, item.modified) }))
+    .filter(item => item.end > start && item.end <= end + LONGEST_CLIP * 1000)
+    .sort((a, b) => Math.abs(a.end - end) - Math.abs(b.end - end))
+    .map(item => item.capture);
+}
+
+// Where the other angle should be when the clip open plays at `position`: seconds into the other
+// clip, or -1 when the other clip has not reached that moment or is past it. `shift` (seconds) is the
+// person's correction for clocks that are not quite the same on both computers.
+export function anglePosition(position, main, other, shift) {
+  if (!main || !other || !(main.seconds > 0) || !(other.seconds > 0)) return -1;
+  const at = (main.end - main.seconds * 1000) / 1000 + position + (Number(shift) || 0);
+  const there = at - (other.end - other.seconds * 1000) / 1000;
+  return there >= 0 && there <= other.seconds ? there : -1;
 }

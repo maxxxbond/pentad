@@ -569,7 +569,7 @@ QtObject {
     }
 
     property Timer saveDeadline: Timer {
-        interval: Rules.SAVE_TIMEOUT_MS
+        interval: Rules.saveTimeoutMs(root.savingSeconds || root.settings.seconds)
         onTriggered: if (root.saving) root.finish("replay", { ok: false, reason: "timeout", message: "" })
     }
     property Timer recordingDeadline: Timer {

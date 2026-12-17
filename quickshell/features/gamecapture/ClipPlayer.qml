@@ -14,6 +14,8 @@ Item {
     readonly property bool broken: player.error !== MediaPlayer.NoError
     // Playback stops at this second, so a trimmed range plays on its own; 0 plays to the end.
     property real stopAt: 0
+    // The second angle plays without sound.
+    property bool muted: false
 
     function play() {
         player.play();
@@ -29,7 +31,7 @@ Item {
         id: player
         source: root.source
         videoOutput: output
-        audioOutput: AudioOutput {}
+        audioOutput: AudioOutput { muted: root.muted }
         onPositionChanged: if (root.stopAt > 0 && position >= root.stopAt * 1000 && root.playing)
             player.pause()
     }

@@ -337,18 +337,25 @@ HubTab {
                     id: momentRow
                     required property var modelData
                     readonly property alias button: momentSave
-                    readonly property string tone: Timeline.tone(modelData.kind)
+                    readonly property string tone: Timeline.markTone(modelData)
                     width: parent ? parent.width : 0
                     height: Metrics.controlMedium
+                    // The moment's kind as a small toned disc with its glyph (Timeline.markIcon).
                     Rectangle {
                         id: momentDot
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: -1
-                        width: 10
-                        height: 10
+                        width: Metrics.panelIcon + Metrics.space2
+                        height: width
                         radius: width / 2
                         color: momentRow.tone === 'accent' ? Theme.tokens.accent : momentRow.tone === 'strong' ? Theme.tokens.textStrong : momentRow.tone === 'warning' ? Theme.tokens.warning : momentRow.tone === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
+                        PentadIcon {
+                            anchors.centerIn: parent
+                            source: root.icon(Timeline.markIcon(momentRow.modelData))
+                            pixelSize: Metrics.panelIcon
+                            rasterScale: root.zoom
+                            color: Theme.tokens.surface
+                        }
                     }
                     PentadText {
                         anchors.left: momentDot.right

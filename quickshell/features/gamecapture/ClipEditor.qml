@@ -49,7 +49,8 @@ Item {
         return list.filter(Boolean);
     }
     readonly property var momentStops: marks.length ? [previousMoment, nextMoment].concat(aroundButton.visible ? [aroundButton] : []).concat(noteButton.visible ? [noteButton] : []) : []
-    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle]]).concat(momentStops.length ? [momentStops] : []).concat([exportButtons]).concat(exports.stops)
+    readonly property var angleStops: angle ? [angleButton].concat(angleOn ? [earlier, later] : []) : []
+    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle]]).concat(momentStops.length ? [momentStops] : []).concat(angleStops.length ? [angleStops] : []).concat([exportButtons]).concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -75,7 +76,44 @@ Item {
     // Set for a picture of the editor: marks as the timeline helper prints them.
     property var previewMarks: null
     readonly property var clipSpan: capture && typeof capture === 'object' ? Timeline.clipWindow(capture, duration) : null
-    readonly property var marks: Timeline.marksInClip(previewMarks || readMarks, clipSpan, duration, t)
+    readonly property var clipMarks: Timeline.marksInClip(previewMarks || readMarks, clipSpan, duration, t)
+    // The dots on the bar; the game's state (rounds, deaths) is the band under it instead.
+    readonly property var marks: clipMarks.filter(mark => mark.kind !== 'state')
+    readonly property var stateBand: Timeline.stateBand(clipMarks, duration)
+    // A friend's clip of the same moments (Timeline.angleCandidates), shown in the corner and kept in
+    // step with this one; `angleShift` corrects clocks that differ between the two computers.
+    readonly property var angle: {
+        const list = Timeline.angleCandidates(capture, duration, services.instantReplay && services.instantReplay.captures ? services.instantReplay.captures : []);
+        return list.length ? list[0] : null;
+    }
+    property bool angleOn: false
+    property real angleShift: 0
+    // Whether the other clip holds the moment playing now.
+    property bool angleCovers: true
+    readonly property var anglePlayer: angleLoader.item
+    function syncAngle() {
+        if (!angleOn || !anglePlayer || !player || !(anglePlayer.duration > 0))
+            return;
+        const there = Timeline.anglePosition(player.position, { end: Timeline.clipEnd(path, capture ? capture.modified : 0), seconds: duration },
+            { end: Timeline.clipEnd(angle.path, angle.modified), seconds: anglePlayer.duration }, angleShift);
+        angleCovers = there >= 0;
+        if (there < 0) {
+            anglePlayer.pause();
+            return;
+        }
+        if (Math.abs(anglePlayer.position - there) > 0.3)
+            anglePlayer.seek(there);
+        if (player.playing && !anglePlayer.playing)
+            anglePlayer.play();
+        else if (!player.playing && anglePlayer.playing)
+            anglePlayer.pause();
+    }
+    Timer {
+        interval: 250
+        repeat: true
+        running: root.angleOn && root.visible
+        onTriggered: root.syncAngle()
+    }
     readonly property real playhead: player ? player.position : previewPosition
     property real previewPosition: 0
     // The moment the playhead is at: the nearest within five seconds.
@@ -196,6 +234,8 @@ Item {
         end = probed[path] > 0 ? probed[path] : 0;
         started = false;
         phoneState = '';
+        angleOn = false;
+        angleShift = 0;
         if (player)
             player.source = path ? 'file://' + path : '';
     }
@@ -403,6 +443,49 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
             }
+            // The friend's angle, in the corner.
+            Rectangle {
+                id: angleFrame
+                z: 2
+                visible: root.angleOn && !!root.angle
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: Metrics.space3
+                width: Math.round(parent.width * 0.32)
+                height: Math.round(width * 9 / 16)
+                radius: Metrics.radiusSmall
+                // A thin frame of the surface's colour sets it off the clip behind it.
+                readonly property int frame: Metrics.space1 / 2
+                color: Theme.tokens.surface
+                clip: true
+                Loader {
+                    id: angleLoader
+                    anchors.fill: parent
+                    anchors.margins: angleFrame.frame
+                    active: angleFrame.visible && root.previewDuration <= 0
+                    source: Qt.resolvedUrl('ClipPlayer.qml')
+                    onLoaded: {
+                        item.muted = true;
+                        item.source = 'file://' + root.angle.path;
+                    }
+                }
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: angleFrame.frame
+                    visible: !root.anglePlayer || !root.anglePlayer.ready || !root.angleCovers
+                    opacity: root.angleCovers ? 1 : 0.35
+                    source: root.angle ? root.services.instantReplay.thumbnailFor(root.angle) : ''
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+                PentadText {
+                    anchors.centerIn: parent
+                    visible: !root.angleCovers
+                    role: 'caption'
+                    color: Theme.tokens.onGlass
+                    text: root.t('Not in their clip here')
+                }
+            }
             PentadText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
@@ -449,6 +532,7 @@ Item {
             end: root.end
             position: root.player ? root.player.position : root.previewPosition > 0 ? root.previewPosition : root.start
             marks: root.marks
+            band: root.stateBand
             current: root.currentMark
             onMarkPressed: function (index) {
                 root.jumpTo(root.marks[index]);
@@ -581,6 +665,87 @@ Item {
                     accessibleName: root.t('Keep 10 seconds before this moment and 5 after')
                     onClicked: root.keepAround(root.shown)
                     HubFocusRing { shown: root.focusedItem === aroundButton }
+                }
+            }
+        }
+
+        // A friend's angle of the same moments: on and off, and nudged when their clock runs apart.
+        Item {
+            id: angleRow
+            width: parent.width
+            height: Metrics.controlMedium
+            visible: !!root.angle
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: angleButton
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                restFill: Theme.tokens.surfaceOverlay
+                filledChecked: true
+                checkable: true
+                checked: root.angleOn
+                leadingIcon: root.icon('media/photo-camera')
+                text: root.t('Their angle')
+                accessibleName: root.t("Show your friend's clip of the same moments")
+                onClicked: {
+                    root.angleOn = !root.angleOn;
+                    checked = Qt.binding(() => root.angleOn);
+                    root.syncAngle();
+                }
+                HubFocusRing { shown: root.focusedItem === angleButton }
+            }
+            PentadText {
+                anchors.left: angleButton.right
+                anchors.leftMargin: Metrics.space3
+                anchors.right: angleTools.left
+                anchors.rightMargin: Metrics.space3
+                anchors.verticalCenter: parent.verticalCenter
+                role: 'body'
+                color: Theme.tokens.textMuted
+                elide: Text.ElideMiddle
+                wrapMode: Text.NoWrap
+                text: root.angle ? root.angle.path.split('/').pop() : ''
+            }
+            Row {
+                id: angleTools
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                visible: root.angleOn
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: earlier
+                    width: Metrics.controlMedium
+                    restFill: Theme.tokens.surfaceOverlay
+                    iconSource: root.icon('media/remove')
+                    accessibleName: root.t('Their clip a tenth of a second earlier')
+                    onClicked: {
+                        root.angleShift = Math.round((root.angleShift - 0.1) * 10) / 10;
+                        root.syncAngle();
+                    }
+                    HubFocusRing { shown: root.focusedItem === earlier }
+                }
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.controlLarge * 2
+                    horizontalAlignment: Text.AlignHCenter
+                    role: 'body'
+                    font.features: { 'tnum': 1 }
+                    color: Theme.tokens.text
+                    text: root.angleShift === 0 ? root.t('In sync') : root.t('{seconds} s', { seconds: (root.angleShift > 0 ? '+' : '−') + Math.abs(root.angleShift).toFixed(1) })
+                }
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: later
+                    width: Metrics.controlMedium
+                    restFill: Theme.tokens.surfaceOverlay
+                    iconSource: root.icon('media/add')
+                    accessibleName: root.t('Their clip a tenth of a second later')
+                    onClicked: {
+                        root.angleShift = Math.round((root.angleShift + 0.1) * 10) / 10;
+                        root.syncAngle();
+                    }
+                    HubFocusRing { shown: root.focusedItem === later }
                 }
             }
         }

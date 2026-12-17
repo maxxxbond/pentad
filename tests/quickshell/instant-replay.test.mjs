@@ -4,7 +4,7 @@ import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
-  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
+  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES, saveTimeoutMs,
 } from '../../quickshell/logic/instant-replay.mjs';
 import { parseDocument, defaults } from '../../quickshell/logic/config.mjs';
 import { feedbackFor } from '../../quickshell/logic/tool-feedback.mjs';
@@ -481,4 +481,16 @@ test('groupVersions folds versions into the clip, original first, newest member 
 test('trashCommand moves only an absolute path to the trash', () => {
   assert.deepEqual(trashCommand('/c/-x.mp4'), ['gio', 'trash', '--', '/c/-x.mp4']);
   assert.deepEqual(trashCommand('x.mp4'), []);
+});
+
+test('a buffer of an hour or two keeps the whole session on the disk', () => {
+  const hour = replaySettings({ replayBuffer: true, replayLength: 3600, replayQuality: 'standard', replayFps: 30 });
+  assert.equal(hour.seconds, 3600);
+  assert.equal(bufferStorage(hour, 1280, 720), 'disk');
+  assert.equal(bufferStorage(replaySettings({ replayBuffer: true, replayLength: 30 }), 1920, 1080), 'ram');
+  assert.equal(formatLength(3600), '1 h');
+  assert.equal(formatLength(7200), '2 h');
+  assert.equal(saveTimeoutMs(0), 15000);
+  assert.equal(saveTimeoutMs(7200), 15000 + 144000);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayLength: 7200 })).ok, true);
 });

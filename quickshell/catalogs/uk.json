@@ -3,6 +3,13 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Their angle": "Ракурс друга",
+    "Show your friend's clip of the same moments": "Показати кліп друга з тими самими моментами",
+    "Not in their clip here": "Цього моменту в кліпі друга немає",
+    "Their clip a tenth of a second earlier": "Кліп друга на десяту секунди раніше",
+    "Their clip a tenth of a second later": "Кліп друга на десяту секунди пізніше",
+    "In sync": "Синхронно",
+    "Up to about 1.5 GB stays in memory; a longer buffer is kept on the disk instead. 1 h and 2 h keep the whole session on the disk: save it from the overlay, then scrub through it and cut what you want. A long buffer on the disk writes to it all the time.": "До приблизно 1,5 ГБ буфер тримається в пам'яті, довший зберігається на диску. 1 год і 2 год тримають на диску всю сесію: збережіть її з оверлея, а потім перегляньте й виріжте потрібне. Довгий буфер на диску постійно на нього пише.",
     "Week in games": "Тиждень в іграх",
     "Your first week counted": "Перший порахований тиждень",
     "{percent}% more than the week before": "На {percent}% більше, ніж тижнем раніше",
