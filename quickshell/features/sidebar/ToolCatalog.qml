@@ -23,6 +23,8 @@ Item {
     // What the open sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
     // of threads. A search always shows the catalog's results.
     property string page: 'feed'
+    // The journal's filter marks stand in the pinned tools' place.
+    property bool filtering: false
     property string threadId: ''
     readonly property var assistant: sidebar.services.assistant || null
     readonly property var jobsService: sidebar.services.jobs || null
@@ -948,8 +950,9 @@ Item {
                 objectName: 'sidebar-feed-tools'
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: Metrics.controlMedium
-                // The first icon sits on the feed's well centre, 24 px in.
+                // The first icon sits on the journal's mark centre, 24 px in.
                 Row {
+                    visible: !root.filtering
                     anchors { left: parent.left; leftMargin: Metrics.space2 + (Metrics.space6 - Metrics.controlMedium) / 2; right: places.left; rightMargin: Metrics.space2 }
                     spacing: Metrics.space1
                     clip: true
@@ -964,10 +967,52 @@ Item {
                         }
                     }
                 }
+                // The journal's filter takes the pinned tools' place while it is open: what waits
+                // for you, what stopped, what is ready, each as a mark with its count.
+                Row {
+                    objectName: 'sidebar-journal-filters'
+                    visible: root.filtering
+                    anchors { left: parent.left; leftMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                    spacing: Metrics.space1
+                    Repeater {
+                        model: [
+                            { id: 'needs', symbol: 'activity/radio-button-checked', name: root.t('Needs you') },
+                            { id: 'errors', symbol: 'activity/error', name: root.t('Stopped') },
+                            { id: 'results', symbol: 'activity/check-circle', name: root.t('Ready') }
+                        ]
+                        delegate: PentadButton {
+                            id: filterChip
+                            required property var modelData
+                            objectName: 'sidebar-journal-filter-' + modelData.id
+                            controlHeight: Metrics.controlSmall
+                            restFill: Theme.tokens.surfaceOverlay
+                            checkable: true
+                            checked: activityFeed.filter === modelData.id
+                            filledChecked: true
+                            leadingIcon: Qt.resolvedUrl('../../assets/icons/material/' + modelData.symbol + '-symbolic.svg')
+                            text: String(activityFeed.counts[modelData.id] || 0)
+                            accessibleName: modelData.name + ' · ' + text
+                            onClicked: activityFeed.filter = activityFeed.filter === modelData.id ? 'all' : modelData.id
+                            PentadToolTip { visible: filterChip.hovered; text: filterChip.modelData.name }
+                        }
+                    }
+                }
                 Row {
                     id: places
                     anchors.right: parent.right
                     spacing: Metrics.space1
+                    IconButton {
+                        objectName: 'sidebar-journal-filter'
+                        symbol: 'tools/filter-list'
+                        checkable: true
+                        checked: root.filtering
+                        accessibleName: root.t('Filter')
+                        onClicked: {
+                            root.filtering = !root.filtering;
+                            if (!root.filtering)
+                                activityFeed.filter = 'all';
+                        }
+                    }
                     IconButton {
                         objectName: 'sidebar-show-chats'
                         visible: root.threadCount > 0
