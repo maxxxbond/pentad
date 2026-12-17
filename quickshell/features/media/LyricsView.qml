@@ -302,6 +302,17 @@ Column {
             role: "caption"
             color: Theme.tokens.textMuted
             wrapMode: Text.WordWrap
+            // A search that answers at once (the usual case, from the cache) says nothing: the words
+            // would only flash before the text they announce.
+            opacity: root.lyricsMode === "loading" && !searchShown.waited ? 0 : 1
+            Timer {
+                id: searchShown
+                property bool waited: false
+                interval: 700
+                running: root.lyricsMode === "loading" && root.visible
+                onRunningChanged: if (running) waited = false
+                onTriggered: waited = true
+            }
             text: root.lyricsMode === "loading" ? root.tr("Looking for the song text…") : root.lyricsMode === "instrumental" ? root.tr("Instrumental") : root.tr("No song text for this track")
         }
     }
