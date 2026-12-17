@@ -1125,7 +1125,7 @@ Item {
                     Component.onCompleted: if (visible) root.assistant.probeLocal()
                     readonly property var chat: root.sidebar.services.chat || null
                     readonly property string local: root.canAsk ? root.assistant.localChat : ''
-                    readonly property bool connecting: !!chat && !!chat.busy && !!chat.busy[root.assistant.instanceId]
+                    readonly property bool connecting: !!chat && !!chat.busy && !!root.assistant && !!chat.busy[root.assistant.instanceId]
                     property string failure: ''
                     symbol: 'tools/chat-bubble'
                     wellFill: Qt.alpha(Theme.tokens.accent, 0.18)
