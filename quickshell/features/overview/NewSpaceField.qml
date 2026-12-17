@@ -1,77 +1,63 @@
 import QtQuick
 import qs.theme
 import qs.components
-import "../../logic/overview-layout.mjs" as Layout
 
-// The empty card at the end of a section while a window is dragged: dropping the window here opens
-// a new workspace of that section's kind (an ordinary one, or a Play space) and moves it there.
-// It has the cards' size and header, so the section simply reads as one card longer.
+// The wide strip under a section while a window is dragged: dropping the window here opens a new
+// workspace of that section's kind (an ordinary one, or a Play space) and moves it there. It spans
+// the whole section, so it is an easy target from anywhere along the cards.
 Rectangle {
     id: root
     required property var services
     required property var navigation
     // Where a drop leads: the board's lowest free workspace of this kind.
     required property string workspaceId
-    required property var workarea
     property bool play: false
-    property int cellPadding: Metrics.space2
-    property int headerHeight: 0
     property bool dropHover: false
     readonly property bool takes: !!navigation && navigation.canDrop(navigation.dragToken, workspaceId)
     readonly property string label: services.text(play ? 'New Play space' : 'New workspace')
-    // Play cards have no header: the label stands in the middle of the field instead.
-    readonly property var screenFit: Layout.fitPreview(workarea.width, workarea.height,
-        Math.max(1, width - 2 * cellPadding), Math.max(1, height - headerHeight - 2 * cellPadding))
     objectName: play ? 'overview-new-play-field' : 'overview-new-workspace-field'
     radius: Metrics.radiusRow
-    color: dropHover ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceRaised
+    color: dropHover ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
     opacity: takes || dropHover ? 1 : 0
+    // Lifts toward the window like a workspace card does.
+    scale: dropHover ? 1.02 : 1
+    z: dropHover ? 2 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : Motion.short } }
     Behavior on color { ColorAnimation { duration: Motion.short } }
+    Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
     Accessible.role: Accessible.Button
     Accessible.name: label
 
-    PentadText {
-        visible: !root.play
-        x: root.cellPadding + Metrics.space2; y: root.cellPadding
-        width: Math.max(0, root.width - 2 * x); height: Math.max(0, root.headerHeight - Metrics.space1)
-        verticalAlignment: Text.AlignVCenter
-        role: 'title'; font.weight: Font.DemiBold
-        text: root.label
-        textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
-        color: root.dropHover ? Theme.tokens.text : Theme.tokens.textMuted
+    // The rim of a drop target, concentric with the strip.
+    DropOutline {
+        anchors.fill: parent
+        anchors.margins: Metrics.space2
+        extent: Math.max(Metrics.radiusTag, Metrics.radiusRow - Metrics.space2)
+        active: root.dropHover
     }
-    // The screen the window will land on, empty: a dashed rim, like every workspace that takes it.
-    Item {
-        id: screen
-        x: (root.width - width) / 2
-        y: root.play ? (root.height - height) / 2
-            : root.headerHeight + root.cellPadding + (root.height - root.headerHeight - 2 * root.cellPadding - height) / 2
-        width: root.play ? root.width - 2 * root.cellPadding : root.screenFit.width
-        height: root.play ? root.height - 2 * root.cellPadding : root.screenFit.height
-        DropOutline {
-            anchors.fill: parent
-            anchors.margins: Metrics.space1
-            extent: Math.max(Metrics.radiusTag, Metrics.radiusRow - root.cellPadding - Metrics.space1)
-            active: root.dropHover
-        }
-        Column {
-            anchors.centerIn: parent
-            spacing: Metrics.space2
+    Row {
+        anchors.centerIn: parent
+        spacing: Metrics.space3
+        ContinuousSurface {
+            width: Metrics.controlSmall + Metrics.space2; height: width
+            capsule: true
+            fill: root.dropHover ? Theme.tokens.layerSelected : Theme.tokens.layerHover
             PentadIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.centerIn: parent
                 pixelSize: Metrics.statusIcon
                 source: Qt.resolvedUrl(root.play ? '../../assets/icons/spotlight/game.svg'
                     : '../../assets/icons/material/controls/add-symbolic.svg')
-                color: root.dropHover ? Theme.tokens.accent : Theme.tokens.textMuted
-            }
-            PentadText {
-                visible: root.play
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: root.label
-                textFormat: Text.PlainText; wrapMode: Text.NoWrap
                 color: root.dropHover ? Theme.tokens.text : Theme.tokens.textMuted
             }
+        }
+        PentadText {
+            visible: root.width >= 2 * Metrics.space6 + implicitWidth
+            anchors.verticalCenter: parent.verticalCenter
+            role: 'section'
+            font.weight: root.dropHover ? Font.DemiBold : Font.Medium
+            text: root.label
+            textFormat: Text.PlainText; wrapMode: Text.NoWrap
+            color: root.dropHover ? Theme.tokens.text : Theme.tokens.textMuted
         }
     }
     DropArea {

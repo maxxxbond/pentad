@@ -40,16 +40,42 @@ export function projectWindow(client, workarea, tile) {
 // in as few columns as keep the cards largest; games stand apart in a column of their own at the
 // right, each at its window's shape. The search row spans the cards, with the new-workspace button
 // at its end. `aspect` is height / width of the anchor monitor's work area, `gameAspects[i]` that
-// of game i. While a window is dragged, `newSpace` and `newPlay` make room for one more card at the
-// end of the workspaces and of the Play column: empty fields that take the window to a new workspace
-// of that kind (`newCell`, `newGameCell`, both null when not asked for).
+// of game i. While a window is dragged, `newSpace` and `newPlay` open a wide strip under the
+// workspaces and under the Play column: empty fields that take the window to a new workspace of
+// that kind (`newCell`, `newGameCell`, both null when not asked for).
 export function overviewBoardLayout(width, height, options = {}) {
+    // While a window is dragged a wide drop strip opens under the cards (and one under Play for a
+    // game). It takes the footer's place when there is room below the cards, so nothing moves under
+    // the pointer; only a board that fills the screen gives up a little height for it.
+    const drop = !!(options.newSpace || options.newPlay);
+    const h = Number.isFinite(height) ? Math.max(0, height) : 0;
+    const strip = drop ? Math.round(Math.min(96, Math.max(48, h * 0.09))) : 0;
+    const free = placeBoard(width, height, options, 0);
+    if (!drop) return free;
+    const bottom = Math.max(free.gridHeight, free.playHeight);
+    if (free.y + bottom + free.gap + strip <= h - free.inset) return withStrips(free, options, strip);
+    // Same columns as before, only a little smaller, so the cards keep their places.
+    return withStrips(placeBoard(width, height, options, strip + free.gap - free.footerHeight, free.columns), options, strip);
+}
+
+function withStrips(board, options, strip) {
+    // (No object rest here: Quickshell's QML engine does not parse it.)
+    return Object.assign({}, board, {
+        newCell: options.newSpace && board.gridWidth
+            ? { x: board.x, y: board.y + board.gridHeight + board.gap, width: board.gridWidth, height: strip } : null,
+        newGameCell: options.newPlay
+            ? { x: board.playX, y: board.y + board.playHeight + (board.playHeight ? board.gap : 0), width: board.gameWidth, height: strip } : null,
+    });
+}
+
+function placeBoard(width, height, options, reserve, fixedColumns = 0) {
     const w = Number.isFinite(width) ? Math.max(0, width) : 0;
     const h = Number.isFinite(height) ? Math.max(0, height) : 0;
     const spaceCount = Math.max(0, Math.floor(options.count) || 0);
     const gameCount = Math.max(0, Math.floor(options.games) || 0);
-    const count = spaceCount + (options.newSpace ? 1 : 0);
-    const games = gameCount + (options.newPlay ? 1 : 0);
+    // A new Play space with no games yet still needs its column.
+    const count = spaceCount;
+    const games = gameCount + (options.newPlay && !gameCount ? 1 : 0);
     const valid = value => Number.isFinite(value) && value > 0;
     const aspect = valid(options.aspect) ? options.aspect : 9 / 16;
     const inset = Math.min(36, Math.max(12, Math.min(w, h) * 0.025), w / 8, h / 8);
@@ -60,13 +86,14 @@ export function overviewBoardLayout(width, height, options = {}) {
     const pinnedHeight = options.pinned ? Math.min(36, h * 0.08) : 0;
     const footerHeight = Math.min(32, h * 0.07);
     const innerWidth = Math.max(0, w - 2 * inset);
-    const availableHeight = Math.max(0, h - 2 * inset - barHeight - pinnedHeight - gap - footerHeight);
+    const availableHeight = Math.max(0, h - 2 * inset - barHeight - pinnedHeight - gap - footerHeight - reserve);
     const playWidth = games ? Math.round(Math.min(456, Math.max(Math.min(240, innerWidth / 2), innerWidth * 0.28))) : 0;
     const columnGap = games && count ? Math.min(32, innerWidth / 20) : 0;
     const areaWidth = Math.max(0, innerWidth - playWidth - columnGap);
 
     let best = { columns: 1, rows: Math.max(1, count), cardWidth: 0 };
-    for (let columns = 1; columns <= Math.min(Math.max(1, count), 4); columns++) {
+    const most = Math.min(Math.max(1, count), 4);
+    for (let columns = fixedColumns || 1; columns <= (fixedColumns || most); columns++) {
         const rows = Math.ceil(Math.max(1, count) / columns);
         const fromWidth = (areaWidth - gap * (columns - 1)) / columns;
         const cardHeight = (availableHeight - gap * (rows - 1)) / rows;
@@ -94,7 +121,7 @@ export function overviewBoardLayout(width, height, options = {}) {
     const blockWidth = gridWidth + (gridWidth && gameWidth ? columnGap : 0) + gameWidth;
     const blockHeight = barHeight + pinnedHeight + gap + Math.max(gridHeight, playHeight);
     const x = inset + Math.max(0, Math.floor((innerWidth - blockWidth) / 2));
-    const y = inset + Math.max(0, Math.floor((h - 2 * inset - footerHeight - blockHeight) / 2));
+    const y = inset + Math.max(0, Math.floor((h - 2 * inset - footerHeight - reserve - blockHeight) / 2));
     const contentY = y + barHeight + pinnedHeight + gap;
     const barWidth = gridWidth || gameWidth;
     const cells = Array.from({ length: count }, (_, index) => ({
@@ -111,9 +138,10 @@ export function overviewBoardLayout(width, height, options = {}) {
     });
     return {
         inset, gap, padding, headerHeight, barHeight, pinnedHeight, footerHeight, columns, rows,
-        cells: cells.slice(0, spaceCount), gameCells: gameCells.slice(0, gameCount),
-        newCell: options.newSpace ? cells[spaceCount] : null,
-        newGameCell: options.newPlay ? gameCells[gameCount] : null,
+        cells, gameCells: gameCells.slice(0, gameCount),
+        newCell: null, newGameCell: null,
+        gridWidth, gridHeight, playX, gameWidth,
+        playHeight: gameCount ? Math.floor(gameAspects.slice(0, gameCount).reduce((sum, value) => sum + gameWidth * value, 0)) + gap * (gameCount - 1) : 0,
         search: { x, y, width: Math.max(0, barWidth - barHeight - padding), height: barHeight },
         add: { x: x + Math.max(0, barWidth - barHeight), y, width: barHeight, height: barHeight },
         pinned: { x, y: y + barHeight, width: barWidth, height: pinnedHeight },
@@ -160,4 +188,23 @@ export function dropPlacement(clients, movedAddress, workspaceId, point) {
     const ny = (point.y - (target.y + target.height / 2)) / target.height;
     const direction = Math.abs(nx) >= Math.abs(ny) ? (nx < 0 ? 'l' : 'r') : (ny < 0 ? 'u' : 'd');
     return { target: target.address, direction };
+}
+
+// Where a dragged window will land on a workspace, in global coordinates, so the card can show it
+// before the drop: the half of the tiled window it splits (see dropPlacement), or the whole work
+// area when the workspace has no tiled window to split.
+export function dropGhost(clients, movedAddress, workspaceId, point, workarea) {
+    const area = workarea && [workarea.x, workarea.y, workarea.width, workarea.height].every(Number.isFinite)
+        ? { x: workarea.x, y: workarea.y, width: workarea.width, height: workarea.height } : null;
+    const placement = dropPlacement(clients, movedAddress, workspaceId, point);
+    if (!placement) return area;
+    const target = clients.find(client => client && client.address === placement.target);
+    if (!target) return area;
+    const halfWidth = Math.round(target.width / 2), halfHeight = Math.round(target.height / 2);
+    switch (placement.direction) {
+    case 'l': return { x: target.x, y: target.y, width: halfWidth, height: target.height };
+    case 'r': return { x: target.x + target.width - halfWidth, y: target.y, width: halfWidth, height: target.height };
+    case 'u': return { x: target.x, y: target.y, width: target.width, height: halfHeight };
+    default: return { x: target.x, y: target.y + target.height - halfHeight, width: target.width, height: halfHeight };
+    }
 }
