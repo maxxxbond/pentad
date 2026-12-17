@@ -29,7 +29,7 @@ export const maxGameProfiles = 500;
 // Per game only: the instant replay lengths (logic/instant-replay.mjs LENGTHS), the refresh rates a
 // game can ask its screen for ("max" is the fastest the screen has at its resolution), and the levels
 // of voice chat and music while the game plays.
-export const replayLengths = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
+export const replayLengths = Object.freeze([15, 30, 60, 120, 300, 600, 1200, 3600, 7200]);
 // A game's own replay quality (logic/instant-replay.mjs QUALITIES). Its replay length "off" keeps the
 // background buffer stopped while that game is open; the record key still records it on purpose.
 export const replayQualities = Object.freeze(['standard', 'high', 'ultra']);
@@ -210,6 +210,7 @@ export function launcherRows(report, wanted) {
 
 // "30 s", "2 min" for a replay length.
 export function lengthText(seconds) {
+  if (seconds >= 3600 && seconds % 3600 === 0) return `${seconds / 3600} h`;
   return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
 }
 

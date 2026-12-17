@@ -91,6 +91,26 @@
       "file": "battery-android-alert-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/battery_android_alert/materialsymbolsrounded/battery_android_alert_fill1_20px.svg",
       "sha256": "7700c6516e27e264b3ead3472eeb6f5a1875bd7af8beb05df0f8d15f5b7ee25e"
+    },
+    {
+      "file": "skull-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/skull/materialsymbolsrounded/skull_fill1_20px.svg",
+      "sha256": "e6811642e4da0743da599cba7464e77bb100d0b10fed8f7ab588d32e1b034132"
+    },
+    {
+      "file": "bookmark-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/bookmark/materialsymbolsrounded/bookmark_fill1_20px.svg",
+      "sha256": "ecd07ae7d72b990909c1ad470da7b7110bc8823d5c618e0841c613f161275684"
+    },
+    {
+      "file": "star-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/star/materialsymbolsrounded/star_fill1_20px.svg",
+      "sha256": "f44b380325e9bf43814362f5c7a42931312a4953ed2a5c5e837f99eae7b0f6e5"
+    },
+    {
+      "file": "flag-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/flag/materialsymbolsrounded/flag_fill1_20px.svg",
+      "sha256": "8f205b665578ada088186829559166bc4935cab9a941ba844f1f2cf0338a1805"
     }
   ]
 }

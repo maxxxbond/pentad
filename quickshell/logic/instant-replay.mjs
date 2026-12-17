@@ -12,7 +12,10 @@
 import { familyOf } from './game-care.mjs';
 
 export const RECORDER = 'gpu-screen-recorder';
-export const LENGTHS = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
+// 1 h and 2 h keep the whole session on the disk, to scrub through and cut later.
+export const LENGTHS = Object.freeze([15, 30, 60, 120, 300, 600, 1200, 3600, 7200]);
+// A buffer this long or longer always lives on the disk.
+export const SESSION_SECONDS = 3600;
 export const WHEN = Object.freeze(['games', 'always']);
 export const QUALITIES = Object.freeze(['standard', 'high', 'ultra']);
 export const FRAME_RATES = Object.freeze([30, 60, 120]);
@@ -30,6 +33,11 @@ export const SHARE_LIMIT_MB = 10;
 export const FOLDER = 'Clips';
 // How long saving may take before the island gives up waiting for the clip.
 export const SAVE_TIMEOUT_MS = 15000;
+// A long clip takes longer to write out of a buffer on the disk: 20 ms more per second of clip, so
+// two hours may take close to three minutes.
+export function saveTimeoutMs(seconds) {
+  return SAVE_TIMEOUT_MS + Math.max(0, Math.round(Number(seconds) || 0)) * 20;
+}
 // A recorder that dies sooner than this after starting is not restarted again by itself.
 export const MIN_UPTIME_MS = 10000;
 // A buffer that would need more memory than this is kept on the disk instead (-replay-storage disk).
@@ -169,6 +177,7 @@ export function bufferBytes(settings, width, height) {
 
 // Where the buffer lives: memory, or the disk when it would take more than RAM_LIMIT_BYTES.
 export function bufferStorage(settings, width, height) {
+  if (settings && settings.seconds >= SESSION_SECONDS) return 'disk';
   return bufferBytes(settings, width, height) > RAM_LIMIT_BYTES ? 'disk' : 'ram';
 }
 
@@ -183,6 +192,7 @@ export function formatBytes(bytes) {
 export function formatLength(seconds) {
   const value = Math.max(0, Math.round(seconds || 0));
   if (value < 60) return value + ' s';
+  if (value >= 3600 && value % 3600 === 0) return (value / 3600) + ' h';
   if (value % 60 === 0) return (value / 60) + ' min';
   return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0') + ' min';
 }

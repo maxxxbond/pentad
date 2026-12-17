@@ -234,15 +234,22 @@ QtObject {
         const cam = Timeline.killcam(lastDeath, Date.now(), instantReplay.settings.seconds, instantReplay.startedAt);
         return !!cam && instantReplay.saveLast(cam.save, "", cam.from);
     }
+    // The game's state on the replay timeline (logic/timeline.mjs stateBand): rounds and deaths.
+    function markState(state, label) {
+        if (root.live && root.instantReplay && typeof root.instantReplay.writeMark === "function")
+            root.instantReplay.writeMark("state", label, { source: "adapter", detail: { state: state } });
+    }
     function takeMoment(event) {
         // The end of a round is no highlight: it only lets a waiting break reminder out.
         if (event && event.kind === "round") {
             if (live && gameMode && typeof gameMode.roundEnded === "function") gameMode.roundEnded();
+            root.markState("round", typeof event.label === "string" && event.label ? event.label : "Round over");
             return false;
         }
+        if (event && event.kind === "death") root.markState("dead", typeof event.label === "string" && event.label ? event.label : "Died");
         // Every moment an adapter catches is a mark on the replay timeline, also when no clip is saved for it.
         if (live && instantReplay && typeof instantReplay.writeMark === "function" && event && typeof event.label === "string" && event.label)
-            instantReplay.writeMark("highlight", event.label, { source: "adapter" });
+            instantReplay.writeMark("highlight", event.label, { source: "adapter", detail: { event: typeof event.kind === "string" ? event.kind : "" } });
         if (live && event && event.kind === "death")
             lastDeath = { t: Date.now(), label: typeof event.label === "string" ? event.label : "" };
         if (!highlightsWanted || !instantReplay) return false;

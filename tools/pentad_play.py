@@ -49,7 +49,7 @@ MANGOHUD_OWN = ('MANGOHUD', 'MANGOHUD_CONFIG', 'MANGOHUD_CONFIGFILE', 'MANGOHUD_
 QUALITIES = ('ultra', 'quality', 'balanced', 'performance')
 RATIOS = dict(ultra=1.3, quality=1.5, balanced=1.7, performance=2.0)
 FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
-REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200)
+REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200, 3600, 7200)
 REPLAY_QUALITIES = ('standard', 'high', 'ultra')
 REFRESH_RATES = (60, 75, 100, 120, 144, 165, 180, 240, 280, 360)
 MIX_LEVELS = (0, 10, 25, 50, 75, 100)
