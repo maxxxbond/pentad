@@ -53,8 +53,10 @@ Item {
                 left: well.right
                 leftMargin: Metrics.space2
                 right: parent.right
-                verticalCenter: well.verticalCenter
             }
+            // Level with the well when short; taller words start at its top instead of rising
+            // out of the card.
+            y: Math.max(0, (well.height - implicitHeight) / 2)
             spacing: Metrics.space1 / 2
             PentadText {
                 width: parent.width
