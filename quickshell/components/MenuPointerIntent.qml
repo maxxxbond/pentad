@@ -24,6 +24,9 @@ Item {
     // Outside the menu surfaces points come only from the cursor poll, so a point stays fresh
     // for two poll intervals; a shorter age would let jitter discard every gap sample.
     property int freshPointMaxAge: 2 * cursorPoll.interval
+    // Only Hyprland answers the cursor poll. Elsewhere (Niri, Sway, MangoWC) no point outside the menu
+    // ever arrives, so leaving the anchor and the surface closes the menu once the grace has run out.
+    readonly property bool cursorSampled: !!Hyprland.requestSocketPath
     property var parentIntent: null
     property var inputRegion: null
     property point inputRegionOrigin: Qt.point(0, 0)
@@ -343,7 +346,13 @@ Item {
             return;
         }
         const now = Date.now();
-        if (Number.isFinite(lastObservedAt) && now - lastObservedAt <= freshPointMaxAge) {
+        if (!cursorSampled) {
+            if (!(startedAt > 0)) {
+                startedAt = now;
+                closeTimer.interval = Math.max(0, graceMs);
+                closeTimer.start();
+            }
+        } else if (Number.isFinite(lastObservedAt) && now - lastObservedAt <= freshPointMaxAge) {
             if (pointInSafeRegion(lastPoint, aimTargetItem)) {
                 startedAt = 0;
                 closeTimer.stop();
@@ -487,6 +496,10 @@ Item {
             if (!root.active || !root.pointerDismissEnabled || !root.armed
                 || root.anchorHovered || root.surfaceHovered || root.openChildren > 0
                 || root.draggingOutside) return;
+            if (!root.cursorSampled) {
+                root.requestDismiss("grace-expired-unsampled");
+                return;
+            }
             if (!root.lastPoint || Date.now() - root.lastObservedAt > root.freshPointMaxAge
                 || root.pointInSafeRegion(root.lastPoint, root.aimTargetItem)) {
                 root.startedAt = 0;
