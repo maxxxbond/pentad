@@ -267,7 +267,7 @@ def summarize(schema, user, wanted='english'):
             if isinstance(stat.get('name'), str):
                 values[stat['name']] = data.get('data', 0) if isinstance(data, dict) else 0
     total = unlocked = 0
-    progress = []
+    progress, locked = [], []
     for stat_id, stat in game['stats'].items():
         if not isinstance(stat, dict) or number(stat.get('type_int', stat.get('type'))) not in (4, 5):
             continue
@@ -284,23 +284,24 @@ def summarize(schema, user, wanted='english'):
             if 0 <= index < 32 and mask & (1 << index):
                 unlocked += 1
                 continue
-            rule = bit.get('progress')
-            if not isinstance(rule, dict):
-                continue
-            target = number(rule.get('max_val'))
-            operand = rule.get('value', {}).get('operand1') if isinstance(rule.get('value'), dict) else None
-            if target <= 0 or operand not in values:
-                continue
             display = bit.get('display') if isinstance(bit.get('display'), dict) else {}
             name = localized(display.get('name'), wanted) or str(bit.get('name') or '')
+            # A hidden achievement keeps its name until it is unlocked, as in Steam.
             if not name or number(display.get('hidden')):
                 continue
-            value = max(0, min(target, number(values[operand])))
-            progress.append({'name': name, 'value': value, 'max': target})
+            rule = bit.get('progress')
+            target = number(rule.get('max_val')) if isinstance(rule, dict) else 0
+            operand = rule.get('value', {}).get('operand1') if isinstance(rule, dict) and isinstance(rule.get('value'), dict) else None
+            if target > 0 and operand in values:
+                value = max(0, min(target, number(values[operand])))
+                progress.append({'name': name, 'value': value, 'max': target})
+            else:
+                locked.append({'name': name, 'description': localized(display.get('desc'), wanted)})
     if not total:
         return {}
     progress.sort(key=lambda entry: (-entry['value'] / entry['max'], entry['name']))
-    return {'total': total, 'unlocked': unlocked, 'progress': progress[:3]}
+    # Achievements that Steam keeps no count for: in the game's own order.
+    return {'total': total, 'unlocked': unlocked, 'progress': progress[:3], 'locked': locked[:3]}
 
 
 def achievements(appid):

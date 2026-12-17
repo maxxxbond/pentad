@@ -165,8 +165,13 @@ test('achievements: only what Steam records, the count first, then tracked progr
   const steam = { total: 52, unlocked: 23, progress: [{ name: 'Fifty runs', value: 34, max: 50 }, { name: 'Ten', value: 2, max: 10 },
     { name: 'Third', value: 1, max: 9 }, { name: '', value: 1, max: 2 }] };
   const rows = achievementRows(steam);
-  assert.equal(rows.length, 3, 'the count and at most two in progress');
+  assert.equal(rows.length, 4, 'the count and at most three locked');
   assert.deepEqual(rows[1], { kind: 'achievement', name: 'Fifty runs', value: 34, goal: 50 });
+  assert.deepEqual(rows.map(row => row.kind), ['achievements', 'achievement', 'achievement', 'achievement']);
+  const mixed = achievementRows({ total: 5, unlocked: 2, progress: [{ name: 'Fifty runs', value: 34, max: 50 }],
+    locked: [{ name: 'Beat the boss', description: 'Win against the last boss.' }, { name: '' }] });
+  assert.deepEqual(mixed.slice(1), [{ kind: 'achievement', name: 'Fifty runs', value: 34, goal: 50 },
+    { kind: 'locked', name: 'Beat the boss', description: 'Win against the last boss.' }], 'tracked first, then the rest, no nameless');
   assert.equal(achievementShare({ value: 34, goal: 50 }), 0.68);
   assert.equal(achievementShare({ value: 9, goal: 5 }), 1);
   assert.equal(achievementShare({ value: 1, goal: 0 }), 0);
