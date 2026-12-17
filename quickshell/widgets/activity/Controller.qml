@@ -109,6 +109,8 @@ QtObject {
         property real notchLead: 0
         property string notchOutput: ""
         readonly property var timerState: root.timerState
+        // The length a timer starts with, so the notch can show it before it starts.
+        readonly property int timerSeconds: root.timerController ? root.timerController.settings.defaultDurationSeconds || 1500 : 0
         function timerCommand(action) { return root.timerCommand(action); }
     }
     readonly property QtObject serviceFacade: QtObject {
