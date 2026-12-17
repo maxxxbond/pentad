@@ -301,6 +301,41 @@ export function capturesOf(captures, game) {
   return game ? list.filter(capture => capture.game === game) : list;
 }
 
+// --- How it starts ----------------------------------------------------------------------------------
+// tools/pentad_launch_advice.py's answer for a Steam game ({ tool, toolDefault, options, rating }), as
+// facts for the game page ({ value, label } in English source text) and one tip, or ''.
+
+const tierNames = Object.freeze({ platinum: 'Platinum', gold: 'Gold', silver: 'Silver', bronze: 'Bronze', borked: 'Borked', native: 'Native' });
+const tierRank = Object.freeze({ borked: 0, bronze: 1, silver: 2, gold: 3, platinum: 4, native: 5 });
+
+// "9.0", "Experimental", "GE 9-20" for Steam's name of a compatibility tool.
+export function toolName(name) {
+  const value = String(name || '');
+  let match = /^proton_(\d+)$/.exec(value);
+  if (match) return match[1] + '.0';
+  match = /^proton_(experimental|hotfix|next)$/.exec(value);
+  if (match) return match[1].charAt(0).toUpperCase() + match[1].slice(1);
+  match = /^GE-Proton(.+)$/.exec(value);
+  if (match) return 'GE ' + match[1];
+  return value.slice(0, 16);
+}
+
+export function launchAdvice(info) {
+  const value = isObject(info) ? info : {};
+  const facts = [];
+  const rating = isObject(value.rating) && tierNames[value.rating.tier] ? value.rating : null;
+  if (rating) facts.push({ value: tierNames[rating.tier], label: 'on ProtonDB', tier: rating.tier });
+  const tool = typeof value.tool === 'string' && value.tool ? value.tool : typeof value.toolDefault === 'string' ? value.toolDefault : '';
+  if (tool) facts.push({ value: toolName(tool), label: value.tool ? 'Proton for it' : 'Proton' });
+  let tip = '';
+  if (rating && rating.tier === 'borked') tip = 'Reports on ProtonDB say it does not start on Linux.';
+  else if (rating && rating.tier === 'bronze') tip = 'It runs poorly for many; Proton Experimental or GE-Proton may help.';
+  else if (rating && tierNames[rating.trending] && tierRank[rating.trending] + 2 <= tierRank[rating.tier])
+    tip = 'Recent reports are worse than older ones; a recent update may have broken something.';
+  const options = typeof value.options === 'string' ? value.options.trim() : '';
+  return { facts, tip, options };
+}
+
 // --- Moment tags ----------------------------------------------------------------------------------
 // What a game adapter caught in a clip ('3 kills', 'Ace'), as tools/pentad_clip_brand.py `note` keeps it
 // in $XDG_STATE_HOME/pentad/clip-moments.json: { "<clip file name>": "<text>" }. A clip's exports carry
