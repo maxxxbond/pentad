@@ -484,8 +484,9 @@ Item {
     // The island hugs what it shows: the idle logo, the player at its fixed width, or an activity at the
     // width of its row. The resting size springs between states; the karaoke overhang grows from it.
     readonly property real activityWidth: Math.min(activityRow.maximumWidth, activityRow.implicitWidth)
-    property real restWidth: player ? 240 : activity ? activityWidth : Metrics.logo
-    Behavior on restWidth { PentadSpatialAnimation {} }
+    // Its sizes and its parts' coming and going follow on springs stepped with the screen's frames.
+    readonly property real restWidth: restWidthSpring.value
+    PentadSpringValue { id: restWidthSpring; to: root.player ? 240 : root.activity ? root.activityWidth : Metrics.logo; rest: 0.05 }
     // Under a transparent bar the island sits in its capsule one layer padding in from the edge, at
     // the height of every inner capsule on that bar (the logo's, the telemetry's, the tools').
     property real restHeight: pill && services.config.documents.layout.barTransparent !== true ? Metrics.space6 : Metrics.logo
@@ -506,10 +507,10 @@ Item {
         value: Math.max(Metrics.space6, Math.min(sideRow.maximumWidth, sideRow.implicitWidth))
         restoreMode: Binding.RestoreNone
     }
-    property real sideWidth: sideRestWidth
-    Behavior on sideWidth { PentadSpatialAnimation {} }
-    property real sideProgress: sideView && !notchOpen ? 1 : 0
-    Behavior on sideProgress { PentadSpatialAnimation {} }
+    readonly property real sideWidth: sideWidthSpring.value
+    PentadSpringValue { id: sideWidthSpring; to: root.sideRestWidth; rest: 0.05 }
+    readonly property real sideProgress: sideSpring.value
+    PentadSpringValue { id: sideSpring; to: root.sideView && !root.notchOpen ? 1 : 0 }
     // The bubble is gone by a third of the notch's lead, before the row spreads over its place.
     // Its room goes with it: left to fold on its own clock, it pushed the bar's neighbours too far out and back.
     readonly property real sideShown: Math.min(sideProgress, Math.max(0, 1 - 3 * notchProgress))
@@ -517,8 +518,8 @@ Item {
     readonly property real mainX: 0
     readonly property real sideX: mainX + mainWidth + sideGap
     // The light stands after everything else, at the island's end; while the notch is open its row holds it.
-    property real lightProgress: !!importantLight && importantLight.visible && !notchOpen ? 1 : 0
-    Behavior on lightProgress { PentadSpatialAnimation {} }
+    readonly property real lightProgress: lightSpring.value
+    PentadSpringValue { id: lightSpring; to: !!root.importantLight && root.importantLight.visible && !root.notchOpen ? 1 : 0 }
     readonly property real lightWidth: Math.max(Metrics.space6, lightCell.width + Metrics.space1 * 2)
     readonly property real lightRoom: (sideGap + lightWidth) * Math.min(lightProgress, Math.max(0, 1 - 3 * notchProgress))
     readonly property real lightX: mainX + mainWidth + sideRoom + sideGap
