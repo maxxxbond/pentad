@@ -798,9 +798,10 @@ QtObject {
         onExited: function(code) {
             const done = capture;
             root.thumbnailQueue = root.thumbnailQueue.slice(1);
-            // ffmpeg refuses to overwrite (-n) and exits with 1: an existing thumbnail counts as made.
-            if (done && code <= 1) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: true });
-            else if (done) console.warn("InstantReplay: no thumbnail for", done.path, "ffmpeg exit", code, String(thumbnailErrors.text || "").trim());
+            const errors = String(thumbnailErrors.text || "").trim();
+            // ffmpeg refuses to overwrite (-n): an existing thumbnail counts as made.
+            if (done && Rules.thumbnailMade(code, errors)) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: true });
+            else if (done) console.warn("InstantReplay: no thumbnail for", done.path, "ffmpeg exit", code, errors);
             Qt.callLater(root.nextThumbnail);
         }
     }

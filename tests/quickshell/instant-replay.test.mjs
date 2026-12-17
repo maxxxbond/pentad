@@ -4,7 +4,7 @@ import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
-  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
+  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
 } from '../../quickshell/logic/instant-replay.mjs';
 import { parseDocument, defaults } from '../../quickshell/logic/config.mjs';
 import { feedbackFor } from '../../quickshell/logic/tool-feedback.mjs';
@@ -148,6 +148,14 @@ test('clip pictures are made large enough to stay sharp on a 4K hub', () => {
   assert.ok(argv.includes('scale=' + THUMBNAIL_WIDTH + ':-2:flags=lanczos'), 'scaled down to the shown width, never up from a small one');
   assert.equal(argv[argv.indexOf('-q:v') + 1], '2', 'little JPEG loss');
   assert.equal(argv.at(-1), '/c/a.jpg');
+});
+
+test('a thumbnail already in the cache counts as made, whatever exit code ffmpeg uses for it', () => {
+  assert.equal(thumbnailMade(0, ''), true);
+  assert.equal(thumbnailMade(1, ''), true, 'older ffmpeg leaves with 1 when it will not overwrite');
+  assert.equal(thumbnailMade(239, "File '/c/a.jpg' already exists. Exiting."), true, 'newer ffmpeg leaves with the EEXIST code');
+  assert.equal(thumbnailMade(239, 'Invalid data found when processing input'), false);
+  assert.equal(thumbnailMade(187, ''), false);
 });
 
 test('the clip editor hands trims, GIFs and vertical videos to the file tools', () => {
