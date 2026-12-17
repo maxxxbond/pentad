@@ -284,6 +284,14 @@ Item {
     // away in step with the card instead of on a clock of its own.
     readonly property real notchProgress: !expanded && services.activity && services.activity.notchOutput === outputId
         ? Math.max(0, Math.min(1, services.activity.notchLead || 0)) : 0
+    // The room this island has made for its notch's row, for the panel that draws the row over it.
+    Binding {
+        target: root.services.activity
+        property: 'notchRoom'
+        when: !!root.services.activity && root.services.activity.notchRoom !== undefined && root.services.activity.notchOutput === root.outputId
+        value: root.implicitWidth
+        restoreMode: Binding.RestoreNone
+    }
     // Important notifications (logic/important.mjs): their light is the island's last cell and the
     // notch row's last item; a press on it opens their scene.
     readonly property var importantLight: services.notifications && services.notifications.importantLight

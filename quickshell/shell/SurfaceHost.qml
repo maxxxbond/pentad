@@ -178,16 +178,17 @@ PanelWindow {
     // of it stays inside the shadow room and leaves the bar seam and screen edges where they are.
     // Only the outline deforms, by transforms on pieces that keep their shape; content is not scaled.
     readonly property real travelLength: sideSurface ? attached.width : outline.height
-    PentadJelly { id: jelly; velocity: popup.slideVelocity * popup.travelLength; extent: popup.travelLength; active: popup.open }
+    PentadJelly { id: jelly; frameItem: keyOwner; velocity: popup.slideVelocity * popup.travelLength; extent: popup.travelLength; active: popup.open }
     // Half the shadow's blur stays clear past a deformed edge, so the shadow fades out before the window edge.
     readonly property int jellyMargin: Math.round(Metrics.overlayShadowBlur / 2)
     // The smooth motion style fades the content in as the surface arrives; jelly keeps it whole.
     readonly property real contentReveal: jelly.reveal(travel)
     readonly property bool surfaceMoving: slideIn.running || slideOut.running || !jelly.resting
-    PentadTravel { id: slideIn; target: popup; to: 1 }
+    PentadTravel { id: slideIn; target: popup; frameItem: keyOwner; to: 1 }
     PentadTravel {
         id: slideOut
         target: popup
+        frameItem: keyOwner
         to: 0
         onFinished: popup.open = false
     }

@@ -68,7 +68,7 @@ Switch {
         stiffness: SpringLogic.toggleSprings.stretch[0]
         damping: SpringLogic.toggleSprings.stretch[1]
     }
-    FrameAnimation {
+    PentadFrameClock {
         running: control.visible && !(positionSpring.settled && stretchSpring.settled)
         onTriggered: {
             positionSpring.advance(frameTime);

@@ -352,6 +352,31 @@ export const NOTCH_STARTERS = Object.freeze([
 ]);
 // The row holds at most this many items with its starters, so it never grows wider than the player.
 export const NOTCH_ITEMS_MAX = 4;
+
+// The notch on its way out of the bar and back. `shown` of `whole` px of it (the tab's part on the bar
+// and the card) are out so far.
+// The island makes room for the row ahead of the card: all of it by the time under half the notch is
+// out, slowly enough that its neighbours are seen to step aside.
+export const NOTCH_LEAD = 2.2;
+const share = value => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+export function notchLead(shown, whole) {
+    return whole > 0 ? share(NOTCH_LEAD * shown / whole) : 1;
+}
+// The row takes over from the island's own face in the second half of that lead (the face goes in the
+// first), so the two never show through each other.
+export function rowFace(lead) {
+    return share(2 * lead - 1);
+}
+// The row's other items come in while the card passes the middle of its way, and go the same way back.
+export function rowShare(shown, height) {
+    return height > 0 ? share((shown / height - 0.4) / 0.4) : 1;
+}
+// How wide the row may show on the bar, centred, in px (-1: all of it): the room the island has made
+// (`room` px wide, its capsule's ends `inset` px round), until the lead is whole.
+export function barReveal(lead, room, inset, width) {
+    if (!(lead < 1) || !(room > 0) || !(width > 0)) return -1;
+    return Math.max(0, Math.min(width, room - 2 * Math.max(0, inset || 0)));
+}
 // The row with its starters: those this shell can start (`can[start]`) and that do not run now
 // (`running[start]`, or an item of their kind), in the room left up to NOTCH_ITEMS_MAX. They stand
 // before the important light, which stays last. A row with nothing that runs gets none.

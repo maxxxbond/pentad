@@ -379,3 +379,26 @@ test('a starter in the row opens its scene with a Start button instead of starti
   const record = Panel.sceneView(row[3].activity, { recording: true });
   assert.deepEqual(record.actions.map(action => action.id), ['start-recording']);
 });
+
+test('the island makes room ahead of the card and the row follows it', () => {
+  assert.equal(Panel.notchLead(0, 480), 0);
+  assert.equal(Panel.notchLead(480 / Panel.NOTCH_LEAD, 480), 1);
+  assert.equal(Panel.notchLead(480, 480), 1);
+  assert.equal(Panel.notchLead(10, 0), 1);
+  assert.ok(Panel.notchLead(100, 480) > 0.4 && Panel.notchLead(100, 480) < 0.5);
+  assert.equal(Panel.rowFace(0.5), 0);
+  assert.equal(Panel.rowFace(0.75), 0.5);
+  assert.equal(Panel.rowFace(1), 1);
+  assert.equal(Panel.rowShare(0, 400), 0);
+  assert.equal(Panel.rowShare(160, 400), 0);
+  assert.ok(Math.abs(Panel.rowShare(240, 400) - 0.5) < 1e-9);
+  assert.equal(Panel.rowShare(400, 400), 1);
+});
+
+test('the row shows on the bar only as wide as the island has made room', () => {
+  assert.equal(Panel.barReveal(1, 440, 18, 575), -1);
+  assert.equal(Panel.barReveal(0.5, 0, 18, 575), -1);
+  assert.equal(Panel.barReveal(0, 240, 18, 575), 204);
+  assert.equal(Panel.barReveal(0.5, 20, 18, 575), 0);
+  assert.equal(Panel.barReveal(0.9, 900, 18, 575), 575);
+});

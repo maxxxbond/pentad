@@ -248,7 +248,7 @@ Item {
         }
         onAnimateGeometryChanged: if (!animateGeometry && root.exposure <= 0 || Theme.tokens.reducedMotion) landGlide()
         Component.onCompleted: landGlide()
-        FrameAnimation {
+        PentadFrameClock {
             running: bubble.gliding
             onTriggered: {
                 if (!bubble.animateGeometry) { bubble.landGlide(); return; }

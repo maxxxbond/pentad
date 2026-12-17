@@ -126,8 +126,11 @@ Item {
     property real wipe: -1
     // How far the other items have come in (0..1), after the island's own face has gone.
     property real rowShown: 1
+    // How far the row has taken over from the island's own face (0..1).
+    property real faceShown: 1
     Item {
         id: unrolled
+        opacity: root.faceShown
         width: root.width
         height: root.wipe < 0 ? tabFace.height : Math.min(tabFace.height, root.wipe)
         clip: root.wipe >= 0

@@ -111,7 +111,7 @@ Control {
         damping: root.springDamping
         target: root.currentIndex
     }
-    FrameAnimation {
+    PentadFrameClock {
         running: !spring.settled && !drag.active
         onTriggered: spring.advance(frameTime)
     }

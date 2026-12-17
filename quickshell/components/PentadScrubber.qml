@@ -204,7 +204,7 @@ Control {
         target: root.active ? 1 : 0
     }
     // Runs only while the capsule moves; a scrubber at rest does no work.
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && !thumbSpring.settled
         onTriggered: thumbSpring.advance(frameTime)
     }

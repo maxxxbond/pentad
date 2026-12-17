@@ -108,6 +108,9 @@ QtObject {
         // output's island makes room in step with it, so the row never stands over its neighbours.
         property real notchLead: 0
         property string notchOutput: ""
+        // How wide that output's island is on the bar now, in px, from the island: the notch's row shows no
+        // wider than this until the island has made all its room.
+        property real notchRoom: 0
         readonly property var timerState: root.timerState
         // The length a timer starts with, so the notch can show it before it starts.
         readonly property int timerSeconds: root.timerController ? root.timerController.settings.defaultDurationSeconds || 1500 : 0
