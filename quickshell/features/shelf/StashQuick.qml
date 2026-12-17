@@ -110,7 +110,7 @@ Item {
     }
 
     Connections {
-        target: root.shelf
+        target: root.shelf || null
         function onCommandFinished(requestId, result) {
             if (root.pendingRequests.indexOf(requestId) < 0)
                 return;

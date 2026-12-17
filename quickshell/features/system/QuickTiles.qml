@@ -115,7 +115,7 @@ QtObject {
     }
 
     property Connections desktopReplies: Connections {
-        target: root.services.desktop
+        target: root.services.desktop || null
         function onCommandFinished(requestId, result) {
             if (!root.tailscaleRequest || requestId !== root.tailscaleRequest) return;
             root.tailscaleRequest = "";
