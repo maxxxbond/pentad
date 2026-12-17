@@ -320,7 +320,8 @@ Item {
             timer: !!services.activity && typeof services.activity.timerCommand === "function",
             activity: !!(stashServices && stashServices.toolWorkspace && stashServices.popups),
             notifications: !!(stashServices && stashServices.popups),
-            steam: !!(stashServices && stashServices.gameHub)
+            steam: !!(stashServices && stashServices.gameHub),
+            report: !!(stashServices && stashServices.gameDiagnostics)
         })
     // A starter in the row: focus shows as its card under the player, the timer as its own item; a
     // recording first picks what to record, so the notch steps out of its way.
@@ -363,6 +364,13 @@ Item {
             stashServices.popups.open("right", outputId);
             if (stashServices.gameMode)
                 stashServices.gameMode.clearMissed();
+        } else if (id === "copy-game-report" && stashServices.gameDiagnostics && sceneActivity) {
+            stashServices.gameDiagnostics.copyReport(sceneActivity);
+        } else if (id === "open-game-report" && stashServices.gameDiagnostics && sceneActivity) {
+            stashServices.gameDiagnostics.openReport(sceneActivity);
+            closeRequested();
+        } else if (id === "dismiss-game-report" && stashServices.gameDiagnostics && sceneActivity) {
+            stashServices.gameDiagnostics.dismiss(sceneActivity);
         } else if (id === "show-activity" && stashServices.toolWorkspace) {
             stashServices.toolWorkspace.showActivity();
             stashServices.popups.open("left", outputId);

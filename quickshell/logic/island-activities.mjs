@@ -2,6 +2,7 @@ import { deviceIcon } from './accessories.mjs';
 import { formatTimer } from './clock.mjs';
 import { workingTitle } from './tool-feedback.mjs';
 import { duration } from './focus-session.mjs';
+import { causeText } from './game-diagnostics.mjs';
 
 // How long a passing event (a charger plugged in, a device connected) holds the island before the
 // island goes back to what it showed.
@@ -94,8 +95,11 @@ export function gameSummaryEvent(summary) {
   if (!summary || summary.kind !== 'game-summary' || !summary.title) return null;
   const event = { kind: 'game-summary', title: String(summary.title), played: Math.max(0, Math.floor(summary.played || 0)),
     captures: Math.max(0, Math.floor(summary.captures || 0)) };
-  for (const key of ['fps', 'low1', 'temperature', 'peak', 'highlights'])
+  for (const key of ['fps', 'low1', 'temperature', 'peak', 'highlights', 'stutters'])
     if (Number.isFinite(summary[key]) && summary[key] > 0) event[key] = Math.floor(summary[key]);
+  // Why it stuttered (logic/game-diagnostics.mjs summaryFacts).
+  if (event.stutters > 0 && typeof summary.lagCause === 'string')
+    Object.assign(event, { lagCause: summary.lagCause, lagName: String(summary.lagName || '') });
   return event;
 }
 
@@ -153,9 +157,12 @@ export function opensActivity(activity) {
 // `elsewhere` lists the kinds a bar widget of their own shows (widgetKinds), so the island leaves them out.
 export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
   recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
-  downloads = null, elsewhere = [] } = {}) {
+  downloads = null, reports = [], elsewhere = [] } = {}) {
   const list = [];
   if (transient && transient.until > now) list.push(transient);
+  // A game that crashed or stuttered (logic/game-diagnostics.mjs reportCards), until it is dismissed.
+  for (const card of Array.isArray(reports) ? reports : [])
+    if (card && (card.kind === 'game-crash' || card.kind === 'game-lag') && card.id) list.push(card);
   if (recording) {
     const elapsed = recordingSince > 0 ? Math.max(0, Math.floor((now - recordingSince) / 1000)) : 0;
     // What is recorded (the screen or a game) and its sound (capture.mjs recordingAudioModes), for the scene.
@@ -340,6 +347,7 @@ export function compactValue(activity) {
     // The device's battery is the rim of its disc; the name is the fact.
     case 'device': return String(activity.label || '') || (activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`);
     case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
+    case 'game-lag': return String(activity.count);
     // The meeting's name is the fact; a long one is cut so the island stays narrow.
     case 'meeting': return activity.title.length > 20 ? activity.title.slice(0, 19).replace(/\s+$/, '') + '…' : activity.title;
     default: return '';
@@ -362,8 +370,11 @@ function capsuleText(activity, view, text) {
       const parts = [activity.title, text('Played {time}', { time: duration(activity.played, text) })];
       if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
       if (activity.temperature > 0) parts.push(text('GPU {degrees} °C', { degrees: activity.temperature }));
+      if (activity.stutters > 0) parts.push(causeText(activity.lagCause, activity.lagName, text));
       return join(parts);
     }
+    case 'game-crash':
+    case 'game-lag': return join([view.title, view.detail]);
     case 'timer': return activity.status === 'paused' ? text('Paused') : activity.status === 'finished' ? text('Timer finished') : '';
     case 'game-reminder':
     case 'game-played':
@@ -416,6 +427,15 @@ function describe(activity, text, plural) {
           detail: text('Playing for {time}', { time: duration(activity.played, text) }) }
         : { icon: 'controls/coffee', tone: 'warning', title: text('Time for a break?'),
           detail: text('Playing for {time}', { time: duration(activity.played, text) }) };
+    case 'game-crash':
+      return { icon: 'activity/error', tone: 'error',
+        title: activity.title ? text(activity.early ? '{game} did not start' : '{game} crashed', { game: activity.title })
+          : text(activity.early ? 'The game did not start' : 'The game crashed'),
+        detail: causeText(activity.cause, activity.name, text), hoverIcon: 'activity/error', hoverTitle: text('Show what happened') };
+    case 'game-lag':
+      return { icon: 'controls/speed', tone: 'warning',
+        title: plural(activity.count, '{count} stutter', '{count} stutters') + (activity.title ? ` · ${activity.title}` : ''),
+        detail: causeText(activity.cause, activity.name, text), hoverIcon: 'controls/speed', hoverTitle: text('Show why') };
     case 'game-played':
       return { icon: 'activity/sports-esports', tone: 'text', title: activity.title,
         detail: text('Played {time}', { time: duration(activity.played, text) }) };
@@ -424,6 +444,7 @@ function describe(activity, text, plural) {
       if (activity.fps > 0) parts.push(text('{fps} FPS', { fps: activity.fps }));
       if (activity.low1 > 0) parts.push(text('1% low {fps}', { fps: activity.low1 }));
       if (activity.temperature > 0) parts.push(text('GPU {degrees} °C', { degrees: activity.temperature }));
+      if (activity.stutters > 0) parts.push(plural(activity.stutters, '{count} stutter', '{count} stutters'));
       if (activity.captures > 0) parts.push(plural(activity.captures, '{count} capture', '{count} captures'));
       const view = { icon: 'activity/trophy', tone: 'warning', title: activity.title, detail: parts.join(' · ') };
       return activity.captures > 0 ? Object.assign(view, { hoverIcon: 'activity/replay', hoverTitle: text('Show captures') }) : view;

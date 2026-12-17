@@ -121,6 +121,13 @@ Item {
         ignoreUnknownSignals: true
         function onSummaryReady(summary) { root.showTransient(IslandLogic.gameSummaryEvent(summary)); }
     }
+    Connections {
+        target: root.services.gameDiagnostics || null
+        ignoreUnknownSignals: true
+        function onCopied(card) { root.showTransient(IslandLogic.toolResultEvent({ tone: 'success', title: root.text('Report copied'), detail: card && card.title ? card.title : '' })); }
+    }
+    // A game that crashed or stuttered, until its card is dismissed (services.gameDiagnostics).
+    readonly property var gameReports: services.gameDiagnostics && Array.isArray(services.gameDiagnostics.cards) ? services.gameDiagnostics.cards : []
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: {
@@ -179,13 +186,13 @@ Item {
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
+        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports, elsewhere: kindsElsewhere })
     // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
     // centerProcesses picks and orders them); passing notices stay on the island.
     readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null })
+        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
     function publishProcesses() {
         if (services.activity && services.activity.processes !== undefined)
             services.activity.processes = panelActivities;

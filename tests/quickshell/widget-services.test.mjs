@@ -17,7 +17,7 @@ test('the widget services facade forwards every container member except the work
 
   assert.deepEqual([...withheld], ['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram'],
     'only the worker, the Models page state, drag motion, the game launch option, the window mode, game adapters, the interface sounds, the firewall, privacy and compressed memory are withheld');
-  assert.deepEqual([...builtinOnly], ['chat', 'assistant', 'changeJournal']);
+  assert.deepEqual([...builtinOnly], ['chat', 'assistant', 'changeJournal', 'gameDiagnostics']);
   assert.deepEqual([...forwarded, ...builtinOnly, ...withheld, 'capabilities'].sort(), [...properties].sort(),
     'a member added to Services.qml must be forwarded (or deliberately withheld) in logic/widget-services.mjs');
   assert.deepEqual([...forwardedFunctions].sort(), functions);

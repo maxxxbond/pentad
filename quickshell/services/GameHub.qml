@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/game-hub.mjs" as Hub
 import "../logic/game-adapters.mjs" as Adapters
+import "../logic/game-diagnostics.mjs" as Diagnostics
 import "../logic/game-graphics.mjs" as Graphics
 import "../logic/display-layout.mjs" as Layout
 import "../logic/sound-mix.mjs" as Mix
@@ -37,6 +38,7 @@ QtObject {
     property var gameMode
     property var instantReplay
     property var adapters
+    property var diagnostics
     property var audio
     property var desktop
     property var jobs
@@ -68,8 +70,14 @@ QtObject {
         if (!game) return "";
         return profileKeys[game.address] || Hub.keyFromClass(game.key) || "";
     }
-    onGamesChanged: { resolveKeys(); trackSessions(); }
-    onPidsChanged: resolveKeys()
+    onGamesChanged: { resolveKeys(); trackSessions(); watchGames(); }
+    onPidsChanged: { resolveKeys(); watchGames(); }
+    // Game diagnostics (services/GameDiagnostics.qml) watches each open game once its process is known.
+    function watchGames() {
+        if (!live || !diagnostics || typeof diagnostics.sync !== "function") return;
+        diagnostics.sync(games.map(game => ({ address: game.address, pid: Number(pids[game.address]) || 0,
+            since: Number(game.since) || Date.now(), key: keyOf(game) })));
+    }
     function resolveKeys() {
         if (!live || !helpersDir || keyProbe.running) return;
         const asked = [];
@@ -260,11 +268,15 @@ QtObject {
         if (refreshed && refreshed.address === where) restoreRefresh();
         flushPlayTime();
         const played = Math.max(0, Math.floor((Date.now() - ended.since) / 1000));
+        // A crash in the first seconds is reported too, so this comes before the summary's own limit.
+        const reporting = live && !!diagnostics && typeof diagnostics.finish === "function"
+            && diagnostics.finish(where, ended.since, ended.key || "", ended.title);
         if (!live || !settings.summary || played < 60) return;
         const summary = Hub.sessionSummary({ title: ended.title, played: played, temperature: Hub.temperatureStats(ended.temperatures),
             captures: ended.captures, highlights: ended.highlights });
         if (!summary) return;
         summary.key = ended.key || "";
+        if (reporting) summary.address = where;
         if (settings.frameStats && helpersDir) {
             const probe = framesComponent.createObject(root, { summary: summary,
                 command: ["python3", helpersDir + "/pentad_game_stats.py", "frames", String(Math.floor(ended.since / 1000))] });
@@ -273,7 +285,46 @@ QtObject {
                 return;
             }
         }
-        summaryReady(summary);
+        announce(summary);
+    }
+    // The summary waits for the game's diagnostics report, which adds its stutters and their cause;
+    // a report that takes too long is left out.
+    property var heldSummaries: ({})
+    function announce(summary) {
+        const where = summary.address || "";
+        delete summary.address;
+        if (where && diagnostics && diagnostics.pending && diagnostics.pending[where]) {
+            heldSummaries = Object.assign({}, heldSummaries, { [where]: summary });
+            heldTimer.restart();
+            return;
+        }
+        summaryReady(Object.assign(summary, where && lastReports[where] ? Diagnostics.summaryFacts(lastReports[where]) : {}));
+    }
+    property var lastReports: ({})
+    property Timer heldTimer: Timer {
+        interval: 12000
+        onTriggered: {
+            const held = root.heldSummaries;
+            root.heldSummaries = ({});
+            for (const where of Object.keys(held)) root.summaryReady(held[where]);
+        }
+    }
+    property Connections reports: Connections {
+        target: root.diagnostics || null
+        ignoreUnknownSignals: true
+        function onReported(address, report) {
+            if (!address) return;
+            const held = root.heldSummaries[address];
+            if (!held) {
+                // The frame rate is still being read: announce() adds the report when it gets there.
+                root.lastReports = { [address]: report };
+                return;
+            }
+            const next = Object.assign({}, root.heldSummaries);
+            delete next[address];
+            root.heldSummaries = next;
+            root.summaryReady(Object.assign(held, Diagnostics.summaryFacts(report)));
+        }
     }
     property Component framesComponent: Component {
         Process {
@@ -292,7 +343,7 @@ QtObject {
                 }
                 const summary = Object.assign({}, frames.summary);
                 if (stats && stats.fps > 0) Object.assign(summary, { fps: Math.round(stats.fps), low1: Math.round(stats.low1 || 0) });
-                root.summaryReady(summary);
+                root.announce(summary);
                 frames.destroy();
             }
         }
@@ -318,8 +369,12 @@ QtObject {
         target: root.desktop || null
         ignoreUnknownSignals: true
         function onToolFinished(kind, result) {
-            if (["replay", "game-record", "game-shot"].indexOf(kind) >= 0 && result && result.ok)
+            if (["replay", "game-record", "game-shot"].indexOf(kind) >= 0 && result && result.ok) {
                 root.addToSession(root.currentGame, "captures");
+                // A saved clip costs the processor a moment: a stutter right after it is explained.
+                if (root.diagnostics && typeof root.diagnostics.note === "function")
+                    root.diagnostics.note(kind === "replay" ? "clip-saved" : kind === "game-shot" ? "screenshot" : "");
+            }
         }
     }
 
@@ -368,7 +423,11 @@ QtObject {
     property Connections playing: Connections {
         target: root.gameMode || null
         ignoreUnknownSignals: true
-        function onPlayingChanged() { root.tick(); }
+        function onPlayingChanged() {
+            root.tick();
+            if (root.diagnostics && typeof root.diagnostics.note === "function" && root.games.length)
+                root.diagnostics.note(root.gameMode.playing ? "focus-back" : "focus-lost");
+        }
     }
     property FileView playFile: FileView {
         path: root.countPlayTime ? root.stateRoot + "/play-time.json" : ""
