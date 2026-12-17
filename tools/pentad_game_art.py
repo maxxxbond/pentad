@@ -9,22 +9,29 @@
                                         away, as a PNG in Pentad's cache: {"cutout": "/path.png"}, or
                                         {"cutout": "", "reason": "missing"|"poor"|"failed"}.
   pentad_game_art.py achievements APPID the Steam achievements of that game as Steam keeps them on this
-                                        PC: {"total": 52, "unlocked": 23, "progress": [{"name", "value",
-                                        "max"}]} (the locked ones that count towards a number, nearest
-                                        first), or {} when Steam has nothing for it.
+                                        PC: {"total": 52, "unlocked": 23, "items": [{"name",
+                                        "description", "icon", "gray", "unlocked", "time", "percent",
+                                        "hidden"}]}, or {} when Steam has nothing for it.
 
 The cut-out runs once per picture and is kept; a picture whose cut-out would not stand out of the
 frame (nothing at the bottom edge, nothing near the top, almost all or almost nothing kept) is
 marked poor and the hub shows the art inside its frame. Achievements are read from Steam's own
-stats cache (appcache/stats), with no account key and nothing sent anywhere.
+stats cache (appcache/stats), with no account key and nothing about the player sent anywhere. Their
+pictures (Steam's CDN) and the share of players that have each (Steam's public statistics, kept for
+a day) are fetched by the game's app id alone and kept in $XDG_CACHE_HOME/pentad/achievements; with
+no network the hub shows what it has.
 """
+import concurrent.futures
 import hashlib
 import json
 import locale
 import os
+import re
 import struct
 import subprocess
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 HOME = Path.home()
@@ -37,6 +44,10 @@ REMBG = 'rembg[cpu]>=2.0.60,<3'
 STEAM_ROOTS = ('.local/share/Steam', '.steam/steam', '.steam/root',
                '.var/app/com.valvesoftware.Steam/.local/share/Steam')
 MAX_STATS_BYTES = 8 * 1024 * 1024
+# Achievement pictures and the share of players that have each, both public, from Steam.
+ACHIEVEMENTS = Path(os.environ.get('XDG_CACHE_HOME') or HOME / '.cache') / 'pentad' / 'achievements'
+ICON_URL = 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/{appid}/{name}'
+PERCENT_URL = 'https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid={appid}'
 # Steam's language names for the locales Pentad has translations or users for; English otherwise.
 STEAM_LANGUAGES = {
     'uk': 'ukrainian', 'de': 'german', 'fr': 'french', 'es': 'spanish', 'it': 'italian',
@@ -254,20 +265,16 @@ def load(path):
 
 
 def summarize(schema, user, wanted='english'):
-    """The achievements of one game from its schema and the player's stats (both read_kv output)."""
+    """The achievements of one game from its schema and the player's stats (both read_kv output):
+    {"total", "unlocked", "items": [{"name", "description", "icon", "gray", "unlocked", "time",
+    "hidden"}]} with icon/gray Steam's picture names, time the unlock in ms (0 when Steam keeps none).
+    A hidden locked one keeps its secret, as in Steam: no name, no description."""
     game = next((entry for entry in schema.values() if isinstance(entry, dict) and isinstance(entry.get('stats'), dict)), None)
     if not game:
         return {}
     cache = user.get('cache', user) if isinstance(user, dict) else {}
-    # The player's numbers by the stat's API name, for the achievements that count towards one.
-    values = {}
-    for stat_id, stat in game['stats'].items():
-        if isinstance(stat, dict) and number(stat.get('type_int', stat.get('type'))) in (1, 2):
-            data = cache.get(stat_id)
-            if isinstance(stat.get('name'), str):
-                values[stat['name']] = data.get('data', 0) if isinstance(data, dict) else 0
     total = unlocked = 0
-    progress, locked = [], []
+    items = []
     for stat_id, stat in game['stats'].items():
         if not isinstance(stat, dict) or number(stat.get('type_int', stat.get('type'))) not in (4, 5):
             continue
@@ -276,32 +283,82 @@ def summarize(schema, user, wanted='english'):
             continue
         data = cache.get(stat_id)
         mask = number(data.get('data')) if isinstance(data, dict) else 0
+        times = data.get('AchievementTimes') if isinstance(data, dict) and isinstance(data.get('AchievementTimes'), dict) else {}
         for bit_key, bit in bits.items():
             if not isinstance(bit, dict):
                 continue
             total += 1
             index = number(bit.get('bit', bit_key), -1)
-            if 0 <= index < 32 and mask & (1 << index):
-                unlocked += 1
-                continue
+            done = 0 <= index < 32 and bool(mask & (1 << index))
+            unlocked += done
             display = bit.get('display') if isinstance(bit.get('display'), dict) else {}
-            name = localized(display.get('name'), wanted) or str(bit.get('name') or '')
-            # A hidden achievement keeps its name until it is unlocked, as in Steam.
-            if not name or number(display.get('hidden')):
-                continue
-            rule = bit.get('progress')
-            target = number(rule.get('max_val')) if isinstance(rule, dict) else 0
-            operand = rule.get('value', {}).get('operand1') if isinstance(rule, dict) and isinstance(rule.get('value'), dict) else None
-            if target > 0 and operand in values:
-                value = max(0, min(target, number(values[operand])))
-                progress.append({'name': name, 'value': value, 'max': target})
-            else:
-                locked.append({'name': name, 'description': localized(display.get('desc'), wanted)})
+            hidden = bool(number(display.get('hidden')))
+            secret = hidden and not done
+            items.append({
+                'api': str(bit.get('name') or ''),
+                'name': '' if secret else (localized(display.get('name'), wanted) or str(bit.get('name') or '')),
+                'description': '' if secret else localized(display.get('desc'), wanted),
+                'icon': picture_name(display.get('icon')),
+                'gray': picture_name(display.get('icon_gray')),
+                'unlocked': done,
+                'time': number(times.get(str(index))) * 1000 if done else 0,
+                'hidden': hidden,
+            })
     if not total:
         return {}
-    progress.sort(key=lambda entry: (-entry['value'] / entry['max'], entry['name']))
-    # Achievements that Steam keeps no count for: in the game's own order.
-    return {'total': total, 'unlocked': unlocked, 'progress': progress[:3], 'locked': locked[:3]}
+    return {'total': total, 'unlocked': unlocked, 'items': items}
+
+
+def picture_name(value):
+    # Steam names a picture by its hash: "<40 hex>.jpg".
+    name = value.strip() if isinstance(value, str) else ''
+    return name if re.fullmatch(r'[0-9a-f]{40}\.(jpg|png)', name) else ''
+
+
+def fetch(url, timeout=10):
+    request = urllib.request.Request(url, headers={'User-Agent': 'Pentad'})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read(2 * 1024 * 1024)
+
+
+def rarity(appid):
+    """{api name: percent of all players} from Steam's public statistics (no key), kept for a day."""
+    path = ACHIEVEMENTS / appid / 'percent.json'
+    try:
+        if time.time() - path.stat().st_mtime < 86400:
+            return json.loads(path.read_text())
+    except (OSError, ValueError):
+        pass
+    try:
+        data = json.loads(fetch(PERCENT_URL.format(appid=appid)))
+        entries = data['achievementpercentages']['achievements']
+        percent = {str(entry['name']): float(entry['percent']) for entry in entries if isinstance(entry, dict)}
+    except (OSError, ValueError, KeyError, TypeError):
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            return {}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(percent))
+    return percent
+
+
+def picture(appid, name):
+    """The local copy of one of Steam's achievement pictures, fetched once; '' when there is none."""
+    if not name:
+        return ''
+    path = ACHIEVEMENTS / appid / name
+    if path.is_file():
+        return str(path)
+    try:
+        data = fetch(ICON_URL.format(appid=appid, name=name))
+    except OSError:
+        return ''
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.part')
+    temporary.write_bytes(data)
+    temporary.replace(path)
+    return str(path)
 
 
 def achievements(appid):
@@ -312,7 +369,17 @@ def achievements(appid):
         if not schema:
             continue
         players = sorted(folder.glob(f'UserGameStats_*_{appid}.bin'), key=lambda path: path.stat().st_mtime, reverse=True)
-        return summarize(schema, load(players[0]) if players else {}, language())
+        result = summarize(schema, load(players[0]) if players else {}, language())
+        if not result:
+            return {}
+        percent = rarity(appid)
+        names = {name for item in result['items'] for name in (item['icon'], item['gray'])}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            local = dict(zip(names, pool.map(lambda name: picture(appid, name), names)))
+        for item in result['items']:
+            item['icon'], item['gray'] = local.get(item['icon'], ''), local.get(item['gray'], '')
+            item['percent'] = percent.get(item.pop('api'), -1)
+        return result
     return {}
 
 

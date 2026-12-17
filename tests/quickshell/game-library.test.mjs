@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HUB_TABS, weekRecap, weekStart, latestClock, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
-  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementRows, achievementShare, steamAppId }
+  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementShowcase, percentText, steamAppId }
   from '../../quickshell/logic/game-library.mjs';
 
 test('the hub opens on what runs now during a game, else on the library; LB and RB wrap', () => {
@@ -156,25 +156,27 @@ test('Fortnite names what Easy Anti-Cheat misses, Secure Boot first', async () =
   assert.equal(anticheatProblem(null, fortnite, many), "Fortnite can't start yet. Missing: secure-boot, uefi, tpm +2 more");
 });
 
-test('achievements: only what Steam records, the count first, then tracked progress', () => {
+test('achievements: only what Steam records, rarest and latest unlocked, then the nearest locked', () => {
   assert.equal(steamAppId({ key: 'steam-730' }), '730');
   assert.equal(steamAppId({ key: 'heroic-x' }), '');
-  assert.deepEqual(achievementRows(null), []);
-  assert.deepEqual(achievementRows({ total: 0, unlocked: 0, progress: [] }), [], 'a game without achievements');
-  assert.deepEqual(achievementRows({ total: 1, unlocked: 1, progress: [] }), [{ kind: 'achievements', name: '', value: 1, goal: 1 }]);
-  const steam = { total: 52, unlocked: 23, progress: [{ name: 'Fifty runs', value: 34, max: 50 }, { name: 'Ten', value: 2, max: 10 },
-    { name: 'Third', value: 1, max: 9 }, { name: '', value: 1, max: 2 }] };
-  const rows = achievementRows(steam);
-  assert.equal(rows.length, 4, 'the count and at most three locked');
-  assert.deepEqual(rows[1], { kind: 'achievement', name: 'Fifty runs', value: 34, goal: 50 });
-  assert.deepEqual(rows.map(row => row.kind), ['achievements', 'achievement', 'achievement', 'achievement']);
-  const mixed = achievementRows({ total: 5, unlocked: 2, progress: [{ name: 'Fifty runs', value: 34, max: 50 }],
-    locked: [{ name: 'Beat the boss', description: 'Win against the last boss.' }, { name: '' }] });
-  assert.deepEqual(mixed.slice(1), [{ kind: 'achievement', name: 'Fifty runs', value: 34, goal: 50 },
-    { kind: 'locked', name: 'Beat the boss', description: 'Win against the last boss.' }], 'tracked first, then the rest, no nameless');
-  assert.equal(achievementShare({ value: 34, goal: 50 }), 0.68);
-  assert.equal(achievementShare({ value: 9, goal: 5 }), 1);
-  assert.equal(achievementShare({ value: 1, goal: 0 }), 0);
+  assert.equal(achievementShowcase(null), null);
+  assert.equal(achievementShowcase({ total: 0, unlocked: 0, items: [] }), null, 'a game without achievements');
+  const item = (name, unlocked, time, percent, hidden = false) => ({ name, icon: name + '.jpg', gray: name + '-gray.jpg', unlocked, time, percent, hidden });
+  const show = achievementShowcase({ total: 6, unlocked: 3, items: [
+    item('Common', true, 1000, 75.3), item('Rare', true, 2000, 5.4), item('Newest', true, 3000, 40),
+    item('Near', false, 0, 60), item('Far', false, 0, 3.5), item('Secret', false, 0, 50, true)] }, 5);
+  assert.equal(show.share, 0.5);
+  assert.equal(show.rarest.name, 'Rare');
+  assert.equal(show.latest.name, 'Newest');
+  assert.deepEqual(show.shelf.map(entry => entry.name), ['Newest', 'Rare', 'Common', 'Near', 'Far'], 'a hidden locked one keeps its secret');
+  assert.deepEqual(achievementShowcase({ total: 6, unlocked: 3, items: [item('A', true, 3, 1), item('B', true, 2, 1), item('C', true, 1, 1),
+    item('X', false, 0, 9), item('Y', false, 0, 8)] }, 4).shelf.map(entry => entry.name), ['A', 'B', 'X', 'Y'], 'half and half');
+  const bare = achievementShowcase({ total: 1, unlocked: 1, items: [item('Only', true, 0, -1)] });
+  assert.equal(bare.rarest, null, 'no rarity known');
+  assert.equal(bare.latest, null, 'no unlock time kept');
+  assert.equal(percentText(null, 5.43), '5.4%');
+  assert.equal(percentText(null, 0.04), '<0.1%');
+  assert.equal(percentText(null, -1), '');
 });
 
 test('moment tags come from the clip-moments file and follow a clip to its exports', async () => {
