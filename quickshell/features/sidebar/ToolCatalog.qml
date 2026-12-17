@@ -203,9 +203,12 @@ Item {
         restFill: 'transparent'
         iconSource: Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg')
         iconSize: Metrics.statusIcon
+        // The icon row sits right above the field: its names show above it.
+        property bool tipAbove: true
         PentadToolTip {
             visible: parent.hovered
             text: parent.accessibleName
+            above: parent.tipAbove
         }
     }
     component Glyph: PentadIcon {
@@ -454,6 +457,7 @@ Item {
             IconButton {
                 id: feedBack
                 objectName: 'sidebar-back-to-feed'
+                tipAbove: false
                 visible: root.canAsk || root.feedCount > 0
                 anchors { left: parent.left; verticalCenter: chips.verticalCenter }
                 width: visible ? Metrics.controlMedium : 0
@@ -993,7 +997,7 @@ Item {
                             text: String(activityFeed.counts[modelData.id] || 0)
                             accessibleName: modelData.name + ' · ' + text
                             onClicked: activityFeed.filter = activityFeed.filter === modelData.id ? 'all' : modelData.id
-                            PentadToolTip { visible: filterChip.hovered; text: filterChip.modelData.name }
+                            PentadToolTip { visible: filterChip.hovered; text: filterChip.modelData.name; above: true }
                         }
                     }
                 }
