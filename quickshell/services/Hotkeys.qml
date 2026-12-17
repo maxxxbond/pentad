@@ -3,9 +3,9 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/hotkeys.mjs" as Model
 import "../logic/tool-catalog.mjs" as Tools
+import "../logic/compositor-binds.mjs" as Binds
 
 // The hotkey registry at runtime (logic/hotkeys.mjs). It reads Hyprland's binds, works out what
 // must change so each action has the key the user chose (or its default, when that key is free)
@@ -13,15 +13,28 @@ import "../logic/tool-catalog.mjs" as Tools
 // forgets runtime binds when it reloads its config, so a reload applies them again. Nothing is
 // written to the user's Hyprland files.
 //
+//
+// On Niri, Sway and MangoWC the compositor owns the keys, so each action becomes a bind there that
+// runs `pentad hotkey <id>` (logic/compositor-binds.mjs). A running Sway takes the binds directly.
+// Niri and MangoWC read them from a file in Pentad's config folder that the user's compositor
+// config includes once; Pentad rewrites that file when a key changes.
+//
 // Preview and safe mode never run hyprctl; the page still shows the keys.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     required property var config
     property var plugins: null
     property var settings: null
     property bool preview: false
     property bool safeMode: false
     readonly property bool enabled: !preview && !safeMode
+    // Hyprland takes binds while it runs; elsewhere the keys live in the compositor's own config
+    // (logic/compositor-binds.mjs) and nothing is read or written here.
+    readonly property bool runtime: enabled && root.compositor.capabilities.runtimeConfig
     // Optional features this shell has; an action that needs a missing one is left out.
     readonly property var available: ({
             layoutEdit: !!settings && typeof settings.toggleLayoutEdit === 'function'
@@ -33,7 +46,7 @@ QtObject {
     // Hyprland's binds as `hyprctl binds -j` lists them; [] until read.
     property var binds: []
     property bool bindsRead: false
-    readonly property var current: Model.plan(actions, effective, binds, !!Hyprland.usingLua)
+    readonly property var current: Model.plan(actions, effective, binds, !!root.compositor.usingLua)
     // { id: { state, combo, label? } }, see Model.plan.
     readonly property var status: current.status
     property string lastError: ''
@@ -55,6 +68,8 @@ QtObject {
         function onSettledChanged() {
             if (root.enabled && root.config.settled)
                 root.read();
+            if (root.foreign && root.config.settled)
+                root.foreignTimer.restart();
         }
         function onCommandFinished(id, result) {
             if (id !== root.pendingSave)
@@ -101,12 +116,12 @@ QtObject {
     }
 
     function read() {
-        if (!enabled || reader.running)
+        if (!runtime || reader.running)
             return;
         reader.running = true;
     }
     function schedule() {
-        if (!enabled || !bindsRead || applying)
+        if (!runtime || !bindsRead || applying)
             return;
         if (current.lines.length === 0) {
             attempts = 0;
@@ -117,9 +132,9 @@ QtObject {
         applyTimer.restart();
     }
     function apply() {
-        if (!enabled || applying || current.lines.length === 0)
+        if (!runtime || applying || current.lines.length === 0)
             return;
-        const argv = Model.commands(current.lines, !!Hyprland.usingLua);
+        const argv = Model.commands(current.lines, !!root.compositor.usingLua);
         if (!argv.length)
             return;
         attempts++;
@@ -131,6 +146,54 @@ QtObject {
     property Timer applyTimer: Timer {
         interval: 150
         onTriggered: root.apply()
+    }
+
+    // ---- compositors that own the keys ----
+
+    readonly property bool foreign: enabled && root.compositor.capabilities.desktop && !root.compositor.capabilities.globalShortcuts
+    // The pentad command a bind runs, with the options this shell was started with.
+    readonly property var launcher: {
+        const cli = Quickshell.env('PENTAD_CLI');
+        const options = Quickshell.env('PENTAD_CLI_ARGS');
+        return cli ? [String(cli)].concat(options ? String(options).split('\n').filter(part => part !== '') : []) : ['pentad'];
+    }
+    readonly property var foreignEntries: foreign ? Binds.bindEntries(actions, effective) : []
+    readonly property string foreignFile: foreign ? root.config.configRoot + '/' + Binds.configFileName(root.compositor.kind) : ''
+    readonly property string foreignText: foreign ? Binds.configText(root.compositor.kind, foreignEntries, launcher) : ''
+    // The binds a running Sway has from this session, to take back the ones that changed.
+    property var swayApplied: []
+    onForeignTextChanged: foreignTimer.restart()
+    property Timer foreignTimer: Timer {
+        interval: 200
+        onTriggered: root.applyForeign()
+    }
+    function applyForeign() {
+        if (!root.foreign || !root.config.settled || !root.foreignText)
+            return;
+        if (root.compositor.kind === 'sway') {
+            const lines = Binds.swayUnbindLines(root.swayApplied).concat(Binds.swayLines(root.foreignEntries, root.launcher));
+            root.swayApplied = root.foreignEntries;
+            root.compositor.run(lines.map(line => ['swaymsg', '--', line]));
+        }
+        if (foreignWriter.text !== root.foreignText) {
+            foreignWriter.text = root.foreignText;
+            foreignFolder.running = true;
+        }
+    }
+    property Process foreignFolder: Process {
+        command: ['mkdir', '-p', root.config.configRoot]
+        onExited: foreignWriter.write()
+    }
+    property FileView foreignWriter: FileView {
+        property string text: ''
+        path: root.foreignFile
+        watchChanges: false
+        printErrors: false
+        blockLoading: false
+        function write() {
+            if (path && text)
+                setText(text);
+        }
     }
 
     property Process reader: Process {
@@ -175,7 +238,7 @@ QtObject {
 
     // A config reload drops runtime binds and may change the user's own.
     property Connections hyprEvents: Connections {
-        target: Hyprland
+        target: root.compositor
         enabled: root.enabled
         function onRawEvent(event) {
             if (event && event.name === 'configreloaded') {

@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import qs.components
 
@@ -39,7 +38,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // It takes the keyboard, so a click anywhere else (another output included) closes it rather
     // than leave it holding the keys while the user types into a window it does not cover.
-    HyprlandFocusGrab {
+    OutsideGrab {
         active: window.visible
         windows: [window]
         onCleared: if (window.visible)

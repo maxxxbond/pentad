@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import qs.components
 import qs.features.cheatsheet
@@ -105,7 +104,7 @@ Loader {
                     onCloseRequested: host.cheatsheet.hide()
                 }
             }
-            HyprlandFocusGrab {
+            OutsideGrab {
                 active: window.visible
                 windows: [window]
                 onCleared: if (window.visible)

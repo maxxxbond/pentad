@@ -238,7 +238,7 @@ test('focus restoration dispatches even when activeToplevel still reports the pr
   const calls = [];
   const client = { address: '0xa', instanceId: 'window-a' };
   const context = vm.createContext({
-    preview: false, safeMode: false,
+    preview: false, safeMode: false, root: { foreign: false },
     overviewSnapshot: { kind: 'ready', value: { activeAddress: client.address } },
     currentOverviewSnapshot() { return context.overviewSnapshot; },
     newRequestId() { return 'request'; },

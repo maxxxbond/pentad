@@ -21,7 +21,7 @@ Scope {
     // the Board follows the fingers: it opens or closes when they lift, by how far and how fast they went.
     property var boardSwipe: null
     Connections {
-        target: Hyprland
+        target: root.services.compositor
         function onRawEvent(event) {
             if (!event || event.name !== 'custom') return;
             const parsed = BoardGesture.parseEvent(event.data);

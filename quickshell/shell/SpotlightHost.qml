@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import qs.components
 import qs.features.sidebar as Sidebar
@@ -345,7 +344,7 @@ PanelWindow {
     function toplevelFor(address) {
         if (services.preview || services.safeMode) return null;
         const key = String(address || '').toLowerCase().replace(/^0x/, '');
-        const found = Hyprland.toplevels.values.find(item => String(item.address || '').toLowerCase().replace(/^0x/, '') === key);
+        const found = window.services.compositor.toplevels.values.find(item => String(item.address || '').toLowerCase().replace(/^0x/, '') === key);
         return found ? found.wayland : null;
     }
     HoverHandler { id: pointer; onHoveredChanged: if (!window.dragOut) window.spotlight.pointerHover(hovered) }
@@ -1316,7 +1315,7 @@ PanelWindow {
             }
         }
     }
-    HyprlandFocusGrab {
+    OutsideGrab {
         // Only once the window is mapped: a grab taken before its surface exists is cleared at once,
         // and onCleared would close Spotlight the moment it opened.
         active: window.visible && window.shown && !window.dragOut; windows: [window]

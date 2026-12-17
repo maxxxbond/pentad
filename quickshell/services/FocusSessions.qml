@@ -4,7 +4,6 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "../logic/focus-session.mjs" as Rules
 
 // Focus sessions and screen time (logic/focus-session.mjs).
@@ -19,6 +18,10 @@ import "../logic/focus-session.mjs" as Rules
 // the machine. interface.screenTime = false stops counting. Preview and safe mode count nothing.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property var i18n
     property bool preview: false
@@ -77,7 +80,7 @@ QtObject {
         respectInhibitors: true
     }
     function activeApp() {
-        const top = Hyprland.activeToplevel;
+        const top = root.compositor.activeToplevel;
         if (!top) return "";
         const details = top.lastIpcObject || ({});
         return Rules.appKey(details.class || details.initialClass || "");
@@ -122,7 +125,7 @@ QtObject {
     }
     // Switching apps closes the running sample, so time lands on the app that had it.
     property Connections activeWindow: Connections {
-        target: root.countScreenTime ? Hyprland : null
+        target: root.countScreenTime ? root.compositor : null
         function onActiveToplevelChanged() { root.sample(); }
     }
     onCountScreenTimeChanged: if (!countScreenTime) { lastSample = 0; lastApp = ""; }

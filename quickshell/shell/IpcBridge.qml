@@ -99,6 +99,13 @@ QtObject {
             else services.popups[data.action](data.surface, output);
             return JSON.stringify({ ok: true });
         }
+        if (command === 'hotkey') {
+            if (typeof data.id !== 'string' || !services.hotkeys.actions.some(function(item) { return item.id === data.id; }))
+                return JSON.stringify({ ok: false, reason: 'invalid-payload' });
+            if (services.preview || services.safeMode) return JSON.stringify({ ok: false, reason: 'denied' });
+            services.hotkeys.trigger(data.id);
+            return JSON.stringify({ ok: true });
+        }
         if (command === 'workspace-slot') {
             if (!Number.isInteger(data.slot) || data.slot < 1 || data.slot > 9)
                 return JSON.stringify({ ok: false, reason: 'invalid-payload' });

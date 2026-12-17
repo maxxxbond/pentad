@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import QtQuick.Shapes
 import QtQuick.Window
 import qs.theme
@@ -89,7 +88,7 @@ Item {
         debugActive: root.opened
     }
 
-    HyprlandFocusGrab {
+    OutsideGrab {
         active: root.opened && root.grabFocus && !root.focusManagedExternally
             && (!root.manager || !root.manager.hosts || !root.manager.hosts.length)
         windows: [popup, root.ownerWindow].filter(window => !!window)

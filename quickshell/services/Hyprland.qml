@@ -1,7 +1,6 @@
 import QtQuick
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
 import "../logic/overview.mjs" as Overview
 import "../logic/overview-layout.mjs" as OverviewLayout
 import "../logic/hyprland-preview.mjs" as HyprlandPreview
@@ -13,6 +12,11 @@ QtObject {
     id: root
     required property bool preview
     property bool safeMode: false
+    // The compositor this session runs on (services/Compositor.qml). On Hyprland it hands out
+    // Quickshell's own objects; elsewhere the same shape built from that compositor's IPC.
+    required property var compositor
+    // Not Hyprland: commands go through the compositor's own calls instead of a dispatch string.
+    readonly property bool foreign: compositor.kind !== 'hyprland'
     property int serial: 0
     property var identityTracker: Overview.createOverviewIdentityTracker(128)
     // Set by the owner of live overview consumers (window navigation) while they need change
@@ -33,7 +37,7 @@ QtObject {
     signal commandFinished(string requestId, var result)
 
     property Connections nativeConnections: Connections {
-        target: Hyprland
+        target: root.compositor
         // Bursts are coalesced: identities and the overview model are rebuilt at most once per
         // event-loop turn, and title-only events never resync identities.
         function onRawEvent(event) {
@@ -47,15 +51,15 @@ QtObject {
         function onActiveToplevelChanged() { root.scheduleIdentityRefresh(); }
     }
     property Connections modelConnections: Connections {
-        target: Hyprland.toplevels
+        target: root.compositor.toplevels
         function onValuesChanged() { root.scheduleIdentityRefresh(); }
     }
     property Connections workspaceConnections: Connections {
-        target: Hyprland.workspaces
+        target: root.compositor.workspaces
         function onValuesChanged() { root.scheduleIdentityRefresh(); }
     }
     property Connections monitorConnections: Connections {
-        target: Hyprland.monitors
+        target: root.compositor.monitors
         function onValuesChanged() { root.scheduleIdentityRefresh(); }
     }
 
@@ -71,7 +75,8 @@ QtObject {
     }
     function updateScreencasting() {
         const now = Date.now();
-        screencasting = ScreencastLogic.screencastSharing(screencastState, now);
+        screencasting = ScreencastLogic.screencastSharing(screencastState, now)
+            || (root.foreign && root.compositor.screencasting);
         const wait = ScreencastLogic.screencastSettleIn(screencastState, now);
         if (wait >= 0) {
             screencastSettle.interval = wait + 20;
@@ -79,12 +84,16 @@ QtObject {
         } else screencastSettle.stop();
     }
     property Connections focusedWorkspaceConnections: Connections {
-        target: root.preview ? null : Hyprland.focusedWorkspace
+        target: root.preview || root.foreign ? null : root.compositor.focusedWorkspace
         ignoreUnknownSignals: true
         function onHasFullscreenChanged() { root.readActiveFullscreen(); }
     }
+    property Connections foreignScreencast: Connections {
+        target: root.foreign && !root.preview ? root.compositor : null
+        function onScreencastingChanged() { root.updateScreencasting(); }
+    }
     property Connections focusedWorkspaceChange: Connections {
-        target: root.preview ? null : Hyprland
+        target: root.preview ? null : root.compositor
         function onFocusedWorkspaceChanged() { root.readActiveFullscreen(); }
     }
 
@@ -105,13 +114,13 @@ QtObject {
             if (fullscreenOutputs.length) fullscreenOutputs = [];
             return;
         }
-        Hyprland.refreshToplevels();
+        compositor.refreshToplevels();
         fullscreenRead.restart();
     }
     function anyShownFullscreen() {
-        const focused = Hyprland.focusedWorkspace;
+        const focused = compositor.focusedWorkspace;
         if (!focused || focused.hasFullscreen !== false) return true;
-        const monitors = Hyprland.monitors.values;
+        const monitors = compositor.monitors.values;
         for (let i = 0; i < monitors.length; i++) {
             const shown = monitors[i] ? monitors[i].activeWorkspace : null;
             if (shown && shown.hasFullscreen !== false) return true;
@@ -120,12 +129,12 @@ QtObject {
     }
     function resolveFullscreenOutputs() {
         const monitors = [];
-        const monitorValues = Hyprland.monitors.values;
+        const monitorValues = compositor.monitors.values;
         for (let i = 0; i < monitorValues.length; i++) {
             if (monitorValues[i]) monitors.push({ name: monitorValues[i].name, workspace: monitorValues[i].activeWorkspace });
         }
         const windows = [];
-        const toplevels = Hyprland.toplevels.values;
+        const toplevels = compositor.toplevels.values;
         for (let j = 0; j < toplevels.length; j++) {
             if (toplevels[j]) windows.push({ workspace: toplevels[j].workspace, details: toplevels[j].lastIpcObject });
         }
@@ -134,14 +143,14 @@ QtObject {
     }
     function resolveActiveFullscreen() {
         resolveFullscreenOutputs();
-        var workspace = Hyprland.focusedWorkspace;
+        var workspace = compositor.focusedWorkspace;
         if (workspace && workspace.hasFullscreen === false) { activeFullscreen = false; return; }
         if (!workspace) {
-            var active = Hyprland.activeToplevel;
+            var active = compositor.activeToplevel;
             activeFullscreen = !!active && NotificationFocus.coversScreen(active.lastIpcObject);
             return;
         }
-        var toplevels = Hyprland.toplevels.values;
+        var toplevels = compositor.toplevels.values;
         var found = false;
         for (var i = 0; i < toplevels.length && !found; i++)
             found = !!toplevels[i] && toplevels[i].workspace === workspace
@@ -159,7 +168,8 @@ QtObject {
             screencastState = ScreencastLogic.screencastEvent(screencastState, name, data, Date.now());
             updateScreencasting();
         } else if (name === 'fullscreen' || name === 'workspacev2' || name === 'focusedmonv2' || name === 'closewindow'
-            || name === 'movewindowv2' || name === 'workspace' || name === 'openwindow') Qt.callLater(root.readActiveFullscreen);
+            || name === 'movewindowv2' || name === 'workspace' || name === 'openwindow' || name === 'state')
+            Qt.callLater(root.readActiveFullscreen);
     }
 
     readonly property var state: preview ? ({ kind: 'ready', value: previewState })
@@ -262,13 +272,13 @@ QtObject {
 
     function refreshNativeCatalogNow() {
         if (preview) return;
-        Hyprland.refreshMonitors();
-        Hyprland.refreshWorkspaces();
-        Hyprland.refreshToplevels();
+        compositor.refreshMonitors();
+        compositor.refreshWorkspaces();
+        compositor.refreshToplevels();
     }
 
     function nativeToplevelMetadataIncomplete() {
-        var values = Hyprland.toplevels.values;
+        var values = compositor.toplevels.values;
         if (!values.length) return true;
         for (var i = 0; i < values.length; i++) {
             var details = values[i] ? values[i].lastIpcObject || ({ }) : ({ });
@@ -300,7 +310,7 @@ QtObject {
 
     function nativeOutputs() {
         var outputs = [];
-        var monitors = Hyprland.monitors.values;
+        var monitors = compositor.monitors.values;
         for (var i = 0; i < monitors.length; i++) {
             var monitor = monitors[i];
             if (!monitor) continue;
@@ -336,7 +346,7 @@ QtObject {
 
     function nativeWorkspaces(outputs) {
         var workspaces = [];
-        var values = Hyprland.workspaces.values;
+        var values = compositor.workspaces.values;
         for (var i = 0; i < values.length; i++) {
             var workspace = values[i];
             if (!workspace) continue;
@@ -366,17 +376,18 @@ QtObject {
         var outputs = nativeOutputs();
         var workspaces = nativeWorkspaces(outputs);
         return { workspaces: workspaces, outputs: outputs,
-            focusedOutputId: Hyprland.focusedMonitor ? String(Hyprland.focusedMonitor.id) : '',
-            activeTitle: Hyprland.activeToplevel ? String(Hyprland.activeToplevel.title || '') : '',
-            activeClass: Hyprland.activeToplevel
-                ? String((Hyprland.activeToplevel.lastIpcObject || ({ })).class || '') : '' };
+            dynamicWorkspaces: !!(root.compositor.capabilities && root.compositor.capabilities.dynamicWorkspaces),
+            focusedOutputId: compositor.focusedMonitor ? String(compositor.focusedMonitor.id) : '',
+            activeTitle: compositor.activeToplevel ? String(compositor.activeToplevel.title || '') : '',
+            activeClass: compositor.activeToplevel
+                ? String((compositor.activeToplevel.lastIpcObject || ({ })).class || '') : '' };
     }
 
     function nativeClientRows() {
         var rows = [];
         var objects = [];
         var addresses = [];
-        var toplevels = Hyprland.toplevels.values;
+        var toplevels = compositor.toplevels.values;
         for (var i = 0; i < toplevels.length; i++) {
             var toplevel = toplevels[i];
             if (!toplevel) continue;
@@ -410,7 +421,7 @@ QtObject {
         var clients = Overview.normalizeOverviewClients(native.rows, desktop.outputs);
         for (var j = 0; j < clients.length; j++)
             clients[j].instanceId = identityState.byAddress[clients[j].address] || '';
-        var active = Hyprland.activeToplevel;
+        var active = compositor.activeToplevel;
         var activeAddress = active ? canonicalAddress(active.address) : null;
         return { revision: revision, desktop: desktop, clients: clients,
             activeAddress: activeAddress, mru: identityState.mru.slice() };
@@ -471,7 +482,7 @@ QtObject {
         var cache = overviewCache;
         cache.identityQueued = false;
         var native = nativeRows || nativeClientRows();
-        if (!Hyprland.monitors.values.length) {
+        if (!compositor.monitors.values.length) {
             identityTracker.clear();
             cache.lastActiveInstanceId = '';
             cache.identities = ({ byAddress: ({}), mru: [] });
@@ -479,8 +490,8 @@ QtObject {
             return;
         }
         var tracked = identityTracker.sync(native.objects, native.addresses);
-        var activeAddress = Hyprland.activeToplevel
-            ? canonicalAddress(Hyprland.activeToplevel.address) : '';
+        var activeAddress = compositor.activeToplevel
+            ? canonicalAddress(compositor.activeToplevel.address) : '';
         var activeInstanceId = '';
         for (var i = 0; i < native.addresses.length; i++) {
             if (native.addresses[i] === activeAddress) {
@@ -556,8 +567,8 @@ QtObject {
                 completePending(pending.requestId, { ok: false, reason: 'unavailable' });
                 continue;
             }
-            var focusedWorkspaceId = Hyprland.focusedWorkspace
-                ? workspaceIdForNative(Hyprland.focusedWorkspace) : '';
+            var focusedWorkspaceId = compositor.focusedWorkspace
+                ? workspaceIdForNative(compositor.focusedWorkspace) : '';
             var result = Overview.confirmOverviewCommand(pending,
                 current.kind === 'ready' ? current.value : null, focusedWorkspaceId, now);
             if (result) completePending(pending.requestId, result);
@@ -570,7 +581,7 @@ QtObject {
     }
 
     function dispatch(luaCommand, legacyCommand) {
-        Hyprland.dispatch(Hyprland.usingLua ? luaCommand : legacyCommand);
+        compositor.dispatch(compositor.usingLua ? luaCommand : legacyCommand);
     }
 
     function focusWindow(ref, forceDispatch) {
@@ -586,7 +597,8 @@ QtObject {
         }
         var selector = 'address:' + client.address;
         try {
-            dispatch('hl.dsp.focus({ window = ' + JSON.stringify(selector) + ' })',
+            if (root.foreign) compositor.focusWindow(client.address);
+            else dispatch('hl.dsp.focus({ window = ' + JSON.stringify(selector) + ' })',
                 'focuswindow ' + selector);
             addPending(requestId, 'focus', { address: client.address,
                 ref: { address: client.address, instanceId: client.instanceId } });
@@ -598,7 +610,7 @@ QtObject {
 
     // The focused client as { address, class }, or null; read before an overlay takes the keyboard.
     function activeWindow() {
-        var active = Hyprland.activeToplevel;
+        var active = compositor.activeToplevel;
         var address = active ? canonicalAddress(active.address) : '';
         return address ? { address: address, class: String((active.lastIpcObject || ({ })).class || '') } : null;
     }
@@ -606,7 +618,7 @@ QtObject {
     // Presses a shortcut in one client, e.g. sendShortcut('CTRL', 'code:55', '0x1a2b') pastes there.
     function sendShortcut(mods, key, address) {
         var target = canonicalAddress(address);
-        if (preview || safeMode || !target || !/^[A-Z ]*$/.test(mods) || !/^code:\d{1,3}$/.test(key)) return false;
+        if (preview || safeMode || root.foreign || !target || !/^[A-Z ]*$/.test(mods) || !/^code:\d{1,3}$/.test(key)) return false;
         dispatch('hl.dsp.send_shortcut({ mods = ' + JSON.stringify(mods) + ', key = ' + JSON.stringify(key)
                 + ', window = ' + JSON.stringify('address:' + target) + ' })',
             'sendshortcut ' + mods + ', ' + key + ', address:' + target);
@@ -617,6 +629,7 @@ QtObject {
     // move or close. Nothing happens in preview or safe mode, or for an unknown action or address.
     function windowAction(action, address) {
         if (preview || safeMode) return false;
+        if (root.foreign) return compositor.windowAction(action, canonicalAddress(address));
         var command = AppMenuLogic.windowDispatch(action, canonicalAddress(address));
         if (!command) return false;
         dispatch(command[0], command[1]);
@@ -624,6 +637,7 @@ QtObject {
     }
 
     function dispatchFocusWorkspace(id) {
+        if (root.foreign) { compositor.focusWorkspace(id); return; }
         dispatch('hl.dsp.focus({ workspace = ' + JSON.stringify(String(id)) + ' })', 'workspace ' + id);
     }
 
@@ -640,7 +654,7 @@ QtObject {
         if (!run) return;
         var now = Date.now();
         if (run.phase === 'focus') {
-            var active = Hyprland.activeToplevel ? canonicalAddress(Hyprland.activeToplevel.address) : '';
+            var active = compositor.activeToplevel ? canonicalAddress(compositor.activeToplevel.address) : '';
             if (active !== run.plan.target && now - run.since < 400) return;
             dispatch('hl.dsp.layout(' + JSON.stringify('preselect ' + run.plan.direction) + ')',
                 'layoutmsg preselect ' + run.plan.direction);
@@ -693,7 +707,7 @@ QtObject {
         var workspace = destination ? workspaceSelector(destination) : destinationKey;
         if (!workspace) { finish(requestId, { ok: false, reason: 'unsupported' }); return requestId; }
         var window = 'address:' + client.address;
-        var placement = point && destination && !placementRun
+        var placement = point && destination && !placementRun && !root.foreign
             ? OverviewLayout.dropPlacement(current.value.clients, client.address, destination.id, point) : null;
         var plan = placement ? Overview.placementPlan(current.value, client, destination.id, placement) : null;
         try {
@@ -703,7 +717,8 @@ QtObject {
                 placementRun = { phase: 'focus', since: Date.now(), plan: plan, window: window,
                     workspace: workspace, address: client.address, destinationId: destination.id };
             } else {
-                dispatchMove(window, workspace);
+                if (root.foreign) compositor.moveWindow(client.address, destinationKey);
+                else dispatchMove(window, workspace);
                 refreshNavigationCatalog();
             }
             addPending(requestId, 'move', { ref: { address: client.address,
@@ -730,12 +745,13 @@ QtObject {
         if (!workspace && !virtualNumeric) { finish(requestId, { ok: false, reason: 'unsupported' }); return requestId; }
         var selector = workspace ? workspaceSelector(workspace) : workspaceKey;
         if (!selector) { finish(requestId, { ok: false, reason: 'unsupported' }); return requestId; }
-        if (workspace && Hyprland.focusedWorkspace
-                && workspaceIdForNative(Hyprland.focusedWorkspace) === workspace.id) {
+        if (workspace && compositor.focusedWorkspace
+                && workspaceIdForNative(compositor.focusedWorkspace) === workspace.id) {
             finish(requestId, { ok: true }); return requestId;
         }
         try {
-            dispatch('hl.dsp.focus({ workspace = ' + JSON.stringify(selector) + ' })',
+            if (root.foreign) compositor.focusWorkspace(workspaceKey);
+            else dispatch('hl.dsp.focus({ workspace = ' + JSON.stringify(selector) + ' })',
                 'workspace ' + selector);
             addPending(requestId, 'workspace', { destinationId: workspace ? workspace.id : workspaceKey });
         } catch (error) {
@@ -751,7 +767,7 @@ QtObject {
         var current = overviewSnapshot;
         var client = current.kind === 'ready' ? findClient(ref, current.value) : null;
         if (!client) return null;
-        var toplevels = Hyprland.toplevels.values;
+        var toplevels = compositor.toplevels.values;
         for (var i = 0; i < toplevels.length; i++) {
             var toplevel = toplevels[i];
             if (toplevel && canonicalAddress(toplevel.address) === client.address
@@ -775,7 +791,7 @@ QtObject {
         var key = String(id);
         var numeric = /^-?\d+$/.test(key);
         numeric = numeric && Number.isSafeInteger(Number(key));
-        var values = Hyprland.workspaces.values;
+        var values = compositor.workspaces.values;
         var workspace = null;
         for (var i = 0; i < values.length; i++) {
             var special = Number(values[i].id) < 0 || String(values[i].name).indexOf('special:') === 0;
@@ -789,8 +805,9 @@ QtObject {
             finish(requestId, { ok: false, reason: 'unsupported' });
             return requestId;
         }
-        if (workspace) workspace.activate();
-        else Hyprland.dispatch(Hyprland.usingLua
+        if (root.foreign) compositor.focusWorkspace(workspace || key);
+        else if (workspace) workspace.activate();
+        else compositor.dispatch(compositor.usingLua
             ? 'hl.dsp.focus({ workspace = "' + key + '" })'
             : 'workspace ' + key);
         finish(requestId, { ok: true });

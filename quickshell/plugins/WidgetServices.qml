@@ -18,6 +18,7 @@ QtObject {
     property var apiVersion
     property var state
     property var calendarSources
+    property var compositor
     property var hyprland
     property var audio
     property var power

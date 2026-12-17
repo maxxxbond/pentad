@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import '../../logic/app-menu.mjs' as AppMenuLogic
 import '../../logic/workspaces.mjs' as Workspaces
 import '../../logic/cheatsheets.mjs' as Cheatsheets
@@ -14,6 +13,9 @@ Item {
     id: root
 
     property var services: null
+    // The compositor's windows (services/Compositor.qml); empty while no services are set.
+    readonly property var compositor: services && services.compositor ? services.compositor
+        : ({ activeToplevel: null, toplevels: { values: [] }, workspaces: { values: [] } })
     property Item anchorItem: null
     readonly property bool opened: menu.opened
     property var entries: []
@@ -35,13 +37,13 @@ Item {
 
     // Everything the menu needs to know, read once as it opens.
     function facts() {
-        const active = Hyprland.activeToplevel;
+        const active = root.compositor.activeToplevel;
         if (!active) return null;
         const ipc = active.lastIpcObject || ({});
         const appClass = String(ipc.class || ipc.initialClass || '');
         const entry = Workspaces.matchWorkspaceDesktopEntries({ appId: String(ipc.appId || ''), appClass: appClass },
             Array.from(DesktopEntries.applications.values))[0] || null;
-        const appWindows = Array.from(Hyprland.toplevels.values).filter(function(item) {
+        const appWindows = Array.from(root.compositor.toplevels.values).filter(function(item) {
             const details = item && item.lastIpcObject ? item.lastIpcObject : null;
             return details && appClass && String(details.class || '') === appClass
                 && !(details.workspace && Number(details.workspace.id) <= 0);
@@ -57,7 +59,7 @@ Item {
             window: { address: root.address(active.address), floating: ipc.floating === true, pinned: ipc.pinned === true,
                 workspaceId: active.workspace ? active.workspace.id : (ipc.workspace ? ipc.workspace.id : null) },
             appWindows: appWindows,
-            workspaceIds: Array.from(Hyprland.workspaces.values).map(function(workspace) { return workspace.id; }),
+            workspaceIds: Array.from(root.compositor.workspaces.values).map(function(workspace) { return workspace.id; }),
             hasSheet: Cheatsheets.sheetForWindow(appClass, String(active.title || '')) !== '',
             hints: {
                 close: AppMenuLogic.shortcutHint(groups, ['killactive', 'closewindow']),

@@ -23,7 +23,8 @@ usage() {
     '  pentad workspace-slot <1..9> [--development | --path INSTALL_ROOT]' \
     '  pentad overview <open|close|toggle> [--development | --path INSTALL_ROOT]' \
     '  pentad cheatsheet <open|close|toggle> [--development | --path INSTALL_ROOT]' \
-    '  pentad window-switcher <all|application> <next|previous|commit|cancel> [--development | --path INSTALL_ROOT]'
+    '  pentad window-switcher <all|application> <next|previous|commit|cancel> [--development | --path INSTALL_ROOT]' \
+    '  pentad hotkey <action>   (runs an action of Settings > Shortcuts; for compositor key binds) [--development | --path INSTALL_ROOT]'
 }
 
 command_name=${1-}
@@ -129,6 +130,12 @@ case "$command_name" in
     ipc_payload=$(printf '{"action":"%s"}' "$1")
     shift
     ;;
+  hotkey)
+    [ "$#" -ge 1 ] || { usage >&2; exit 2; }
+    case "$1" in ''|*[!A-Za-z0-9:._-]*) usage >&2; exit 2 ;; esac
+    ipc_payload=$(printf '{"id":"%s"}' "$1")
+    shift
+    ;;
   window-switcher)
     [ "$#" -ge 2 ] || { usage >&2; exit 2; }
     case "$1" in all|application) ;; *) usage >&2; exit 2 ;; esac
@@ -208,7 +215,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$command_name" in
-  start|stop|restart|status|logs|lock|doctor|setup|ping|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|screenshot|wallpaper) ;;
+  start|stop|restart|status|logs|lock|doctor|setup|ping|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|hotkey|screenshot|wallpaper) ;;
   *) usage >&2; exit 2 ;;
 esac
 case "$command_name" in
@@ -342,6 +349,15 @@ if [ "$command_name" = start ]; then
       *) export QS_ICON_THEME="$icon_theme" ;;
     esac
   fi
+  # Compositors without global shortcuts bind keys to `pentad hotkey <action>`; the shell writes those
+  # binds with this launcher and the install it was started for.
+  export PENTAD_CLI="$script_path"
+  case "$mode" in
+    development) export PENTAD_CLI_ARGS=--development ;;
+    path) export PENTAD_CLI_ARGS="--path
+$install_root" ;;
+    *) unset PENTAD_CLI_ARGS ;;
+  esac
   [ "$safe_mode" -eq 0 ] || export PENTAD_SAFE_MODE=1
   # PENTAD_NO_RESTART=1 runs the shell in the foreground once, as before the watcher existed.
   [ "${PENTAD_NO_RESTART:-0}" != 1 ] || exec "$qs_binary" --no-duplicate --path "$install_root"
