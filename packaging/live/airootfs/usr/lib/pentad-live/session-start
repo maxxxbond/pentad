@@ -1,14 +1,28 @@
 #!/bin/sh
 # Starts Pentad with the Hyprland session. On the first start of an installed system,
 # pentad-complete-install.service may still be updating packages, Pentad and Quickshell among them;
-# Pentad started in the middle of that would fail, so it waits until the update has finished.
-waited=
-while [ "$(systemctl show -p SubState --value pentad-complete-install.service 2>/dev/null)" = start ]; do
-  if [ -z "$waited" ]; then
-    hyprctl notify 1 600000 0 'Finishing the installation: Pentad starts in a moment' >/dev/null 2>&1
-    waited=1
-  fi
-  sleep 2
-done
-[ -z "$waited" ] || hyprctl dismissnotify >/dev/null 2>&1
+# Pentad started in the middle of that would fail, so it waits until the update has finished, at most
+# three minutes (a slow mirror must not leave the desktop empty), with a notice in the system's language.
+# The service's runtime directory exists exactly while an attempt runs; unlike the unit's state, it does
+# not blink during the daemon-reexec a systemd update makes. Between failed attempts (no network) it is gone.
+# A start job still waiting for the network counts too.
+running() {
+  [ -d /run/pentad-complete-install ] || systemctl list-jobs --no-legend 2>/dev/null | grep -q 'pentad-complete-install.service *start'
+}
+notice() {
+  # Pentad's own catalogs translate it; while the update replaces them, or without a catalog, it is English.
+  python3 -c 'import os, sys
+sys.path.insert(0, "/usr/share/pentad/quickshell/helpers")
+from pentad_i18n import Text
+print(Text.from_env(os.environ)(sys.argv[1]))' "$1" 2>/dev/null || printf '%s\n' "$1"
+}
+if running; then
+  hyprctl notify 1 180000 0 "fontsize:22 $(notice 'Finishing the installation. Pentad starts in a moment.')" >/dev/null 2>&1
+  waited=0
+  while running && [ "$waited" -lt 180 ]; do
+    sleep 2
+    waited=$((waited + 2))
+  done
+  hyprctl dismissnotify >/dev/null 2>&1
+fi
 exec pentad start
