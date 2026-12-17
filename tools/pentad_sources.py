@@ -281,7 +281,7 @@ def steam_art(cache, appid):
     wide = find('header.jpg', 'library_header.jpg', 'library_hero.jpg', 'library_600x900.jpg')
     # The game hub's library: the tall cover and the wide banner behind the title.
     cover = find('library_600x900.jpg', 'library_600x900_2x.jpg', 'library_capsule.jpg')
-    hero = find('library_hero.jpg', 'library_hero_2x.jpg')
+    hero = find('library_hero_2x.jpg', 'library_hero.jpg')
     # The game's logo (transparent), which the game hub shows in place of the title.
     logo = find('logo.png', 'logo_2x.png')
     icon = None

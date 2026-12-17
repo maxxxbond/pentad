@@ -44,12 +44,20 @@ ShellRoot {
         function back() { if (page === 'results') return false; page = 'results'; return true; }
         function move(delta) { selectedIndex = Math.max(0, Math.min(results.length - 1, selectedIndex + delta)); }
         function showActions() { page = page === 'actions' ? 'results' : 'actions'; }
-        function showDetails() {}
+        function showDetails() { if (!pending) page = page === 'details' ? 'results' : 'details'; }
         function pin() {}
         function activate() {}
         function runAction() {}
     }
     property QtObject services: QtObject {
+        property bool preview: true
+        property bool safeMode: true
+        property QtObject shelf: QtObject {
+            property bool writable: true
+            property var calls: []
+            signal commandFinished(string id, var reply)
+            function addUris(items) { calls = calls.concat([items]); return 'batch-' + calls.length; }
+        }
         property var spotlight: root.spotlight
         property var popups: QtObject {
             property var shown: ({})
@@ -100,6 +108,43 @@ ShellRoot {
             } else if (s === 5) {
                 root.check('reopen-rebuilds-and-focuses-empty-query', host.visible && !!host.search && host.search.activeFocus
                     && host.search.text === '');
+                root.spotlight.query = 'file';
+                root.spotlight.results = ['image', 'pdf'].map((kind, index) => {
+                    const name = index ? 'file.pdf' : 'file.png';
+                    return { id: 'file-' + index, category: 'file', title: name,
+                        preview: { type: 'file', kind: kind, path: '/fixture/' + name } };
+                });
+            } else if (s === 6) {
+                root.input.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check('space-edits-query-even-with-a-file-selected', root.spotlight.query === 'file ' && !host.quickLook);
+                root.input.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                root.input.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check('row-space-previews-only-that-file', host.quickLook?.result?.id === 'file-1'
+                    && !host.quickLook.actionable && host.resultKeys.activeFocus);
+                root.input.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.check('escape-returns-to-the-same-result', !host.quickLook && root.spotlight.page === 'results'
+                    && root.spotlight.selectedIndex === 1 && root.spotlight.query === 'file ' && host.resultKeys.activeFocus);
+                root.input.keyClick(Qt.Key_M, Qt.ControlModifier, 0);
+                root.check('no-selection-in-safe-mode', !host.fileSelection.count);
+                root.services.preview = false;
+                root.services.safeMode = false;
+                root.input.keyClick(Qt.Key_M, Qt.ControlModifier, 0);
+                root.input.keyClick(Qt.Key_Up, Qt.NoModifier, 0);
+                root.input.keyClick(Qt.Key_M, Qt.ControlModifier, 0);
+                const picked = ['file:///fixture/file.pdf', 'file:///fixture/file.png'];
+                root.check('two-files-selected', JSON.stringify(host.fileSelection.uris) === JSON.stringify(picked));
+                root.input.keyClick(Qt.Key_S, Qt.ControlModifier, 0);
+                root.services.shelf.commandFinished('unrelated', { ok: true });
+                root.input.keyClick(Qt.Key_S, Qt.ControlModifier, 0);
+                root.check('one-batch-no-duplicate', JSON.stringify(root.services.shelf.calls) === JSON.stringify([picked]));
+                root.services.shelf.commandFinished('batch-1', { ok: false, reason: 'io' });
+                root.check('failure-preserves-selection', !!root.spotlight.error && host.fileSelection.count === 2);
+                root.input.keyClick(Qt.Key_S, Qt.ControlModifier, 0);
+                root.services.shelf.commandFinished('batch-2', { ok: true });
+                root.check('success-returns-to-same-search', !host.fileSelection.count && !root.spotlight.error
+                    && root.spotlight.query === 'file ' && root.spotlight.selectedIndex === 0 && host.resultKeys.activeFocus);
+                root.input.keyClick(Qt.Key_A, Qt.NoModifier, 0);
+                root.check('typing-returns-to-query', host.search.activeFocus && root.spotlight.query === 'file a');
                 root.check('outside-click-dispatched', root.input.mouseClick(host.contentItem, 8, host.height - 8,
                     Qt.LeftButton, Qt.NoModifier, 0));
             } else {

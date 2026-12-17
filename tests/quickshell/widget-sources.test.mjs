@@ -33,3 +33,69 @@ test('reasons have words and commits are shortened', () => {
   assert.equal(reasonText('anything'), 'Something went wrong.');
   assert.equal(shortCommit('0123456789abcdef'), '0123456');
 });
+
+test('folder page links use the actual branch and decoded repository path, not browser decorations', () => {
+  for (const [page, url] of [
+    ['https://github.com/a/w/tree/main/Desk%20clock/?plain=1#readme', 'https://github.com/a/w'],
+    ['https://gitlab.com/group/sub/w/-/tree/main/Desk%20clock?ref_type=heads', 'https://gitlab.com/group/sub/w'],
+    ['https://codeberg.org/a/w/src/branch/main/Desk%20clock', 'https://codeberg.org/a/w'],
+  ]) assert.deepEqual(parseLink(page), { url, ref: 'main', path: 'Desk clock' });
+  assert.deepEqual(parseLink('https://github.com/a/w/tree/release%2F1/clock'), { url: 'https://github.com/a/w', ref: 'release/1', path: 'clock' });
+  assert.deepEqual(parseLink('https://example.org/widgets.git?view=shared'), { url: 'https://example.org/widgets.git?view=shared', ref: '', path: '' });
+  assert.equal(validLink(parseLink('https://github.com/a/w/tree/main/Desk%2').url), false);
+});
+
+test('a folder link never offers a different widget with the same folder name', () => {
+  const widgets = ['', 'clock', 'extra/clock'].map(path => ({ path, manifest }));
+  const paths = path => candidatesFrom({ ok: true, widgets }, {}, path).map(item => item.path);
+  assert.deepEqual(paths('clock'), ['clock']);
+  assert.deepEqual(paths('extra/clock'), ['extra/clock']);
+  widgets.splice(1, 1);
+  assert.deepEqual(paths('clock'), []);
+  widgets.push({ manifest }, { path: null, manifest });
+  assert.deepEqual(paths('extra/clock'), ['extra/clock']);
+  assert.deepEqual(paths(''), ['', 'extra/clock']);
+  const [fresh] = candidatesFrom({ ok: true, widgets: [{ path: '', manifest: { ...manifest, id: 'constructor' } }] }, {});
+  assert.equal(fresh.installed, false);
+});
+
+test('changing a link or expiring a lookup retires its selection until a fresh lookup', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { default: vm } = await import('node:vm');
+  const source = readFileSync(new URL('../../quickshell/features/settings/SettingsWidgetSources.qml', import.meta.url), 'utf8');
+  const methods = [...source.matchAll(/^    function \w+\([^\n]*\) \{.*?^    \}/gms)].map(match => match[0]);
+  const linkField = { text: 'https://github.com/a/w' };
+  const attempts = [];
+  const root = {
+    busy: false, locked: false, catalog: {}, candidates: [], token: '', notice: '', problem: '',
+    plugins: {
+      inspectSource(url, _ref, done) { done({ ok: true, token: 'lookup', widgets: [{ path: '', manifest }] }); },
+      installSource(token, path, replace, done) { attempts.push({ token, path, replace }); done({ ok: false, reason: 'expired' }); },
+    },
+  };
+  const ctx = vm.createContext({ root, linkField, Sources: { candidatesFrom, parseLink, validLink } });
+  vm.runInContext(methods.join('\n'), ctx, { timeout: 1000 });
+  Object.assign(root, ctx);
+  root.lookUp();
+  const selected = root.candidates[0];
+  assert.equal(root.token, 'lookup');
+  linkField.text = 'incomplete';
+  root.lookUp();
+  assert.equal(root.candidates.length, 0);
+  assert.equal(root.token, '');
+  root.install(selected);
+  assert.equal(attempts.length, 0);
+  linkField.text = 'https://github.com/a/w';
+  root.lookUp();
+  root.install(root.candidates[0]);
+  assert.equal(root.problem, 'expired');
+  assert.equal(root.token, '');
+  assert.equal(root.candidates.length, 0);
+  root.install(selected);
+  assert.equal(attempts.length, 1);
+  root.lookUp();
+  assert.equal(root.candidates.length, 1);
+  assert.match(source, /onTextEdited: root\.clearLookup\(\)/);
+  root.clearLookup();
+  assert.equal(root.candidates.length, 0);
+});

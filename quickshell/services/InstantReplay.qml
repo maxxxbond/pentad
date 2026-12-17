@@ -3,11 +3,11 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/instant-replay.mjs" as Rules
 import "../logic/game-care.mjs" as Care
 import "../logic/sounds.mjs" as Sounds
 import "../logic/game-library.mjs" as Library
+import "../logic/timeline.mjs" as Timeline
 
 // Game capture (logic/instant-replay.mjs): instant replay, session recordings, game screenshots and
 // the captures the game overlay lists.
@@ -30,8 +30,18 @@ import "../logic/game-library.mjs" as Library
 // highlights through saveLast(seconds, label), and, with "Blur notifications in clips", hands back the
 // places where popups or a password dialog showed; deliver() blurs those in the saved file first
 // (tools/pentad_redact.py).
+//
+// The replay timeline (logic/timeline.mjs, tools/pentad_timeline.py): placeMark() marks this moment,
+// toggleNote() records a short voice note, a screenshot and an adapter's highlight mark themselves,
+// and with "Mark loud moments" a shout on the microphone does too. Marks are kept by time; a clip
+// reads its own when the editor opens it (marksFor), the game hub's Now tab the ones still in the
+// buffer (refreshMoments).
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property var gameMode
     property var desktop
@@ -41,9 +51,13 @@ QtObject {
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var baseSettings: Rules.replaySettings(documentValue)
-    // A game's own replay length (Settings → Games → Each game, services/GameHub.qml) while it is open.
+    // A game's own replay length and quality (Settings → Games → Each game, services/GameHub.qml) while
+    // it is open. A length of -1 is "Don't record": the buffer stays stopped for that game, and the
+    // record key still records it on purpose.
     property int gameLength: 0
-    readonly property var settings: gameLength > 0 && gameOpen ? Object.assign({}, baseSettings, { seconds: gameLength }) : baseSettings
+    property string gameQuality: ""
+    readonly property bool gameSkipped: gameLength < 0 && gameOpen
+    readonly property var settings: gameOpen ? Rules.gameSettings(baseSettings, gameLength, gameQuality) : baseSettings
     // Blurs popups and password prompts out of captures (services/GameHub.qml redactionsFor()).
     property var privacy: null
     // services.sounds: a saved capture makes its sound when interface.replaySound says so.
@@ -60,7 +74,7 @@ QtObject {
     // A game counts while it is open, on screen or waiting in the background.
     readonly property bool gameOpen: !!gameMode && (gameMode.playing === true || (gameMode.games || []).length > 0)
     // A recording of its own holds the screen; the buffer waits until it ends.
-    readonly property bool wanted: enabled && Rules.shouldRecord(settings, gameOpen) && !soloRecorder.running
+    readonly property bool wanted: enabled && !gameSkipped && Rules.shouldRecord(settings, gameOpen) && !soloRecorder.running
     // Whether the buffer is filling now.
     readonly property bool active: recorder.running && started && !stopping
     property string directory: ""
@@ -70,6 +84,8 @@ QtObject {
     property bool stopping: false
     property bool saving: false
     property int savingSeconds: 0
+    // A save made to be watched at once (the killcam): where to start in it, -1 for a plain save.
+    property real savingWatchFrom: -1
     // What an automatic highlight caught ('3k', 'ace'…), for the island; '' for a clip saved by key.
     property string savingLabel: ""
     // The screen the buffer and a recording of its own keep, for the privacy blur.
@@ -147,7 +163,7 @@ QtObject {
     }
 
     function focusedScreen() {
-        const monitor = Hyprland.focusedMonitor;
+        const monitor = root.compositor.focusedMonitor;
         if (!monitor) return null;
         const details = monitor.lastIpcObject || ({});
         return { name: String(monitor.name || ""), width: Number(monitor.width || details.width || 0),
@@ -217,17 +233,25 @@ QtObject {
     }
 
     function finish(kind, result) {
+        const watchFrom = kind === "replay" ? savingWatchFrom : -1;
         if (kind === "replay") {
             saving = false;
             savingLabel = "";
+            savingWatchFrom = -1;
             saveDeadline.stop();
         }
         if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
         if (desktop) desktop.toolFinished(kind, result);
+        if (result && result.ok && kind === "game-shot")
+            writeMark("shot", "Screenshot", { detail: { path: String(result.path || "") } });
         if (result && result.ok) {
             noteMoment(result);
             afterSave(kind, result.path || "");
             refreshCaptures();
+            if (watchFrom >= 0 && result.path) {
+                watchCapture(result.path, "now");
+                editingFrom = watchFrom;
+            }
         }
     }
 
@@ -288,19 +312,20 @@ QtObject {
 
     // Writes the last `seconds` of the buffer (one of Rules.SAVE_WINDOWS), or all of it for 0. `label`
     // names an automatic highlight; it saves quietly when the buffer is not ready.
-    function saveLast(seconds, label) {
+    function saveLast(seconds, label, watchFrom) {
         if (saving) return false;
         if (label && !active) return false;
-        const state = Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
+        const state = gameSkipped && enabled ? "skipped" : Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
             available: available, running: active, failed: failed });
         if (state !== "save") {
             const reasons = { off: "replay-off", waiting: "replay-waiting", missing: "missing-recorder",
-                starting: "replay-starting", failed: "replay-failed" };
+                starting: "replay-starting", failed: "replay-failed", skipped: "replay-game-off" };
             finish("replay", { ok: false, reason: reasons[state] || "replay-failed", message: "" });
             return false;
         }
         saving = true;
         savingLabel = label || "";
+        savingWatchFrom = typeof watchFrom === "number" && watchFrom >= 0 ? watchFrom : -1;
         savingSeconds = seconds > 0 && seconds < settings.seconds ? seconds : 0;
         if (desktop) desktop.toolWorking = "replay";
         saveDeadline.restart();
@@ -431,6 +456,8 @@ QtObject {
     }
     // Whether the clip opened in the hub starts playing (Watch) or waits paused for trimming.
     property bool editingPlays: false
+    // Where a clip opened to be watched starts, in seconds (the killcam's moment before a death).
+    property real editingFrom: 0
     onEditingChanged: if (editing && !Rules.isPicture(Rules.captureKind(editing)) && !(durations[editing] > 0) && !prober.running) {
         prober.path = editing;
         prober.command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", editing];
@@ -454,6 +481,7 @@ QtObject {
     // A clip or a picture shown in the hub, a clip playing from the start (`paused`: waiting at the
     // trim handles instead); `from` is the tab to return to.
     function watchCapture(path, from, paused) {
+        editingFrom = 0;
         editingPlays = !paused;
         editingReturn = from || "";
         openOverlay(path);
@@ -541,7 +569,7 @@ QtObject {
     }
 
     property Timer saveDeadline: Timer {
-        interval: Rules.SAVE_TIMEOUT_MS
+        interval: Rules.saveTimeoutMs(root.savingSeconds || root.settings.seconds)
         onTriggered: if (root.saving) root.finish("replay", { ok: false, reason: "timeout", message: "" })
     }
     property Timer recordingDeadline: Timer {
@@ -798,9 +826,10 @@ QtObject {
         onExited: function(code) {
             const done = capture;
             root.thumbnailQueue = root.thumbnailQueue.slice(1);
-            // ffmpeg refuses to overwrite (-n) and exits with 1: an existing thumbnail counts as made.
-            if (done && code <= 1) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: true });
-            else if (done) console.warn("InstantReplay: no thumbnail for", done.path, "ffmpeg exit", code, String(thumbnailErrors.text || "").trim());
+            const errors = String(thumbnailErrors.text || "").trim();
+            // ffmpeg refuses to overwrite (-n): an existing thumbnail counts as made.
+            if (done && Rules.thumbnailMade(code, errors)) root.thumbnails = Object.assign({}, root.thumbnails, { [done.path]: true });
+            else if (done) console.warn("InstantReplay: no thumbnail for", done.path, "ffmpeg exit", code, errors);
             Qt.callLater(root.nextThumbnail);
         }
     }
@@ -810,5 +839,256 @@ QtObject {
             root.cacheReady = code === 0;
             if (root.cacheReady) Qt.callLater(root.nextThumbnail);
         }
+    }
+
+    // ---- the replay timeline ----
+
+    readonly property string timelineHelper: helpersDir ? helpersDir + "/pentad_timeline.py" : ""
+    readonly property string timelineFolder: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/pentad/timeline"
+    // Marks read for the clips opened in the editor: path → [{ t, kind, label, source, detail }].
+    property var clipMarks: ({})
+    // The marks still in the buffer, for the Now tab (Timeline.bufferMoments).
+    property var bufferMarks: []
+    // Marks this shell wrote since the last read, so the Now tab shows them at once.
+    property var freshMarks: []
+
+    function writeMark(kind, label, options) {
+        if (!live) return false;
+        const settingsOf = options || {};
+        const at = Number.isFinite(settingsOf.at) ? settingsOf.at : Date.now();
+        const command = Timeline.markCommand(timelineHelper, kind, label, Object.assign({ source: kind === "highlight" ? "adapter" : "player" }, settingsOf, { at: at }));
+        if (!command) return false;
+        Quickshell.execDetached(command);
+        freshMarks = freshMarks.filter(mark => at - mark.t < 1800000).concat([{ t: Math.round(at), kind: kind, label: label || Timeline.kindName(kind),
+            source: "", detail: settingsOf.detail || null }]);
+        bufferMarks = Timeline.parseMarks(JSON.stringify(bufferMarks.concat([freshMarks[freshMarks.length - 1]])));
+        return true;
+    }
+    // The mark key (Alt+F8): this moment, to find on the clip later.
+    function placeMark() {
+        if (!writeMark("player", "Marked")) return false;
+        if (desktop) desktop.toolFinished("game-mark", { ok: true, reason: "ok", message: "" });
+        return true;
+    }
+
+    // A voice note (Alt+F7): the first press starts it, the second stops it; NOTE_MAX_SECONDS at most.
+    property double noteSince: 0
+    property string notePathNow: ""
+    readonly property bool noting: noteRecorder.running
+    function toggleNote() {
+        if (!live) return false;
+        if (noteRecorder.running) {
+            noteRecorder.signal(Rules.SIGINT);
+            return true;
+        }
+        const path = Timeline.notePath(timelineFolder, new Date());
+        const command = Timeline.noteCommand(timelineHelper, path);
+        if (!command) return false;
+        notePathNow = path;
+        noteSince = Date.now();
+        noteRecorder.command = command;
+        noteRecorder.began = false;
+        noteRecorder.handled = false;
+        noteRecorder.running = true;
+        return true;
+    }
+    property Process noteRecorder: Process {
+        property bool began: false
+        property bool handled: false
+        stdout: StdioCollector { id: noteOut }
+        stderr: StdioCollector {}
+        onStarted: {
+            began = true;
+            root.noteLimit.restart();
+            if (root.desktop) root.desktop.toolFinished("game-note", { ok: true, reason: "ok", message: "", recording: true });
+        }
+        onExited: function(code) {
+            handled = true;
+            root.noteLimit.stop();
+            const seconds = (Date.now() - root.noteSince) / 1000;
+            const missing = String(noteOut.text || "").indexOf("missing-pw-record") >= 0;
+            if (missing) root.finish("game-note", { ok: false, reason: "missing-pw-record", message: "" });
+            else if (seconds < 1) {
+                Quickshell.execDetached(["rm", "-f", "--", root.notePathNow]);
+                root.finish("game-note", { ok: false, reason: "note-empty", message: "" });
+            } else {
+                root.writeMark("note", "Voice note", { at: root.noteSince, detail: { audio: root.notePathNow, seconds: Math.round(seconds * 10) / 10 } });
+                root.finish("game-note", { ok: true, reason: "ok", message: "", seconds: seconds });
+            }
+        }
+        onRunningChanged: if (!running && !began && !handled) {
+            // python never started.
+            handled = true;
+            root.finish("game-note", { ok: false, reason: "missing-pw-record", message: "" });
+        }
+    }
+    property Timer noteLimit: Timer {
+        interval: Timeline.NOTE_MAX_SECONDS * 1000
+        onTriggered: if (root.noteRecorder.running) root.noteRecorder.signal(Rules.SIGINT)
+    }
+    // Plays a voice note out loud (the editor's note marks).
+    function playNote(path) {
+        if (!live || !path || String(path).indexOf(timelineFolder + "/notes/") !== 0) return false;
+        Quickshell.execDetached(["pw-play", "--", String(path)]);
+        return true;
+    }
+
+    // Loud moments: the helper listens while a game is open and writes its own marks.
+    readonly property bool shoutWanted: live && settings.shoutMarks === true && gameOpen && timelineHelper !== ""
+    property Process shoutListener: Process {
+        running: root.shoutWanted
+        command: Timeline.shoutCommand(root.timelineHelper) || []
+        stdout: StdioCollector {}
+        stderr: StdioCollector {}
+    }
+
+    // Reads the marks of one capture (an original clip or recording) for the editor; one read per clip at a time.
+    property var markReads: []
+    function marksFor(capture, seconds) {
+        const window = Timeline.clipWindow(capture, seconds);
+        const command = Timeline.readCommand(timelineHelper, window);
+        const path = capture ? String(capture.path) : "";
+        if (!live || !command || markReads.indexOf(path) >= 0) return false;
+        markReads = markReads.concat([path]);
+        const reader = markReaderComponent.createObject(root, { command: command, done: function(marks) {
+            root.markReads = root.markReads.filter(item => item !== path);
+            root.clipMarks = Object.assign({}, root.clipMarks, { [path]: marks });
+        } });
+        if (!reader) {
+            markReads = markReads.filter(item => item !== path);
+            return false;
+        }
+        reader.running = true;
+        return true;
+    }
+    // The marks still in the buffer, for the Now tab.
+    function refreshMoments() {
+        const now = Date.now();
+        const command = Timeline.readCommand(timelineHelper, { from: Math.round(now - settings.seconds * 1000), to: now });
+        if (!live || !command) return false;
+        const reader = markReaderComponent.createObject(root, { command: command, done: function(marks) {
+            root.bufferMarks = Timeline.parseMarks(JSON.stringify(marks.concat(root.freshMarks.filter(mark => mark.t > now - 5000))));
+        } });
+        if (!reader) return false;
+        reader.running = true;
+        return true;
+    }
+    property Component markReaderComponent: Component {
+        Process {
+            id: reader
+            property var done: null
+            property bool finished: false
+            stdout: StdioCollector { id: readerOut }
+            stderr: StdioCollector {}
+            onExited: function(code) {
+                reader.finished = true;
+                if (typeof reader.done === "function") reader.done(code === 0 ? Timeline.parseMarks(String(readerOut.text || "")) : []);
+                reader.destroy();
+            }
+            onRunningChanged: if (!running && !reader.finished) {
+                reader.finished = true;
+                if (typeof reader.done === "function") reader.done([]);
+                reader.destroy();
+            }
+        }
+    }
+
+    // ---- moment tags ----
+    // What game adapters caught in clips ('3 kills'), by file name (tools/pentad_clip_brand.py note), for
+    // the tags and the filter in the Replays tab. Read again each time the list of captures is.
+    property var moments: ({})
+    onCapturesChanged: if (live) momentsFile.reload()
+    property FileView momentsFile: FileView {
+        path: root.live ? (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/pentad/clip-moments.json" : ""
+        printErrors: false
+        watchChanges: false
+        onLoaded: root.moments = Library.parseMoments(text())
+        onLoadFailed: root.moments = ({})
+    }
+
+    // ---- phone link (tools/pentad_lan_share.py) ----
+    // One file at a time lent to the network at a secret link, shown as a QR code (qrencode) in the
+    // clip editor; it stops after ten minutes, on Stop or when another file is lent.
+    readonly property string linkHelper: helpersDir ? helpersDir + "/pentad_lan_share.py" : ""
+    property string linkPath: ""
+    property string linkUrl: ""
+    property double linkUntil: 0
+    property string linkSvg: ""
+    // "", "starting", "missing", "no-network", "failed" or "missing-qrencode".
+    property string linkState: ""
+    // A file asked for while another is still lent: started once the old server has gone.
+    property string linkNext: ""
+    function shareLink(path) {
+        if (!root.live || !root.linkHelper || !path) return false;
+        const running = root.linkServer.running;
+        root.stopLink();
+        if (running) {
+            root.linkNext = String(path);
+            root.linkPath = root.linkNext;
+            root.linkState = "starting";
+            return true;
+        }
+        root.startLink(String(path));
+        return true;
+    }
+    function startLink(path) {
+        root.linkPath = path;
+        root.linkState = "starting";
+        root.linkServer.command = ["python3", root.linkHelper, "serve", path, "--minutes", "10"];
+        root.linkServer.running = true;
+    }
+    function stopLink() {
+        if (root.linkServer.running) root.linkServer.running = false;
+        root.linkNext = "";
+        root.linkPath = "";
+        root.linkUrl = "";
+        root.linkUntil = 0;
+        root.linkSvg = "";
+        root.linkState = "";
+    }
+    function linkLine(line) {
+        let reply = null;
+        try { reply = JSON.parse(line); } catch (error) {}
+        if (!reply || typeof reply !== "object") return;
+        if (reply.ok !== true || typeof reply.url !== "string" || !/^http:\/\/[0-9.]+:\d+\//.test(reply.url)) {
+            root.linkState = ["missing", "no-network"].indexOf(reply.reason) >= 0 ? reply.reason : "failed";
+            return;
+        }
+        root.linkUrl = reply.url;
+        root.linkUntil = Number(reply.until) || 0;
+        root.linkState = "";
+        root.linkQr.began = false;
+        root.linkQr.command = ["qrencode", "-t", "SVG", "-m", "1", "-o", "-", "--", root.linkUrl];
+        root.linkQr.running = true;
+    }
+    property Process linkServer: Process {
+        stdout: SplitParser { onRead: data => root.linkLine(data) }
+        stderr: StdioCollector {}
+        onExited: {
+            if (root.linkNext !== "") {
+                const next = root.linkNext;
+                root.linkNext = "";
+                root.startLink(next);
+                return;
+            }
+            if (root.linkState === "starting") root.linkState = "failed";
+            if (root.linkState === "") {
+                root.linkPath = "";
+                root.linkUrl = "";
+                root.linkSvg = "";
+            }
+        }
+    }
+    property Process linkQr: Process {
+        property bool began: false
+        onStarted: began = true
+        onRunningChanged: if (!running && !began && root.linkUrl !== "") root.linkState = "missing-qrencode"
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const svg = text || "";
+                if (/<svg\b/.test(svg) && svg.length < 262144) root.linkSvg = svg;
+            }
+        }
+        stderr: StdioCollector {}
     }
 }

@@ -596,7 +596,8 @@ Column {
                     }
                     WaveSeek {
                         objectName: "music-seek"
-                        width: parent.width - 60
+                        // Between the two 24 px skip buttons and the row's two gaps.
+                        width: parent.width - 2 * 24 - 2 * parent.spacing
                         height: 24
                         anchors.verticalCenter: parent.verticalCenter
                         player: root.player

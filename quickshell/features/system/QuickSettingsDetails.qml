@@ -41,6 +41,8 @@ Item {
         || ((section === "bluetooth" || section === "vpn") && !!services.quickSettings.operation)
     signal backRequested()
     signal trayscaleRequested()
+    // A page opened from inside this one (the network page's VPN and details).
+    signal pageRequested(string section)
 
     implicitHeight: 360
 
@@ -106,6 +108,7 @@ Item {
     onBluetoothOnChanged: Qt.callLater(syncBluetoothScan)
     onSectionChanged: {
         headerRequestId = ""; headerError = "";
+        scroller.contentY = 0;
         if (section !== "bluetooth") { stopBluetoothScan(); bluetoothAutoTried = false; }
         else Qt.callLater(syncBluetoothScan);
     }
@@ -163,7 +166,8 @@ Item {
             PentadText {
                 width: Math.max(0, header.width - 36 - headerAction.width - 16
                     - (scanAction.visible ? scanAction.width + 8 : 0))
-                text: root.section === "network" ? "Wi-Fi"
+                text: root.section === "network" ? root.services.text("Network")
+                    : root.section === "network-details" ? root.services.text("Network details")
                     : root.section === "bluetooth" ? "Bluetooth"
                     : root.section === "vpn" ? "VPN"
                     : root.section === "energy" ? root.services.text("Power profile")
@@ -203,11 +207,15 @@ Item {
             PentadToggle {
                 id: headerAction
                 objectName: "control-center-details-toggle"
-                visible: root.section !== "energy" && root.section !== "session"
+                // The VPN page switches each connection on its own row.
+                visible: root.section !== "energy" && root.section !== "session" && root.section !== "vpn"
+                    && root.section !== "network-details"
                 width: visible ? implicitWidth : 0
                 height: 36
                 text: ""
-                accessibleName: root.section === "audio-output" || root.section === "audio-input"
+                accessibleName: root.section === "network"
+                    ? (root.actionOn ? root.services.text("Turn off Wi-Fi") : root.services.text("Turn on Wi-Fi"))
+                    : root.section === "audio-output" || root.section === "audio-input"
                     ? (root.actionOn ? root.services.text("Mute") : root.services.text("Unmute"))
                     : (root.actionOn ? root.services.text("Turn off") : root.services.text("Turn on"))
                 PentadHint {
@@ -246,6 +254,8 @@ Item {
                         NetworkControls {
                             services: root.services
                             selectorMode: true
+                            instrument: true
+                            onPageRequested: function(page) { root.pageRequested(page); }
                         }
                     }
                 }
@@ -327,10 +337,17 @@ Item {
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
+                            // Rows are kept by device, so a search that finds more devices does not
+                            // rebuild the ones on screen (components/KeyedRows.qml).
+                            KeyedRows {
+                                id: pairedRows
+                                items: root.quickValue.bluetoothDevices || []
+                            }
                             Repeater {
-                                model: root.quickValue.bluetoothDevices || []
+                                model: pairedRows.model
                                 delegate: SelectorOption {
-                                    required property var modelData
+                                    required property string key
+                                    readonly property var modelData: pairedRows.item(key) || ({ id: key, label: "" })
                                     width: details.width
                                     text: modelData.label
                                     iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind, modelData.label))
@@ -354,10 +371,15 @@ Item {
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
+                            KeyedRows {
+                                id: nearbyRows
+                                items: root.bluetoothOn ? (root.quickValue.bluetoothNearby || []) : []
+                            }
                             Repeater {
-                                model: root.bluetoothOn ? (root.quickValue.bluetoothNearby || []) : []
+                                model: nearbyRows.model
                                 delegate: SelectorOption {
-                                    required property var modelData
+                                    required property string key
+                                    readonly property var modelData: nearbyRows.item(key) || ({ id: key, label: "" })
                                     width: details.width
                                     text: modelData.label
                                     iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind, modelData.label))
@@ -393,44 +415,19 @@ Item {
                     active: root.section === "vpn"
                     visible: active
                     sourceComponent: Component {
-                        Column {
-                            spacing: Metrics.space2
-                            Repeater {
-                                model: root.vpnProfiles
-                                delegate: SelectorOption {
-                                    required property var modelData
-                                    width: details.width
-                                    text: modelData.name
-                                    iconSource: Qt.resolvedUrl("../../assets/icons/material/network/vpn-lock-symbolic.svg")
-                                    subtitle: modelData.active ? root.services.text("Connected") : modelData.detail || ""
-                                    selected: modelData.active
-                                    accessibleName: root.services.text("Toggle VPN ") + modelData.name
-                                    enabled: !root.quickValue.busy
-                                    onPressed: root.services.quickSettings.toggleVpn(modelData.uuid)
-                                }
-                            }
-                            PentadButton {
-                                objectName: "control-center-open-trayscale"
-                                width: parent.width
-                                visible: !!root.services.desktop && root.services.desktop.tailscaleAvailable === true
-                                text: root.services.text("Open Trayscale")
-                                onPressed: root.trayscaleRequested()
-                            }
-                            PentadText {
-                                width: parent.width
-                                visible: root.vpnProfiles.length === 0
-                                text: root.services.text("No saved VPN profiles")
-                                role: "caption"
-                                color: Theme.tokens.textMuted
-                            }
-                            PentadText {
-                                width: parent.width
-                                visible: root.services.quickSettings.errorSetting === "vpn"
-                                    && root.services.quickSettings.error !== ""
-                                text: root.services.quickSettings.error
-                                role: "caption"
-                                color: Theme.tokens.error
-                            }
+                        PrivateNetworkPage {
+                            services: root.services
+                            onTrayscaleRequested: root.trayscaleRequested()
+                        }
+                    }
+                }
+                Loader {
+                    width: details.width
+                    active: root.section === "network-details"
+                    visible: active
+                    sourceComponent: Component {
+                        NetworkDetailsPage {
+                            services: root.services
                         }
                     }
                 }

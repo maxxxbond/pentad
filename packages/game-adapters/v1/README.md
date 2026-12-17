@@ -25,7 +25,7 @@ An adapter's rules turn the game's data into moments:
 { "rule": "ace", "kind": "ace", "label": "Ace", "weight": 1.0, "seconds": 14 }
 ```
 
-- `kind` is one of `multikill`, `ace`, `mvp`, `clutch`, `boss`, `win`, `death`, `achievement`, `custom`.
+- `kind` is one of `multikill`, `ace`, `mvp`, `clutch`, `boss`, `win`, `death`, `achievement`, `round`, `custom`.
 - `label` is what the island says ("Ace saved"), plain text, at most 40 characters.
 - `weight` from 0 to 1 says how big the moment is. In Settings → Games the person picks Every moment
   (0.25 and up), Big moments (0.6, the default) or Only the best (0.9).
@@ -33,6 +33,14 @@ An adapter's rules turn the game's data into moments:
 
 Pentad saves the clip from instant replay, shows it on the island and counts it in the summary after
 the game.
+
+A `death` moment is also the killcam: for 90 seconds after it, the overlay's Now tab (Alt+Z) offers
+Watch it, which saves the seconds before the death from instant replay and plays them from just
+before it. Give it a low weight so it does not save a clip on its own.
+
+A `round` moment says a round or a match just ended. It saves no clip and leaves no mark: a break
+reminder that comes due mid-round waits for it, for up to five minutes, so the reminder never lands
+in the middle of a fight. Give it weight 0.
 
 ## The manifest
 

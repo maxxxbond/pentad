@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """One-request JSON stdin/stdout entry point for the Pentad file helper."""
+import errno
 import json
 import os
 import argparse
@@ -12,12 +13,25 @@ from pentad_files import (
 )
 from pentad_lyrics_cache import read_lyrics_cache, write_lyrics_cache
 
-def _failure(exc: Exception) -> dict:
+def _failure(exc: Exception, *, writing: bool = False) -> dict:
     if isinstance(exc, Conflict):
         return {"ok": False, "reason": "conflict"}
     if isinstance(exc, ReadOnly):
         return {"ok": False, "reason": "read-only"}
-    return {"ok": False, "reason": getattr(exc, "reason", "io")}
+    if writing and isinstance(exc, OSError) and exc.errno in (errno.EROFS, errno.EACCES, errno.EPERM):
+        return {"ok": False, "reason": "read-only"}
+    if isinstance(exc, (ValueError, TypeError, RecursionError)):
+        return {"ok": False, "reason": "invalid"}
+    return {"ok": False, "reason": exc.reason if isinstance(exc, StoreError) else "io"}
+
+def _document_root(config_root: str, state_root: str, name: object) -> str:
+    if not isinstance(name, str) or (name not in CONFIG_NAMES and name not in STATE_NAMES):
+        raise InvalidDocument("unknown document")
+    # Cache-only callers deliberately pass empty document roots. Never treat one as cwd.
+    root = config_root if name in CONFIG_NAMES else state_root
+    if not root:
+        raise InvalidDocument("document root is required")
+    return root
 
 def read_many(config_root: str, state_root: str, names) -> dict:
     """Reads several documents in one process, so startup does not start an interpreter per file.
@@ -30,12 +44,13 @@ def read_many(config_root: str, state_root: str, names) -> dict:
         if not isinstance(name, str) or (name not in CONFIG_NAMES and name not in STATE_NAMES):
             raise InvalidDocument("unknown document")
         try:
-            documents[name] = read_document(config_root if name in CONFIG_NAMES else state_root, name)
+            documents[name] = read_document(_document_root(config_root, state_root, name), name)
         except (StoreError, OSError, UnicodeError, ValueError) as exc:
             documents[name] = _failure(exc)
     return {"ok": True, "documents": documents}
 
 def main() -> int:
+    writing = False
     try:
         parser = argparse.ArgumentParser()
         parser.add_argument("--config-root", required=True)
@@ -82,12 +97,8 @@ def main() -> int:
             sys.stdout.write(json.dumps(result, separators=(",", ":"), ensure_ascii=False) + "\n")
             return 0
         name = request.get("name")
-        if name in CONFIG_NAMES:
-            root = args.config_root
-        elif name in STATE_NAMES:
-            root = args.state_root
-        else:
-            raise InvalidDocument("unknown document")
+        root = _document_root(args.config_root, args.state_root, name)
+        writing = operation in ("write", "checkpoint", "restore")
         if operation == "read":
             result = read_document(root, name)
         elif operation == "write":
@@ -102,12 +113,8 @@ def main() -> int:
             result = restore_document(root, name, request.get("checkpointId"), request["expectedRevision"])
         else:
             raise InvalidDocument("unknown operation")
-    except Conflict as exc:
-        result = {"ok": False, "reason": "conflict"}
-    except ReadOnly:
-        result = {"ok": False, "reason": "read-only"}
-    except (StoreError, OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
-        result = {"ok": False, "reason": getattr(exc, "reason", "io")}
+    except (StoreError, OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+        result = _failure(exc, writing=writing)
     sys.stdout.write(json.dumps(result, separators=(",", ":"), ensure_ascii=False) + "\n")
     return 0
 

@@ -9,6 +9,7 @@
 // the island.
 
 import { formatTimer } from './clock.mjs';
+import { causeText } from './game-diagnostics.mjs';
 
 export const LIST_WIDTH = 290;
 export const PLAYER_WIDTH = 420;
@@ -308,11 +309,11 @@ export const LYRICS_HEIGHT = 2 * SMALL_HEIGHT + GAP - PLAYER_HEIGHT;
 export const BAND_COLUMNS = 4;
 
 // The island's activities that get a scene of their own in the notch, most urgent first: what needs
-// you, then a recording or a shared screen, a running game, the timer, then work (a tool, colours,
-// downloads, file jobs). Focus has its own card, music its player, and passing notices (a result, a
-// device) stay on the island.
+// you, then a recording or a shared screen, a running game, a focus session, the timer, then work (a
+// tool, colours, downloads, file jobs). Music has its player, and passing notices (a result, a device)
+// stay on the island.
 export const PROCESS_MAX = 4;
-const PROCESS_ORDER = Object.freeze(['game-missed', 'recording', 'screen-share', 'game', 'timer', 'tool', 'recolor',
+const PROCESS_ORDER = Object.freeze(['game-crash', 'game-lag', 'game-missed', 'recording', 'screen-share', 'game', 'focus', 'focus-break', 'timer', 'tool', 'recolor',
   'downloads', 'file-jobs']);
 export function centerProcesses(activities) {
   const list = Array.isArray(activities) ? activities : [];
@@ -341,11 +342,64 @@ export function notchTabs(activities, music, important) {
   if (important && important.visible) tabs.push({ key: 'important', kind: 'important', activity: null, light: important });
   return tabs;
 }
-// Which scene the notch shows: the one asked for while it still runs, else the music, else the most
-// urgent process.
-export function notchScene(tabs, requested) {
+// What the notch can start, offered in the row after what runs, so the row is never one lonely tab:
+// a press only opens it, as any item does, with its length and a Start button; Start starts it, and its
+// own item (the session's, the timer's, the recording's) takes over. `runs` is the kind that shows once it runs; a starter steps aside while that runs.
+export const NOTCH_STARTERS = Object.freeze([
+  Object.freeze({ start: 'focus', label: 'Focus', icon: 'focus', runs: 'focus' }),
+  Object.freeze({ start: 'timer', label: 'Timer', icon: 'activity/timer', runs: 'timer' }),
+  Object.freeze({ start: 'recording', label: 'Record', icon: 'radio-button-checked', runs: 'recording' }),
+]);
+// The row holds at most this many items with its starters, so it never grows wider than the player.
+export const NOTCH_ITEMS_MAX = 4;
+
+// The notch on its way out of the bar and back. `shown` of `whole` px of it (the tab's part on the bar
+// and the card) are out so far.
+// The island makes room for the row ahead of the card: all of it by the time under half the notch is
+// out, slowly enough that its neighbours are seen to step aside.
+export const NOTCH_LEAD = 2.2;
+const share = value => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+export function notchLead(shown, whole) {
+    return whole > 0 ? share(NOTCH_LEAD * shown / whole) : 1;
+}
+// The row takes over from the island's own face in the second half of that lead (the face goes in the
+// first), so the two never show through each other.
+export function rowFace(lead) {
+    return share(2 * lead - 1);
+}
+// The row's other items come in while the card passes the middle of its way, and go the same way back.
+export function rowShare(shown, height) {
+    return height > 0 ? share((shown / height - 0.4) / 0.4) : 1;
+}
+// How wide the row may show on the bar, centred, in px (-1: all of it): the room the island has made
+// (`room` px wide, its capsule's ends `inset` px round), until the lead is whole.
+export function barReveal(lead, room, inset, width) {
+    if (!(lead < 1) || !(room > 0) || !(width > 0)) return -1;
+    return Math.max(0, Math.min(width, room - 2 * Math.max(0, inset || 0)));
+}
+// The row with its starters: those this shell can start (`can[start]`) and that do not run now
+// (`running[start]`, or an item of their kind), in the room left up to NOTCH_ITEMS_MAX. They stand
+// before the important light, which stays last. A row with nothing that runs gets none.
+export function withStarters(tabs, can = {}, running = {}) {
   const list = Array.isArray(tabs) ? tabs : [];
-  if (requested && list.some(tab => tab.key === requested)) return requested;
+  if (!list.length) return list;
+  const kinds = list.map(tab => tab.kind);
+  const room = NOTCH_ITEMS_MAX - list.length;
+  const starters = NOTCH_STARTERS
+    .filter(item => can && can[item.start] && !(running && running[item.start]) && kinds.indexOf(item.runs) < 0)
+    .slice(0, Math.max(0, room))
+    .map(item => ({ key: `start-${item.start}`, kind: 'start', start: item.start, label: item.label, icon: item.icon,
+      activity: { kind: 'start', start: item.start } }));
+  if (!starters.length) return list;
+  const last = list[list.length - 1].kind === 'important' ? list.length - 1 : list.length;
+  return list.slice(0, last).concat(starters, list.slice(last));
+}
+// Which scene the notch shows: the one asked for while it is still in the row (a starter too, once
+// pressed), else the music, else the most urgent process. A starter is never shown by itself.
+export function notchScene(tabs, requested) {
+  const all = Array.isArray(tabs) ? tabs : [];
+  if (requested && all.some(tab => tab.key === requested)) return requested;
+  const list = all.filter(tab => tab.kind !== 'start');
   return list.length ? list[0].key : 'music';
 }
 
@@ -360,11 +414,12 @@ const percent = value => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`
 // { id, label, icon, tone } with tone 'primary', 'danger' or ''. `can` says which services are there:
 // { replay, resume, stopRecording, timer, activity, notifications, steam }. Labels are English source
 // text; `title` and `detail` (translated through `text`) replace the island's when set; `layout` is
-// 'row', 'ring' (a timer) or 'centre' (a game); `art` a picture on disk; `wave` the live sound.
+// 'row', 'ring' (a timer) or 'centre' (a game); `art` a picture on disk; `wave` the live sound;
+// `note` a line or two of small print under the row (a crash's line from the game's log).
 export function sceneView(activity, can = {}, text = sceneEnglish) {
   if (!activity) return null;
   const actions = [];
-  let hero = '', progress = null, title = '', detail = '', layout = 'row', art = '', wave = false;
+  let hero = '', progress = null, title = '', detail = '', layout = 'row', art = '', wave = false, note = '';
   switch (activity.kind) {
     case 'recording':
       hero = formatTimer(activity.elapsedSeconds);
@@ -384,6 +439,26 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       if (can.replay) actions.push({ id: 'save-replay', label: 'Save last 30 s', icon: 'activity/replay', tone: 'primary' });
       if (can.resume) actions.push({ id: 'resume-game', label: 'Back to the game', icon: 'activity/sports-esports', tone: can.replay ? '' : 'primary' });
       break;
+    case 'game-crash':
+      // The cause under the game's name, then the line of the log that gave it away.
+      detail = causeText(activity.cause, activity.name, text);
+      note = activity.evidence || '';
+      if (can.report && activity.reportPath) {
+        actions.push({ id: 'copy-game-report', label: 'Copy for report', icon: 'screenshot/content-copy', tone: 'primary' });
+        actions.push({ id: 'open-game-report', label: 'Show log', icon: 'stash/open-in-new', tone: '' });
+      }
+      if (can.report) actions.push({ id: 'dismiss-game-report', label: 'Dismiss', icon: 'close', tone: '' });
+      break;
+    case 'game-lag':
+      detail = causeText(activity.cause, activity.name, text);
+      note = [activity.share > 0 && activity.share < 1 ? text('{percent}% of the stutters', { percent: Math.round(activity.share * 100) }) : '',
+        activity.worstMs > 0 ? text('Worst frame {ms} ms', { ms: activity.worstMs }) : ''].filter(Boolean).join(' · ');
+      if (can.report && activity.reportPath) {
+        actions.push({ id: 'open-game-report', label: 'Show each stutter', icon: 'stash/open-in-new', tone: 'primary' });
+        actions.push({ id: 'copy-game-report', label: 'Copy', icon: 'screenshot/content-copy', tone: '' });
+      }
+      if (can.report) actions.push({ id: 'dismiss-game-report', label: 'Dismiss', icon: 'close', tone: '' });
+      break;
     case 'game-missed':
       hero = String(activity.count || 0);
       if (can.notifications) actions.push({ id: 'show-notifications', label: 'Show notifications', icon: 'notifications', tone: 'primary' });
@@ -397,6 +472,32 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       if (can.timer && activity.status === 'paused') actions.push({ id: 'timer-resume', label: 'Resume', icon: 'media/play-arrow', tone: 'primary' });
       else if (can.timer && activity.status === 'running') actions.push({ id: 'timer-pause', label: 'Pause', icon: 'media/pause', tone: '' });
       if (can.timer) actions.push({ id: 'timer-reset', label: 'Stop', icon: 'activity/stop-circle', tone: '' });
+      break;
+    }
+    case 'focus':
+    case 'focus-break': {
+      // The timer's own ring: a session is time running out too, with one way to end it.
+      layout = 'ring';
+      hero = formatTimer(activity.remainingSeconds);
+      const total = Number(activity.totalSeconds);
+      if (total > 0) progress = 1 - Math.max(0, Number(activity.remainingSeconds) || 0) / total;
+      if (can.focus) actions.push({ id: 'end-focus', label: activity.kind === 'focus' ? 'End focus' : 'End break', icon: 'activity/stop-circle', tone: '' });
+      break;
+    }
+    case 'start': {
+      // Something the notch can start, shown before it starts: its length on the timer's ring, or
+      // what a recording will do, and one button that starts it.
+      const name = { focus: 'Focus', timer: 'Timer', recording: 'Record the screen' }[activity.start];
+      if (!name) return null;
+      title = text(name);
+      if (activity.start === 'recording') {
+        if (can.recording) actions.push({ id: 'start-recording', label: 'Record', icon: 'radio-button-checked', tone: 'primary' });
+        break;
+      }
+      layout = 'ring';
+      hero = formatTimer(Math.max(0, Number(activity.totalSeconds) || 0));
+      progress = 0;
+      if (can[activity.start]) actions.push({ id: `start-${activity.start}`, label: 'Start', icon: 'media/play-arrow', tone: 'primary' });
       break;
     }
     case 'downloads':
@@ -416,7 +517,7 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
     default:
       return null;
   }
-  return { hero, progress, actions: actions.slice(0, 3), title, detail, layout, art, wave };
+  return { hero, progress, actions: actions.slice(0, 3), title, detail, layout, art, wave, note };
 }
 
 export function listHeight(rows) {
@@ -426,7 +527,9 @@ export function listHeight(rows) {
 
 // `available` and the sheet as for sheetLayout. options: `lyricsHeight` (the song text under the
 // player, 0 when off), `underHeight` (what the sound mix asks for), `listRows` (rows each list has to
-// show, by id), `maxWidth`. Returns { width, height, cards: [{ id, kind, x, y, width, height }] }.
+// show, by id), `maxWidth`, `inset` (how far a drawn card keeps from the sheet's own edge when the
+// sheet is itself a card, as the notch is: the player lies on it bare, every other card stands in
+// from its top and sides by that much). Returns { width, height, cards: [{ id, kind, x, y, width, height }] }.
 // Columns end on one line. A small widget keeps its one size, so the slack goes to the column's list
 // (more room for rows) or, in the player's column, to its last card.
 function lineUp(columns) {
@@ -453,15 +556,18 @@ export function cardLayout(sheet, available, options) {
   const rowsOf = id => opts.listRows && Number.isFinite(opts.listRows[id]) ? opts.listRows[id] : LIST_MAX_ROWS;
   const cards = [];
   const columns = [];
+  const inset = Number.isFinite(opts.inset) && opts.inset > 0 ? opts.inset : 0;
   let x = 0;
   const column = (kind, width) => {
-    const item = { kind, x, width, height: 0, cards: [] };
+    // A column of drawn cards at the sheet's left edge starts in from it.
+    if (!columns.length && kind !== 'player') x = inset;
+    const item = { kind, x, width, height: 0, top: kind === 'player' ? 0 : inset, cards: [] };
     columns.push(item);
     x += width + GAP;
     return item;
   };
   const put = (col, id, kind, height) => {
-    const card = { id, kind, x: col.x, y: col.height ? col.height + GAP : 0, width: col.width, height };
+    const card = { id, kind, x: col.x, y: col.height ? col.height + GAP : col.top, width: col.width, height };
     col.cards.push(card);
     col.height = card.y + height;
     cards.push(card);
@@ -490,7 +596,9 @@ export function cardLayout(sheet, available, options) {
     // The sound mix stays with the player while the song text is off: it is about what plays.
     if (!(opts.lyricsHeight > 0) && small.includes('sound-mix')) {
       const wanted = Number.isFinite(opts.underHeight) ? opts.underHeight : 0;
-      put(main, 'sound-mix', 'small', Math.max(SMALL_HEIGHT, wanted));
+      const mix = put(main, 'sound-mix', 'small', Math.max(SMALL_HEIGHT, wanted));
+      mix.x += inset;
+      mix.width -= 2 * inset;
       small = small.filter(id => id !== 'sound-mix');
     }
   }
@@ -505,7 +613,7 @@ export function cardLayout(sheet, available, options) {
     // that would otherwise stand alone in a row of its own.
     const grows = opts.lyricsHeight > 0;
     for (const col of order) {
-      while (small.length && (col.height + (col.height ? GAP : 0) + SMALL_HEIGHT <= main.height
+      while (small.length && ((col.height ? col.height + GAP : col.top) + SMALL_HEIGHT <= main.height
           || grows && small.length === 1 && small[0] !== 'sound-mix')) put(col, small.shift(), 'small', SMALL_HEIGHT);
     }
     // The edges line up: the last card of a shorter column reaches the player's bottom, and a taller
@@ -520,20 +628,22 @@ export function cardLayout(sheet, available, options) {
   }
 
   let width = columns.length ? x - GAP : 0;
+  // A column of drawn cards at the right edge keeps the same distance from it.
+  if (columns.length && columns[columns.length - 1].kind !== 'player') width += inset;
   if (!width && (small.length || shown('stash'))) width = PLAYER_WIDTH;
   let y = columns.length ? Math.max(...columns.map(col => col.height)) : 0;
   // What is left makes rows of up to four equal cards across the whole width.
   for (let start = 0; start < small.length; start += BAND_COLUMNS) {
     const row = small.slice(start, start + BAND_COLUMNS);
     const top = y ? y + GAP : 0;
-    const cardWidth = (width - GAP * (row.length - 1)) / row.length;
-    row.forEach((id, index) => cards.push({ id, kind: 'small', x: Math.round(index * (cardWidth + GAP)), y: top,
+    const cardWidth = (width - 2 * inset - GAP * (row.length - 1)) / row.length;
+    row.forEach((id, index) => cards.push({ id, kind: 'small', x: inset + Math.round(index * (cardWidth + GAP)), y: top,
       width: Math.round((index + 1) * (cardWidth + GAP) - GAP) - Math.round(index * (cardWidth + GAP)), height: SMALL_HEIGHT }));
     y = top + SMALL_HEIGHT;
   }
   if (shown('stash') && width > 0) {
     const top = y ? y + GAP : 0;
-    cards.push({ id: 'stash', kind: 'shelf', x: 0, y: top, width, height: SHELF_HEIGHT });
+    cards.push({ id: 'stash', kind: 'shelf', x: inset, y: top, width: width - 2 * inset, height: SHELF_HEIGHT });
     y = top + SHELF_HEIGHT;
   }
   return { width, height: y, cards };

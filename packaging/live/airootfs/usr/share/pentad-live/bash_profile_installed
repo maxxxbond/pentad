@@ -1,0 +1,11 @@
+#
+# ~/.bash_profile
+#
+
+[[ -f ~/.bashrc ]] && . ~/.bashrc
+
+# Logging in on the first console starts Hyprland with Pentad. When the session ends, the console stays.
+if [[ -z ${WAYLAND_DISPLAY-} && $(tty) == /dev/tty1 ]]; then
+  export XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb'
+  if command -v start-hyprland >/dev/null 2>&1; then start-hyprland; else Hyprland; fi
+fi

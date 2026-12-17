@@ -27,9 +27,11 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -47,10 +49,14 @@ MANGOHUD_OWN = ('MANGOHUD', 'MANGOHUD_CONFIG', 'MANGOHUD_CONFIGFILE', 'MANGOHUD_
 QUALITIES = ('ultra', 'quality', 'balanced', 'performance')
 RATIOS = dict(ultra=1.3, quality=1.5, balanced=1.7, performance=2.0)
 FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
-REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200)
+REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200, 3600, 7200)
+REPLAY_QUALITIES = ('standard', 'high', 'ultra')
 REFRESH_RATES = (60, 75, 100, 120, 144, 165, 180, 240, 280, 360)
 MIX_LEVELS = (0, 10, 25, 50, 75, 100)
-DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False)
+DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False,
+                gameScreen='')
+# An output name as Hyprland gives it (DP-1, HDMI-A-1); quickshell/logic/game-graphics.mjs validOutput.
+OUTPUT = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
 GAME_KEY = re.compile(r'^(?:steam-\d{1,12}|lutris-\d{1,12}|heroic-(?:legendary|gog|nile|sideload)-[^\s/]{1,200})$')
 LOW_LATENCY_DXVK = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
 # PCI vendor ids of the graphics cards in /sys/class/drm, strongest claim first: a computer with an
@@ -82,11 +88,17 @@ def valid_profile(profile):
         if field == 'lowLatency' and isinstance(value, bool):
             continue
         # Fields the shell applies itself while the game is open (quickshell/logic/game-graphics.mjs).
-        if field == 'replayLength' and is_int(value) and value in REPLAY_LENGTHS:
+        if field == 'replayLength' and (value == 'off' or is_int(value) and value in REPLAY_LENGTHS):
+            continue
+        if field == 'replayQuality' and value in REPLAY_QUALITIES:
             continue
         if field == 'refresh' and (value == 'max' or is_int(value) and value in REFRESH_RATES):
             continue
         if field in ('voiceLevel', 'musicLevel') and is_int(value) and value in MIX_LEVELS:
+            continue
+        if field == 'screen' and isinstance(value, str) and (value == 'auto' or OUTPUT.match(value)):
+            continue
+        if field == 'fullscreen' and isinstance(value, bool):
             continue
         return False
     return True
@@ -111,16 +123,21 @@ def load_settings(root=None):
         sharpness=value('gameUpscaleSharpness', lambda v: is_int(v) and 0 <= v <= 100),
         fpsLimit=value('gameFpsLimit', lambda v: is_int(v) and v in FPS_LIMITS),
         lowLatency=value('gameLowLatency', lambda v: isinstance(v, bool)),
+        screen=value('gameScreen', lambda v: isinstance(v, str) and (v == '' or bool(OUTPUT.match(v)))),
         frameStats=document.get('gameFrameStats', True) is not False,
+        diagnostics=document.get('gameDiagnostics', True) is not False,
+        saveBackups=document.get('gameSaveBackups', True) is not False,
         profiles=profiles)
 
 
 def effective_profile(settings, key):
     own = settings['profiles'].get(key) if key else None
     own = own if isinstance(own, dict) else {}
-    return dict(upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
+    screen = own.get('screen', settings.get('screen', ''))
+    return dict(screen='' if screen == 'auto' else screen, upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
                 sharpness=settings['sharpness'], fpsLimit=own.get('fpsLimit', settings['fpsLimit']),
-                lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True))
+                lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True),
+                diagnostics=settings.get('diagnostics', True))
 
 
 def mangohud_available(layers=MANGOHUD_LAYERS):
@@ -135,12 +152,14 @@ def mangohud_available(layers=MANGOHUD_LAYERS):
 
 
 def hook_wanted(settings, mangohud=None):
-    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency']:
+    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency'] or settings.get('screen'):
         return True
     if settings.get('frameStats') and (mangohud_available() if mangohud is None else mangohud):
         return True
+    if settings.get('diagnostics') or settings.get('saveBackups'):
+        return True
     return any(profile.get('upscale', 'off') != 'off' or profile.get('fpsLimit', 0) or profile.get('lowLatency') is True
-               for profile in settings['profiles'].values())
+               or profile.get('screen', 'auto') != 'auto' for profile in settings['profiles'].values())
 
 
 # ---- which game is starting -----------------------------------------------------------------------
@@ -194,15 +213,17 @@ def keys(pids, proc='/proc'):
 
 # ---- the command --------------------------------------------------------------------------------
 
-def output_size(run=subprocess.run):
-    """The focused screen in physical pixels, from Hyprland; None when it cannot be asked."""
+def output_size(run=subprocess.run, name=''):
+    """The screen `name` (else the focused one) in physical pixels, from Hyprland; None when it cannot
+    be asked."""
     try:
         result = run(['hyprctl', '-j', 'monitors'], capture_output=True, text=True, timeout=2)
         monitors = json.loads(result.stdout) if result.returncode == 0 else []
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     monitors = [monitor for monitor in monitors if isinstance(monitor, dict)] if isinstance(monitors, list) else []
-    monitor = next((m for m in monitors if m.get('focused') is True), monitors[0] if monitors else None)
+    monitor = next((m for m in monitors if name and m.get('name') == name), None) \
+        or next((m for m in monitors if m.get('focused') is True), monitors[0] if monitors else None)
     if not monitor or not is_int(monitor.get('width')) or not is_int(monitor.get('height')):
         return None
     width, height = monitor['width'], monitor['height']
@@ -306,10 +327,41 @@ def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=No
         own = env.get('DXVK_CONFIG', '').strip().rstrip(';')
         if 'maxFrameLatency' not in own:
             extra['DXVK_CONFIG'] = f'{own}; {LOW_LATENCY_DXVK}' if own else LOW_LATENCY_DXVK
+    # The game's screen first in its list of displays, so it opens there at that screen's resolution
+    # (SDL 3 on X11, Wayland and KMSDRM; quickshell/services/GameHub.qml moves what still opens elsewhere).
+    if profile.get('screen') and not scaled and not env.get('SDL_VIDEO_DISPLAY_PRIORITY'):
+        extra['SDL_VIDEO_DISPLAY_PRIORITY'] = profile['screen']
     # Gamescope started here would log its own frames instead of the game's.
     if frames and not scaled:
         extra.update(frames)
     return command, extra, notes
+
+
+def compat_tool(env):
+    """The folder of the Proton a Steam game starts through (STEAM_COMPAT_TOOL_PATHS), or ''."""
+    for folder in str(env.get('STEAM_COMPAT_TOOL_PATHS', '')).split(':'):
+        if folder.startswith('/') and (Path(folder) / 'version').is_file():
+            return folder
+    return ''
+
+
+def back_up_saves(key, env, run=subprocess.Popen):
+    """Before a Steam game's first start on a new build or a new Proton, its saves are packed
+    (tools/pentad_save_backup.py); the island hears of it through a notification."""
+    if not key.startswith('steam-'):
+        return None
+    import pentad_save_backup as saves
+    result = saves.before_start(key[len('steam-'):], compat_tool(env))
+    if result and result.get('ok') and shutil.which('notify-send', path=env.get('PATH')):
+        from pentad_i18n import Text
+        text = Text.from_env(env)
+        reason = 'Before the game update' if Path(result['path']).name.endswith('_update.tar.gz') else 'Before the Proton update'
+        try:
+            run(['notify-send', '-a', 'Pentad', '-i', 'document-save', '--', text('Saves backed up'), text(reason)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+    return result
 
 
 def play(arguments, env=None, settings_root=None):
@@ -322,11 +374,12 @@ def play(arguments, env=None, settings_root=None):
     if not arguments:
         print('Usage: pentad play [--dry-run] -- COMMAND...', file=sys.stderr)
         return 2
-    command, extra, notes, key = arguments, {}, [], ''
+    command, extra, notes, key, watched = arguments, {}, [], '', False
     try:
         key = game_key(env)
         profile = effective_profile(load_settings(settings_root), key)
-        size = output_size() if profile['upscale'] != 'off' else None
+        watched = profile['diagnostics']
+        size = output_size(name=profile.get('screen', '')) if profile['upscale'] != 'off' else None
         vendor = gpu_vendor()
         frames, frame_note = frame_log(env, mangohud_available(), (CONFIG / 'MangoHud' / 'MangoHud.conf').is_file()) \
             if profile['frameStats'] else ({}, None)
@@ -340,14 +393,57 @@ def play(arguments, env=None, settings_root=None):
     if dry:
         print(json.dumps(dict(game=key, command=command, environment=extra, notes=notes)))
         return 0
+    try:
+        if key and load_settings(settings_root).get('saveBackups', True):
+            saved = back_up_saves(key, env)
+            if saved and not saved.get('ok'):
+                notes.append(f"saves not backed up: {saved.get('reason')}")
+    except Exception as error:  # a backup never keeps a game from starting
+        notes.append(f'saves not backed up: {error}')
     for note in notes:
         print(f'pentad play: {note}', file=sys.stderr)
     env.update(extra)
+    if watched:
+        try:
+            return play_watched(command, env, key)
+        except Exception as error:  # diagnostics never keep a game from starting
+            print(f'pentad play: diagnostics off for this launch: {error}', file=sys.stderr)
     try:
         os.execvpe(command[0], command, env)
     except OSError as error:
         print(f'pentad play: cannot start {command[0]}: {error}', file=sys.stderr)
         return 127
+
+
+def play_watched(command, env, key, diag=None, popen=subprocess.Popen):
+    """Starts the game as a child instead of replacing this process, so what it prints goes to a log
+    and how it ended is known (tools/pentad_game_diag.py reads both when the game closes). Signals
+    sent to this process reach the game. Raises before the game starts when the log cannot be made."""
+    if diag is None:
+        import pentad_game_diag as diag
+    started = time.time()
+    path, log = diag.open_log(key, started)
+    env = dict(env)
+    env.update(diag.launch_environment(env))
+    try:
+        child = popen(command, env=env, stdout=log, stderr=log)
+    finally:
+        os.close(log)
+    record = dict(key=key, pid=child.pid, started=started, log=str(path), proton=diag.proton_of(command),
+                  command=os.path.basename(command[0]))
+    try:
+        diag.write_run(record)
+    except OSError:
+        pass
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, lambda received, _frame: child.send_signal(received) if child.poll() is None else None)
+    code = child.wait()
+    record.update(ended=time.time(), code=code if code >= 0 else None, signal=-code if code < 0 else 0)
+    try:
+        diag.write_run(record)
+    except OSError:
+        pass
+    return code if code >= 0 else 128 - code
 
 
 # ---- the launchers -------------------------------------------------------------------------------

@@ -64,7 +64,23 @@ ShellRoot {
         property int step: -1
         property int activityStep: 0
         property int originalActivityHeight: 0
+        // A step that checks a surface at rest waits for its spring to settle first (about 350 ms on
+        // a steady frame clock, longer on a loaded one), polling instead of trusting a fixed delay.
+        property var settle: null
+        property int settlePolls: 0
+        property bool closingStarted: false
+        property int stepInterval: 360
+        function settleBeforeNextStep(condition) {
+            settle = condition;
+            settlePolls = 0;
+            stepInterval = interval;
+        }
         onTriggered: {
+            if (settle) {
+                if (!settle() && ++settlePolls < 50) { interval = 40; return; }
+                settle = null;
+                interval = stepInterval;
+            }
             step++;
             if (step === 0) {
                 root.check('right-bar-hover-dispatched', root.pointer.mouseMove(bar.barFace,
@@ -98,9 +114,17 @@ ShellRoot {
                 root.managerProbe.close();
                 root.checks.push({ name: 'activity-facade-forwards-artwork-service', passed:
                     !!bar.activityController && bar.activityController.serviceFacade.artwork === root.services.artwork });
+                const activityController = bar.activityController;
+                const missingIslandServices = ['gameHub', 'gamepad', 'calendars', 'instantReplay', 'notifications', 'wallpaper']
+                    .filter(name => !activityController || !root.services[name]
+                        || activityController.services[name] !== root.services[name]
+                        || bar.activityServices[name] !== root.services[name]);
+                root.check('activity-facade-forwards-live-island-services',
+                    missingIslandServices.length === 0, missingIslandServices.join(', '));
                 root.check('right-bar-press-dispatched', root.pointer.mousePress(bar.barFace,
                     bar.barFace.width - 2, bar.barFace.height / 2, Qt.LeftButton, Qt.NoModifier, 0));
                 root.check('right-menu-owner-opens-on-press', root.services.popups.surface === 'right');
+                settleBeforeNextStep(() => !bar.popup.surfaceMoving);
             }
             else if (step === 2) {
                 root.check('center-hover-prepares-activity-menu-without-opening', !!bar.activityPopup.activityContent
@@ -140,7 +164,7 @@ ShellRoot {
                         && bar.rightPopup.open && bar.activityPopup !== bar.rightPopup
                         && root.services.popups.isOpen('right', bar.outputId));
                     root.check('activity-slides-down-inside-clipped-window', bar.popup.slideProgress > 0
-                        && bar.popup.slideProgress < 1 && menu.y < 0 && menu.parent.clip);
+                        && bar.popup.slideProgress < 1 && menu.shown < menu.height && menu.parent.clip);
                     root.check('activity-input-mask-follows-slide', Math.abs(bar.popup.inputRegion.originY
                         - menu.mapToItem(null, 0, 0).y) < 1);
                     interval = 360;
@@ -182,6 +206,7 @@ ShellRoot {
                         && bar.popup.slideProgress < 1 && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
                     root.services.popups.open('activity', bar.outputId);
                     interval = 360;
+                    settleBeforeNextStep(() => !bar.popup.surfaceMoving);
                 } else if (activityStep === 4) {
                     root.check('activity-reopen-cancels-exit', bar.popup.open && menu.y === 0 && bar.popup.slideProgress === 1);
                     root.services.popups.close();
@@ -212,11 +237,20 @@ ShellRoot {
                 root.check('closing-keeps-content-until-animation-finishes', bar.popup.open && !!bar.popup.shownComponent && bar.popup.slideProgress > 0 && bar.popup.slideProgress < 1);
                 root.services.popups.open('left', bar.outputId);
                 interval = 360;
+                settleBeforeNextStep(() => !bar.popup.surfaceMoving);
             } else if (step === 7) {
-                root.check('rapid-reopen-cancels-pending-close', bar.popup.open && bar.popup.shownSurface === 'left' && bar.popup.slideProgress === 1);
-                root.closingInputRows = bar.popup.inputRegion.rows.slice();
-                root.services.popups.close();
-                interval = 80;
+                if (!closingStarted) {
+                    root.check('rapid-reopen-cancels-pending-close', bar.popup.open && bar.popup.shownSurface === 'left' && bar.popup.slideProgress === 1);
+                    root.services.popups.close();
+                    // The settled outline is traced; once the close sets the surface moving its mask
+                    // turns into the box, and from then on the same rows only move with it.
+                    closingStarted = true;
+                    interval = 20;
+                    step--;
+                } else {
+                    root.closingInputRows = bar.popup.inputRegion.rows.slice();
+                    interval = 60;
+                }
             } else if (step === 8) {
                 root.check('left-popup-anchor-stays-onscreen-during-slide', bar.popup.anchors.left && !bar.popup.anchors.right && bar.popup.attachedSurface.x < 0);
                 const localX = bar.popup.attachedSurface.mapToItem(null, 0, 0).x;
@@ -250,7 +284,8 @@ ShellRoot {
                     && bar.popup.slideProgress === 1 && bar.popup.activitySurface.y === 0);
                 root.services.popups.close();
             } else if (step === 15) {
-                root.check('reduced-motion-activity-closes-without-reserving-space', !bar.popup.open && bar.popup.exclusiveZone === 0);
+                root.check('reduced-motion-activity-closes-without-reserving-space', !bar.popup.open
+                    && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

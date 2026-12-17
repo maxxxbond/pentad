@@ -139,3 +139,61 @@ test('the preview strip scales with the screen and shrinks only to fit its width
     assert.equal(fitSwitcherStrip([wide], { ...options, screenHeight: 500, chrome: 200 }).height, 130);
     assert.equal(fitSwitcherStrip([], options).contentWidth, 0);
 });
+
+test('alt-tab shows the newest windows alone and folds the rest into one stack per app', async () => {
+    const { switcherGroups, switcherStops, openSwitcherStack, foldSwitcherStack, reconcileSwitcherSession }
+        = await import('../../quickshell/logic/windowswitcher.mjs');
+    const make = (id, app) => ({ address: '0x' + id, instanceId: id, workspaceId: '1', monitorId: 'DP-1',
+        title: id, appClass: app, mapped: true, hidden: false, pinned: false });
+    const windows = [make('a', 'web'), make('b', 'code'), make('c', 'term'), make('d', 'game'),
+        make('e', 'web'), make('f', 'files'), make('g', 'web'), make('h', 'files'), make('i', '')];
+    const snap = { ...snapshot(windows), activeAddress: '0xa' };
+    const mru = windows.map(item => item.instanceId);
+    const groups = switcherGroups(windows);
+    assert.deepEqual(groups.recent.map(item => item.instanceId), ['a', 'b', 'c', 'd']);
+    assert.deepEqual(groups.stacks.map(stack => stack.windows.map(item => item.instanceId)), [['e', 'g'], ['f', 'h'], ['i']]);
+    const session = beginSwitcherSession({ id: 1, snapshot: snap, mru });
+    // Tab walks the recent windows, then stops once per stack at its newest window.
+    assert.deepEqual(switcherStops(session), ['a', 'b', 'c', 'd', 'e', 'f', 'i']);
+    assert.equal(selectedWindow(session).instanceId, 'b');
+    assert.equal(selectedWindow(beginSwitcherSession({ id: 1, snapshot: snap, mru, direction: -1 })).instanceId, 'i');
+    let at = session;
+    for (let step = 0; step < 3; step++) at = stepSwitcherSession(at, 1);
+    assert.equal(at.selectedInstanceId, 'e');
+    // Opening a stack makes every one of its windows a stop; folding returns to its front.
+    const open = openSwitcherStack(at);
+    assert.equal(open.openApp, 'web');
+    assert.deepEqual(switcherStops(open), ['a', 'b', 'c', 'd', 'e', 'g', 'f', 'i']);
+    const inside = stepSwitcherSession(open, 1);
+    assert.equal(inside.selectedInstanceId, 'g');
+    const folded = foldSwitcherStack(inside);
+    assert.equal(folded.openApp, '');
+    assert.equal(folded.selectedInstanceId, 'e');
+    // A single window, a recent window or an open stack does not open again.
+    assert.equal(openSwitcherStack(stepSwitcherSession(folded, -1)).openApp, '');
+    // When a stack loses its second window it closes, and a folded window is reached through its front.
+    const closed = reconcileSwitcherSession(inside, { ...snap, clients: windows.filter(item => item.instanceId !== 'e') });
+    assert.equal(closed.openApp, '');
+    assert.equal(closed.selectedInstanceId, 'g');
+    // Alt+` keeps one app and never folds.
+    const app = beginSwitcherSession({ id: 1, snapshot: snap, mru, mode: 'application' });
+    assert.deepEqual(switcherStops(app), ['a', 'e', 'g']);
+});
+
+test('the stack row lays an open stack out on one concentric field', async () => {
+    const { switcherStackRow, switcherLayout } = await import('../../quickshell/logic/windowswitcher.mjs');
+    const w = { width: 1600, height: 1000 };
+    const stacks = [{ app: 'web', windows: [w, w] }, { app: 'files', windows: [w] }];
+    const closed = switcherStackRow(stacks, { height: 100, gap: 4, padding: 8, inset: 4 });
+    assert.deepEqual(closed.items.map(item => [item.x, item.width, item.count]), [[0, 176, 2], [180, 176, 1]]);
+    assert.equal(closed.groups.length, 0);
+    const open = switcherStackRow(stacks, { height: 100, gap: 4, padding: 8, inset: 4, openApp: 'web' });
+    assert.deepEqual(open.items.map(item => item.x), [4, 184, 368]);
+    assert.deepEqual(open.groups, [{ app: 'web', x: 0, width: 364 }]);
+    assert.equal(open.contentWidth, 544);
+    const layout = switcherLayout({ mode: 'all', openApp: '', candidates: Array(9).fill(0).map((_, i) =>
+        ({ ...w, instanceId: String(i), appClass: i < 4 ? 'a' + i : 'web' })) }, { screenHeight: 1080, availableWidth: 1800 });
+    assert.equal(layout.recentClients.length, 4);
+    assert.equal(layout.stacks.items.length, 1);
+    assert.equal(layout.stacks.height, Math.round(layout.recent.height * 0.55));
+});

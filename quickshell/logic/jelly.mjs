@@ -22,11 +22,12 @@
 import { stepSpringExact } from "./spring.mjs";
 
 // [stiffness, damping] for unit mass.
-// Opening: a damping ratio of 0.8. Nine tenths of the way in about 120 ms, then under 2% past the end
-// and back, landed within 0.35 s. Closing: a ratio of 0.9 and stiffer, so the free edge reaches the
+// Opening: a damping ratio of 0.84. Nine tenths of the way in about 100 ms, within half a percent of
+// its place by 0.15 s, under 1% past the end and back (3 px on a 400 px card), landed within 0.3 s:
+// a softer spring spends twice as long drifting its last few px into place. Closing: a ratio of 0.9 and stiffer, so the free edge reaches the
 // bar in about 0.16 s and arrives moving instead of creeping in.
 export const travelSprings = Object.freeze({
-    open: Object.freeze([640, 40]),
+    open: Object.freeze([1024, 54]),
     close: Object.freeze([1500, 70]),
 });
 

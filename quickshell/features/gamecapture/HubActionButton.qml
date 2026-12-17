@@ -16,8 +16,10 @@ Item {
     property string padButton: ''
     property string padFamily: 'xbox'
     property real zoom: 1
+    // The hub's colours (HubTab.tokens), so Play takes the game's colour.
+    property var tokens: Theme.tokens
     signal clicked
-    readonly property color ink: primary ? Theme.tokens.onAccent : Qt.alpha(Theme.tokens.textStrong, 1)
+    readonly property color ink: primary ? action.tokens.onAccent : Qt.alpha(Theme.tokens.textStrong, 1)
     readonly property int well: Metrics.controlLarge + Metrics.space1
     readonly property int chip: Metrics.space6 + Metrics.space1
     readonly property bool ending: count !== '' || padButton !== ''
@@ -39,12 +41,12 @@ Item {
         anchors.fill: parent
         radius: height / 2
         visible: action.primary
-        color: Theme.tokens.accent
+        color: action.tokens.accent
         // Pressed or under the pointer, the fill takes the usual state layer.
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Qt.alpha(Theme.tokens.onAccent, tap.pressed ? 0.12 : hover.hovered ? 0.06 : 0)
+            color: Qt.alpha(action.tokens.onAccent, tap.pressed ? 0.12 : hover.hovered ? 0.06 : 0)
         }
     }
     Row {

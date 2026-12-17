@@ -5,10 +5,16 @@ import "../logic/overview.mjs" as Overview
 
 ShellRoot {
     property var results: ({})
+    Native.Compositor {
+        id: compositor
+        preview: true
+        safeMode: true
+    }
     Native.Hyprland {
         id: adapter
         preview: true
         safeMode: true
+        compositor: compositor
         onCommandFinished: function(requestId, result) {
             root.results[requestId] = result;
             root.results = Object.assign({}, root.results);

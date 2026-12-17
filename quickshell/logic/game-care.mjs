@@ -257,3 +257,30 @@ export function stayOnReason({ games = 0, downloading = 0 } = {}) {
   if (downloading > 0) return 'download';
   return '';
 }
+
+// --- Between rounds --------------------------------------------------------------------------------
+
+// A game adapter that reports when a round ends (kind "round") lets a break reminder wait for the
+// end of the round instead of landing mid-fight. Rounds count as known when one ended in the last
+// fifteen minutes; a reminder waits at most five minutes for the next one.
+export const ROUNDS_KNOWN_MS = 15 * 60 * 1000;
+export const ROUND_WAIT_MS = 5 * 60 * 1000;
+
+// Whether a reminder that is due now should wait for the round to end. Only the break reminder
+// waits; the late-hour one is about the clock, not the game.
+export function waitsForRound(reminder, lastRound, now) {
+  return isObject(reminder) && reminder.kind === 'break' && Number(lastRound) > 0
+    && now - Number(lastRound) < ROUNDS_KNOWN_MS;
+}
+
+// A held reminder ({ reminder, at }) goes out when a round has ended since it was held or when it
+// has waited long enough; the result is the reminder to show now, or null.
+export function heldReminder(held, lastRound, now) {
+  if (!isObject(held) || !isObject(held.reminder)) return null;
+  const at = Number(held.at) || 0;
+  if (Number(lastRound) > at || now - at >= ROUND_WAIT_MS) {
+    const played = Math.max(0, Number(held.reminder.played) || 0) + Math.max(0, Math.floor((now - at) / 1000));
+    return Object.assign({}, held.reminder, { played });
+  }
+  return null;
+}

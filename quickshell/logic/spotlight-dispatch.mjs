@@ -116,6 +116,7 @@ export function rankResults(results, history, home = false, now = Date.now()) {
     if (b.category === 'calc' && a.category !== 'calc') return 1;
     if (a.category === 'web' && b.category !== 'web') return 1;
     if (b.category === 'web' && a.category !== 'web') return -1;
+    if (!!a.layoutQuery !== !!b.layoutQuery) return a.layoutQuery ? 1 : -1;
     return b.score + bonus(b) - a.score - bonus(a);
   });
   return home ? ranked : groupedByKind(ranked);
@@ -126,8 +127,13 @@ export function rankResults(results, history, home = false, now = Date.now()) {
 // the order of its best result, and keep the ranking inside each kind.
 function groupedByKind(ranked) {
   const groups = new Map();
+  let suggestions = 0;
   for (const result of ranked) {
-    const key = result?.category === 'source' ? `source:${result.group || ''}` : String(result?.category || '');
+    if (result?.layoutQuery && ++suggestions > 5) continue;
+    // Keep suggestions separate: grouping them with direct apps would move them
+    // above files or windows matching exactly what the user typed.
+    const key = result?.layoutQuery ? 'layout:' + result.layoutQuery
+      : result?.category === 'source' ? `source:${result.group || ''}` : String(result?.category || '');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(result);
   }

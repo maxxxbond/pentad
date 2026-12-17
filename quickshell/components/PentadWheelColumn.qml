@@ -121,7 +121,7 @@ Control {
     }
     // Steps the drum only while it moves, and only while it can be seen. The spring counts as
     // settled a hair before the target; one more step parks the drum exactly on its row.
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && (root.moving || spring.value !== spring.target)
         onTriggered: spring.advance(frameTime)
     }

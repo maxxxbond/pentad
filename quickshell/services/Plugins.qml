@@ -43,15 +43,26 @@ QtObject {
         var result = Rules.validateManifest(manifest);
         if (!result.ok) return result;
         if (safeMode && !builtin) return { ok: false, errors: ['Safe mode excludes external plugins'] };
-        var existing = catalog[manifest.id];
-        if (existing && existing.builtin && !builtin) return { ok: false, errors: ['External plugin cannot replace a built-in ID'] };
-        if (existing && existing.manifest.controller !== manifest.controller)
+        const existing = Object.prototype.hasOwnProperty.call(catalog, manifest.id) ? catalog[manifest.id] : null;
+        // Index and manifest readers finish independently. Reserve known built-in
+        // ids even before their manifest loads; a late built-in always wins.
+        if (!builtin && ((existing && existing.builtin) || builtinEntries.some(item => item.id === manifest.id)))
+            return { ok: false, errors: ['External plugin cannot replace a built-in ID'] };
+        if (existing && existing.builtin === builtin && existing.manifest.controller !== manifest.controller)
             return { ok: false, errors: ['Controller entry changed; restart required'] };
         // `manifest` is what the host shows (an external widget's own catalog already applied);
         // `source` is the file as written.
         const own = builtin ? null : widgetCatalogs[baseUrl] || null;
-        catalog = Object.assign({}, catalog, { [manifest.id]: {
-            manifest: Catalogs.localizeManifest(manifest, own), source: manifest, baseUrl: baseUrl, builtin: builtin, catalog: own } });
+        const next = Object.assign({}, catalog);
+        // One manifest per external folder. Retire its old id only after the
+        // replacement passes validation, in the same catalog notification.
+        if (!builtin) {
+            for (const id of Object.keys(next))
+                if (id !== manifest.id && !next[id].builtin && next[id].baseUrl === baseUrl) delete next[id];
+        }
+        next[manifest.id] = {
+            manifest: Catalogs.localizeManifest(manifest, own), source: manifest, baseUrl: baseUrl, builtin: builtin, catalog: own };
+        catalog = next;
         revision++;
         changeNotice.restart();
         return { ok: true };
@@ -93,17 +104,22 @@ QtObject {
             if (!entry || !entry.manifest.controller) return;
             var result = Rules.validateSettings(entry.manifest, placement.settings);
             if (!result.ok) return;
-            var controller = controllers[placement.instanceId];
-            if (controller && controller.moduleId !== placement.moduleId) { controller.destroy(); controller = null; }
+            var controller = Object.prototype.hasOwnProperty.call(controllers, placement.instanceId) ? controllers[placement.instanceId] : null;
+            if (controller && (controller.moduleId !== placement.moduleId || String(controller.entry.baseUrl) !== String(entry.baseUrl)
+                    || controller.entry.builtin !== entry.builtin)) controller = null;
             if (!controller) {
                 var component = Qt.createComponent('../plugins/PlacementController.qml');
                 if (component.status !== Component.Ready) return;
                 controller = component.createObject(registry, { instanceId: placement.instanceId, moduleId: placement.moduleId,
                     settings: result.settings, services: services, entry: entry });
             } else controller.settings = result.settings;
-            retained[placement.instanceId] = controller;
+            if (controller) retained[placement.instanceId] = controller;
         });
-        Object.keys(controllers).forEach(function(id) { if (!retained[id]) controllers[id].destroy(); });
+        // Retire each previous object exactly once, including when creating
+        // its replacement failed or the same instance id changed owners.
+        Object.keys(controllers).forEach(function(id) {
+            if (controllers[id] && controllers[id] !== retained[id]) controllers[id].destroy();
+        });
         controllers = retained;
     }
     // ---- widgets installed from a git link (tools/pentad_widgets.py) ----
@@ -128,9 +144,15 @@ QtObject {
         });
         worker.running = true;
     }
+    property int sourceRevision: 0
     function refreshSources() {
+        const request = ++registry.sourceRevision;
         sourceRequest({ operation: 'list' }, function(reply) {
-            registry.sources = reply.ok && Array.isArray(reply.widgets) ? reply.widgets : [];
+            if (request !== registry.sourceRevision) return;
+            // A timeout isn't a successful empty list. Keep the last known
+            // sources until a newer snapshot arrives.
+            if (registry.safeMode || (registry.services && registry.services.preview)) registry.sources = [];
+            else if (reply.ok && Array.isArray(reply.widgets)) registry.sources = reply.widgets;
         });
     }
     function inspectSource(url, ref, done) { sourceRequest({ operation: 'inspect', url: url, ref: ref || '' }, done); }
@@ -151,6 +173,7 @@ QtObject {
     // The widget leaves the catalog now; its placements stay in the layout and show nothing.
     function removeSource(id, done) {
         sourceRequest({ operation: 'remove', id: id }, function(reply) {
+            if (reply.ok) sources = sources.filter(source => source.id !== id);
             if (reply.ok && catalog[id] && !catalog[id].builtin) {
                 const next = Object.assign({}, catalog);
                 delete next[id];
@@ -165,8 +188,9 @@ QtObject {
     property FileView bundled: FileView {
         path: Qt.resolvedUrl('../builtin-registry.json')
         printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        // The built-in widgets are part of the installed shell and change only together with it, and
+        // every watched file costs one of the user's inotify instances (128 on a stock kernel).
+        watchChanges: false
         onLoaded: {
             try { registry.builtinEntries = JSON.parse(text()); }
             catch (error) { registry.pluginLoadFailed('builtins', error.message); }
@@ -178,8 +202,7 @@ QtObject {
             FileView {
                 required property var modelData
                 path: Qt.resolvedUrl('../' + modelData.path)
-                watchChanges: true
-                onFileChanged: reload()
+                watchChanges: false
                 onLoaded: registry.loadText(text(), Qt.resolvedUrl('../' + modelData.path.replace(/[^/]+$/, '')), true)
             }
         }

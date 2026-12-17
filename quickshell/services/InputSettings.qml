@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/input-settings.mjs" as Rules
 
 // Keyboard, mouse and touchpad options for Settings → Input.
@@ -16,6 +15,10 @@ import "../logic/input-settings.mjs" as Rules
 // reads but never applies.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property var config
     property bool preview: false
     property bool safeMode: false
@@ -79,7 +82,7 @@ QtObject {
     // ---- applying ----
 
     function sync() {
-        if (!root.ready || root.preview || root.safeMode)
+        if (!root.ready || root.preview || root.safeMode || !root.compositor.capabilities.runtimeConfig)
             return;
         const previous = root.applied;
         const current = root.overrides;
@@ -97,22 +100,22 @@ QtObject {
             for (const key in current)
                 if (previous[key] !== current[key])
                     changed[key] = current[key];
-            root.queue = root.queue.concat(Rules.commands(changed, !!Hyprland.usingLua));
+            root.queue = root.queue.concat(Rules.commands(changed, !!root.compositor.usingLua));
             const added = {};
             for (const key in gesturesNow)
                 if (gesturesNow[key] && !gesturesBefore[key])
                     added[key] = true;
-            root.queue = root.queue.concat(Rules.gestureCommands(added, !!Hyprland.usingLua));
+            root.queue = root.queue.concat(Rules.gestureCommands(added, !!root.compositor.usingLua));
         }
         root.next();
     }
     function applyAll() {
-        if (!root.ready || root.preview || root.safeMode)
+        if (!root.ready || root.preview || root.safeMode || !root.compositor.capabilities.runtimeConfig)
             return;
         root.applied = root.overrides;
         root.appliedGestures = root.gestures;
-        root.queue = root.queue.concat(Rules.commands(root.overrides, !!Hyprland.usingLua))
-            .concat(Rules.gestureCommands(root.gestures, !!Hyprland.usingLua));
+        root.queue = root.queue.concat(Rules.commands(root.overrides, !!root.compositor.usingLua))
+            .concat(Rules.gestureCommands(root.gestures, !!root.compositor.usingLua));
         root.next();
     }
 
@@ -169,7 +172,7 @@ QtObject {
             };
             return;
         }
-        if (root.reading)
+        if (root.reading || !root.compositor.capabilities.runtimeConfig)
             return;
         root.reading = true;
         root.found = {};
@@ -218,7 +221,7 @@ QtObject {
     }
 
     property Connections events: Connections {
-        target: Hyprland
+        target: root.compositor
         enabled: !root.preview
         function onRawEvent(event) {
             if (event && event.name === 'configreloaded')

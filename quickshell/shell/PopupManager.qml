@@ -1,6 +1,6 @@
 import QtQml
 import Quickshell
-import Quickshell.Hyprland
+import qs.components
 
 QtObject {
     id: manager
@@ -38,7 +38,7 @@ QtObject {
             && (Object.keys(visibleHosts).length > 0 || children.some(entry => entry.child.grabFocus !== false))
             && !hosts.some(host => host.dragOutActive);
     }
-    property HyprlandFocusGrab focusGrab: HyprlandFocusGrab {
+    property OutsideGrab focusGrab: OutsideGrab {
         active: manager.focusActive
         windows: manager.focusWindows
         onCleared: if (manager.focusActive) {
@@ -56,6 +56,10 @@ QtObject {
     }
     function unregisterHost(host) {
         hosts = hosts.filter(item => item !== host);
+        // A replacement for the same output can already be live while its old delegate is destroyed.
+        if (!host.visibilityKey || hosts.some(item => item.visibilityKey === host.visibilityKey && item.open)) return;
+        hostVisibility(host.visibilityKey, false);
+        closeSurface(host.surfaceName, host.outputId);
     }
     function isOpen(name, output) {
         return surfaces.some(item => item.name === name && item.output === output);
@@ -78,7 +82,8 @@ QtObject {
         captureHolding = !!keepInFrame;
         if (captureHolding) {
             Qt.callLater(function() {
-                if (!capturePending) return;
+                // Requests can change mode before this event-loop turn. Never skip a newer hide gate.
+                if (!capturePending || !captureHolding) return;
                 capturePending = false;
                 captureReady();
             });
@@ -103,9 +108,9 @@ QtObject {
         return Object.keys(visibleHosts).filter(key => !captured.includes(key));
     }
     function finishCapturePreparation() {
-        if (!capturePending || captureBlockingHosts().length) return;
+        if (!capturePending || captureHolding || captureBlockingHosts().length) return;
         Qt.callLater(function() {
-            if (!capturePending || captureBlockingHosts().length) return;
+            if (!capturePending || captureHolding || captureBlockingHosts().length) return;
             capturePending = false;
             captureReady();
         });
@@ -132,10 +137,16 @@ QtObject {
         surfaces = next;
         changed();
     }
+    function closeMatchingChildren(matches) {
+        const pending = children.filter(matches);
+        if (!pending.length) return;
+        // Detach the whole branch before a close handler can re-enter unregisterChild(). Owners
+        // register first, so reverse order lets each descendant finish while its anchor still exists.
+        children = children.filter(entry => !matches(entry));
+        for (let i = pending.length - 1; i >= 0; --i) pending[i].child.close();
+    }
     function close() {
-        const pending = children;
-        children = [];
-        for (const entry of pending) entry.child.close();
+        closeMatchingChildren(() => true);
         if (!surfaces.length) return;
         surfaces = [];
         changed();
@@ -179,18 +190,29 @@ QtObject {
         return true;
     }
     function closeOwnedChildren(name, output) {
-        const pending = children.filter(entry => entry.name === name && entry.output === output);
-        children = children.filter(entry => !pending.includes(entry));
-        for (const entry of pending) entry.child.close();
+        closeMatchingChildren(entry => entry.name === name && entry.output === output);
     }
-    function dismissTop() {
-        if (childSurface && typeof childSurface.dismissTop === 'function') childSurface.dismissTop();
-        else if (!closeChild() && surfaces.length) closeSurface(surface, outputId);
+    function dismissTop(name, output) {
+        // A click can return focus to an older drawer without changing the order in surfaces.
+        // Hosts pass their identity. Without it, keep the global stack behaviour for callers.
+        if (name && !isOpen(name, output)) return;
+        for (let i = children.length - 1; i >= 0; --i) {
+            const entry = children[i];
+            if (name && (entry.name !== name || entry.output !== output)) continue;
+            const child = entry.child;
+            if (child.grabFocus === false) continue;
+            if (typeof child.dismissTop === 'function') child.dismissTop();
+            else {
+                unregisterChild(child);
+                child.close();
+            }
+            return;
+        }
+        if (name) closeSurface(name, output);
+        else if (surfaces.length) closeSurface(surface, outputId);
     }
     function disposeOutput(output) {
-        const pending = children.filter(entry => entry.output === output);
-        children = children.filter(entry => entry.output !== output);
-        for (const entry of pending) entry.child.close();
+        closeMatchingChildren(entry => entry.output === output);
         const next = surfaces.filter(item => item.output !== output);
         if (next.length === surfaces.length) return;
         surfaces = next;

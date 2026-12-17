@@ -59,12 +59,18 @@ PanelWindow {
     // `open` is whether the surface is shown. The layer surface itself stays mapped once it has been
     // opened, parked as a single transparent pixel without input: Quickshell destroys a hidden layer
     // window, and building a new window and scene graph on every open cost the first frame 15-25 ms.
+    // The exception is an overlay surface (the side panels) on a screen showing a fullscreen window
+    // (a game, a video): any mapped overlay surface, even a transparent pixel, stops Hyprland from
+    // scanning the window out directly and from tearing, so there the parked surface goes away and
+    // the next open builds it again. Top-layer surfaces sit under a fullscreen window and stay.
     property bool open: false
     property bool warm: false
     readonly property bool parked: !open
-    visible: open || warm
+    readonly property bool fullscreenBelow: (surfaceName === 'left' || surfaceName === 'right')
+        && !!services.hyprland && Array.isArray(services.hyprland.fullscreenOutputs)
+        && services.hyprland.fullscreenOutputs.indexOf(outputId) >= 0
+    visible: open || (warm && !fullscreenBelow)
     screen: barWindow.screen
-    exclusiveZone: 0
     WlrLayershell.namespace: "pentad-surface"
     // Fixed per host, so a parked surface never changes layer (which would rebuild it).
     WlrLayershell.layer: surfaceName === 'left' || surfaceName === 'right' ? WlrLayer.Overlay : WlrLayer.Top
@@ -172,31 +178,32 @@ PanelWindow {
     // of it stays inside the shadow room and leaves the bar seam and screen edges where they are.
     // Only the outline deforms, by transforms on pieces that keep their shape; content is not scaled.
     readonly property real travelLength: sideSurface ? attached.width : outline.height
-    PentadJelly { id: jelly; velocity: popup.slideVelocity * popup.travelLength; extent: popup.travelLength; active: popup.open }
+    PentadJelly { id: jelly; frameItem: keyOwner; velocity: popup.slideVelocity * popup.travelLength; extent: popup.travelLength; active: popup.open }
     // Half the shadow's blur stays clear past a deformed edge, so the shadow fades out before the window edge.
     readonly property int jellyMargin: Math.round(Metrics.overlayShadowBlur / 2)
     // The smooth motion style fades the content in as the surface arrives; jelly keeps it whole.
     readonly property real contentReveal: jelly.reveal(travel)
     readonly property bool surfaceMoving: slideIn.running || slideOut.running || !jelly.resting
-    PentadTravel { id: slideIn; target: popup; to: 1 }
+    PentadTravel { id: slideIn; target: popup; frameItem: keyOwner; to: 1 }
     PentadTravel {
         id: slideOut
         target: popup
+        frameItem: keyOwner
         to: 0
         onFinished: popup.open = false
     }
     Item {
         id: keyOwner
-        readonly property point pointerGlobalOrigin: Qt.point(
-            (popup.screen ? popup.screen.x : 0) + (popup.anchors.left ? popup.margins.left
+        readonly property point pointerGlobalOrigin: !popup.screen ? Qt.point(0, 0) : Qt.point(
+            popup.screen.x + (popup.anchors.left ? popup.margins.left
                 : popup.anchors.right ? popup.screen.width - popup.width - popup.margins.right
                 : (popup.screen.width - popup.width) / 2),
-            (popup.screen ? popup.screen.y : 0) + (popup.overBar ? 0 : Math.max(0, popup.barWindow.exclusiveZone)) + popup.margins.top)
+            popup.screen.y + (popup.overBar ? 0 : Math.max(0, popup.barWindow.exclusiveZone)) + popup.margins.top)
         anchors.fill: parent
         visible: popup.open
         clip: true
         focus: true
-        Keys.onEscapePressed: popup.services.popups.dismissTop()
+        Keys.onEscapePressed: popup.services.popups.dismissTop(popup.surfaceName, popup.outputId)
         HoverHandler { id: surfaceHover }
         DropArea {
             id: backgroundDrop
@@ -337,9 +344,5 @@ PanelWindow {
         approximate: popup.surfaceMoving
     }
     Component.onCompleted: services.popups.registerHost(popup)
-    Component.onDestruction: {
-        services.popups.unregisterHost(popup);
-        if (typeof services.popups.hostVisibility === 'function') services.popups.hostVisibility(visibilityKey, false);
-        services.popups.closeSurface(surfaceName, outputId);
-    }
+    Component.onDestruction: services.popups.unregisterHost(popup)
 }

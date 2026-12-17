@@ -15,6 +15,8 @@ QtObject {
     property real velocity: 0
     property bool active: true
     property bool autoStep: true
+    // An item in the surface's window, so the spring steps at the screen's own rate (PentadFrameClock).
+    property Item frameItem: null
     // The surface's length along its travel in px. With it the spring stops as soon as what is left
     // of the wobble moves the outline less than a quarter of a pixel; without it, on fixed thresholds.
     property real extent: 0
@@ -28,7 +30,8 @@ QtObject {
     property real value: 0
     property real rate: 0
 
-    readonly property FrameAnimation driver: FrameAnimation {
+    readonly property PentadFrameClock driver: PentadFrameClock {
+        parent: root.frameItem
         running: root.autoStep && root.active && !root.reduced && !root.resting
         onTriggered: root.step(frameTime)
     }

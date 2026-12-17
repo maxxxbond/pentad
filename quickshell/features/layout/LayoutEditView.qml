@@ -15,7 +15,7 @@ FocusScope {
     id: root
     required property var services
     // The height of the live bar at the top.
-    property real barHeight: stored && stored.barHeight ? stored.barHeight : 40
+    property real barHeight: session.stored?.barHeight || 40
     // Returns the live bar's sections in this view's coordinates (see BarFace.layoutProbe), or null
     // when there is no bar to read; the sections then split the strip evenly.
     property var barProbe: null
@@ -69,15 +69,10 @@ FocusScope {
     // The tray widget the pointer rests on: { entry, x } with x at its middle, in this view.
     property var described: null
 
-    readonly property var stored: services.config.documents.layout
-    // What the editor shows: the stored layout, or the change that is being saved.
-    property var layout: stored
-    onStoredChanged: if (!pendingId)
-        layout = stored
-    property string pendingId: ""
-    property var queued: null
+    readonly property var session: services.settings.layoutEditSession
+    readonly property var layout: session.layout
+    readonly property bool readOnly: !session.writable
     property var history: []
-    readonly property bool readOnly: services.preview === true || services.safeMode === true
     readonly property var catalog: services.plugins && services.plugins.catalog ? services.plugins.catalog : ({})
     readonly property var model: Edit.sections(layout.widgets, catalog)
     readonly property var tray: Edit.trayEntries(layout.widgets, catalog)
@@ -222,56 +217,32 @@ FocusScope {
         return !!places && places[zone].ok;
     }
 
-    function commit(document) {
-        layout = document;
-        if (pendingId)
-            queued = document;
-        else
-            save(document);
-    }
-    function save(document) {
-        const id = services.config.save("layout", document);
-        pendingId = typeof id === "string" ? id : "";
-    }
     function apply(widgets) {
         if (readOnly || widgets === layout.widgets)
             return false;
-        history = history.concat([layout.widgets]);
-        commit(Object.assign({}, layout, {
-            widgets: widgets
-        }));
+        const previous = layout.widgets;
+        if (!session.submit(Object.assign({}, layout, { widgets: widgets })))
+            return false;
+        history = history.concat([previous]);
         return true;
     }
     // Saves a change to the document that moves no widget (a preset kept or deleted).
     function store(document) {
         if (!readOnly && document !== layout)
-            commit(document);
+            session.submit(document);
     }
     function undo() {
         if (!history.length || readOnly)
             return;
         const previous = history[history.length - 1];
+        if (!session.submit(Object.assign({}, layout, { widgets: previous })))
+            return;
         history = history.slice(0, -1);
         selected = null;
-        commit(Object.assign({}, layout, {
-            widgets: previous
-        }));
     }
     Connections {
-        target: root.services.config
-        function onCommandFinished(requestId, result) {
-            if (requestId !== root.pendingId)
-                return;
-            root.pendingId = "";
-            if (root.queued) {
-                const next = root.queued;
-                root.queued = null;
-                root.save(next);
-            } else if (!result.ok) {
-                root.layout = root.stored;
-                root.history = [];
-            }
-        }
+        target: root.session
+        function onSaveFailed() { root.history = []; }
     }
 
     function choose(instanceId, zone) {

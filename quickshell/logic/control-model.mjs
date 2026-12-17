@@ -280,15 +280,33 @@ export function rescaleMenu(layout, columns, registry = builtinDefinitions) {
   return { version: 1, columns: target, items };
 }
 
-export function addControl(items, definitionId, columns = legacyColumns, registry = builtinDefinitions) {
+// The shape a control takes when it first joins the grid follows what it has to show: a level is a
+// full-width slider, a control with a status or a choice (the network name, the connected device)
+// is a half-line row, and a plain switch is one round button.
+export function naturalSpan(control, columns = legacyColumns) {
+  const supported = control && Array.isArray(control.templates) ? control.templates : [];
+  const capabilities = control && control.capabilities ? control.capabilities : {};
+  if (capabilities.range && supported.includes("range-horizontal")) return columns;
+  if ((capabilities.details || capabilities.choice) && supported.includes("row")) return Math.ceil(columns / 2);
+  return minimumColumnSpan(control, columns);
+}
+
+// A control as the editor shows it outside the grid: its saved shape if it was placed before,
+// otherwise its natural one.
+export function offeredPlacement(items, definitionId, columns = legacyColumns, registry = builtinDefinitions) {
   const control = registry[definitionId];
-  if (!control) return Array.isArray(items) ? items.slice() : [];
-  const rest = (Array.isArray(items) ? items : []).filter(item => item.instanceId !== definitionId);
-  const existing = (items || []).find(item => item.instanceId === definitionId);
+  if (!control) return null;
+  const existing = (Array.isArray(items) ? items : []).find(item => item.instanceId === definitionId);
   const base = existing || { instanceId: definitionId, definitionId, template: "icon", columnSpan: 1, rowSpan: 1 };
-  const span = existing ? existing.columnSpan : minimumColumnSpan(control, columns);
-  return rest.concat([Object.assign(resizePlacement(base, control, span, existing ? existing.rowSpan : 1, columns),
-    { visible: true })]);
+  const span = existing ? existing.columnSpan : naturalSpan(control, columns);
+  return Object.assign(resizePlacement(base, control, span, existing ? existing.rowSpan : 1, columns), { visible: true });
+}
+
+export function addControl(items, definitionId, columns = legacyColumns, registry = builtinDefinitions) {
+  const placement = offeredPlacement(items, definitionId, columns, registry);
+  if (!placement) return Array.isArray(items) ? items.slice() : [];
+  const rest = (Array.isArray(items) ? items : []).filter(item => item.instanceId !== definitionId);
+  return rest.concat([placement]);
 }
 
 const plainObject = value => value !== null && typeof value === "object"

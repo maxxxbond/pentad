@@ -15,6 +15,7 @@ usage() {
     '  pentad play [--dry-run] -- COMMAND...   (Steam launch option: pentad play -- %command%)' \
     '  pentad game-hook <apply|remove|status>' \
     '  pentad adapter <check DIR|test DIR|run ID [--record FILE]>   (game adapters, see packages/game-adapters/v1)' \
+    '  pentad timeline <mark KIND LABEL [--detail JSON] [--at MS]|read --from MS --to MS>   (marks on the replay timeline)' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
     '  pentad ping [--development | --path INSTALL_ROOT]' \
     '  pentad screenshot <capture|edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
@@ -23,7 +24,8 @@ usage() {
     '  pentad workspace-slot <1..9> [--development | --path INSTALL_ROOT]' \
     '  pentad overview <open|close|toggle> [--development | --path INSTALL_ROOT]' \
     '  pentad cheatsheet <open|close|toggle> [--development | --path INSTALL_ROOT]' \
-    '  pentad window-switcher <all|application> <next|previous|commit|cancel> [--development | --path INSTALL_ROOT]'
+    '  pentad window-switcher <all|application> <next|previous|commit|cancel> [--development | --path INSTALL_ROOT]' \
+    '  pentad hotkey <action>   (runs an action of Settings > Shortcuts; for compositor key binds) [--development | --path INSTALL_ROOT]'
 }
 
 command_name=${1-}
@@ -110,6 +112,14 @@ if [ "$command_name" = adapter ]; then
     *) usage >&2; exit 2 ;;
   esac
 fi
+if [ "$command_name" = timeline ]; then
+  command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for the replay timeline." >&2; exit 127; }
+  timeline_helper=$(helper_path pentad_timeline.py "$default_root") || exit 1
+  case "${1-}" in
+    mark|read) exec python3 "$timeline_helper" "$@" ;;
+    *) usage >&2; exit 2 ;;
+  esac
+fi
 if [ "$command_name" = recolor-wallpaper ]; then
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for wallpaper recoloring." >&2; exit 127; }
   recolor_helper=$(helper_path pentad_recolor_wallpaper.py "$default_root") || exit 1
@@ -127,6 +137,12 @@ case "$command_name" in
     [ "$#" -ge 1 ] || { usage >&2; exit 2; }
     case "$1" in open|close|toggle) ;; *) usage >&2; exit 2 ;; esac
     ipc_payload=$(printf '{"action":"%s"}' "$1")
+    shift
+    ;;
+  hotkey)
+    [ "$#" -ge 1 ] || { usage >&2; exit 2; }
+    case "$1" in ''|*[!A-Za-z0-9:._-]*) usage >&2; exit 2 ;; esac
+    ipc_payload=$(printf '{"id":"%s"}' "$1")
     shift
     ;;
   window-switcher)
@@ -208,7 +224,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$command_name" in
-  start|stop|restart|status|logs|lock|doctor|setup|ping|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|screenshot|wallpaper) ;;
+  start|stop|restart|status|logs|lock|doctor|setup|ping|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|hotkey|screenshot|wallpaper) ;;
   *) usage >&2; exit 2 ;;
 esac
 case "$command_name" in
@@ -342,6 +358,15 @@ if [ "$command_name" = start ]; then
       *) export QS_ICON_THEME="$icon_theme" ;;
     esac
   fi
+  # Compositors without global shortcuts bind keys to `pentad hotkey <action>`; the shell writes those
+  # binds with this launcher and the install it was started for.
+  export PENTAD_CLI="$script_path"
+  case "$mode" in
+    development) export PENTAD_CLI_ARGS=--development ;;
+    path) export PENTAD_CLI_ARGS="--path
+$install_root" ;;
+    *) unset PENTAD_CLI_ARGS ;;
+  esac
   [ "$safe_mode" -eq 0 ] || export PENTAD_SAFE_MODE=1
   # PENTAD_NO_RESTART=1 runs the shell in the foreground once, as before the watcher existed.
   [ "${PENTAD_NO_RESTART:-0}" != 1 ] || exec "$qs_binary" --no-duplicate --path "$install_root"

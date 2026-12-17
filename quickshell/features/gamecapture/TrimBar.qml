@@ -9,6 +9,9 @@ import "../../logic/instant-replay.mjs" as Rules
 // Shift by a second. With a gamepad (the game hub) a handle is a focus stop: `marked` names the one
 // the focus is on, A picks it up (`held`), the d-pad moves it, faster while held down, and A or B
 // puts it down. The caller owns the values: bind them and write them back from the signals.
+// `marks` (logic/timeline.mjs marksInClip) sit on the track as discs coloured by what they are, each
+// with its kind's glyph (a death, an ace, a voice note...); the one at `current` is drawn larger, a
+// press on one plays from just before it.
 Item {
     id: root
     property real total: 0
@@ -24,7 +27,15 @@ Item {
     property string held: ""
     readonly property Item startHandle: handles.count > 0 ? handles.itemAt(0) : null
     readonly property Item endHandle: handles.count > 1 ? handles.itemAt(1) : null
+    // [{ at, tone, icon, text }] and the index of the one to draw larger (-1 for none).
+    property var marks: []
+    // The game's state under the track (logic/timeline.mjs stateBand): [{ from, to, state, round }].
+    // Rounds alternate in two shades; a death marks the rest of its round.
+    property var band: []
+    property int current: -1
+    property int hovered: -1
     signal rangeMoved(real start, real end)
+    signal markPressed(int index)
     signal seekRequested(real seconds)
 
     // Presses in a row, for a held d-pad (Rules.nudgeSeconds).
@@ -67,6 +78,31 @@ Item {
         color: Theme.tokens.accent
         opacity: 3 * Metrics.stateSelected
     }
+    // The game-state band, just under the track.
+    Item {
+        id: bandRow
+        visible: root.band.length > 0
+        x: track.x
+        width: track.width
+        anchors.top: track.bottom
+        anchors.topMargin: Metrics.space1
+        height: Metrics.space1
+        Repeater {
+            model: root.band
+            delegate: Rectangle {
+                id: stretch
+                required property var modelData
+                readonly property bool dead: modelData.state === 'dead'
+                x: root.xOf(modelData.from) - track.x
+                width: Math.max(1, root.xOf(modelData.to) - root.xOf(modelData.from) - (dead ? 0 : 1))
+                height: parent.height
+                radius: height / 2
+                z: dead ? 1 : 0
+                color: dead ? Theme.tokens.error : Theme.tokens.textStrong
+                opacity: dead ? 0.55 : modelData.round % 2 ? 0.28 : 0.14
+            }
+        }
+    }
     MouseArea {
         anchors.fill: track
         cursorShape: Qt.PointingHandCursor
@@ -78,8 +114,49 @@ Item {
                 root.seekRequested(root.secondsAt(mouse.x + track.x));
         }
     }
+    // The marks: a glyph disc each, ringed in the surface's colour so it stands off the track and the kept
+    // stretch alike, and dots close together stay apart.
+    Repeater {
+        model: root.marks
+        delegate: Rectangle {
+            id: dot
+            required property var modelData
+            required property int index
+            readonly property bool big: index === root.current || index === root.hovered
+            readonly property string tone: modelData.tone || 'muted'
+            z: big ? 2 : 1
+            width: big ? Metrics.controlSmall + Metrics.space1 : Metrics.controlSmall
+            height: width
+            radius: width / 2
+            x: Math.round(root.xOf(modelData.at) - width / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            color: tone === 'accent' ? Theme.tokens.accent : tone === 'strong' ? Theme.tokens.textStrong : tone === 'warning' ? Theme.tokens.warning : tone === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
+            border.width: 3
+            border.color: Theme.tokens.surface
+            PentadIcon {
+                anchors.centerIn: parent
+                visible: !!dot.modelData.icon
+                source: dot.modelData.icon ? Qt.resolvedUrl('../../assets/icons/material/' + dot.modelData.icon + '-symbolic.svg') : ''
+                pixelSize: Metrics.panelIcon
+                color: Theme.tokens.surface
+            }
+            Behavior on width {
+                enabled: !Theme.tokens.reducedMotion
+                NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+            }
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Metrics.space1
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onContainsMouseChanged: root.hovered = containsMouse ? dot.index : (root.hovered === dot.index ? -1 : root.hovered)
+                onClicked: root.markPressed(dot.index)
+            }
+        }
+    }
     // The play position.
     Rectangle {
+        z: 3
         visible: root.total > 0
         anchors.verticalCenter: parent.verticalCenter
         x: Math.round(root.xOf(root.position) - width / 2)
@@ -94,6 +171,7 @@ Item {
         model: ["start", "end"]
         delegate: Rectangle {
             id: handle
+            z: 4
             required property string modelData
             readonly property bool atStart: modelData === "start"
             readonly property bool isHeld: root.held === modelData

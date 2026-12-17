@@ -224,11 +224,14 @@ Item {
             height: Math.max(0, parent.height - y)
             clip: true
             spacing: Metrics.space2
-            model: root.renderedGroups
+            // Kept by group: a new notification inserts one group instead of rebuilding the list.
+            model: groupRows.model
             boundsBehavior: Flickable.StopAtBounds
+            KeyedRows { id: groupRows; items: root.renderedGroups; keyField: "key" }
             delegate: Item {
                 id: group
-                required property var modelData
+                required property string key
+                readonly property var modelData: groupRows.item(key) || ({ key: key, app: "", records: [], unread: 0 })
                 readonly property bool expanded: root.expandedGroups[modelData.key] === true
                 readonly property bool stacked: modelData.records.length > 1
                 readonly property int peeks: stacked && !expanded ? Math.min(2, modelData.records.length - 1) : 0

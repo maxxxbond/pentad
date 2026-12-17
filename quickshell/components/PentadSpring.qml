@@ -17,6 +17,14 @@ QtObject {
     readonly property bool settled: SpringLogic.springSettled(value, velocity, target)
 
     onTargetChanged: if (reduced) snap()
+    // Owners stop stepping once the spring is settled; land it exactly on the target then, so a
+    // resting value is the target and not a fraction of a pixel short of it.
+    // Later, not inside the change: writing `value` there re-enters the `settled` binding.
+    onSettledChanged: if (settled) Qt.callLater(land)
+
+    function land() {
+        if (SpringLogic.springSettled(value, velocity, target) && (value !== target || velocity !== 0)) snap();
+    }
     onReducedChanged: if (reduced) snap()
 
     function advance(dt) {

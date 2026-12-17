@@ -3,7 +3,7 @@
 // settings catalog (see settings-schema.mjs) so every item can go through SettingsField.
 // Placement values live in placement.settings of the layout document, under reserved `_` keys
 // (see pentads.mjs), so pathPrefix is e.g. `widgets.3.settings`.
-import { zones, zonesForSlots, frameLimits, backgrounds, sizesForWidget, defaultSizeForWidget, defaultBackground, resolvePlacement } from './pentads.mjs';
+import { zones, zonesForSlots, normalizeZones, frameLimits, backgrounds, sizesForWidget, defaultSizeForWidget, defaultBackground, resolvePlacement } from './pentads.mjs';
 import { settingDefault } from './plugin-manifest.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -14,7 +14,8 @@ const sizeLabels = {
   S: 'S', M: 'M', L: 'L', XL: 'XL', XXL: 'XXL',
 };
 const backgroundLabels = { none: 'None', subtle: 'Subtle', solid: 'Solid' };
-const zeroByKind = { text: '', boolean: false, integer: 0, number: 0, color: '#000000' };
+const zeroByKind = { text: '', boolean: false, color: '#000000' };
+const spinLimit = 2147483647;
 
 function fieldItem(field, manifest, where) {
   const text = field.label ?? field.labelKey ?? field.key;
@@ -30,20 +31,41 @@ function fieldItem(field, manifest, where) {
     item.control = field.options.length <= 3 ? 'segmented' : 'dropdown';
     item.options = field.options.map(option => ({ value: option.value, label: option.label }));
   } else if (field.kind === 'integer' || field.kind === 'number') {
-    item.control = 'stepper';
-    item.min = typeof field.min === 'number' ? field.min : -2147483647;
-    item.max = typeof field.max === 'number' ? field.max : 2147483647;
-    item.step = typeof field.step === 'number' && field.step > 0 ? field.step : field.kind === 'integer' ? 1 : 0.1;
+    const integer = field.kind === 'integer';
+    const lower = typeof field.min === 'number' ? field.min : -Infinity;
+    const upper = typeof field.max === 'number' ? field.max : Infinity;
+    const min = integer ? Math.ceil(Math.max(lower, Number.MIN_SAFE_INTEGER)) : lower;
+    const max = integer ? Math.floor(Math.min(upper, Number.MAX_SAFE_INTEGER)) : upper;
+    // The manifest's range and the Qt SpinBox range are independent. Reset
+    // follows the manifest, including valid values the SpinBox cannot show.
+    if (declaredDefault === undefined && min <= max) item.default = Math.min(max, Math.max(min, 0));
+    const limit = integer ? spinLimit : spinLimit / 1000;
+    const spinMin = Math.max(-limit, min);
+    const spinMax = Math.min(limit, max);
+    if (spinMin > spinMax || item.default < spinMin || item.default > spinMax) {
+      item.control = 'value';
+      item.help = min > max ? 'This range contains no valid value.' : 'This value is outside the range this editor can handle.';
+    } else {
+      item.control = 'stepper';
+      item.min = spinMin;
+      item.max = spinMax;
+      item.step = typeof field.step === 'number' && field.step > 0 ? field.step : integer ? 1 : 0.1;
+    }
   } else item.control = field.kind === 'color' ? 'color' : 'text';
-  if (field.help !== undefined) item.help = field.help;
+  if (field.help !== undefined && item.help === undefined) item.help = field.help;
   if (object(field.showWhen) && typeof field.showWhen.key === 'string' && own(field.showWhen, 'equals')) item.visibleWhen = { key: field.showWhen.key, equals: field.showWhen.equals };
   return item;
 }
 
-export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix = 'settings', settings = {}, slot } = {}) {
+// `framePreview: false` leaves out the drawn box model, for a page that shows the widget itself
+// beside it (the live stand), where the frame is seen on the real thing.
+export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix = 'settings', settings = {}, slot, framePreview = true } = {}) {
   const where = { document, pathPrefix };
-  const allowed = Array.isArray(manifest.pentads) && manifest.pentads.length ? manifest.pentads : zonesForSlots(manifest.allowedSlots);
-  const resolved = resolvePlacement({ pentads: allowed }, settings, slot);
+  const resolved = resolvePlacement(manifest, settings, slot);
+  const allowed = resolved.allowed;
+  // A legacy placement has no _zones key. Its picker falls back to placement.slot,
+  // independently of later edits to _zones.
+  const defaultZones = normalizeZones([], allowed, zonesForSlots([slot])[0]);
   // No object spread here: the QML JavaScript engine cannot parse it.
   const pathOf = key => `${pathPrefix}.${key}`;
   const sections = [];
@@ -56,7 +78,7 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
   }
   for (const group of groups.values()) sections.push({ id: `group-${group.id}`, tab: 'general', label: group.label, collapsible: true, items: group.items });
 
-  sections.push({ id: 'frame', tab: 'general', label: 'Frame', collapsible: true, items: [
+  const frameItems = [
     { key: '_framePreview', kind: 'integer', control: 'framePreview', document, path: pathOf('_margin'), default: frameLimits.margin.default,
       label: 'Preview' },
     { key: '_margin', kind: 'integer', control: 'slider', document, path: pathOf('_margin'), default: frameLimits.margin.default,
@@ -68,10 +90,12 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
     { key: '_bg', kind: 'select', control: 'segmented', document, path: pathOf('_bg'), default: defaultBackground,
       label: 'Background',
       options: backgrounds.map(value => ({ value, label: backgroundLabels[value] })) },
-  ] });
+  ];
+  sections.push({ id: 'frame', tab: 'general', label: 'Frame', collapsible: true,
+    items: framePreview ? frameItems : frameItems.filter(item => item.control !== 'framePreview') });
 
   sections.push({ id: 'placement', tab: 'placement', label: 'Where it lives', items: [
-    { key: '_zones', kind: 'select', control: 'pentads', document, path: pathOf('_zones'), default: [allowed[0]], allowed: [...allowed],
+    { key: '_zones', kind: 'select', control: 'pentads', document, path: pathOf('_zones'), default: defaultZones, allowed: [...allowed],
       label: 'Sections', help: 'A widget lives in at least one of the five sections.' },
   ] });
   for (const zone of zones) {

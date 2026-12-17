@@ -1,0 +1,8 @@
+#!/bin/bash
+# See pentad-complete-install.service.
+set -uo pipefail
+mapfile -t packages < <(pacman -Qkq 2>/dev/null | cut -d' ' -f1 | sort -u)
+echo "Packages with files to put back: ${#packages[@]}"
+pacman -Syu --noconfirm "${packages[@]}" || exit 1
+rm -f /var/lib/pentad/complete-install
+systemctl disable pentad-complete-install.service

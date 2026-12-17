@@ -1,0 +1,8 @@
+# Sets up how the new user's session starts on the installed system: login on the first console starts
+# Hyprland with Pentad, logging in automatically when that was chosen, with the keyboard layout chosen
+# in the installer (Hyprland does not read the X11 keyboard configuration).
+---
+type:      "job"
+name:      "pentadsession"
+interface: "python"
+script:    "main.py"

@@ -13,7 +13,8 @@ QtObject {
     property var documents: ({ theme: Rules.defaults.theme, layout: Rules.defaults.layout,
         interface: Rules.defaults.interface, spotlight: Rules.defaults.spotlight, organizer: Rules.defaults.organizer,
         notifications: Rules.defaults.notifications, screenshots: Rules.defaults.screenshots,
-        wallpaper: Rules.defaults.wallpaper, models: Rules.defaults.models, displays: Rules.defaults.displays, input: Rules.defaults.input, calendars: Rules.defaults.calendars, hotkeys: Rules.defaults.hotkeys })
+        wallpaper: Rules.defaults.wallpaper, models: Rules.defaults.models, displays: Rules.defaults.displays, input: Rules.defaults.input, calendars: Rules.defaults.calendars, hotkeys: Rules.defaults.hotkeys, ring: Rules.defaults.ring,
+        changes: Rules.defaults.changes, cases: Rules.defaults.cases, threads: Rules.defaults.threads })
     property var revisions: ({})
     property var generations: ({})
     property var documentStates: ({ organizer: { kind: "loading" }, notifications: { kind: "loading" } })
@@ -29,7 +30,8 @@ QtObject {
         interval: 2000
         onTriggered: store.settled = true
     }
-    readonly property var names: ['theme', 'layout', 'interface', 'session', 'spotlight', 'plugin-state', 'screenshots', 'wallpaper', 'models', 'displays', 'input', 'calendars', 'hotkeys', 'notifications', 'shelf', 'activity', 'organizer']
+    readonly property var names: ['theme', 'layout', 'interface', 'session', 'spotlight', 'plugin-state', 'screenshots', 'wallpaper', 'models', 'displays', 'input', 'calendars', 'hotkeys', 'ring', 'notifications', 'shelf', 'activity', 'organizer', 'changes', 'cases', 'threads']
+    readonly property var stateNames: ['notifications', 'shelf', 'activity', 'organizer', 'changes', 'cases', 'threads']
     // Writes on their way per document name (a count), so a view can say a change is still being saved.
     property var writing: ({})
     function countWrite(name, step) {
@@ -39,6 +41,9 @@ QtObject {
         writing = next;
     }
     signal documentChanged(string name)
+    // A write went through: the document before and after it, and the `meta` the caller passed to
+    // save() ({ source, conversation, label }). services/ChangeJournal.qml records it.
+    signal documentSaved(string name, var before, var after, var meta)
     signal commandFinished(string requestId, var result)
     function request(payload) {
         var requestId = 'file-' + (++serial);
@@ -84,9 +89,12 @@ QtObject {
                 if (text !== undefined) {
                     var parsed = Rules.parseDocument(payload.name, text);
                     if (parsed.ok) {
+                        const previous = documents[payload.name];
                         documents = Object.assign({}, documents, { [payload.name]: parsed.value });
                         revisions = Object.assign({}, revisions, { [payload.name]: result.revision });
                         documentChanged(payload.name);
+                        if (payload.operation === 'write')
+                            store.documentSaved(payload.name, previous, parsed.value, payload.meta || null);
                     } else result = parsed;
                 }
                 if (payload.operation === 'read' && result.ok) {
@@ -182,21 +190,27 @@ QtObject {
         return request({ operation: 'restore', name: name, checkpointId: checkpointId,
             expectedRevision: revisions[name] || null });
     }
-    function save(name, value) {
+    // expectedRevision (optional): a queued snapshot may be based on a specific successful write.
+    // meta (optional): who made the change, for the change journal: { source: 'settings' |
+    // 'assistant' | 'undo' | 'other', conversation, label }. It never reaches the file.
+    function save(name, value, expectedRevision, meta) {
         var parsed = Rules.parseDocument(name, JSON.stringify(value));
         if (!parsed.ok) {
             var id = 'file-' + (++serial);
             Qt.callLater(function() { store.commandFinished(id, parsed); });
             return id;
         }
-        return request({ operation: 'write', name: name, text: JSON.stringify(parsed.value), expectedRevision: revisions[name] || null });
+        // A queued snapshot may be based on a specific successful write, not the latest read.
+        const revision = expectedRevision === undefined ? revisions[name] || null : expectedRevision;
+        return request({ operation: 'write', name: name, text: JSON.stringify(parsed.value), expectedRevision: revision,
+            meta: meta || null });
     }
     property Variants watches: Variants {
         model: store.preview ? [] : store.names
         delegate: Component {
             FileView {
                 required property var modelData
-                path: (['notifications', 'shelf', 'activity', 'organizer'].includes(modelData) ? store.stateRoot : store.configRoot) + '/' + modelData + '.json'
+                path: (store.stateNames.includes(modelData) ? store.stateRoot : store.configRoot) + '/' + modelData + '.json'
                 watchChanges: true
                 printErrors: false
                 onFileChanged: store.reload(modelData)

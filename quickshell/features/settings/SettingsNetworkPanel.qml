@@ -88,20 +88,6 @@ Item {
             : root.panel === "network-vpn" ? vpnPanel : null
     }
 
-    // Rows flatten onto this card exactly as they do inside a SettingsSection.
-    component Card: ContinuousSurface {
-        default property alias rows: rowColumn.data
-        width: root.width
-        implicitHeight: rowColumn.implicitHeight
-        fill: Theme.tokens.surfaceRaised
-        extent: Metrics.radiusCard
-        Column {
-            id: rowColumn
-            objectName: "settings-section-fields"
-            width: parent.width
-        }
-    }
-
     // A status line for an empty or unavailable list, with an optional explanation and action.
     // It reads like a connection row (icon, name over state) so empty cards keep the same rhythm.
     component Notice: Entry {
@@ -206,7 +192,7 @@ Item {
     // --- Status ---------------------------------------------------------------------------------
     Component {
         id: overviewPanel
-        Card {
+        SettingsRowCard {
             id: overviewCard
             objectName: "settings-panel-network-overview"
             readonly property var view: Net.overview(root.status, root.t)
@@ -351,7 +337,7 @@ Item {
     // --- Saved Wi-Fi and hidden networks --------------------------------------------------------
     Component {
         id: knownPanel
-        Card {
+        SettingsRowCard {
             id: knownCard
             objectName: "settings-panel-network-known-wifi"
             readonly property var saved: Net.savedWifi(root.status)
@@ -475,7 +461,7 @@ Item {
     // --- Ethernet -------------------------------------------------------------------------------
     Component {
         id: wiredPanel
-        Card {
+        SettingsRowCard {
             id: wiredCard
             objectName: "settings-panel-network-wired"
             readonly property var devices: Net.devicesOfKind(root.status, "ethernet")
@@ -523,7 +509,7 @@ Item {
     // --- Internet from a phone: USB, Bluetooth, mobile modem ------------------------------------
     Component {
         id: tetheringPanel
-        Card {
+        SettingsRowCard {
             id: tetherCard
             objectName: "settings-panel-network-tethering"
             readonly property var usb: Net.devicesOfKind(root.status, "usb")
@@ -740,7 +726,7 @@ Item {
     // --- Hotspot --------------------------------------------------------------------------------
     Component {
         id: hotspotPanel
-        Card {
+        SettingsRowCard {
             id: hotspotCard
             objectName: "settings-panel-network-hotspot"
             readonly property var hotspot: Net.hotspotState(root.status)
@@ -860,7 +846,7 @@ Item {
     // --- VPN ------------------------------------------------------------------------------------
     Component {
         id: vpnPanel
-        Card {
+        SettingsRowCard {
             id: vpnCard
             objectName: "settings-panel-network-vpn"
             readonly property var managed: Net.vpnConnections(root.status)

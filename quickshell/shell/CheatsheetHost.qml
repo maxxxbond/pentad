@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import qs.components
 import qs.features.cheatsheet
@@ -39,7 +38,6 @@ Loader {
                 left: true
                 right: true
             }
-            exclusiveZone: 0
             exclusionMode: ExclusionMode.Ignore
             color: 'transparent'
             WlrLayershell.namespace: 'pentad-cheatsheet'
@@ -106,7 +104,7 @@ Loader {
                     onCloseRequested: host.cheatsheet.hide()
                 }
             }
-            HyprlandFocusGrab {
+            OutsideGrab {
                 active: window.visible
                 windows: [window]
                 onCleared: if (window.visible)

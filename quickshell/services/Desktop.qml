@@ -2,7 +2,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../logic/telemetry.mjs" as Telemetry
 import "../logic/bar-tools.mjs" as Tools
 import "../logic/capture.mjs" as Capture
@@ -11,6 +10,10 @@ import "../logic/keyboard-layout.mjs" as KeyboardLayout
 
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property bool preview: false
     property bool safeMode: false
     property var screenshotController: null
@@ -43,9 +46,16 @@ QtObject {
     property bool telemetrySampleAvailable: false
     property bool recording: false
     property string recordingPath: ""
-    // Before recording starts: seconds left of the countdown (0 when none runs), and what will be
-    // recorded, { area } in the compositor's logical pixels or { output } for a whole screen. The
-    // overlay counts down over it and then frames the area while it records (features/system/RecordOverlay.qml).
+    // The chosen output stays fixed through the countdown and recorder start. For an area,
+    // remember its bounds on that output so a layout change cannot move the crop elsewhere.
+    property var recordingScreens: Quickshell.screens.map(screen => ({
+        name: String(screen.name || ""), x: screen.x, y: screen.y, width: screen.width, height: screen.height
+    }))
+    readonly property var recordingOutputs: recordingScreens.map(screen => screen.name)
+    readonly property string recordingDefaultOutput: Capture.recordingOutput(recordingOutputs,
+        root.compositor.focusedMonitor ? String(root.compositor.focusedMonitor.name) : "")
+    onRecordingScreensChanged: if (recordRequest && recordTarget && !recording)
+        validateRecordingTarget(recordRequest)
     property int recordCountdown: 0
     property var recordTarget: null
     property var pendingRecording: null
@@ -58,7 +68,10 @@ QtObject {
             stop();
             const pending = root.pendingRecording;
             root.pendingRecording = null;
-            if (pending) root.run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify(Object.assign({ record: true, settings: root.recordSettings }, pending.target)), pending.requestId);
+            if (pending && root.validateRecordingTarget(pending.requestId))
+                root.run(["xdg-user-dir", "PICTURES"], "pictures:" + JSON.stringify({
+                    record: true, target: root.recordTarget, settings: pending.settings
+                }), pending.requestId);
         }
     }
     property var keyboardLayoutValue: null
@@ -78,7 +91,7 @@ QtObject {
     property var recordSettings: Capture.recordingDefaults
     property var recordResult: null
     property string recordingHelper: decodeURIComponent(Qt.resolvedUrl('../helpers/pentad_recording.py').toString().replace(/^file:\/\//, ''))
-    property var recordingDevices: ({ ok: false, microphones: [], mixing: false, message: "Loading audio devices…" })
+    property var recordingDevices: null
     readonly property bool recordingDevicesLoading: recordingDeviceReader.running
     readonly property bool recordPending: recordRequest !== "" || recordStarting || recordStopping
         || (recorderProcess.running && !recording)
@@ -210,11 +223,22 @@ QtObject {
         onRunningChanged: if (!running && root.keyboardLayoutStale) root.readKeyboardLayout()
     }
     property Connections keyboardLayoutEvents: Connections {
-        target: root.preview || root.safeMode ? null : Hyprland
+        target: root.preview || root.safeMode ? null : root.compositor
         function onRawEvent(event) {
             const name = event ? event.name : "";
             if (name === "activelayout" || name === "configreloaded") root.readKeyboardLayout();
         }
+    }
+    // A compositor that reports its layouts itself (services/Compositor.qml keyboardLayouts).
+    property Connections compositorLayouts: Connections {
+        target: root.preview || root.safeMode || root.compositor.kind === "hyprland" ? null : root.compositor
+        function onKeyboardLayoutsChanged() { root.applyCompositorLayouts(); }
+    }
+    function applyCompositorLayouts() {
+        const layouts = root.compositor.keyboardLayouts;
+        if (!layouts || !Array.isArray(layouts.names) || !layouts.names.length) return;
+        applyKeyboardLayout(JSON.stringify({ keyboards: [{ main: true, layout: layouts.names.join(","),
+            active_layout_index: layouts.current, active_keymap: layouts.names[layouts.current] || "" }] }));
     }
     // Names for the layout list; without the registry the list falls back to the short codes.
     property FileView keyboardLayoutRegistry: FileView {
@@ -222,7 +246,7 @@ QtObject {
         watchChanges: false; printErrors: false
         onLoaded: root.keyboardLayoutNames = KeyboardLayout.keyboardLayoutNames(text())
     }
-    Component.onCompleted: readKeyboardLayout()
+    Component.onCompleted: { readKeyboardLayout(); applyCompositorLayouts(); }
 
     // The focus marker is the same file that puts the repository's agents in quiet mode.
     // The watch sees the marker created, deleted or replaced; it also watches the parent directory.
@@ -270,36 +294,54 @@ QtObject {
         }
     }
     property Process recordingDeviceReader: Process {
+        property bool answered: false
         command: ["python3", "-I", root.recordingHelper, "devices"]
         stdout: StdioCollector { id: recordingDeviceOutput }
         stderr: StdioCollector {}
         onExited: function(code, status) {
+            answered = true;
             try {
                 const value = JSON.parse(recordingDeviceOutput.text);
                 if (code !== 0 || !Array.isArray(value.microphones)) throw new Error('Invalid audio device list');
                 root.recordingDevices = value;
             } catch (error) {
-                root.recordingDevices = { ok: false, microphones: [], mixing: false,
-                    message: "Audio devices are unavailable. Check the audio service and pactl." };
+                root.recordingDevices = { ok: false, microphones: [], mixing: false };
             }
         }
+        onRunningChanged: if (!running)
+            Qt.callLater(function() {
+                if (!root.recordingDeviceReader.running && !root.recordingDeviceReader.answered)
+                    root.recordingDevices = { ok: false, microphones: [], mixing: false };
+            })
     }
     property Timer recordingDeviceDeadline: Timer {
-        interval: 3000
+        interval: 5000
         running: recordingDeviceReader.running
-        onTriggered: recordingDeviceReader.signal(9)
+        onTriggered: if (root.recordingDeviceReader.processId > 0) root.recordingDeviceReader.signal(9)
+            else root.recordingDeviceReader.running = false
     }
-    function refreshRecordingDevices() {
-        if (!preview && !safeMode && !recordingDeviceReader.running) recordingDeviceReader.running = true;
+    function refreshRecordingDevices(fresh) {
+        if (preview || safeMode) {
+            recordingDevices = { ok: false, microphones: [], mixing: false };
+            return;
+        }
+        if (fresh) recordingDevices = null;
+        if (!recordingDeviceReader.running) {
+            recordingDeviceReader.answered = false;
+            recordingDeviceReader.running = true;
+        }
     }
     function cancelRecordingDevices() {
-        if (recordingDeviceReader.running) recordingDeviceReader.signal(9);
+        if (!recordingDeviceReader.running) return;
+        if (recordingDeviceReader.processId > 0) recordingDeviceReader.signal(9);
+        else recordingDeviceReader.running = false;
     }
     function recordingEvent(line) {
         let event;
         try { event = JSON.parse(line); } catch (error) { return; }
         if (event.event === "started") {
             if (!recordRequest || recordStopping) { recorderProcess.signal(15); return; }
+            if (!validateRecordingTarget(recordRequest)) return;
             recordStarting = false;
             recording = true;
             if (recordRequest && !recordStopping) {
@@ -310,33 +352,33 @@ QtObject {
         } else if (event.event === "finished") {
             recordResult = { ok: true, reason: "ok", message: "Recording stopped", path: recordingPath };
         } else if (event.event === "error") {
-            recordResult = { ok: false, reason: "unavailable", message: event.message || "Recording failed", path: recordingPath };
+            recordResult = { ok: false, reason: event.reason || "unavailable", message: event.message || "Recording failed", path: recordingPath };
         }
     }
     property Process recorderProcess: Process {
         property bool launched: false
+        property bool aborted: false
         stdout: SplitParser { onRead: function(line) { root.recordingEvent(line); } }
         stderr: StdioCollector {}
         onStarted: {
             launched = true;
+            if (aborted) signal(15);
         }
         onExited: function(code, status) {
             const result = root.recordResult || { ok: false, reason: "unavailable", message: "The recording helper could not finish", path: root.recordingPath };
             root.recording = false;
             root.recordStarting = false;
             root.recordStopping = false;
+            root.recordTarget = null;
             if (root.recordRequest) {
                 const requestId = root.recordRequest;
                 root.recordRequest = "";
                 root.commandFinished(requestId, result);
-            } else if (!result.ok) root.toolFinished("record", result);
+            } else if (!aborted && !result.ok) root.toolFinished("record", result);
         }
         onRunningChanged: {
             if (!running && !launched && root.recordStarting && root.recordRequest) {
-                const requestId = root.recordRequest;
-                root.recordStarting = false;
-                root.recordRequest = "";
-                root.commandFinished(requestId, { ok: false, reason: "unavailable", message: "The recording helper could not start" });
+                root.failRecordingStart(root.recordRequest, "unavailable", "The recording helper could not start");
             }
         }
     }
@@ -352,10 +394,8 @@ QtObject {
     property Timer recordStartDeadline: Timer {
         interval: 8000; running: root.recordStarting
         onTriggered: {
-            if (!root.recordRequest) return;
-            const requestId = root.recordRequest;
-            root.recordRequest = ""; root.recordStarting = false; root.recorderProcess.signal(15); root.recording = false;
-            root.commandFinished(requestId, { ok: false, reason: "timeout", message: "Recording start timed out" });
+            if (root.recordRequest)
+                root.failRecordingStart(root.recordRequest, "timeout", "Recording start timed out");
         }
     }
     property Timer recordStopDeadline: Timer {
@@ -555,11 +595,9 @@ QtObject {
         const worker = commandWorker.createObject(root, { argv: argv, purpose: purpose, requestId: requestId });
         if (purpose.startsWith("script:")) console.log("[bar-tools] spawn " + purpose + (worker ? "" : " FAILED to create the worker"));
         if (!worker) {
-            if (purpose.startsWith("record-dir:")) {
-                recordStarting = false;
-                recordRequest = "";
-            }
-            commandFinished(requestId, { ok: false, reason: "unavailable", message: "Could not start desktop command" });
+            if (purpose.startsWith("record-dir:") || (purpose.startsWith("pictures:") && requestId === recordRequest))
+                failRecordingStart(requestId, "unavailable", "Could not start desktop command");
+            else commandFinished(requestId, { ok: false, reason: "unavailable", message: "Could not start desktop command" });
             return;
         }
         worker.running = true;
@@ -576,6 +614,7 @@ QtObject {
         if (purpose === "notice") return;
         if (purpose.startsWith("pictures:")) {
             const capture = JSON.parse(purpose.slice("pictures:".length));
+            if (capture.record && !validateRecordingTarget(requestId)) return;
             const pictures = code === 0 && output.startsWith("/") && !output.includes("\n")
                 ? output : (Quickshell.env("HOME") || "/tmp") + "/Pictures";
             const directory = pictures + "/Pentad";
@@ -621,8 +660,8 @@ QtObject {
         }
         if (code !== 0) {
             if (purpose.startsWith("record-dir:")) {
-                root.recordRequest = "";
-                root.recordStarting = false;
+                failRecordingStart(requestId, "unavailable", "Could not create the recording directory");
+                return;
             }
             commandFinished(requestId, { ok: false, reason: "unavailable", message: error || "Desktop utility failed or is unavailable" });
             return;
@@ -636,15 +675,17 @@ QtObject {
             const record = purpose.startsWith("record-dir:");
             const payload = JSON.parse(purpose.slice(record ? "record-dir:".length : "screenshot-dir:".length));
             if (record) {
-                const command = Capture.recordingCommand(recordingHelper, payload.path, payload, payload.settings);
+                // The selected screen may have gone away after the countdown or directory lookup.
+                if (!validateRecordingTarget(requestId)) return;
+                const command = Capture.recordingCommand(recordingHelper, payload.path, payload.target, payload.settings);
                 if (!command) {
-                    recordRequest = "";
-                    commandFinished(requestId, { ok: false, reason: "unavailable", message: "The recording target is unavailable" });
+                    failRecordingStart(requestId, "record-area-moved");
                     return;
                 }
                 recordStarting = true;
                 recordResult = null;
                 recorderProcess.launched = false;
+                recorderProcess.aborted = false;
                 recorderProcess.command = command; recorderProcess.running = true;
             } else run(["grim", "-g", payload.geometry, payload.path], "screenshot:" + payload.path, requestId);
         } else if (purpose.startsWith("screenshot:")) {
@@ -662,6 +703,7 @@ QtObject {
         if (purpose.startsWith("script:")) console.log("[bar-tools] failed " + purpose + ": " + error);
         if (purpose.startsWith("pictures:")) {
             const capture = JSON.parse(purpose.slice("pictures:".length));
+            if (capture.record && !validateRecordingTarget(requestId)) return;
             const directory = (Quickshell.env("HOME") || "/tmp") + "/Pictures/Pentad";
             const filename = "pentad-" + new Date().toISOString().replace(/[:.]/g, "-") + (capture.record ? ".mp4" : ".png");
             const path = directory + "/" + filename;
@@ -670,9 +712,9 @@ QtObject {
                 + JSON.stringify(Object.assign({}, capture, { path: path })), requestId);
             return;
         }
-        if (purpose.startsWith("record-dir:") || purpose.startsWith("pictures:")) {
-            recordRequest = "";
-            recordStarting = false;
+        if (purpose.startsWith("record-dir:")) {
+            failRecordingStart(requestId, "unavailable", "Could not create the recording directory");
+            return;
         }
         if (purpose.startsWith("script:") || purpose === "opened") { scriptRequest = ""; discardPick(requestId); }
         commandFinished(requestId, { ok: false, reason: "unavailable", message: "Desktop utility could not start" });
@@ -710,11 +752,38 @@ QtObject {
         if (/^\/.*\/pentad-pick-[0-9a-f]{32}\.png$/.test(path)) run(["rm", "-f", path], "notice", "");
     }
 
-    // Three seconds to get ready, counted over what will be recorded; wf-recorder starts after them,
-    // so the numbers never show in the video. `area` is the logical rectangle of an area recording.
-    function beginRecording(requestId, target, area) {
-        recordTarget = area ? { area: { x: area.x, y: area.y, width: area.width, height: area.height } } : { output: target.output || "" };
-        pendingRecording = { requestId: requestId, target: target };
+    function failRecordingStart(requestId, reason, message) {
+        if (recordRequest !== requestId) return;
+        if (recordStarting && recorderProcess.running) {
+            recorderProcess.aborted = true;
+            if (recorderProcess.processId > 0) recorderProcess.signal(15);
+        }
+        recordCountdownTimer.stop();
+        pendingRecording = null;
+        recordCountdown = 0;
+        recordStarting = false;
+        recordTarget = null;
+        recordRequest = "";
+        Qt.callLater(function() { root.commandFinished(requestId, {
+            ok: false, reason: reason, message: message || Capture.recordingProblemText(reason)
+        }); });
+    }
+
+    function validateRecordingTarget(requestId) {
+        if (recordRequest !== requestId) return false;
+        const issue = preview || safeMode ? "denied" : Capture.recordingTargetIssue(recordTarget, recordingScreens);
+        if (!issue) return true;
+        failRecordingStart(requestId, issue);
+        return false;
+    }
+
+    // Three seconds to get ready, counted over the exact output or region wf-recorder will start on.
+    function beginRecording(requestId, output, area) {
+        const screen = recordingScreens.find(item => item.name === output);
+        const bounds = area && screen ? { x: screen.x, y: screen.y, width: screen.width, height: screen.height } : null;
+        recordTarget = { output: output, area: area || null, bounds: bounds };
+        if (!validateRecordingTarget(requestId)) return;
+        pendingRecording = { requestId: requestId, settings: recordSettings };
         recordCountdown = Capture.RECORD_COUNTDOWN;
         recordCountdownTimer.restart();
     }
@@ -722,25 +791,13 @@ QtObject {
     function cancelCountdown() {
         const pending = pendingRecording;
         if (!pending) return false;
-        recordCountdownTimer.stop();
-        pendingRecording = null;
-        recordCountdown = 0;
-        recordTarget = null;
-        if (recordRequest === pending.requestId) recordRequest = "";
-        commandFinished(pending.requestId, { ok: false, reason: "cancelled", message: "" });
+        failRecordingStart(pending.requestId, "cancelled", "");
         return true;
     }
 
-    function recordFullScreen(requestId) {
-        const screenNames = Quickshell.screens.map(screen => String(screen.name));
-        const focused = Hyprland.focusedMonitor;
-        const output = Capture.recordingOutput(screenNames, focused ? String(focused.name) : "");
-        if (!output) {
-            recordRequest = "";
-            commandFinished(requestId, { ok: false, reason: "unavailable", message: "No active monitor is available for recording" });
-            return;
-        }
-        beginRecording(requestId, { output: output });
+    function recordFullScreen(requestId, requestedOutput) {
+        const output = Capture.recordingOutput(recordingOutputs, recordingDefaultOutput, requestedOutput);
+        beginRecording(requestId, output);
     }
 
     // Ask the Pentad overlay for an area; the tool continues in onPicked below.
@@ -797,12 +854,10 @@ QtObject {
             pickFiles[requestId] = result.path;
             discardPick(requestId);
             if (!result.logical) {
-                recordRequest = "";
-                commandFinished(requestId, { ok: false, reason: "unavailable", message: "The monitor layout is unknown, so the area cannot be recorded" });
+                failRecordingStart(requestId, "record-area-moved");
                 return;
             }
-            const area = result.logical.x + "," + result.logical.y + " " + result.logical.width + "x" + result.logical.height;
-            beginRecording(requestId, { geometry: area }, result.logical);
+            beginRecording(requestId, result.outputId, result.logical);
         } else if (kind === "ocr") {
             if (root.worker && root.worker.accepts("image.ocr")) recognizeInWorker(requestId, result.path, languages);
             else withFile(Tools.ocrScript(languages), [], "script:ocr");
@@ -908,11 +963,12 @@ QtObject {
     function readKeyboardLayout() {
         if (preview || safeMode) return;
         keyboardLayoutStale = keyboardLayoutReader.running;
+        if (root.compositor.kind !== 'hyprland') return;
         if (!keyboardLayoutReader.running) keyboardLayoutReader.running = true;
     }
 
     function applyKeyboardLayout(text) {
-        keyboardLayoutValue = KeyboardLayout.keyboardLayoutState(text);
+        keyboardLayoutValue = KeyboardLayout.keyboardLayoutState(text, keyboardLayoutValue);
     }
 
     // "keyboard-layout" moves to the next layout, "keyboard-layout:<index>" picks one from the list.
@@ -926,6 +982,8 @@ QtObject {
 
     function command(name) {
         const requestId = "desktop-" + (++serial);
+        const output = name.startsWith("record-screen:") ? name.slice("record-screen:".length) : undefined;
+        if (output !== undefined) name = "record-screen";
         let inhibitFor = 0;
         if (name.startsWith("inhibit:")) { inhibitFor = parseInt(name.slice(8)); name = "inhibit"; }
         if (preview || safeMode) {
@@ -961,13 +1019,18 @@ QtObject {
             recordSettings = Capture.parseRecordingSettings(barTools ? barTools.recording : undefined);
             trackTool(requestId, "record");
             recordRequest = requestId;
-            recordFullScreen(requestId);
+            recordFullScreen(requestId, output);
         }
         else if (name === "record") {
             recordSettings = Capture.parseRecordingSettings(barTools ? barTools.recording : undefined);
             trackTool(requestId, "record");
             recordRequest = requestId;
             startPick("record", requestId, "");
+        }
+        else if ((name === "keyboard-layout" || name.startsWith("keyboard-layout:")) && root.compositor.kind !== "hyprland") {
+            const layoutIndex = name === "keyboard-layout" ? -1 : Number(name.slice("keyboard-layout:".length));
+            const switched = root.compositor.switchKeyboardLayout(layoutIndex);
+            Qt.callLater(function() { root.commandFinished(requestId, switched ? { ok: true } : { ok: false, reason: "unavailable" }); });
         }
         else if (name === "keyboard-layout" || name.startsWith("keyboard-layout:")) {
             const argv = keyboardLayoutCommand(name);
@@ -995,7 +1058,10 @@ QtObject {
         else if (name === "focus")
             run(["sh", "-c", 'f="$1"; if [ -e "$f" ]; then rm -f "$f"; else mkdir -p "${f%/*}" && : > "$f"; fi', "pentad", focusMarker], "focus", requestId);
         else if (name === "inhibit" && inhibitProcess.running) {
-            inhibitRequest = requestId; inhibitStopping = true; inhibitProcess.signal(2);
+            // SIGTERM, not SIGINT: systemd-inhibit ignores SIGINT (it leaves it to its child, which a
+            // signal sent to its own pid never reaches), so an interrupt left Keep awake on until the
+            // stop deadline killed it five seconds later.
+            inhibitRequest = requestId; inhibitStopping = true; inhibitProcess.signal(15);
         } else if (name === "inhibit") {
             inhibitSeconds = Tools.inhibitDurations.indexOf(inhibitFor) >= 0 ? inhibitFor : 0;
             inhibitRequest = requestId; inhibitStarted = false; inhibitProcess.running = true;
@@ -1006,8 +1072,8 @@ QtObject {
     }
 
     Component.onDestruction: {
-        if (recorderProcess.running) recorderProcess.signal(15);
-        if (recordingDeviceReader.running) recordingDeviceReader.signal(9);
+        if (recorderProcess.running && recorderProcess.processId > 0) recorderProcess.signal(15);
+        cancelRecordingDevices();
     }
 
 }

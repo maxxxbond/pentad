@@ -19,7 +19,7 @@ The panel is a notch: it shows one scene at a time, and the island grows into it
 every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`), and
 `notchTabs()` makes the row (`features/center/NotchTabs.qml`): the music first (also idle, while the
 player is kept), then the recording, shared screen, match, timer, tools, colours, downloads and file jobs,
-most urgent first (`centerProcesses()`, at most four). Important notifications (`logic/important.mjs`: listed people, apps and words, calls, critical ones) that are still unread add one more item at the row's end, and while the notch is closed the island shows them as its last cell, a toned disc with a dot or their count (`features/bar/ImportantLight.qml`). Its scene (`features/center/ImportantScene.qml`) lists them with the notification center's own cards; rows in view for a second are read when the scene is left, and while the screen is shared the rows say only that something waits. While the notch is open the island widens to the
+most urgent first (`centerProcesses()`, at most four). Important notifications (`logic/important.mjs`: listed people, apps and words, calls, critical ones) that are still unread add one more item at the row's end, and while the notch is closed the island shows them as its last cell, a toned disc with a dot or their count (`features/bar/ImportantLight.qml`). Its scene (`features/center/ImportantScene.qml`) lists them with the notification center's own cards; rows in view for a second are read when the scene is left, and while the screen is shared the rows say only that something waits. `withStarters()` fills the rest of the row, up to four items, with quiet starters (Focus, Timer, Record) for what this shell can start and what does not run yet; a press starts it (a focus session and the timer then show as their own items, each with a ring and one way to end it; a recording closes the notch to pick its area), and a starter is never a scene. While the notch is open the island widens to the
 notch (`services.activity.notchWidth`, published by `CenterPanel`) and shows a plain bar face; the row
 stands on the bar and its lit item is the top of a tab. The notch is not a window of its own: the bar's
 window draws all of it (`shell/ActivityStage.qml`, an item of `BarWindow`), so the tab and the card are
@@ -34,7 +34,13 @@ bar's crown strip `crownHost`, which is clipped at the bar's edge), reads where 
 straight from it and is at least as wide as the row. The notch unrolls from the tab's top in one move: the tab first, from its top down
 (`NotchTabs.wipe`), then the card under the bar's edge, with the card's content riding its lower edge
 (`ActivityStage` `unrolled`, the panel's `notchHead` and `headShown`). The island of that output makes
-room in step with it (`services.activity.notchLead`, `notchOutput`).
+room in step with it (`services.activity.notchLead`, `notchOutput`; `notchLead` in
+`logic/center-panel.mjs`) and says how wide it is so far (`notchRoom`): until the room is whole the row
+shows only inside the island's own capsule (`barReveal`), so it never stands over the bar's neighbours.
+The island's face goes in the first half of that lead and the row comes in the second (`rowFace`).
+Springs here and in every attached surface step once for each frame their window shows
+(`components/PentadFrameClock.qml`), not by Qt's animation timer, which ticks about 60 times a second
+on any screen once several windows are open.
 Inside the notch the player has no card fill of its own (`MusicCard.cardFill` transparent): its sound
 wave lies on the tint without a backdrop and fades out before the song text. A click on an item switches
 the scene in place. The music's scene is the player with its widgets and the song text with its tools; a
@@ -111,10 +117,20 @@ the files as separate decoded absolute paths, never a shell string.
 
 ## With nothing playing
 
-The player keeps its place (Settings → Sound → Player). It shows "Nothing playing" on the player's left
-line and text buttons: Music app (the app set to open music files, or the Music folder), Spotify (the installed
-app, native or Flatpak, else the web player) and YouTube Music (in the browser). Each service has its
-own switch; with the whole setting off the player's region goes away while nothing plays.
+The player keeps its place (Settings → Sound → Player; `features/center/IdlePlayer.qml`). It shows the
+song that played last (`services/Media.qml` keeps it in `$XDG_STATE_HOME/pentad/last-played.json`): cover,
+source, title, artist and, when it was paused, the place it stopped. Play starts the source's app and
+presses play once its MPRIS player appears (`Media.playWhenReady`, 20 s window); a song from a browser or
+a file opens its own link instead. Under it the music sources sit as round marks, then a + disc that
+opens Settings → Sound. Before anything has played it says "Nothing playing" and the sources carry their
+names.
+
+Sources (`logic/music-sources.mjs`, stored as `interface.musicSources = { shown, custom }`) are the
+presets (Music app, Spotify, YouTube Music, Deezer, Tidal, SoundCloud, Apple Music, Bandcamp) and the
+user's own, added by name and an app id or an https link. Without a stored list the older
+`idleSpotify` / `idleYouTubeMusic` switches decide. Brand marks are Simple Icons (CC0,
+`docs/third-party/simple-icons.md`). With the whole setting off the player's region goes away while
+nothing plays.
 
 ## The room under the player
 

@@ -17,8 +17,8 @@ from pathlib import Path
 
 MAX_BYTES = 1024 * 1024
 LOCK_TIMEOUT_SECONDS = 5
-CONFIG_NAMES = frozenset({"theme", "layout", "interface", "session", "spotlight", "plugin-state", "screenshots", "wallpaper", "models", "displays", "input", "calendars", "hotkeys"})
-STATE_NAMES = frozenset({"notifications", "shelf", "activity", "organizer"})
+CONFIG_NAMES = frozenset({"theme", "layout", "interface", "session", "spotlight", "plugin-state", "screenshots", "wallpaper", "models", "displays", "input", "calendars", "hotkeys", "ring"})
+STATE_NAMES = frozenset({"notifications", "shelf", "activity", "organizer", "changes", "cases", "threads"})
 DOCUMENT_NAMES = CONFIG_NAMES | STATE_NAMES
 ARTWORK_MAX_BYTES = 4 * 1024 * 1024
 ARTWORK_CACHE_MAX_BYTES = 16 * 1024 * 1024
@@ -133,6 +133,13 @@ def read_document(root: os.PathLike[str] | str, name: str) -> dict:
     text, revision = _read(path)
     return {"ok": True, "revision": revision, **({"text": text} if text is not None else {})}
 
+def _sync_directory(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
 def _write_locked(root: Path, name: str, text: str, expected_revision: str | None) -> dict:
     if not isinstance(text, str):
         raise InvalidDocument("text must be a string")
@@ -155,11 +162,7 @@ def _write_locked(root: Path, name: str, text: str, expected_revision: str | Non
             os.fsync(stream.fileno())
         os.replace(temp_name, path)
         temp_name = None
-        dir_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-        try:
-            os.fsync(dir_fd)
-        finally:
-            os.close(dir_fd)
+        _sync_directory(root)
         return {"ok": True, "revision": hashlib.sha256(data).hexdigest()}
     except PermissionError as exc:
         raise ReadOnly(str(exc)) from exc
@@ -201,11 +204,9 @@ def checkpoint_document(root: os.PathLike[str] | str, name: str) -> dict:
                 stream.write(text.encode("utf-8"))
                 stream.flush()
                 os.fsync(stream.fileno())
-            dir_fd = os.open(recovery, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(dir_fd)
-            finally:
-                os.close(dir_fd)
+            _sync_directory(recovery)
+            # Also persist the new directory entry, including on retry after a failed sync.
+            _sync_directory(root_path)
         except BaseException:
             try:
                 checkpoint_path.unlink()
@@ -253,15 +254,23 @@ def _artwork_stage(root: Path, request_id: int) -> Path:
 def _artwork_entry(root: Path, request_id: int) -> Path:
     return root / f"cover-{request_id}.img"
 
-def artwork_prepare(root: os.PathLike[str] | str, request_id: object) -> dict:
-    request_id = _artwork_id(request_id)
-    root_path = _artwork_root(root, create=True)
+def _artwork_file_id(path: Path, prefix: str, suffix: str) -> int | None:
+    if not path.name.startswith(prefix) or not path.name.endswith(suffix):
+        return None
+    digits = path.name[len(prefix):-len(suffix)]
+    if not re.fullmatch(r"[1-9][0-9]{0,15}", digits):
+        return None
+    value = int(digits)
+    return value if value <= 2**53 - 1 else None
+
+@contextmanager
+def _reserve_artwork(root_path: Path, request_id: int):
     stage = _artwork_stage(root_path, request_id)
     with _locked(root_path):
         now = time.time()
         pending = []
         for path in root_path.iterdir():
-            if not path.name.startswith(".pending-") or not path.name.endswith(".part"):
+            if _artwork_file_id(path, ".pending-", ".part") is None:
                 continue
             try:
                 info = path.lstat()
@@ -276,8 +285,31 @@ def artwork_prepare(root: os.PathLike[str] | str, request_id: object) -> dict:
         if len(pending) >= ARTWORK_PENDING_MAX_COUNT or sum(size for _, size in pending) + ARTWORK_MAX_BYTES > ARTWORK_PENDING_MAX_BYTES:
             raise InvalidDocument("artwork loader is at its pending request limit")
         fd = os.open(stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-        os.close(fd)
-    return {"ok": True, "path": str(stage), "url": stage.as_uri()}
+    # Keep the exclusive descriptor across the copy, but not the lock: removal must
+    # remain possible while the source is slow. Never clean up a reused request ID.
+    complete = False
+    try:
+        yield stage, fd
+        complete = True
+    finally:
+        try:
+            with _locked(root_path):
+                try:
+                    owned = os.path.samestat(os.fstat(fd), stage.lstat())
+                except FileNotFoundError:
+                    owned = False
+                if not complete and owned:
+                    stage.unlink(missing_ok=True)
+                if complete and not owned:
+                    raise InvalidDocument("artwork reservation was cancelled")
+        finally:
+            os.close(fd)
+
+def artwork_prepare(root: os.PathLike[str] | str, request_id: object) -> dict:
+    request_id = _artwork_id(request_id)
+    root_path = _artwork_root(root, create=True)
+    with _reserve_artwork(root_path, request_id) as (stage, _):
+        return {"ok": True, "path": str(stage), "url": stage.as_uri()}
 
 def artwork_copy_local(root: os.PathLike[str] | str, request_id: object, uri: object) -> dict:
     request_id = _artwork_id(request_id)
@@ -291,40 +323,29 @@ def artwork_copy_local(root: os.PathLike[str] | str, request_id: object, uri: ob
         raise InvalidDocument("invalid local artwork path")
     root_path = _artwork_root(root, create=True)
     source_fd = os.open(source_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    stage = _artwork_stage(root_path, request_id)
-    target_fd = -1
     try:
         source_info = os.fstat(source_fd)
         if not stat.S_ISREG(source_info.st_mode) or source_info.st_size <= 0 or source_info.st_size > ARTWORK_MAX_BYTES:
             raise InvalidDocument("local artwork exceeds 4 MiB or is empty")
-        artwork_prepare(root_path, request_id)
-        target_fd = os.open(stage, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-        total = 0
-        while True:
-            chunk = os.read(source_fd, min(65536, ARTWORK_MAX_BYTES + 1 - total))
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > ARTWORK_MAX_BYTES:
-                raise InvalidDocument("local artwork exceeds 4 MiB")
-            view = memoryview(chunk)
-            while view:
-                written = os.write(target_fd, view)
-                view = view[written:]
-        if total == 0:
-            raise InvalidDocument("local artwork is empty")
-        os.fsync(target_fd)
-        return {"ok": True, "path": str(stage), "url": stage.as_uri(), "size": total}
-    except BaseException:
-        try:
-            stage.unlink()
-        except FileNotFoundError:
-            pass
-        raise
+        with _reserve_artwork(root_path, request_id) as (stage, target_fd):
+            total = 0
+            while True:
+                chunk = os.read(source_fd, min(65536, ARTWORK_MAX_BYTES + 1 - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > ARTWORK_MAX_BYTES:
+                    raise InvalidDocument("local artwork exceeds 4 MiB")
+                view = memoryview(chunk)
+                while view:
+                    written = os.write(target_fd, view)
+                    view = view[written:]
+            if total == 0:
+                raise InvalidDocument("local artwork is empty")
+            os.fsync(target_fd)
+            return {"ok": True, "path": str(stage), "url": stage.as_uri(), "size": total}
     finally:
         os.close(source_fd)
-        if target_fd >= 0:
-            os.close(target_fd)
 
 def artwork_decode_data(root: os.PathLike[str] | str, request_id: object, uri: object) -> dict:
     """Stage the image of a base64 data: URL, so it is cached and bounded like a downloaded cover."""
@@ -341,98 +362,83 @@ def artwork_decode_data(root: os.PathLike[str] | str, request_id: object, uri: o
     if not data or len(data) > ARTWORK_MAX_BYTES:
         raise InvalidDocument("artwork exceeds 4 MiB or is empty")
     root_path = _artwork_root(root, create=True)
-    artwork_prepare(root_path, request_id)
-    stage = _artwork_stage(root_path, request_id)
-    try:
-        target_fd = os.open(stage, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-        try:
-            view = memoryview(data)
-            while view:
-                written = os.write(target_fd, view)
-                view = view[written:]
-            os.fsync(target_fd)
-        finally:
-            os.close(target_fd)
+    with _reserve_artwork(root_path, request_id) as (stage, target_fd):
+        view = memoryview(data)
+        while view:
+            written = os.write(target_fd, view)
+            view = view[written:]
+        os.fsync(target_fd)
         return {"ok": True, "path": str(stage), "url": stage.as_uri(), "size": len(data)}
-    except BaseException:
-        try:
-            stage.unlink()
-        except FileNotFoundError:
-            pass
-        raise
 
-def _artwork_entries(root: Path) -> list[Path]:
+def _artwork_entries(root: Path, replacing: Path) -> list[tuple[int, str, int, int]]:
     entries = []
     for path in root.iterdir():
-        if not path.name.startswith("cover-") or not path.name.endswith(".img"):
+        request_id = _artwork_file_id(path, "cover-", ".img")
+        if request_id is None or path == replacing:
             continue
         try:
             info = path.lstat()
         except FileNotFoundError:
             continue
         if stat.S_ISREG(info.st_mode):
-            entries.append(path)
-    return entries
+            entries.append((info.st_mtime_ns, path.name, request_id, info.st_size))
+    return sorted(entries)
 
 def artwork_commit(root: os.PathLike[str] | str, request_id: object) -> dict:
     request_id = _artwork_id(request_id)
     root_path = _artwork_root(root)
     stage = _artwork_stage(root_path, request_id)
-    try:
-        info = stage.lstat()
-    except FileNotFoundError as exc:
-        raise InvalidDocument("artwork staging file is missing") from exc
-    if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 or info.st_size > ARTWORK_MAX_BYTES:
-        try:
-            stage.unlink()
-        except FileNotFoundError:
-            pass
-        raise InvalidDocument("artwork exceeds 4 MiB or is empty")
-
+    target = _artwork_entry(root_path, request_id)
     with _locked(root_path):
-        entries = _artwork_entries(root_path)
-        entries.sort(key=lambda path: (path.stat().st_mtime_ns, path.name))
-        total = sum(path.stat().st_size for path in entries)
-        incoming = info.st_size
-        evicted = []
-        while entries and (len(entries) >= ARTWORK_CACHE_MAX_COUNT or total + incoming > ARTWORK_CACHE_MAX_BYTES):
-            old = entries.pop(0)
-            total -= old.stat().st_size
-            old.unlink()
-            try:
-                evicted.append(int(old.name[len("cover-"):-len(".img")]))
-            except ValueError:
-                pass
-        target = _artwork_entry(root_path, request_id)
         try:
-            current = target.lstat()
-            if not stat.S_ISREG(current.st_mode):
+            info = stage.lstat()
+        except FileNotFoundError as exc:
+            raise InvalidDocument("artwork staging file is missing") from exc
+        if not stat.S_ISREG(info.st_mode):
+            raise InvalidDocument("invalid artwork staging file")
+        incoming = info.st_size
+        if incoming <= 0 or incoming > ARTWORK_MAX_BYTES:
+            stage.unlink(missing_ok=True)
+            raise InvalidDocument("artwork exceeds 4 MiB or is empty")
+        try:
+            if not stat.S_ISREG(target.lstat().st_mode):
                 raise InvalidDocument("artwork cache target is not a regular file")
-            target.unlink()
         except FileNotFoundError:
             pass
+        entries = _artwork_entries(root_path, target)
+        # Publish before evicting: a failed rename must leave every old cover available.
+        os.chmod(stage, 0o600)
         os.replace(stage, target)
-        os.chmod(target, 0o600)
+        total = incoming + sum(size for _, _, _, size in entries)
+        evicted = []
+        for _, filename, old_id, size in entries:
+            if len(entries) - len(evicted) < ARTWORK_CACHE_MAX_COUNT and total <= ARTWORK_CACHE_MAX_BYTES:
+                break
+            (root_path / filename).unlink(missing_ok=True)
+            total -= size
+            evicted.append(old_id)
         return {"ok": True, "path": str(target), "url": target.as_uri(), "size": incoming, "evicted": evicted}
 
 def artwork_touch(root: os.PathLike[str] | str, request_id: object) -> dict:
     request_id = _artwork_id(request_id)
     root_path = _artwork_root(root)
     target = _artwork_entry(root_path, request_id)
-    info = target.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_size > ARTWORK_MAX_BYTES:
-        raise InvalidDocument("invalid artwork cache entry")
-    os.utime(target, None, follow_symlinks=False)
+    with _locked(root_path):
+        info = target.lstat()
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= ARTWORK_MAX_BYTES:
+            raise InvalidDocument("invalid artwork cache entry")
+        os.utime(target, None, follow_symlinks=False)
     return {"ok": True}
 
 def artwork_remove(root: os.PathLike[str] | str, request_id: object) -> dict:
     request_id = _artwork_id(request_id)
     root_path = _artwork_root(root, create=True)
-    for target in (_artwork_stage(root_path, request_id), _artwork_entry(root_path, request_id)):
-        try:
-            info = target.lstat()
-        except FileNotFoundError:
-            continue
-        if stat.S_ISREG(info.st_mode):
-            target.unlink()
+    with _locked(root_path):
+        for target in (_artwork_stage(root_path, request_id), _artwork_entry(root_path, request_id)):
+            try:
+                info = target.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(info.st_mode):
+                target.unlink(missing_ok=True)
     return {"ok": True}

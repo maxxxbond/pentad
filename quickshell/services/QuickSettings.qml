@@ -2,7 +2,9 @@ import QtQuick
 import QtQml
 import Quickshell.Io
 import Quickshell.Bluetooth
+import qs.components
 import "../logic/quick-settings.mjs" as Rules
+import "../logic/live-lists.mjs" as LiveLists
 
 QtObject {
     id: root
@@ -27,16 +29,30 @@ QtObject {
     property var jobs: []
     // Views that show this state right now; the periodic refresh runs only while one does.
     property var consumers: []
+    // Programs that failed to start, by name, with the time: { tailscale: 1700000000000 }.
+    property var missingTools: ({})
     readonly property var adapter: preview || safeMode ? null : Bluetooth.defaultAdapter
+    // While BlueZ searches it reports devices and their names one property at a time, many times a
+    // second. The lists below are published only when their content changed, at most five times a
+    // second, so every view of this state is not rebuilt on each report (logic/live-lists.mjs).
+    readonly property var liveBluetooth: Rules.bluetoothState(adapter)
+    readonly property var liveNearby: Rules.bluetoothNearby(adapter)
+    property SettledValue settledBluetooth: SettledValue { source: root.liveBluetooth }
+    property SettledValue settledNearby: SettledValue { source: root.liveNearby }
+    // Keep device lists stable when a VPN read, an error or a busy flag changes.
+    readonly property var bluetoothSnapshot: settledBluetooth.value || ({ available: false, enabled: null, devices: [] })
+    readonly property var nearbyDevices: settledNearby.value || []
+    // A switch the user just flipped shows its result at once, not on the next settle.
+    onOperationChanged: if (!operation) { settledBluetooth.flush(); settledNearby.flush(); }
     readonly property var state: ({
         kind: preview || safeMode ? "unavailable" : adapter || initialized ? "ready" : "starting",
         reason: preview ? "preview" : safeMode ? "safe-mode" : "",
         value: {
-            bluetooth: Rules.bluetoothState(adapter).enabled,
-            bluetoothAvailable: Rules.bluetoothState(adapter).available,
-            bluetoothDevices: Rules.bluetoothState(adapter).devices,
+            bluetooth: bluetoothSnapshot.enabled,
+            bluetoothAvailable: bluetoothSnapshot.available,
+            bluetoothDevices: bluetoothSnapshot.devices,
             bluetoothDiscovering: !!adapter && adapter.discovering === true,
-            bluetoothNearby: Rules.bluetoothNearby(adapter),
+            bluetoothNearby: nearbyDevices,
             vpns: vpnProfiles,
             vpnAvailable: vpnAvailable,
             airplane: airplaneKnown ? airplane : null,
@@ -60,11 +76,14 @@ QtObject {
             property bool overflow: false
             property string outputText: ""
             command: argv
+            // nmcli translates even its terse radio values.
+            environment: argv[0] === "nmcli" ? ({ LC_ALL: "C" }) : ({})
             stdout: SplitParser { splitMarker: ""; onRead: function(chunk) { worker.capture(chunk); } }
             stderr: SplitParser { splitMarker: "" }
             property Timer deadline: Timer {
+                // Cover failure to start as well as a command that never exits.
                 interval: 12000
-                running: false
+                running: true
                 onTriggered: { if (worker.running) worker.signal(9); root.finishCommand(worker, false, "timeout"); }
             }
             onStarted: { startedOnce = true; outputText = ""; overflow = false; deadline.restart(); }
@@ -88,7 +107,9 @@ QtObject {
     }
     property Timer bluetoothDeadline: Timer {
         interval: 5000; repeat: false
-        onTriggered: if (root.operation && (root.operation.kind === "bluetooth" || root.operation.kind === "bluetooth-device")) root.finishOperation(false, "timeout")
+        onTriggered: if (root.operation && (root.operation.kind === "bluetooth"
+            || root.operation.kind === "bluetooth-device" || root.operation.kind === "bluetooth-forget"))
+            root.finishOperation(false, "timeout")
     }
     property Connections adapterConnections: Connections {
         target: root.adapter
@@ -112,6 +133,10 @@ QtObject {
                 && root.bluetoothDeviceTarget.connected === root.operation.target) root.finishOperation(true, "ok");
         }
         function onPairedChanged() {
+            if (root.operation && root.operation.kind === "bluetooth-forget") {
+                root.checkBluetoothForget();
+                return;
+            }
             const device = root.bluetoothDeviceTarget;
             if (!root.operation || root.operation.kind !== "bluetooth-pair" || !device.paired) return;
             // Trusted devices reconnect on their own later, as GNOME does after pairing.
@@ -124,6 +149,11 @@ QtObject {
             if (root.operation && root.operation.kind === "bluetooth-pair" && !device.pairing && !device.paired)
                 root.finishOperation(false, "pairing-failed");
         }
+    }
+    property Connections forgottenDeviceChanges: Connections {
+        target: root.operation && root.operation.kind === "bluetooth-forget" && root.adapter
+            ? root.adapter.devices : null
+        function onValuesChanged() { root.checkBluetoothForget(); }
     }
     property Connections managerConnections: Connections {
         target: root.preview || root.safeMode ? null : Bluetooth
@@ -225,24 +255,24 @@ QtObject {
         ];
         runCommands(id, commands, function(outputs) {
             const tailscale = Rules.tailscaleProfile(Rules.parseTailscaleStatus(outputs[5]));
-            vpnProfiles = Rules.mergeVpnProfiles(Rules.parseVpnProfiles(outputs[0], outputs[1]), tailscale);
-            vpnAvailable = outputs[0] !== "" || !!tailscale;
+            const profilesKnown = outputs[0] !== null && outputs[1] !== null;
+            const profiles = profilesKnown ? Rules.parseVpnProfiles(outputs[0], outputs[1]) : [];
+            const merged = Rules.mergeVpnProfiles(profiles, tailscale);
+            // The same answer every 5 s keeps the old list, so the tiles and pages built from it stay put.
+            if (LiveLists.signature(merged) !== LiveLists.signature(vpnProfiles)) vpnProfiles = merged;
+            vpnAvailable = (profilesKnown && outputs[0] !== "") || !!tailscale;
             radioState = Rules.parseRadioState(outputs[2]);
             airplaneKnown = radioState !== null;
-            nightAvailable = outputs[3] !== "" && outputs[4] !== "";
+            nightAvailable = !!outputs[3] && !!outputs[4];
             const temperature = Number(outputs[3]);
-            if (Number.isFinite(temperature) && temperature > 0) night = outputs[4].trim() !== "true" && temperature < 6000;
+            if (nightAvailable && Number.isFinite(temperature) && temperature > 0) night = outputs[4].trim() !== "true" && temperature < 6000;
             if (radioState) airplane = !radioState.wifi && !radioState.wwan && (!adapter || !adapter.enabled);
             initialized = true;
-        }, function() {
-            initialized = true;
-            vpnAvailable = false;
-            airplaneKnown = false;
-            nightAvailable = false;
-        }, true);
+        }, null, "refresh");
     }
-    function runCommands(requestId, commands, success, failure, isRead) {
-        jobs = jobs.concat([{ requestId: requestId, generation: generation, commands: commands, index: 0, outputs: [], success: success, failure: failure, isRead: isRead }]);
+    function runCommands(requestId, commands, success, failure, mode) {
+        jobs = jobs.concat([{ requestId: requestId, generation: generation, commands: commands, index: 0,
+            outputs: [], success: success, failure: failure, mode: mode }]);
         startNext();
     }
     function startNext() {
@@ -254,10 +284,20 @@ QtObject {
             startNext();
             return;
         }
+        // A refresh skips a program that is not installed; what the user asks for is always tried.
+        if (job.mode === "refresh" && Rules.toolRests(missingTools, job.commands[job.index][0], Date.now())) {
+            advanceCommand(job, null);
+            return;
+        }
         const worker = commandWorker.createObject(root, { requestId: job.requestId, argv: job.commands[job.index] });
         if (!worker) {
+            if (job.mode === "refresh") {
+                // Each probe is optional. Keep the answers from the other providers.
+                advanceCommand(job, null);
+                return;
+            }
             jobs = jobs.slice(1);
-            if (job.isRead) { if (job.failure) job.failure("unavailable"); }
+            if (job.failure) job.failure("unavailable");
             else if (operation && operation.id === job.requestId) finishOperation(false, "unavailable");
             startNext();
             return;
@@ -269,28 +309,32 @@ QtObject {
         if (!worker || worker !== process) return;
         const output = worker.outputText;
         const requestId = worker.requestId;
+        if (!worker.startedOnce && reason === "unavailable")
+            missingTools = Object.assign({}, missingTools, { [worker.argv[0]]: Date.now() });
+        else if (worker.startedOnce && missingTools[worker.argv[0]] !== undefined) {
+            const known = Object.assign({}, missingTools); delete known[worker.argv[0]]; missingTools = known;
+        }
         process = null;
         worker.deadline.stop(); worker.destroy();
         const job = jobs.length ? jobs[0] : null;
         if (!job || job.requestId !== requestId) { startNext(); return; }
-        if (job.generation !== generation || (!job.isRead
+        if (job.generation !== generation || (job.mode !== "refresh"
             && !Rules.requestIsCurrent(operation, requestId, job.generation, generation))) {
             jobs = jobs.slice(1);
-            if (!job.isRead && operation && operation.id === requestId) finishOperation(false, "stale-request");
+            if (job.mode !== "refresh" && operation && operation.id === requestId) finishOperation(false, "stale-request");
             startNext(); return;
         }
-        if (!ok) {
-            if (job.isRead) {
-                job.outputs.push("");
-                job.index++;
-                jobs = [job].concat(jobs.slice(1));
-            } else {
-                jobs = jobs.slice(1);
-                if (operation && operation.id === requestId) finishOperation(false, reason);
-            }
-            startNext(); return;
+        if (!ok && job.mode === "write") {
+            jobs = jobs.slice(1);
+            if (operation && operation.id === requestId) finishOperation(false, reason);
+            startNext();
+            return;
         }
-        job.outputs.push(output.trim());
+        // An empty successful reply (e.g. no active connections) is not a failed read.
+        advanceCommand(job, ok ? output.trim() : null);
+    }
+    function advanceCommand(job, output) {
+        job.outputs.push(output);
         job.index++;
         jobs = [job].concat(jobs.slice(1));
         startNext();
@@ -339,10 +383,19 @@ QtObject {
     function forgetBluetoothDevice(deviceId) {
         const id = begin("bluetooth-forget"); if (!id) return id;
         const device = findBluetoothDevice(deviceId);
-        if (!device) { finishOperation(false, "device-unavailable"); return id; }
+        if (!device || !device.paired) { finishOperation(false, "device-unavailable"); return id; }
+        bluetoothDeviceTarget = device;
+        operation = Object.assign({}, operation, { target: deviceId, adapter: adapter });
+        bluetoothDeadline.restart();
         device.forget();
-        Qt.callLater(function() { if (root.operation && root.operation.id === id) root.finishOperation(true, "ok"); });
+        Qt.callLater(function() { if (root.operation && root.operation.id === id) root.checkBluetoothForget(); });
         return id;
+    }
+    function checkBluetoothForget() {
+        if (!operation || operation.kind !== "bluetooth-forget" || !adapter || operation.adapter !== adapter) return;
+        // BlueZ may remove the object entirely or keep it visible to a running scanner.
+        const device = findBluetoothDevice(operation.target);
+        if (!device || device.paired === false) finishOperation(true, "ok");
     }
     function toggleVpn(uuid) {
         const id = begin("vpn"); if (!id) return id;
@@ -351,38 +404,48 @@ QtObject {
         if (!profileItem) { finishOperation(false, "profile-required"); return id; }
         if (profileItem.kind === "tailscale") { switchTailscale(id, profileItem); return id; }
         runCommands(id, [["nmcli", "--wait", "10", "connection", profileItem.active ? "down" : "up", "uuid", profileItem.uuid]],
-            function() { verifyVpn(id, profileItem.uuid, !profileItem.active); }, null, false);
+            function() { verifyVpn(id, profileItem.uuid, !profileItem.active); }, null, "write");
         return id;
     }
     function switchTailscale(id, profileItem) {
         operation = Object.assign({}, operation, { target: Rules.tailscaleUuid });
         const command = Rules.tailscaleCommand(profileItem);
         if (!command || command.kind === "login") { finishOperation(false, "login-required"); return; }
-        runCommands(id, [command.argv], function() { verifyTailscale(id, !profileItem.active); }, null, false);
+        runCommands(id, [command.argv], function() { verifyTailscale(id, !profileItem.active); }, null, "write");
     }
     function verifyTailscale(requestId, expectedActive) {
         const commands = expectedActive ? [["sleep", "1"], Array.from(Rules.tailscaleStatusCommand)]
             : [Array.from(Rules.tailscaleStatusCommand)];
+        const unavailable = function(reason) {
+            vpnProfiles = vpnProfiles.filter(function(item) { return item.kind !== "tailscale"; });
+            vpnAvailable = vpnProfiles.length > 0;
+            finishOperation(false, reason);
+        };
         runCommands(requestId, commands, function(outputs) {
-            const status = Rules.parseTailscaleStatus(outputs[outputs.length - 1]);
-            const result = Rules.readbackResult("vpn", expectedActive, status ? status.active : null);
-            if (status) {
-                vpnProfiles = vpnProfiles.map(function(item) {
-                    return item.kind === "tailscale" ? Object.assign({}, item, { active: status.active }) : item;
-                });
-            }
+            const profile = Rules.tailscaleProfile(Rules.parseTailscaleStatus(outputs[outputs.length - 1]));
+            if (!profile) { unavailable("readback-mismatch"); return; }
+            const result = Rules.readbackResult("vpn", expectedActive, profile.active);
+            vpnProfiles = vpnProfiles.map(function(item) { return item.kind === "tailscale" ? profile : item; });
             finishOperation(result.ok, result.reason);
-        }, null, true);
+        }, unavailable, "verify");
     }
     function verifyVpn(requestId, uuid, expectedActive) {
+        // On unknown state, retire only this provider until the next complete snapshot.
+        // An old active flag would otherwise suggest the connection was still protected.
+        const unavailable = function(reason) {
+            vpnProfiles = vpnProfiles.filter(function(item) { return item.kind === "tailscale"; });
+            vpnAvailable = vpnProfiles.length > 0;
+            finishOperation(false, reason);
+        };
         runCommands(requestId, [["nmcli", "-t", "-f", "UUID", "connection", "show", "--active"]], function(outputs) {
+            if (outputs[0] === null) { unavailable("readback-unavailable"); return; }
             const activeIds = outputs[0].split(/\r?\n/).filter(Boolean);
             const result = Rules.readbackResult("vpn", expectedActive, activeIds.indexOf(uuid) >= 0);
             vpnProfiles = vpnProfiles.map(function(item) {
-                return Object.assign({}, item, { active: activeIds.indexOf(item.uuid) >= 0 });
+                return item.kind === "tailscale" ? item : Object.assign({}, item, { active: activeIds.indexOf(item.uuid) >= 0 });
             });
             finishOperation(result.ok, result.reason);
-        }, null, true);
+        }, unavailable, "verify");
     }
     function toggleAirplane() {
         const id = begin("airplane"); if (!id) return id;
@@ -391,11 +454,11 @@ QtObject {
             restoreRadios = Rules.airplaneSnapshot(radioState, adapter ? adapter.enabled : null);
             const commands = [["nmcli", "radio", "all", "off"]];
             if (adapter) commands.push(["bluetoothctl", "power", "off"]);
-            runCommands(id, commands, function() { verifyAirplane(id, { wifi: false, wwan: false, bluetooth: adapter ? false : null }, true); }, null, false);
+            runCommands(id, commands, function() { verifyAirplane(id, { wifi: false, wwan: false, bluetooth: adapter ? false : null }, true); }, null, "write");
         } else {
             const commands = Rules.restoreAirplaneRadios(restoreRadios);
             if (!commands) { finishOperation(false, "restore-state-unavailable"); return id; }
-            runCommands(id, commands, function() { verifyAirplane(id, restoreRadios, false); }, null, false);
+            runCommands(id, commands, function() { verifyAirplane(id, restoreRadios, false); }, null, "write");
         }
         return id;
     }
@@ -417,13 +480,13 @@ QtObject {
                 restoreRadios = active ? restoreRadios : null;
             }
             finishOperation(result.ok, result.reason);
-        }, null, true);
+        }, null, "verify");
     }
     function toggleNight() {
         const id = begin("night"); if (!id) return id;
         if (!nightAvailable) { finishOperation(false, "backend-unavailable"); return id; }
         runCommands(id, [["hyprctl", "hyprsunset", night ? "identity" : "temperature"].concat(night ? [] : ["4000"])],
-            function() { night = !night; finishOperation(true, "ok"); }, null, false);
+            function() { night = !night; finishOperation(true, "ok"); }, null, "write");
         return id;
     }
 }

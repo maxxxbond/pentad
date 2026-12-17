@@ -59,6 +59,12 @@ Item {
         detachCapabilities();
         widgetServices.bindCapabilities(null, '');
     }
+    function handleLoadError() {
+        // A failed view must not keep an attachment alive. Other hosts or its
+        // controller hold their own references and are not disabled by this.
+        unbindCapabilities();
+        diagnostic = 'Cannot load ' + moduleId;
+    }
     function loadView() {
         if (!componentReady) return;
         if (!entry) {
@@ -84,7 +90,10 @@ Item {
         builtinEntry = entry.builtin === true;
         viewSettings = result.settings;
         const source = entry.baseUrl + entry.manifest.entry;
-        const reuse = loadedViewSource === source && loader.status !== Loader.Error;
+        const failed = loader.status === Loader.Error;
+        const reuse = loadedViewSource === source && !failed;
+        // Qt may ignore the same URL after an error unless the old source is cleared.
+        if (failed) loader.source = '';
         // A reused view keeps the instanceId it was created with, so that id stays bound.
         bindCapabilities(reuse && capabilityInstance ? capabilityInstance : instanceId, entry.manifest, entry.builtin);
         if (reuse) {
@@ -124,7 +133,7 @@ Item {
         id: loader
         anchors.fill: parent
         onLoaded: host.syncView()
-        onStatusChanged: { if (status === Loader.Error) host.diagnostic = 'Cannot load ' + host.moduleId; }
+        onStatusChanged: { if (status === Loader.Error) host.handleLoadError(); }
     }
     Connections {
         target: loader.item

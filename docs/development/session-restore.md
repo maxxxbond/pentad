@@ -17,3 +17,14 @@
   after the Hyprland instance), so restarting Pentad later on an empty desktop neither asks again nor reopens anything.
 - What it cannot do: reopen documents or tabs an app does not restore itself, or tell apart windows of one app that
   appear in a different order than they were saved.
+
+## Board work set
+
+In Board, **Save work set** explicitly remembers one launcher entry per identifiable open app and its
+numbered workspace. It replaces that work set, not the automatic session restore. Special workspaces
+and pinned, hidden or ambiguous windows are not saved. **Open work set** focuses at most one already
+open app from the set (in the saved order), requests missing apps via their installed desktop
+entries, and leaves pre-existing windows where they are. Newly mapped windows with an unambiguous
+matching desktop identity can be moved to their saved workspace; ambiguous or delayed windows stay
+where they opened. Pentad does not reopen documents, tabs or unsaved content. The private
+`$XDG_STATE_HOME/pentad/work-set.json` stores only desktop IDs and workspace numbers.

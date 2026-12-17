@@ -2,6 +2,7 @@ Services 1.0 Services.qml
 Spotlight 1.0 Spotlight.qml
 SpotlightHelper 1.0 SpotlightHelper.qml
 SpotlightCommand 1.0 SpotlightCommand.qml
+SpotlightFilePreview 1.0 SpotlightFilePreview.qml
 Screenshot 1.0 Screenshot.qml
 CaptureHistory 1.0 CaptureHistory.qml
 CapturePins 1.0 CapturePins.qml
@@ -36,8 +37,13 @@ Plugins 1.0 Plugins.qml
 Weather 1.0 Weather.qml
 WeatherRequest 1.0 WeatherRequest.qml
 Chat 1.0 Chat.qml
+ChangeJournal 1.0 ChangeJournal.qml
+Assistant 1.0 Assistant.qml
 FileRequest 1.0 FileRequest.qml
 Hyprland 1.0 Hyprland.qml
+Compositor 1.0 Compositor.qml
+CompositorHyprland 1.0 CompositorHyprland.qml
+CompositorIpc 1.0 CompositorIpc.qml
 Audio 1.0 Audio.qml
 Power 1.0 Power.qml
 Overnight 1.0 Overnight.qml
@@ -55,9 +61,12 @@ LyricsCacheRequest 1.0 LyricsCacheRequest.qml
 Visualizer 1.0 Visualizer.qml
 Brightness 1.0 Brightness.qml
 SettingsController 1.0 SettingsController.qml
+LayoutEditSession 1.0 LayoutEditSession.qml
 SystemSettings 1.0 SystemSettings.qml
 SystemRequest 1.0 SystemRequest.qml
 NetworkSettings 1.0 NetworkSettings.qml
+NetworkRate 1.0 NetworkRate.qml
+PrivateNetworks 1.0 PrivateNetworks.qml
 I18n 1.0 I18n.qml
 Phone 1.0 Phone.qml
 Firewall 1.0 Firewall.qml
@@ -71,8 +80,11 @@ GameLaunch 1.0 GameLaunch.qml
 GameMode 1.0 GameMode.qml
 GameHub 1.0 GameHub.qml
 GameAdapters 1.0 GameAdapters.qml
+GameDiagnostics 1.0 GameDiagnostics.qml
 DragMotion 1.0 DragMotion.qml
 Gamepad 1.0 Gamepad.qml
 WindowMode 1.0 WindowMode.qml
 Sounds 1.0 Sounds.qml
 Privacy 1.0 Privacy.qml
+Ring 1.0 Ring.qml
+PointerShelf 1.0 PointerShelf.qml

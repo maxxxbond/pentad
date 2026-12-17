@@ -19,6 +19,14 @@ You pick the pieces; Pentad keeps them consistent and pleasant to use.
 
 ![Pentad on Hyprland: the bar on an emerald wallpaper, Crawling by Linkin Park on the live island, the control center open on the right](docs/assets/readme/control-center.png)
 
+```sh
+curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
+```
+
+<sub>Arch Linux and Arch-based distributions. The installer shows its plan and waits for your yes. [Details](#install) · [Try it from a USB stick](https://github.com/maxxxbond/pentad/releases/latest)</sub>
+
+If Pentad gives you some time back, a ⭐ helps other people find it.
+
 [Highlights](#highlights) · [Principles](#five-principles) · [Features](#capture-transform-route) · [Install](#install) · [First steps](#first-steps) · [Widgets](#widgets) · [Contributing](#contributing)
 
 </div>
@@ -118,11 +126,11 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Control center.** An editable grid of quick settings (Wi-Fi, Bluetooth, VPN, power profile, do not disturb, night light and more), brightness and volume sliders, a per-app mixer, a calendar with tasks and the notification history.
 - **Live island and karaoke.** The current track in the middle of the bar, lyrics synced word by word, an audio visualizer and quick switching between players. The island also shows what needs your eye right now: a screen recording with its time (click to stop), a capture tool at work, screen sharing, the timer, running file tasks and a game waiting in the background, and for a moment a charger or a Bluetooth device connecting or the result of a capture tool.
 - **Spotlight.** Tap Super for apps, a calculator, offline emoji search in 28 languages, clipboard history and web search. With Google's 3D Noto emoji installed (`noto-fonts-emoji-3d` and `python-fonttools`), Pentad converts them so Qt can draw them, and the 3D set shows everywhere.
-- **Board and window switcher.** Super+Tab opens the Board: a card for each workspace you use with its windows, and a Play column for games. Type to find a window, drag windows between workspaces or onto the plus for a new one. Alt+Tab shows every window as a preview in its own proportions, Alt+` the windows of one app.
+- **Board and window switcher.** Super+Tab opens the Board: a card for each workspace you use with its windows, and a Play column for games. Type to find a window, drag windows between workspaces or onto the plus for a new one. To bring a window from another monitor to the Board’s current workspace, find it or right-click its preview, then choose **Move here** (Ctrl+Shift+M). Alt+Tab shows every window as a preview in its own proportions, Alt+` the windows of one app.
 - **Island panel.** A click on the island opens one panel of cards on a grid of square cells: the Stash in the middle, the full player with lyrics, focus, send and sound mix cards on the left, the month, the weather and the next event on the right. A card with nothing to show takes no room, and the panel narrows with it.
 - **Game mode.** While a game has the screen, Pentad gives it a Play space of its own, holds notification popups, keeps the screen awake, turns night light off and picks the performance power profile. Each effect has a switch in Settings → Games and is undone when the game loses the screen. Leave the game open in the background and the island leads back to it; when the session ends, one notification says how many are waiting. A fullscreen window alone is never taken for a game.
-- **Instant replay.** Turn it on in Settings → Games and Pentad keeps the last 15 seconds to 20 minutes of the screen, encoded on the GPU in memory (long buffers move to disk), while a game is open or always. Alt+F10 saves them as a clip in Videos/Clips; game sound and the microphone can go on separate tracks. Alt+F9 records the whole game session, Alt+F1 takes a game screenshot, and Alt+Z opens the game hub: what runs now with quick saves, the game library, replays by game and the week's play time; a gamepad opens it with the guide button. A clip opens in a small editor that trims it, makes a GIF, a vertical video or a 10 MB copy for chat, or copies it. Clips can sort into a folder per game, keep the folder under a size limit, record the game's sound alone, and a mark in the bar shows while the buffer runs. Needs `gpu-screen-recorder`; screenshots need `grim`, the editor `ffmpeg`.
-- **Game hub.** Game adapters tell Pentad about the moments in a game, and a big one saves itself as a clip: a 3K or an ace in Counter-Strike 2, the Ender Dragon in Minecraft. Adapters are small manifests without code that anyone can write for any game; Pentad shows what one may do before installing it and asks again when an update wants more ([how to write one](packages/game-adapters/v1/README.md)). When a game closes, the island sums it up: time played, average FPS and 1% lows (with MangoHud), GPU temperature and the clips you made. Each game can have its own replay length, refresh rate and voice and music levels; calls still get through while popups wait; Steam downloads and shader compiles show on the island; Spotlight shows how long you played today and this week; one button joins the day's clips into a highlights video; and notifications or a password dialog caught in a clip are blurred.
+- **Instant replay.** Turn it on in Settings → Games and Pentad keeps the last 15 seconds to 20 minutes of the screen, encoded on the GPU in memory (long buffers move to disk), while a game is open or always. Alt+F10 saves them as a clip in Videos/Clips; game sound and the microphone can go on separate tracks. Alt+F9 records the whole game session, Alt+F1 takes a game screenshot, and Alt+Z opens the game hub: what runs now with quick saves, the game library, replays by game and the week's play time; a gamepad opens it with the guide button. A clip opens in a small editor that trims it, makes a GIF, a vertical video or a 10 MB copy for chat, or copies it. Moments sit on the clip's timeline: game highlights, your own marks (Alt+F8), voice notes (Alt+F7), screenshots, stutters from the game diagnostics and, if you turn it on, loud moments on the microphone; jump between them and cut the clip around one. Clips can sort into a folder per game, keep the folder under a size limit, record the game's sound alone, and a mark in the bar shows while the buffer runs. Needs `gpu-screen-recorder`; screenshots need `grim`, the editor `ffmpeg`.
+- **Game hub.** Game adapters tell Pentad about the moments in a game, and a big one saves itself as a clip: a 3K or an ace in Counter-Strike 2, the Ender Dragon in Minecraft. Adapters are small manifests without code that anyone can write for any game; Pentad shows what one may do before installing it and asks again when an update wants more ([how to write one](packages/game-adapters/v1/README.md)). When a game closes, the island sums it up: time played, average FPS and 1% lows (with MangoHud), GPU temperature and the clips you made. Each game can have its own replay length and quality (or not be recorded at all), refresh rate and voice and music levels; calls still get through while popups wait; Steam downloads and shader compiles show on the island; Spotlight shows how long you played today and this week; one button joins the day's clips into a highlights video; and notifications or a password dialog caught in a clip are blurred.
 - **Shortcut cheatsheet.** Super+/ shows your Hyprland key bindings as keycaps, grouped by the `Group: text` descriptions in your config, with a search over keys and actions.
 - **Displays.** Drag displays into place and set resolution, refresh rate, scale, rotation and adaptive sync. A change asks to be kept and goes back by itself if the picture is wrong, and each set of displays (the laptop alone, the laptop at the desk) keeps its own layout without touching your Hyprland config.
 - **Tiled or floating windows.** Settings → Windows chooses whether new windows tile side by side, as Hyprland does, or open floating over each other, the way most other desktops place them. Pentad applies it while it runs, without touching your Hyprland config.
@@ -147,11 +155,23 @@ Most of a working day is moving something from where it is to where it needs to 
 
 ## Install
 
-[Latest release](https://github.com/maxxxbond/pentad/releases/latest) · [Try from a live USB (ISO and SHA-256)](https://github.com/maxxxbond/pentad/releases/expanded_assets/v0.3.2)
+[Latest release](https://github.com/maxxxbond/pentad/releases/latest) · [Try from a live USB (ISO and SHA-256)](https://github.com/maxxxbond/pentad/releases/latest)
 
 **Requirements:** a 64-bit (x86_64) PC with 4 GB of RAM or more, and graphics with OpenGL ES 3.0, which Hyprland draws with: Intel HD Graphics 2000, NVIDIA GeForce 8 or AMD Radeon HD 2000 and newer. Older graphics, such as Intel GMA, cannot run Hyprland. `pentad doctor` and the installer warn when they find such a card.
 
 Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
+
+### Works on
+
+Pentad is a shell for Hyprland on Arch Linux and distributions built on it. They all install it the same way, from the signed `[pentad]` pacman repository below.
+
+- **Arch Linux**: the main target.
+- **EndeavourOS**: the live USB image is built on it, and there is a [step-by-step install guide](https://pentad.mbxnd.com/install/endeavouros/).
+- **CachyOS**: there is a [step-by-step install guide](https://pentad.mbxnd.com/install/cachyos/). CachyOS's Hyprland edition comes with the Noctalia shell; `pentad setup` turns it off, and `pentad setup --undo` brings it back.
+- **Other Arch-based distributions** are expected to work with the same steps, but nobody has tried them yet. Reports are welcome in the issues.
+- **Omarchy is not supported yet.** It starts its own Quickshell shell from files `pentad setup` cannot change, and its updates start that shell again.
+
+Pentad replaces other shells, such as Noctalia, illogical-impulse, DankMaterialShell, Caelestia or Waybar, rather than running next to them: two shells would both draw a bar and fight over notifications and the wallpaper. `pentad setup` takes the other shell out of autostart for you (see [First steps](#first-steps)).
 
 ### Quick start on Arch Linux
 

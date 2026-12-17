@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.theme
 import '../../logic/screenshot.mjs' as Model
+import "../../logic/local-file-uri.mjs" as Files
 
 Item {
     id: root
@@ -203,7 +204,7 @@ Item {
         x: root.offsetX; y: root.offsetY
         width: root.document.width * root.imageScale
         height: root.document.height * root.imageScale
-        source: root.imagePath ? encodeURI('file://' + root.imagePath) : ''
+        source: root.imagePath ? Files.fileUri(root.imagePath) : ''
         fillMode: Image.Stretch
         smooth: true
         // Mipmaps let a blur average each of its squares instead of picking one pixel from it.

@@ -277,11 +277,10 @@ export const pages = [
       { id: 'idle-player', label: 'Player', items: [
         toggle('idlePlayer', 'interface', 'idlePlayer', 'Player when nothing plays', true, {
           keywords: ['music', 'player', 'spotify', 'youtube music', 'island', 'panel'],
-          help: 'The island\'s panel keeps the player\'s place with buttons to start your music app or open a music service.' }),
-        toggle('idleSpotify', 'interface', 'idleSpotify', 'Spotify', true,
-          { visibleWhen: { key: 'idlePlayer', equals: true }, help: 'Opens the Spotify app when it is installed, else the web player.' }),
-        toggle('idleYouTubeMusic', 'interface', 'idleYouTubeMusic', 'YouTube Music', true,
-          { visibleWhen: { key: 'idlePlayer', equals: true }, help: 'Opens YouTube Music in your browser.' }),
+          help: 'The island\'s panel keeps the player\'s place: the song that played last, ready to go on, and your music sources.' }),
+        { key: 'musicSourcesPanel', kind: 'text', control: 'panel', panel: 'music-sources', label: 'Music sources',
+          visibleWhen: { key: 'idlePlayer', equals: true },
+          keywords: ['spotify', 'youtube music', 'deezer', 'tidal', 'soundcloud', 'apple music', 'bandcamp', 'music app', 'add source', 'streaming'] },
       ] },
       { id: 'feedback', label: 'Indicator', items: [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,
@@ -448,6 +447,11 @@ export const pages = [
           help: 'Drag widgets between the bar and the menus, right on the desktop.',
           keywords: ['arrange', 'drag', 'move', 'sections', 'place', 'bar', 'menu'] },
       ] },
+      { id: 'leftPanel', label: 'Left panel', items: [
+        toggle('assistantChat', 'interface', 'assistantChat', 'Chat with Pentad', true, {
+          help: 'Off, the left panel is only the tools you pick by hand, and nothing you type there goes to a model.',
+          keywords: ['chat', 'assistant', 'ask', 'ai', 'model', 'left panel', 'sidebar', 'tools only', 'disable'] }),
+      ] },
       { id: 'catalog', label: 'Catalog',
         help: 'The switch turns a widget on, the gear opens its settings, dragging changes its order on the bar.',
         items: [
@@ -480,6 +484,9 @@ export const pages = [
           { icon: 'tabler/device-desktop-symbolic.svg', help: 'Finds windows by title or app and switches to them.' }),
         toggle('fileIndex', 'spotlight', 'fileIndex', 'Live file index', true,
           { icon: 'spotlight/folder.svg', help: 'Keeps the names of the files in your home folder in memory, so files appear as you type. Without it, Spotlight searches with plocate and fd.' }),
+        toggle('layoutFallback', 'spotlight', 'layoutFallback', 'Try other layouts', false,
+          { icon: 'tabler/keyboard-symbolic.svg', keywords: ['keyboard', 'language', 'wrong layout'],
+            help: 'Find apps and windows using the same keys on another keyboard layout. Your text stays unchanged.' }),
       ] },
       { id: 'sources', tiles: true, label: 'Sources', summary: 'Extra places Spotlight looks in', items: [
         toggle('sourceSsh', 'spotlight', 'sources.ssh', 'SSH hosts', true,
@@ -643,7 +650,7 @@ export const pages = [
         { key: 'gameBreakAfter', kind: 'select', control: 'steps', document: 'interface', path: 'gameBreakAfter', default: 120,
           label: 'Break reminder', keywords: ['break', 'rest', 'hours', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt(0, 'Off'), opt(60, '1 h'), opt(90, '1.5 h'), opt(120, '2 h'), opt(180, '3 h')],
-          help: 'After this much play without a ten-minute pause, and again after each further stretch.' },
+          help: 'After this much play without a ten-minute pause, and again after each further stretch. In a game whose adapter reports rounds, it waits for the round to end.' },
         { key: 'gameLateAt', rare: true, kind: 'select', control: 'steps', document: 'interface', path: 'gameLateAt', default: 'off',
           label: 'Late reminder', keywords: ['late', 'night', 'sleep', 'bedtime', 'reminder'], visibleWhen: { key: 'gamePlayTime', equals: true },
           options: [opt('off', 'Off'), opt('22:00', '22:00'), opt('23:00', '23:00'), opt('00:00', '00:00'), opt('01:00', '01:00')],
@@ -667,6 +674,18 @@ export const pages = [
         toggle('gameFrameStats', 'interface', 'gameFrameStats', 'Measure the frame rate', true, {
           keywords: ['fps', 'frame rate', '1% low', 'lows', 'mangohud', 'benchmark', 'stutter'], visibleWhen: { key: 'gameSummary', equals: true },
           help: 'MangoHud logs every game in the background, without its overlay, so the summary shows the average frame rate and the 1% lows. Pentad adds its launch option to your games for it. Needs mangohud; settings of your own for MangoHud are left alone.' }),
+        toggle('gameDiagnostics', 'interface', 'gameDiagnostics', 'Explain crashes and stutters', true, {
+          keywords: ['crash', 'stutter', 'lag', 'freeze', 'drops', 'proton', 'wine', 'log', 'report', 'diagnostics', 'vram', 'shader'],
+          help: 'While a game is open Pentad notes what else loads the computer and what the game prints. After a crash the island names the likely cause with the last lines of the log, ready to copy into a report; after stutters it says what was busy at that moment. Pentad adds its launch option to your games for it. Nothing leaves the computer, and the notes are deleted after a week.' }),
+        toggle('gameSaveBackups', 'interface', 'gameSaveBackups', 'Back up saves before updates', true, {
+          keywords: ['save', 'saves', 'backup', 'back up', 'update', 'proton', 'prefix', 'restore', 'progress'],
+          help: 'The first time a Steam game starts after it or its Proton was updated, Pentad packs its saves first, to ~/.local/share/pentad/save-backups, and keeps the last five. Pentad adds its launch option to your games for it.' }),
+        toggle('gameWeekCard', 'interface', 'gameWeekCard', 'Your week in games on Monday', true, {
+          keywords: ['week', 'recap', 'summary', 'stats', 'monday', 'card', 'share', 'play time'],
+          help: 'On Monday the island offers a card of last week: hours played, the game you played most, your longest session, clips and highlights. You can save it as a picture or send it to your phone. It needs play time on.' }),
+        toggle('gameFriends', 'interface', 'gameFriends', 'Friends playing', false, {
+          keywords: ['friends', 'steam', 'online', 'playing', 'together', 'party', 'invite', 'chat'],
+          help: 'When a Steam friend starts a game while you are not playing, the island says who and what, and pressing it opens your chat with them. It needs a Steam Web API key (steamcommunity.com/dev/apikey) saved in ~/.config/pentad/steam-api-key; Pentad asks Steam every three minutes.' }),
       ] },
       { id: 'graphics', label: 'Graphics', items: [
         toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {
@@ -688,6 +707,13 @@ export const pages = [
         toggle('gameLowLatency', 'interface', 'gameLowLatency', 'Low latency', false, {
           keywords: ['latency', 'input lag', 'anti-lag', 'antilag', 'reflex', 'responsive'],
           help: 'Fewer frames wait in line before the screen, so your input shows sooner. AMD and Intel: Anti-Lag where the driver has it. NVIDIA: Reflex, which you also turn on in the game.' }),
+        { key: 'gameScreen', kind: 'select', control: 'dropdown', document: 'interface', path: 'gameScreen', default: '',
+          label: 'Screen for games', keywords: ['monitor', 'display', 'screen', 'output', 'second monitor', 'wrong screen', 'primary'],
+          options: [opt('', 'Where the game opens')], optionsFrom: 'screens',
+          help: 'Games start on this screen and pick its resolution. A game that still opens elsewhere is moved here. Starts with the next game.' },
+        toggle('gameFullscreen', 'interface', 'gameFullscreen', 'Always full screen', false, {
+          keywords: ['fullscreen', 'full screen', 'borderless', 'windowed', 'window', 'resolution', 'size'],
+          help: 'A game\'s window fills its screen as soon as it opens, even when the game starts in a window.' }),
         { key: 'gameLaunch', kind: 'text', control: 'panel', panel: 'game-launch', label: 'Game launchers' },
       ] },
       { id: 'library', label: 'Games shelf', items: [
@@ -695,6 +721,15 @@ export const pages = [
           label: 'Games in the hub', keywords: ['game hub', 'covers', 'box art', 'icons', 'tiles', 'library', 'shelf'],
           options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
           help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
+        { key: 'gameHubColour', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHubColour', default: 'game',
+          label: 'Colour of a game\'s page', keywords: ['game hub', 'colour', 'color', 'accent', 'theme', 'tint', 'game colour'],
+          options: [opt('game', 'From the game'), opt('shell', 'From the shell')],
+          help: 'A game\'s page in the hub takes the main colour of the game\'s art, or keeps the shell\'s accent.' },
+        toggle('gameHubCutouts', 'interface', 'gameHubCutouts', 'Characters over the frame', true, {
+          keywords: ['game hub', 'hero', 'key art', 'character', 'cut out', 'cutout', 'background removal', '3d'],
+          help: 'The characters of a game\'s art step out of its frame. Pentad cuts them out on this PC once per game; it needs the cut-out model below.' }),
+        { key: 'gameArt', kind: 'text', control: 'panel', panel: 'game-art', label: 'Cut-out model',
+          keywords: ['game hub', 'cut out', 'cutout', 'model', 'download', 'rembg'] },
       ] },
       { id: 'stores', label: 'Game stores', items: [
         { key: 'gameStores', kind: 'text', control: 'panel', panel: 'game-stores', label: 'Game stores',
@@ -718,8 +753,8 @@ export const pages = [
         { key: 'replayLength', kind: 'select', control: 'steps', document: 'interface', path: 'replayLength', default: 30,
           label: 'Clip length', keywords: ['replay', 'seconds', 'minutes', 'length', 'duration', 'buffer'], visibleWhen: { key: 'replayBuffer', equals: true },
           options: [opt(15, '15 s'), opt(30, '30 s'), opt(60, '1 min'), opt(120, '2 min'), opt(300, '5 min'),
-            opt(600, '10 min'), opt(1200, '20 min')],
-          help: 'Up to about 1.5 GB stays in memory; a longer buffer is kept on the disk instead.' },
+            opt(600, '10 min'), opt(1200, '20 min'), opt(3600, '1 h'), opt(7200, '2 h')],
+          help: 'Up to about 1.5 GB stays in memory; a longer buffer is kept on the disk instead. 1 h and 2 h keep the whole session on the disk: save it from the overlay, then scrub through it and cut what you want. A long buffer on the disk writes to it all the time.' },
         { key: 'replayQuality', rare: true, kind: 'select', control: 'segmented', document: 'interface', path: 'replayQuality', default: 'high',
           label: 'Quality', keywords: ['replay', 'quality', 'bitrate', 'size'],
           options: [opt('standard', 'Standard'), opt('high', 'High'), opt('ultra', 'Ultra')],
@@ -739,6 +774,9 @@ export const pages = [
         toggle('replayMic', 'interface', 'replayMic', 'Record the microphone', false, {
           keywords: ['replay', 'microphone', 'mic', 'voice', 'track'],
           help: 'On its own audio track, so a video editor can turn your voice down or remove it.' }),
+        toggle('replayShoutMarks', 'interface', 'replayShoutMarks', 'Mark loud moments', false, {
+          keywords: ['replay', 'microphone', 'mic', 'shout', 'scream', 'loud', 'mark', 'timeline', 'moment'],
+          help: 'When you shout or laugh much louder than the room, the moment gets a mark on the clip\'s timeline, in any game. Only the loudness is measured; nothing is recorded or sent. The microphone stays in use while a game is open.' }),
         { key: 'replayAudioSource', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayAudioSource', default: 'everything',
           label: 'Sound in clips', keywords: ['replay', 'audio', 'game sound', 'discord', 'music', 'app audio'],
           visibleWhen: { key: 'replayAudio', equals: true },
@@ -862,6 +900,22 @@ export const pages = [
       { id: 'apps', label: 'Open with',
         help: 'Saved through xdg-mime, so other apps follow it too.', items: [
         { key: 'defaultAppsPanel', kind: 'text', control: 'panel', panel: 'default-apps', label: 'Default apps' },
+      ] },
+    ],
+  },
+  {
+    id: 'ring', group: 'system', icon: 'material/radio-button-checked-symbolic.svg', label: 'Ring',
+    summary: 'Your own actions in a circle around the pointer',
+    keywords: ['ring', 'radial', 'pie', 'menu', 'circle', 'wheel', 'mouse', 'button', 'pointer', 'cursor', 'quick',
+      'actions', 'launcher', 'command', 'keys', 'macro'],
+    sections: [
+      { id: 'ring-keys', label: 'Opens with',
+        help: 'The ring opens where the pointer is. Esc or the middle of the ring closes it without running anything.', items: [
+        { key: 'ringKeys', kind: 'text', control: 'panel', panel: 'ring-keys', label: 'Opens with' },
+      ] },
+      { id: 'ring-pieces', label: 'Pieces',
+        help: 'Eight places. Each runs a Pentad action, an app, a command or keys, or opens a group of up to five more.', items: [
+        { key: 'ringPieces', kind: 'text', control: 'panel', panel: 'ring-pieces', label: 'Pieces' },
       ] },
     ],
   },

@@ -19,6 +19,7 @@ ShellRoot {
     property double startedAt: Date.now()
     property int phase: 0
     property double mark: 0
+    property double switchedAt: 0
     property var events: []
     property var tracked: []
     property var masks: []
@@ -38,6 +39,10 @@ ShellRoot {
         tracked = barsOf(owner).map((item, index) => ({ bar: item, label: String.fromCharCode(65 + index) + suffix, seen: ({}) }));
         events = [];
         mark = elapsed();
+        // Recorded when a build is asked for, not when the poll below next looks: a control center
+        // is built synchronously, so a poll would also count the time the build itself takes.
+        for (const entry of tracked)
+            if (entry.bar && entry.bar.menusPreparedChanged) entry.bar.menusPreparedChanged.connect(root.sample);
     }
     function sample() {
         for (const entry of tracked) {
@@ -200,13 +205,16 @@ ShellRoot {
                 root.track(laterHost, '2');
                 root.tracked[0].seen.right = true;
                 root.setMode('speed');
+                // The config change itself re-evaluates every bar (about 250 ms headless); the first build
+                // must come inside it, not from a later timer.
+                root.switchedAt = root.elapsed() - root.mark;
                 root.phase = 7;
             } else if (root.phase === 7 && t >= 5 * root.gap + 600) {
                 root.check('switching-to-speed-builds-the-rest',
                     root.order() === 'B2:right,A2:left,B2:left,A2:activity,B2:activity'
                     && root.barsOf(laterHost).every(item => root.built(item)), root.order());
-                root.check('switching-to-speed-starts-at-once', root.events.length > 0 && root.events[0].at <= 150,
-                    JSON.stringify(root.events));
+                root.check('switching-to-speed-starts-at-once', root.events.length > 0 && root.events[0].at <= root.switchedAt,
+                    JSON.stringify({ switchedAt: root.switchedAt, events: root.events }));
                 root.check('switched-builds-are-staggered', root.staggered(), JSON.stringify(root.events));
                 root.check('hovered-menu-is-not-rebuilt', root.barsOf(laterHost)[0].rightPopup.rightContent === root.keptContent);
                 root.check('switched-menus-stay-hidden-without-consumers', root.hostsHidden() && root.noConsumers(),

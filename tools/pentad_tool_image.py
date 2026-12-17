@@ -159,10 +159,10 @@ def ocr_psm(value):
     return value
 
 
-def image_ocr(job, options):
+def image_ocr(job, options, *, resolved_language=None):
     """Options: `language` ('eng', 'eng+ukr'), `filterInstalled` (drop missing packs), `psm`
     (the bar uses 6) and `dropBlankLines` (the bar strips whitespace-only lines)."""
-    language = ocr_language(options.get('language'), ocr_languages(), options.get('filterInstalled') is True)
+    language = resolved_language or ocr_language(options.get('language'), ocr_languages(), options.get('filterInstalled') is True)
     psm = ocr_psm(options.get('psm'))
     texts = []
     for path in each(job.inputs):
@@ -201,9 +201,9 @@ def parse_ocr_words(tsv):
     return words
 
 
-def image_ocr_words(job, options):
+def image_ocr_words(job, options, *, resolved_language=None):
     """Like image_ocr for one image, plus where every word is, for selecting text on a picture."""
-    language = ocr_language(options.get('language'), ocr_languages(), options.get('filterInstalled') is True)
+    language = resolved_language or ocr_language(options.get('language'), ocr_languages(), options.get('filterInstalled') is True)
     psm = ocr_psm(options.get('psm'))
     path = job.inputs[0]
     argv = ['tesseract', job.link(path), 'stdout', '-l', language] + (['--psm', str(psm)] if psm is not None else []) + ['tsv']

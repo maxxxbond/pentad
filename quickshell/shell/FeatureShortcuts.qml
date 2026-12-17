@@ -64,6 +64,14 @@ Scope {
         case 'stash':
             services.stash.toggle();
             break;
+        case 'shelf':
+            services.pointerShelf.toggle();
+            break;
+        // From `pentad hotkey ring` there is no key to let go of: the ring stays open to be clicked.
+        case 'ring':
+        case 'ring-button':
+            services.ring.open(false);
+            break;
         case 'capture-replay':
             services.instantReplay.save();
             break;
@@ -72,6 +80,12 @@ Scope {
             break;
         case 'capture-game-screenshot':
             services.instantReplay.screenshot();
+            break;
+        case 'capture-game-mark':
+            services.instantReplay.placeMark();
+            break;
+        case 'capture-game-note':
+            services.instantReplay.toggleNote();
             break;
         case 'game-overlay':
             services.instantReplay.toggleOverlay();
@@ -153,13 +167,30 @@ Scope {
         }
     }
 
+    // `pentad hotkey <id>`: how a compositor without global shortcuts runs an action from its own bind.
+    Connections {
+        target: root.hotkeys
+        function onTriggered(id) {
+            root.run(id);
+        }
+    }
+
     Instantiator {
-        model: root.hotkeys.actions.map(item => item.id)
+        model: root.services.compositor.capabilities.globalShortcuts ? root.hotkeys.actions.map(item => item.id) : []
         delegate: GlobalShortcut {
             required property string modelData
             appid: 'pentad'
             name: modelData
-            onPressed: root.run(modelData)
+            // The ring opens while its key or button is down and runs the choice when it goes up.
+            readonly property bool held: modelData === 'ring' || modelData === 'ring-button'
+            onPressed: {
+                if (held)
+                    root.services.ring.open(true);
+                else
+                    root.run(modelData);
+            }
+            onReleased: if (held)
+                root.services.ring.release()
         }
     }
 }

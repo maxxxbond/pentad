@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Pentad
+GenericName=System installer
+Comment=Install Arch Linux with Hyprland and Pentad on this computer
+Keywords=install;installer;calamares;setup;disk;
+Exec=pentad-install
+Icon=pentad-install
+Terminal=false
+Categories=System;

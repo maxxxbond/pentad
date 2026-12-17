@@ -732,6 +732,7 @@ def _cached(ctx, op, options, payload, engine, compute):
         if known:
             hit = ctx.cache.get(cache_key(op, options, known, engine))
             if hit is not None:
+                ctx.check()
                 return ok(hit, True)
         job = _Scratch(source)
         try:
@@ -744,6 +745,7 @@ def _cached(ctx, op, options, payload, engine, compute):
                     ctx.cache.forget(input_key)
             hit = ctx.cache.get(key) if job.digest != known else None
             if hit is not None:
+                ctx.check()
                 return ok(hit, True)
             ctx.check()
             value = compute(job)
@@ -751,7 +753,9 @@ def _cached(ctx, op, options, payload, engine, compute):
             job.cleanup()
     finally:
         source.close()
+    ctx.check()
     ctx.cache.put(key, value)
+    ctx.check()
     return ok(value)
 
 
@@ -763,11 +767,12 @@ def op_image_ocr(payload, ctx):
     options = {'language': language, 'psm': psm, 'words': words}
 
     def compute(job):
-        # With `words`, the box of every word comes too, for selecting text on a capture.
+        # Use exactly the language in the cache key, even if the list of packs
+        # changes while the input is being copied.
         if words:
-            return image.image_ocr_words(job, {'language': language, 'filterInstalled': True, 'psm': psm})
+            return image.image_ocr_words(job, {'psm': psm}, resolved_language=language)
         # Same as the bar's script: the resolved languages, the chosen --psm, no blank lines.
-        result = image.image_ocr(job, {'language': language, 'filterInstalled': True, 'psm': psm, 'dropBlankLines': True})
+        result = image.image_ocr(job, {'psm': psm, 'dropBlankLines': True}, resolved_language=language)
         return {'text': result['text']}
     return _cached(ctx, 'image.ocr', options, payload, engine, compute)
 
@@ -807,10 +812,8 @@ def op_pdf_text(payload, ctx):
     engine = engine_version(['pdftotext', '-v'])
 
     def compute(job):
-        name = pdf._plain_pdf(job, job.inputs[0])
-        run(['pdftotext', '-layout', '-enc', 'UTF-8', name, 'out.txt'], job.work, 300)
-        text = job.scratch('out.txt').read_text('utf-8', 'replace')
-        return {'text': text[:MAX_TEXT], 'truncated': len(text) > MAX_TEXT}
+        text, truncated, _ = pdf.extract_text(job)
+        return {'text': text, 'truncated': truncated}
     return _cached(ctx, 'pdf.text', {}, payload, engine, compute)
 
 

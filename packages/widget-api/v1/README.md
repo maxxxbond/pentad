@@ -81,7 +81,7 @@ The host owns placement and gives each loaded view these required initial proper
 | Property | Type | What it holds |
 | --- | --- | --- |
 | `instanceId` | `string` | The id of this placement. |
-| `context` | `Context` | `outputId`, `slot`, `compact` and `preview`. Menu hosts add `presented`, so a view can release tracking while hidden; placement hosts can add `placementZone` and `placementSize` (on the island panel a cell size, `S`…`XXL`). Treat the last three as optional. |
+| `context` | `Context` | `outputId`, `slot`, `compact` and `preview`. Menu hosts add `presented`, so a view can release tracking while hidden; placement hosts can add `placementZone` and `placementSize` (on the island panel a cell size, `S`…`XXL`). A preview can add `previewState`, see [Preview states](#preview-states). Treat the last four as optional. |
 | `settings` | `Record<string, unknown>` | The merged settings of this placement. |
 | `services` | `WidgetServices` | See [Services](#services). |
 | `controller` | object or `null` | `null` when no controller is declared or while it is loading. |
@@ -89,6 +89,10 @@ The host owns placement and gives each loaded view these required initial proper
 A controller receives only `instanceId`, `settings` and `services`. The host creates it for an enabled placement and disposes it when the placement is turned off or removed. A view receives the same five properties regardless of slot or output.
 
 Keep views built from the shared Pentad components (`qs.components`, `qs.theme`) and let the host own focus, placement and lifecycle. Do not import relative paths into the Pentad source tree from an external widget.
+
+### Preview states
+
+The live stand beside a widget's settings shows the view in its section, at its size and in its frame, and lets the user look at it `ready`, `unavailable` and `error`. While `context.preview` is true the host may set `context.previewState` to one of those three. A view that can draw them declares `readonly property bool previewStates: true` and, while `previewState` is set, draws that state with sample text instead of its own (for the bar face, `PentadWidgetFace` takes `status` and `message`). Any other value or an empty one means the view's own state. A view without `previewStates` is shown only as it is, and the stand offers no state choice for it.
 
 ## Services
 
@@ -127,6 +131,8 @@ Settings fields use `key`, a human `label` and one `kind`: `text`, `integer`, `n
 - `showWhen: { "key": "enabled", "equals": true }` controls a field's visibility in the generated widget settings page. The key names a setting and `equals` is a string, number or boolean. Legacy `SettingsForm` hosts use fallback labels and do not implement grouping or conditional visibility.
 - `labelKey` is an older form that is shown as it is; prefer `label`.
 - Put field defaults in `defaults` or on the field, preferably in one place. The settings validator fills field defaults, then manifest defaults, then supplied values, and validates the merged result so missing values retain defaults and defaults obey bounds. The generated editor uses the same precedence, including explicit empty strings, `false`, and `0`.
+- Give integer fields a range containing at least one safe JavaScript integer. A manifest without such a value can still load for compatibility, but the generated editor will not offer an implicit default or Reset for that field. When a range does have a value and no default is declared, the editor's Reset uses the valid value nearest zero.
+- The generated numeric editor uses a signed 32-bit Qt spin box, with three decimal places for `number` fields. If the entire range or the initial value is outside the editor's range, the field shows a value instead of a spin box. This does not narrow the manifest or stored-setting ranges.
 - Unknown settings are rejected. Keys that start with `_` are reserved for placement and frame settings.
 
 ## Text and translations
@@ -355,6 +361,7 @@ From a source checkout, run the contract and catalog logic tests with `pnpm run 
 - `services.capabilities` is additive; see the compatibility note under [Capabilities](#capabilities).
 - `spotlight` is additive: hosts before it ignore the key, so a widget that declares sources still loads there without them.
 - `query` on a Spotlight source is additive. A host before it rejects the manifest key as unsupported, so a widget that must load there should not set it.
+- `context.previewState` and the view's `previewStates` flag are additive. Hosts before them never set the field and never read the flag, so a view that reads it still loads there and shows its own state.
 - `image` on a Spotlight item and picture paths in its `icon` are additive. A host before them ignores `image` and draws a picture icon as a tinted symbol.
 
 ## Isolation (TODO)

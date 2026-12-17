@@ -110,8 +110,16 @@ ShellRoot {
         }
     }
     // The quick Stash tab takes the full services: the activity facade carries no Stash and no text().
+    // The idle player (a player kept to start music while nothing plays) is on by default.
+    property bool idlePlayer: true
     property QtObject stashServices: QtObject {
         readonly property var shelf: root.fakeShelf
+        readonly property QtObject config: QtObject {
+            readonly property var documents: ({
+                layout: root.nativeServices.config.documents.layout,
+                interface: Object.assign({}, root.nativeServices.config.documents.interface, { idlePlayer: root.idlePlayer })
+            })
+        }
         readonly property var stash: root.nativeServices.stash
         readonly property var toolWorkspace: root.nativeServices.toolWorkspace
         function text(source, args) { return I18nLogic.english.text(source, args); }
@@ -441,13 +449,17 @@ ShellRoot {
                     !menu.card('stash') && !root.findNamedItem(menu, 'stash-quick') });
                 stop();
                 Qt.callLater(function() {
+                    root.idlePlayer = false;
                     root.fakeMedia.selectPlayer('');
                     menuSteps.start();
                 });
             } else if (step === 3) {
-                // Without a player its region leaves, and with nothing else to show the panel is empty.
+                // With the idle player switched off, without a player its region leaves, and with
+                // nothing else to show the panel is empty.
                 root.checks.push({ name: 'center-panel-narrows-when-the-player-goes', passed:
-                    !menu.card('music') && menu.layout.cards.length === 0 && menu.implicitWidth === 0 });
+                    !menu.card('music') && menu.layout.cards.length === 0 && menu.implicitWidth === 0,
+                    detail: JSON.stringify({ music: !!menu.card('music'), layout: menu.layout, width: menu.implicitWidth }) });
+                root.idlePlayer = true;
                 root.fakeMedia.selectPlayer('fixture.a');
                 stop();
                 Qt.callLater(function() { menuSteps.step = 4; menuSteps.start(); });

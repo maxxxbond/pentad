@@ -75,10 +75,13 @@ Item {
         return id === "imageSearch" ? "image-search" : id === "qrScan" ? "qr-scan" : id === "audioOutput" ? "audio-output" : id;
     }
     function iconUrl(path) { return Qt.resolvedUrl("../../assets/icons/material/" + path); }
-    readonly property var actions: shown.toggles.concat(shown.actions).map(function(tool) {
-        return { id: tool.id, kind: tool.kind, action: root.actionName(tool.id), icon: root.iconUrl(tool.icon),
-            label: root.text(tool.label) };
-    })
+    // Saving audio options changes the layout document, not the set of buttons. Keep the
+    // delegates (including the open menu's anchor) if only those options changed.
+    readonly property string visibleToolIds: shown.toggles.concat(shown.actions).map(tool => tool.id).join(',')
+    readonly property var actions: visibleToolIds ? visibleToolIds.split(',').map(function(id) {
+        const tool = Tools.barTools.find(entry => entry.id === id);
+        return { id: tool.id, kind: tool.kind, action: root.actionName(tool.id), icon: root.iconUrl(tool.icon), label: tool.label };
+    }) : []
     readonly property var engines: Tools.enabledEngines(toolConfig)
     // Active, available and pending state of one tool; every source is read here so bindings follow it.
     function stateOf(action) {
@@ -257,7 +260,8 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.checkable: modelData.kind === "toggle"
                 Accessible.checked: modelData.kind === "toggle" && active
-                Accessible.name: modelData.label + (actionAvailable ? "" : " unavailable")
+                Accessible.name: actionAvailable ? root.text(modelData.label)
+                    : root.text("{control} unavailable", { control: root.text(modelData.label) })
                 Accessible.description: pending ? "In progress" : ""
                 Rectangle {
                     anchors.fill: parent
@@ -285,7 +289,7 @@ Item {
                         : control.switchedOn ? Theme.tokens.accent
                         : control.modelData.kind === "toggle" && !control.active
                             ? (pointer.containsMouse ? Theme.tokens.textStrong : Theme.tokens.textMuted) : Theme.tokens.textStrong
-                    accessibleName: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
+                    accessibleName: control.stopsRecording ? root.text("Stop recording") : root.text(control.modelData.label)
                 }
                 // Work in progress turns a ring around the button instead of hiding its icon.
                 PentadProgressRing {
@@ -323,7 +327,7 @@ Item {
                 }
                 PentadToolTip {
                     visible: pointer.containsMouse && !(root.contextControl === control && (contextMenu.opened || searchMenu.opened))
-                    text: control.stopsRecording ? root.text("Stop recording") : control.modelData.label
+                    text: control.stopsRecording ? root.text("Stop recording") : root.text(control.modelData.label)
                 }
             }
         }
@@ -359,7 +363,7 @@ Item {
                         solid: true
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
-                        text: root.contextAction ? root.contextAction.label : ""
+                        text: root.contextAction ? root.text(root.contextAction.label) : ""
                     }
                     PentadText {
                         id: contextStatus
@@ -390,11 +394,14 @@ Item {
                     visible: root.recordingContext
                     active: visible && contextMenu.opened
                     locked: root.recordingLocked
+                    canStart: !!root.contextControl && root.contextControl.actionAvailable
+                    preferredOutput: root.barItem ? root.barItem.outputId || "" : ""
+                    onStartRequested: function(action) { contextMenu.close(); root.activate(action); }
                 }
-                // Capture's menu starts each screen tool straight away (logic/capture.mjs captureMenu).
+                // Other Capture tools do not use a recording preflight.
                 Repeater {
-                    model: !root.contextAction ? [] : root.contextAction.action === 'screenshot' ? Capture.captureMenu
-                        : root.contextAction.action === 'record' ? Capture.recordingMenu : []
+                    model: root.contextAction && root.contextAction.action === 'screenshot'
+                        ? Capture.captureMenu.filter(entry => Capture.recordingMenu.indexOf(entry) < 0) : []
                     delegate: PentadButton {
                         id: menuEntry
                         required property var modelData
@@ -402,8 +409,6 @@ Item {
                         width: contextContent.width
                         controlHeight: 28
                         requestedEnabled: !!root.contextControl && root.contextControl.actionAvailable
-                            && ((modelData.command !== 'record' && modelData.command !== 'record-screen')
-                                || (!root.recordingLocked && !recordingControls.saveRequest))
                         text: root.text(menuEntry.modelData.label)
                         onClicked: { contextMenu.close(); root.activate(menuEntry.modelData.command); }
                     }

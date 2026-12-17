@@ -140,7 +140,7 @@ Control {
     PentadSpring { id: checkSpring; stiffness: root.preset("check")[0]; damping: root.preset("check")[1] }
 
     // Runs only while something moves; a zone at rest does no work.
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && (root.moving || root.bobbing || root.spinning)
         onTriggered: {
             root.clock = (root.clock + frameTime) % 3600;

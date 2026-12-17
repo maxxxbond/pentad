@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.theme
 import qs.components
 import qs.features.gamecapture
@@ -28,7 +27,6 @@ Loader {
                 left: true
                 right: true
             }
-            exclusiveZone: 0
             exclusionMode: ExclusionMode.Ignore
             color: 'transparent'
             WlrLayershell.namespace: 'pentad-game-overlay'
@@ -82,7 +80,7 @@ Loader {
                 focus: true
                 onCloseRequested: host.capture.closeOverlay()
             }
-            HyprlandFocusGrab {
+            OutsideGrab {
                 active: window.visible
                 windows: [window]
                 onCleared: if (window.visible)

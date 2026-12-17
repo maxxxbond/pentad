@@ -444,11 +444,16 @@ ShellRoot {
             root.pointer.mouseClick(emptyButton, emptyButton.width / 2, emptyButton.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
             const emptyActionWorks = root.emptyActions === 1;
             demoSurface.forceActiveFocus();
+            // A palette change fades through a blur and lands later (Theme.resolve); finishRecolor()
+            // settles it at once, so the tokens read below are the resolved ones.
             Theme.resolve({ appearance: "dark", accent: root.accent, fontFamily: "Geist", reducedMotion: root.reduced })
+            Theme.finishRecolor()
             const darkSurface = Theme.tokens.surface
             Theme.resolve({ appearance: "light", accent: root.accent, fontFamily: "Geist", reducedMotion: false })
+            Theme.finishRecolor()
             const lightSurface = Theme.tokens.surface
             root.applyTheme()
+            Theme.finishRecolor()
             const checks = [
                 { name: "help-focus-shows-passive-bubble", passed: helpFocusWorks },
                 { name: "help-hover-shows-bubble-not-qt-tooltip", passed: helpHoverWorks },

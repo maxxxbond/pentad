@@ -38,6 +38,8 @@ MAX_ARGS = 64
 MAX_ARG = 4096
 SKIP = re.compile(r"(^|/)(quickshell|qs|pentad)$")
 WORKSPACE = re.compile(r"^[A-Za-z0-9_.:+ -]{1,64}$")
+DESKTOP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,176}\.desktop")
+WORK_SET_LIMIT = 16
 FLATPAK_ID = re.compile(r"^[A-Za-z][\w-]*(\.[\w-]+)+$")
 
 
@@ -139,9 +141,16 @@ def snapshot(rows: list[dict], command_for=None) -> list[dict]:
 
 
 def write(apps: list[dict], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     document = {"version": 1, "savedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "apps": apps}
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".session-", suffix=".json")
+    write_document(document, path)
+
+
+def write_document(document: dict, path: Path) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".session-", suffix=".json")
+    except OSError as error:
+        raise SessionError("io") from error
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
             json.dump(document, out, indent=1)
@@ -205,9 +214,56 @@ def clear(path: Path) -> dict:
     return {"ok": True}
 
 
+def work_set_entries(entries: object) -> list[dict]:
+    """Only installed desktop IDs and numeric workspace IDs belong in this document."""
+    if not isinstance(entries, list) or not 1 <= len(entries) <= WORK_SET_LIMIT:
+        raise SessionError("invalid")
+    result, seen = [], set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise SessionError("invalid")
+        desktop_id = entry.get("desktopId")
+        space = entry.get("workspace")
+        if (not isinstance(desktop_id, str) or not DESKTOP_ID.fullmatch(desktop_id) or desktop_id in seen
+                or not isinstance(space, str) or not re.fullmatch(r"[1-9][0-9]{0,9}", space)
+                or int(space) > 2147483647):
+            raise SessionError("invalid")
+        seen.add(desktop_id)
+        result.append({"desktopId": desktop_id, "workspace": space})
+    return result
+
+
+def read_work_set(path: Path) -> dict:
+    try:
+        # Keep a malformed or enormous file from stalling the Board.
+        with path.open(encoding="utf-8") as source:
+            raw = source.read(16385)
+        if len(raw) > 16384:
+            raise SessionError("invalid")
+        data = json.loads(raw)
+    except FileNotFoundError:
+        return {"ok": True, "entries": []}
+    except (OSError, ValueError) as error:
+        raise SessionError("io") from error
+    if not isinstance(data, dict) or data.get("version") != 1:
+        raise SessionError("invalid")
+    return {"ok": True, "entries": work_set_entries(data.get("entries"))}
+
+
+def save_work_set(path: Path, entries: object) -> dict:
+    items = work_set_entries(entries)
+    # Use the same private atomic writer as session restore, without touching session.json.
+    write_document({"version": 1, "entries": items}, path)
+    return {"ok": True, "count": len(items)}
+
+
 def handle(request: dict) -> dict:
     operation = request.get("operation")
     path = state_file()
+    if operation == "work-set-load":
+        return read_work_set(path.with_name("work-set.json"))
+    if operation == "work-set-save":
+        return save_work_set(path.with_name("work-set.json"), request.get("entries"))
     if operation == "save":
         return save(path)
     if operation == "load":

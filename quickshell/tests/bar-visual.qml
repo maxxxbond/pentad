@@ -92,8 +92,13 @@ ShellRoot {
         readonly property var popups: root.nativeServices.popups
         readonly property var shelf: root.nativeServices.shelf
         readonly property QtObject desktop: QtObject {
+            signal commandFinished(string requestId, var result)
             readonly property var state: ({ kind: 'ready', value: { recording: false, keyboardLayout: 'EN', telemetry: root.fixtureTelemetry } })
         }
+        function text(source, args) { return root.nativeServices.text(source, args); }
+        function plural(count, one, other, args) { return root.nativeServices.plural(count, one, other, args); }
+        function brightnessFor(outputId) { return null; }
+        function releaseBrightness(outputId) {}
     }
 
     function report(checks) {
@@ -235,7 +240,7 @@ ShellRoot {
                         ? 'The audio output is controlled by the selected device' : 'Discord'
                     detail: root.tooltipPhase >= 1 && root.tooltipPhase <= 4 ? 'USB interface · 48 kHz' : ''
                     delay: 0
-                    visible: root.tooltipPhase < 3 || root.tooltipPhase === 4
+                    visible: root.samplePhase >= 2 && (root.tooltipPhase < 3 || root.tooltipPhase === 4)
                 }
             }
         }
@@ -294,10 +299,12 @@ ShellRoot {
                     { name: 'telemetry-sample-retains-all-four-indicator-objects', passed: [0, 1, 2, 3].every(function(i) {
                         return root.originalMetrics[i] === telemetry.metricRepeater.itemAt(i);
                     }) },
+                    // Network is two directional lanes (download over upload), not one summed label.
                     { name: 'retained-indicators-update-numbers-and-sectors', passed: telemetry.metricRepeater.itemAt(0).labelText === '99'
-                        && telemetry.metricRepeater.itemAt(0).metricRatio === 0.99
+                        && telemetry.metricRepeater.itemAt(0).item.metricRatio === 0.99
                         && telemetry.metricRepeater.itemAt(1).labelText === '50'
-                        && telemetry.metricRepeater.itemAt(2).labelText === '2.0M'
+                        && root.findNamedItem(telemetry.metricRepeater.itemAt(2), 'telemetry-bar-download').text === '1M/s'
+                        && root.findNamedItem(telemetry.metricRepeater.itemAt(2), 'telemetry-bar-upload').text === '1M/s'
                         && telemetry.metricRepeater.itemAt(3).labelText === '50' }
                 ];
                 root.fixtureTelemetry = root.baselineTelemetry;
@@ -318,9 +325,11 @@ ShellRoot {
                     root.updateChecks = root.updateChecks.concat([
                         { name: 'tooltip-uses-real-bar-face-ancestor', passed: barTooltip.bar === tooltipBar
                             && tooltipBar.objectName === 'pentad-bar-face' },
-                        { name: 'discord-tooltip-uses-fixed-compact-preset', passed: popup.captureItem.width === Metrics.barTooltipCompactWidth
-                            && popup.captureItem.height === Metrics.barTooltipCompactHeight
-                            && barTooltip.activeBarSizeMode === 'compact',
+                        // With the 12 px text inset (f3189ec) the compact preset leaves 40 px for text, so
+                        // "Discord" (about 43 px) takes the label preset.
+                        { name: 'discord-tooltip-uses-fixed-label-preset', passed: popup.captureItem.width === Metrics.barTooltipLabelWidth
+                            && popup.captureItem.height === Metrics.barTooltipLabelHeight
+                            && barTooltip.activeBarSizeMode === 'label',
                             detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height], mode: barTooltip.activeBarSizeMode }) },
                         { name: 'discord-label-is-not-elided', passed: !!discordLabel && discordLabel.truncated === false,
                             detail: JSON.stringify(discordLabel ? { width: discordLabel.width,
@@ -349,9 +358,9 @@ ShellRoot {
                     root.updateChecks.push({ name: 'automatic-tooltip-size-stays-locked-during-visible-session',
                         passed: barTooltip.currentText === expectedLongTitle.text
                             && barTooltip.currentDetail === expectedLongDetail.text
-                            && barTooltip.activeBarSizeMode === 'compact'
-                            && popup.captureItem.width === Metrics.barTooltipCompactWidth
-                            && popup.captureItem.height === Metrics.barTooltipCompactHeight,
+                            && barTooltip.activeBarSizeMode === 'label'
+                            && popup.captureItem.width === Metrics.barTooltipLabelWidth
+                            && popup.captureItem.height === Metrics.barTooltipLabelHeight,
                         detail: JSON.stringify({ size: [popup.captureItem.width, popup.captureItem.height],
                             measuredTextHeight: expectedLongTitle.implicitHeight + expectedLongDetail.implicitHeight
                                 + 3 + 2 * popup.barVerticalPadding,

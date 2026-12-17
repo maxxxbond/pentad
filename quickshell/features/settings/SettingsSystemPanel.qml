@@ -43,19 +43,6 @@ Item {
             : root.panel === "about" ? aboutPanel : null
     }
 
-    // Rows flatten onto this card exactly as they do inside a SettingsSection.
-    component RowCard: ContinuousSurface {
-        default property alias rows: rowColumn.data
-        width: root.width
-        implicitHeight: rowColumn.implicitHeight
-        fill: Theme.tokens.surfaceRaised
-        extent: Metrics.radiusCard
-        Column {
-            id: rowColumn
-            objectName: "settings-section-fields"
-            width: parent.width
-        }
-    }
     component ValueRow: SettingsRow {
         id: valueRow
         property string value: ""
@@ -71,7 +58,7 @@ Item {
 
     Component {
         id: datetimePanel
-        RowCard {
+        SettingsRowCard {
             id: timeCard
             objectName: "settings-panel-datetime"
             readonly property var time: root.system ? root.system.time : null
@@ -133,7 +120,7 @@ Item {
 
     Component {
         id: appsPanel
-        RowCard {
+        SettingsRowCard {
             id: appsCard
             objectName: "settings-panel-default-apps"
             readonly property var reply: root.system ? root.system.defaultApps : null
@@ -207,7 +194,7 @@ Item {
 
     Component {
         id: aboutPanel
-        RowCard {
+        SettingsRowCard {
             id: aboutCard
             objectName: "settings-panel-about"
             readonly property var info: root.system ? root.system.about : null

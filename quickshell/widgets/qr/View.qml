@@ -13,49 +13,66 @@ Item {
     required property var services
     property var controller: null
     property string message: ''
-    property string svg: ''
-    // The last finished code, kept on the stage while the next one is made, and the text it encodes.
+    readonly property string svg: shownRevision === sourceRevision ? shownSvg : ''
+    // A code is shown only while it matches the current input revision.
     property string shownSvg: ''
     property string madeFrom: ''
-    property string shownFrom: ''
+    property int sourceRevision: 0
+    property int madeRevision: -1
+    property int shownRevision: -1
     property bool startedOnce: false
     property bool running: false
     property bool cancelRequested: false
     // A newer text arrived while a run was going: run again once it stops.
     property bool again: false
     property bool canAppendInput: true
+    readonly property int maxBytes: 4096
+    property int saveRevision: -1
+    property string exportInput: ''
     property string exportPath: ''
     property bool exporting: false
+    property bool exportStartedOnce: false
     property bool exportCancelled: false
     implicitWidth: 330
     implicitHeight: content.implicitHeight
     function acceptInput(items, choice) {
-        if (!Array.isArray(items) || items.some(item => typeof item.value !== 'string'))
-            return false;
-        const incoming = items.map(item => item.value).join('\n');
-        if (source.text && !choice)
-            return false;
-        const next = choice === 'append' && source.text ? source.text + incoming : incoming;
-        if (Tools.utf8Length(next) > 4096) {
-            message = 'Combined input is limited to 4 KiB.';
+        const merged = Tools.mergeTextInput(source.text, items, choice, maxBytes);
+        if (!merged.ok) {
+            if (merged.reason === 'too-large')
+                message = services.text('Combined input is limited to 4 KiB.');
             return false;
         }
-        source.text = next;
+        source.text = merged.value;
         message = '';
         return true;
     }
+    function sourceChanged() {
+        sourceRevision++;
+        again = false;
+        message = '';
+        shownSvg = '';
+        services.toolWorkspace.setDraft('pentad.qr', source.text);
+        settle.restart();
+    }
     function generate() {
-        if (!source.text.trim()) {
-            message = 'Enter text or a URL first.';
+        if (!source.text.trim())
+            return;
+        if (Tools.utf8Length(source.text) > maxBytes) {
+            message = services.text('QR input is limited to 4 KiB.');
             return;
         }
-        if (Tools.utf8Length(source.text) > 4096) {
-            message = 'QR input is limited to 4 KiB.';
+        if (running) {
+            if (madeRevision !== sourceRevision) {
+                again = true;
+                if (process.running)
+                    process.signal(15);
+            }
             return;
         }
         madeFrom = source.text;
+        madeRevision = sourceRevision;
         message = '';
-        svg = '';
+        shownRevision = -1;
         startedOnce = false;
         cancelRequested = false;
         process.stdinEnabled = true;
@@ -66,7 +83,33 @@ Item {
         if (process.running) {
             cancelRequested = true;
             process.signal(15);
-            message = 'Cancelling…';
+            message = services.text('Cancelling…');
+        }
+    }
+    function finishGeneration(code, status) {
+        if (!running)
+            return;
+        running = false;
+        if (again) {
+            again = false;
+            generate();
+            return;
+        }
+        if (madeRevision !== sourceRevision)
+            return;
+        if (cancelRequested) {
+            message = services.text('Generation cancelled.');
+        } else if (code !== 0 || status !== 0) {
+            message = startedOnce ? services.text('QR generation failed.') : services.text('QR generation is unavailable: qrencode could not start.');
+        } else if (startedOnce) {
+            const output = process.stdout.text || '';
+            if (output.length > 262144 || !/<svg\b/.test(output)) {
+                message = services.text('QR generator returned invalid or oversized SVG.');
+                return;
+            }
+            shownSvg = output;
+            shownRevision = madeRevision;
+            message = '';
         }
     }
     Process {
@@ -77,27 +120,56 @@ Item {
         stderr: StdioCollector {}
         onStarted: {
             root.startedOnce = true;
-            write(source.text);
+            write(root.madeFrom);
             stdinEnabled = false;
         }
-        onRunningChanged: if (!running && !root.startedOnce) {
-            root.running = false;
-            root.message = 'QR generation is unavailable: qrencode could not start.';
-        }
+        onRunningChanged: if (!running && !root.startedOnce)
+            root.finishGeneration(-1, -1)
         onExited: function (code, status) {
-            root.running = false;
-            if (root.again) {
-                root.again = false;
-                root.generate();
-                return;
-            }
-            if (root.cancelRequested)
-                root.message = 'Generation cancelled.';
-            else if (code !== 0 || status !== 0)
-                root.message = root.startedOnce ? 'QR generation failed.' : 'QR generation is unavailable: qrencode could not start.';
-            else
-                root.complete();
+            root.finishGeneration(code, status);
         }
+    }
+    function saveOrCancel() {
+        if (exporting) {
+            exportCancelled = true;
+            exportProcess.signal(15);
+        } else if (svg) {
+            saveRevision = sourceRevision;
+            saveDialog.open();
+        }
+    }
+    function beginExport(uri) {
+        const revision = saveRevision;
+        saveRevision = -1;
+        if (exporting)
+            return;
+        if (revision !== sourceRevision || !svg) {
+            message = services.text('The text changed. Try saving again.');
+            return;
+        }
+        if (!uri.startsWith('file:///') || /[?#]/.test(uri)) {
+            message = services.text('Choose a local file path.');
+            return;
+        }
+        try {
+            exportPath = decodeURIComponent(uri.slice(7));
+        } catch (error) {
+            message = services.text('Choose a local file path.');
+            return;
+        }
+        exportInput = madeFrom;
+        exportCancelled = false;
+        exportStartedOnce = false;
+        exporting = true;
+        exportProcess.stdinEnabled = true;
+        exportProcess.running = true;
+    }
+    function finishExport(code, status) {
+        if (!exporting)
+            return;
+        exporting = false;
+        exportInput = '';
+        message = exportCancelled ? services.text('QR export cancelled.') : code === 0 && status === 0 ? services.text('QR SVG saved.') : services.text('Could not save the QR SVG.');
     }
     Process {
         id: exportProcess
@@ -106,17 +178,14 @@ Item {
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onStarted: {
-            root.exporting = true;
-            write(source.text);
+            root.exportStartedOnce = true;
+            write(root.exportInput);
             stdinEnabled = false;
         }
-        onRunningChanged: if (!running && root.exporting) {
-            root.exporting = false;
-            root.message = 'Could not start QR export.';
-        }
+        onRunningChanged: if (!running && !root.exportStartedOnce)
+            root.finishExport(-1, -1)
         onExited: function (code, status) {
-            root.exporting = false;
-            root.message = root.exportCancelled ? 'QR export cancelled.' : code === 0 && status === 0 ? 'QR SVG saved.' : 'Could not save the QR SVG.';
+            root.finishExport(code, status);
         }
     }
     FileDialog {
@@ -124,52 +193,16 @@ Item {
         title: 'Save QR code as SVG'
         fileMode: FileDialog.SaveFile
         nameFilters: ['SVG image (*.svg)']
-        onAccepted: {
-            const uri = String(selectedFile);
-            if (!uri.startsWith('file:///') || uri.indexOf('?') >= 0 || uri.indexOf('#') >= 0) {
-                root.message = 'Choose a local file path.';
-                return;
-            }
-            root.exportPath = decodeURIComponent(uri.replace(/^file:\/\//, ''));
-            root.exportCancelled = false;
-            root.exporting = true;
-            exportProcess.stdinEnabled = true;
-            exportProcess.running = true;
-        }
-    }
-    function complete() {
-        if (!startedOnce)
-            return;
-        const output = process.stdout.text || '';
-        if (output.length > 262144 || !/<svg\b/.test(output)) {
-            message = 'QR generator returned invalid or oversized SVG.';
-            return;
-        }
-        svg = output;
-        shownSvg = output;
-        shownFrom = madeFrom;
-        message = '';
+        onAccepted: root.beginExport(String(selectedFile))
+        onRejected: root.saveRevision = -1
     }
     // The code follows the text as it is typed, a moment after the last key.
     Timer {
         id: settle
         interval: 300
         onTriggered: {
-            if (!source.text.trim()) {
-                root.svg = '';
-                root.shownSvg = '';
-                root.shownFrom = '';
-                root.message = '';
-                return;
-            }
-            if (source.text === root.madeFrom && (root.svg || root.running))
-                return;
-            if (process.running) {
-                root.again = true;
-                process.signal(15);
-                return;
-            }
-            root.generate();
+            if (!root.svg)
+                root.generate();
         }
     }
     TextEdit {
@@ -187,27 +220,22 @@ Item {
             width: parent.width
             placeholderText: root.services.text('Text or a link')
             Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.qr')
-            onTextChanged: {
-                root.services.toolWorkspace.setDraft('pentad.qr', text);
-                settle.restart();
-            }
+            onTextChanged: root.sourceChanged()
         }
         // The stage: the code itself, on its own white quiet zone so any camera reads it.
         PentadStage {
             id: stage
             objectName: 'qr-stage'
             width: parent.width
-            before: root.shownSvg && source.text === root.shownFrom ? (Tools.classifyText(source.text).kind === 'url' ? root.services.text('Link') : root.services.text('Text')) : ''
-            after: root.shownSvg && source.text === root.shownFrom && root.modules ? root.services.text('QR · {size} × {size}', {
+            before: root.svg ? (Tools.classifyText(source.text).kind === 'url' ? root.services.text('Link') : root.services.text('Text')) : ''
+            after: root.svg && root.modules ? root.services.text('QR · {size} × {size}', {
                 size: root.modules
             }) : ''
             ContinuousSurface {
                 objectName: 'qr-code'
                 Accessible.role: Accessible.Graphic
                 Accessible.name: root.services.text('QR code')
-                visible: !!root.shownSvg
-                // A code that no longer matches the text stays faint until the new one is ready.
-                opacity: source.text === root.shownFrom ? 1 : 0.32
+                visible: !!root.svg
                 readonly property real side: Math.min(stage.width - 2 * Metrics.space4, stage.contentHeight - 2 * Metrics.space3)
                 width: side
                 height: side
@@ -217,7 +245,7 @@ Item {
                 fill: Theme.tokens.textStrong
                 Image {
                     anchors.fill: parent
-                    source: root.shownSvg ? 'data:image/svg+xml,' + encodeURIComponent(root.shownSvg) : ''
+                    source: root.svg ? 'data:image/svg+xml,' + encodeURIComponent(root.svg) : ''
                     sourceSize: Qt.size(Math.ceil(parent.width * 2), Math.ceil(parent.height * 2))
                     fillMode: Image.PreserveAspectFit
                     smooth: false
@@ -226,7 +254,7 @@ Item {
             }
             PentadText {
                 objectName: 'qr-empty'
-                visible: !root.shownSvg
+                visible: !root.svg
                 anchors {
                     left: parent.left
                     right: parent.right
@@ -253,7 +281,7 @@ Item {
             objectName: 'qr-actions'
             width: parent.width
             primaryText: root.exporting ? root.services.text('Cancel save') : root.services.text('Save SVG')
-            primaryEnabled: !!root.svg
+            primaryEnabled: root.exporting || !!root.svg
             actions: [
                 {
                     id: 'copy',
@@ -268,14 +296,10 @@ Item {
                     enabled: !!root.svg && root.resultTargets.length > 0
                 }
             ]
-            onPrimaryClicked: {
-                if (root.exporting) {
-                    root.exportCancelled = true;
-                    exportProcess.signal(15);
-                } else
-                    saveDialog.open();
-            }
+            onPrimaryClicked: root.saveOrCancel()
             onActivated: function (id) {
+                if (!root.svg)
+                    return;
                 if (id === 'copy') {
                     clipboard.text = root.svg;
                     clipboard.selectAll();

@@ -19,6 +19,7 @@ AttachedSideSurface 1.0 AttachedSideSurface.qml
 AttachedTopSurface 1.0 AttachedTopSurface.qml
 OverlayShadowEffect 1.0 OverlayShadowEffect.qml
 SurfaceRegion 1.0 SurfaceRegion.qml
+PentadFrameClock 1.0 PentadFrameClock.qml
 PentadScrollView 1.0 PentadScrollView.qml
 PentadSegmented 1.0 PentadSegmented.qml
 PentadSmoothTabs 1.0 PentadSmoothTabs.qml
@@ -33,6 +34,7 @@ MenuGrid 1.0 MenuGrid.qml
 AttachedPopover 1.0 AttachedPopover.qml
 MenuPointerIntent 1.0 MenuPointerIntent.qml
 MenuPointerIntentOverlay 1.0 MenuPointerIntentOverlay.qml
+OutsideGrab 1.0 OutsideGrab.qml
 PentadChevron 1.0 PentadChevron.qml
 PentadDragHandle 1.0 PentadDragHandle.qml
 DropOutline 1.0 DropOutline.qml
@@ -59,8 +61,11 @@ PentadProgressRing 1.0 PentadProgressRing.qml
 PentadWidgetFace 1.0 PentadWidgetFace.qml
 PentadDial 1.0 PentadDial.qml
 PentadStage 1.0 PentadStage.qml
+PentadStand 1.0 PentadStand.qml
 PentadReadout 1.0 PentadReadout.qml
 PentadReadoutGroup 1.0 PentadReadoutGroup.qml
 PentadActionBar 1.0 PentadActionBar.qml
 PentadTextArea 1.0 PentadTextArea.qml
 PentadTextStage 1.0 PentadTextStage.qml
+SettledValue 1.0 SettledValue.qml
+KeyedRows 1.0 KeyedRows.qml

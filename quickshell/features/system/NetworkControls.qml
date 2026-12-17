@@ -3,12 +3,17 @@ import QtQuick
 import qs.components
 import qs.theme
 import "../../logic/network.mjs" as NetworkLogic
+import "../../logic/network-instrument.mjs" as Instrument
 
 Item {
     id: root
     objectName: "network-controls-selector"
     required property var services
     property bool selectorMode: false
+    // The control centre's network page: the instrument on top, the connected network only there,
+    // and VPN and details as rows that open their own pages.
+    property bool instrument: false
+    signal pageRequested(string page)
     readonly property var networkService: services.network
     readonly property var adapterState: networkService.state
     readonly property bool wifiPresent: adapterState.kind === "ready"
@@ -26,6 +31,9 @@ Item {
     // The backend lists networks only while it scans, so the list shown here is a snapshot
     // that survives a stopped scan; rows are rebuilt at most every 1.2 s and only on a real change.
     property var shownAccessPoints: []
+    // The instrument names the connected network, so its list holds only the others.
+    readonly property var listedAccessPoints: instrument
+        ? shownAccessPoints.filter(function(item) { return !item.connected; }) : shownAccessPoints
     property string shownSignature: ""
     property bool shownDirty: false
     // A connect waiting for a stopped scan to bring its network back: { name, device, secret }.
@@ -188,7 +196,26 @@ Item {
     onAdapterStateChanged: { autoScan(); flushQueuedConnect(); scheduleRefresh(); }
     onPendingRequestIdChanged: { autoScan(); flushQueuedConnect(); }
     onCredentialPromptOpenChanged: if (!credentialPromptOpen) scheduleRefresh()
+    // The services this view holds while it shows the instrument, so it releases the same ones it acquired.
+    property var heldServices: null
+    function holdInstrument(on) {
+        const next = on && services ? services : null;
+        if (next === heldServices) return;
+        const previous = heldServices;
+        heldServices = next;
+        if (previous) {
+            if (previous.networkSettings) previous.networkSettings.release();
+            if (previous.privateNetworks) previous.privateNetworks.release(root);
+        }
+        if (next) {
+            if (next.networkSettings) next.networkSettings.acquire();
+            if (next.privateNetworks) next.privateNetworks.acquire(root);
+        }
+    }
+    onInstrumentChanged: holdInstrument(instrument && visible)
+    onServicesChanged: holdInstrument(instrument && visible)
     onVisibleChanged: {
+        holdInstrument(instrument && visible);
         if (visible) autoScan();
         else {
             autoScanTried = false;
@@ -198,8 +225,8 @@ Item {
             closeCredentialPrompt();
         }
     }
-    Component.onCompleted: { autoScan(); scheduleRefresh(); }
-    Component.onDestruction: { requestScanStop(); closeCredentialPrompt(); }
+    Component.onCompleted: { holdInstrument(instrument && visible); autoScan(); scheduleRefresh(); }
+    Component.onDestruction: { holdInstrument(false); requestScanStop(); closeCredentialPrompt(); }
 
     // A short scan is enough to fill the list; leaving it on keeps refreshing signal strengths.
     // It must not stop while a connect is waiting for, or using, its network.
@@ -303,6 +330,7 @@ Item {
                 id: emptyAccessPoints
                 objectName: "networkEmptyAccessPoints"
                 visible: root.adapterState.kind === "ready" && root.shownAccessPoints.length === 0
+                    && !(root.instrument && root.adapterState.value.connected && root.adapterState.value.primary !== "wifi")
                 text: !root.wifiPresent ? root.services.text("No Wi-Fi adapter")
                     : root.adapterState.kind === "ready" && root.adapterState.value.wifiEnabled === null
                     ? root.services.text("Wi-Fi state unavailable")
@@ -314,8 +342,21 @@ Item {
                 color: Theme.tokens.textMuted
                 role: "caption"
             }
+            NetworkInstrument {
+                visible: root.instrument
+                width: content.width
+                services: root.services
+            }
+            PentadText {
+                visible: root.instrument && root.listedAccessPoints.length > 0
+                x: Metrics.space4
+                topPadding: Metrics.space2
+                text: root.services.text("Other networks")
+                role: "caption"
+                color: Theme.tokens.textMuted
+            }
             Repeater {
-                model: root.shownAccessPoints
+                model: root.listedAccessPoints
                 delegate: Column {
                     id: accessPointItem
                     required property var modelData
@@ -327,12 +368,11 @@ Item {
                         width: content.width
                         text: accessPoint.name
                         selected: accessPoint.connected
-                        iconSource: Qt.resolvedUrl("../../assets/icons/material/wifi-symbolic.svg")
                         subtitle: root.services.text(NetworkLogic.accessPointStatus(accessPoint,
                             !!root.pendingRequestId && root.requestName === accessPoint.name
                             && root.requestDevice === accessPoint.device))
                         secured: NetworkLogic.isSecured(accessPoint.security)
-                        signalLevel: accessPoint.bars
+                        discSignal: accessPoint.bars
                         accessibleName: accessPoint.name + (accessPoint.connected
                             ? root.services.text(" · connected") : "")
                         enabled: root.networkService.active && !root.networkService.safeMode
@@ -396,8 +436,38 @@ Item {
                 color: Theme.tokens.error
                 role: "caption"
             }
+            Rectangle {
+                visible: root.instrument
+                width: content.width
+                height: 1
+                color: Theme.tokens.outline
+            }
+            NetworkMoreRow {
+                visible: root.instrument
+                objectName: "network-open-vpn"
+                width: content.width
+                iconSource: Qt.resolvedUrl("../../assets/icons/material/network/vpn-lock-symbolic.svg")
+                text: "VPN"
+                fact: Instrument.vpnSummary(root.services.privateNetworks ? root.services.privateNetworks.status : null,
+                    root.services.quickSettings && root.services.quickSettings.state.kind === "ready"
+                        ? root.services.quickSettings.state.value.vpns : [], root.services.text)
+                onClicked: root.pageRequested("vpn")
+            }
+            NetworkMoreRow {
+                visible: root.instrument
+                objectName: "network-open-details"
+                width: content.width
+                iconSource: Qt.resolvedUrl("../../assets/icons/material/network/lan-symbolic.svg")
+                text: root.services.text("Details")
+                fact: {
+                    const rows = Instrument.addressRows(root.services.networkSettings ? root.services.networkSettings.status : null,
+                        Instrument.measuredInterface(root.adapterState), root.services.text);
+                    return rows.length ? rows[0].value : "";
+                }
+                onClicked: root.pageRequested("network-details")
+            }
             PentadText {
-                visible: root.adapterState.kind === "ready"
+                visible: !root.instrument && root.adapterState.kind === "ready"
                     && (root.adapterState.value.connectivity === "portal" || root.adapterState.value.connectivity === "limited")
                 text: root.adapterState.kind === "ready" && root.adapterState.value.connectivity === "portal"
                     ? root.services.text("Sign in to the network") : root.services.text("Connected · limited internet")

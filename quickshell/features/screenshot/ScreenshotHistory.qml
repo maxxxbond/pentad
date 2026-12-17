@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.theme
 import qs.components
+import "../../logic/local-file-uri.mjs" as Files
 
 // Saved captures beside the chosen area, newest first. The field searches the text recognised in
 // the pictures and their file names. A click copies a capture back to the clipboard.
@@ -201,7 +202,7 @@ ContinuousSurface {
                         Image {
                             anchors.fill: parent
                             anchors.margins: frame.border.width
-                            source: encodeURI('file://' + cell.modelData.path)
+                            source: Files.fileUri(cell.modelData.path)
                             sourceSize.width: 2 * root.cellWidth
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true

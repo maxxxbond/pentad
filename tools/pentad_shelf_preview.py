@@ -115,6 +115,16 @@ def run_quietly(command, seconds):
     except (OSError, subprocess.SubprocessError):
         pass
 
+def scaled_picture(path, size):
+    from gi.repository import GdkPixbuf
+    try:
+        return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size, size, True).apply_embedded_orientation()
+    except Exception:
+        return None
+
+def first_page(size):
+    return ['pdftoppm', '-f', '1', '-l', '1', '-singlefile', '-png', '-scale-to', str(size)]
+
 def render_without_factory(item):
     """A 256 px preview from the tools Pentad already uses: the image itself, a video frame
     through ffmpeg, or a PDF's first page through pdftoppm. None when nothing can draw it."""
@@ -123,10 +133,7 @@ def render_without_factory(item):
     from gi.repository import GdkPixbuf
     path, mime = file_path(item['uri']), item['mimeType']
     if mime.startswith('image/'):
-        try:
-            return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 256, 256, True).apply_embedded_orientation()
-        except Exception:
-            return None
+        return scaled_picture(path, 256)
     with tempfile.TemporaryDirectory(prefix='pentad-thumb-') as scratch:
         output = Path(scratch) / 'frame.png'
         if mime.startswith('video/') and shutil.which('ffmpeg'):
@@ -137,8 +144,7 @@ def render_without_factory(item):
                 if output.exists() and output.stat().st_size:
                     break
         elif mime == 'application/pdf' and shutil.which('pdftoppm'):
-            run_quietly(['pdftoppm', '-f', '1', '-l', '1', '-singlefile', '-png', '-scale-to', '256',
-                         path, str(output.with_suffix(''))], 4)
+            run_quietly(first_page(256) + [path, str(output.with_suffix(''))], 4)
         if not output.exists():
             return None
         try:
@@ -185,11 +191,87 @@ def thumbnail(item, factory):
 def emit(item):
     print(json.dumps(item, ensure_ascii=False), flush=True)
 
+def remote_mount(path):
+    """As in pentad-find, skip network and auto mounts before touching the file."""
+    import re
+    network = {'nfs', 'nfs4', 'cifs', 'smb3', 'smbfs', '9p', 'afs', 'ceph', 'coda', 'davfs', 'autofs'}
+    with open('/proc/self/mountinfo', encoding='utf-8', errors='surrogateescape') as mounts:
+        for line in mounts:
+            fields, _, fs = line.partition(' - ')
+            if not fs.startswith('fuse.') and fs.partition(' ')[0] not in network:
+                continue
+            point = re.sub(r'\\([0-7]{3})', lambda match: chr(int(match[1], 8)), fields.split()[4])
+            if path == point or path.startswith(point.rstrip('/') + '/'):
+                return True
+    return False
+
+def local_source(uri):
+    """Pin one regular file, without resolving symlinks into an offline share or opening devices."""
+    import stat
+    path = file_path(uri)
+    if path.startswith('//') or path != os.path.normpath(path) or remote_mount(path):
+        raise ValueError('Not a local file')
+    fd = os.open('/', os.O_PATH)
+    try:
+        for part in path.split('/')[1:]:
+            next_fd = os.open(part, os.O_PATH | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError('Not a regular file')
+        return open(f'/proc/self/fd/{fd}', 'rb', buffering=0)
+    finally:
+        os.close(fd)
+
+def quick_look(uri):
+    """A bounded, ephemeral preview. Never pass the original file or a cache path to the view."""
+    import base64
+    import subprocess
+    sys.path.append(str(Path(__file__).resolve().parent))  # The worker runs under python -I.
+    from pentad_read_input import sniff
+    if not isinstance(uri, str) or len(uri) > 8192:
+        return {'available': False}
+    try:
+        source = local_source(uri)
+    except (OSError, ValueError):
+        return {'available': False}
+    with source:
+        if os.fstat(source.fileno()).st_size >= 64_000_000:
+            return {'available': True, 'reason': 'too-large'}
+        mime = sniff(os.pread(source.fileno(), 32, 0)) or ''
+        try:
+            if mime == 'application/pdf':
+                png = subprocess.run(first_page(768) + ['-'], stdin=source, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, check=True, timeout=4).stdout
+            elif mime.startswith('image/'):
+                import gi
+                gi.require_version('GdkPixbuf', '2.0')
+                picture = scaled_picture(f'/proc/self/fd/{source.fileno()}', 768)
+                if not picture:
+                    return {'available': True}
+                _, png = picture.save_to_bufferv('png', [], [])
+            else:
+                return {'available': True}
+        except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+            return {'available': True}
+        if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png) > 3 * 1024 * 1024:
+            return {'available': True}
+        return {'available': True, 'image': 'data:image/png;base64,' + base64.b64encode(png).decode('ascii')}
+
 def main():
     raw = sys.stdin.buffer.read(1024 * 1024 + 1)
     if len(raw) > 1024 * 1024:
         raise ValueError('Input exceeds limit')
     request = json.loads(raw)
+    if 'quickLook' in request:
+        # Bound decoder allocations even for a small file with a huge declared resolution.
+        import resource
+        cap = 512 * 1024 * 1024
+        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        if soft == resource.RLIM_INFINITY or soft > cap:
+            resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
+        emit(quick_look(request['quickLook']))
+        return
     uris = request.get('uris')
     if not isinstance(uris, list) or len(uris) > 350 or any(not isinstance(u, str) or len(u) > 8192 for u in uris):
         raise ValueError('Invalid file list')

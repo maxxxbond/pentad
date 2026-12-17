@@ -44,11 +44,33 @@ export function captureMode(id) {
   return captureModes.find(mode => mode.id === id) || captureModes[0];
 }
 
-export function recordingOutput(screenNames, focusedName) {
+const validOutput = name => typeof name === 'string' && name.trim() === name && name.length > 0
+  && name.length <= 1024 && name !== 'interactive' && !/[\x00-\x1f\x7f]/.test(name);
+
+export function recordingOutput(screenNames, focusedName, requestedName) {
   const screens = Array.isArray(screenNames)
-    ? screenNames.filter(name => typeof name === 'string' && name.trim())
+    ? screenNames.filter(validOutput)
     : [];
+  // Only an implicit choice (e.g. the shortcut) may use the focused or first output.
+  if (requestedName !== undefined) return screens.includes(requestedName) ? requestedName : '';
   return screens.includes(focusedName) ? focusedName : screens[0] || '';
+}
+
+const areaFields = ['x', 'y', 'width', 'height'];
+
+// Keep the screen the user saw, not whatever later occupies the same coordinates.
+export function recordingTargetIssue(target, screens) {
+  const screen = validOutput(target && target.output) && Array.isArray(screens)
+    ? screens.find(item => item && item.name === target.output) : null;
+  if (!screen) return 'record-output-missing';
+  const area = target.area;
+  if (!area) return '';
+  if (!areaFields.every(key => Number.isSafeInteger(area[key]) && Number.isFinite(screen[key]))
+      || area.width <= 0 || area.height <= 0 || area.x < screen.x || area.y < screen.y
+      || area.x + area.width > screen.x + screen.width || area.y + area.height > screen.y + screen.height
+      || (target.bounds && !areaFields.every(key => target.bounds[key] === screen[key])))
+    return 'record-area-moved';
+  return '';
 }
 
 export const recordingAudioModes = Object.freeze([
@@ -70,16 +92,49 @@ export function parseRecordingSettings(input) {
   return { audio: value.audio, microphone: value.microphone };
 }
 
+export function recordingUsesMicrophone(settings) {
+  return settings.audio === 'microphone' || settings.audio === 'both';
+}
+
+export function recordingMicrophoneAvailable(settings, devices) {
+  if (!devices || devices.ok !== true || !Array.isArray(devices.microphones)) return false;
+  const id = settings.microphone || devices.defaultMicrophone;
+  return !!id && devices.microphones.some(mic => mic && mic.id === id);
+}
+
+export function recordingAudioIssue(settings, devices) {
+  if (devices && devices.recorder === false) return 'record-recorder-missing';
+  if (settings.audio === 'none') return '';
+  if (!devices) return 'record-audio-checking';
+  if (devices.ok !== true) return 'record-audio-unavailable';
+  if (recordingUsesMicrophone(settings) && !recordingMicrophoneAvailable(settings, devices))
+    return 'record-microphone-missing';
+  if (settings.audio === 'both' && devices.mixing !== true) return 'record-mixer-missing';
+  return '';
+}
+
+const recordingProblems = Object.freeze({
+  'record-output-missing': 'The selected screen is unavailable. Choose a screen and try again.',
+  'record-area-moved': 'The display layout changed. Choose the area again.',
+  'record-audio-checking': 'Checking audio devices…',
+  'record-audio-unavailable': 'Audio devices are unavailable. Check the audio service and pactl.',
+  'record-microphone-missing': 'The selected microphone is unavailable. Choose a microphone or change the recording audio.',
+  'record-recorder-missing': 'Screen recording needs wf-recorder.',
+  'record-mixer-missing': 'Recording system audio and a microphone together needs FFmpeg.',
+});
+export function recordingProblemText(reason) { return recordingProblems[reason] || ''; }
+
 export function recordingCommand(helperPath, path, target, settings) {
   if (typeof path !== 'string' || !path || !target || typeof target !== 'object') return null;
-  const geometry = typeof target.geometry === 'string' ? target.geometry.trim() : '';
-  const output = typeof target.output === 'string' ? target.output.trim() : '';
-  if (!!geometry === !!output) return null;
+  if (!validOutput(target.output) || target.geometry !== undefined) return null;
+  const area = target.area;
+  if (area !== undefined && area !== null
+      && (!areaFields.every(key => Number.isSafeInteger(area[key])) || area.width <= 0 || area.height <= 0))
+    return null;
   const options = parseRecordingSettings(settings);
   const command = ['python3', '-I', helperPath, 'record', '--path', path, '--audio', options.audio,
-    '--microphone=' + options.microphone];
-  if (geometry) command.push('--geometry=' + geometry);
-  else command.push('--output=' + output);
+    '--microphone=' + options.microphone, '--output=' + target.output];
+  if (area) command.push('--geometry=' + area.x + ',' + area.y + ' ' + area.width + 'x' + area.height);
   return command;
 }
 
@@ -108,9 +163,9 @@ export const RECORD_COUNTDOWN = 3;
 // recording gets no frame: there is no outside to draw it in. Null when the target is elsewhere.
 export function recordingPlacement(target, screen, gap) {
   if (!target || typeof target !== 'object' || !screen || !(screen.width > 0) || !(screen.height > 0)) return null;
+  if (target.output !== undefined && target.output !== screen.name) return null;
   const space = Number.isFinite(gap) && gap > 0 ? gap : 0;
   if (target.output !== undefined && !target.area) {
-    if (target.output !== screen.name) return null;
     return { frame: null, center: { x: screen.width / 2, y: screen.height / 2 } };
   }
   const area = target.area;

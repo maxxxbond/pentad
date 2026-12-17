@@ -158,15 +158,19 @@ Item {
                 HoverHandler {
                     id: stackHover
                 }
+                // Cards are kept by notification: a new one arriving does not rebuild (and re-reveal)
+                // the cards already shown or the one under the pointer (components/KeyedRows.qml).
+                KeyedRows { id: popupRows; items: root.localRecords; keyField: "key" }
                 Repeater {
                     id: stackRepeater
-                    model: root.localRecords
+                    model: popupRows.model
                     onItemAdded: root.layoutRev++
                     onItemRemoved: root.layoutRev++
                     delegate: Item {
                         id: slot
-                        required property var modelData
+                        required property string key
                         required property int index
+                        readonly property var modelData: popupRows.item(key) || ({ key: key })
                         property real reveal: 0
                         // Cards behind the front one show only their edge.
                         readonly property bool muted: root.stacked && index > 0

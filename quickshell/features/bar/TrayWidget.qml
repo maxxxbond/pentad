@@ -140,10 +140,13 @@ Item {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
 
+        // Icons are kept by id: an app asking for attention does not rebuild every icon (components/KeyedRows.qml).
+        KeyedRows { id: outRows; items: root.parts.out }
         Repeater {
-            model: root.parts.out
+            model: outRows.model
             delegate: TrayIconCell {
-                required property string modelData
+                required property string key
+                readonly property string modelData: key
                 services: root.services
                 itemId: modelData
                 iconMode: root.iconMode
@@ -209,10 +212,12 @@ Item {
             }
         }
 
+        KeyedRows { id: shownRows; items: root.parts.shown }
         Repeater {
-            model: root.parts.shown
+            model: shownRows.model
             delegate: TrayIconCell {
-                required property string modelData
+                required property string key
+                readonly property string modelData: key
                 services: root.services
                 itemId: modelData
                 iconMode: root.iconMode

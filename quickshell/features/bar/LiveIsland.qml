@@ -120,7 +120,16 @@ Item {
         target: root.gameHub
         ignoreUnknownSignals: true
         function onSummaryReady(summary) { root.showTransient(IslandLogic.gameSummaryEvent(summary)); }
+        function onWeekReady(recap) { root.showTransient(IslandLogic.gameWeekEvent(recap)); }
+        function onFriendsStarted(event) { root.showTransient(event); }
     }
+    Connections {
+        target: root.services.gameDiagnostics || null
+        ignoreUnknownSignals: true
+        function onCopied(card) { root.showTransient(IslandLogic.toolResultEvent({ tone: 'success', title: root.text('Report copied'), detail: card && card.title ? card.title : '' })); }
+    }
+    // A game that crashed or stuttered, until its card is dismissed (services.gameDiagnostics).
+    readonly property var gameReports: services.gameDiagnostics && Array.isArray(services.gameDiagnostics.cards) ? services.gameDiagnostics.cards : []
     readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
     property var lastBattery: null
     onBatteryChanged: {
@@ -179,13 +188,13 @@ Item {
     readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null, elsewhere: kindsElsewhere })
+        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports, elsewhere: kindsElsewhere })
     // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
     // centerProcesses picks and orders them); passing notices stay on the island.
     readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null })
+        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
     function publishProcesses() {
         if (services.activity && services.activity.processes !== undefined)
             services.activity.processes = panelActivities;
@@ -275,6 +284,14 @@ Item {
     // away in step with the card instead of on a clock of its own.
     readonly property real notchProgress: !expanded && services.activity && services.activity.notchOutput === outputId
         ? Math.max(0, Math.min(1, services.activity.notchLead || 0)) : 0
+    // The room this island has made for its notch's row, for the panel that draws the row over it.
+    Binding {
+        target: root.services.activity
+        property: 'notchRoom'
+        when: !!root.services.activity && root.services.activity.notchRoom !== undefined && root.services.activity.notchOutput === root.outputId
+        value: root.implicitWidth
+        restoreMode: Binding.RestoreNone
+    }
     // Important notifications (logic/important.mjs): their light is the island's last cell and the
     // notch row's last item; a press on it opens their scene.
     readonly property var importantLight: services.notifications && services.notifications.importantLight
@@ -423,6 +440,8 @@ Item {
         else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
         else if (IslandLogic.opensNotifications(activity)) openMissed();
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
+        else if (kind === 'game-week' && gameHub) { transientActivity = null; gameHub.showWeek(); }
+        else if (kind === 'game-friends' && gameHub) { transientActivity = null; gameHub.openFriend(activity.id); }
         else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
         else if (IslandLogic.openablePath(activity)) openFile(IslandLogic.openablePath(activity));
         else if (IslandLogic.opensActivity(activity)) openActivity();
@@ -939,7 +958,6 @@ Item {
         // full expanded width, so it never resizes while the island grows; the shape grows inside it.
         anchors { top: true; left: true }
         exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
         WlrLayershell.namespace: 'pentad-island-overhang'
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -1025,7 +1043,6 @@ Item {
         // full width, so only the shape grows inside it.
         anchors { top: true; left: true }
         exclusionMode: ExclusionMode.Ignore
-        exclusiveZone: 0
         WlrLayershell.namespace: 'pentad-island-drop'
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

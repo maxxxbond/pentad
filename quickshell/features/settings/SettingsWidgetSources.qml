@@ -40,36 +40,48 @@ Item {
         next[id] = state;
         root.rowState = next;
     }
+    function clearLookup() {
+        root.token = "";
+        root.candidates = [];
+        root.problem = "";
+        root.notice = "";
+    }
     function lookUp() {
         if (root.busy || root.locked)
             return;
-        const link = Sources.parseLink(linkField.text);
+        root.clearLookup();
+        const submitted = linkField.text;
+        const link = Sources.parseLink(submitted);
         if (!Sources.validLink(link.url)) {
             root.problem = "invalid-url";
             return;
         }
         root.busy = true;
-        root.problem = "";
-        root.notice = "";
-        root.candidates = [];
         root.plugins.inspectSource(link.url, link.ref, function (reply) {
             root.busy = false;
-            if (!reply.ok) {
+            if (linkField.text !== submitted || root.locked)
+                return;
+            if (!reply.ok || typeof reply.token !== "string" || !reply.token) {
                 root.problem = reply.reason || "failed";
                 return;
             }
-            root.token = reply.token;
             root.candidates = Sources.candidatesFrom(reply, root.catalog, link.path);
             if (root.candidates.length === 0)
                 root.problem = "no-widget";
+            else
+                root.token = reply.token;
         });
     }
     function install(candidate) {
+        if (root.busy || root.locked || !root.token || !candidate || candidate.problem)
+            return;
         root.busy = true;
         root.problem = "";
         root.plugins.installSource(root.token, candidate.path, candidate.installed, function (reply) {
             root.busy = false;
             if (!reply.ok) {
+                if (reply.reason === "expired")
+                    root.clearLookup();
                 root.problem = reply.reason || "failed";
                 return;
             }
@@ -166,8 +178,7 @@ Item {
                     error: root.problem === "invalid-url" || root.problem === "not-found"
                     enabled: !root.busy && !root.locked
                     onAccepted: root.lookUp()
-                    onTextChanged: if (root.problem !== "")
-                        root.problem = ""
+                    onTextEdited: root.clearLookup()
                 }
                 PentadButton {
                     id: lookButton

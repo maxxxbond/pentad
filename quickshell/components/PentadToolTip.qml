@@ -4,7 +4,6 @@ import QtQuick.Shapes
 import Quickshell
 import QtQuick.Window
 import qs.theme
-import "../logic/attached-popover.mjs" as PopoverGeometry
 import "../logic/bar-tooltip.mjs" as BarTooltipGeometry
 import "../logic/jelly.mjs" as JellyLogic
 
@@ -18,6 +17,11 @@ Item {
     property string text: ""
     property string detail: ""
     property string sizeMode: "auto"
+    // Off the bar the tooltip is a plain label: a small rounded plate 6 px from its item, with no
+    // neck (the attached neck belongs to the bar, where the bubble grows out of it). `above` puts it
+    // over the item, for controls at the bottom of a panel where a label below would cover a field.
+    property bool above: false
+    readonly property int plainGap: 6
     property bool animateContent: true
     property int delay: Metrics.tooltipDelay
     property bool ready: false
@@ -185,26 +189,17 @@ Item {
             root.bar ? barMeasuredLabelWidth : Math.max(
                 currentTextMetrics.width, currentDetailMetrics.width,
                 previousTextMetrics.width, previousDetailMetrics.width))))
-        readonly property real triggerCenterX: {
-            if (!root.anchorItem || !root.bar || !root.bar.Window.window) return width / 2;
-            const placementTransform = bubble.windowTransform;
-            const sourceTransform = root.bar.Window.window.windowTransform;
-            const parentX = root.anchorItem.x;
-            const globalPoint = root.anchorItem.mapToGlobal(root.anchorItem.width / 2, 0);
-            return bubble.contentItem.mapFromGlobal(globalPoint).x;
-        }
         // The bar tooltip's surface, which glides inside the window (see below).
         readonly property var geometry: root.bar
             ? BarTooltipGeometry.barTooltipGeometry(bubbleContent.width, bubbleContent.height, barShoulder)
-            : PopoverGeometry.attachedPopoverGeometry(
-                width, height, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40)
+            : ({ path: "" })
         readonly property real targetWidth: root.bar
             ? Math.min(availableBarWidth, barPresetWidth)
-            : Math.max(100, labelWidth + 36)
-        readonly property real targetHeight: root.bar ? barPresetHeight : Math.max(44, Math.max(
+            : Math.ceil(labelWidth) + 24
+        readonly property real targetHeight: root.bar ? barPresetHeight : Math.max(28, Math.max(
             currentTextMeasure.implicitHeight + (root.currentDetail ? currentDetailMeasure.implicitHeight : 0),
             previousTextMeasure.implicitHeight + (root.previousDetail ? previousDetailMeasure.implicitHeight : 0))
-            + 42)
+            + 12)
         // A bar tooltip's window is a still strip as wide as the screen and as tall as the tallest
         // preset, hung under the bar; the surface moves inside it. Moving or resizing a Wayland popup
         // every frame makes the compositor place it late or only at the end, so the tooltip jumped
@@ -253,7 +248,7 @@ Item {
         }
         onAnimateGeometryChanged: if (!animateGeometry && root.exposure <= 0 || Theme.tokens.reducedMotion) landGlide()
         Component.onCompleted: landGlide()
-        FrameAnimation {
+        PentadFrameClock {
             running: bubble.gliding
             onTriggered: {
                 if (!bubble.animateGeometry) { bubble.landGlide(); return; }
@@ -264,11 +259,11 @@ Item {
             }
         }
         anchor.rect.y: root.bar ? root.bar.height
-            : root.anchorItem ? root.anchorItem.height : 0
+            : root.above ? -root.plainGap : root.anchorItem ? root.anchorItem.height + root.plainGap - 1 : 0
         anchor.rect.width: 1
         anchor.rect.height: 1
         anchor.edges: Edges.Top | Edges.Left
-        anchor.gravity: Edges.Bottom | Edges.Right
+        anchor.gravity: !root.bar && root.above ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Right
         anchor.adjustment: PopupAdjustment.SlideX
 
         TextMetrics { id: requestedTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.text }
@@ -330,10 +325,21 @@ Item {
             width: root.bar ? Math.max(0, bubble.glide.right - bubble.glide.left) : parent.width
             height: root.bar ? bubble.glide.height : parent.height
             transform: Translate { y: root.bar ? -bubbleContent.height * (1 - root.exposure) : 0 }
+            Rectangle {
+                objectName: "pentad-tooltip-plate"
+                visible: !root.bar
+                anchors.fill: parent
+                radius: Math.min(Metrics.radiusSmall, height / 2)
+                color: Theme.tokens.surface
+                border.width: 1
+                border.color: Theme.tokens.layerTrack
+                opacity: root.exposure
+            }
             Shape {
                 id: tooltipShape
+                visible: root.bar
                 anchors.fill: parent
-                opacity: root.bar ? 1 : root.exposure
+                opacity: 1
                 containsMode: Shape.FillContains
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
@@ -343,12 +349,13 @@ Item {
                 }
             }
             Item {
-                x: root.bar ? bubble.geometry.contentLeft + bubble.barTextPadding : 18
-                y: root.bar ? bubble.barVerticalPadding : bubble.geometry.bodyTop + 8 - 4 * (1 - root.exposure)
+                x: root.bar ? bubble.geometry.contentLeft + bubble.barTextPadding : 12
+                y: root.bar ? bubble.barVerticalPadding : 6 + (root.above ? 2 : -2) * (1 - root.exposure)
                 width: parent ? (root.bar
                     ? Math.max(0, bubble.geometry.contentRight - bubble.geometry.contentLeft - 2 * bubble.barTextPadding)
-                    : Math.max(0, parent.width - 36)) : 0
-                height: parent ? (root.bar ? Math.max(0, parent.height - 2 * bubble.barVerticalPadding) : parent.height - y - 10) : 0
+                    : Math.max(0, parent.width - 24)) : 0
+                height: parent ? (root.bar ? Math.max(0, parent.height - 2 * bubble.barVerticalPadding)
+                    : parent.height - 12) : 0
                 clip: true
                 Item {
                     id: textStack

@@ -15,8 +15,19 @@ export function validLink(value) {
 // A GitHub-style page link (…/tree/<branch>/<folder>) → the repository, the branch and the folder.
 export function parseLink(value) {
   const text = String(value || '').trim();
-  const match = /^(https:\/\/(?:github\.com|gitlab\.com|codeberg\.org)\/[^/\s]+\/[^/\s]+?)(?:\.git)?\/(?:-\/)?tree\/([^/\s]+)(?:\/(\S+?))?\/?$/.exec(text);
-  if (match) return { url: match[1], ref: match[2], path: match[3] || '' };
+  // Split off the query and fragment before decoding, so an encoded folder
+  // name (including spaces, '#' or '?') still matches the helper's path.
+  const page = text.split(/[?#]/, 1)[0];
+  const match = /^(https:\/\/gitlab\.com\/[^\s]+?)\/-\/tree\/([^/\s]+)(?:\/(\S+?))?\/?$/.exec(page)
+    || /^(https:\/\/codeberg\.org\/[^/\s]+\/[^/\s]+)\/src\/branch\/([^/\s]+)(?:\/(\S+?))?\/?$/.exec(page)
+    || /^(https:\/\/(?:github\.com|gitlab\.com|codeberg\.org)\/[^/\s]+\/[^/\s]+)\/(?:-\/)?tree\/([^/\s]+)(?:\/(\S+?))?\/?$/.exec(page);
+  if (match) {
+    try {
+      return { url: match[1].replace(/\.git$/, ''), ref: decodeURIComponent(match[2]), path: decodeURIComponent(match[3] || '') };
+    } catch (_) {
+      return { url: '', ref: '', path: '' };
+    }
+  }
   return { url: text.replace(/\/+$/, ''), ref: '', path: '' };
 }
 
@@ -26,15 +37,15 @@ export function candidatesFrom(reply, catalog, wantedPath) {
   if (!isObject(reply) || reply.ok !== true || !Array.isArray(reply.widgets)) return [];
   const known = isObject(catalog) ? catalog : {};
   return reply.widgets
-    .filter(item => isObject(item) && isObject(item.manifest))
-    .filter(item => !wantedPath || item.path === wantedPath || item.path.endsWith('/' + wantedPath))
+    .filter(item => isObject(item) && isObject(item.manifest) && typeof item.path === 'string')
+    .filter(item => !wantedPath || item.path === wantedPath)
     .map(item => {
       const result = validateManifest(item.manifest);
       const id = typeof item.manifest.id === 'string' ? item.manifest.id : '';
-      const existing = known[id];
+      const existing = Object.prototype.hasOwnProperty.call(known, id) ? known[id] : null;
       const problem = !result.ok ? 'invalid-manifest' : existing && existing.builtin ? 'builtin' : '';
       return {
-        path: String(item.path || ''),
+        path: item.path,
         id,
         name: typeof item.manifest.name === 'string' ? item.manifest.name : id,
         version: typeof item.manifest.version === 'string' ? item.manifest.version : '',

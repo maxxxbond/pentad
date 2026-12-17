@@ -1,6 +1,7 @@
 import QtQuick
 import QtQml
 import '../logic/windowswitcher.mjs' as Switcher
+import '../logic/overview.mjs' as Overview
 
 QtObject {
     id: root
@@ -24,6 +25,9 @@ QtObject {
     property bool pickerOpen: false
     property var dragToken: null
     property var moveState: ({ kind: 'idle' })
+    readonly property string moveHereDestination: mode === 'overview' && !services.preview && !services.safeMode
+        && !pickerOpen && !dragToken && moveState.kind !== 'moving'
+        ? Overview.moveHereDestination(snapshot, selectedRef, outputId) : ''
     property string error: ''
     readonly property bool suppressWorkspaceExpansion: active
     property var _altHeld: ({})
@@ -186,6 +190,21 @@ QtObject {
         syncSelected();
         return true;
     }
+    // ↓ and ↑ in Alt+Tab: open the selected app's stack in place, or fold it again.
+    function openSwitcherStack() {
+        if (!session) return false;
+        var next = Switcher.openSwitcherStack(session);
+        if (next === session) return false;
+        session = next;
+        syncSelected();
+        return true;
+    }
+    function foldSwitcherStack() {
+        if (!session || !session.openApp) return false;
+        session = Switcher.foldSwitcherStack(session);
+        syncSelected();
+        return true;
+    }
     function selectWindow(ref) {
         if (session) {
             var id = typeof ref === 'string' ? ref : ref && ref.instanceId;
@@ -295,6 +314,12 @@ QtObject {
         return true;
     }
     function moveSelected(id) { return selectedRef ? moveWindow(selectedRef, id) : false; }
+    function moveHere() {
+        // A hotplug or a recycled address can invalidate the displayed choice before the click.
+        var id = moveHereDestination;
+        if (!id || Overview.moveHereDestination(readySnapshot(), selectedRef, outputId) !== id) return false;
+        return moveSelected(id);
+    }
     // point: the drop spot in the destination workspace's global layout coordinates, if known.
     function drop(token, id, point) {
         if (!canDrop(token, id)) return false;

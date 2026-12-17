@@ -4,7 +4,7 @@ import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
-  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES,
+  screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES, saveTimeoutMs,
 } from '../../quickshell/logic/instant-replay.mjs';
 import { parseDocument, defaults } from '../../quickshell/logic/config.mjs';
 import { feedbackFor } from '../../quickshell/logic/tool-feedback.mjs';
@@ -17,7 +17,7 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
   assert.equal(defaults.interface.replayBuffer, false);
   const settings = replaySettings({});
   assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark' });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false });
   assert.equal(shouldRecord(settings, true), false);
   const on = replaySettings({ replayBuffer: true });
   assert.equal(shouldRecord(on, false), false, 'no game open, nothing kept');
@@ -30,7 +30,7 @@ test('wrong replay values fall back for the service and are refused in the docum
     replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9', replayAudioSource: 'chat', replayPerGame: 'yes',
     replayFolderLimit: 7, replayCopy: 1, replaySound: 'on', replayIndicator: null, replayBrand: 'gold' }),
     { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark' });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false });
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 1200, replayMic: true,
     replayQuality: 'ultra', replayFps: 120, replayCodec: 'av1' })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ replayFps: 144 })).ok, false);
@@ -150,6 +150,14 @@ test('clip pictures are made large enough to stay sharp on a 4K hub', () => {
   assert.equal(argv.at(-1), '/c/a.jpg');
 });
 
+test('a thumbnail already in the cache counts as made, whatever exit code ffmpeg uses for it', () => {
+  assert.equal(thumbnailMade(0, ''), true);
+  assert.equal(thumbnailMade(1, ''), true, 'older ffmpeg leaves with 1 when it will not overwrite');
+  assert.equal(thumbnailMade(239, "File '/c/a.jpg' already exists. Exiting."), true, 'newer ffmpeg leaves with the EEXIST code');
+  assert.equal(thumbnailMade(239, 'Invalid data found when processing input'), false);
+  assert.equal(thumbnailMade(187, ''), false);
+});
+
 test('the clip editor hands trims, GIFs and vertical videos to the file tools', () => {
   const capture = { path: '/v/Clips/Replay #1.mp4', kind: 'clip', modified: 1, bytes: 42 };
   assert.deepEqual(clampRange(-3, 50, 30, 1), { start: 0, end: 30 });
@@ -238,7 +246,8 @@ test('a saved clip shows in the island, stays longer and opens the clip editor o
 });
 
 test('game capture keys are capture hotkeys where gamers expect them', () => {
-  const keys = { 'capture-replay': 'Alt+F10', 'capture-game-record': 'Alt+F9', 'capture-game-screenshot': 'Alt+F1', 'game-overlay': 'Alt+Z' };
+  const keys = { 'capture-replay': 'Alt+F10', 'capture-game-record': 'Alt+F9', 'capture-game-screenshot': 'Alt+F1',
+    'capture-game-mark': 'Alt+F8', 'capture-game-note': 'Alt+F7', 'game-overlay': 'Alt+Z' };
   for (const id of Object.keys(keys)) {
     const item = findAction(ACTIONS, id);
     assert.equal(item.group, 'capture', id);
@@ -472,4 +481,16 @@ test('groupVersions folds versions into the clip, original first, newest member 
 test('trashCommand moves only an absolute path to the trash', () => {
   assert.deepEqual(trashCommand('/c/-x.mp4'), ['gio', 'trash', '--', '/c/-x.mp4']);
   assert.deepEqual(trashCommand('x.mp4'), []);
+});
+
+test('a buffer of an hour or two keeps the whole session on the disk', () => {
+  const hour = replaySettings({ replayBuffer: true, replayLength: 3600, replayQuality: 'standard', replayFps: 30 });
+  assert.equal(hour.seconds, 3600);
+  assert.equal(bufferStorage(hour, 1280, 720), 'disk');
+  assert.equal(bufferStorage(replaySettings({ replayBuffer: true, replayLength: 30 }), 1920, 1080), 'ram');
+  assert.equal(formatLength(3600), '1 h');
+  assert.equal(formatLength(7200), '2 h');
+  assert.equal(saveTimeoutMs(0), 15000);
+  assert.equal(saveTimeoutMs(7200), 15000 + 144000);
+  assert.equal(parseDocument('interface', JSON.stringify({ replayLength: 7200 })).ok, true);
 });

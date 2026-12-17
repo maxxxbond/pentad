@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import '../logic/keybinds.mjs' as KeybindsLogic
 import '../logic/keybinds-sample.mjs' as KeybindsSample
 
@@ -15,6 +14,10 @@ import '../logic/keybinds-sample.mjs' as KeybindsSample
 // the command only reports, it changes nothing.
 QtObject {
     id: root
+    // The compositor this session runs on; Services.qml passes the shared one.
+    property var compositor: Compositor {
+        preview: root.preview
+    }
     property bool preview: false
     property bool safeMode: false
     // True while the cheatsheet is open or a Hyprland submap is active.
@@ -42,6 +45,11 @@ QtObject {
     function refresh() {
         if (root.preview) {
             root.accept(KeybindsLogic.parseBinds(KeybindsSample.SAMPLE_BINDS));
+            return;
+        }
+        // The list is read from Hyprland; another compositor keeps its binds in its own config.
+        if (!root.compositor.capabilities.runtimeConfig && root.command[0] === 'hyprctl') {
+            root.state = { kind: 'unavailable', value: null, reason: 'unsupported' };
             return;
         }
         if (root.reader.running) {
@@ -118,7 +126,7 @@ QtObject {
 
     // A config reload can change every bind; while active it reads them again.
     property Connections configEvents: Connections {
-        target: Hyprland
+        target: root.compositor
         enabled: root.active && !root.preview
         function onRawEvent(event) {
             if (event && event.name === 'configreloaded')

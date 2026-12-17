@@ -17,9 +17,15 @@ QtObject {
     readonly property I18n i18n: I18n { choice: container.config.documents.interface.language }
     function text(source, args) { return i18n.text(source, args); }
     function plural(count, one, other, args) { return i18n.plural(count, one, other, args); }
+    // The compositor under the shell: Hyprland, Niri, Sway or MangoWC (services/Compositor.qml).
+    readonly property Compositor compositor: Compositor {
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Hyprland hyprland: Hyprland {
         preview: container.preview
         safeMode: container.safeMode
+        compositor: container.compositor
         overviewDemanded: !!container.navigation && container.navigation.active
     }
     readonly property Audio audio: Audio { preview: container.preview; safeMode: container.safeMode }
@@ -38,6 +44,21 @@ QtObject {
         safeMode: container.safeMode
         capabilities: container.capabilities
         config: container.config
+        localize: function(source, args) { return container.text(source, args); }
+    }
+    // Every settings save lands in the change journal and can be rolled back (Settings, the assistant).
+    readonly property ChangeJournal changeJournal: ChangeJournal {
+        preview: container.preview
+        safeMode: container.safeMode
+        config: container.config
+    }
+    readonly property Assistant assistant: Assistant {
+        preview: container.preview
+        safeMode: container.safeMode
+        capabilities: container.capabilities
+        config: container.config
+        journal: container.changeJournal
+        settingsController: container.settings
         localize: function(source, args) { return container.text(source, args); }
     }
     readonly property Tray tray: Tray { services: container }
@@ -69,6 +90,7 @@ QtObject {
         adapter.destroy();
     }
     readonly property Desktop desktop: Desktop {
+        compositor: container.compositor
         preview: container.preview
         safeMode: container.safeMode
         screenshotController: container.screenshot
@@ -89,7 +111,7 @@ QtObject {
     property bool workspaceHeld: false
     // Settings → Shortcuts → Focus the bar: the bar of that output takes the keyboard (shell/BarWindow.qml).
     signal barFocusRequested(string outputId)
-    readonly property QtObject activity: QtObject { property bool karaoke: false; property var processes: []; property string scene: ""; property real notchWidth: 0; property real notchLead: 0; property string notchOutput: "" }
+    readonly property QtObject activity: QtObject { property bool karaoke: false; property var processes: []; property string scene: ""; property real notchWidth: 0; property real notchLead: 0; property string notchOutput: ""; property real notchRoom: 0 }
     readonly property QtObject clock: QtObject {
         // Dates follow the interface language, so they never mix with other text.
         readonly property var locale: container.i18n.locale
@@ -121,6 +143,7 @@ QtObject {
         safeMode: container.safeMode
     }
     readonly property Overnight overnight: Overnight {
+        compositor: container.compositor
         services: container
         preview: container.preview
         safeMode: container.safeMode
@@ -130,11 +153,13 @@ QtObject {
         safeMode: container.safeMode
     }
     readonly property InputSettings inputSettings: InputSettings {
+        compositor: container.compositor
         config: container.config
         preview: container.preview
         safeMode: container.safeMode
     }
     readonly property WindowMode windowMode: WindowMode {
+        compositor: container.compositor
         config: container.config
         preview: container.preview
         safeMode: container.safeMode
@@ -181,6 +206,7 @@ QtObject {
         safeMode: container.safeMode
     }
     readonly property GameMode gameMode: GameMode {
+        compositor: container.compositor
         config: container.config
         hyprland: container.hyprland
         power: container.power
@@ -192,11 +218,13 @@ QtObject {
     }
     // The last moments of the screen, saved as a clip by a hotkey (logic/instant-replay.mjs).
     readonly property InstantReplay instantReplay: InstantReplay {
+        compositor: container.compositor
         config: container.config
         gameMode: container.gameMode
         desktop: container.desktop
         i18n: container.i18n
         gameLength: container.gameHub.replayLength
+        gameQuality: container.gameHub.replayQuality
         privacy: container.gameHub
         sounds: container.sounds
         preview: container.preview
@@ -219,13 +247,21 @@ QtObject {
     // Each game's own settings, automatic highlights, the summary after a game, play time, Steam
     // downloads, the highlights of the day and the privacy blur (logic/game-hub.mjs).
     readonly property GameHub gameHub: GameHub {
+        compositor: container.compositor
         config: container.config
         gameMode: container.gameMode
         instantReplay: container.instantReplay
         adapters: container.gameAdapters
+        diagnostics: container.gameDiagnostics
         audio: container.audio
         desktop: container.desktop
         jobs: container.jobs
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Why a game crashed or stuttered (logic/game-diagnostics.mjs).
+    readonly property GameDiagnostics gameDiagnostics: GameDiagnostics {
+        config: container.config
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -239,12 +275,14 @@ QtObject {
         safeMode: container.safeMode
     }
     readonly property FocusSessions focusSessions: FocusSessions {
+        compositor: container.compositor
         config: container.config
         i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode
     }
     readonly property SessionRestore sessionRestore: SessionRestore {
+        compositor: container.compositor
         config: container.config
         hyprland: container.hyprland
         i18n: container.i18n
@@ -266,6 +304,7 @@ QtObject {
         safeMode: container.safeMode
     }
     readonly property Displays displays: Displays {
+        compositor: container.compositor
         config: container.config
         preview: container.preview
         safeMode: container.safeMode
@@ -280,6 +319,15 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property NetworkRate networkRate: NetworkRate {
+        network: container.network
+        preview: container.preview
+    }
+    readonly property PrivateNetworks privateNetworks: PrivateNetworks {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Shelf shelf: Shelf {
         config: container.config
         preview: container.preview
@@ -287,6 +335,12 @@ QtObject {
     }
     readonly property StashController stash: StashController {
         config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // The shelf at the pointer: a small card that collects drops into the Stash (logic/pointer-shelf.mjs).
+    readonly property PointerShelf pointerShelf: PointerShelf {
+        shelf: container.shelf
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -299,10 +353,12 @@ QtObject {
         }
     }
     readonly property SubmapState submap: SubmapState {
+        compositor: container.compositor
         preview: container.preview
         safeMode: container.safeMode
     }
     readonly property Keybinds keybinds: Keybinds {
+        compositor: container.compositor
         preview: container.preview
         safeMode: container.safeMode
         // Read on demand: for the open cheatsheet, and for the submap hint while a submap is active.
@@ -310,9 +366,18 @@ QtObject {
     }
     // Every feature's optional global key, set in Settings > Shortcuts (logic/hotkeys.mjs).
     readonly property Hotkeys hotkeys: Hotkeys {
+        compositor: container.compositor
         config: container.config
         plugins: container.plugins
         settings: container.settings
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // The Ring: a round menu of the person's own actions at the pointer (logic/ring.mjs).
+    readonly property Ring ring: Ring {
+        config: container.config
+        hotkeys: container.hotkeys
+        hyprland: container.hyprland
         preview: container.preview
         safeMode: container.safeMode
     }

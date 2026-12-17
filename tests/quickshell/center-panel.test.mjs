@@ -237,6 +237,25 @@ test('cards: content sets the size and the columns end on one line', async () =>
   }
 });
 
+test('cards: on a sheet that is itself a card, every drawn card stands in from its edge', async () => {
+  const { cardLayout, nowSheet, defaultSheet, PLAYER_WIDTH, PLAYER_HEIGHT, LIST_WIDTH, GAP } = await import('../../quickshell/logic/center-panel.mjs');
+  const byId = layout => Object.fromEntries(layout.cards.map(card => [card.id, card]));
+  // A focus session beside the idle player: as far from the top and the right as the sheet keeps under it.
+  const beside = cardLayout(nowSheet(), { 'sound-mix': false, weather: false, send: false, stash: false }, { inset: 12 });
+  const a = byId(beside);
+  assert.deepEqual([a.music.x, a.music.y, a.music.height], [0, 0, PLAYER_HEIGHT], 'the player lies on the sheet bare');
+  assert.deepEqual([a.focus.x, a.focus.y, a.focus.width], [PLAYER_WIDTH + GAP, 12, LIST_WIDTH]);
+  assert.equal(beside.width - (a.focus.x + a.focus.width), 12);
+  assert.equal(a.focus.y + a.focus.height, PLAYER_HEIGHT);
+  // Rows under the player keep the same distance from both sides.
+  const rows = cardLayout(defaultSheet(), {}, { inset: 12, underHeight: 164, listRows: { agenda: 0 } });
+  for (const card of rows.cards) {
+    if (card.id === 'music') continue;
+    assert.ok(card.x >= 12 && card.x + card.width <= rows.width - 12, `${card.id} keeps off the sides`);
+    assert.ok(card.y >= 12, `${card.id} keeps off the top`);
+  }
+});
+
 test('cards: without music the list takes the player width', async () => {
   const { cardLayout, defaultSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
   const layout = cardLayout(defaultSheet(), { music: false, 'sound-mix': false }, { listRows: { agenda: 2 } });
@@ -270,7 +289,7 @@ test('the notch lists what runs now, music first, and shows one scene with its a
     { kind: 'downloads', count: 1 }, { kind: 'focus' }, { kind: 'recording', elapsedSeconds: 4 },
     { kind: 'charging', percent: 50 }, { kind: 'timer', status: 'running' }, { kind: 'file-jobs', count: 2 },
     { kind: 'tool', tool: 'ocr' }]);
-  assert.deepEqual(list.map(item => item.kind), ['recording', 'timer', 'tool', 'downloads']);
+  assert.deepEqual(list.map(item => item.kind), ['recording', 'focus', 'timer', 'tool']);
   assert.deepEqual(logic.centerProcesses(null), []);
   assert.equal(logic.opensScene({ kind: 'recording' }), true);
   assert.equal(logic.opensScene({ kind: 'tool-result' }), false);
@@ -289,6 +308,22 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.equal(logic.notchScene(tabs, 'timer'), 'music', 'a finished scene falls back to the music');
   assert.equal(logic.notchScene(tabs.slice(1), ''), 'recording');
   assert.equal(logic.notchScene([], ''), 'music');
+
+  // Starters fill the row beside what runs; they step aside while theirs runs; a pressed one opens its scene.
+  const all = { focus: true, timer: true, recording: true };
+  const idle = logic.withStarters(logic.notchTabs([], true), all);
+  assert.deepEqual(idle.map(tab => tab.key), ['music', 'start-focus', 'start-timer', 'start-recording']);
+  assert.equal(idle[1].kind, 'start');
+  assert.equal(logic.notchScene(idle, ''), 'music', 'a starter is never shown by itself');
+  assert.deepEqual(logic.withStarters(logic.notchTabs([{ kind: 'timer', remainingSeconds: 9 }], true), all, { focus: true })
+    .map(tab => tab.key), ['music', 'timer', 'start-recording'], 'running things drop their starter');
+  assert.deepEqual(logic.withStarters(logic.notchTabs([{ kind: 'recording' }, { kind: 'downloads' }], true, light), all)
+    .map(tab => tab.key), ['music', 'recording', 'downloads', 'important'], 'the row stays at four items, the light last');
+  assert.deepEqual(logic.withStarters(logic.notchTabs([], true, light), all).map(tab => tab.key),
+    ['music', 'start-focus', 'start-timer', 'important']);
+  assert.deepEqual(logic.withStarters(logic.notchTabs([], true), { timer: true }).map(tab => tab.key), ['music', 'start-timer'],
+    'only what this shell can start');
+  assert.deepEqual(logic.withStarters([], all), [], 'nothing runs, nothing to offer');
 
   const rec = logic.sceneView({ kind: 'recording', elapsedSeconds: 754, source: 'screen', audio: 'both' }, { stopRecording: true });
   assert.equal(rec.hero, '12:34');
@@ -315,4 +350,55 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.equal(game.actions[0].label, 'Save last 30 s');
   assert.equal(logic.sceneView({ kind: 'charging' }), null);
   assert.equal(logic.nowSheet().band.includes('now'), false);
+});
+
+test('a focus session is a row item with its own ring, not a card beside the player', async () => {
+  const Panel = await import('../../quickshell/logic/center-panel.mjs');
+  const focus = { kind: 'focus', remainingSeconds: 1498, totalSeconds: 1500 };
+  const tabs = Panel.notchTabs([focus], true, null);
+  assert.deepEqual(tabs.map(tab => tab.key), ['music', 'focus']);
+  const row = Panel.withStarters(tabs, { focus: true, timer: true, recording: true }, { focus: true });
+  assert.ok(!row.some(tab => tab.key === 'start-focus'), 'no starter while the session runs');
+  const view = Panel.sceneView(focus, { focus: true });
+  assert.equal(view.layout, 'ring');
+  assert.equal(view.hero, '24:58');
+  assert.deepEqual(view.actions.map(action => action.id), ['end-focus']);
+  assert.equal(Panel.sceneView({ kind: 'focus-break', remainingSeconds: 60, totalSeconds: 300 }, { focus: true }).actions[0].label, 'End break');
+});
+
+test('a starter in the row opens its scene with a Start button instead of starting at once', async () => {
+  const Panel = await import('../../quickshell/logic/center-panel.mjs');
+  const row = Panel.withStarters(Panel.notchTabs([], true, null), { focus: true, timer: true, recording: true }, {});
+  assert.deepEqual(row.map(tab => tab.key), ['music', 'start-focus', 'start-timer', 'start-recording']);
+  assert.equal(Panel.notchScene(row, ''), 'music', 'a starter is never shown by itself');
+  assert.equal(Panel.notchScene(row, 'start-timer'), 'start-timer');
+  const timer = Panel.sceneView(Object.assign({}, row[2].activity, { totalSeconds: 600 }), { timer: true });
+  assert.equal(timer.title, 'Timer');
+  assert.equal(timer.hero, '10:00');
+  assert.deepEqual(timer.actions.map(action => action.id), ['start-timer']);
+  const record = Panel.sceneView(row[3].activity, { recording: true });
+  assert.deepEqual(record.actions.map(action => action.id), ['start-recording']);
+});
+
+test('the island makes room ahead of the card and the row follows it', () => {
+  assert.equal(Panel.notchLead(0, 480), 0);
+  assert.equal(Panel.notchLead(480 / Panel.NOTCH_LEAD, 480), 1);
+  assert.equal(Panel.notchLead(480, 480), 1);
+  assert.equal(Panel.notchLead(10, 0), 1);
+  assert.ok(Panel.notchLead(100, 480) > 0.4 && Panel.notchLead(100, 480) < 0.5);
+  assert.equal(Panel.rowFace(0.5), 0);
+  assert.equal(Panel.rowFace(0.75), 0.5);
+  assert.equal(Panel.rowFace(1), 1);
+  assert.equal(Panel.rowShare(0, 400), 0);
+  assert.equal(Panel.rowShare(160, 400), 0);
+  assert.ok(Math.abs(Panel.rowShare(240, 400) - 0.5) < 1e-9);
+  assert.equal(Panel.rowShare(400, 400), 1);
+});
+
+test('the row shows on the bar only as wide as the island has made room', () => {
+  assert.equal(Panel.barReveal(1, 440, 18, 575), -1);
+  assert.equal(Panel.barReveal(0.5, 0, 18, 575), -1);
+  assert.equal(Panel.barReveal(0, 240, 18, 575), 204);
+  assert.equal(Panel.barReveal(0.5, 20, 18, 575), 0);
+  assert.equal(Panel.barReveal(0.9, 900, 18, 575), 575);
 });

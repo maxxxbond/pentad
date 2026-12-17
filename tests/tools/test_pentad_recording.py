@@ -52,8 +52,9 @@ class RecordingSessionTests(unittest.TestCase):
 
     def start(self, mode, geometry="0,0 320x200", **options):
         path = self.root / (mode + ".mp4")
+        output = options.pop("output", "DP-2")
         command = ["/usr/bin/python3", "-I", str(HELPER), "record", "--path", str(path),
-                   "--audio", mode, "--geometry=" + geometry]
+                   "--audio", mode, "--output=" + output, "--geometry=" + geometry]
         for key, value in options.items():
             command.extend(["--" + key, value])
         process = subprocess.Popen(command, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -112,11 +113,22 @@ class RecordingSessionTests(unittest.TestCase):
         process, _ = self.start("none", geometry="-1920,-200 800x600")
         self.assertEqual(self.event(process)["event"], "started")
         self.finish(process)
-        self.assertEqual(self.calls("wf-recorder")[-1][:2], ["-g", "-1920,-200 800x600"])
+        self.assertEqual(self.calls("wf-recorder")[-1][:4], ["-o", "DP-2", "-g", "-1920,-200 800x600"])
+
+    def test_invalid_area_or_unspecified_output_does_not_start_full_screen(self):
+        for geometry, output in (("", "DP-2"), ("1,1 0x9", "DP-2"), ("0,0 4294967296x9", "DP-2"),
+                                 ("0,0 8x9", "interactive"), ("0,0 8x9", "")):
+            with self.subTest(geometry=geometry, output=output):
+                process, path = self.start("none", geometry=geometry, output=output)
+                self.assertEqual(self.event(process)["event"], "error")
+                self.assertEqual(process.wait(timeout=3), 1)
+                self.assertFalse(path.exists())
+        self.assertFalse((self.root / "calls").exists())
 
     def test_missing_microphone_fails_without_falling_back(self):
         process, path = self.start("microphone", microphone="removed-mic")
-        self.assertIn("microphone is unavailable", self.event(process)["message"])
+        error = self.event(process)
+        self.assertEqual(error["reason"], "record-microphone-missing")
         self.assertEqual(process.wait(timeout=3), 1)
         self.assertFalse(path.exists())
         self.assertEqual(self.calls("wf-recorder"), [])
@@ -173,6 +185,11 @@ class RecordingSessionTests(unittest.TestCase):
         result = subprocess.run(command, env=self.env, capture_output=True, text=True, timeout=5, check=True)
         data = json.loads(result.stdout)
         self.assertEqual(data["microphones"], [{"id": "mic ; $(literal)", "label": "USB microphone"}])
+        self.assertEqual(data["defaultMicrophone"], "mic ; $(literal)")
+        self.assertTrue(data["recorder"])
+        (self.root / "removed").touch()
+        result = subprocess.run(command, env=self.env, capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual(json.loads(result.stdout)["defaultMicrophone"], "")
         (self.bin / "pactl").unlink()
         result = subprocess.run(command, env=self.env, capture_output=True, text=True, timeout=5, check=True)
         self.assertFalse(json.loads(result.stdout)["ok"])

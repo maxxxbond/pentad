@@ -12,7 +12,10 @@
 import { familyOf } from './game-care.mjs';
 
 export const RECORDER = 'gpu-screen-recorder';
-export const LENGTHS = Object.freeze([15, 30, 60, 120, 300, 600, 1200]);
+// 1 h and 2 h keep the whole session on the disk, to scrub through and cut later.
+export const LENGTHS = Object.freeze([15, 30, 60, 120, 300, 600, 1200, 3600, 7200]);
+// A buffer this long or longer always lives on the disk.
+export const SESSION_SECONDS = 3600;
 export const WHEN = Object.freeze(['games', 'always']);
 export const QUALITIES = Object.freeze(['standard', 'high', 'ultra']);
 export const FRAME_RATES = Object.freeze([30, 60, 120]);
@@ -30,6 +33,11 @@ export const SHARE_LIMIT_MB = 10;
 export const FOLDER = 'Clips';
 // How long saving may take before the island gives up waiting for the clip.
 export const SAVE_TIMEOUT_MS = 15000;
+// A long clip takes longer to write out of a buffer on the disk: 20 ms more per second of clip, so
+// two hours may take close to three minutes.
+export function saveTimeoutMs(seconds) {
+  return SAVE_TIMEOUT_MS + Math.max(0, Math.round(Number(seconds) || 0)) * 20;
+}
 // A recorder that dies sooner than this after starting is not restarted again by itself.
 export const MIN_UPTIME_MS = 10000;
 // A buffer that would need more memory than this is kept on the disk instead (-replay-storage disk).
@@ -71,6 +79,7 @@ export const replayDefaults = Object.freeze({
   replaySound: true,
   replayIndicator: true,
   replayBrand: 'hallmark',
+  replayShoutMarks: false,
 });
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -88,7 +97,7 @@ export function validateReplay(value) {
   if (!AUDIO_SOURCES.includes(value.replayAudioSource)) throw new Error('Invalid instant replay sound source');
   if (!FOLDER_LIMITS.includes(value.replayFolderLimit)) throw new Error('Invalid clips folder limit');
   if (!BRANDS.includes(value.replayBrand)) throw new Error('Invalid mark on vertical clips');
-  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator']) {
+  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator', 'replayShoutMarks']) {
     if (typeof value[key] !== 'boolean') throw new Error('Invalid instant replay toggle ' + key);
   }
 }
@@ -114,10 +123,21 @@ export function replaySettings(preferences) {
     sound: flag(value.replaySound, replayDefaults.replaySound),
     indicator: flag(value.replayIndicator, replayDefaults.replayIndicator),
     brand: pick(value.replayBrand, BRANDS, replayDefaults.replayBrand),
+    shoutMarks: flag(value.replayShoutMarks, replayDefaults.replayShoutMarks),
   };
 }
 
 // Whether the buffer should be filling now. `gameOpen`: a game is on screen or waiting in the background.
+// The settings while a game is open, with its own length (seconds, 0 or less for the setting) and
+// quality ('' for the setting) from its profile (logic/game-graphics.mjs shellProfile()).
+export function gameSettings(settings, length, quality) {
+  if (!settings) return settings;
+  const own = {};
+  if (LENGTHS.includes(length)) own.seconds = length;
+  if (QUALITIES.includes(quality)) own.quality = quality;
+  return Object.keys(own).length ? Object.assign({}, settings, own) : settings;
+}
+
 export function shouldRecord(settings, gameOpen) {
   if (!settings || !settings.enabled) return false;
   return settings.when === 'always' || gameOpen === true;
@@ -157,6 +177,7 @@ export function bufferBytes(settings, width, height) {
 
 // Where the buffer lives: memory, or the disk when it would take more than RAM_LIMIT_BYTES.
 export function bufferStorage(settings, width, height) {
+  if (settings && settings.seconds >= SESSION_SECONDS) return 'disk';
   return bufferBytes(settings, width, height) > RAM_LIMIT_BYTES ? 'disk' : 'ram';
 }
 
@@ -171,6 +192,7 @@ export function formatBytes(bytes) {
 export function formatLength(seconds) {
   const value = Math.max(0, Math.round(seconds || 0));
   if (value < 60) return value + ' s';
+  if (value >= 3600 && value % 3600 === 0) return (value / 3600) + ' h';
   if (value % 60 === 0) return (value / 60) + ' min';
   return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0') + ' min';
 }
@@ -473,6 +495,13 @@ export function thumbnailCommand(source, target) {
     '-frames:v', '1', '-vf', 'scale=' + THUMBNAIL_WIDTH + ':-2:flags=lanczos', '-q:v', '2', String(target)];
 }
 
+// ffmpeg refuses to overwrite (-n) a thumbnail that is already in the cache. Older releases leave
+// with 1 then, newer ones with the EEXIST error as the exit code, so the message decides as well.
+export function thumbnailMade(code, errors) {
+  if (code === 0 || code === 1) return true;
+  return /already exists/i.test(String(errors || ''));
+}
+
 // ---- the clip editor ----
 
 export const EXPORTS = Object.freeze(['trim', 'gif', 'vertical', 'verticalWhole', 'share']);
@@ -692,11 +721,13 @@ export function formatClock(seconds, tenths) {
 }
 
 // The overlay's first line: what the buffer does now. `tone` is 'active', 'recording', 'off' or 'error'.
+// `skipped` is a game whose profile says "Don't record" (logic/game-graphics.mjs).
 export function overlayStatus({ settings = null, enabled = false, gameOpen = false, available = true, active = false,
-  failed = false, recording = false, recordingSeconds = 0, bytes = 0, storage = 'ram' } = {}, text) {
+  failed = false, recording = false, recordingSeconds = 0, bytes = 0, storage = 'ram', skipped = false } = {}, text) {
   const say = typeof text === 'function' ? text : (source, args) => String(source).replace(/\{(\w+)\}/g,
     (match, key) => args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
   if (recording) return { tone: 'recording', title: say('Recording the game'), detail: formatClock(recordingSeconds) };
+  if (skipped && enabled) return { tone: 'off', title: say('Not recorded for this game'), detail: say('Settings → Games → Each game') };
   const state = saveState({ settings: enabled ? settings : null, gameOpen, available, running: active, failed });
   const length = settings ? formatLength(settings.seconds) : '';
   switch (state) {

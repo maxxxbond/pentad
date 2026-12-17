@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACTIONS, GROUPS, allActions, toolActions, toolActionId, canonical, hyprKeys, bindCombo, parseHotkeys,
-  effectiveKeys, withKey, describe, ownerOf, conflictFor, plan, commands,
+  effectiveKeys, withKey, describe, ownerOf, conflictFor, plan, commands, MOUSE_BUTTONS,
 } from '../../quickshell/logic/hotkeys.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
 
@@ -43,6 +43,35 @@ test('binds read back as combinations, and odd binds are skipped', () => {
   assert.equal(bindCombo(bind(64, 'mouse:272', 'movewindow', '')), '');
   assert.equal(bindCombo(bind(64, 'R', 'exec', 'x', '', { submap: 'resize' })), '');
   assert.equal(bindCombo(bind(66, 'S', 'exec', 'x')), '', 'Caps in the mask');
+});
+
+test('a mouse button is a key of its own, with or without a modifier', () => {
+  assert.equal(canonical('Mouse4'), 'Mouse4');
+  assert.equal(canonical('super+mouse5'), 'Super+Mouse5');
+  for (const value of ['Mouse1', 'Mouse2', 'Mouse9', 'Mouse', 'Mouse44']) assert.equal(canonical(value), '', value);
+  assert.deepEqual(hyprKeys('Mouse3'), { mods: [], key: 'mouse:274' });
+  assert.deepEqual(hyprKeys('Super+Mouse5'), { mods: ['SUPER'], key: 'mouse:276' });
+  assert.equal(bindCombo(bind(0, 'mouse:275', 'global', 'pentad:ring-button')), 'Mouse4');
+  assert.equal(bindCombo(bind(64, 'mouse:276', 'exec', 'x')), 'Super+Mouse5');
+  // The main buttons, and a drag bind on any button, are never read as a key.
+  assert.equal(bindCombo(bind(64, 'mouse:273', 'resizewindow', '')), '');
+  assert.equal(bindCombo(bind(0, 'mouse:275', 'movewindow', '', '', { mouse: true })), '');
+  assert.deepEqual(MOUSE_BUTTONS, ['Mouse3', 'Mouse4', 'Mouse5', 'Mouse6', 'Mouse7', 'Mouse8']);
+  assert.equal(parseHotkeys({ keys: { 'ring-button': 'mouse4' } }).keys['ring-button'], 'Mouse4');
+});
+
+test('the ring has a key and a mouse button, and the shelf a key', () => {
+  assert.equal(find('ring').defaultKeys, 'Super+`');
+  assert.equal(find('ring-button').defaultKeys, '');
+  assert.equal(find('ring-button').pointer, true);
+  assert.ok(!find('ring').pointer);
+  assert.equal(find('shelf').defaultKeys, 'Super+Shift+B');
+  const effective = effectiveKeys(ACTIONS, { keys: { 'ring-button': 'Mouse4' } }, {});
+  assert.ok(plan(ACTIONS, effective, [], false).lines.includes('keyword bindd ,mouse:275,Pentad: Ring on a mouse button,global,pentad:ring-button'));
+  assert.ok(plan(ACTIONS, effective, [], true).lines.some(line => line.startsWith('hl.bind("mouse:275", hl.dsp.global("pentad:ring-button")')));
+  // Once bound, nothing is bound again.
+  const bound = [bind(0, 'mouse:275', 'global', 'pentad:ring-button', 'Pentad: Ring on a mouse button')];
+  assert.ok(!plan(ACTIONS, effective, bound, false).lines.some(line => line.includes('ring-button')));
 });
 
 test('the document keeps choices and offs, and rejects junk', () => {

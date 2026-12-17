@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  command, commands, fromProfile, identity, layoutSize, movedToSide, normalized, outputsFrom, parseMode, placed, problem,
+  command, commands, fromProfile, identity, layoutSize, magnetSpot, movedToSide, normalized, outputsFrom, parseMode, placed, problem,
   profileKey, refreshRates, resolutions, sameLayout, scales, suggestedScale, validProfiles, withChange, withProfile,
 } from '../../quickshell/logic/display-layout.mjs';
 
@@ -58,6 +58,65 @@ test('a dragged display snaps against a neighbour and never overlaps it', () => 
   assert.equal(problem(left), '');
   const above = placed(outputs, 'DP-1', 100, -2100);
   assert.equal(above.find(output => output.name === 'eDP-1').y, 1080);
+});
+
+test('drag contact snaps in all four directions at mixed scale and rotation', () => {
+  const outputs = outputsFrom([laptop, { ...desk, transform: 1 }]);
+  const out = (x, y) => magnetSpot(outputs, 'DP-1', x, y, 65);
+  const local = pos => [pos.side, pos.x, pos.y, pos.line, pos.start, pos.end];
+  assert.deepEqual(local(out(1960, 20)), ['right', 1920, 0, 1920, 0, 1200]);
+  assert.deepEqual(local(out(-1100, 80)), ['left', -1080, 80, 0, 80, 1200]);
+  assert.deepEqual(local(out(12, -1950)), ['up', 0, -1920, 0, 0, 1080]);
+  assert.deepEqual(local(out(810, 1220)), ['down', 840, 1200, 1200, 840, 1920]);
+});
+
+test('drag hysteresis keeps the same guide until pulled clear; no magnet far away', () => {
+  const outputs = outputsFrom([laptop, desk]);
+  assert.equal(magnetSpot(outputs, 'DP-1', 2010, 300, 64), null);
+  const held = magnetSpot(outputs, 'DP-1', 1970, 300, 64);
+  assert.equal(held.x, 1920);
+  assert.equal(magnetSpot(outputs, 'DP-1', 2010, 320, 64, held).x, 1920);
+  assert.equal(magnetSpot(outputs, 'DP-1', 2030, 320, 64, held), null);
+  assert.equal(magnetSpot(outputs, 'DP-1', 1950, -1550, 64), null, 'no diagonal magic');
+  assert.equal(magnetSpot(outputs, 'unlisted', 1950, 0, 64), null);
+});
+
+test('drag cannot magnet into a third display or a switched-off one', () => {
+  const third = { ...desk, id: 2, name: 'HDMI-A-1', x: 1920, y: 1200 };
+  const outputs = outputsFrom([laptop, desk, third]);
+  const near = magnetSpot(outputs, 'DP-1', 1920, 300, 64);
+  assert.equal(near, null);
+  const off = outputs.map(output => output.name === 'HDMI-A-1' ? { ...output, enabled: false } : output);
+  const free = magnetSpot(off, 'DP-1', 1920, 300, 64);
+  assert.equal(free.neighbour, 'eDP-1');
+  assert.equal(free.y, 300);
+});
+
+test('equal distances choose the longest seam independently of output order', () => {
+  const box = (name, x, y) => ({ name, x, y, enabled: true, width: 1920, height: 1080, scale: 1, transform: 0 });
+  const a = box('A', 0, 0), b = box('B', 1920, 1080), c = box('C', 0, 1080), d = box('D', 3840, 1080);
+  const first = magnetSpot([a, b, c, d], 'D', 1990, -70, 90);
+  assert.deepEqual(first, magnetSpot([b, a, c, d], 'D', 1990, -70, 90));
+  assert.equal(first.neighbour, 'B');
+});
+
+test('release retains a valid exact contact instead of applying a second alignment', () => {
+  const outputs = outputsFrom([laptop, desk]);
+  const same = placed(outputs, 'DP-1', 1920, 35);
+  assert.equal(same.find(o => o.name === 'DP-1').y, 35);
+  assert.equal(problem(same), '');
+
+  const a = { ...outputs[0], height: 1620 };
+  const b = { ...outputs[1], y: 40 };
+  const c = { ...b, name: 'HDMI-A-1', x: 3840 };
+  for (const order of [[a, b, c], [b, a, c]]) {
+    const preview = magnetSpot(order, c.name, 3849, 41, 64);
+    assert.equal(preview.neighbour, b.name);
+    assert.equal(preview.y, 40);
+    const dropped = placed(order, c.name, preview.x, preview.y);
+    assert.equal(dropped.find(o => o.name === c.name).y, 40);
+    assert.equal(problem(dropped), '');
+  }
 });
 
 test('the keyboard moves a display to one side of all the others', () => {

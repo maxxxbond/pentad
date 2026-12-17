@@ -106,7 +106,7 @@ test('board picks the column count that keeps cards largest and gives games thei
   assert.ok(onlyGame.search.width > 0);
 });
 
-test('a dragged window gets one more card in each section, for a new workspace of that kind', async () => {
+test('a dragged window gets a wide drop strip under each section, for a new workspace of that kind', async () => {
   const { overviewBoardLayout } = await import('../../quickshell/logic/overview-layout.mjs');
   const aspect = 9 / 16;
   const rest = overviewBoardLayout(1552, 838, { aspect, count: 3, games: 1 });
@@ -115,15 +115,45 @@ test('a dragged window gets one more card in each section, for a new workspace o
   const drag = overviewBoardLayout(1552, 838, { aspect, count: 3, games: 1, newSpace: true, newPlay: true });
   assert.equal(drag.cells.length, 3);
   assert.equal(drag.gameCells.length, 1);
-  assert.deepEqual([drag.newCell.width, drag.newCell.height], [drag.cells[0].width, drag.cells[0].height]);
+  // The strip spans the cards' width under the last row, and the Play strip spans its column.
+  const lastRow = Math.max(...drag.cells.map(cell => cell.y + cell.height));
+  assert.equal(drag.newCell.x, drag.cells[0].x);
+  assert.equal(drag.newCell.y, lastRow + drag.gap);
+  assert.equal(drag.newCell.width, Math.max(...drag.cells.map(cell => cell.x + cell.width)) - drag.cells[0].x);
+  assert.ok(drag.newCell.height >= 48 && drag.newCell.height <= 96);
   assert.equal(drag.newGameCell.x, drag.gameCells[0].x);
+  assert.equal(drag.newGameCell.width, drag.gameCells[0].width);
   assert.equal(drag.newGameCell.y, drag.gameCells[0].y + drag.gameCells[0].height + drag.gap);
-  assert.ok(Math.abs(drag.newGameCell.height / drag.newGameCell.width - aspect) < 0.01);
+  // With room under the cards nothing moves when the drag starts.
+  const roomy = overviewBoardLayout(1872, 1004, { aspect, count: 5, games: 1 });
+  const roomyDrag = overviewBoardLayout(1872, 1004, { aspect, count: 5, games: 1, newSpace: true });
+  assert.deepEqual(roomyDrag.cells, roomy.cells);
+  // Without room the cards shrink a little but keep their columns.
+  const full = overviewBoardLayout(1872, 1004, { aspect, count: 4, games: 1 });
+  const fullDrag = overviewBoardLayout(1872, 1004, { aspect, count: 4, games: 1, newSpace: true });
+  assert.equal(fullDrag.columns, full.columns);
+  assert.ok(fullDrag.cells[0].width < full.cells[0].width);
+  assert.ok(fullDrag.newCell.y + fullDrag.newCell.height <= 1004 - fullDrag.inset);
   // With no games yet, the Play column appears for the field alone.
   const first = overviewBoardLayout(1552, 838, { aspect, count: 2, games: 0, newSpace: true, newPlay: true });
   assert.equal(first.gameCells.length, 0);
   assert.ok(first.newGameCell && first.play);
-  // Every card stays inside the board.
-  for (const cell of drag.cells.concat([drag.newCell], drag.gameCells, [drag.newGameCell]))
-    assert.ok(cell.x >= 0 && cell.y >= 0 && cell.x + cell.width <= 1552 && cell.y + cell.height <= 838);
+  // Every card and strip stays inside the board.
+  for (const board of [drag, first, overviewBoardLayout(1552, 838, { aspect, count: 8, games: 2, newSpace: true, newPlay: true })])
+    for (const cell of board.cells.concat([board.newCell], board.gameCells, [board.newGameCell]))
+      assert.ok(cell.x >= 0 && cell.y >= 0 && cell.x + cell.width <= 1552 && cell.y + cell.height <= 838, JSON.stringify(cell));
+});
+
+test('the drop ghost shows the half of the window a drop splits, or the whole screen', async () => {
+  const { dropGhost } = await import('../../quickshell/logic/overview-layout.mjs');
+  const area = { x: 0, y: 40, width: 1920, height: 1040 };
+  const clients = [
+    { address: '0xa', workspaceId: '2', x: 0, y: 40, width: 1000, height: 1040 },
+    { address: '0xb', workspaceId: '2', x: 1000, y: 40, width: 920, height: 1040 },
+    { address: '0xm', workspaceId: '1', x: 0, y: 40, width: 1920, height: 1040 },
+  ];
+  assert.deepEqual(dropGhost(clients, '0xm', '2', { x: 1800, y: 500 }, area), { x: 1460, y: 40, width: 460, height: 1040 });
+  assert.deepEqual(dropGhost(clients, '0xm', '2', { x: 500, y: 60 }, area), { x: 0, y: 40, width: 1000, height: 520 });
+  assert.deepEqual(dropGhost(clients, '0xm', '3', { x: 500, y: 60 }, area), area);
+  assert.equal(dropGhost(clients, '0xm', '3', { x: 500, y: 60 }, null), null);
 });
