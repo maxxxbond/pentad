@@ -9,6 +9,8 @@ import "../../logic/instant-replay.mjs" as Rules
 // Shift by a second. With a gamepad (the game hub) a handle is a focus stop: `marked` names the one
 // the focus is on, A picks it up (`held`), the d-pad moves it, faster while held down, and A or B
 // puts it down. The caller owns the values: bind them and write them back from the signals.
+// `marks` (logic/timeline.mjs marksInClip) sit on the track as dots coloured by what they are; the one
+// at `current` is drawn larger, a press on one plays from just before it.
 Item {
     id: root
     property real total: 0
@@ -24,7 +26,12 @@ Item {
     property string held: ""
     readonly property Item startHandle: handles.count > 0 ? handles.itemAt(0) : null
     readonly property Item endHandle: handles.count > 1 ? handles.itemAt(1) : null
+    // [{ at, tone, text }] and the index of the one to draw larger (-1 for none).
+    property var marks: []
+    property int current: -1
+    property int hovered: -1
     signal rangeMoved(real start, real end)
+    signal markPressed(int index)
     signal seekRequested(real seconds)
 
     // Presses in a row, for a held d-pad (Rules.nudgeSeconds).
@@ -78,8 +85,42 @@ Item {
                 root.seekRequested(root.secondsAt(mouse.x + track.x));
         }
     }
+    // The marks: a dot each, ringed in the surface's colour so it stands off the track and the kept
+    // stretch alike, and dots close together stay apart.
+    Repeater {
+        model: root.marks
+        delegate: Rectangle {
+            id: dot
+            required property var modelData
+            required property int index
+            readonly property bool big: index === root.current || index === root.hovered
+            readonly property string tone: modelData.tone || 'muted'
+            z: big ? 2 : 1
+            width: big ? 18 : 14
+            height: width
+            radius: width / 2
+            x: Math.round(root.xOf(modelData.at) - width / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            color: tone === 'accent' ? Theme.tokens.accent : tone === 'strong' ? Theme.tokens.textStrong : tone === 'warning' ? Theme.tokens.warning : tone === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
+            border.width: 3
+            border.color: Theme.tokens.surface
+            Behavior on width {
+                enabled: !Theme.tokens.reducedMotion
+                NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+            }
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -Metrics.space1
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onContainsMouseChanged: root.hovered = containsMouse ? dot.index : (root.hovered === dot.index ? -1 : root.hovered)
+                onClicked: root.markPressed(dot.index)
+            }
+        }
+    }
     // The play position.
     Rectangle {
+        z: 3
         visible: root.total > 0
         anchors.verticalCenter: parent.verticalCenter
         x: Math.round(root.xOf(root.position) - width / 2)
@@ -94,6 +135,7 @@ Item {
         model: ["start", "end"]
         delegate: Rectangle {
             id: handle
+            z: 4
             required property string modelData
             readonly property bool atStart: modelData === "start"
             readonly property bool isHeld: root.held === modelData

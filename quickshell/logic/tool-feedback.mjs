@@ -93,6 +93,11 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
         detail: basename(result.path), path: String(result.path), edit: true } : null;
       case 'game-shot': return { tone: 'success', title: text('Screenshot saved'), detail: basename(result.path),
         path: String(result.path || '') };
+      // A mark on the replay timeline (logic/timeline.mjs): where to find it again.
+      case 'game-mark': return { tone: 'success', title: text('Moment marked'), detail: text('On the clip\'s timeline') };
+      // A voice note: its start shows as the island's recording, its end says how long it is.
+      case 'game-note': return result.recording ? { tone: 'recording', title: text('Recording a voice note'), detail: text('Press again to stop') }
+        : { tone: 'success', title: text('Voice note kept'), detail: Number.isFinite(result.seconds) ? text('{count} s', { count: Math.round(result.seconds) }) : '' };
       default: return null;
     }
   }
@@ -105,6 +110,8 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
     case 'replay-failed': return { tone: 'error', title: text('Replay stopped'), detail: text('See the notification') };
     case 'missing-recorder': return { tone: 'error', title: text('Needs gpu-screen-recorder'), detail: '' };
     case 'missing-grim': return { tone: 'error', title: text('Needs grim'), detail: '' };
+    case 'missing-pw-record': return { tone: 'error', title: text('Needs pw-record'), detail: text('Part of PipeWire') };
+    case 'note-empty': return { tone: 'error', title: text('Nothing was heard'), detail: text('Check the microphone') };
     case 'record-failed': return { tone: 'error', title: text('Recording stopped'), detail: text('See the notification') };
     case 'no-screen': return { tone: 'error', title: text('No screen to capture'), detail: '' };
     case 'record-output-missing': return { tone: 'error', title: text('Screen unavailable'), detail: text('Choose a screen') };

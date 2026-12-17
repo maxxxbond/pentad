@@ -3,12 +3,16 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/instant-replay.mjs" as Rules
+import "../../logic/timeline.mjs" as Timeline
 
 // The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
 // trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
 // the island shows their progress too; the hub stays open and lists them under the buttons
 // (ClipExports.qml) with the finished file to watch, so another format can be started meanwhile. Copy puts the whole clip on the clipboard as a file. In the game hub a gamepad works it
 // too: `rows` are its focus stops (HubTab), on the picture left and right wind the clip and A plays,
+// The clip's moments (logic/timeline.mjs) sit on the range bar: highlights, marks, loud moments, voice
+// notes, screenshots and the game diagnostics' stutters. N and P jump to the next and previous one, a
+// row under the bar names the one at the playhead and cuts the clip around it.
 // on a trim handle A picks it up and the d-pad moves it; X plays from anywhere (GameHubReplays).
 Item {
     id: root
@@ -41,7 +45,8 @@ Item {
             list.push(versionRepeater.itemAt(index));
         return list.filter(Boolean);
     }
-    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle], exportButtons]).concat(exports.stops)
+    readonly property var momentStops: marks.length ? [previousMoment, nextMoment].concat(aroundButton.visible ? [aroundButton] : []).concat(noteButton.visible ? [noteButton] : []) : []
+    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle]]).concat(momentStops.length ? [momentStops] : []).concat([exportButtons]).concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -61,8 +66,59 @@ Item {
     // Set for a picture of the editor with no clip to play.
     property real previewDuration: 0
 
+    // The clip's moments: read from the timeline once its length is known (marks come by time, and
+    // some only after the game closed, so every open reads them again).
+    readonly property var readMarks: capture && services.instantReplay && services.instantReplay.clipMarks ? services.instantReplay.clipMarks[path] || [] : []
+    // Set for a picture of the editor: marks as the timeline helper prints them.
+    property var previewMarks: null
+    readonly property var clipSpan: capture && typeof capture === 'object' ? Timeline.clipWindow(capture, duration) : null
+    readonly property var marks: Timeline.marksInClip(previewMarks || readMarks, clipSpan, duration, t)
+    readonly property real playhead: player ? player.position : previewPosition
+    property real previewPosition: 0
+    // The moment the playhead is at: the nearest within five seconds.
+    readonly property int currentMark: {
+        let best = -1;
+        for (let index = 0; index < marks.length; index++) {
+            const distance = Math.abs(marks[index].at - playhead);
+            if (distance <= 5 && (best < 0 || distance < Math.abs(marks[best].at - playhead)))
+                best = index;
+        }
+        return best;
+    }
+    readonly property int shownMark: trim.hovered >= 0 ? trim.hovered : currentMark
+    readonly property var shown: shownMark >= 0 && shownMark < marks.length ? marks[shownMark] : null
+    function askMarks() {
+        if (!clipSpan || !visible || previewMarks || !services.instantReplay || typeof services.instantReplay.marksFor !== 'function')
+            return;
+        services.instantReplay.marksFor(capture, duration);
+    }
+    onClipSpanChanged: Qt.callLater(askMarks)
+    onVisibleChanged: Qt.callLater(askMarks)
+    function jumpTo(mark) {
+        if (!mark || !player)
+            return;
+        player.seek(Timeline.playFrom(mark));
+        if (!player.playing)
+            player.play();
+    }
+    function stepMoment(direction) {
+        jumpTo(Timeline.stepMark(marks, playhead, direction));
+    }
+    function keepAround(mark) {
+        if (!mark || !hasRange)
+            return;
+        const range = Timeline.rangeAround(mark.at, duration);
+        start = range.start;
+        end = range.end;
+        if (player)
+            player.seek(start);
+    }
+
     function t(source, args) {
         return typeof services.text === 'function' ? services.text(source, args) : source;
+    }
+    function plural(count, one, other) {
+        return typeof services.plural === 'function' ? services.plural(count, one, other, { count: count }) : (count === 1 ? one : other).replace('{count}', count);
     }
     function icon(symbol) {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
@@ -165,6 +221,10 @@ Item {
         case Qt.Key_O:
             if (hasRange && at > start)
                 end = Math.min(duration, at);
+            return true;
+        case Qt.Key_N:
+        case Qt.Key_P:
+            stepMoment(event.key === Qt.Key_N ? 1 : -1);
             return true;
         }
         return false;
@@ -324,7 +384,12 @@ Item {
             total: root.duration
             start: root.start
             end: root.end
-            position: root.player ? root.player.position : root.start
+            position: root.player ? root.player.position : root.previewPosition > 0 ? root.previewPosition : root.start
+            marks: root.marks
+            current: root.currentMark
+            onMarkPressed: function (index) {
+                root.jumpTo(root.marks[index]);
+            }
             startName: root.t('Start of the clip')
             endName: root.t('End of the clip')
             onRangeMoved: function (from, to) {
@@ -363,6 +428,97 @@ Item {
                 solid: true
                 color: Theme.tokens.textMuted
                 text: Rules.formatClock(root.end, true)
+            }
+        }
+
+        // The moment at the playhead: back and forward between moments, what it is, and the clip cut
+        // around it (or a voice note to hear).
+        Item {
+            id: momentRow
+            width: parent.width
+            height: Metrics.controlMedium
+            visible: root.marks.length > 0
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: previousMoment
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Metrics.controlMedium
+                restFill: Theme.tokens.surfaceOverlay
+                iconSource: root.icon('media/skip-previous')
+                iconSize: Metrics.statusIcon
+                accessibleName: root.t('Previous moment')
+                onClicked: root.stepMoment(-1)
+                HubFocusRing { shown: root.focusedItem === previousMoment }
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: nextMoment
+                anchors.left: previousMoment.right
+                anchors.leftMargin: Metrics.space2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Metrics.controlMedium
+                restFill: Theme.tokens.surfaceOverlay
+                iconSource: root.icon('media/skip-next')
+                iconSize: Metrics.statusIcon
+                accessibleName: root.t('Next moment')
+                onClicked: root.stepMoment(1)
+                HubFocusRing { shown: root.focusedItem === nextMoment }
+            }
+            Rectangle {
+                id: momentDot
+                anchors.left: nextMoment.right
+                anchors.leftMargin: Metrics.space4
+                anchors.verticalCenter: parent.verticalCenter
+                // On the middle of the figures beside it, which sit a pixel above the box's centre.
+                anchors.verticalCenterOffset: -1
+                visible: !!root.shown
+                width: 10
+                height: 10
+                radius: width / 2
+                readonly property string tone: root.shown ? root.shown.tone : 'muted'
+                color: tone === 'accent' ? Theme.tokens.accent : tone === 'strong' ? Theme.tokens.textStrong : tone === 'warning' ? Theme.tokens.warning : tone === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
+            }
+            PentadText {
+                anchors.left: root.shown ? momentDot.right : nextMoment.right
+                anchors.leftMargin: root.shown ? Metrics.space2 : Metrics.space4
+                anchors.right: momentActions.left
+                anchors.rightMargin: Metrics.space3
+                anchors.verticalCenter: parent.verticalCenter
+                // Not solid: centred like the buttons' labels beside it.
+                role: 'body'
+                color: root.shown ? Theme.tokens.text : Theme.tokens.textMuted
+                text: root.shown ? Rules.formatClock(root.shown.at) + '  ·  ' + root.shown.text
+                    : root.plural(root.marks.length, '{count} moment on this clip', '{count} moments on this clip')
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+            Row {
+                id: momentActions
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: noteButton
+                    visible: !!root.shown && root.shown.kind === 'note' && !!root.shown.detail && typeof root.shown.detail.audio === 'string'
+                    restFill: Theme.tokens.surfaceOverlay
+                    leadingIcon: root.icon('media/mic')
+                    text: root.t('Hear the note')
+                    onClicked: root.services.instantReplay.playNote(root.shown.detail.audio)
+                    HubFocusRing { shown: root.focusedItem === noteButton }
+                }
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: aroundButton
+                    visible: !!root.shown
+                    restFill: Theme.tokens.surfaceOverlay
+                    leadingIcon: root.icon('tools/content-cut')
+                    text: root.t('Keep this moment')
+                    accessibleName: root.t('Keep 10 seconds before this moment and 5 after')
+                    onClicked: root.keepAround(root.shown)
+                    HubFocusRing { shown: root.focusedItem === aroundButton }
+                }
             }
         }
 

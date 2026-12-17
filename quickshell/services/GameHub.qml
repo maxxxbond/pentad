@@ -223,6 +223,9 @@ QtObject {
         }
     }
     function takeMoment(event) {
+        // Every moment an adapter catches is a mark on the replay timeline, also when no clip is saved for it.
+        if (live && instantReplay && typeof instantReplay.writeMark === "function" && event && typeof event.label === "string" && event.label)
+            instantReplay.writeMark("highlight", event.label, { source: "adapter" });
         if (!highlightsWanted || !instantReplay) return false;
         const step = Adapters.decideMoment(limiter, event, Date.now(), settings.highlightWeight);
         limiter = step.limiter;

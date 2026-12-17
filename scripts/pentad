@@ -15,6 +15,7 @@ usage() {
     '  pentad play [--dry-run] -- COMMAND...   (Steam launch option: pentad play -- %command%)' \
     '  pentad game-hook <apply|remove|status>' \
     '  pentad adapter <check DIR|test DIR|run ID [--record FILE]>   (game adapters, see packages/game-adapters/v1)' \
+    '  pentad timeline <mark KIND LABEL [--detail JSON] [--at MS]|read --from MS --to MS>   (marks on the replay timeline)' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
     '  pentad ping [--development | --path INSTALL_ROOT]' \
     '  pentad screenshot <capture|edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
@@ -108,6 +109,14 @@ if [ "$command_name" = adapter ]; then
   adapter_helper=$(helper_path pentad_game_adapters.py "$default_root") || exit 1
   case "${1-}" in
     check|test|run) exec python3 "$adapter_helper" "$@" ;;
+    *) usage >&2; exit 2 ;;
+  esac
+fi
+if [ "$command_name" = timeline ]; then
+  command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required for the replay timeline." >&2; exit 127; }
+  timeline_helper=$(helper_path pentad_timeline.py "$default_root") || exit 1
+  case "${1-}" in
+    mark|read) exec python3 "$timeline_helper" "$@" ;;
     *) usage >&2; exit 2 ;;
   esac
 fi

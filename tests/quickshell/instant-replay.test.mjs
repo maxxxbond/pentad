@@ -17,7 +17,7 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
   assert.equal(defaults.interface.replayBuffer, false);
   const settings = replaySettings({});
   assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark' });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false });
   assert.equal(shouldRecord(settings, true), false);
   const on = replaySettings({ replayBuffer: true });
   assert.equal(shouldRecord(on, false), false, 'no game open, nothing kept');
@@ -30,7 +30,7 @@ test('wrong replay values fall back for the service and are refused in the docum
     replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9', replayAudioSource: 'chat', replayPerGame: 'yes',
     replayFolderLimit: 7, replayCopy: 1, replaySound: 'on', replayIndicator: null, replayBrand: 'gold' }),
     { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark' });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false });
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 1200, replayMic: true,
     replayQuality: 'ultra', replayFps: 120, replayCodec: 'av1' })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ replayFps: 144 })).ok, false);
@@ -246,7 +246,8 @@ test('a saved clip shows in the island, stays longer and opens the clip editor o
 });
 
 test('game capture keys are capture hotkeys where gamers expect them', () => {
-  const keys = { 'capture-replay': 'Alt+F10', 'capture-game-record': 'Alt+F9', 'capture-game-screenshot': 'Alt+F1', 'game-overlay': 'Alt+Z' };
+  const keys = { 'capture-replay': 'Alt+F10', 'capture-game-record': 'Alt+F9', 'capture-game-screenshot': 'Alt+F1',
+    'capture-game-mark': 'Alt+F8', 'capture-game-note': 'Alt+F7', 'game-overlay': 'Alt+Z' };
   for (const id of Object.keys(keys)) {
     const item = findAction(ACTIONS, id);
     assert.equal(item.group, 'capture', id);
