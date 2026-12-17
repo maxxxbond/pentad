@@ -283,7 +283,7 @@ Item {
                 PentadText {
                     width: parent.width
                     visible: text !== ""
-                    text: root.activity && root.activity.totalSeconds > 0 ? root.text("{minutes} min timer", {
+                    text: root.activity && root.activity.totalSeconds > 0 ? root.text(root.activity.kind === "timer" ? "{minutes} min timer" : root.activity.kind === "focus" ? "{minutes} min session" : "{minutes} min break", {
                         minutes: Math.round(root.activity.totalSeconds / 60)
                     }) + (root.activity.status === "paused" ? " · " + root.text("paused") : "") : ""
                     role: "caption"
