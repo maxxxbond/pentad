@@ -18,6 +18,9 @@ Item {
     property string text: ""
     property string detail: ""
     property string sizeMode: "auto"
+    // Off the bar: hang the bubble above its item, neck down, for controls at the bottom of a panel
+    // where a bubble below would cover the field under them.
+    property bool above: false
     property bool animateContent: true
     property int delay: Metrics.tooltipDelay
     property bool ready: false
@@ -264,11 +267,11 @@ Item {
             }
         }
         anchor.rect.y: root.bar ? root.bar.height
-            : root.anchorItem ? root.anchorItem.height : 0
+            : root.above ? 0 : root.anchorItem ? root.anchorItem.height : 0
         anchor.rect.width: 1
         anchor.rect.height: 1
         anchor.edges: Edges.Top | Edges.Left
-        anchor.gravity: Edges.Bottom | Edges.Right
+        anchor.gravity: !root.bar && root.above ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Right
         anchor.adjustment: PopupAdjustment.SlideX
 
         TextMetrics { id: requestedTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.text }
@@ -336,6 +339,7 @@ Item {
                 opacity: root.bar ? 1 : root.exposure
                 containsMode: Shape.FillContains
                 preferredRendererType: Shape.CurveRenderer
+                transform: Scale { origin.y: tooltipShape.height / 2; yScale: !root.bar && root.above ? -1 : 1 }
                 ShapePath {
                     fillColor: Theme.tokens.surface
                     strokeColor: "transparent"
@@ -344,11 +348,13 @@ Item {
             }
             Item {
                 x: root.bar ? bubble.geometry.contentLeft + bubble.barTextPadding : 18
-                y: root.bar ? bubble.barVerticalPadding : bubble.geometry.bodyTop + 8 - 4 * (1 - root.exposure)
+                y: root.bar ? bubble.barVerticalPadding
+                    : root.above ? 10 + 4 * (1 - root.exposure) : bubble.geometry.bodyTop + 8 - 4 * (1 - root.exposure)
                 width: parent ? (root.bar
                     ? Math.max(0, bubble.geometry.contentRight - bubble.geometry.contentLeft - 2 * bubble.barTextPadding)
                     : Math.max(0, parent.width - 36)) : 0
-                height: parent ? (root.bar ? Math.max(0, parent.height - 2 * bubble.barVerticalPadding) : parent.height - y - 10) : 0
+                height: parent ? (root.bar ? Math.max(0, parent.height - 2 * bubble.barVerticalPadding)
+                    : root.above ? parent.height - 18 - bubble.geometry.bodyTop : parent.height - y - 10) : 0
                 clip: true
                 Item {
                     id: textStack
