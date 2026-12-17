@@ -447,6 +447,11 @@ export const pages = [
           help: 'Drag widgets between the bar and the menus, right on the desktop.',
           keywords: ['arrange', 'drag', 'move', 'sections', 'place', 'bar', 'menu'] },
       ] },
+      { id: 'leftPanel', label: 'Left panel', items: [
+        toggle('assistantChat', 'interface', 'assistantChat', 'Chat with Pentad', true, {
+          help: 'Off, the left panel is only the tools you pick by hand, and nothing you type there goes to a model.',
+          keywords: ['chat', 'assistant', 'ask', 'ai', 'model', 'left panel', 'sidebar', 'tools only', 'disable'] }),
+      ] },
       { id: 'catalog', label: 'Catalog',
         help: 'The switch turns a widget on, the gear opens its settings, dragging changes its order on the bar.',
         items: [

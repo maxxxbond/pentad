@@ -32,7 +32,8 @@ Item {
     readonly property var allRows: Feed.feedRows({
         jobs: services.jobs ? services.jobs.jobs : [],
         changes: services.config && services.config.documents ? services.config.documents.changes : null,
-        threads: assistant ? assistant.threads : [],
+        // With the chat turned off its threads leave the journal too; they come back with it.
+        threads: assistant && assistant.active ? assistant.threads : [],
         now: root.now,
         text: root.t,
         tr: services.i18n
