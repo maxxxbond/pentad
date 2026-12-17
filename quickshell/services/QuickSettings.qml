@@ -27,6 +27,8 @@ QtObject {
     property var jobs: []
     // Views that show this state right now; the periodic refresh runs only while one does.
     property var consumers: []
+    // Programs that failed to start, by name, with the time: { tailscale: 1700000000000 }.
+    property var missingTools: ({})
     readonly property var adapter: preview || safeMode ? null : Bluetooth.defaultAdapter
     // Keep device lists stable when a VPN read, an error or a busy flag changes.
     readonly property var bluetoothSnapshot: Rules.bluetoothState(adapter)
@@ -269,6 +271,11 @@ QtObject {
             startNext();
             return;
         }
+        // A refresh skips a program that is not installed; what the user asks for is always tried.
+        if (job.mode === "refresh" && Rules.toolRests(missingTools, job.commands[job.index][0], Date.now())) {
+            advanceCommand(job, null);
+            return;
+        }
         const worker = commandWorker.createObject(root, { requestId: job.requestId, argv: job.commands[job.index] });
         if (!worker) {
             if (job.mode === "refresh") {
@@ -289,6 +296,11 @@ QtObject {
         if (!worker || worker !== process) return;
         const output = worker.outputText;
         const requestId = worker.requestId;
+        if (!worker.startedOnce && reason === "unavailable")
+            missingTools = Object.assign({}, missingTools, { [worker.argv[0]]: Date.now() });
+        else if (worker.startedOnce && missingTools[worker.argv[0]] !== undefined) {
+            const known = Object.assign({}, missingTools); delete known[worker.argv[0]]; missingTools = known;
+        }
         process = null;
         worker.deadline.stop(); worker.destroy();
         const job = jobs.length ? jobs[0] : null;

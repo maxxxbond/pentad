@@ -27,14 +27,14 @@ function service(name, properties) {
 const timer = () => ({ stop() {}, restart() {}, destroy() {} });
 const worker = (_, options) => ({
   ...options, deadline: timer(), startDeadline: timer(), commandDeadline: timer(), retry: timer(),
-  outputText: '', destroy() {}, signal() {},
+  outputText: '', startedOnce: true, destroy() {}, signal() {},
 });
 const profile = { uuid: 'work', name: 'Work', active: true };
 const tailscale = { uuid: 'tailscale', kind: 'tailscale', name: 'Tailscale', active: true };
 
 function quick() {
   const ctx = service('QuickSettings', {
-    Rules, process: null, jobs: [], generation: 0, airplane: false, restoreRadios: null, commandWorker: { createObject: worker },
+    Rules, process: null, jobs: [], generation: 0, missingTools: {}, airplane: false, restoreRadios: null, commandWorker: { createObject: worker },
     bluetoothDeadline: timer(), pairDeadline: timer(), bluetoothDeviceTarget: null,
     vpnAvailable: true, vpnProfiles: [profile, tailscale], adapter: { enabled: true, devices: { values: [] } },
   });
@@ -56,6 +56,32 @@ test('VPN verification distinguishes an unreadable active list from a confirmed 
     assert.equal(work && work.active, ok ? false : undefined, 'unknown is neither active nor disconnected');
     assert.equal(ctx.vpnProfiles.find(item => item.kind === 'tailscale').active, true, 'nmcli cannot report Tailscale');
   }
+});
+
+test('a refresh leaves out a program that is not installed until its rest is over', () => {
+  const ctx = quick();
+  const started = [];
+  const create = ctx.commandWorker.createObject;
+  ctx.commandWorker = { createObject(parent, options) { started.push(options.argv[0]); return create(parent, options); } };
+  ctx.refresh();
+  // nmcli is not installed: its three probes fail to start. The others answer.
+  while (ctx.process) {
+    const missing = ctx.process.argv[0] === 'nmcli';
+    ctx.process.startedOnce = !missing;
+    ctx.reply('', !missing);
+  }
+  assert.deepEqual(started, ['nmcli', 'hyprctl', 'hyprctl', 'tailscale'], 'the second and third nmcli probes of the same refresh already rest');
+  assert.deepEqual(Object.keys(ctx.missingTools), ['nmcli']);
+  started.length = 0;
+  ctx.refresh();
+  while (ctx.process) ctx.reply('');
+  assert.deepEqual(started, ['hyprctl', 'hyprctl', 'tailscale']);
+  ctx.missingTools = { nmcli: Date.now() - Rules.MISSING_TOOL_REST_MS - 1 };
+  started.length = 0;
+  ctx.refresh();
+  while (ctx.process) ctx.reply('');
+  assert.equal(started.filter(name => name === 'nmcli').length, 3, 'tried again after the rest, and found');
+  assert.deepEqual(Object.keys(ctx.missingTools), [], 'a program that starts is no longer held back');
 });
 
 test('a partial VPN refresh does not present unverified profiles as disconnected', () => {
