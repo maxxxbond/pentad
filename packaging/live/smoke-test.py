@@ -6,8 +6,9 @@
 It talks to the guest through the QEMU guest agent (qemu-guest-agent is on the image), so nothing has to be
 typed into the VM. OUT_DIR gets screenshots, the session log, the journal and a summary. The VM has a plain
 virtio GPU without 3D, so Hyprland renders in software there; on real hardware it is faster.
-Exit status: 0 when the live user is logged in, Hyprland runs, and Pentad answers its IPC ping
-in normal mode through a short warm-up. This does not test individual widgets.
+Exit status: 0 when the live user is logged in, Hyprland runs, Pentad answers its IPC ping
+in normal mode through a short warm-up, and the installer (Calamares) opens in the session and is still
+running after a while. This does not test individual widgets or an installation.
 """
 
 from __future__ import annotations
@@ -135,25 +136,51 @@ pgrep -u liveuser -x Hyprland >/dev/null && echo hyprland=yes || echo hyprland=n
 
 PING = r"""
 uid=$(id -u liveuser) || exit 1
-exec runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+# Quickshell finds its instances per display, so the ping runs on the session's Wayland display.
+display=$(cd "/run/user/$uid" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1)
+exec runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" WAYLAND_DISPLAY="$display" \
   timeout --kill-after=1s 5s /usr/bin/pentad ping --path /usr/share/pentad/quickshell
+"""
+
+INSTALLER_START = r"""
+uid=$(id -u liveuser) || exit 1
+display=$(cd "/run/user/$uid" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1)
+[ -n "$display" ] || { echo 'no Wayland display'; exit 1; }
+setsid runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" WAYLAND_DISPLAY="$display" \
+  pentad-install > /tmp/pentad-install-test.log 2>&1 < /dev/null &
+echo "started on $display"
+"""
+
+INSTALLER_CHECK = r"""
+pgrep -x calamares >/dev/null && echo installer=yes || { echo installer=no; tail -n 60 /tmp/pentad-install-test.log; exit 1; }
 """
 
 COLLECT = r"""
 echo '== versions'; cat /home/liveuser/iso_package_versions
 echo '== processes'; ps -eo pid,user,etimes,args --sort=etimes | grep -E 'Hyprland|quickshell|qs |pentad' | grep -v grep
 echo '== pentad ping'
-uid=$(id -u liveuser) && runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" \
-  timeout --kill-after=1s 5s /usr/bin/pentad ping --path /usr/share/pentad/quickshell
+uid=$(id -u liveuser)
+display=$(cd "/run/user/$uid" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1)
+runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" WAYLAND_DISPLAY="$display" \
+  timeout --kill-after=1s 20s /usr/bin/pentad ping --path /usr/share/pentad/quickshell 2>&1
+echo "exit status $?"
+echo '== quickshell instances'
+runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" timeout 10s qs list --all 2>&1
+echo '== quickshell log'
+runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" WAYLAND_DISPLAY="$display" \
+  timeout 15s qs log --path /usr/share/pentad/quickshell 2>&1 | grep -v '^ *$' | tail -n 120
 echo '== session log'; cat /tmp/pentad-live-session.log 2>&1 | tail -n 200
 echo '== GPU'; ls -l /dev/dri 2>&1
 echo '== failed units'; systemctl --failed --no-legend 2>&1
+echo '== installer'; pgrep -a calamares; tail -n 120 /tmp/pentad-install-test.log 2>&1
+tail -n 80 /root/.cache/calamares/session.log 2>&1
 """
 
 
 CHECK_INTERVAL = 10.0
 WARMUP = 30.0  # keep sampling while the shell draws the welcome tour
 PROBE_TIMEOUT = 8.0
+INSTALLER_WAIT = 40.0
 EMPTY_STATE = {"login": "no", "hyprland": "no", "pentad": "no"}
 
 
@@ -270,6 +297,19 @@ def main() -> int:
                 screenshot(qmp_path, args.out / "1-boot-menu.png", min(10.0, remaining))
             state, booted, ready = wait_session(vm, qga_path, deadline)
             screenshot(qmp_path, args.out / "2-session.png")
+            state["installer"] = "no"
+            # The installer is tried whenever the session is up, so its screenshot exists even when
+            # Pentad's ping failed; the result still needs both.
+            if booted and state["login"] == state["hyprland"] == "yes":
+                code, output, error = try_guest_run(qga_path, INSTALLER_START, timeout=30)
+                print(output + error)
+                # Calamares checks the disks and the network before it shows its first page.
+                time.sleep(INSTALLER_WAIT)
+                code, output, error = try_guest_run(qga_path, INSTALLER_CHECK, timeout=30)
+                print(output + error)
+                state["installer"] = "yes" if code == 0 else "no"
+                screenshot(qmp_path, args.out / "3-installer.png")
+                ready = ready and state["installer"] == "yes"
             if booted:
                 _, report, error = try_guest_run(qga_path, COLLECT, timeout=30)
                 (args.out / "guest-report.txt").write_text(report + error, encoding="utf-8")

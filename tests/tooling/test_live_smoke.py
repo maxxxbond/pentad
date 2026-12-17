@@ -209,6 +209,30 @@ class LiveSmokeTest(unittest.TestCase):
                 self.vm.terminate.assert_called_once()
                 self.vm.wait.assert_called_once_with(timeout=20)
 
+    def test_entry_point_requires_the_installer_to_stay_open(self):
+        for opens in (False, True):
+            with self.subTest(opens=opens), tempfile.TemporaryDirectory() as out:
+                self.clock.seconds = 0.0
+                self.vm.reset_mock()
+
+                def fake_guest(path, script, timeout):
+                    if script == smoke.STATE:
+                        return SESSION
+                    if script == smoke.PING:
+                        return 0, json.dumps(LIVE), ""
+                    if script == smoke.INSTALLER_CHECK:
+                        return (0, "installer=yes\n", "") if opens else (1, "installer=no\n", "")
+                    return 0, "diagnostic fixture\n", ""
+
+                with patch.object(smoke.sys, "argv", [str(SOURCE), str(Path(out, "read-only.iso")), out, "--timeout", "45"]), \
+                     patch.object(smoke.shutil, "which", return_value="/fake-qemu"), \
+                     patch.object(smoke.subprocess, "Popen", return_value=self.vm), patch.object(smoke, "screenshot"), \
+                     patch.object(smoke, "guest_alive", return_value=True), patch.object(smoke, "guest_run", side_effect=fake_guest):
+                    self.assertEqual(smoke.main(), 0 if opens else 1)
+                summary = json.loads(Path(out, "summary.json").read_text())
+                self.assertEqual((summary["installer"], summary["ready"]), ("yes" if opens else "no", opens))
+                self.vm.terminate.assert_called_once()
+
     def test_entry_point_cleans_up_when_interrupted(self):
         with tempfile.TemporaryDirectory() as out, \
              patch.object(smoke.sys, "argv", [str(SOURCE), "read-only.iso", out]), \

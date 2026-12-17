@@ -1,0 +1,10 @@
+#!/bin/bash
+# Once the live session is up, offers the installer in a notification (Pentad shows it); the action opens it.
+# Late enough not to cover the welcome tour while it is read.
+sleep 90
+# Not when the installer is already open.
+pgrep -x calamares >/dev/null && exit 0
+action=$(notify-send --app-name='Pentad live' --icon=pentad-install --wait \
+  --action=install='Install' 'Keep Pentad?' \
+  'Install it on this computer with Install Pentad, also found in search (Super).' 2>/dev/null)
+[ "$action" = install ] && exec pentad-install

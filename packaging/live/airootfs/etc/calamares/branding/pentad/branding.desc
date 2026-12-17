@@ -1,0 +1,35 @@
+# Pentad branding for Calamares: names, the emerald Mosaic mark, Pentad's dark palette.
+---
+componentName:  pentad
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
+windowExpanding: normal
+windowSize: 1040px,720px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "Pentad"
+    shortProductName:    "Pentad"
+    version:             "${PENTAD_VERSION}"
+    shortVersion:        "${PENTAD_VERSION}"
+    versionedName:       "Arch Linux with Hyprland and Pentad ${PENTAD_VERSION}"
+    shortVersionedName:  "Pentad ${PENTAD_VERSION}"
+    bootloaderEntryName: "Pentad"
+    productUrl:          "https://github.com/maxxxbond/pentad"
+    supportUrl:          "https://github.com/maxxxbond/pentad/issues"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+
+style:
+    SidebarBackground:        "#191D18"
+    SidebarText:              "#989F93"
+    SidebarTextCurrent:       "#F2F4F1"
+    SidebarBackgroundCurrent: "#242A22"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
