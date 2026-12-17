@@ -126,9 +126,8 @@ Item {
             // With nothing playing the player keeps its place to start music, unless that is switched off.
             music: !!musicPlayer.player || !(stashServices && stashServices.config && stashServices.config.documents.interface && stashServices.config.documents.interface.idlePlayer === false),
             agenda: !!organizer,
-            // Focus is a process here: it shows while a session or its break runs, and starts from the
-            // right panel.
-            focus: !!stashServices.focusSessions && stashServices.focusSessions.phase !== "idle",
+            // A focus session is one of the row's items with a scene of its own, as the timer is.
+            focus: false,
             stash: false,
             weather: !!weatherSettings && !!stashServices.weather,
             send: sendTarget !== "",
@@ -326,16 +325,17 @@ Item {
             activity: !!(stashServices && stashServices.toolWorkspace && stashServices.popups),
             notifications: !!(stashServices && stashServices.popups),
             steam: !!(stashServices && stashServices.gameHub),
-            report: !!(stashServices && stashServices.gameDiagnostics)
+            report: !!(stashServices && stashServices.gameDiagnostics),
+            focus: !!focusSessions
         })
-    // A starter in the row: focus shows as its card under the player, the timer as its own item; a
+    // A starter in the row: focus and the timer show as their own items; a
     // recording first picks what to record, so the notch steps out of its way.
     function startFromRow(what) {
         if (readOnly)
             return;
         if (what === "focus" && focusSessions) {
             focusSessions.start();
-            pickScene("music");
+            pickScene("focus");
         } else if (what === "timer" && services.activity) {
             services.activity.timerCommand("start");
             pickScene("timer");
@@ -365,6 +365,8 @@ Item {
             closeRequested();
         } else if (id.indexOf("timer-") === 0 && services.activity) {
             services.activity.timerCommand(id.slice(6));
+        } else if (id === "end-focus" && focusSessions) {
+            focusSessions.toggle();
         } else if (id === "show-notifications" && stashServices.popups) {
             stashServices.popups.open("right", outputId);
             if (stashServices.gameMode)

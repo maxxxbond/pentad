@@ -309,11 +309,11 @@ export const LYRICS_HEIGHT = 2 * SMALL_HEIGHT + GAP - PLAYER_HEIGHT;
 export const BAND_COLUMNS = 4;
 
 // The island's activities that get a scene of their own in the notch, most urgent first: what needs
-// you, then a recording or a shared screen, a running game, the timer, then work (a tool, colours,
-// downloads, file jobs). Focus has its own card, music its player, and passing notices (a result, a
-// device) stay on the island.
+// you, then a recording or a shared screen, a running game, a focus session, the timer, then work (a
+// tool, colours, downloads, file jobs). Music has its player, and passing notices (a result, a device)
+// stay on the island.
 export const PROCESS_MAX = 4;
-const PROCESS_ORDER = Object.freeze(['game-crash', 'game-lag', 'game-missed', 'recording', 'screen-share', 'game', 'timer', 'tool', 'recolor',
+const PROCESS_ORDER = Object.freeze(['game-crash', 'game-lag', 'game-missed', 'recording', 'screen-share', 'game', 'focus', 'focus-break', 'timer', 'tool', 'recolor',
   'downloads', 'file-jobs']);
 export function centerProcesses(activities) {
   const list = Array.isArray(activities) ? activities : [];
@@ -343,8 +343,7 @@ export function notchTabs(activities, music, important) {
   return tabs;
 }
 // What the notch can start, offered in the row after what runs, so the row is never one lonely tab:
-// a press starts it, and its own item (the timer's, the recording's) or card (focus, under the player)
-// takes over. `runs` is the kind that shows once it runs; a starter steps aside while that runs.
+// a press starts it, and its own item (the session's, the timer's, the recording's) takes over. `runs` is the kind that shows once it runs; a starter steps aside while that runs.
 export const NOTCH_STARTERS = Object.freeze([
   Object.freeze({ start: 'focus', label: 'Focus', icon: 'focus', runs: 'focus' }),
   Object.freeze({ start: 'timer', label: 'Timer', icon: 'activity/timer', runs: 'timer' }),
@@ -445,6 +444,16 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       if (can.timer && activity.status === 'paused') actions.push({ id: 'timer-resume', label: 'Resume', icon: 'media/play-arrow', tone: 'primary' });
       else if (can.timer && activity.status === 'running') actions.push({ id: 'timer-pause', label: 'Pause', icon: 'media/pause', tone: '' });
       if (can.timer) actions.push({ id: 'timer-reset', label: 'Stop', icon: 'activity/stop-circle', tone: '' });
+      break;
+    }
+    case 'focus':
+    case 'focus-break': {
+      // The timer's own ring: a session is time running out too, with one way to end it.
+      layout = 'ring';
+      hero = formatTimer(activity.remainingSeconds);
+      const total = Number(activity.totalSeconds);
+      if (total > 0) progress = 1 - Math.max(0, Number(activity.remainingSeconds) || 0) / total;
+      if (can.focus) actions.push({ id: 'end-focus', label: activity.kind === 'focus' ? 'End focus' : 'End break', icon: 'activity/stop-circle', tone: '' });
       break;
     }
     case 'downloads':

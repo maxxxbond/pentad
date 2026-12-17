@@ -216,7 +216,8 @@ Item {
             renderType: Text.NativeRendering
         }
 
-        // The sources: round marks under a song, named capsules when nothing came before.
+        // The sources: round marks in one row with the disc that adds one, under a song or under
+        // "Nothing playing" alike, so the row never wraps and looks the same in both states.
         Flow {
             objectName: "center-music-sources"
             width: parent.width
@@ -243,8 +244,7 @@ Item {
                     width: glyph ? controlHeight : implicitWidth
                     restFill: Theme.tokens.layerWell
                     enabled: !root.readOnly
-                    iconSource: root.resumable ? root.markOf(modelData) : ""
-                    leadingIcon: root.resumable ? "" : root.markOf(modelData)
+                    iconSource: root.markOf(modelData)
                     text: name
                     accessibleName: root.text("Open {name}", {
                         name: sourceButton.name

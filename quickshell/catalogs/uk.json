@@ -2626,6 +2626,8 @@
     "Applying colors": "Застосовую кольори",
     "Finished": "Готово",
     "paused": "пауза",
+    "{minutes} min session": "Сесія на {minutes} хв",
+    "{minutes} min break": "Перерва на {minutes} хв",
     "Timer": "Таймер",
     "Phone": "Телефон",
     "Find my phone": "Знайти телефон",

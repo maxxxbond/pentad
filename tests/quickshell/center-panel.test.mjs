@@ -289,7 +289,7 @@ test('the notch lists what runs now, music first, and shows one scene with its a
     { kind: 'downloads', count: 1 }, { kind: 'focus' }, { kind: 'recording', elapsedSeconds: 4 },
     { kind: 'charging', percent: 50 }, { kind: 'timer', status: 'running' }, { kind: 'file-jobs', count: 2 },
     { kind: 'tool', tool: 'ocr' }]);
-  assert.deepEqual(list.map(item => item.kind), ['recording', 'timer', 'tool', 'downloads']);
+  assert.deepEqual(list.map(item => item.kind), ['recording', 'focus', 'timer', 'tool']);
   assert.deepEqual(logic.centerProcesses(null), []);
   assert.equal(logic.opensScene({ kind: 'recording' }), true);
   assert.equal(logic.opensScene({ kind: 'tool-result' }), false);
@@ -350,4 +350,18 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.equal(game.actions[0].label, 'Save last 30 s');
   assert.equal(logic.sceneView({ kind: 'charging' }), null);
   assert.equal(logic.nowSheet().band.includes('now'), false);
+});
+
+test('a focus session is a row item with its own ring, not a card beside the player', async () => {
+  const Panel = await import('../../quickshell/logic/center-panel.mjs');
+  const focus = { kind: 'focus', remainingSeconds: 1498, totalSeconds: 1500 };
+  const tabs = Panel.notchTabs([focus], true, null);
+  assert.deepEqual(tabs.map(tab => tab.key), ['music', 'focus']);
+  const row = Panel.withStarters(tabs, { focus: true, timer: true, recording: true }, { focus: true });
+  assert.ok(!row.some(tab => tab.key === 'start-focus'), 'no starter while the session runs');
+  const view = Panel.sceneView(focus, { focus: true });
+  assert.equal(view.layout, 'ring');
+  assert.equal(view.hero, '24:58');
+  assert.deepEqual(view.actions.map(action => action.id), ['end-focus']);
+  assert.equal(Panel.sceneView({ kind: 'focus-break', remainingSeconds: 60, totalSeconds: 300 }, { focus: true }).actions[0].label, 'End break');
 });
