@@ -4,6 +4,7 @@ import qs.theme
 import qs.components
 import "../../logic/instant-replay.mjs" as Rules
 import "../../logic/timeline.mjs" as Timeline
+import "../../logic/phone.mjs" as PhoneLogic
 
 // The game overlay's clip editor: the clip plays above a range bar, and the kept stretch becomes a
 // trimmed clip, a GIF or a vertical 9:16 video. Exports run as tool jobs (services/Jobs.qml), so
@@ -38,7 +39,7 @@ Item {
     property var versions: []
     property var versionLabel: path => ''
 
-    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy, folder, trash]
+    readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy].concat(phoneButton.visible ? [phoneButton] : []).concat([linkButton, folder, trash]).concat(linkPanel.visible ? [stopLink] : [])
     readonly property var versionChips: {
         const list = [];
         for (let index = 0; index < versionRepeater.count; index++)
@@ -93,7 +94,64 @@ Item {
         services.instantReplay.marksFor(capture, duration);
     }
     onClipSpanChanged: Qt.callLater(askMarks)
-    onVisibleChanged: Qt.callLater(askMarks)
+    onVisibleChanged: {
+        Qt.callLater(askMarks);
+        holdPhone();
+    }
+
+    // The phone paired through KDE Connect (services/Phone.qml): its list is read while the editor is open,
+    // and "To phone" sends the file shown now, an export as well as the clip.
+    readonly property var phoneService: services.phone || null
+    readonly property var phone: phoneService ? phoneService.primary : null
+    // '', 'sending', 'sent' or 'failed' for the file shown now.
+    property string phoneState: ''
+    function holdPhone() {
+        if (!phoneService)
+            return;
+        if (visible)
+            phoneService.acquire('clip-editor');
+        else
+            phoneService.release('clip-editor');
+    }
+    function sendToPhone() {
+        if (!PhoneLogic.can(phone, 'share') || path === '' || phoneState === 'sending')
+            return;
+        const sent = path;
+        phoneState = 'sending';
+        phoneService.share(phone.id, [Rules.fileUri(sent)], function (result) {
+            if (root.path !== sent)
+                return;
+            root.phoneState = result && result.ok ? 'sent' : 'failed';
+        });
+    }
+    // The phone link (services/InstantReplay.qml shareLink()) while it lends the file shown now.
+    readonly property var replay: services.instantReplay || null
+    readonly property bool linkShown: !!replay && replay.linkPath !== '' && replay.linkPath === path
+    onLinkShownChanged: linkNow = Date.now()
+    property double linkNow: Date.now()
+    readonly property int linkMinutes: replay && replay.linkUntil > 0 ? Math.max(1, Math.ceil((replay.linkUntil - linkNow) / 60000)) : 0
+    readonly property string linkTitle: {
+        const state = replay ? replay.linkState : '';
+        if (state === 'starting') return t('Starting the link…');
+        if (state === 'no-network') return t('No network connection');
+        if (state === 'missing' || state === 'failed') return t('Could not share this file');
+        return t('Open it on your phone');
+    }
+    readonly property string linkDetail: {
+        const state = replay ? replay.linkState : '';
+        if (state === 'no-network') return t('Connect to Wi‑Fi or a cable, then try again.');
+        if (state === 'missing' || state === 'failed' || state === 'starting') return '';
+        if (state === 'missing-qrencode') return t('Install qrencode to see a QR code; the link below works too.');
+        return plural(linkMinutes, 'Scan it with a phone on the same network. The link stops in {count} minute.', 'Scan it with a phone on the same network. The link stops in {count} minutes.');
+    }
+    Timer {
+        running: root.linkShown && root.visible
+        interval: 15000
+        repeat: true
+        onTriggered: root.linkNow = Date.now()
+    }
+    Component.onCompleted: holdPhone()
+    Component.onDestruction: if (phoneService) phoneService.release('clip-editor')
     function jumpTo(mark) {
         if (!mark || !player)
             return;
@@ -135,6 +193,7 @@ Item {
         start = 0;
         end = probed[path] > 0 ? probed[path] : 0;
         started = false;
+        phoneState = '';
         if (player)
             player.source = path ? 'file://' + path : '';
     }
@@ -600,6 +659,36 @@ Item {
             }
             PentadButton {
                 iconRasterScale: root.zoom
+                id: phoneButton
+                variant: 'quiet'
+                visible: PhoneLogic.can(root.phone, 'share')
+                leadingIcon: root.icon('devices/smartphone')
+                text: root.phoneState === 'sending' ? root.t('Sending…') : root.phoneState === 'sent' ? root.t('Sent') : root.phoneState === 'failed' ? root.t('Not sent') : root.t('To phone')
+                accessibleName: root.t('Send this file to {name}', {
+                    name: root.phone ? root.phone.name : ''
+                })
+                enabled: root.path !== '' && root.phoneState !== 'sending'
+                onClicked: root.sendToPhone()
+                HubFocusRing { shown: root.focusedItem === phoneButton }
+                Timer {
+                    running: root.phoneState === 'sent' || root.phoneState === 'failed'
+                    interval: 3000
+                    onTriggered: root.phoneState = ''
+                }
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: linkButton
+                variant: 'quiet'
+                leadingIcon: root.icon('tools/qr-code-2')
+                text: root.t('Phone link')
+                accessibleName: root.t('Show a QR code that opens this file on a phone on the same network')
+                enabled: root.path !== '' && !!root.replay && root.replay.linkHelper !== ''
+                onClicked: root.linkShown ? root.replay.stopLink() : root.replay.shareLink(root.path)
+                HubFocusRing { shown: root.focusedItem === linkButton }
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
                 id: folder
                 variant: 'quiet'
                 leadingIcon: root.icon('tools/folder-open')
@@ -639,6 +728,72 @@ Item {
                     function onPathChanged() {
                         trash.asking = false;
                     }
+                }
+            }
+        }
+        // The phone link: a QR code for the file shown now, served on this network for ten minutes.
+        Item {
+            id: linkPanel
+            width: parent.width
+            height: visible ? Math.max(linkCode.height, linkWords.implicitHeight) : 0
+            visible: root.linkShown
+            ContinuousSurface {
+                id: linkCode
+                visible: root.replay.linkSvg !== ''
+                width: visible ? 132 : 0
+                height: 132
+                extent: Metrics.radiusMedium
+                fill: Theme.tokens.textStrong
+                Accessible.role: Accessible.Graphic
+                Accessible.name: root.t('QR code')
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: Metrics.space2
+                    source: root.replay.linkSvg ? 'data:image/svg+xml,' + encodeURIComponent(root.replay.linkSvg) : ''
+                    sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+                    fillMode: Image.PreserveAspectFit
+                    smooth: false
+                    cache: false
+                }
+            }
+            Column {
+                id: linkWords
+                anchors.left: linkCode.right
+                anchors.leftMargin: linkCode.visible ? Metrics.space4 : 0
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Metrics.space2
+                PentadText {
+                    width: parent.width
+                    role: 'section'
+                    font.weight: Font.DemiBold
+                    color: Theme.tokens.textStrong
+                    text: root.linkTitle
+                }
+                PentadText {
+                    width: parent.width
+                    role: 'body'
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.Wrap
+                    text: root.linkDetail
+                }
+                PentadText {
+                    width: parent.width
+                    visible: root.replay.linkUrl !== ''
+                    role: 'caption'
+                    color: Theme.tokens.textMuted
+                    elide: Text.ElideMiddle
+                    wrapMode: Text.NoWrap
+                    text: root.replay.linkUrl
+                }
+                PentadButton {
+                    iconRasterScale: root.zoom
+                    id: stopLink
+                    restFill: Theme.tokens.surfaceOverlay
+                    leadingIcon: root.icon('close')
+                    text: root.replay.linkUrl !== '' ? root.t('Stop sharing') : root.t('Close')
+                    onClicked: root.replay.stopLink()
+                    HubFocusRing { shown: root.focusedItem === stopLink }
                 }
             }
         }

@@ -305,6 +305,55 @@ export function capturesOf(captures, game) {
   return game ? list.filter(capture => capture.game === game) : list;
 }
 
+// --- Moment tags ----------------------------------------------------------------------------------
+// What a game adapter caught in a clip ('3 kills', 'Ace'), as tools/pentad_clip_brand.py `note` keeps it
+// in $XDG_STATE_HOME/pentad/clip-moments.json: { "<clip file name>": "<text>" }. A clip's exports carry
+// the tag of the clip they were made from (logic/instant-replay.mjs groupVersions()).
+
+export function parseMoments(text) {
+  let data = null;
+  try { data = JSON.parse(String(text || '')); } catch (error) { return {}; }
+  if (!isObject(data)) return {};
+  const moments = {};
+  for (const [name, value] of Object.entries(data)) {
+    const tag = typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) : '';
+    if (name && !name.includes('/') && tag) moments[name] = tag;
+  }
+  return moments;
+}
+
+const fileName = path => String(path || '').split('/').pop();
+
+// The tag of a group of versions (or of one capture): its first version that has one, or ''.
+export function tagOf(group, moments) {
+  // A list that went through a QML property is array-like, not an Array.
+  const versions = isObject(group) ? group.versions : null;
+  const list = versions && typeof versions === 'object' && typeof versions.length === 'number' ? Array.prototype.slice.call(versions) : [group];
+  const known = isObject(moments) ? moments : {};
+  for (const item of list) {
+    const tag = isObject(item) ? known[fileName(item.path)] : '';
+    if (tag) return tag;
+  }
+  return '';
+}
+
+// The tags among groups, most common first, at most `limit`.
+export function captureTags(groups, moments, limit = 8) {
+  const counts = new Map();
+  for (const group of Array.isArray(groups) ? groups : []) {
+    const tag = tagOf(group, moments);
+    if (tag) counts.set(tag, (counts.get(tag) || 0) + 1);
+  }
+  return [...counts.entries()].map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).slice(0, limit);
+}
+
+// The groups with one tag ('' for all).
+export function groupsTagged(groups, moments, tag) {
+  const list = Array.isArray(groups) ? groups : [];
+  return tag ? list.filter(group => tagOf(group, moments) === tag) : list;
+}
+
 // --- Stats -----------------------------------------------------------------------------------------
 
 export function dayOf(date) {
