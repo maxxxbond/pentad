@@ -28,16 +28,20 @@ ShellRoot {
         property var seed: root.legacyDocument
         property string helperPath: decodeURIComponent(Qt.resolvedUrl('helpers/pentad-files.py').toString().replace(/^file:\/\//, ''))
         property var documents: ({})
+        property var documentStates: ({ shelf: { kind: 'loading' } })
         property int serial: 0
         property int saves: 0
         property int failSaves: 0
         property var lastSaved: null
         signal commandFinished(string requestId, var result)
         signal documentChanged(string name)
+        Component.onCompleted: Qt.callLater(function() {
+            documents = { shelf: seed };
+            documentStates = { shelf: { kind: 'ready' } };
+            documentChanged('shelf');
+        });
         function reload(name) {
             var requestId = 'read-' + (++serial);
-            if (documents.shelf === undefined)
-                documents = Object.assign({}, documents, { shelf: seed });
             Qt.callLater(function() { commandFinished(requestId, { ok: true }); });
             return requestId;
         }

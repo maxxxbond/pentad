@@ -19,8 +19,6 @@ QtObject {
     property var documentStates: ({ organizer: { kind: "loading" }, notifications: { kind: "loading" } })
     property int serial: 0
     property string lastError: ''
-    // A reloadAll() is in flight.
-    property bool readingAll: false
     // Becomes true two seconds after the start-up read of every document has been applied. Reads
     // that nothing on screen needs at first (launch history, power-menu checks, phone status,
     // capture text) wait for it, so they do not compete with drawing the bars and the wallpaper.
@@ -125,7 +123,6 @@ QtObject {
         });
         generations = nextGenerations;
         documentStates = loading;
-        readingAll = true;
         var component = Qt.createComponent('FileRequest.qml');
         var worker = component.status === Component.Ready
             ? component.createObject(store, { helperPath: helperPath, configRoot: configRoot, stateRoot: stateRoot,
@@ -141,7 +138,6 @@ QtObject {
         return requestId;
     }
     function applyReads(expected, result, requestId) {
-        readingAll = false;
         var nextDocuments = Object.assign({}, documents);
         var nextRevisions = Object.assign({}, revisions);
         var nextStates = Object.assign({}, documentStates);
@@ -196,12 +192,12 @@ QtObject {
         delegate: Component {
             FileView {
                 required property var modelData
+                // The helper reads the document. FileView only watches for changes on disk.
+                preload: false
                 path: (['notifications', 'shelf', 'activity', 'organizer'].includes(modelData) ? store.stateRoot : store.configRoot) + '/' + modelData + '.json'
                 watchChanges: true
                 printErrors: false
                 onFileChanged: store.reload(modelData)
-                // The load as the shell starts is already covered by the reloadAll() in flight.
-                onLoaded: if (!store.readingAll) store.reload(modelData)
             }
         }
     }

@@ -45,6 +45,8 @@ QtObject {
     property Connections configConnections: Connections {
         target: root.config
         function onCommandFinished(requestId, result) { root.configFinished(requestId, result); }
+        // The batch publishes documentChanged after updating the states.
+        function onDocumentStatesChanged() { if (!root.ready) Qt.callLater(root.loadFromConfig); }
         function onDocumentChanged(name) {
             if (name === 'shelf' && root.ready && !root.inFlight) root.syncDocument();
         }
@@ -53,9 +55,7 @@ QtObject {
     Component.onCompleted: {
         if (preview || safeMode || config.preview) {
             ready = true;
-        } else Qt.callLater(function() {
-            if (!root.disposed) root.loadRequestId = root.config.reload('shelf');
-        });
+        } else loadFromConfig();
     }
     Component.onDestruction: {
         disposed = true; queue = []; inFlight = null;
@@ -64,6 +64,22 @@ QtObject {
         if (clipboardWorker.running) clipboardWorker.signal(9);
     }
 
+    function loadFromConfig() {
+        if (disposed || ready || !writable || loadRequestId) return;
+        const state = config.documentStates.shelf;
+        if (!state || state.kind === 'loading') return;
+        finishLoad(state.kind === 'ready' ? '' : state.reason || 'io');
+    }
+    function finishLoad(reason) {
+        let migrated = false;
+        if (reason) loadError = reason;
+        else migrated = syncDocument();
+        ready = true;
+        // A failed migration save is tolerated: the entries stay loaded and the next mutation writes v2.
+        if (migrated && writable) enqueue('migrate', {});
+        if (writable) cacheMissing(entries);
+        processQueue();
+    }
     // Returns whether the stored document was an older schema, now held in memory as v2.
     function syncDocument() {
         var parsed = ShelfLogic.parseShelfDocument(config.documents.shelf);
@@ -276,14 +292,7 @@ QtObject {
         if (disposed) return;
         if (requestId === loadRequestId) {
             loadRequestId = '';
-            let migrated = false;
-            if (!result.ok) loadError = result.reason || 'io';
-            else migrated = syncDocument();
-            ready = true;
-            // A failed migration save is tolerated: the entries stay loaded and the next mutation writes v2.
-            if (migrated && writable) enqueue('migrate', {});
-            if (writable) cacheMissing(entries);
-            processQueue();
+            finishLoad(result.ok ? '' : result.reason || 'io');
             return;
         }
         if (!inFlight || requestId !== inFlight.configRequestId) return;
