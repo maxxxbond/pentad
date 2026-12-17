@@ -704,6 +704,15 @@ export const pages = [
           label: 'Games in the hub', keywords: ['game hub', 'covers', 'box art', 'icons', 'tiles', 'library', 'shelf'],
           options: [opt('covers', 'Covers'), opt('icons', 'Icons')],
           help: 'How the Games page of the game hub shows your games: tall covers, or square tiles.' },
+        { key: 'gameHubColour', kind: 'select', control: 'segmented', document: 'interface', path: 'gameHubColour', default: 'game',
+          label: 'Colour of a game\'s page', keywords: ['game hub', 'colour', 'color', 'accent', 'theme', 'tint', 'game colour'],
+          options: [opt('game', 'From the game'), opt('shell', 'From the shell')],
+          help: 'A game\'s page in the hub takes the main colour of the game\'s art, or keeps the shell\'s accent.' },
+        toggle('gameHubCutouts', 'interface', 'gameHubCutouts', 'Characters over the frame', true, {
+          keywords: ['game hub', 'hero', 'key art', 'character', 'cut out', 'cutout', 'background removal', '3d'],
+          help: 'The characters of a game\'s art step out of its frame. Pentad cuts them out on this PC once per game; it needs the cut-out model below.' }),
+        { key: 'gameArt', kind: 'text', control: 'panel', panel: 'game-art', label: 'Cut-out model',
+          keywords: ['game hub', 'cut out', 'cutout', 'model', 'download', 'rembg'] },
       ] },
       { id: 'stores', label: 'Game stores', items: [
         { key: 'gameStores', kind: 'text', control: 'panel', panel: 'game-stores', label: 'Game stores',

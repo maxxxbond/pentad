@@ -82,6 +82,12 @@ Alt+Z or the guide button opens the game hub over the whole focused screen (`qui
 | Replays | The newest 48 clips, recordings and screenshots, filtered by game folder; a clip opens in the editor, a screenshot in its viewer |
 | Stats | This week's play time by day and by game against last week, sessions, the longest one and the average frame rate of the sessions MangoHud measured |
 
+The Games page is in two columns. Left: the shelf, the game's name and numbers with Play and Clips, and its quests; right: its art in a card and its newest clips. Both columns start and end on the same lines.
+
+- **Colour.** The page takes the main colour of the shown game's art (sampled on a small copy with `logic/wallpaper-palette.mjs accentCandidates`) and grows the shell's palette from it the way wallpaper colours do (`resolveTheme` with `palette: 'wallpaper'`), so the contrast rules hold; a grey picture keeps the shell's colours. Settings → Games → Colour of a game's page (`gameHubColour`: `game` or `shell`).
+- **Characters over the frame.** `tools/pentad_game_art.py cutout` cuts the characters out of the Steam `library_hero` (or Heroic background) once per picture into `$XDG_CACHE_HOME/pentad/game-art/`, with rembg and the ISNet model in Pentad's own environment (`$XDG_DATA_HOME/pentad/cutout`, about 400 MB, downloaded from the Cut-out model row with no password). The art is drawn 1.55 times the card's height, standing on its bottom edge, and the cut-out is drawn again without the card's clip above its top edge. A cut-out that would not stand out (nothing on the bottom edge, nothing in the top third, almost all or almost nothing kept) is marked poor and the art stays in its frame. `gameHubCutouts` turns it off.
+- **Quests** (`gameQuests` in `logic/game-library.mjs`): the next hour mark of the game's total, this week against the usual week (the four weeks before), the locked Steam achievement nearest to its number and the count of achievements, at most three. Achievements come from Steam's own cache (`appcache/stats/UserGameStatsSchema_<app>.bin` and `UserGameStats_<account>_<app>.bin`, binary KeyValues) through `tools/pentad_game_art.py achievements`, with no account key and nothing sent.
+
 The sessions come from the after-game summary: each one is added to `recent` in `$XDG_STATE_HOME/pentad/play-time.json` (the newest 40), so Stats needs play time and the summary on.
 
 ## Graphics when a game starts
