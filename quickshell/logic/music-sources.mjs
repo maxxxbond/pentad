@@ -127,10 +127,21 @@ export function withoutCustom(settings, id) {
 // The player name without its instance suffix (firefox.instance_1_23 → firefox).
 const baseName = name => String(name || '').replace(/\.instance[_0-9]*$/i, '').toLowerCase();
 
+// A browser announces every tab that makes a sound, a chat's ping included, under the tab's title.
+const BROWSERS = /^(firefox|librewolf|zen|floorp|waterfox|chromium|chrome|google-chrome|brave|vivaldi|opera|edge|microsoft-edge|epiphany|plasma-browser-integration)/;
+export const SONG_MIN_SECONDS = 30;
+// Whether what played could be a song worth offering again: not a sound shorter than half a minute,
+// and from a browser only what names its artist, as music and video sites do.
+export function worthKeeping(record) {
+  if (!record || !record.title) return false;
+  if (record.lengthSeconds >= 0 && record.lengthSeconds < SONG_MIN_SECONDS) return false;
+  return !!record.artist || !BROWSERS.test(baseName(record.name));
+}
+
 // The song that played last, as Media.qml keeps it: enough to show it and to start it again.
 export function lastPlayedFrom(player, now = Date.now()) {
   if (!player || !player.title) return null;
-  return {
+  const record = {
     title: String(player.title), artist: String(player.artist || ''), album: String(player.album || ''),
     artUrl: String(player.artUrl || ''), url: String(player.url || ''), name: String(player.name || ''),
     identity: String(player.identity || ''), paused: player.playback === 'paused',
@@ -138,6 +149,7 @@ export function lastPlayedFrom(player, now = Date.now()) {
     lengthSeconds: Number.isFinite(player.lengthMicros) ? Math.max(0, Math.floor(player.lengthMicros / 1e6)) : -1,
     at: Math.floor(now),
   };
+  return worthKeeping(record) ? record : null;
 }
 export function parseLastPlayed(text) {
   try {
@@ -145,9 +157,11 @@ export function parseLastPlayed(text) {
     if (!value || typeof value !== 'object' || typeof value.title !== 'string' || !value.title) return null;
     const str = key => typeof value[key] === 'string' ? value[key].slice(0, 2048) : '';
     const num = key => Number.isFinite(value[key]) ? Math.floor(value[key]) : -1;
-    return { title: str('title'), artist: str('artist'), album: str('album'), artUrl: str('artUrl'), url: str('url'),
+    const record = { title: str('title'), artist: str('artist'), album: str('album'), artUrl: str('artUrl'), url: str('url'),
       name: str('name'), identity: str('identity'), paused: value.paused === true, positionSeconds: num('positionSeconds'),
       lengthSeconds: num('lengthSeconds'), at: num('at') };
+    // A record kept before this rule may be a tab's ping.
+    return worthKeeping(record) ? record : null;
   } catch (error) { return null; }
 }
 // Worth writing down again: another song or player, or a pause at another place.

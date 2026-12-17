@@ -237,6 +237,25 @@ test('cards: content sets the size and the columns end on one line', async () =>
   }
 });
 
+test('cards: on a sheet that is itself a card, every drawn card stands in from its edge', async () => {
+  const { cardLayout, nowSheet, defaultSheet, PLAYER_WIDTH, PLAYER_HEIGHT, LIST_WIDTH, GAP } = await import('../../quickshell/logic/center-panel.mjs');
+  const byId = layout => Object.fromEntries(layout.cards.map(card => [card.id, card]));
+  // A focus session beside the idle player: as far from the top and the right as the sheet keeps under it.
+  const beside = cardLayout(nowSheet(), { 'sound-mix': false, weather: false, send: false, stash: false }, { inset: 12 });
+  const a = byId(beside);
+  assert.deepEqual([a.music.x, a.music.y, a.music.height], [0, 0, PLAYER_HEIGHT], 'the player lies on the sheet bare');
+  assert.deepEqual([a.focus.x, a.focus.y, a.focus.width], [PLAYER_WIDTH + GAP, 12, LIST_WIDTH]);
+  assert.equal(beside.width - (a.focus.x + a.focus.width), 12);
+  assert.equal(a.focus.y + a.focus.height, PLAYER_HEIGHT);
+  // Rows under the player keep the same distance from both sides.
+  const rows = cardLayout(defaultSheet(), {}, { inset: 12, underHeight: 164, listRows: { agenda: 0 } });
+  for (const card of rows.cards) {
+    if (card.id === 'music') continue;
+    assert.ok(card.x >= 12 && card.x + card.width <= rows.width - 12, `${card.id} keeps off the sides`);
+    assert.ok(card.y >= 12, `${card.id} keeps off the top`);
+  }
+});
+
 test('cards: without music the list takes the player width', async () => {
   const { cardLayout, defaultSheet, PLAYER_WIDTH } = await import('../../quickshell/logic/center-panel.mjs');
   const layout = cardLayout(defaultSheet(), { music: false, 'sound-mix': false }, { listRows: { agenda: 2 } });

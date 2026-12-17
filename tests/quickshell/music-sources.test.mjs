@@ -102,6 +102,15 @@ test('the last song is kept, read back and keyed', () => {
   assert.equal(Sources.lastPlayedDetail(record, (source, args) => source === 'stopped at {time}' ? `paused ${args.time}` : source), 'Band · paused 1:23');
 });
 
+test('a tab that only made a sound is not the last song', () => {
+  const ping = { title: 'Chat', artist: '', name: 'firefox.instance_1_7', playback: 'playing' };
+  assert.equal(Sources.lastPlayedFrom(ping), null);
+  assert.equal(Sources.parseLastPlayed(JSON.stringify({ title: 'Chat', name: 'firefox.instance_1_7' })), null);
+  assert.equal(Sources.lastPlayedFrom(Object.assign({}, ping, { artist: 'Band' })).artist, 'Band');
+  assert.equal(Sources.lastPlayedFrom({ title: 'Song', artist: '', name: 'mpv' }).title, 'Song');
+  assert.equal(Sources.lastPlayedFrom({ title: 'Ding', artist: 'App', name: 'spotify', lengthMicros: 4e6 }), null);
+});
+
 test('the last song finds its way back', () => {
   const spotify = Sources.resumePlan({ name: 'spotify', url: '' });
   assert.equal(spotify.kind, 'app');
