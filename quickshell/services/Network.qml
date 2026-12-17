@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import Quickshell.Networking
+import qs.components
 import "../logic/network.mjs" as NetworkLogic
 
 QtObject {
@@ -41,7 +42,13 @@ QtObject {
     readonly property var actualWifiEnabled: wifiReadbackRequired
         ? (wifiReadbackReady && wifiReadbackKnown ? confirmedWifiEnabled : null)
         : (backendReady ? nativeBackend.wifiEnabled : null)
-    readonly property var state: {
+    // While NetworkManager scans, every access point reports its signal on its own, many times a
+    // second. Views read the settled copy, published only when the data changed and at most five
+    // times a second; the live network handles are not compared (logic/live-lists.mjs).
+    readonly property var state: settledState.value || liveState
+    property SettledValue settledState: SettledValue { source: root.liveState; skip: ["network"] }
+    onCommandFinished: settledState.flush()
+    readonly property var liveState: {
         if (!backendReady) {
             let reason = preview ? "preview" : "service-missing";
             if (nativeBackendAvailable && ownerProbeEnabled) reason = ownerProbeReason;

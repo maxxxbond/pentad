@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../logic/live-lists.mjs" as LiveLists
 
 // Private networks (Tailscale with its devices and exit nodes, Mullvad, NetBird, Cloudflare WARP) and
 // the connection check, through tools/pentad_vpn.py. Every program is optional: one that is not
@@ -63,7 +64,8 @@ QtObject {
         if (reading) { readAgain = true; return; }
         reading = true;
         request({ operation: "status" }, function(result) {
-            if (result && result.ok) root.status = result;
+            // The same reply every 5 s keeps the old value, so the device and peer rows are not rebuilt.
+            if (result && result.ok && LiveLists.signature(result) !== LiveLists.signature(root.status)) root.status = result;
             root.reading = false;
             if (root.readAgain) { root.readAgain = false; root.refresh(); }
         });

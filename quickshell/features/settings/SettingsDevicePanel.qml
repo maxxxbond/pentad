@@ -184,11 +184,17 @@ Item {
                 width: outputsCard.width
                 label: root.t("No output devices")
             }
+            // Kept by device: a volume change elsewhere does not rebuild the rows (components/KeyedRows.qml).
+            KeyedRows {
+                id: outputRows
+                items: outputsCard.outputs
+            }
             Repeater {
-                model: outputsCard.outputs
+                model: outputRows.model
                 delegate: SettingsRow {
                     id: outputRow
-                    required property var modelData
+                    required property string key
+                    readonly property var modelData: outputRows.item(key) || ({ id: key, label: "", icon: "" })
                     readonly property bool current: modelData.id === outputsCard.currentId
                     width: outputsCard.width
                     label: modelData.shortLabel || modelData.label
@@ -488,7 +494,8 @@ Item {
     // its state (pair, connect or disconnect; forget for a paired device).
     component DeviceRow: SettingsRow {
         id: deviceRow
-        required property var modelData
+        // Set by the list from the row's key (components/KeyedRows.qml).
+        property var modelData: ({ id: "", label: "" })
         readonly property var device: modelData
         readonly property var action: Devices.bluetoothAction(device)
         width: parent ? parent.width : 320
@@ -541,9 +548,17 @@ Item {
                 width: pairedCard.width
                 label: root.t("No paired devices")
             }
+            // Rows are kept by device, so a running search does not rebuild the rows on screen.
+            KeyedRows {
+                id: pairedRows
+                items: pairedCard.devices
+            }
             Repeater {
-                model: pairedCard.devices
-                delegate: DeviceRow {}
+                model: pairedRows.model
+                delegate: DeviceRow {
+                    required property string key
+                    modelData: pairedRows.item(key) || ({ id: key, label: "" })
+                }
             }
         }
     }
@@ -574,9 +589,17 @@ Item {
                     : root.quickValue.bluetoothDiscovering === true ? root.t("Searching for devices…")
                     : root.t("No devices nearby")
             }
+            // Rows are kept by device, so a running search does not rebuild the rows on screen.
+            KeyedRows {
+                id: nearbyRows
+                items: nearbyCard.devices
+            }
             Repeater {
-                model: nearbyCard.devices
-                delegate: DeviceRow {}
+                model: nearbyRows.model
+                delegate: DeviceRow {
+                    required property string key
+                    modelData: nearbyRows.item(key) || ({ id: key, label: "" })
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQml
 import Quickshell.Io
 import Quickshell.Bluetooth
+import qs.components
 import "../logic/quick-settings.mjs" as Rules
 
 QtObject {
@@ -30,9 +31,18 @@ QtObject {
     // Programs that failed to start, by name, with the time: { tailscale: 1700000000000 }.
     property var missingTools: ({})
     readonly property var adapter: preview || safeMode ? null : Bluetooth.defaultAdapter
+    // While BlueZ searches it reports devices and their names one property at a time, many times a
+    // second. The lists below are published only when their content changed, at most five times a
+    // second, so every view of this state is not rebuilt on each report (logic/live-lists.mjs).
+    readonly property var liveBluetooth: Rules.bluetoothState(adapter)
+    readonly property var liveNearby: Rules.bluetoothNearby(adapter)
+    property SettledValue settledBluetooth: SettledValue { source: root.liveBluetooth }
+    property SettledValue settledNearby: SettledValue { source: root.liveNearby }
     // Keep device lists stable when a VPN read, an error or a busy flag changes.
-    readonly property var bluetoothSnapshot: Rules.bluetoothState(adapter)
-    readonly property var nearbyDevices: Rules.bluetoothNearby(adapter)
+    readonly property var bluetoothSnapshot: settledBluetooth.value || ({ available: false, enabled: null, devices: [] })
+    readonly property var nearbyDevices: settledNearby.value || []
+    // A switch the user just flipped shows its result at once, not on the next settle.
+    onOperationChanged: if (!operation) { settledBluetooth.flush(); settledNearby.flush(); }
     readonly property var state: ({
         kind: preview || safeMode ? "unavailable" : adapter || initialized ? "ready" : "starting",
         reason: preview ? "preview" : safeMode ? "safe-mode" : "",

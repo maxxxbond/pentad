@@ -102,11 +102,18 @@ Column {
                     }
                 }
             }
+            // Kept by device: a moving level changes the device list many times a second, and
+            // rebuilt rows would lose hover and press under the pointer (components/KeyedRows.qml).
+            KeyedRows {
+                id: deviceRows
+                items: section.owner.compact ? section.devices : []
+            }
             Repeater {
-                model: section.owner.compact ? section.devices : []
+                model: deviceRows.model
                 delegate: SelectorOption {
-                    required property var modelData
+                    required property string key
                     required property int index
+                    readonly property var modelData: deviceRows.item(key) || ({ id: key, label: "" })
                     width: section.width
                     text: modelData.shortLabel || modelData.label
                     tooltipText: modelData.label

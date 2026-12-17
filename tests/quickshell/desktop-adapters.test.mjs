@@ -251,7 +251,8 @@ test('one Bluetooth list projection feeds all three Quick Settings fields', () =
   ctx.adapter.devices.values = [{ name: 'Mouse', paired: true, address: 'id' }];
   Object.assign(ctx, { nearbyDevices: [], vpnAvailable: false, airplaneKnown: false, night: false, nightAvailable: false,
     error: '', errorSetting: '' });
-  const projection = ctx.source.match(/readonly property var bluetoothSnapshot: (.+)/);
+  // The live projection is settled before views read it (components/SettledValue.qml); it is still one call.
+  const projection = ctx.source.match(/readonly property var liveBluetooth: (.+)/);
   if (projection) ctx.bluetoothSnapshot = vm.runInContext(projection[1], ctx);
   const state = vm.runInContext(ctx.source.match(/readonly property var state: (\(\{[\s\S]+?^    \}\))/m)[1], ctx);
   assert.equal(state.value.bluetoothDevices[0].label, 'Mouse');

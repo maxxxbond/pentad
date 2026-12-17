@@ -66,3 +66,5 @@ PentadReadoutGroup 1.0 PentadReadoutGroup.qml
 PentadActionBar 1.0 PentadActionBar.qml
 PentadTextArea 1.0 PentadTextArea.qml
 PentadTextStage 1.0 PentadTextStage.qml
+SettledValue 1.0 SettledValue.qml
+KeyedRows 1.0 KeyedRows.qml

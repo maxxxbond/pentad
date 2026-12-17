@@ -337,10 +337,17 @@ Item {
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
+                            // Rows are kept by device, so a search that finds more devices does not
+                            // rebuild the ones on screen (components/KeyedRows.qml).
+                            KeyedRows {
+                                id: pairedRows
+                                items: root.quickValue.bluetoothDevices || []
+                            }
                             Repeater {
-                                model: root.quickValue.bluetoothDevices || []
+                                model: pairedRows.model
                                 delegate: SelectorOption {
-                                    required property var modelData
+                                    required property string key
+                                    readonly property var modelData: pairedRows.item(key) || ({ id: key, label: "" })
                                     width: details.width
                                     text: modelData.label
                                     iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind, modelData.label))
@@ -364,10 +371,15 @@ Item {
                                 role: "caption"
                                 color: Theme.tokens.textMuted
                             }
+                            KeyedRows {
+                                id: nearbyRows
+                                items: root.bluetoothOn ? (root.quickValue.bluetoothNearby || []) : []
+                            }
                             Repeater {
-                                model: root.bluetoothOn ? (root.quickValue.bluetoothNearby || []) : []
+                                model: nearbyRows.model
                                 delegate: SelectorOption {
-                                    required property var modelData
+                                    required property string key
+                                    readonly property var modelData: nearbyRows.item(key) || ({ id: key, label: "" })
                                     width: details.width
                                     text: modelData.label
                                     iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(modelData.kind, modelData.label))
