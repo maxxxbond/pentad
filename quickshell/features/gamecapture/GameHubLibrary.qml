@@ -654,8 +654,9 @@ HubTab {
                         // The number reached, strong, then what it heads for, muted.
                         Row {
                             id: questNumbers
+                            // A Row has no baseline of its own; its texts share the name's size, so their tops line up.
                             anchors.right: parent.right
-                            anchors.baseline: questName.baseline
+                            anchors.top: parent.top
                             spacing: Metrics.space1 + Metrics.space1 / 2
                             PentadText {
                                 solid: true
