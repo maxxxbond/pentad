@@ -65,7 +65,9 @@ HubTab {
         }
         return list;
     }
-    rows: [[primaryButton, libraryButton], [saveButton].concat(quickRow.buttons).concat([recordButton, shotButton, reelButton])].concat(momentButtons.map(button => [button]))
+    // The killcam while the last death is still in the buffer (Timeline.killcam()).
+    readonly property var killcam: capture && capture.active && gameHub && gameHub.lastDeath ? Timeline.killcam(gameHub.lastDeath, now, capture.settings.seconds, capture.startedAt) : null
+    rows: (killcam ? [[killcamButton]] : []).concat([[primaryButton, libraryButton], [saveButton].concat(quickRow.buttons).concat([recordButton, shotButton, reelButton])].concat(momentButtons.map(button => [button])))
     focusRow: 0
     onSecondary: if (saveButton.visible && saveButton.enabled)
         root.capture.saveLast(0)
@@ -194,6 +196,33 @@ HubTab {
         anchors.top: parent.top
         width: Math.min(460, Math.round(parent.width * 0.3))
         spacing: Metrics.space4
+
+        // Right after a death a game adapter reported: watch the moments before it.
+        HubCard {
+            width: parent.width
+            visible: !!root.killcam
+            title: root.t('Killcam')
+            PentadText {
+                width: parent.width
+                role: 'body'
+                solid: true
+                color: Theme.tokens.text
+                text: root.killcam ? (root.killcam.label ? root.killcam.label + '  ·  ' : '') + root.ago(root.killcam.ago) : ''
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+            }
+            PentadButton {
+                iconRasterScale: root.zoom
+                id: killcamButton
+                variant: 'primary'
+                leadingIcon: root.icon('activity/replay')
+                text: root.t('Watch it')
+                accessibleName: root.t('Save the moments before your death and play them')
+                enabled: !!root.killcam && root.capture.active && !root.capture.saving
+                onClicked: root.gameHub.watchDeath()
+                HubFocusRing { shown: root.focusedItem === killcamButton }
+            }
+        }
 
         HubCard {
             width: parent.width

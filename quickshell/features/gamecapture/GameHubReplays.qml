@@ -447,6 +447,7 @@ HubTab {
             versions: root.editingVersions
             versionLabel: path => root.madeLabel(path) || (Rules.captureKind(path) === 'gif' ? root.t('GIF') : root.t('Original'))
             autoplay: root.capture.editingPlays
+            playFrom: root.capture.editingFrom || 0
             focusedItem: root.focusedItem
             onBackRequested: root.closeViewer()
             onVersionRequested: path => root.capture.watchCapture(path, root.capture.editingReturn)
