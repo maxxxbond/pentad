@@ -33,9 +33,13 @@ export const hubDefaults = Object.freeze({
   gameDownloads: true,
   replayPrivacy: true,
   gameHubShelf: 'covers',
+  gameHubColour: 'game',
+  gameHubCutouts: true,
 });
 // How the game hub's Games page shows the games: tall box art, or square tiles like a console home.
 export const shelfChoices = Object.freeze(['covers', 'icons']);
+// Where the colour of a game's page comes from: the game's own art, or the shell's accent.
+export const colourChoices = Object.freeze(['game', 'shell']);
 const hubToggles = ['gameCallsThrough', 'gameSummary', 'gameFrameStats', 'gameDownloads', 'replayPrivacy'];
 
 // The interface document's hub keys, checked; throws on a wrong value (logic/config.mjs).
@@ -47,6 +51,10 @@ export function validateHub(value) {
   // Missing in documents from before the choice existed: read as the default.
   if (value.gameHubShelf !== undefined && !shelfChoices.includes(value.gameHubShelf))
     throw new Error('Invalid game hub shelf');
+  if (value.gameHubColour !== undefined && !colourChoices.includes(value.gameHubColour))
+    throw new Error('Invalid game hub colour');
+  if (value.gameHubCutouts !== undefined && typeof value.gameHubCutouts !== 'boolean')
+    throw new Error('Invalid game hub cut-outs');
 }
 
 export function hubSettings(preferences) {
@@ -63,6 +71,8 @@ export function hubSettings(preferences) {
     downloads: flag('gameDownloads'),
     privacy: flag('replayPrivacy'),
     shelf: shelfChoices.includes(value.gameHubShelf) ? value.gameHubShelf : hubDefaults.gameHubShelf,
+    colour: colourChoices.includes(value.gameHubColour) ? value.gameHubColour : hubDefaults.gameHubColour,
+    cutouts: typeof value.gameHubCutouts === 'boolean' ? value.gameHubCutouts : hubDefaults.gameHubCutouts,
   };
 }
 

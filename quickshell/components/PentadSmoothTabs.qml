@@ -24,6 +24,10 @@ Control {
     // 0 shows the tab list alone, for a page that swaps its own content when the tab changes.
     property real panelHeight: 220
     property color fill: Theme.tokens.surface
+    // The current tab's pill and its label; the game hub fills it with the game's colour.
+    property color pillFill: Theme.tokens.surfaceOverlay
+    property color selectedInk: Theme.tokens.text
+    property color focusColor: Theme.tokens.accent
     property bool activateOnPress: false
     // How much larger the strip ends up on screen because it or an ancestor is scaled (the game hub):
     // the surfaces draw their labels at that size so they stay sharp (ContinuousSurface.rasterScale).
@@ -127,7 +131,7 @@ Control {
             y: root.inset
             width: root.segmentWidth
             height: root.tabHeight - 2 * root.inset
-            fill: Theme.tokens.surfaceOverlay
+            fill: root.pillFill
             capsule: true
             rasterScale: root.rasterScale
         }
@@ -140,7 +144,7 @@ Control {
             radius: height / 2
             color: "transparent"
             border.width: Metrics.focusRing
-            border.color: Theme.tokens.accent
+            border.color: root.focusColor
         }
         Row {
             x: root.inset
@@ -168,7 +172,7 @@ Control {
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
-                        color: tab.selected || hover.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+                        color: tab.selected ? root.selectedInk : hover.hovered ? Theme.tokens.text : Theme.tokens.textMuted
                         Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                     }
                     HoverHandler { id: hover; enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
