@@ -1180,6 +1180,10 @@ PanelWindow {
                                         width: parent.width; height: 200; visible: source.toString().length > 0
                                         source: window.spotlight.previewImage
                                         fillMode: Image.PreserveAspectFit; cache: false
+                                        // A photo is decoded off the UI thread and only at the size shown.
+                                        asynchronous: true
+                                        sourceSize.width: width * Screen.devicePixelRatio
+                                        sourceSize.height: height * Screen.devicePixelRatio
                                     }
                                     PentadText {
                                         width: parent.width; text: window.spotlight.selectedResult?.preview?.content || ''

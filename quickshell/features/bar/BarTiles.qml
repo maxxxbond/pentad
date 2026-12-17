@@ -47,11 +47,14 @@ Row {
     Component.onCompleted: hold(wantsPolling)
     Component.onDestruction: hold(false)
 
+    // Kept by tile: a state change updates the tile in place (components/KeyedRows.qml).
+    KeyedRows { id: tileRows; items: root.entries; keyField: "key" }
     Repeater {
-        model: root.entries
+        model: tileRows.model
         delegate: Item {
             id: cell
-            required property var modelData
+            required property string key
+            readonly property var modelData: tileRows.item(key) || ({ key: key })
             readonly property bool on: modelData.active === true
             readonly property bool usable: modelData.available === true && modelData.pending !== true
             objectName: "bar-tile-" + modelData.key
