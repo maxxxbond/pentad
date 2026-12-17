@@ -1,0 +1,24 @@
+# Keeps the old `dev` branch equal to `main`. Machines that installed a package from before the switch
+# to `main` still build `dev` on the dev channel; this lets them keep updating until their package
+# is new enough to follow `main` itself. Remove once no such package is in use.
+name: Mirror dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-dev
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Move dev to main
+        run: git push origin HEAD:refs/heads/dev
