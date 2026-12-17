@@ -8,6 +8,7 @@ import '../../logic/file-tools.mjs' as Files
 import '../../logic/settings-catalog.mjs' as SettingsCatalog
 import '../../logic/settings-search.mjs' as SettingsSearch
 import '../../logic/activity-feed.mjs' as Feed
+import '../../logic/models-settings.mjs' as ModelRules
 
 Item {
     id: root
@@ -36,6 +37,18 @@ Item {
     readonly property int feedCount: activityFeed.count
     // The assistant takes a question when it runs; the row offers setting up a model when none is.
     readonly property bool canAsk: !!assistant && assistant.active
+    // Which model answers in the panel: the chat role of the models document, switched from the
+    // field without opening Settings. The lists are read only while the picker is open.
+    readonly property var modelSettings: sidebar.services.modelSettings || null
+    readonly property var modelsDocument: modelSettings ? modelSettings.document : null
+    readonly property var chatModel: ModelRules.currentChoice(modelsDocument, 'chat', modelSettings ? modelSettings.lists : ({}))
+    property bool pickingModel: false
+    onPickingModelChanged: if (modelSettings) { if (pickingModel) modelSettings.acquire(); else modelSettings.release(); }
+    function pickModel(choice) {
+        pickingModel = false;
+        if (modelSettings && choice && (!chatModel || choice.value !== chatModel.value))
+            modelSettings.setRole('chat', choice.providerId, choice.model);
+    }
     readonly property bool modelReady: canAsk && assistant.modelReady()
     // Settings that match the search, the way the Settings window finds them.
     // The search can become a question: the last row offers it whenever the assistant runs.
@@ -410,7 +423,7 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             placeholderText: root.canAsk ? root.t('Ask Pentad or find a tool…') : root.t('Find a tool or action…')
             accessibleName: root.canAsk ? root.t('Message Pentad, or search tools by name, category or keyword') : root.t('Search tools by name, category or keyword')
-            leftPadding: 48; rightPadding: 40
+            leftPadding: 48; rightPadding: (modelChip.visible ? modelChip.width + Metrics.space1 : 0) + (text ? 40 : Metrics.space2)
             background: ContinuousSurface {
                 objectName: 'sidebar-search-surface'
                 // On the card the field rests in the tiles' wash and lifts while typing.
@@ -422,6 +435,41 @@ Item {
             onTextChanged: root.state.searchQuery = text
             // A message to Pentad first, a search second: the loupe stays only where there is no chat.
             Glyph { objectName: 'sidebar-field-mark'; x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search' }
+            // The model that answers, as a quiet chip at the end of the field; a click lists the others.
+            Item {
+                id: modelChip
+                objectName: 'sidebar-model-chip'
+                visible: root.modelReady && !!root.chatModel
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: search.text ? 40 : Metrics.space1 }
+                width: chipWords.implicitWidth + chipChevron.width + Metrics.space1 + 2 * Metrics.space2
+                height: Metrics.controlSmall
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: root.t('Model: {model}. Choose another', { model: chipWords.text })
+                Keys.onReturnPressed: root.pickingModel = !root.pickingModel
+                Keys.onSpacePressed: root.pickingModel = !root.pickingModel
+                ContinuousSurface {
+                    anchors.fill: parent
+                    fill: root.pickingModel || chipHover.hovered || modelChip.activeFocus ? Theme.tokens.surfaceOverlay : 'transparent'
+                    extent: Metrics.radiusTag
+                }
+                PentadText {
+                    id: chipWords
+                    x: Metrics.space2
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.chatModel ? root.chatModel.model : ''
+                    role: 'caption'
+                    color: chipHover.hovered || root.pickingModel ? Theme.tokens.text : Theme.tokens.textMuted
+                }
+                PentadChevron {
+                    id: chipChevron
+                    x: chipWords.x + chipWords.implicitWidth + Metrics.space1
+                    anchors.verticalCenter: parent.verticalCenter
+                    direction: root.pickingModel ? 'up' : 'down'
+                }
+                HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.pickingModel = !root.pickingModel }
+            }
             SidebarButton {
                 visible: !!search.text
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
@@ -435,7 +483,8 @@ Item {
             Keys.onReturnPressed: function(event) { root.submit(event); }
             Keys.onEnterPressed: function(event) { root.submit(event); }
             Keys.onEscapePressed: function(event) {
-                if (text) root.state.searchQuery = '';
+                if (root.pickingModel) root.pickingModel = false;
+                else if (text) root.state.searchQuery = '';
                 else if (root.sidebar.sheetRests && root.open) root.collapse();
                 else event.accepted = false;
             }
@@ -1176,6 +1225,122 @@ Item {
                             HoverHandler { id: ideaHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: idea.use() }
                         }
+                    }
+                }
+            }
+        }
+        // The models that can answer, from every provider in the models document, over the panel
+        // right above the field. Local providers first; a pick binds the chat role.
+        Item {
+            id: modelPicker
+            objectName: 'sidebar-model-picker'
+            z: 20
+            visible: root.pickingModel && search.visible
+            anchors { left: parent.left; right: parent.right; bottom: search.top; bottomMargin: Metrics.space2 }
+            height: Math.min(pickerColumn.implicitHeight + 2 * Metrics.space2, parent.height - search.height - Metrics.space6 * 2)
+            readonly property var choices: ModelRules.roleChoices(root.modelsDocument, 'chat', root.modelSettings ? root.modelSettings.lists : ({}))
+            readonly property bool loading: !!root.modelSettings && Object.keys(root.modelSettings.lists || {}).some(id => root.modelSettings.lists[id].state === 'loading')
+            ContinuousSurface {
+                anchors.fill: parent
+                fill: Theme.tokens.surfaceOverlay
+                extent: Metrics.radiusCard
+            }
+            Flickable {
+                anchors { fill: parent; margins: Metrics.space2 }
+                contentHeight: pickerColumn.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: pickerColumn
+                    width: parent.width
+                    Repeater {
+                        model: modelPicker.choices
+                        delegate: Item {
+                            id: choiceRow
+                            required property var modelData
+                            required property int index
+                            readonly property bool firstOfProvider: index === 0 || modelPicker.choices[index - 1].providerId !== modelData.providerId
+                            readonly property bool current: !!root.chatModel && root.chatModel.value === modelData.value
+                            objectName: 'sidebar-model-choice'
+                            width: parent.width
+                            // A provider's name over its first model; a gap before every provider but the first.
+                            readonly property real head: firstOfProvider ? (index > 0 ? 40 : 28) : 0
+                            height: head + Metrics.controlMedium
+                            PentadText {
+                                visible: choiceRow.firstOfProvider
+                                x: Metrics.space3
+                                anchors { bottom: parent.top; bottomMargin: -choiceRow.head + Metrics.space1 }
+                                text: choiceRow.modelData.providerName + (choiceRow.modelData.local ? ' · ' + root.t('on this computer') : '')
+                                role: 'caption'
+                                color: Theme.tokens.textMuted
+                            }
+                            ContinuousSurface {
+                                x: 0; y: choiceRow.head
+                                width: parent.width; height: Metrics.controlMedium
+                                fill: choiceHover.hovered ? Qt.alpha(Theme.tokens.text, Metrics.stateHover) : 'transparent'
+                                extent: Metrics.radiusSmall
+                            }
+                            PentadText {
+                                x: Metrics.space3
+                                y: choiceRow.head + (Metrics.controlMedium - height) / 2
+                                width: parent.width - x - 40
+                                text: choiceRow.modelData.model
+                                color: choiceRow.current ? Theme.tokens.text : Theme.tokens.textMuted
+                                font.weight: choiceRow.current ? Font.Medium : Font.Normal
+                                wrapMode: Text.WrapAnywhere
+                            }
+                            PentadIcon {
+                                visible: choiceRow.current
+                                x: parent.width - 32
+                                y: choiceRow.head + (Metrics.controlMedium - height) / 2
+                                source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
+                                pixelSize: Metrics.panelIcon
+                                color: Theme.tokens.accent
+                                Accessible.ignored: true
+                            }
+                            HoverHandler { id: choiceHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.pickModel(choiceRow.modelData) }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: choiceRow.modelData.model + ', ' + choiceRow.modelData.providerName
+                        }
+                    }
+                    PentadText {
+                        visible: !modelPicker.choices.length
+                        width: parent.width
+                        height: Metrics.controlMedium
+                        leftPadding: Metrics.space3
+                        verticalAlignment: Text.AlignVCenter
+                        text: modelPicker.loading ? root.t('Asking the providers…') : root.t('No provider lists a chat model')
+                        color: Theme.tokens.textMuted
+                    }
+                    Rectangle {
+                        width: parent.width; height: 1
+                        color: Theme.tokens.layerTrack
+                    }
+                    Item {
+                        objectName: 'sidebar-model-manage'
+                        width: parent.width
+                        height: Metrics.controlMedium
+                        ContinuousSurface {
+                            anchors.fill: parent
+                            fill: manageHover.hovered ? Qt.alpha(Theme.tokens.text, Metrics.stateHover) : 'transparent'
+                            extent: Metrics.radiusSmall
+                        }
+                        PentadText {
+                            x: Metrics.space3
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.t('Add models and keys…')
+                            color: Theme.tokens.textMuted
+                        }
+                        HoverHandler { id: manageHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                root.pickingModel = false;
+                                if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
+                            }
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: root.t('Add models and keys…')
                     }
                 }
             }
