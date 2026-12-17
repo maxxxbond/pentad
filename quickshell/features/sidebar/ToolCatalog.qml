@@ -28,8 +28,9 @@ Item {
     property string threadId: ''
     readonly property var assistant: sidebar.services.assistant || null
     readonly property var jobsService: sidebar.services.jobs || null
-    // The open sheet lands on the feed; with nothing in it, on the catalog.
-    readonly property bool feedShown: open && page === 'feed' && feedCount > 0 && !state.searchQuery && !state.pendingInput
+    // The open sheet lands on the journal and its field, also while nothing is in it yet: the
+    // panel is where you talk to Pentad; the catalog is one icon away.
+    readonly property bool feedShown: open && page === 'feed' && !state.searchQuery && !state.pendingInput
     readonly property bool threadShown: open && (page === 'thread' || page === 'chats')
     readonly property int threadCount: assistant ? assistant.threads.length : 0
     readonly property int feedCount: activityFeed.count
@@ -143,13 +144,10 @@ Item {
         else
             openCurrent();
     }
-    // Leaves a thread or the list of threads for the feed, or for the catalog when the feed is empty.
+    // Leaves a thread or the list of threads for the journal.
     function leaveThread() {
         threadId = '';
-        if (feedCount > 0)
-            showFeed();
-        else
-            showCatalog();
+        showFeed();
     }
     function newThread() {
         if (!canAsk)
@@ -406,7 +404,7 @@ Item {
             // The input sits at the bottom of the sheet, where a chat's reply field is too.
             visible: !root.threadShown
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            placeholderText: root.modelReady ? root.t('Find a tool or start a chat…') : root.t('Find a tool or action…')
+            placeholderText: root.canAsk ? root.t('Ask Pentad or find a tool…') : root.t('Find a tool or action…')
             accessibleName: root.t('Search tools by name, category or keyword')
             leftPadding: 48; rightPadding: 40
             background: ContinuousSurface {
@@ -454,7 +452,6 @@ Item {
             IconButton {
                 id: feedBack
                 objectName: 'sidebar-back-to-feed'
-                visible: root.feedCount > 0
                 anchors { left: parent.left; verticalCenter: chips.verticalCenter }
                 width: visible ? Metrics.controlMedium : 0
                 symbol: 'media/arrow-back'
@@ -1035,12 +1032,68 @@ Item {
                     }
                 }
             }
-            PentadText {
+            // Nothing done yet: the panel says what it is for, next to the field. Without a model
+            // it offers the one step that is missing; with one, things to ask for.
+            Column {
+                id: welcome
+                objectName: 'sidebar-welcome'
                 visible: activityFeed.count === 0
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space6 }
-                horizontalAlignment: Text.AlignHCenter
-                text: root.t('Nothing here yet')
-                color: Theme.tokens.textMuted
+                anchors { left: parent.left; right: parent.right; bottom: toolChips.top; bottomMargin: Metrics.space4 }
+                spacing: Metrics.space3
+                readonly property var ideas: [root.t('Show seconds in the clock'), root.t('Make the bar transparent'), root.t('Hide the bar automatically')]
+                PentadText {
+                    width: parent.width
+                    leftPadding: Metrics.space2
+                    rightPadding: Metrics.space2
+                    text: root.canAsk ? root.t('Ask Pentad in your own words') : root.t('Nothing here yet')
+                    role: 'section'
+                    font.weight: Font.Medium
+                    wrapMode: Text.Wrap
+                }
+                PentadText {
+                    width: parent.width
+                    leftPadding: Metrics.space2
+                    rightPadding: Metrics.space2
+                    text: root.canAsk ? root.t('It changes settings and works on files for you. What you and it do shows up here, with a way back.') : root.t('What you do with the tools shows up here.')
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.Wrap
+                }
+                ActionCard {
+                    objectName: 'sidebar-welcome-model'
+                    width: parent.width
+                    visible: root.canAsk && !root.modelReady
+                    symbol: 'tools/chat-bubble'
+                    wellFill: Qt.alpha(Theme.tokens.accent, 0.18)
+                    ink: Theme.tokens.accent
+                    title: root.t('Choose a model first')
+                    detail: root.t('One that runs on this computer works too.')
+                    PentadButton {
+                        objectName: 'sidebar-welcome-choose-model'
+                        controlHeight: Metrics.controlSmall
+                        variant: 'primary'
+                        text: root.t('Choose a model')
+                        onClicked: if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models')
+                    }
+                }
+                Flow {
+                    width: parent.width
+                    visible: root.modelReady
+                    spacing: Metrics.space2
+                    Repeater {
+                        model: welcome.ideas
+                        delegate: PentadButton {
+                            required property string modelData
+                            objectName: 'sidebar-welcome-idea'
+                            controlHeight: Metrics.controlSmall
+                            restFill: Theme.tokens.surfaceOverlay
+                            text: modelData
+                            onClicked: {
+                                root.state.searchQuery = modelData;
+                                root.ask();
+                            }
+                        }
+                    }
+                }
             }
         }
         // One assistant thread, or the list of them, over the whole sheet under the grip.
