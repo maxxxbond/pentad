@@ -120,6 +120,8 @@ Item {
         target: root.gameHub
         ignoreUnknownSignals: true
         function onSummaryReady(summary) { root.showTransient(IslandLogic.gameSummaryEvent(summary)); }
+        function onWeekReady(recap) { root.showTransient(IslandLogic.gameWeekEvent(recap)); }
+        function onFriendsStarted(event) { root.showTransient(event); }
     }
     Connections {
         target: root.services.gameDiagnostics || null
@@ -430,6 +432,8 @@ Item {
         else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
         else if (IslandLogic.opensNotifications(activity)) openMissed();
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
+        else if (kind === 'game-week' && gameHub) { transientActivity = null; gameHub.showWeek(); }
+        else if (kind === 'game-friends' && gameHub) { transientActivity = null; gameHub.openFriend(activity.id); }
         else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
         else if (IslandLogic.openablePath(activity)) openFile(IslandLogic.openablePath(activity));
         else if (IslandLogic.opensActivity(activity)) openActivity();

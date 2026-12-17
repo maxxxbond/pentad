@@ -3,6 +3,8 @@ import QtQuick
 import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
+import "../../logic/instant-replay.mjs" as Rules
+import "../../logic/phone.mjs" as PhoneLogic
 
 // The game hub's "Stats" tab: the week's play time per day and per game, compared with the week
 // before, the sessions and their frame rate (services/GameHub.qml keeps both in play-time.json).
@@ -31,8 +33,72 @@ HubTab {
         return percent >= 0 ? t('{percent}% more than last week', { percent: percent }) : t('{percent}% less than last week', { percent: -percent });
     }
 
-    onPresentedChanged: if (presented)
-        today = Library.dayOf(new Date())
+    onPresentedChanged: {
+        if (presented)
+            today = Library.dayOf(new Date());
+        holdPhone();
+        if (presented && gameHub && gameHub.weekOpen) {
+            focusOn(saveWeek);
+            gameHub.weekOpen = false;
+        }
+    }
+
+    // ---- last week, as a card to keep or send (GameHubWeekCard.qml) ----
+    readonly property var recap: gameHub && gameHub.settings && gameHub.settings.weekCard !== false ? Library.weekRecap(playTime, today) : null
+    readonly property var replay: services.instantReplay || null
+    readonly property var phoneService: services.phone || null
+    readonly property var phone: phoneService ? phoneService.primary : null
+    rows: recap ? [[saveWeek].concat(phoneWeek.visible ? [phoneWeek] : [])] : []
+    // The picture saved last ('' before), and what the buttons say: '', 'saving', 'saved', 'failed',
+    // 'sending', 'sent' or 'not-sent'.
+    property string weekPicture: ''
+    property string weekState: ''
+    function holdPhone() {
+        if (!phoneService)
+            return;
+        if (presented)
+            phoneService.acquire('game-week');
+        else
+            phoneService.release('game-week');
+    }
+    Component.onDestruction: if (phoneService) phoneService.release('game-week')
+    Connections {
+        target: root.gameHub
+        ignoreUnknownSignals: true
+        function onWeekOpenChanged() {
+            if (root.presented && root.gameHub.weekOpen) {
+                root.focusOn(saveWeek);
+                root.gameHub.weekOpen = false;
+            }
+        }
+    }
+    // Draws the card at twice its size into the clips folder; `then(path)` runs once it is written.
+    function saveCard(then) {
+        const folder = replay && replay.directory ? String(replay.directory) : '';
+        if (!recap || !folder || weekState === 'saving') {
+            if (!folder) weekState = 'failed';
+            return;
+        }
+        const path = folder + '/week-' + recap.from + '.png';
+        weekState = 'saving';
+        weekCard.grabToImage(function (result) {
+            const ok = result.saveToFile(path);
+            root.weekPicture = ok ? path : '';
+            root.weekState = ok ? 'saved' : 'failed';
+            if (ok && typeof root.replay.refreshCaptures === 'function') root.replay.refreshCaptures();
+            if (ok && typeof then === 'function') then(path);
+        }, Qt.size(weekCard.width * 2, weekCard.height * 2));
+    }
+    function sendCard() {
+        if (!PhoneLogic.can(phone, 'share') || weekState === 'saving' || weekState === 'sending')
+            return;
+        saveCard(function (path) {
+            root.weekState = 'sending';
+            root.phoneService.share(root.phone.id, [Rules.fileUri(path)], function (result) {
+                root.weekState = result && result.ok ? 'sent' : 'not-sent';
+            });
+        });
+    }
 
     // ---- the numbers ----
     Row {
@@ -142,6 +208,7 @@ HubTab {
 
     // ---- the week, game by game ----
     HubCard {
+        id: gamesCard
         anchors.top: numbers.bottom
         anchors.topMargin: Metrics.space4
         anchors.left: chart.right
@@ -199,6 +266,56 @@ HubTab {
                     }
                 }
             }
+        }
+    }
+
+    // ---- last week, under this week's games ----
+    Column {
+        id: weekBlock
+        anchors.top: gamesCard.bottom
+        anchors.topMargin: Metrics.space4
+        anchors.left: gamesCard.left
+        anchors.right: parent.right
+        visible: !!root.recap
+        spacing: Metrics.space3
+        GameHubWeekCard {
+            id: weekCard
+            width: parent.width
+            height: Math.round(width * 9 / 16)
+            recap: root.recap
+            text: root.t
+            plural: typeof root.services.plural === 'function' ? root.services.plural : function (count, one, other) { return (count === 1 ? one : other).replace('{count}', count); }
+            locale: root.locale
+        }
+        Row {
+            spacing: Metrics.space3
+            PentadButton {
+                id: saveWeek
+                iconRasterScale: root.zoom
+                variant: 'primary'
+                leadingIcon: Qt.resolvedUrl('../../assets/icons/material/screenshot/save-symbolic.svg')
+                text: root.weekState === 'saving' ? root.t('Saving…') : root.weekState === 'saved' ? root.t('Saved to clips') : root.weekState === 'failed' ? root.t('Not saved') : root.t('Save picture')
+                enabled: root.weekState !== 'saving' && root.weekState !== 'sending'
+                onClicked: root.saveCard(null)
+                HubFocusRing { shown: root.focusedItem === saveWeek }
+            }
+            PentadButton {
+                id: phoneWeek
+                iconRasterScale: root.zoom
+                variant: 'quiet'
+                visible: PhoneLogic.can(root.phone, 'share')
+                leadingIcon: Qt.resolvedUrl('../../assets/icons/material/devices/smartphone-symbolic.svg')
+                text: root.weekState === 'sending' ? root.t('Sending…') : root.weekState === 'sent' ? root.t('Sent') : root.weekState === 'not-sent' ? root.t('Not sent') : root.t('To phone')
+                accessibleName: root.t('Send this file to {name}', { name: root.phone ? root.phone.name : '' })
+                enabled: root.weekState !== 'saving' && root.weekState !== 'sending'
+                onClicked: root.sendCard()
+                HubFocusRing { shown: root.focusedItem === phoneWeek }
+            }
+        }
+        Timer {
+            running: root.weekState === 'saved' || root.weekState === 'failed' || root.weekState === 'sent' || root.weekState === 'not-sent'
+            interval: 3000
+            onTriggered: root.weekState = ''
         }
     }
 }

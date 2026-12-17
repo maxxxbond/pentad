@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HUB_TABS, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
+import { HUB_TABS, weekRecap, weekStart, latestClock, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
   launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementRows, achievementShare, steamAppId }
   from '../../quickshell/logic/game-library.mjs';
 
@@ -210,4 +210,38 @@ test('the launch advice turns the helper answer into facts and a tip', async () 
   assert.match(launchAdvice({ rating: { tier: 'platinum', trending: 'silver' } }).tip, /Recent reports/);
   assert.deepEqual(launchAdvice({ rating: { tier: 'pending' } }).facts, []);
   assert.deepEqual(launchAdvice(null), { facts: [], tip: '', options: '' });
+});
+
+test('the week card sums the last finished week, Monday to Sunday', () => {
+  const at = (day, hour, minute = 0) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, hour, minute).getTime(); };
+  const playTime = {
+    games: {
+      'steam-730': { title: 'Counter-Strike 2', days: { '2026-12-07': 3600, '2026-12-09': 7200, '2026-12-13': 1800, '2026-12-14': 999, '2026-12-01': 600 } },
+      'steam-570': { title: 'Dota 2', days: { '2026-12-10': 1800 } },
+    },
+    recent: [
+      { title: 'Counter-Strike 2', played: 7200, ended: at('2026-12-09', 23, 10), captures: 2, highlights: 3 },
+      { title: 'Dota 2', played: 1800, ended: at('2026-12-10', 20), captures: 1 },
+      { title: 'Counter-Strike 2', played: 1800, ended: at('2026-12-14', 1, 30) },
+      { title: 'Counter-Strike 2', played: 999, ended: at('2026-12-16', 21) },
+      { title: 'Old', played: 600, ended: at('2026-12-07', 2) },
+    ],
+  };
+  assert.equal(weekStart('2026-12-17'), '2026-12-14');
+  assert.equal(weekStart('2026-12-14'), '2026-12-14');
+  const recap = weekRecap(playTime, '2026-12-17');
+  assert.equal(recap.from, '2026-12-07');
+  assert.equal(recap.to, '2026-12-13');
+  assert.equal(recap.total, 14400);
+  assert.equal(recap.previous, 600);
+  assert.equal(recap.games, 2);
+  assert.deepEqual(recap.top, { title: 'Counter-Strike 2', seconds: 12600, share: 12600 / 14400 });
+  assert.deepEqual(recap.days, [3600, 0, 7200, 1800, 0, 0, 1800]);
+  assert.equal(recap.busiest, 2);
+  assert.equal(recap.sessions, 3);
+  assert.deepEqual(recap.longest, { title: 'Counter-Strike 2', played: 7200 });
+  assert.equal(recap.captures, 3);
+  assert.equal(recap.highlights, 3);
+  assert.equal(latestClock(recap.latest), '01:30');
+  assert.equal(weekRecap({ games: {} }, '2026-12-17'), null);
 });

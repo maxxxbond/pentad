@@ -41,6 +41,10 @@ Wayland-native games stop drawing while they are hidden; a shell cannot cap anot
 
 `gamePlayTime` (on) counts stretches of play; ten minutes without a game on screen end a stretch. `gameBreakAfter` (0, 60, 90, 120 default, 180 minutes) reminds once per full length; `gameLateAt` (`off` default, `22:00`, `23:00`, `00:00`, `01:00`) reminds once a night between that hour and 05:00. A reminder is an island event for 8 s (`REMINDER_MS`), and the bar comes back over the game for that time instead of a notification. A game that closes after a minute or more with nothing waiting shows "Played …" for a moment.
 
+### Between rounds
+
+A game adapter can report the end of a round (moment kind `round`, weight 0, see `packages/game-adapters/v1/README.md`). While rounds were reported in the last 15 minutes, a break reminder that comes due waits for the next one, for at most five minutes (`logic/game-care.mjs` waitsForRound, heldReminder; `services/GameMode.qml` roundEnded, called by `services/GameHub.qml`). The late-hour reminder does not wait.
+
 ## Staying on
 
 `gameStayOn` (on) holds `systemd-inhibit --what=sleep` while a game is open or Steam is downloading. `gameHoldBackground` (on) holds update checks (`services.updates.held`, the check runs a minute after) and wallpaper rotation for the same reasons. Steam downloads come from `tools/pentad_game_downloads.py`, read every minute: it reads the libraries only while a `steam` or `steamwebhelper` process runs, and counts app manifests whose `StateFlags` show a running, unpaused update or download.
@@ -88,7 +92,7 @@ The Games page is in two columns. Left: the shelf, the game's name and numbers w
 - **Characters over the frame.** `tools/pentad_game_art.py cutout` cuts the characters out of the Steam `library_hero` (or Heroic background) once per picture into `$XDG_CACHE_HOME/pentad/game-art/`, with rembg and the ISNet model in Pentad's own environment (`$XDG_DATA_HOME/pentad/cutout`, about 400 MB, downloaded from the Cut-out model row with no password). The art is drawn 1.55 times the card's height, standing on its bottom edge, and the cut-out is drawn again without the card's clip above its top edge. A cut-out that would not stand out (nothing on the bottom edge, nothing in the top third, almost all or almost nothing kept) is marked poor and the art stays in its frame. `gameHubCutouts` turns it off.
 - **Achievements** (`achievementRows` in `logic/game-library.mjs`): only what Steam itself records, never goals of Pentad's own: unlocked of all, then up to three locked achievements: first those whose progress Steam tracks (nearest to done first, with a bar), then those it keeps no count for (in the game's order, with their description, no bar). Hidden ones stay hidden until unlocked, as in Steam. Read from Steam's own cache (`appcache/stats/UserGameStatsSchema_<app>.bin` and `UserGameStats_<account>_<app>.bin`, binary KeyValues) through `tools/pentad_game_art.py achievements`, with no account key and nothing sent. A game without Steam achievements has no block; other stores keep no achievements on the PC that Pentad could read for certain.
 
-The sessions come from the after-game summary: each one is added to `recent` in `$XDG_STATE_HOME/pentad/play-time.json` (the newest 40), so Stats needs play time and the summary on.
+The sessions come from the after-game summary: each one is added to `recent` in `$XDG_STATE_HOME/pentad/play-time.json` (the newest 80, with the captures and highlights of each), so Stats needs play time and the summary on.
 
 ## Graphics when a game starts
 
@@ -162,3 +166,10 @@ Moments worth finding again in a clip are marks on the replay timeline: `quicksh
 
 **In the game hub's Now tab** the moments still in the replay buffer are listed newest first, each with the shortest save that holds it and 10 s before it (the whole buffer when no fixed stretch is long enough).
 
+## Week in games
+
+`logic/game-library.mjs` weekRecap reads `play-time.json` for the last finished week, Monday to Sunday: hours, the week before, the game played most and its share, hours per day, sessions (one that ends before five on Monday morning still counts for Sunday), the longest, clips, highlights and the latest a session ended. On Monday, or the first day after it the shell runs with no game open, `services/GameHub.qml` offerWeek shows it once on the island (`game-week.json` in `$XDG_STATE_HOME/pentad` keeps which week it offered); pressing it opens the hub on Stats, where `GameHubWeekCard.qml` draws the card and Save picture writes it at twice its size, 1600 × 900, as `week-<monday>.png` in the clips folder. To phone sends that picture through KDE Connect. Setting: `gameWeekCard` (on).
+
+## Friends playing
+
+With `gameFriends` on and no game open, `services/GameHub.qml` runs `tools/pentad_steam_friends.py` every three minutes. It reads the person's Steam Web API key from `~/.config/pentad/steam-api-key` and the account last signed in from `config/loginusers.vdf`, asks `api.steampowered.com` for the friend list and the friends' summaries, and prints those in a game. `logic/game-hub.mjs` friendsStarted compares it with the last answer, so the first answer after start tells nothing and each friend and game is told about at most once in 30 minutes; the island names who started what and pressing it opens the chat with that friend (`steam://friends/message/<id>`). Problems are reported as `no-key`, `no-account`, `denied` (a private friend list) or `offline`. Tests: `tests/tools/test_pentad_steam_friends.py`, `tests/quickshell/game-hub.test.mjs`.

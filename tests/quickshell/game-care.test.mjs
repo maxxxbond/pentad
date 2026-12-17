@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {
   AWAY_VOLUME, BREAK_RESETS_MS, addStretch, advanceClock, backgroundGames, careSettings, familyOf, gameStreams,
   idleClock, missedSummary, nightOf, parseDownloads, playReminder, quietPlan, restoreCommands, signalCommand,
-  stayOnReason, validCareChoices,
+  stayOnReason, validCareChoices, waitsForRound, heldReminder, ROUNDS_KNOWN_MS, ROUND_WAIT_MS,
 } from '../../quickshell/logic/game-care.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
 import {
-  activityPresentation, gamePlayedEvent, gameReminderEvent, islandActivity, opensNotifications, transientMs, REMINDER_MS,
+  activityPresentation, gamePlayedEvent, gameWeekEvent, SUMMARY_MS, gameReminderEvent, islandActivity, opensNotifications, transientMs, REMINDER_MS,
 } from '../../quickshell/logic/island-activities.mjs';
 
 const minute = 60 * 1000;
@@ -181,4 +181,34 @@ test('the island lists what waited during the game, reminds about play time and 
   const played = gamePlayedEvent('Ember Run', 1500);
   assert.equal(activityPresentation(played).detail, 'Played 25 min');
   assert.equal(gamePlayedEvent('', 1), null);
+});
+
+test('a break reminder waits for the end of the round when the game reports rounds', () => {
+  const now = 10_000_000;
+  const breakDue = { kind: 'break', played: 7200 };
+  assert.equal(waitsForRound(breakDue, 0, now), false);
+  assert.equal(waitsForRound(breakDue, now - ROUNDS_KNOWN_MS - 1, now), false);
+  assert.equal(waitsForRound(breakDue, now - 60_000, now), true);
+  assert.equal(waitsForRound({ kind: 'late', played: 10 }, now - 60_000, now), false);
+  const held = { reminder: breakDue, at: now };
+  assert.equal(heldReminder(held, now - 60_000, now + 30_000), null);
+  assert.deepEqual(heldReminder(held, now + 40_000, now + 40_000), { kind: 'break', played: 7240 });
+  assert.deepEqual(heldReminder(held, now - 60_000, now + ROUND_WAIT_MS), { kind: 'break', played: 7200 + ROUND_WAIT_MS / 1000 });
+  assert.equal(heldReminder(null, now, now), null);
+});
+
+test('the island offers last week and names friends who start a game', () => {
+  const week = gameWeekEvent({ week: '2026-12-07', total: 14400, top: { title: 'Counter-Strike 2' }, captures: 3 });
+  assert.equal(transientMs(week), SUMMARY_MS);
+  let view = activityPresentation(week);
+  assert.equal(view.title, 'Your week in games');
+  assert.equal(view.detail, '4 h 00 min · Mostly Counter-Strike 2 · 3 captures');
+  assert.equal(gameWeekEvent(null), null);
+  view = activityPresentation({ kind: 'game-friends', names: ['Zed'], count: 1, game: 'Counter-Strike 2', id: '76561198000000003' });
+  assert.equal(view.title, 'Zed is playing');
+  assert.equal(view.detail, 'Counter-Strike 2');
+  assert.equal(view.hoverTitle, 'Message');
+  view = activityPresentation({ kind: 'game-friends', names: ['Zed', 'Ann', 'Bo'], count: 4, game: '', id: '' });
+  assert.equal(view.title, 'Zed, Ann +2 are playing');
+  assert.equal(view.detail, 'Different games');
 });

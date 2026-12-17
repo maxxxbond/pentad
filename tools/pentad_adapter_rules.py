@@ -32,7 +32,7 @@ ADAPTER_API = 1
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,38}\.[a-z0-9][a-z0-9-]{0,63}$")
 VERSION_PATTERN = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
-KINDS = ("multikill", "ace", "mvp", "clutch", "boss", "win", "death", "achievement", "custom")
+KINDS = ("multikill", "ace", "mvp", "clutch", "boss", "win", "death", "achievement", "round", "custom")
 GAME_PATTERNS = (
     re.compile(r"^steam/\d{1,10}$"),
     re.compile(r"^heroic/(?:legendary|gog|nile)/[A-Za-z0-9_.-]{1,80}$"),

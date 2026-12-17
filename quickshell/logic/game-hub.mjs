@@ -37,6 +37,8 @@ export const hubDefaults = Object.freeze({
   gameHubCutouts: true,
   gameDiagnostics: true,
   gameSaveBackups: true,
+  gameWeekCard: true,
+  gameFriends: false,
 });
 // How the game hub's Games page shows the games: tall box art, or square tiles like a console home.
 export const shelfChoices = Object.freeze(['covers', 'icons']);
@@ -61,6 +63,10 @@ export function validateHub(value) {
     throw new Error('Invalid game diagnostics');
   if (value.gameSaveBackups !== undefined && typeof value.gameSaveBackups !== 'boolean')
     throw new Error('Invalid save backups');
+  if (value.gameWeekCard !== undefined && typeof value.gameWeekCard !== 'boolean')
+    throw new Error('Invalid week card');
+  if (value.gameFriends !== undefined && typeof value.gameFriends !== 'boolean')
+    throw new Error('Invalid friends setting');
 }
 
 export function hubSettings(preferences) {
@@ -81,6 +87,8 @@ export function hubSettings(preferences) {
     cutouts: typeof value.gameHubCutouts === 'boolean' ? value.gameHubCutouts : hubDefaults.gameHubCutouts,
     diagnostics: flag('gameDiagnostics'),
     saveBackups: flag('gameSaveBackups'),
+    weekCard: flag('gameWeekCard'),
+    friends: flag('gameFriends'),
   };
 }
 
@@ -157,7 +165,7 @@ export function sessionSummary({ title = '', played = 0, frames = null, temperat
 
 export const KEEP_DAYS = 60;
 // Finished sessions kept for the game hub's Stats tab.
-export const KEEP_SESSIONS = 40;
+export const KEEP_SESSIONS = 80;
 
 export function dayOf(date) {
   return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
@@ -192,6 +200,9 @@ function recentSession(value) {
   const session = { title: value.title.slice(0, 160), key: typeof value.key === 'string' ? value.key.slice(0, 220) : '',
     played: whole(value.played), ended: whole(value.ended) };
   if (value.fps > 0) Object.assign(session, { fps: whole(value.fps), low1: whole(value.low1) });
+  // What it left behind, for the week card (logic/game-library.mjs weekRecap).
+  if (value.captures > 0) session.captures = whole(value.captures);
+  if (value.highlights > 0) session.highlights = whole(value.highlights);
   return session;
 }
 
@@ -350,4 +361,53 @@ export function withSpan(spans, id, box, now) {
   if (box && box.width > 0 && box.height > 0)
     list.push({ id, output: String(box.output), from: now, to: 0, x: whole(box.x), y: whole(box.y), width: whole(box.width), height: whole(box.height) });
   return list;
+}
+
+// --- Friends playing ---------------------------------------------------------------------------------
+
+// tools/pentad_steam_friends.py → { ok, playing: [{ id, name, game, appid }], problem }.
+export function parseFriends(text) {
+  let data;
+  try {
+    data = JSON.parse(String(text || '').trim());
+  } catch (error) {
+    return { ok: false, playing: [], problem: 'offline' };
+  }
+  if (!isObject(data) || data.ok !== true)
+    return { ok: false, playing: [], problem: isObject(data) && typeof data.problem === 'string' ? data.problem.slice(0, 20) : 'offline' };
+  const playing = (Array.isArray(data.playing) ? data.playing : [])
+    .filter(item => isObject(item) && /^7656\d{13}$/.test(String(item.id)) && item.game && /^\d{1,20}$/.test(String(item.appid)))
+    .map(item => ({ id: String(item.id), name: String(item.name || item.id).slice(0, 64), game: String(item.game).slice(0, 120), appid: String(item.appid) }));
+  return { ok: true, playing, problem: '' };
+}
+
+// A friend is told about once per game in this long.
+export const FRIEND_QUIET_MS = 30 * 60 * 1000;
+
+// The friends who started a game since the last answer, and the map of when each friend and game was
+// last told about ({ "id/appid": ms }). The first answer after the shell starts tells nothing, so a
+// restart does not list everyone who already plays.
+export function friendsStarted(before, after, told, now) {
+  const seen = isObject(told) ? Object.assign({}, told) : {};
+  for (const key of Object.keys(seen)) if (now - seen[key] >= FRIEND_QUIET_MS) delete seen[key];
+  if (!Array.isArray(before)) return { started: [], told: seen };
+  const was = new Set(before.map(item => item.id + '/' + item.appid));
+  const started = [];
+  for (const item of Array.isArray(after) ? after : []) {
+    const key = item.id + '/' + item.appid;
+    if (was.has(key) || seen[key]) continue;
+    seen[key] = now;
+    started.push(item);
+  }
+  return { started, told: seen };
+}
+
+// The island's line for friends who just started playing: one friend, or several in the same game,
+// or several in different games ({ kind: 'game-friends', names, game, count, id }).
+export function friendsEvent(started) {
+  const list = Array.isArray(started) ? started : [];
+  if (!list.length) return null;
+  const sameGame = list.every(item => item.appid === list[0].appid);
+  return { kind: 'game-friends', names: list.slice(0, 3).map(item => item.name), count: list.length,
+    game: sameGame ? list[0].game : '', id: list.length === 1 ? list[0].id : '' };
 }
