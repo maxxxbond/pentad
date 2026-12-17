@@ -108,6 +108,12 @@ ShellRoot {
         console.log('PENTAD_TEST ' + JSON.stringify({ status: passed ? 'pass' : 'fail', checks: checks }));
         Qt.quit();
     }
+    // Where the tooltip's trigger centre falls in the bubble's own coordinates.
+    function triggerCenterX(tooltip, popup) {
+        const trigger = tooltip.anchorItem;
+        if (!trigger || !popup || !popup.contentItem) return NaN;
+        return popup.contentItem.mapFromGlobal(trigger.mapToGlobal(trigger.width / 2, 0)).x;
+    }
     function findNamedItem(item, name) {
         if (!item) return null;
         if (item.objectName === name) return item;
@@ -338,7 +344,7 @@ ShellRoot {
                             && popupTop.x + popup.captureItem.width <= screenLeft + screenWidth + 1,
                             detail: JSON.stringify({ x: popupTop.x, width: popup.captureItem.width, screenLeft: screenLeft,
                                 screenWidth: screenWidth, hostWindowX: tooltipFixtureWindow.contentItem.mapToGlobal(0, 0).x,
-                                anchorX: popup.anchor.rect.x, triggerCenterX: popup.triggerCenterX,
+                                anchorX: popup.anchor.rect.x, triggerCenterX: root.triggerCenterX(barTooltip, popup),
                                 popupScreenX: popup.screen ? popup.screen.x : null,
                                 barGlobalX: tooltipBar.mapToGlobal(0, 0).x }) },
                         { name: 'popup-is-anchored-at-bar-bottom', passed: Math.abs(popupTop.y - seam.y) <= 2,
@@ -402,10 +408,10 @@ ShellRoot {
                         detail: JSON.stringify({ x: popupTop.x, width: popup.captureItem.width, screenLeft: screenLeft,
                             screenWidth: screenWidth, hostWindowX: tooltipFixtureWindow.contentItem.mapToGlobal(0, 0).x,
                             anchorX: popup.anchor.rect.x, popupScreenX: popup.screen ? popup.screen.x : null,
-                            barGlobalX: tooltipBar.mapToGlobal(0, 0).x, triggerCenterX: popup.triggerCenterX,
+                            barGlobalX: tooltipBar.mapToGlobal(0, 0).x, triggerCenterX: root.triggerCenterX(barTooltip, popup),
                             contentLeft: popup.geometry.contentLeft, contentRight: popup.geometry.contentRight }) });
                     root.updateChecks.push({ name: 'right-edge-trigger-projects-into-contour',
-                        passed: popup.triggerCenterX >= popup.captureItem.x && popup.triggerCenterX <= popup.captureItem.x + popup.captureItem.width });
+                        passed: root.triggerCenterX(barTooltip, popup) >= popup.captureItem.x && root.triggerCenterX(barTooltip, popup) <= popup.captureItem.x + popup.captureItem.width });
                     popup.captureItem.grabToImage(function(result) {
                         root.updateChecks.push({ name: 'native-right-edge-popup-captured',
                             passed: result.saveToFile(Quickshell.env('PENTAD_TOOLTIP_EDGE_CAPTURE_PATH')) });
