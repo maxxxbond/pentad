@@ -39,7 +39,7 @@ Item {
         return String(source).replace(/\{(\w+)\}/g, (match, key) => args && args[key] !== undefined ? String(args[key]) : match);
     }
     function icon(symbol) { return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg'); }
-    function request() { if (first && services && services.toolPreviews) services.toolPreviews.want([first.uri]); }
+    function request() { if (first && services && services.toolPreviews) services.toolPreviews.want([first.uri], true); }
     // The card arrives with a short rise from slightly smaller, so a finished job is noticed.
     function arrive() { if (visible && !Theme.tokens.reducedMotion) arrival.restart(); }
     onFirstChanged: { request(); arrive(); }

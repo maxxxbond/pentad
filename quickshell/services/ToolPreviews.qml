@@ -7,10 +7,13 @@ QtObject {
     required property string helperPath
     property var wanted: []
     readonly property var metadata: files.metadata
-    function want(uris) {
-        const fresh = (uris || []).filter(uri => typeof uri === 'string' && uri.startsWith('file://') && root.wanted.indexOf(uri) < 0);
+    // `again` reads the files once more even when they were asked for before: a tool can write a new file
+    // under a name it used earlier, and the first answer (missing, or the old picture) would stay otherwise.
+    function want(uris, again) {
+        const asked = (uris || []).filter(uri => typeof uri === 'string' && uri.startsWith('file://'));
+        const fresh = again ? asked : asked.filter(uri => root.wanted.indexOf(uri) < 0);
         if (!fresh.length) return;
-        wanted = wanted.concat(fresh).slice(-40);
+        wanted = wanted.filter(uri => fresh.indexOf(uri) < 0).concat(fresh).slice(-40);
         files.entries = wanted.map(uri => ({ uri: uri }));
     }
     property ShelfFiles files: ShelfFiles { helperPath: root.helperPath }
