@@ -1086,22 +1086,25 @@ Item {
                     spacing: 0
                     PentadText {
                         leftPadding: Metrics.space2
-                        bottomPadding: Metrics.space1
-                        text: root.t('For example')
+                        bottomPadding: Metrics.space2
+                        text: root.t('Try writing')
                         role: 'caption'
                         color: Theme.tokens.textMuted
                     }
                     Repeater {
                         model: welcome.ideas
+                        // A row in the field's own wash with a pencil: it reads as "write this", and a tap
+                        // puts the words in the field instead of sending them.
                         delegate: Item {
                             id: idea
                             required property string modelData
                             objectName: 'sidebar-welcome-idea'
                             width: parent.width
-                            height: ideaText.implicitHeight + Metrics.space2
+                            height: Math.max(Metrics.controlMedium, ideaText.implicitHeight + 2 * Metrics.space2) + Metrics.space1
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
                             Accessible.name: root.t('Write “{words}” in the field', { words: modelData })
+                            readonly property bool lit: ideaHover.hovered || idea.activeFocus
                             function use() {
                                 root.state.searchQuery = modelData;
                                 search.forceActiveFocus();
@@ -1109,14 +1112,26 @@ Item {
                             }
                             Keys.onReturnPressed: use()
                             Keys.onSpacePressed: use()
+                            ContinuousSurface {
+                                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; bottomMargin: Metrics.space1 }
+                                fill: idea.lit ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
+                                extent: Metrics.radiusSmall
+                                Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+                            }
+                            Glyph {
+                                id: ideaMark
+                                x: 14
+                                y: (parent.height - Metrics.space1 - height) / 2
+                                symbol: 'controls/edit'
+                                color: idea.lit ? Theme.tokens.accent : Theme.tokens.textMuted
+                            }
                             PentadText {
                                 id: ideaText
-                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                                leftPadding: Metrics.space2
-                                rightPadding: Metrics.space2
-                                text: '“' + idea.modelData + '”'
-                                font.italic: true
-                                color: ideaHover.hovered || idea.activeFocus ? Theme.tokens.text : Theme.tokens.textMuted
+                                x: 48
+                                width: parent.width - x - Metrics.space3
+                                y: (parent.height - Metrics.space1 - height) / 2
+                                text: idea.modelData
+                                color: idea.lit ? Theme.tokens.text : Theme.tokens.textMuted
                                 wrapMode: Text.Wrap
                             }
                             HoverHandler { id: ideaHover; cursorShape: Qt.PointingHandCursor }
