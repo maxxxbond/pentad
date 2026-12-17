@@ -37,6 +37,8 @@ QtObject {
     property Connections configConnections: Connections {
         target: root.config
         function onCommandFinished(requestId, result) { root.configFinished(requestId, result); }
+        // The batch publishes documentChanged after updating the states.
+        function onDocumentStatesChanged() { if (!root.ready) Qt.callLater(root.loadFromConfig); }
         function onDocumentChanged(name) {
             if (name === "activity" && root.ready && !root.inFlight) root.syncDocument();
         }
@@ -49,9 +51,30 @@ QtObject {
             document = parsed.ok ? parsed.value : ActivityLogic.emptyActivityDocument();
             if (!parsed.ok) loadError = parsed.reason;
             publishActivities();
-        } else loadRequestId = config.reload("activity");
+        } else loadFromConfig();
     }
     Component.onDestruction: dispose()
+
+    function loadFromConfig() {
+        if (disposed || ready || !writable || loadRequestId) return;
+        const state = config.documentStates.activity;
+        if (!state || state.kind === "loading") return;
+        finishLoad(state.kind === "ready" ? "" : state.reason || "io");
+    }
+
+    function finishLoad(reason) {
+        if (reason) loadError = reason;
+        else {
+            const parsed = ActivityLogic.parseActivityDocument(config.documents.activity);
+            if (!parsed.ok) loadError = parsed.reason;
+            else { document = parsed.value; loadError = ""; }
+        }
+        ready = true;
+        publishActivities();
+        if (!loadError && document.activities.some(activity => activity.expiresAt <= Date.now()))
+            enqueue("expire", {}, false);
+        processQueue();
+    }
 
     function syncDocument() {
         const parsed = ActivityLogic.parseActivityDocument(config.documents.activity);
@@ -109,17 +132,7 @@ QtObject {
         if (disposed) return;
         if (requestId === loadRequestId) {
             loadRequestId = "";
-            if (!result.ok) loadError = result.reason || "io";
-            else {
-                const parsed = ActivityLogic.parseActivityDocument(config.documents.activity);
-                if (!parsed.ok) loadError = parsed.reason;
-                else { document = parsed.value; loadError = ""; }
-            }
-            ready = true;
-            publishActivities();
-            if (!loadError && document.activities.some(activity => activity.expiresAt <= Date.now()))
-                enqueue("expire", {}, false);
-            processQueue();
+            finishLoad(result.ok ? "" : result.reason || "io");
             return;
         }
         if (!inFlight || requestId !== inFlight.configRequestId) return;
