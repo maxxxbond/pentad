@@ -206,3 +206,12 @@ export function bluetoothNearby(adapter) {
   return adapterDevices(adapter).filter((device) => !device.paired && !device.connected && !!realName(device))
     .map(bluetoothDevice).sort((a, b) => a.label.localeCompare(b.label));
 }
+
+// A probe whose program is not installed (it failed to start) rests for a while: the refresh runs every
+// five seconds while the control centre is open, and each failed start is a wasted spawn and a warning
+// in the log. After the rest it is tried again, so a program installed meanwhile is picked up.
+export const MISSING_TOOL_REST_MS = 5 * 60 * 1000;
+export function toolRests(missing, tool, now) {
+  const since = missing && Object.prototype.hasOwnProperty.call(missing, tool) ? missing[tool] : null;
+  return typeof since === 'number' && now >= since && now - since < MISSING_TOOL_REST_MS;
+}
