@@ -68,7 +68,7 @@ sed -i \
   -e "s|^iso_version=.*|iso_version=\"$version\"|" \
   "$profile/profiledef.sh"
 for file in /usr/bin/pentad-live-session /usr/bin/pentad-install /usr/bin/pentad-live-hint \
-  /usr/share/pentad-live/installed-cleanup.sh /usr/lib/pentad-live/complete-install; do
+  /usr/share/pentad-live/installed-cleanup.sh /usr/lib/pentad-live/complete-install /usr/lib/pentad-live/session-start; do
   sed -i "s|^)\$|  [\"$file\"]=\"0:0:755\"\\n)|" "$profile/profiledef.sh"
 done
 sed -i -e 's/^MENU TITLE .*/MENU TITLE Pentad live/' -e '/^MENU LABEL/s/EndeavourOS/Pentad live/' "$profile/syslinux/"*.cfg

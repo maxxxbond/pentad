@@ -1,0 +1,14 @@
+#!/bin/sh
+# Starts Pentad with the Hyprland session. On the first start of an installed system,
+# pentad-complete-install.service may still be updating packages, Pentad and Quickshell among them;
+# Pentad started in the middle of that would fail, so it waits until the update has finished.
+waited=
+while [ "$(systemctl show -p SubState --value pentad-complete-install.service 2>/dev/null)" = start ]; do
+  if [ -z "$waited" ]; then
+    hyprctl notify 1 600000 0 'Finishing the installation: Pentad starts in a moment' >/dev/null 2>&1
+    waited=1
+  fi
+  sleep 2
+done
+[ -z "$waited" ] || hyprctl dismissnotify >/dev/null 2>&1
+exec pentad start
