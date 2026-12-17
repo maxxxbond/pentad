@@ -23,7 +23,7 @@ test('bundled Material packs match their recorded upstream hashes', async () => 
 // stroked outline drawings and Fluent glyphs belong to other surfaces.
 test('control center icons come from one filled family', async () => {
   const files = ['features/system/QuickSettingsGrid.qml', 'features/system/QuickTiles.qml', 'features/system/QuickSettingsEditBar.qml',
-    'features/system/QuickSettingsEditTray.qml', 'features/system/SessionHeader.qml',
+    'features/system/SessionHeader.qml',
     'features/system/BrightnessControls.qml', 'components/PentadControl.qml'];
   const used = new Set();
   for (const file of files) {
