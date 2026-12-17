@@ -21,8 +21,17 @@ Item {
     property bool locationSaveError: false
     // On the bar the section asks for a capsule; a press opens the forecast under it.
     readonly property bool onBar: context && ['left', 'center', 'right'].indexOf(context.placementZone) >= 0
-    width: onBar ? face.implicitWidth : 350
-    implicitWidth: width
+    // A preview (the live stand in Settings) can ask for a state; the widget draws it with sample text.
+    readonly property bool previewStates: true
+    readonly property string previewState: context && context.preview && typeof context.previewState === 'string' ? context.previewState : ''
+    readonly property var shownState: previewState === 'unavailable'
+        ? { status: 'unavailable', value: null, message: 'Weather is currently unavailable.' }
+        : previewState === 'error'
+            ? { status: 'error', value: null, message: 'Could not read the forecast.' }
+            : weatherState
+    // Only the implicit size: the host's loader sizes the view, and a `width` set here was replaced
+    // by the host's (0 while nothing had loaded), which left the bar capsule without room.
+    implicitWidth: onBar ? face.implicitWidth : 350
     implicitHeight: onBar ? face.implicitHeight : content.implicitHeight
     function tr(source, args) {
         return services && typeof services.text === 'function' ? services.text(source, args) : source;
@@ -138,11 +147,13 @@ Item {
         id: face
         visible: root.onBar
         size: root.context && root.context.placementSize ? root.context.placementSize : 'label'
-        iconSource: Qt.resolvedUrl('../../assets/icons/' + WeatherLogic.weatherIcon(root.weatherState.value ? root.weatherState.value.code : -1))
+        iconSource: Qt.resolvedUrl('../../assets/icons/' + WeatherLogic.weatherIcon(root.shownState.value ? root.shownState.value.code : -1))
         title: root.tr('Weather')
-        value: root.weatherState.value ? root.temperature(root.weatherState.value.temperature) : root.config ? '—°' : ''
-        detail: root.weatherState.value
-            ? [root.tr(WeatherLogic.describeWeather(root.weatherState.value.code)), root.config ? root.config.location.name : ''].filter(function(part) { return !!part; }).join(' · ')
+        status: root.shownState.status === 'unavailable' || root.shownState.status === 'error' ? root.shownState.status : 'ready'
+        message: root.shownState.message ? root.tr(root.shownState.message) : ''
+        value: root.shownState.value ? root.temperature(root.shownState.value.temperature) : root.config ? '—°' : ''
+        detail: root.shownState.value
+            ? [root.tr(WeatherLogic.describeWeather(root.shownState.value.code)), root.config ? root.config.location.name : ''].filter(function(part) { return !!part; }).join(' · ')
             : root.config ? '' : root.tr('Choose a city')
         interactive: true
         active: !!forecast.item && forecast.item.opened
@@ -209,13 +220,13 @@ Item {
                 }
                 PentadText {
                     width: parent.width
-                    text: root.weatherState.value ? WeatherLogic.describeWeather(root.weatherState.value.code)
-                        : root.weatherState.status === 'setup'
+                    text: root.shownState.value ? WeatherLogic.describeWeather(root.shownState.value.code)
+                        : root.shownState.status === 'setup'
                             ? ''
-                            : root.weatherState.message || (root.weatherState.status === 'loading' ? 'Loading weather…' : '')
+                            : root.tr(root.shownState.message || (root.shownState.status === 'loading' ? 'Loading weather…' : ''))
                     role: 'caption'
                     solid: true
-                    color: Theme.tokens.textMuted
+                    color: root.shownState.status === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
                     wrapMode: Text.Wrap
                     visible: text !== ''
                 }
@@ -223,8 +234,8 @@ Item {
             PentadText {
                 id: temperatureLabel
                 // Without a city there is no reading to stand in for: the search below is the card.
-                visible: root.weatherState.status !== 'setup'
-                text: root.weatherState.value ? root.temperature(root.weatherState.value.temperature) : '—°'
+                visible: root.shownState.status !== 'setup'
+                text: root.shownState.value ? root.temperature(root.shownState.value.temperature) : '—°'
                 role: 'title'
                 verticalAlignment: Text.AlignVCenter
             }
@@ -233,7 +244,7 @@ Item {
                 text: '↻'
                 accessibleName: 'Refresh weather'
                 visible: root.config !== null
-                requestedEnabled: root.handle !== null && root.weatherState.status !== 'loading'
+                requestedEnabled: root.handle !== null && root.shownState.status !== 'loading'
                 onPressed: if (root.handle) root.services.weather.refresh(root.handle)
             }
         }
@@ -284,17 +295,17 @@ Item {
 
         Row {
             width: parent.width
-            visible: !!root.weatherState.value
+            visible: !!root.shownState.value
             PentadText {
                 width: parent.width / 2
-                text: root.weatherState.value
-                    ? 'Feels like ' + root.temperature(root.weatherState.value.apparent) : ''
+                text: root.shownState.value
+                    ? 'Feels like ' + root.temperature(root.shownState.value.apparent) : ''
                 role: 'caption'
             }
             PentadText {
                 width: parent.width / 2
-                text: root.weatherState.value
-                    ? 'Wind ' + Math.round(root.weatherState.value.windKmh) + ' km/h' : ''
+                text: root.shownState.value
+                    ? 'Wind ' + Math.round(root.shownState.value.windKmh) + ' km/h' : ''
                 role: 'caption'
                 horizontalAlignment: Text.AlignRight
             }
@@ -303,9 +314,9 @@ Item {
         Row {
             width: parent.width
             spacing: Metrics.space2
-            visible: !!root.weatherState.value
+            visible: !!root.shownState.value
             Repeater {
-                model: root.weatherState.value ? root.weatherState.value.days : []
+                model: root.shownState.value ? root.shownState.value.days : []
                 delegate: Column {
                     required property var modelData
                     width: (content.width - 16) / 3
@@ -323,14 +334,14 @@ Item {
 
         Row {
             width: parent.width
-            visible: !!root.weatherState.value
+            visible: !!root.shownState.value
             PentadText {
                 width: parent.width - sourceLabel.implicitWidth - 8
-                text: root.weatherState.status === 'stale'
-                    ? 'Offline · updated ' + new Date(root.weatherState.value.updatedAt).toLocaleTimeString(Qt.locale().name, { hour: '2-digit', minute: '2-digit' })
-                    : root.weatherState.status === 'loading' ? 'Updating…' : ''
+                text: root.shownState.status === 'stale'
+                    ? 'Offline · updated ' + new Date(root.shownState.value.updatedAt).toLocaleTimeString(Qt.locale().name, { hour: '2-digit', minute: '2-digit' })
+                    : root.shownState.status === 'loading' ? 'Updating…' : ''
                 role: 'caption'
-                color: root.weatherState.status === 'stale' ? Theme.tokens.warning : Theme.tokens.textMuted
+                color: root.shownState.status === 'stale' ? Theme.tokens.warning : Theme.tokens.textMuted
             }
             PentadText { id: sourceLabel; text: 'Open-Meteo'; role: 'caption'; horizontalAlignment: Text.AlignRight }
         }

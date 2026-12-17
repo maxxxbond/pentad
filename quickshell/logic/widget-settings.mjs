@@ -57,7 +57,9 @@ function fieldItem(field, manifest, where) {
   return item;
 }
 
-export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix = 'settings', settings = {}, slot } = {}) {
+// `framePreview: false` leaves out the drawn box model, for a page that shows the widget itself
+// beside it (the live stand), where the frame is seen on the real thing.
+export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix = 'settings', settings = {}, slot, framePreview = true } = {}) {
   const where = { document, pathPrefix };
   const resolved = resolvePlacement(manifest, settings, slot);
   const allowed = resolved.allowed;
@@ -76,7 +78,7 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
   }
   for (const group of groups.values()) sections.push({ id: `group-${group.id}`, tab: 'general', label: group.label, collapsible: true, items: group.items });
 
-  sections.push({ id: 'frame', tab: 'general', label: 'Frame', collapsible: true, items: [
+  const frameItems = [
     { key: '_framePreview', kind: 'integer', control: 'framePreview', document, path: pathOf('_margin'), default: frameLimits.margin.default,
       label: 'Preview' },
     { key: '_margin', kind: 'integer', control: 'slider', document, path: pathOf('_margin'), default: frameLimits.margin.default,
@@ -88,7 +90,9 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
     { key: '_bg', kind: 'select', control: 'segmented', document, path: pathOf('_bg'), default: defaultBackground,
       label: 'Background',
       options: backgrounds.map(value => ({ value, label: backgroundLabels[value] })) },
-  ] });
+  ];
+  sections.push({ id: 'frame', tab: 'general', label: 'Frame', collapsible: true,
+    items: framePreview ? frameItems : frameItems.filter(item => item.control !== 'framePreview') });
 
   sections.push({ id: 'placement', tab: 'placement', label: 'Where it lives', items: [
     { key: '_zones', kind: 'select', control: 'pentads', document, path: pathOf('_zones'), default: defaultZones, allowed: [...allowed],
