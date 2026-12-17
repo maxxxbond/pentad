@@ -188,8 +188,9 @@ QtObject {
     property FileView bundled: FileView {
         path: Qt.resolvedUrl('../builtin-registry.json')
         printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        // The built-in widgets are part of the installed shell and change only together with it, and
+        // every watched file costs one of the user's inotify instances (128 on a stock kernel).
+        watchChanges: false
         onLoaded: {
             try { registry.builtinEntries = JSON.parse(text()); }
             catch (error) { registry.pluginLoadFailed('builtins', error.message); }
@@ -201,8 +202,7 @@ QtObject {
             FileView {
                 required property var modelData
                 path: Qt.resolvedUrl('../' + modelData.path)
-                watchChanges: true
-                onFileChanged: reload()
+                watchChanges: false
                 onLoaded: registry.loadText(text(), Qt.resolvedUrl('../' + modelData.path.replace(/[^/]+$/, '')), true)
             }
         }
