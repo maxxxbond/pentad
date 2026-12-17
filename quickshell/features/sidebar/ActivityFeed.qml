@@ -92,6 +92,17 @@ Item {
         // down, and a new array would throw the list back to its newest row each time. Rows
         // update in place; only a new or removed row moves the list.
         model: root.chat.length
+        // Stays on the newest row while it is in view, as a chat does when an answer grows.
+        property bool atNewest: true
+        onMovementEnded: atNewest = atYEnd
+        onContentHeightChanged: {
+            if (atNewest)
+                Qt.callLater(positionViewAtBeginning);
+        }
+        onCountChanged: {
+            atNewest = true;
+            Qt.callLater(positionViewAtBeginning);
+        }
         ScrollBar.vertical: ScrollBar {
             id: feedBar
             policy: ScrollBar.AsNeeded
@@ -202,8 +213,8 @@ Item {
             Component {
                 id: threadRow
                 // A chat as a chat: the person's latest words in a bubble on the right, the answer
-                // under it as plain text, the question that waits with its buttons, and a line that
-                // opens the whole chat.
+                // under it as plain text and the question that waits with its buttons. A tap on the
+                // words opens the whole chat.
                 Column {
                     id: thread
                     readonly property var row: slot.modelData.thread
@@ -215,6 +226,12 @@ Item {
                     bottomPadding: Metrics.space1
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [row.asked || row.title, row.reply].filter(Boolean).join(', ')
+                    // The words open the whole chat; the card's buttons answer in place.
+                    TapHandler {
+                        objectName: 'activity-open-thread'
+                        cursorShape: Qt.PointingHandCursor
+                        onTapped: root.openThread(thread.row.id)
+                    }
                     Item {
                         width: parent.width
                         height: bubble.height
@@ -272,50 +289,6 @@ Item {
                             text: thread.pending && thread.pending.kind === 'held' ? root.t('Keep') : Talk.confirmVerb(thread.pending ? thread.pending.action : null, root.t)
                             accessibleName: thread.pending && thread.pending.kind === 'confirm' ? thread.pending.title : text
                             onClicked: thread.pending.kind === 'held' ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId)
-                        }
-                    }
-                    // The way into the whole chat, with its state.
-                    AbstractButton {
-                        id: open
-                        objectName: 'activity-open-thread'
-                        width: parent.width
-                        height: Metrics.controlSmall
-                        hoverEnabled: true
-                        padding: 0
-                        horizontalPadding: 0
-                        Accessible.name: root.t('Open {title}', {
-                            title: thread.row.title
-                        })
-                        onClicked: root.openThread(thread.row.id)
-                        background: ContinuousSurface {
-                            fill: open.down ? Theme.tokens.layerPressed : open.hovered || open.visualFocus ? Theme.tokens.layerHover : 'transparent'
-                            extent: Metrics.radiusMedium
-                        }
-                        contentItem: Item {
-                            PentadIcon {
-                                id: openGlyph
-                                x: Metrics.space2
-                                anchors.verticalCenter: parent.verticalCenter
-                                source: root.icon('tools/chat-bubble')
-                                pixelSize: Metrics.panelIcon
-                                color: Theme.tokens.textMuted
-                                Accessible.ignored: true
-                            }
-                            PentadText {
-                                anchors {
-                                    left: openGlyph.right
-                                    leftMargin: Metrics.space2
-                                    right: parent.right
-                                    rightMargin: Metrics.space2
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                text: [thread.row.status === 'needs' ? root.t('Needs you') : thread.working ? root.t('Working') : root.t('Open chat'),
-                                    thread.row.changes > 0 ? root.plural(thread.row.changes, '{count} change', '{count} changes') : ''].filter(Boolean).join(' · ')
-                                role: 'caption'
-                                font.weight: Font.Medium
-                                color: thread.row.status === 'needs' ? Theme.tokens.warning : Theme.tokens.textMuted
-                                wrapMode: Text.Wrap
-                            }
                         }
                     }
                 }

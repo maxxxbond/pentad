@@ -69,20 +69,15 @@ Item {
         search.focus = false;
     }
     // Filter chips: the views, then the categories. One is chosen at a time.
-    readonly property var chipModel: (feedCount > 0 ? [{ id: 'activity', kind: 'page', text: t('Activity') }] : [])
-        .concat([{ id: 'all', kind: 'view', text: t('All', { context: 'tool view' }) }])
+    readonly property var chipModel: [{ id: 'all', kind: 'view', text: t('All', { context: 'tool view' }) }]
         .concat(state.favorites.length || state.catalogView === 'favorites' ? [{ id: 'favorites', kind: 'view', text: t('Favorites') }] : [])
         .concat(state.recent.length || state.catalogView === 'recent' ? [{ id: 'recent', kind: 'view', text: t('Recent') }] : [])
         .concat(categories.map(category => ({ id: category, kind: 'category', text: t(category, { context: 'tool category' }) })))
     function chipChecked(chip) {
-        if (chip.kind === 'page') return false;
         return chip.kind === 'category' ? state.catalogCategory === chip.id : !state.catalogCategory && state.catalogView === chip.id;
     }
     function chooseChip(chip) {
-        if (chip.kind === 'page') {
-            state.searchQuery = '';
-            showFeed();
-        } else if (chip.kind === 'category') {
+        if (chip.kind === 'category') {
             state.catalogView = 'all';
             state.catalogCategory = state.catalogCategory === chip.id ? '' : chip.id;
         } else {
@@ -199,6 +194,19 @@ Item {
         enabled: root.visible
         onActivated: { root.showCatalog(); search.forceActiveFocus(); search.selectAll(); }
     }
+    // A round icon button with its name in a tooltip: the panel's quiet way to offer a place.
+    component IconButton: PentadButton {
+        property string symbol: ''
+        width: Metrics.controlMedium
+        controlHeight: Metrics.controlMedium
+        restFill: 'transparent'
+        iconSource: Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg')
+        iconSize: Metrics.statusIcon
+        PentadToolTip {
+            visible: parent.hovered
+            text: parent.accessibleName
+        }
+    }
     component Glyph: PentadIcon {
         property string symbol: ''
         source: symbol ? Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg') : ''
@@ -298,7 +306,7 @@ Item {
                     PentadText {
                         id: peekLabel
                         x: Metrics.space6 + Metrics.space4
-                        width: parent.width - x - peekHint.implicitWidth - Metrics.space4
+                        width: parent.width - x - (peekHint.visible ? peekHint.implicitWidth : 0) - Metrics.space4
                         anchors.verticalCenter: parent.verticalCenter
                         text: peekRow.label
                         textFormat: Text.PlainText
@@ -307,7 +315,8 @@ Item {
                     PentadText {
                         id: peekHint
                         anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
-                        text: peekRow.needs ? root.t('Needs you') : root.t('Activity')
+                        visible: peekRow.needs
+                        text: root.t('Needs you')
                         role: 'caption'; color: peekRow.needs ? Theme.tokens.warning : Theme.tokens.textMuted
                     }
                 }
@@ -439,10 +448,21 @@ Item {
                 y: openTools.shown ? 0 : 16
                 Behavior on y { PentadSpatialAnimation {} }
             }
+            // Back to the feed, as an arrow instead of a word.
+            IconButton {
+                id: feedBack
+                objectName: 'sidebar-back-to-feed'
+                visible: root.feedCount > 0
+                anchors { left: parent.left; verticalCenter: chips.verticalCenter }
+                width: visible ? Metrics.controlMedium : 0
+                symbol: 'media/arrow-back'
+                accessibleName: root.t('Back')
+                onClicked: { root.state.searchQuery = ''; root.showFeed(); }
+            }
             ListView {
                 id: chips
                 objectName: 'sidebar-filter-chips'
-                anchors { left: parent.left; right: parent.right; top: parent.top }
+                anchors { left: feedBack.right; leftMargin: feedBack.visible ? Metrics.space1 : 0; right: parent.right; top: parent.top }
                 height: Metrics.controlSmall
                 orientation: ListView.Horizontal
                 spacing: Metrics.space2
@@ -914,76 +934,65 @@ Item {
             opacity: root.feedShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
-            Item {
-                id: feedHeader
-                width: parent.width
-                height: Metrics.controlSmall
-                PentadText {
-                    x: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.t('Activity')
-                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
-                }
-                // The same capsules as the rows' buttons, ending on their 12 px line.
-                Row {
-                    anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
-                    spacing: Metrics.space2
-                    PentadButton {
-                        objectName: 'sidebar-show-chats'
-                        visible: root.threadCount > 0
-                        text: root.t('Chats · {count}', { count: root.threadCount })
-                        controlHeight: Metrics.controlSmall
-                        restFill: Theme.tokens.surfaceOverlay
-                        onClicked: root.showThreads()
-                    }
-                }
-            }
             ActivityFeed {
                 id: activityFeed
                 objectName: 'sidebar-activity'
-                anchors { left: parent.left; right: parent.right; top: feedHeader.bottom; topMargin: Metrics.space2; bottom: toolChips.top; bottomMargin: Metrics.space2 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: toolChips.top; bottomMargin: Metrics.space2 }
                 services: root.sidebar.services
                 onOpenThread: id => root.openThread(id)
             }
-            // The pinned tools one click away under the feed, and the way into all of them. Only
-            // whole capsules show: one that does not fit moves to a line that is not drawn.
+            // Under the feed, icons only: the pinned tools, then the chats and all tools. Names show
+            // on hover; a dot on the chats says one of them waits for you.
             Item {
                 id: toolChips
                 objectName: 'sidebar-feed-tools'
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: Metrics.controlSmall
-                Flow {
-                    anchors { left: parent.left; right: allChip.left; rightMargin: Metrics.space2; top: parent.top }
-                    height: parent.height
-                    spacing: Metrics.space2
+                height: Metrics.controlMedium
+                // The first icon sits on the feed's well centre, 24 px in.
+                Row {
+                    anchors { left: parent.left; leftMargin: Metrics.space2 + (Metrics.space6 - Metrics.controlMedium) / 2; right: places.left; rightMargin: Metrics.space2 }
+                    spacing: Metrics.space1
                     clip: true
                     Repeater {
-                        model: root.pinned.slice(0, 4)
-                        delegate: PentadButton {
+                        model: root.pinned.slice(0, 5)
+                        delegate: IconButton {
                             required property var modelData
                             objectName: 'sidebar-feed-tool-' + modelData.toolId
-                            text: modelData.label
-                            leadingIcon: Qt.resolvedUrl('../../assets/icons/material/' + modelData.symbol + '-symbolic.svg')
-                            controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
+                            symbol: modelData.symbol
+                            accessibleName: modelData.label
                             onClicked: root.openTool(modelData.toolId)
                         }
                     }
                 }
-                PentadButton {
-                    id: allChip
-                    objectName: 'sidebar-feed-tool-all'
+                Row {
+                    id: places
                     anchors.right: parent.right
-                    text: root.t('All {count}', { context: 'tool view', count: root.sidebar.toolEntries.length })
-                    controlHeight: Metrics.controlSmall
-                    restFill: Theme.tokens.surfaceOverlay
-                    accessibleName: root.t('All tools', { context: 'tool view' })
-                    onClicked: root.showCatalog()
+                    spacing: Metrics.space1
+                    IconButton {
+                        objectName: 'sidebar-show-chats'
+                        visible: root.threadCount > 0
+                        symbol: 'tools/chat-bubble'
+                        accessibleName: root.t('Chats · {count}', { count: root.threadCount })
+                        onClicked: root.showThreads()
+                        Rectangle {
+                            visible: root.peek && root.peek.kind === 'thread'
+                            x: parent.width / 2 + Metrics.space1
+                            y: Metrics.space2
+                            width: 8; height: 8; radius: Metrics.radiusPill
+                            color: Theme.tokens.warning
+                        }
+                    }
+                    IconButton {
+                        objectName: 'sidebar-feed-tool-all'
+                        symbol: 'window/grid-view'
+                        accessibleName: root.t('All tools', { context: 'tool view' })
+                        onClicked: root.showCatalog()
+                    }
                 }
             }
             PentadText {
                 visible: activityFeed.count === 0
-                anchors { left: parent.left; right: parent.right; top: feedHeader.bottom; topMargin: Metrics.space6 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space6 }
                 horizontalAlignment: Text.AlignHCenter
                 text: root.t('Nothing here yet')
                 color: Theme.tokens.textMuted
