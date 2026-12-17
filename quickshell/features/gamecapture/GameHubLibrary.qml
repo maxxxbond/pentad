@@ -268,16 +268,6 @@ HubTab {
                             sourceSize.height: Math.ceil(shelf.bigHeight * root.zoom)
                         }
                     }
-                    // The focused cover: a ring of the page's colour around it, a gap of the surface between.
-                    Rectangle {
-                        anchors.fill: face
-                        anchors.margins: -2 * Metrics.focusRing
-                        visible: tile.focused && root.focusRow === 0
-                        radius: face.extent + 2 * Metrics.focusRing
-                        color: 'transparent'
-                        border.width: Metrics.focusRing
-                        border.color: root.tokens.accent
-                    }
                     Rectangle {
                         objectName: 'game-hub-cover-lock'
                         visible: tile.blocked
