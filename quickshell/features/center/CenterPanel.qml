@@ -286,18 +286,35 @@ Item {
 
     // The row of what runs now, on the bar: the music first, then the processes. Its lit item is the
     // notch's tab; another item switches the scene in place, the lit one again closes the notch.
-    NotchTabs {
-        id: notchRow
+    // The row shows only as wide as the island has made room on the bar (`barReveal`), so on the way out
+    // and back it never stands over the island's neighbours: it spreads with the island's capsule.
+    readonly property real barReveal: CenterLogic.barReveal(lead, services.activity ? services.activity.notchRoom : 0,
+        floatsFree ? capsuleHeight / 2 - capsulePad * lead : tabHeight / 2 * (1 - lead), width)
+    // Under a transparent bar the island's capsule is what spreads, so the row shows inside its height.
+    readonly property bool revealInCapsule: barReveal >= 0 && floatsFree && !!crownHost
+    Item {
+        id: crownClip
         parent: root.crownHost || root
         z: 1
+        x: root.barReveal < 0 ? 0 : (root.width - width) / 2
+        width: root.barReveal < 0 ? root.width : root.barReveal
+        y: root.revealInCapsule ? Math.max(0, (root.barHeight - root.capsuleHeight) / 2) : 0
+        height: root.revealInCapsule ? root.capsuleHeight : parent ? parent.height : 0
+        clip: root.barReveal >= 0
+    }
+    NotchTabs {
+        id: notchRow
+        parent: crownClip
+        x: -crownClip.x
+        faceShown: CenterLogic.rowFace(root.lead)
         wipe: root.headShown
         floating: root.floatsFree
         cardGap: root.cardGap
         tabHeight: root.tabHeight
         outerPath: root.outerShape.path || ""
         outerOrigin: Qt.point(-root.outerPad, -root.capsulePad)
-        rowShown: root.revealHeight >= 0 && root.height > 0 ? 4 * root.shownHeight / root.height - 3 : 1
-        y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise
+        rowShown: root.revealHeight >= 0 ? CenterLogic.rowShare(root.shownHeight, root.height) : 1
+        y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise - crownClip.y
         width: root.width
         height: implicitHeight
         visible: root.presented
@@ -509,7 +526,7 @@ Item {
     readonly property real contentShift: shownHeight - height
     // The notch's start, ahead of the card. The island of this output follows it (LiveIsland notchProgress).
     readonly property real lead: !presented ? 0 : revealHeight < 0 || height <= 0 ? 1
-        : Math.max(0, Math.min(1, 4 * (Math.max(0, headShown) + shownHeight) / (notchHead + height)))
+        : CenterLogic.notchLead(Math.max(0, headShown) + shownHeight, notchHead + height)
     // The notch unrolls from its tab's top (shell/ActivityStage.qml): how tall the part on the bar is,
     // and how much of it shows so far (-1: all).
     readonly property real notchHead: tabRise

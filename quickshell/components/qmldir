@@ -19,6 +19,7 @@ AttachedSideSurface 1.0 AttachedSideSurface.qml
 AttachedTopSurface 1.0 AttachedTopSurface.qml
 OverlayShadowEffect 1.0 OverlayShadowEffect.qml
 SurfaceRegion 1.0 SurfaceRegion.qml
+PentadFrameClock 1.0 PentadFrameClock.qml
 PentadScrollView 1.0 PentadScrollView.qml
 PentadSegmented 1.0 PentadSegmented.qml
 PentadSmoothTabs 1.0 PentadSmoothTabs.qml

@@ -195,9 +195,12 @@ Item {
         objectName: "bar-island-plate"
         visible: root.transparent && activity.width > 0 && opacity > 0
         // The open notch's row is its own capsule, which the card flows out of: the plate gives way.
-        opacity: root.services.activity && root.services.activity.notchOutput === root.outputId
-            ? 1 - Math.max(0, Math.min(1, 2 * (root.services.activity.notchLead || 0))) : 1
-        width: Math.max(activity.width, root.plateHeight)
+        // It widens with the island and holds until the island has made all the row's room; the
+        // capsule that takes its place then is the same shape, one layer padding wider.
+        readonly property real notchLead: root.services.activity && root.services.activity.notchOutput === root.outputId
+            ? Math.max(0, Math.min(1, root.services.activity.notchLead || 0)) : 0
+        opacity: notchLead < 1 ? 1 : 0
+        width: Math.max(activity.width, root.plateHeight) + 2 * Metrics.space1 * notchLead
         height: root.plateHeight
         x: center.x + activity.x + (activity.width - width) / 2
         anchors.verticalCenter: parent.verticalCenter

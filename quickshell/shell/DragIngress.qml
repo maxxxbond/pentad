@@ -223,7 +223,7 @@ Item {
         onShownChanged: if (shown) place()
         onStillChanged: if (still) place()
         Component.onCompleted: place()
-        FrameAnimation {
+        PentadFrameClock {
             running: root.visible && (!zoneLiftSpring.settled || !zoneX.settled || !zoneWidth.settled)
             onTriggered: {
                 if (!zone.shown || zone.still)

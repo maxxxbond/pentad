@@ -350,7 +350,7 @@ Item {
                 PentadSpring {
                     id: rightEdge
                 }
-                FrameAnimation {
+                PentadFrameClock {
                     running: strip.visible && !(leftEdge.settled && rightEdge.settled)
                     onTriggered: {
                         leftEdge.advance(frameTime);

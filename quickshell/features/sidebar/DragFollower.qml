@@ -56,7 +56,7 @@ Item {
         damping: 30
         target: root.shown ? 1 : 0
     }
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && root.moving
         onTriggered: root.springs.forEach(spring => spring.advance(frameTime))
     }

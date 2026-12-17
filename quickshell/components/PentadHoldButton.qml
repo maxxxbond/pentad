@@ -102,7 +102,7 @@ Button {
         onTriggered: root.holdHint = false
     }
     // Runs only while a spring moves; a button at rest does no work.
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && (root.draining || !morphSpring.settled)
         onTriggered: {
             releaseSpring.advance(frameTime);

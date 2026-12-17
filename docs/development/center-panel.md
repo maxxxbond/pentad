@@ -34,7 +34,13 @@ bar's crown strip `crownHost`, which is clipped at the bar's edge), reads where 
 straight from it and is at least as wide as the row. The notch unrolls from the tab's top in one move: the tab first, from its top down
 (`NotchTabs.wipe`), then the card under the bar's edge, with the card's content riding its lower edge
 (`ActivityStage` `unrolled`, the panel's `notchHead` and `headShown`). The island of that output makes
-room in step with it (`services.activity.notchLead`, `notchOutput`).
+room in step with it (`services.activity.notchLead`, `notchOutput`; `notchLead` in
+`logic/center-panel.mjs`) and says how wide it is so far (`notchRoom`): until the room is whole the row
+shows only inside the island's own capsule (`barReveal`), so it never stands over the bar's neighbours.
+The island's face goes in the first half of that lead and the row comes in the second (`rowFace`).
+Springs here and in every attached surface step once for each frame their window shows
+(`components/PentadFrameClock.qml`), not by Qt's animation timer, which ticks about 60 times a second
+on any screen once several windows are open.
 Inside the notch the player has no card fill of its own (`MusicCard.cardFill` transparent): its sound
 wave lies on the tint without a backdrop and fades out before the song text. A click on an item switches
 the scene in place. The music's scene is the player with its widgets and the song text with its tools; a

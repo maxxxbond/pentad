@@ -310,7 +310,7 @@ Control {
     }
 
     // Runs only while something moves or waits; a dropdown at rest does no work.
-    FrameAnimation {
+    PentadFrameClock {
         running: root.visible && root.animating
         onTriggered: {
             const dt = Math.min(frameTime, SpringLogic.maxFrame);
