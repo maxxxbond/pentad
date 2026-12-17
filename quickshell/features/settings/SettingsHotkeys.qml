@@ -14,7 +14,8 @@ Item {
     required property var services
     required property string group
     readonly property var hotkeys: services.hotkeys || null
-    readonly property var all: hotkeys ? hotkeys.actions.filter(item => item.group === root.group) : []
+    // An action opened by a mouse button is set on its own page (the Ring), not recorded here.
+    readonly property var all: hotkeys ? hotkeys.actions.filter(item => item.group === root.group && !item.pointer) : []
     // Actions added from the chips in this visit keep their row even while they have no key yet.
     property var added: []
     readonly property var rows: all.filter(item => item.fixed || added.indexOf(item.id) >= 0 || (hotkeys && hotkeys.keyFor(item.id) !== ''))

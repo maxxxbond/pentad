@@ -64,6 +64,14 @@ Scope {
         case 'stash':
             services.stash.toggle();
             break;
+        case 'shelf':
+            services.pointerShelf.toggle();
+            break;
+        // From `pentad hotkey ring` there is no key to let go of: the ring stays open to be clicked.
+        case 'ring':
+        case 'ring-button':
+            services.ring.open(false);
+            break;
         case 'capture-replay':
             services.instantReplay.save();
             break;
@@ -167,7 +175,16 @@ Scope {
             required property string modelData
             appid: 'pentad'
             name: modelData
-            onPressed: root.run(modelData)
+            // The ring opens while its key or button is down and runs the choice when it goes up.
+            readonly property bool held: modelData === 'ring' || modelData === 'ring-button'
+            onPressed: {
+                if (held)
+                    root.services.ring.open(true);
+                else
+                    root.run(modelData);
+            }
+            onReleased: if (held)
+                root.services.ring.release()
         }
     }
 }

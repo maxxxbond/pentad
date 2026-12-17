@@ -13,7 +13,7 @@ QtObject {
     property var documents: ({ theme: Rules.defaults.theme, layout: Rules.defaults.layout,
         interface: Rules.defaults.interface, spotlight: Rules.defaults.spotlight, organizer: Rules.defaults.organizer,
         notifications: Rules.defaults.notifications, screenshots: Rules.defaults.screenshots,
-        wallpaper: Rules.defaults.wallpaper, models: Rules.defaults.models, displays: Rules.defaults.displays, input: Rules.defaults.input, calendars: Rules.defaults.calendars, hotkeys: Rules.defaults.hotkeys,
+        wallpaper: Rules.defaults.wallpaper, models: Rules.defaults.models, displays: Rules.defaults.displays, input: Rules.defaults.input, calendars: Rules.defaults.calendars, hotkeys: Rules.defaults.hotkeys, ring: Rules.defaults.ring,
         changes: Rules.defaults.changes, cases: Rules.defaults.cases, threads: Rules.defaults.threads })
     property var revisions: ({})
     property var generations: ({})
@@ -30,7 +30,7 @@ QtObject {
         interval: 2000
         onTriggered: store.settled = true
     }
-    readonly property var names: ['theme', 'layout', 'interface', 'session', 'spotlight', 'plugin-state', 'screenshots', 'wallpaper', 'models', 'displays', 'input', 'calendars', 'hotkeys', 'notifications', 'shelf', 'activity', 'organizer', 'changes', 'cases', 'threads']
+    readonly property var names: ['theme', 'layout', 'interface', 'session', 'spotlight', 'plugin-state', 'screenshots', 'wallpaper', 'models', 'displays', 'input', 'calendars', 'hotkeys', 'ring', 'notifications', 'shelf', 'activity', 'organizer', 'changes', 'cases', 'threads']
     readonly property var stateNames: ['notifications', 'shelf', 'activity', 'organizer', 'changes', 'cases', 'threads']
     // Writes on their way per document name (a count), so a view can say a change is still being saved.
     property var writing: ({})
