@@ -24,6 +24,10 @@ FocusScope {
     implicitWidth: Math.max(count * labelWidth, 280)
     implicitHeight: dotZone + Metrics.space1 + Metrics.space4
     activeFocusOnTab: true
+    // An Item has no visualFocus of its own: focus shows the ring unless the pointer gave it.
+    property bool pointerFocus: false
+    readonly property bool visualFocus: activeFocus && !pointerFocus
+    onActiveFocusChanged: if (!activeFocus) pointerFocus = false
     Accessible.role: Accessible.Slider
     Accessible.name: accessibleName
     Accessible.description: currentIndex >= 0 ? String(options[currentIndex].label) : ""
@@ -124,7 +128,7 @@ FocusScope {
                 wrapMode: Text.NoWrap
             }
             HoverHandler { id: stopHover; enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
-            TapHandler { enabled: root.enabled; onTapped: { root.forceActiveFocus(); root.pick(stop.index); } }
+            TapHandler { enabled: root.enabled; onTapped: { root.pointerFocus = true; root.forceActiveFocus(); root.pick(stop.index); } }
         }
     }
 }
