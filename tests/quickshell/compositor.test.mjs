@@ -159,7 +159,7 @@ test('Sway actions address containers by con_id', () => {
 test('MangoWC monitors and clients become the same desktop', () => {
   const monitors = Mango.parseMonitors(JSON.stringify({ monitors: [{ name: 'DP-1', active: true, x: 0, y: 0, width: 2560, height: 1440,
     scale: 1, layout: 'tile', tags: [{ index: 1, is_active: true, is_urgent: false, client_count: 2 },
-      { index: 2, is_active: false, is_urgent: false, client_count: 0 }] }] }));
+      { index: 2, is_active: false, is_urgent: false, client_count: 1 }] }] }));
   const clients = Mango.parseClients(JSON.stringify({ clients: [
     { id: 11, title: 'Terminal', appid: 'foot', pid: 5, monitor: 'DP-1', tags: [1], x: 0, y: 0, width: 1280, height: 1440,
       is_floating: false, is_fullscreen: false, is_focused: true },
@@ -171,6 +171,13 @@ test('MangoWC monitors and clients become the same desktop', () => {
   assert.deepEqual(desktop.toplevels.map(item => item.address), ['0xb', '0xc']);
   assert.equal(desktop.activeToplevel.title, 'Terminal');
   assert.equal(Mango.parseMonitors('not json'), null);
+  // Empty tags are not workspaces, so the Board's "new workspace" is the first empty tag.
+  const sparse = Mango.rows([{ name: 'DP-1', active: true, width: 100, height: 100, tags: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(index =>
+    ({ index, is_active: index === 1, client_count: index === 4 ? 1 : 0 })) }], [], 0);
+  assert.deepEqual(sparse.workspaces.map(item => item.id), [1, 4]);
+  assert.deepEqual(Mango.moveWindowCommands('0xb', 10), [], 'a tag past the last would strand the window');
+  assert.deepEqual(Mango.focusWorkspaceCommands(10), []);
+  assert.deepEqual(Mango.focusWorkspaceCommands(102), [['mmsg', 'dispatch', 'view,2']]);
   assert.deepEqual(Mango.focusWindowCommands('0xb'), [['mmsg', 'dispatch', 'focusid', 'client,11']]);
   assert.deepEqual(Mango.moveWindowCommands('0xb', 2), [['mmsg', 'dispatch', 'tagsilent,2', 'client,11']]);
   assert.deepEqual(Mango.windowActionCommands({ kind: 'float', on: false }, '0xb', { floating: false }), []);
