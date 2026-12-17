@@ -29,7 +29,7 @@ HubTab {
     readonly property var launcher: services.gameLaunch || null
     // Whether the characters of a game's art may step out of its frame (Settings → Games).
     property bool cutouts: true
-    // The page is two columns: the shelf, the game and its quests on the left; its art and its clips
+    // The page is two columns: the shelf, the game and its Steam achievements on the left; its art and its clips
     // on the right. Both columns start and end on the same lines.
     readonly property int gutter: Metrics.space6 + Metrics.space2
     readonly property int leftWidth: Math.round(width * 0.42)
@@ -37,14 +37,14 @@ HubTab {
     readonly property int rightWidth: width - rightX
     // The clips: three side by side across the right column, under their heading.
     readonly property int clipGap: Metrics.space5 - Metrics.space1
-    readonly property int questInset: Metrics.space4
+    readonly property int questInset: Metrics.space5 + Metrics.space1
     readonly property int clipTileWidth: Math.floor((rightWidth - 2 * clipGap) / 3)
     readonly property int clipContentHeight: clipHeading.implicitHeight + Metrics.space3 + Math.round(clipTileWidth * 9 / 16)
     readonly property var cutout: shown && shown.hero && launcher && launcher.art[shown.hero] ? launcher.art[shown.hero] : null
     readonly property string cutoutPath: cutouts && cutout && cutout.cutout ? cutout.cutout : ''
     readonly property string appId: Library.steamAppId(shown)
     readonly property var steamAchievements: appId !== '' && launcher && launcher.achievements[appId] ? launcher.achievements[appId] : null
-    readonly property var quests: Library.gameQuests(shown, steamAchievements)
+    readonly property var quests: Library.achievementRows(steamAchievements)
     onShownChanged: askArt()
     onPresentedChanged: askArt()
     onCutoutsChanged: askArt()
@@ -53,26 +53,12 @@ HubTab {
             launcher.requestArt(shown, cutouts);
     }
     function questLabel(quest) {
-        if (quest.kind === 'hours')
-            return t('Reach {hours} hours', { hours: Math.round(quest.goal / 3600) });
-        if (quest.kind === 'week')
-            return t('A usual week');
-        if (quest.kind === 'achievement')
-            return quest.name;
-        return t('Steam achievements');
+        return quest.kind === 'achievement' ? quest.name : t('Unlocked');
     }
     function questValue(quest) {
-        if (quest.kind === 'hours')
-            return Math.floor(quest.value / 3600) + ' ' + t('h');
-        if (quest.kind === 'week')
-            return duration(quest.value);
         return String(quest.value);
     }
     function questGoal(quest) {
-        if (quest.kind === 'hours')
-            return t('of {goal} · {left} to go', { goal: Math.round(quest.goal / 3600), left: Math.ceil((quest.goal - quest.value) / 3600) + ' ' + t('h') });
-        if (quest.kind === 'week')
-            return t('of {usual}', { usual: duration(quest.goal) });
         if (quest.kind === 'achievements' && quest.value >= quest.goal)
             return t('of {goal} · all done', { goal: quest.goal });
         return t('of {goal}', { goal: quest.goal });
@@ -593,22 +579,26 @@ HubTab {
         }
     }
 
-    // ---- quests: how far to the next marks ----
+    // ---- Steam achievements: only what Steam records ----
     ContinuousSurface {
         id: questCard
-        objectName: 'game-hub-quests'
+        objectName: 'game-hub-achievements'
         rasterScale: root.zoom
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         width: root.leftWidth
-        height: Math.max(clipBlock.visible ? root.clipContentHeight : 0, questColumn.implicitHeight + 2 * root.questInset)
+        // It hugs its rows and stands on the clips' bottom line. The title's line box starts above its
+        // capitals (about a fifth of the size); the inset is measured from the capitals, so that the
+        // gap above the title matches the sides and the bottom.
+        readonly property int titleLead: Math.round(questTitle.font.pixelSize * 0.2)
+        height: questColumn.implicitHeight + 2 * root.questInset - titleLead
         extent: Metrics.radiusLarge * 2
         fill: Qt.alpha(root.tokens.accent, 0.08)
         visible: !!root.shown && root.quests.length > 0
         Column {
             id: questColumn
             x: Metrics.space5 + Metrics.space1
-            y: (questCard.height - implicitHeight) / 2
+            y: root.questInset - questCard.titleLead
             width: parent.width - 2 * x
             spacing: Metrics.space3
             Item {
@@ -620,7 +610,7 @@ HubTab {
                     font.pixelSize: Metrics.textTitle + Metrics.space1 / 2
                     font.weight: Font.DemiBold
                     color: Qt.alpha(root.tokens.textStrong, 1)
-                    text: root.t('Quests')
+                    text: root.t('Achievements')
                 }
                 PentadText {
                     anchors.right: parent.right
@@ -628,7 +618,7 @@ HubTab {
                     solid: true
                     font.pixelSize: Metrics.textSection
                     color: Qt.alpha(root.tokens.textStrong, 0.6)
-                    text: root.t('updated after each game')
+                    text: root.t('from Steam')
                 }
             }
             Repeater {
@@ -683,8 +673,8 @@ HubTab {
                         Rectangle {
                             height: parent.height
                             radius: height / 2
-                            width: Math.max(height, parent.width * Library.questShare(quest.modelData))
-                            visible: Library.questShare(quest.modelData) > 0
+                            width: Math.max(height, parent.width * Library.achievementShare(quest.modelData))
+                            visible: Library.achievementShare(quest.modelData) > 0
                             color: root.tokens.accent
                         }
                     }
