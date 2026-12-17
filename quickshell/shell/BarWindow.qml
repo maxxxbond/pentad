@@ -169,9 +169,12 @@ PanelWindow {
     // The centre's notch is drawn in this window (ActivityStage below): the window grows down once to
     // hold it, before it opens where the pointer gives it away, and shrinks back once it has closed.
     // The space reserved for the bar stays the bar's, so nothing on the desktop moves.
+    // At rest the window is one clear row taller than the bar. When it grows, the compositor shows
+    // the old picture in the new size for a frame and fills the new room with the picture's last row:
+    // under a filled bar that was a flash of the bar's colour down the screen.
     implicitHeight: surface.open || surface.primed
         ? Math.max(bar.renderedHeight, window.services.config.documents.layout.barHeight + surface.height)
-        : bar.renderedHeight
+        : bar.renderedHeight + 1
     margins.top: 0
     exclusiveZone: Behaviour.reservedHeight(window.autoHide, window.services.config.documents.layout.barHeight, window.services.preview)
     color: "transparent"

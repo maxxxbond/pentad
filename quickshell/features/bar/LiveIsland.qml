@@ -510,14 +510,17 @@ Item {
     Behavior on sideWidth { PentadSpatialAnimation {} }
     property real sideProgress: sideView && !notchOpen ? 1 : 0
     Behavior on sideProgress { PentadSpatialAnimation {} }
-    readonly property real sideRoom: (sideGap + sideWidth) * sideProgress
+    // The bubble is gone by a third of the notch's lead, before the row spreads over its place.
+    // Its room goes with it: left to fold on its own clock, it pushed the bar's neighbours too far out and back.
+    readonly property real sideShown: Math.min(sideProgress, Math.max(0, 1 - 3 * notchProgress))
+    readonly property real sideRoom: (sideGap + sideWidth) * sideShown
     readonly property real mainX: 0
     readonly property real sideX: mainX + mainWidth + sideGap
     // The light stands after everything else, at the island's end; while the notch is open its row holds it.
     property real lightProgress: !!importantLight && importantLight.visible && !notchOpen ? 1 : 0
     Behavior on lightProgress { PentadSpatialAnimation {} }
     readonly property real lightWidth: Math.max(Metrics.space6, lightCell.width + Metrics.space1 * 2)
-    readonly property real lightRoom: (sideGap + lightWidth) * lightProgress
+    readonly property real lightRoom: (sideGap + lightWidth) * Math.min(lightProgress, Math.max(0, 1 - 3 * notchProgress))
     readonly property real lightX: mainX + mainWidth + sideRoom + sideGap
     implicitWidth: mainWidth + sideRoom + lightRoom
     implicitHeight: player ? restHeight + (barHeight - restHeight) * expandProgress : restHeight
@@ -834,14 +837,14 @@ Item {
         width: root.sideWidth
         height: Metrics.space6
         anchors.verticalCenter: parent.verticalCenter
-        opacity: root.sideProgress
+        opacity: root.sideShown
         visible: opacity > 0
         transform: [
             Scale {
                 origin.x: 0
                 origin.y: sideArea.height / 2
-                xScale: 0.6 + 0.4 * root.sideProgress
-                yScale: 0.6 + 0.4 * root.sideProgress
+                xScale: 0.6 + 0.4 * root.sideShown
+                yScale: 0.6 + 0.4 * root.sideShown
             },
             Scale {
                 origin.x: sideArea.width / 2
