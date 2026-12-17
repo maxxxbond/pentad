@@ -431,9 +431,13 @@ ShellRoot {
                     if (item.objectName === 'telemetry-resource-gauge' && item.fraction !== 0) return false;
                     return Array.from(item.children || []).every(fillsAreEmpty);
                 }
+                // Without a reading the rate halves are not created at all, or at least not shown.
+                function rateShown(name) {
+                    const rate = root.findNamedItem(content, name);
+                    return !!rate && rate.visible;
+                }
                 root.check('telemetry-missing-data-has-empty-meters-and-no-fabricated-rates', fillsAreEmpty(content)
-                    && !root.findNamedItem(content, 'telemetry-download').visible
-                    && !root.findNamedItem(content, 'telemetry-upload').visible);
+                    && !rateShown('telemetry-download') && !rateShown('telemetry-upload'));
                 telemetryProbe.visible = false;
             } else if (step === 15) {
                 const content = telemetryProbe.detailsPopover.contentItem;

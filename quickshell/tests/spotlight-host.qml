@@ -98,7 +98,8 @@ ShellRoot {
     function capture(suffix, next) {
         if (!artifact) { check('capture' + suffix, false, 'no artifact path'); next(); return; }
         backdrop.grabToImage(result => {
-            check('capture' + (suffix || '.home'), result.saveToFile(artifact + suffix));
+            // saveToFile picks the format from the extension: a bare suffix saves nothing.
+            check('capture' + (suffix || '.home'), result.saveToFile(artifact + (suffix ? suffix + '.png' : '')));
             next();
         });
     }

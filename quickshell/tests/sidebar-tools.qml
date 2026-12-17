@@ -16,6 +16,9 @@ ShellRoot {
     property bool finished: false
     property var fakeServices: QtObject {
         function text(source) { return source; }
+        function plural(count, one, other) { return count === 1 ? one : other; }
+        function brightnessFor(outputId) { return null; }
+        function releaseBrightness(outputId) {}
         readonly property bool preview: true
         readonly property bool safeMode: true
         readonly property var config: root.fakeConfig
@@ -40,6 +43,8 @@ ShellRoot {
     property string testUnsupportedMessage: ''
     property bool testHandoffChooser: false
     property bool handoffValidated: false
+    // Ticks spent waiting for the dropped file's read to finish (the helper runs as a process).
+    property int fileReadWaits: 0
     property bool qrProbeStarted: false
     property bool qrInputReady: false
     property bool qrFirstRunStarted: false
@@ -148,6 +153,12 @@ ShellRoot {
                 const host = root.findNamed(sidebar, 'sidebar-active-tool');
                 const source = host && host.view ? root.findNamed(host.view, 'json-tool-source') : null;
                 const fileDelivered = source && source.text === '{"fromFile":true}\n';
+                // The read runs as a process and can take longer than the fixed steps on a busy machine.
+                if (!fileDelivered && (sidebar.fileReadRequestId || root.fakeServices.toolWorkspace.pendingInput)
+                        && root.fileReadWaits++ < 100) {
+                    root.step--;
+                    return;
+                }
                 const generalChooser = root.fakeServices.toolWorkspace.selectedTool === 'pentad.json';
                 if (!fileDelivered || !generalChooser) {
                     root.finish(false, [{ name: 'general-file-drop-finds-compatible-reader-and-delivers-data', passed: false,
@@ -217,6 +228,8 @@ ShellRoot {
     property bool captureBusy: false
     property real savedCatalogY: 0
     property real savedSearchY: 0
+    // The Choose files button grows to fit its two lines of words; a pending read must not resize it.
+    property real importHeight: 0
     function checkCatalog(name, passed) {
         catalogChecks = catalogChecks.concat([{ name: name, passed: !!passed }]);
     }
@@ -241,6 +254,11 @@ ShellRoot {
                 catalog.resetFilters();
                 break;
             case 1:
+                // The sheet springs open over the widgets: measure the field once it has settled.
+                if (root.findNamed(sidebar, 'sidebar-tool-sheet').height !== catalog.height) {
+                    root.catalogStep--;
+                    return;
+                }
                 root.savedSearchY = catalog.searchField.y;
                 root.captureCatalog('');
                 break;
@@ -317,12 +335,13 @@ ShellRoot {
                 break;
             case 16:
                 root.fakeServices.toolWorkspace.catalogView = 'all';
+                root.importHeight = root.findNamed(sidebar, 'sidebar-choose-files').height;
                 sidebar.fileReadRequestId = 'busy-fixture';
                 break;
             case 17:
                 root.checkCatalog('pending-file-import-keeps-label-and-size', root.findNamed(sidebar, 'sidebar-import-label').text === 'Choose files'
                     && !root.findNamed(sidebar, 'sidebar-choose-files').enabled
-                    && root.findNamed(sidebar, 'sidebar-choose-files').height === 56);
+                    && root.importHeight >= 56 && root.findNamed(sidebar, 'sidebar-choose-files').height === root.importHeight);
                 sidebar.fileReadRequestId = '';
                 break;
             case 18: {
@@ -359,7 +378,7 @@ ShellRoot {
                 root.checkCatalog('color-input-is-inside-viewport', field && field.visible && viewport.contains(point));
                 if (field) field.text = '#12abef';
                 const swatch = root.findNamed(sidebar, 'color-tool-swatch');
-                root.checkCatalog('color-input-updates-swatch', swatch && swatch.visible && String(swatch.color) === '#12abef');
+                root.checkCatalog('color-input-updates-swatch', swatch && swatch.visible && String(swatch.fill) === '#12abef');
                 break;
             }
             default:

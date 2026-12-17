@@ -333,7 +333,9 @@ ShellRoot {
             const tile = sidebar.dropPlan.best.find(item => item.actionId === 'pdf.compress');
             sidebar.aimAt({ kind: 'action', tile: tile }, null);
             const result = root.findNamed(plan, 'sidebar-drop-result');
-            root.check('drop-plan-previews-the-result', !!result && result.text === 'pages-compressed.pdf', result ? result.text : 'no preview');
+            // Compress leaves the quality open, so a release sets it up in the PDF tool instead of
+            // running (drop-plan.mjs runsOnDrop): the preview names the target, not a file.
+            root.check('drop-plan-previews-the-result', !!result && result.text === 'Compress PDF', result ? result.text : 'no preview');
             sidebar.aimAway({ kind: 'action', tile: tile });
             root.check('leaving-a-target-clears-the-preview', !sidebar.dragTarget);
             return true;
@@ -378,8 +380,9 @@ ShellRoot {
             const tool = root.view();
             if (!tool) return false;
             tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: 'Grüße 😀' }], 'replace');
-            tool.mode = 'base64';
-            tool.run(false);
+            // The transform tools compute as you type: choosing the format and direction is the run.
+            tool.pick('base64');
+            tool.setDirection('encode');
             root.check('codec-encodes-utf8-base64', tool.result === 'R3LDvMOfZSDwn5iA', tool.result || tool.message);
             return root.open('text-case');
         },
@@ -387,7 +390,7 @@ ShellRoot {
             const tool = root.view();
             if (!tool) return false;
             tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: 'Héllo, Pentad tools' }], 'replace');
-            tool.convert('slug');
+            tool.pick('slug');
             root.check('text-case-slugs-diacritics', tool.result === 'hello-pentad-tools', tool.result || tool.message);
             return root.capture('.text-tools.png');
         },
@@ -396,7 +399,6 @@ ShellRoot {
             const tool = root.view();
             if (!tool) return false;
             tool.acceptInput([{ kind: 'color', mimeType: 'text/x-color', value: '#ff0000' }], 'replace');
-            tool.convert();
             root.check('color-converts-hex', tool.formats && /oklch/.test(tool.formats.oklch), tool.message);
             return root.open('timestamp');
         },
@@ -412,7 +414,7 @@ ShellRoot {
             const tool = root.view();
             if (!tool) return false;
             tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: 'a: 1\n' }], 'replace');
-            tool.convert(true);
+            tool.convert();
             return true;
         },
         function() {

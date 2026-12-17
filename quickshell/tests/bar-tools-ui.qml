@@ -45,6 +45,10 @@ ShellRoot {
     property int hold: 0
     property bool capturePartsShown: false
     property var photoRect: null
+    // The image search asks for its engines in a panel beside the picked area; the "user" ticks Yandex there.
+    property bool searchPanelSeen: false
+    property bool searchEngineListed: false
+    property int searchStage: 0
     // The tools choose their area in Pentad's own overlay. Unless a step drives the overlay by hand, this
     // "user" moves to a spot on the synthetic page and clicks the thing suggested there.
     property string autoPick: 'text'
@@ -63,6 +67,24 @@ ShellRoot {
     function overlayReady() {
         const canvas = root.overlayCanvas();
         return !!canvas && canvas.selecting && canvas.imageReady && root.services.screenshot.phase === 'selecting' ? canvas : null;
+    }
+    function searchPanel() {
+        const windows = screenshotHost.instances || [];
+        for (let i = 0; i < windows.length; i++) {
+            const found = root.findNamed(windows[i].contentItem, 'screenshot-search-panel');
+            if (found && found.visible) return found;
+        }
+        return null;
+    }
+    // One action per tick: tick the engine's row, then press Search once the panel lists it as chosen.
+    function chooseEngine(panel, name) {
+        root.searchPanelSeen = true;
+        const row = root.findText(panel, name);
+        root.searchEngineListed = root.searchEngineListed || !!row;
+        if (!row) return;
+        if (panel.chosen.length === 0) { root.pointer.mouseClick(row, row.width / 2, row.height / 2, Qt.LeftButton, Qt.NoModifier, 0); return; }
+        const search = root.findText(panel, root.services.text('Search'));
+        if (search) root.pointer.mouseClick(search, search.width / 2, search.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
     }
     function near(rect, x, y, width, height, slack) {
         return !!rect && Math.abs(rect.x - x) <= slack && Math.abs(rect.y - y) <= slack
@@ -97,6 +119,8 @@ ShellRoot {
         id: autopilot
         interval: 200; repeat: true; running: root.autoPick !== 'off'
         onTriggered: {
+            const panel = root.searchPanel();
+            if (panel) { root.chooseEngine(panel, 'Yandex'); return; }
             const canvas = root.overlayReady();
             if (!canvas) { root.autoStage = 0; return; }
             // Suggestions come from the helper a moment after the overlay appears; give them time.
@@ -167,14 +191,11 @@ ShellRoot {
                 root.check('translate-without-key-reports-it', !!last && last.ok === false && last.reason === 'missing-key', JSON.stringify(last));
                 root.click('tools-input-image-search');
             } else if (root.step === 4) {
-                root.check('image-search-asks-which-engine', !!last && last.ok === true && last.reason === 'choose', JSON.stringify(last));
-                root.check('engine-popup-opened', !!widget && widget.searchPopup.opened === true);
-                const engine = widget && widget.searchPopup.contentItem ? root.findText(widget.searchPopup.contentItem, 'Yandex') : null;
-                root.check('engine-button-listed', !!engine);
-                if (engine) {
-                    root.waitingFor = root.finished.length + 1;
-                    root.check('engine-button-click-dispatched', root.pointer.mouseClick(engine, engine.width / 2, engine.height / 2, Qt.LeftButton, Qt.NoModifier, 0));
-                } else root.finish();
+                // Since the engine panel moved into the overlay (a853598) the engines are chosen beside the
+                // area; the bar's popover is only the fallback for pickers without that panel.
+                root.check('image-search-asks-which-engine', root.searchPanelSeen);
+                root.check('engine-button-listed', root.searchEngineListed);
+                root.check('engine-popup-not-needed', !!widget && widget.searchPopup.opened === false);
             } else if (root.step === 5) {
                 root.check('chosen-engine-opened', !!last && last.ok === true && last.reason === 'opened', JSON.stringify(last));
                 root.check('tool-busy-cleared', root.services.desktop.state.value.toolBusy === false);

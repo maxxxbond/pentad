@@ -22,6 +22,7 @@ ShellRoot {
     }
     property var checks: []
     property int phase: 0
+    property int settleTicks: 0
 
     function check(name, passed, detail) {
         checks.push({ name: name, passed: passed === true, detail: detail || "" });
@@ -90,6 +91,11 @@ ShellRoot {
                 root.activeId = "24";
             } else if (phase === 65) {
                 const indicator = root.findNamedItem(switcher, "active-workspace-indicator");
+                // The circle travels on springs stepped per frame: wait for it to come to rest.
+                if (indicator && indicator.x !== indicator.restX && root.settleTicks++ < 120) {
+                    phase--;
+                    return;
+                }
                 const strip = root.findNamedItem(switcher, "workspace-strip");
                 check("confirmed-active-slot-settles-and-remains-visible", indicator && indicator.x === 23 * switcher.slotStride + switcher.circleInset && strip
                     && indicator.x - switcher.circleInset - strip.contentX >= 0 && indicator.x - switcher.circleInset - strip.contentX + switcher.slotSize <= strip.width,

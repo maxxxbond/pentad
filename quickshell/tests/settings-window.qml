@@ -39,17 +39,27 @@ ShellRoot {
         return root.findBy(item, function(candidate) { return candidate.objectName === name; });
     }
     // Scrolls the page so that the item sits below the page header.
-    function scrollTo(item) {
-        if (!item) return;
-        const flick = root.findBy(page, function(candidate) {
+    function pageFlick() {
+        return root.findBy(page, function(candidate) {
             return candidate.contentY !== undefined && candidate.contentHeight !== undefined && candidate.contentItem !== undefined;
         });
+    }
+    function scrollTo(item) {
+        if (!item) return;
+        const flick = root.pageFlick();
         if (!flick) return;
         const y = flick.contentY + item.mapToItem(flick, 0, 0).y - 140;
         flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height));
     }
     function lastSave() { return root.saves.length > 0 ? root.saves[root.saves.length - 1] : null; }
     function click(item) {
+        // A pointer only reaches what is on screen: the pages grew, so a row of the page that is
+        // below the fold or under the page header is scrolled into view first, as a person would.
+        const flick = root.pageFlick();
+        let inPage = false;
+        for (let parent = item.parent; flick && parent && !inPage; parent = parent.parent) inPage = parent === flick;
+        const centre = item.mapToItem(flick, item.width / 2, item.height / 2);
+        if (inPage && (centre.y < 140 || centre.y > flick.height)) root.scrollTo(item);
         root.pointer.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
     }
 
@@ -68,6 +78,8 @@ ShellRoot {
     QtObject {
         id: fakePlugins
         property int revision: 0
+        property var sources: []
+        function refreshSources() {}
         property var catalog: ({
             "pentad.weather": { manifest: {
                 id: "pentad.weather", name: "Weather", version: "1.0.0", apiVersion: 1, entry: "View.qml",
@@ -598,13 +610,13 @@ ShellRoot {
                 root.check("chips-reflect-saved-languages", autoChip.checked === false && germanChip.checked === true);
                 root.click(germanChip);
                 saved = root.lastSave();
-                root.check("clearing-last-chip-returns-to-auto", saved !== null && saved.document.emoji.languages === "auto", saved ? JSON.stringify(saved.document) : "no save");
+                root.check("clearing-last-chip-returns-to-auto", saved !== null && saved.name === "spotlight" && saved.document.emoji.languages === "auto", saved ? JSON.stringify(saved.document) : "no save");
                 root.settle(saved.requestId);
                 wait(50);
 
-                // Spotlight results: calculator and web rows; the engine row follows the web toggle.
+                // Spotlight results: calculator and web tiles; the engine row follows the web tile.
                 const engineField = root.findNamed(page, "settings-field-webEngine");
-                root.check("spotlight-result-options-render", root.findNamed(page, "settings-field-calculator") !== null
+                root.check("spotlight-result-options-render", root.findNamed(page, "settings-tile-calculator") !== null
                     && engineField !== null && engineField.visible === true);
                 // A second click on a dropdown closes it instead of closing and reopening it.
                 const engineBox = engineField ? root.findBy(engineField, function(candidate) {
@@ -617,8 +629,8 @@ ShellRoot {
                 wait(200);
                 root.check("dropdown-second-click-closes", engineOpened && engineBox.popup.opened === false,
                     engineBox ? engineOpened + "/" + engineBox.popup.visible : "no dropdown");
-                const webToggle = root.findBy(page, function(candidate) { return candidate.accessibleName === "Web search"; });
-                if (webToggle) webToggle.click();
+                const webToggle = root.findNamed(page, "settings-tile-webSearch");
+                if (webToggle) root.click(webToggle);
                 saved = root.lastSave();
                 root.check("web-search-toggle-saves-spotlight", saved !== null && saved.name === "spotlight"
                     && saved.document.webSearch === false && saved.document.webEngine === "duckduckgo", saved ? JSON.stringify(saved.document) : "no save");
@@ -627,13 +639,17 @@ ShellRoot {
                 const hiddenEngine = root.findNamed(page, "settings-field-webEngine");
                 root.check("engine-row-hides-without-web-search", hiddenEngine === null || hiddenEngine.visible === false);
 
-                // Bar clock options save into the layout document.
+                // Bar clock options save into the layout document. The time format has its one home
+                // on Language & region and still saves into the layout document.
                 controller.openPage("bar");
                 wait(200);
-                const formatField = root.findNamed(page, "settings-field-clockFormat");
-                root.check("clock-options-render", formatField !== null && root.findNamed(page, "settings-field-clockDate") !== null
+                root.check("clock-options-render", root.findNamed(page, "settings-field-clockDate") !== null
                     && root.findNamed(page, "settings-field-showBatteryPercent") !== null
-                    && root.findNamed(page, "settings-field-workspaceCount") !== null);
+                    && root.findNamed(page, "settings-field-workspaceCount") !== null
+                    && root.findNamed(page, "settings-field-clockFormat") === null);
+                controller.openPage("language");
+                wait(200);
+                const formatField = root.findNamed(page, "settings-field-clockFormat");
                 if (formatField) formatField.change("12h");
                 saved = root.lastSave();
                 root.check("clock-format-saves-layout", saved !== null && saved.name === "layout" && saved.document.clockFormat === "12h",
@@ -800,7 +816,8 @@ ShellRoot {
                 wait(300);
                 root.check("bluetooth-scan-stops-with-the-page", fakeBluetooth.discovering === false, JSON.stringify(fakeBluetooth.calls));
                 fakeServices.quickSettings = deviceServices.quickSettings;
-                root.check("sound-page-embeds-devices-and-mixer", root.findNamed(page, "settings-panel-sound") !== null
+                root.check("sound-page-embeds-devices-and-mixer", root.findNamed(page, "settings-panel-sound-input") !== null
+                    && root.findNamed(page, "settings-panel-sound-outputs") !== null
                     && root.findNamed(page, "settings-panel-mixer") !== null);
                 root.check("mixer-retained-while-shown", deviceServices.audio.mixerConsumers["settings-mixer"] === true,
                     JSON.stringify(deviceServices.audio.mixerConsumers));
@@ -880,8 +897,9 @@ ShellRoot {
                 root.check("datetime-shows-zone-and-ntp", zoneBox !== null && zoneBox.currentText === "Europe/Kyiv"
                     && ntpToggle !== null && ntpToggle.checked === true && fakeSystem.calls.indexOf("timezones") >= 0,
                     (zoneBox ? zoneBox.currentText : "none") + " " + JSON.stringify(fakeSystem.calls));
-                root.check("datetime-repeats-clock-format", root.findNamed(page, "settings-field-clockFormat") !== null
-                    && root.findNamed(page, "settings-field-firstDayOfWeek") !== null);
+                // One home per setting: the time format and first day of week live on Language & region.
+                root.check("datetime-leaves-clock-format-to-language", root.findNamed(page, "settings-field-clockFormat") === null
+                    && root.findNamed(page, "settings-field-firstDayOfWeek") === null);
                 root.check("safe-mode-blocks-system-writes", ntpToggle !== null && ntpToggle.requestedEnabled === false);
                 fakeServices.safeMode = false;
                 wait(50);
@@ -936,7 +954,7 @@ ShellRoot {
                     && superKeyBox.count === 3 && root.findNamed(superKeyField, "settings-row-label").text === "Super key symbol",
                     superKeyField ? JSON.stringify({ height: superKeyField.height, stacked: superKeyField.stacked,
                         displayed: superKeyField.displayed, text: superKeyBox ? superKeyBox.currentText : "no control" }) : "no row");
-                root.check("shortcut-rows-stay-on-the-page", root.findNamed(page, "settings-field-shortcutCheatsheet") !== null);
+                root.check("shortcut-rows-stay-on-the-page", root.findNamed(page, "settings-panel-hotkeys-shell") !== null);
                 if (superKeyBox) root.click(superKeyBox);
                 wait(300);
                 root.check("super-key-dropdown-opens-from-pointer", superKeyBox !== null && superKeyBox.popup.visible);

@@ -214,6 +214,13 @@ ShellRoot {
         interval: 120
         repeat: false
         onTriggered: {
+            const missing = [];
+            for (let i = 0; i < builtinIconRepeater.count; i++) {
+                const entry = builtinIconRepeater.itemAt(i);
+                if (!entry || entry.status !== Image.Ready) missing.push(entry ? entry.definitionId + " " + entry.url : String(i));
+            }
+            root.check("builtin-control-icons-exist", builtinIconRepeater.count === Object.keys(ControlModel.builtinDefinitions).length
+                && missing.length === 0, missing.join(", "));
             const activeWindow = fixtureWindow.contentItem.Window.window;
             root.check("popover-close-restores-control-focus", activeWindow.activeFocusItem === root.focusBeforePopover,
                 activeWindow.activeFocusItem ? activeWindow.activeFocusItem.objectName : "no active focus item");
@@ -259,6 +266,35 @@ ShellRoot {
             z: 10
             model: ["First", "Second"]
             onActivated: root.comboActivations++
+        }
+        // Every built-in control draws its icon from a bundled file: a hidden control per definition
+        // loads what iconUrl() names, so an alias to a missing file shows up as a failed image.
+        Item {
+            id: builtinIcons
+            visible: false
+            Repeater {
+                id: builtinIconRepeater
+                model: Object.keys(ControlModel.builtinDefinitions)
+                delegate: Item {
+                    required property string modelData
+                    readonly property string definitionId: modelData
+                    readonly property string url: String(probe.iconUrl())
+                    readonly property int status: icon.status
+                    PentadControl {
+                        id: probe
+                        width: 48
+                        height: 48
+                        definition: ControlModel.controlDefinition(parent.definitionId)
+                        controlState: ({ available: true, active: false })
+                    }
+                    Image {
+                        id: icon
+                        asynchronous: false
+                        sourceSize: Qt.size(16, 16)
+                        source: parent.url
+                    }
+                }
+            }
         }
         visible: true
         implicitWidth: 900
