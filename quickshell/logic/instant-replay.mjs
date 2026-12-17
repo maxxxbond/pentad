@@ -473,6 +473,13 @@ export function thumbnailCommand(source, target) {
     '-frames:v', '1', '-vf', 'scale=' + THUMBNAIL_WIDTH + ':-2:flags=lanczos', '-q:v', '2', String(target)];
 }
 
+// ffmpeg refuses to overwrite (-n) a thumbnail that is already in the cache. Older releases leave
+// with 1 then, newer ones with the EEXIST error as the exit code, so the message decides as well.
+export function thumbnailMade(code, errors) {
+  if (code === 0 || code === 1) return true;
+  return /already exists/i.test(String(errors || ''));
+}
+
 // ---- the clip editor ----
 
 export const EXPORTS = Object.freeze(['trim', 'gif', 'vertical', 'verticalWhole', 'share']);
