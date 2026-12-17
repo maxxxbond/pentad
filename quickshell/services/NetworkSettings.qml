@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../logic/live-lists.mjs" as LiveLists
 
 // Every connection NetworkManager knows (wired, USB and Bluetooth tethering, mobile broadband,
 // hotspot, VPN) for the Network settings page, through tools/pentad_network.py. Nothing runs
@@ -50,7 +51,8 @@ QtObject {
         if (reading) { readAgain = true; return; }
         reading = true;
         request({ operation: "status" }, function(result) {
-            root.status = result;
+            // An unchanged reply keeps the old value, so pages built from it are not rebuilt.
+            if (LiveLists.signature(result) !== LiveLists.signature(root.status)) root.status = result;
             root.reading = false;
             if (root.readAgain) { root.readAgain = false; root.refresh(); }
         });
