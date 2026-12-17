@@ -21,6 +21,10 @@ function parse(value, key) {
 export function parseMonitors(value) { return parse(value, 'monitors'); }
 export function parseClients(value) { return parse(value, 'clients'); }
 
+// Mango has nine tags; a dispatch to a tag past the last leaves a window with no tag at all.
+const MAX_TAGS = 9;
+const validTag = index => Number.isInteger(index) && index > 0 && index <= MAX_TAGS;
+
 function tagKey(monitor, index) {
     return 'mango:' + monitor + ':' + index;
 }
@@ -43,7 +47,12 @@ export function rows(monitors, clients, focusSerial) {
         const shown = tags.find(tag => tag.is_active === true);
         for (const tag of tags) {
             const index = Number(tag.index);
-            if (!Number.isInteger(index) || index < 1) continue;
+            if (!Number.isInteger(index) || index < 1 || index > MAX_TAGS) continue;
+            // Mango always has all its tags. Only the one on screen and those with windows count as
+            // workspaces, so "new workspace" lands on the first empty tag instead of one past the last.
+            const used = Number(tag.client_count) > 0 || clientList.some(client => isObject(client)
+                && String(client.monitor || '') === name && Array.isArray(client.tags) && client.tags.map(Number).indexOf(index) >= 0);
+            if (tag !== shown && !used) continue;
             workspaces.push({ key: tagKey(name, index), id: workspaceNumber(outputIndex, index), name: String(index),
                 output: name, active: tag === shown, focused: tag === shown && monitor.active === true,
                 ref: { output: name, index } });
@@ -85,9 +94,9 @@ export function focusWindowCommands(address) {
 
 export function focusWorkspaceCommands(workspace) {
     const ref = workspace && isObject(workspace.ref) ? workspace.ref : null;
-    if (ref) return [dispatch('focusmon,' + ref.output), dispatch('view,' + ref.index)];
-    const index = Number(workspace);
-    return Number.isInteger(index) && index > 0 ? [dispatch('view,' + (index % 100 || index))] : [];
+    if (ref) return validTag(ref.index) ? [dispatch('focusmon,' + ref.output), dispatch('view,' + ref.index)] : [];
+    const index = Number(workspace) % 100 || Number(workspace);
+    return validTag(index) ? [dispatch('view,' + index)] : [];
 }
 
 export function moveWindowCommands(address, workspace) {
@@ -95,7 +104,7 @@ export function moveWindowCommands(address, workspace) {
     if (id < 0) return [];
     const ref = workspace && isObject(workspace.ref) ? workspace.ref : null;
     const index = ref ? ref.index : Number(workspace) % 100 || Number(workspace);
-    return Number.isInteger(index) && index > 0 ? [dispatch('tagsilent,' + index, id)] : [];
+    return validTag(index) ? [dispatch('tagsilent,' + index, id)] : [];
 }
 
 // Mango only toggles; `details` is the window's record (lastIpcObject), so a request for the state

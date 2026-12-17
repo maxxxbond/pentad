@@ -43,13 +43,10 @@ Scope {
     readonly property string kind: CompositorLogic.detectKindWith(name => Quickshell.env(name))
     readonly property bool sheet: kind === 'niri' || kind === 'sway' || kind === 'mango'
 
-    LazyLoader {
-        active: !root.sheet
-        HyprlandFocusGrab {
-            active: root.active
-            windows: root.windows
-            onCleared: root.cleared()
-        }
+    HyprlandFocusGrab {
+        active: root.active && !root.sheet
+        windows: root.sheet ? [] : root.windows
+        onCleared: root.cleared()
     }
     Variants {
         model: root.sheet && root.active ? Quickshell.screens : []
