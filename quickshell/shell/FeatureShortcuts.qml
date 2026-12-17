@@ -81,6 +81,12 @@ Scope {
         case 'capture-game-screenshot':
             services.instantReplay.screenshot();
             break;
+        case 'capture-game-mark':
+            services.instantReplay.placeMark();
+            break;
+        case 'capture-game-note':
+            services.instantReplay.toggleNote();
+            break;
         case 'game-overlay':
             services.instantReplay.toggleOverlay();
             break;

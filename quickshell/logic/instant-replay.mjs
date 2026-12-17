@@ -71,6 +71,7 @@ export const replayDefaults = Object.freeze({
   replaySound: true,
   replayIndicator: true,
   replayBrand: 'hallmark',
+  replayShoutMarks: false,
 });
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -88,7 +89,7 @@ export function validateReplay(value) {
   if (!AUDIO_SOURCES.includes(value.replayAudioSource)) throw new Error('Invalid instant replay sound source');
   if (!FOLDER_LIMITS.includes(value.replayFolderLimit)) throw new Error('Invalid clips folder limit');
   if (!BRANDS.includes(value.replayBrand)) throw new Error('Invalid mark on vertical clips');
-  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator']) {
+  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator', 'replayShoutMarks']) {
     if (typeof value[key] !== 'boolean') throw new Error('Invalid instant replay toggle ' + key);
   }
 }
@@ -114,6 +115,7 @@ export function replaySettings(preferences) {
     sound: flag(value.replaySound, replayDefaults.replaySound),
     indicator: flag(value.replayIndicator, replayDefaults.replayIndicator),
     brand: pick(value.replayBrand, BRANDS, replayDefaults.replayBrand),
+    shoutMarks: flag(value.replayShoutMarks, replayDefaults.replayShoutMarks),
   };
 }
 

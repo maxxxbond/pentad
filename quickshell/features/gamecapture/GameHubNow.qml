@@ -5,9 +5,12 @@ import qs.components
 import qs.features.system
 import "../../logic/instant-replay.mjs" as Rules
 import "../../logic/game-library.mjs" as Library
+import "../../logic/timeline.mjs" as Timeline
 
 // The game hub's "Now" tab: the game that runs, with a way back to it, beside the replay's saves,
-// the sound mix and Steam's downloads. Without a game it offers the last one played.
+// the sound mix and Steam's downloads. Without a game it offers the last one played. Moments still in
+// the replay buffer (logic/timeline.mjs: marks, loud moments, highlights) wait under the replay, each
+// ready to save with the seconds before it.
 HubTab {
     id: root
     // The library (logic/game-library.mjs libraryGames) for the game's picture and the last game.
@@ -37,6 +40,12 @@ HubTab {
         storage: capture.bufferStorage
     }, t)
     readonly property var quickSaves: Rules.quickSaves(capture.settings.seconds)
+    readonly property var moments: capture && capture.active ? Timeline.bufferMoments(capture.bufferMarks, now, capture.settings.seconds, capture.startedAt) : []
+    onPresentedChanged: if (presented && capture && capture.active)
+        capture.refreshMoments()
+    function ago(seconds) {
+        return seconds < 60 ? t('{count} s ago', { count: Math.max(1, Math.round(seconds)) }) : t('{count} min ago', { count: Math.round(seconds / 60) });
+    }
 
     function duration(seconds) {
         const parts = Library.durationParts(seconds);
@@ -46,7 +55,16 @@ HubTab {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
     }
 
-    rows: [[primaryButton, libraryButton], [saveButton].concat(quickRow.buttons).concat([recordButton, shotButton, reelButton])]
+    readonly property var momentButtons: {
+        const list = [];
+        for (let index = 0; index < momentRepeater.count; index++) {
+            const row = momentRepeater.itemAt(index);
+            if (row)
+                list.push(row.button);
+        }
+        return list;
+    }
+    rows: [[primaryButton, libraryButton], [saveButton].concat(quickRow.buttons).concat([recordButton, shotButton, reelButton])].concat(momentButtons.map(button => [button]))
     focusRow: 0
     onSecondary: if (saveButton.visible && saveButton.enabled)
         root.capture.saveLast(0)
@@ -265,6 +283,69 @@ HubTab {
                     enabled: !!root.gameHub && root.gameHub.reelState !== 'working'
                     onClicked: root.gameHub.makeReel()
                     HubFocusRing { shown: root.focusedItem === reelButton }
+                }
+            }
+        }
+
+        HubCard {
+            width: parent.width
+            visible: root.capture.active
+            title: root.t('Moments')
+            PentadText {
+                width: parent.width
+                visible: root.moments.length === 0
+                role: 'body'
+                solid: true
+                color: Theme.tokens.textMuted
+                text: root.t('Mark a moment while you play, and it waits here to be saved. Highlights and loud moments come here too.')
+                wrapMode: Text.WordWrap
+            }
+            Repeater {
+                id: momentRepeater
+                model: root.moments
+                delegate: Item {
+                    id: momentRow
+                    required property var modelData
+                    readonly property alias button: momentSave
+                    readonly property string tone: Timeline.tone(modelData.kind)
+                    width: parent ? parent.width : 0
+                    height: Metrics.controlMedium
+                    Rectangle {
+                        id: momentDot
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -1
+                        width: 10
+                        height: 10
+                        radius: width / 2
+                        color: momentRow.tone === 'accent' ? Theme.tokens.accent : momentRow.tone === 'strong' ? Theme.tokens.textStrong : momentRow.tone === 'warning' ? Theme.tokens.warning : momentRow.tone === 'error' ? Theme.tokens.error : Theme.tokens.textMuted
+                    }
+                    PentadText {
+                        anchors.left: momentDot.right
+                        anchors.leftMargin: Metrics.space3
+                        anchors.right: momentSave.left
+                        anchors.rightMargin: Metrics.space3
+                        anchors.verticalCenter: parent.verticalCenter
+                        // Not solid: centred like the button's label beside it.
+                        role: 'body'
+                        color: Theme.tokens.text
+                        text: Timeline.markText(momentRow.modelData, root.t) + '  ·  ' + root.ago(momentRow.modelData.ago)
+                        elide: Text.ElideRight
+                        wrapMode: Text.NoWrap
+                    }
+                    PentadButton {
+                        iconRasterScale: root.zoom
+                        id: momentSave
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        restFill: Theme.tokens.surfaceOverlay
+                        leadingIcon: root.icon('screenshot/save')
+                        text: root.t('Save {length}', { length: Rules.formatLength(momentRow.modelData.save > 0 ? momentRow.modelData.save : root.capture.settings.seconds) })
+                        accessibleName: root.t('Save a clip with this moment')
+                        enabled: root.capture.active && !root.capture.saving
+                        onClicked: root.capture.saveLast(momentRow.modelData.save)
+                        HubFocusRing { shown: root.focusedItem === momentSave }
+                    }
                 }
             }
         }

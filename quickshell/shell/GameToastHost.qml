@@ -41,7 +41,7 @@ Loader {
         target: host.services.desktop || null
         ignoreUnknownSignals: true
         function onToolFinished(kind, result) {
-            if (['replay', 'game-record', 'game-shot'].indexOf(kind) < 0)
+            if (['replay', 'game-record', 'game-shot', 'game-mark', 'game-note'].indexOf(kind) < 0)
                 return;
             host.show(Feedback.feedbackFor(kind, result, host.text, host.plural));
         }

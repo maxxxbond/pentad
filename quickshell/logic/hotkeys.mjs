@@ -75,6 +75,9 @@ export const ACTIONS = Object.freeze([
   // A recording of the whole game session, riding on the replay recorder when it runs (Alt+F9, as gamers know it).
   action('capture-game-record', 'capture', 'Record the game', 'Alt+F9'),
   action('capture-game-screenshot', 'capture', 'Game screenshot', 'Alt+F1'),
+  // A mark on the replay timeline at this moment, and a spoken note (logic/timeline.mjs).
+  action('capture-game-mark', 'capture', 'Mark this moment', 'Alt+F8'),
+  action('capture-game-note', 'capture', 'Voice note', 'Alt+F7'),
   // The game hub (shell/GameOverlayHost.qml): what runs now, the library, replays and stats.
   action('game-overlay', 'capture', 'Game hub', 'Alt+Z'),
   // Pinned captures (services/CapturePins.qml) float above windows; this closes the newest one.
