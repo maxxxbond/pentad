@@ -236,6 +236,13 @@ export function journalRows(rows, options) {
   return out.filter((row, at) => row.kind !== 'day' || row.folded || (out[at + 1] && out[at + 1].kind !== 'day'));
 }
 
+// "5.9 MB → 1.3 MB" as what it started from and what it came to, so a row can set the outcome apart.
+export function factParts(fact) {
+  const words = String(fact || '');
+  const at = words.lastIndexOf(' → ');
+  return at < 0 ? { lead: '', fact: words } : { lead: words.slice(0, at + 2), fact: words.slice(at + 3) };
+}
+
 // "now", "9m", "3h", "2d": the time at a row's edge, short enough to stand in a column.
 export function shortAgo(elapsedMs, text) {
   const t = typeof text === 'function' ? text : english;
