@@ -138,6 +138,10 @@ While any setting would change a game, `services/GameLaunch.qml` runs `pentad_pl
 
 A crash stays on the island as "… crashed" (or "… did not start" within the first 45 s) until it is dismissed; its scene in the notch names the cause and the line that gave it away, with Copy for report, Show log and Dismiss. Five stutters or more leave a card of their own with the main cause; fewer are only named in the summary after the game. A game that ends badly before it ever has a window is noticed through `$XDG_STATE_HOME/pentad/game-exit.json`, which `pentad play` writes when a game exits.
 
+## Save backups before updates
+
+`pentad play` (the launch option) calls `tools/pentad_save_backup.py` (`before_start`) as a Steam game starts. When the game's build (its app manifest `buildid`) or the Proton it starts through (the `version` file in `STEAM_COMPAT_TOOL_PATHS`) differs from the last start Pentad saw (`~/.local/state/pentad/game-starts.json`; the first start only records them), it first packs Steam's local cloud saves (`userdata/<user>/<appid>`) and the prefix's `drive_c/users/steamuser` without caches, temp folders, links and files over 256 MB into `~/.local/share/pentad/save-backups/<appid>/<date>_<update|proton>.tar.gz`, keeps the newest five, and sends a notification. More than 2 GB is skipped. Restoring is unpacking an archive by hand. Setting: Games → Back up saves before updates (`gameSaveBackups`, on); like diagnostics it asks for the launch option. Tests: `tests/tools/test_pentad_save_backup.py`.
+
 ## Clips to a phone and moment tags
 
 - **To phone.** The clip editor sends the file shown now (the clip or one of its exports) to the phone paired in KDE Connect (`services/Phone.qml` share, `tools/pentad_phone.py`); the button shows only while a phone that takes files is in reach, and the editor holds the phone list while it is open.

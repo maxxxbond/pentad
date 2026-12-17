@@ -672,6 +672,9 @@ export const pages = [
         toggle('gameDiagnostics', 'interface', 'gameDiagnostics', 'Explain crashes and stutters', true, {
           keywords: ['crash', 'stutter', 'lag', 'freeze', 'drops', 'proton', 'wine', 'log', 'report', 'diagnostics', 'vram', 'shader'],
           help: 'While a game is open Pentad notes what else loads the computer and what the game prints. After a crash the island names the likely cause with the last lines of the log, ready to copy into a report; after stutters it says what was busy at that moment. Pentad adds its launch option to your games for it. Nothing leaves the computer, and the notes are deleted after a week.' }),
+        toggle('gameSaveBackups', 'interface', 'gameSaveBackups', 'Back up saves before updates', true, {
+          keywords: ['save', 'saves', 'backup', 'back up', 'update', 'proton', 'prefix', 'restore', 'progress'],
+          help: 'The first time a Steam game starts after it or its Proton was updated, Pentad packs its saves first, to ~/.local/share/pentad/save-backups, and keeps the last five. Pentad adds its launch option to your games for it.' }),
       ] },
       { id: 'graphics', label: 'Graphics', items: [
         toggle('gameUpscale', 'interface', 'gameUpscale', 'Upscale every game with FSR', false, {

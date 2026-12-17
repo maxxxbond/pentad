@@ -41,7 +41,7 @@ LOCALCONFIG = '''"UserLocalConfigStore"
 
 
 def settings(**values):
-    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True, profiles={})
+    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True, saveBackups=True, profiles={})
     base.update(values)
     return base
 
@@ -82,7 +82,7 @@ class SettingsTest(unittest.TestCase):
                 'gameUpscale': True, 'gameUpscaleQuality': 'turbo', 'gameUpscaleSharpness': 80, 'gameFpsLimit': 61,
                 'gameLowLatency': 'yes', 'gameProfiles': {'steam-570': {'upscale': 'off', 'fpsLimit': 60}}}))
             value = play.load_settings(directory)
-        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True,
+        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True, saveBackups=True,
                                      profiles={'steam-570': {'upscale': 'off', 'fpsLimit': 60}}))
 
     def test_one_wrong_profile_drops_them_all_like_the_shell_does(self):
@@ -102,11 +102,12 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(play.effective_profile(value, '')['upscale'], 'quality')
 
     def test_the_hook_is_wanted_only_when_a_game_would_change(self):
-        self.assertFalse(play.hook_wanted(settings(diagnostics=False), mangohud=False))
-        self.assertFalse(play.hook_wanted(settings(diagnostics=False, profiles={'steam-1': {'upscale': 'off'}}), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(diagnostics=False, saveBackups=False), mangohud=False))
+        self.assertTrue(play.hook_wanted(settings(diagnostics=False, saveBackups=True), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(diagnostics=False, saveBackups=False, profiles={'steam-1': {'upscale': 'off'}}), mangohud=False))
         # Frame rates for the summary after a game need the launch option, but only with MangoHud.
         self.assertTrue(play.hook_wanted(settings(), mangohud=True))
-        self.assertFalse(play.hook_wanted(settings(frameStats=False, diagnostics=False), mangohud=True))
+        self.assertFalse(play.hook_wanted(settings(frameStats=False, diagnostics=False, saveBackups=False), mangohud=True))
         # The crash catcher needs the game's output, so it asks for the launch option by itself.
         self.assertTrue(play.hook_wanted(settings(frameStats=False), mangohud=False))
         self.assertTrue(play.valid_profile({'replayLength': 60, 'refresh': 'max', 'voiceLevel': 50, 'musicLevel': 0}))
@@ -400,7 +401,7 @@ class ScreenTest(unittest.TestCase):
     def test_a_screen_needs_the_launch_option(self):
         self.assertTrue(play.hook_wanted(settings(screen='DP-1'), mangohud=False))
         self.assertTrue(play.hook_wanted(settings(profiles={'steam-1': {'screen': 'DP-1'}}), mangohud=False))
-        self.assertFalse(play.hook_wanted(settings(diagnostics=False, profiles={'steam-1': {'screen': 'auto', 'fullscreen': True}}), mangohud=False))
+        self.assertFalse(play.hook_wanted(settings(diagnostics=False, saveBackups=False, profiles={'steam-1': {'screen': 'auto', 'fullscreen': True}}), mangohud=False))
 
     def test_the_settings_read_the_game_screen(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -408,3 +409,18 @@ class ScreenTest(unittest.TestCase):
             self.assertEqual(play.load_settings(directory)['screen'], 'DP-1')
             Path(directory, 'interface.json').write_text(json.dumps({'gameScreen': 'bad name'}))
             self.assertEqual(play.load_settings(directory)['screen'], '')
+
+
+class SaveBackupHookTest(unittest.TestCase):
+    def test_compat_tool_and_backup_on_a_new_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tool = Path(folder) / 'Proton'
+            tool.mkdir()
+            (tool / 'version').write_text('1 proton-9.0-2\n')
+            env = {'STEAM_COMPAT_TOOL_PATHS': f'/nope:{tool}', 'PATH': folder}
+            self.assertEqual(play.compat_tool(env), str(tool))
+            self.assertIsNone(play.back_up_saves('lutris-3', env))
+            import pentad_save_backup as saves
+            with patch.object(saves, 'before_start', return_value={'ok': True, 'path': '/b/620/x_update.tar.gz'}) as called:
+                self.assertTrue(play.back_up_saves('steam-620', env)['ok'])
+            called.assert_called_once_with('620', str(tool))

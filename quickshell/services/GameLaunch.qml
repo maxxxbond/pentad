@@ -78,7 +78,9 @@ QtObject {
     readonly property bool frameStats: documentValue.gameFrameStats !== false
     // The crash catcher keeps the game's output and exit status through the same launch option.
     readonly property bool diagnostics: documentValue.gameDiagnostics !== false
-    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats || diagnostics
+    // So does the save backup before the first start after an update.
+    readonly property bool saveBackups: documentValue.gameSaveBackups !== false
+    readonly property bool wanted: Graphics.launchHookWanted(settings) || frameStats || diagnostics || saveBackups
     readonly property bool active: !preview && !safeMode && settled && helperPath !== ""
     property var launchers: []
     property string launchOption: ""

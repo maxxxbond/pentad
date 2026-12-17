@@ -36,6 +36,7 @@ export const hubDefaults = Object.freeze({
   gameHubColour: 'game',
   gameHubCutouts: true,
   gameDiagnostics: true,
+  gameSaveBackups: true,
 });
 // How the game hub's Games page shows the games: tall box art, or square tiles like a console home.
 export const shelfChoices = Object.freeze(['covers', 'icons']);
@@ -58,6 +59,8 @@ export function validateHub(value) {
     throw new Error('Invalid game hub cut-outs');
   if (value.gameDiagnostics !== undefined && typeof value.gameDiagnostics !== 'boolean')
     throw new Error('Invalid game diagnostics');
+  if (value.gameSaveBackups !== undefined && typeof value.gameSaveBackups !== 'boolean')
+    throw new Error('Invalid save backups');
 }
 
 export function hubSettings(preferences) {
@@ -77,6 +80,7 @@ export function hubSettings(preferences) {
     colour: colourChoices.includes(value.gameHubColour) ? value.gameHubColour : hubDefaults.gameHubColour,
     cutouts: typeof value.gameHubCutouts === 'boolean' ? value.gameHubCutouts : hubDefaults.gameHubCutouts,
     diagnostics: flag('gameDiagnostics'),
+    saveBackups: flag('gameSaveBackups'),
   };
 }
 
