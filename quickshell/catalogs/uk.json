@@ -4,6 +4,9 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Killcam": "Кілкам",
+    "Watch it": "Переглянути",
+    "Save the moments before your death and play them": "Зберегти моменти перед смертю і відтворити їх",
     "Addresses": "Адреси",
     "Cable": "Кабель",
     "Check": "Перевірка",

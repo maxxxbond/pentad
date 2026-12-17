@@ -109,6 +109,22 @@ export function saveWindowFor(ago, buffer) {
   return window ? window.seconds : 0;
 }
 
+// The killcam after a death a game adapter reported (kind 'death', services/GameHub.qml lastDeath):
+// how long ago it was, the save window that reaches 10 s before it, and where to start watching
+// (3 s before) in a clip of that length. null when it is too old (KILLCAM_SECONDS) or no longer in
+// the buffer.
+export const KILLCAM_SECONDS = 90;
+export function killcam(death, now, buffer, filledSince) {
+  if (!death || !Number.isFinite(death.t) || !(buffer > 0)) return null;
+  const ago = (now - death.t) / 1000;
+  if (ago < 0 || ago > KILLCAM_SECONDS) return null;
+  if (Number.isFinite(filledSince) && filledSince > 0 && death.t - LEAD_SECONDS * 1000 < filledSince) return null;
+  const save = saveWindowFor(ago, buffer);
+  const length = save > 0 ? save : buffer;
+  if (ago + 1 > length) return null;
+  return { ago, save, from: Math.max(0, length - ago - 3), label: typeof death.label === 'string' ? death.label : '' };
+}
+
 export function markCommand(helper, kind, label, options = {}) {
   if (!helper || !KINDS.includes(kind)) return null;
   const command = ['python3', helper, 'mark', kind, cleanText(label, 80) || kindName(kind)];

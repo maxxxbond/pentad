@@ -10,6 +10,7 @@ import "../logic/game-graphics.mjs" as Graphics
 import "../logic/display-layout.mjs" as Layout
 import "../logic/sound-mix.mjs" as Mix
 import "../logic/instant-replay.mjs" as Replay
+import "../logic/timeline.mjs" as Timeline
 
 // The game hub (logic/game-hub.mjs): what the shell does with a game besides game mode.
 //
@@ -224,10 +225,20 @@ QtObject {
             root.takeMoment(event);
         }
     }
+    // The last death an adapter reported ({ t, label }), for the killcam in the overlay's Now tab.
+    property var lastDeath: null
+    // Saves the moments before the last death and plays them from just before it (Timeline.killcam()).
+    function watchDeath() {
+        if (!live || !instantReplay || !instantReplay.active) return false;
+        const cam = Timeline.killcam(lastDeath, Date.now(), instantReplay.settings.seconds, instantReplay.startedAt);
+        return !!cam && instantReplay.saveLast(cam.save, "", cam.from);
+    }
     function takeMoment(event) {
         // Every moment an adapter catches is a mark on the replay timeline, also when no clip is saved for it.
         if (live && instantReplay && typeof instantReplay.writeMark === "function" && event && typeof event.label === "string" && event.label)
             instantReplay.writeMark("highlight", event.label, { source: "adapter" });
+        if (live && event && event.kind === "death")
+            lastDeath = { t: Date.now(), label: typeof event.label === "string" ? event.label : "" };
         if (!highlightsWanted || !instantReplay) return false;
         const step = Adapters.decideMoment(limiter, event, Date.now(), settings.highlightWeight);
         limiter = step.limiter;

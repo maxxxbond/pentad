@@ -24,6 +24,8 @@ Item {
     property var capture: null
     // Starts playing once the clip has loaded (Watch), instead of waiting at the trim handles.
     property bool autoplay: false
+    // Where autoplay starts, in seconds (the killcam's moment before a death).
+    property real playFrom: 0
     // The game hub's focus (HubTab.focusedItem), to mark it.
     property var focusedItem: null
     signal backRequested
@@ -206,6 +208,8 @@ Item {
                 root.end = root.duration;
             if (root.autoplay && !root.started && root.player.ready) {
                 root.started = true;
+                if (root.playFrom > 0 && root.duration > root.playFrom)
+                    root.player.seek(root.playFrom);
                 root.player.play();
             }
         }

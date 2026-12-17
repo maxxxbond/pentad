@@ -84,6 +84,8 @@ QtObject {
     property bool stopping: false
     property bool saving: false
     property int savingSeconds: 0
+    // A save made to be watched at once (the killcam): where to start in it, -1 for a plain save.
+    property real savingWatchFrom: -1
     // What an automatic highlight caught ('3k', 'ace'…), for the island; '' for a clip saved by key.
     property string savingLabel: ""
     // The screen the buffer and a recording of its own keep, for the privacy blur.
@@ -231,9 +233,11 @@ QtObject {
     }
 
     function finish(kind, result) {
+        const watchFrom = kind === "replay" ? savingWatchFrom : -1;
         if (kind === "replay") {
             saving = false;
             savingLabel = "";
+            savingWatchFrom = -1;
             saveDeadline.stop();
         }
         if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
@@ -244,6 +248,10 @@ QtObject {
             noteMoment(result);
             afterSave(kind, result.path || "");
             refreshCaptures();
+            if (watchFrom >= 0 && result.path) {
+                watchCapture(result.path, "now");
+                editingFrom = watchFrom;
+            }
         }
     }
 
@@ -304,7 +312,7 @@ QtObject {
 
     // Writes the last `seconds` of the buffer (one of Rules.SAVE_WINDOWS), or all of it for 0. `label`
     // names an automatic highlight; it saves quietly when the buffer is not ready.
-    function saveLast(seconds, label) {
+    function saveLast(seconds, label, watchFrom) {
         if (saving) return false;
         if (label && !active) return false;
         const state = gameSkipped && enabled ? "skipped" : Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
@@ -317,6 +325,7 @@ QtObject {
         }
         saving = true;
         savingLabel = label || "";
+        savingWatchFrom = typeof watchFrom === "number" && watchFrom >= 0 ? watchFrom : -1;
         savingSeconds = seconds > 0 && seconds < settings.seconds ? seconds : 0;
         if (desktop) desktop.toolWorking = "replay";
         saveDeadline.restart();
@@ -447,6 +456,8 @@ QtObject {
     }
     // Whether the clip opened in the hub starts playing (Watch) or waits paused for trimming.
     property bool editingPlays: false
+    // Where a clip opened to be watched starts, in seconds (the killcam's moment before a death).
+    property real editingFrom: 0
     onEditingChanged: if (editing && !Rules.isPicture(Rules.captureKind(editing)) && !(durations[editing] > 0) && !prober.running) {
         prober.path = editing;
         prober.command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", editing];
@@ -470,6 +481,7 @@ QtObject {
     // A clip or a picture shown in the hub, a clip playing from the start (`paused`: waiting at the
     // trim handles instead); `from` is the tab to return to.
     function watchCapture(path, from, paused) {
+        editingFrom = 0;
         editingPlays = !paused;
         editingReturn = from || "";
         openOverlay(path);

@@ -34,6 +34,10 @@ An adapter's rules turn the game's data into moments:
 Pentad saves the clip from instant replay, shows it on the island and counts it in the summary after
 the game.
 
+A `death` moment is also the killcam: for 90 seconds after it, the overlay's Now tab (Alt+Z) offers
+Watch it, which saves the seconds before the death from instant replay and plays them from just
+before it. Give it a low weight so it does not save a clip on its own.
+
 ## The manifest
 
 ```json

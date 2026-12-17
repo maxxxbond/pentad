@@ -97,3 +97,17 @@ test('commands for the helper and the microphone', () => {
   assert.equal(noteCommand('', '/s/n.ogg'), null);
   assert.equal(notePath('/s/timeline/', new Date(2026, 11, 17, 5, 1, 2)), '/s/timeline/notes/note-2026-12-17_05-01-02.ogg');
 });
+
+test('the killcam reaches back to a death that is still in the buffer', async () => {
+  const { killcam } = await import('../../quickshell/logic/timeline.mjs');
+  const now = 1_000_000_000;
+  const death = { t: now - 8000, label: 'Died' };
+  const cam = killcam(death, now, 300, now - 600_000);
+  assert.equal(cam.save, 30);
+  assert.equal(cam.from, 30 - 8 - 3);
+  assert.equal(cam.label, 'Died');
+  assert.equal(killcam(death, now, 300, now - 12_000), null, 'the buffer started too late');
+  assert.equal(killcam({ t: now - 100_000 }, now, 300, 0), null, 'too old');
+  assert.equal(killcam(death, now, 15, 0).save, 0, 'a short buffer saves all of it');
+  assert.equal(killcam(null, now, 300, 0), null);
+});
