@@ -101,6 +101,7 @@ Column {
         currentIndex: root.outputIndex
         accessibleName: root.text('Full screen output')
         onModelChanged: Qt.callLater(function() {
+            if (!screenPicker) return;
             screenPicker.currentIndex = Qt.binding(function() { return root.outputIndex; });
         })
         onActivated: function(index) {
@@ -121,6 +122,7 @@ Column {
         textRole: 'label'
         currentIndex: root.modeIndex
         onModelChanged: Qt.callLater(function() {
+            if (!audioMode) return;
             audioMode.currentIndex = Qt.binding(function() { return root.modeIndex; });
         })
         accessibleName: root.text('Recording audio')
@@ -141,6 +143,8 @@ Column {
         textRole: 'label'
         currentIndex: root.microphoneIndex
         onModelChanged: Qt.callLater(function() {
+            // The controls can be gone by the time this runs (the menu closed in between).
+            if (!microphone) return;
             microphone.currentIndex = Qt.binding(function() { return root.microphoneIndex; });
         })
         accessibleName: root.text('Recording microphone')
