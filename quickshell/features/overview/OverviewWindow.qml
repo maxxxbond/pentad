@@ -390,6 +390,9 @@ Item {
                 required property int index
                 cell: true; play: true
                 cellPadding: 0; headerHeight: 0
+                // Only games go to Play: while another window is dragged the column steps back.
+                opacity: root.dragging && !root.offerPlay ? 0.5 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.tokens.reducedMotion ? 0 : Motion.short } }
                 query: root.navigation.query
                 readonly property var slot: root.layout.gameCells[index] || ({ x: root.layout.x, y: root.layout.y, width: 0, height: 0 })
                 x: slot.x - root.layout.x; y: slot.y - root.layout.y
@@ -408,8 +411,6 @@ Item {
         width: root.layout.newCell?.width ?? 0; height: root.layout.newCell?.height ?? 0
         services: root.services; navigation: root.navigation
         workspaceId: root.board.newId
-        workarea: root.workareaFor(null)
-        cellPadding: root.layout.padding; headerHeight: root.layout.headerHeight
     }
     NewSpaceField {
         visible: !!root.layout.newGameCell
@@ -417,12 +418,11 @@ Item {
         width: root.layout.newGameCell?.width ?? 0; height: root.layout.newGameCell?.height ?? 0
         services: root.services; navigation: root.navigation
         workspaceId: root.board.newPlayId
-        workarea: root.workareaFor(null)
         play: true
-        cellPadding: root.layout.padding
     }
     PentadText {
-        visible: root.footerStatus.length > 0
+        // During a drag the drop strips have the footer's place.
+        visible: root.footerStatus.length > 0 && !root.dragging
         x: root.layout.footer.x; y: root.layout.footer.y
         width: Math.max(0, root.layout.footer.width - (workSetActions.visible ? workSetActions.width + Metrics.space2 : 0))
         height: root.layout.footer.height
@@ -436,7 +436,7 @@ Item {
         id: hintRow
         objectName: 'overview-hints'
         readonly property real availableWidth: root.layout.footer.width - (workSetActions.visible ? workSetActions.width + Metrics.space2 : 0)
-        visible: root.footerStatus.length === 0 && width <= availableWidth
+        visible: root.footerStatus.length === 0 && !root.dragging && width <= availableWidth
         x: root.layout.footer.x + (availableWidth - width) / 2
         y: root.layout.footer.y + (root.layout.footer.height - height) / 2
         spacing: Metrics.space5

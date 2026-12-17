@@ -190,6 +190,21 @@ QtObject {
         syncSelected();
         return true;
     }
+    // ↓ and ↑ in Alt+Tab: open the selected app's stack in place, or fold it again.
+    function openSwitcherStack() {
+        if (!session) return false;
+        var next = Switcher.openSwitcherStack(session);
+        if (next === session) return false;
+        session = next;
+        syncSelected();
+        return true;
+    }
+    function foldSwitcherStack() {
+        if (!session || !session.openApp) return false;
+        session = Switcher.foldSwitcherStack(session);
+        syncSelected();
+        return true;
+    }
     function selectWindow(ref) {
         if (session) {
             var id = typeof ref === 'string' ? ref : ref && ref.instanceId;

@@ -55,15 +55,16 @@ export function beginSwitcherSession(options) {
         ? allCandidates.filter(client => anchorApp && applicationId(client) === anchorApp)
         : allCandidates;
     const direction = options.direction ?? 1;
-    let selectedIndex = anchor ? candidates.findIndex(client => instanceId(client) === instanceId(anchor)) : -1;
-    if (selectedIndex < 0 && candidates.length) selectedIndex = direction === 1 ? 0 : candidates.length - 1;
-    else if (options.advance !== false && candidates.length)
-        selectedIndex = (selectedIndex + direction + candidates.length) % candidates.length;
+    const stops = switcherStops({ mode, candidates, openApp: '' });
+    let selectedIndex = anchor ? stops.indexOf(instanceId(anchor)) : -1;
+    if (selectedIndex < 0 && stops.length) selectedIndex = direction === 1 ? 0 : stops.length - 1;
+    else if (options.advance !== false && stops.length)
+        selectedIndex = (selectedIndex + direction + stops.length) % stops.length;
     return {
         id: options.id, mode, scope,
         anchor: anchor ? { address: anchor.address, instanceId: instanceId(anchor) } : null,
-        anchorApp, allCandidates, candidates,
-        selectedInstanceId: selectedIndex < 0 ? null : instanceId(candidates[selectedIndex]), direction,
+        anchorApp, allCandidates, candidates, openApp: '',
+        selectedInstanceId: selectedIndex < 0 ? null : stops[selectedIndex], direction,
     };
 }
 
@@ -80,16 +81,89 @@ export function changeSwitcherMode(session, mode) {
         selected = candidates.some(client => instanceId(client) === session.anchor?.instanceId)
             ? session.anchor.instanceId : (candidates[0] ? instanceId(candidates[0]) : null);
     }
-    return Object.assign({}, session, { mode, candidates, selectedInstanceId: selected });
+    return settleOnStop(Object.assign({}, session, { mode, candidates, openApp: '', selectedInstanceId: selected }));
 }
 
 export function stepSwitcherSession(session, direction) {
-    const candidates = session.candidates;
-    if (!candidates.length) return Object.assign({}, session, { selectedInstanceId: null, direction });
-    const index = candidates.findIndex(client => instanceId(client) === session.selectedInstanceId);
+    const stops = switcherStops(session);
+    if (!stops.length) return Object.assign({}, session, { selectedInstanceId: null, direction });
+    const index = stops.indexOf(stopFor(session, session.selectedInstanceId));
     const start = index < 0 ? (direction === 1 ? -1 : 0) : index;
-    const selectedIndex = (start + direction + candidates.length) % candidates.length;
-    return Object.assign({}, session, { selectedInstanceId: instanceId(candidates[selectedIndex]), direction });
+    const selectedIndex = (start + direction + stops.length) % stops.length;
+    return Object.assign({}, session, { selectedInstanceId: stops[selectedIndex], direction });
+}
+
+// Alt+Tab shows the newest windows one by one and folds the rest into one stack per app, so a
+// dozen browser windows take one place. The order stays most recent first throughout.
+export const RECENT_WINDOWS = 4;
+
+export function switcherGroups(candidates, options = {}) {
+    const count = Number.isInteger(options.recentCount) && options.recentCount >= 0 ? options.recentCount : RECENT_WINDOWS;
+    const list = Array.from(candidates || []);
+    const recent = list.slice(0, count);
+    const stacks = [];
+    const byApp = new Map();
+    for (const client of list.slice(count)) {
+        // A window without an app id is never folded with another one.
+        const app = applicationId(client) || 'window:' + instanceId(client);
+        let stack = byApp.get(app);
+        if (!stack) {
+            stack = { app, windows: [] };
+            byApp.set(app, stack);
+            stacks.push(stack);
+        }
+        stack.windows.push(client);
+    }
+    return { recent, stacks };
+}
+
+// The places Tab stops at: each recent window, then each stack at its newest window; an open
+// stack lets Tab stop at every one of its windows. Alt+` lists one app, so it never folds.
+export function switcherStops(session) {
+    if (!session) return [];
+    if (session.mode === 'application') return (session.candidates || []).map(instanceId);
+    const { recent, stacks } = switcherGroups(session.candidates);
+    const stops = recent.map(instanceId);
+    for (const stack of stacks) {
+        if (stack.app === session.openApp) stops.push(...stack.windows.map(instanceId));
+        else stops.push(instanceId(stack.windows[0]));
+    }
+    return stops;
+}
+
+// The stack holding a window, while the switcher shows stacks.
+export function switcherStackOf(session, id) {
+    if (!session || session.mode === 'application' || !id) return null;
+    return switcherGroups(session.candidates).stacks.find(stack => stack.windows.some(client => instanceId(client) === id)) || null;
+}
+
+// A window folded inside a closed stack is reached through the stack's front.
+function stopFor(session, id) {
+    const stack = switcherStackOf(session, id);
+    return stack && stack.app !== session.openApp ? instanceId(stack.windows[0]) : id;
+}
+
+function settleOnStop(session) {
+    const openApp = session.openApp && switcherGroups(session.candidates).stacks
+        .some(stack => stack.app === session.openApp && stack.windows.length > 1) ? session.openApp : '';
+    const settled = openApp === session.openApp ? session : Object.assign({}, session, { openApp });
+    const selected = stopFor(settled, settled.selectedInstanceId);
+    return selected === settled.selectedInstanceId ? settled : Object.assign({}, settled, { selectedInstanceId: selected });
+}
+
+// ↓ opens the selected stack in place, its newest window still selected; ↑ folds it again.
+export function openSwitcherStack(session) {
+    const stack = switcherStackOf(session, session?.selectedInstanceId);
+    if (!stack || stack.windows.length < 2 || stack.app === session.openApp) return session;
+    return Object.assign({}, session, { openApp: stack.app });
+}
+
+export function foldSwitcherStack(session) {
+    if (!session || !session.openApp) return session;
+    const stack = switcherGroups(session.candidates).stacks.find(item => item.app === session.openApp);
+    const inside = stack && stack.windows.some(client => instanceId(client) === session.selectedInstanceId);
+    return Object.assign({}, session, { openApp: '',
+        selectedInstanceId: inside ? instanceId(stack.windows[0]) : session.selectedInstanceId });
 }
 
 export function reconcileSwitcherSession(session, snapshot) {
@@ -108,7 +182,7 @@ export function reconcileSwitcherSession(session, snapshot) {
         const next = candidates.length ? candidates[oldIndex % candidates.length] : undefined;
         selected = next ? instanceId(next) : null;
     }
-    return Object.assign({}, session, { allCandidates, candidates, selectedInstanceId: selected });
+    return settleOnStop(Object.assign({}, session, { allCandidates, candidates, selectedInstanceId: selected }));
 }
 
 export function selectedWindow(session) {
@@ -127,16 +201,78 @@ export function switcherStrip(candidates, options = {}) {
     const items = [];
     let x = 0;
     for (const client of candidates || []) {
-        const aspect = client && client.width > 0 && client.height > 0 ? client.width / client.height : 16 / 10;
-        const inner = Math.min(maxWidth, Math.max(minWidth, Math.round(aspect * height)));
-        const scale = Math.min(inner / aspect, height) / height;
-        const previewHeight = Math.max(1, Math.round(height * scale));
-        const previewWidth = Math.max(1, Math.min(inner, Math.round(previewHeight * aspect)));
-        const width = inner + 2 * padding;
-        items.push({ x, width, inner, previewWidth, previewHeight });
-        x += width + gap;
+        const slot = slotFor(client, height, minWidth, maxWidth, padding);
+        items.push(Object.assign({ x }, slot));
+        x += slot.width + gap;
     }
     return { items, height, padding, gap, contentWidth: Math.max(0, x - gap) };
+}
+
+function slotFor(client, height, minWidth, maxWidth, padding) {
+    const aspect = client && client.width > 0 && client.height > 0 ? client.width / client.height : 16 / 10;
+    const inner = Math.min(maxWidth, Math.max(minWidth, Math.round(aspect * height)));
+    const scale = Math.min(inner / aspect, height) / height;
+    const previewHeight = Math.max(1, Math.round(height * scale));
+    const previewWidth = Math.max(1, Math.min(inner, Math.round(previewHeight * aspect)));
+    return { width: inner + 2 * padding, inner, previewWidth, previewHeight };
+}
+
+// The stack row: one card per stack at its newest window; an open stack lays its windows side by
+// side on one field `inset` larger than its cards, so the field's corners stay concentric.
+export function switcherStackRow(stacks, options = {}) {
+    const height = positive(options.height, 72);
+    const gap = Number.isFinite(options.gap) && options.gap >= 0 ? options.gap : 8;
+    const padding = Number.isFinite(options.padding) && options.padding >= 0 ? options.padding : 8;
+    const inset = Number.isFinite(options.inset) && options.inset >= 0 ? options.inset : 4;
+    const minWidth = Math.round(height * 0.6), maxWidth = Math.round(height * 2);
+    const items = [], groups = [];
+    let x = 0;
+    for (const stack of stacks || []) {
+        const open = stack.app === options.openApp && stack.windows.length > 1;
+        if (!open) {
+            const client = stack.windows[0];
+            items.push(Object.assign({ x, client, app: stack.app, count: stack.windows.length, open: false },
+                slotFor(client, height, minWidth, maxWidth, padding)));
+            x = items[items.length - 1].x + items[items.length - 1].width + gap;
+            continue;
+        }
+        const start = x;
+        x += inset;
+        stack.windows.forEach((client, index) => {
+            const slot = slotFor(client, height, minWidth, maxWidth, padding);
+            items.push(Object.assign({ x, client, app: stack.app, count: 1, open: true }, slot));
+            x += slot.width + (index < stack.windows.length - 1 ? inset : 0);
+        });
+        x += inset;
+        groups.push({ app: stack.app, x: start, width: x - start });
+        x += gap;
+    }
+    return { items, groups, height, padding, gap, inset, contentWidth: Math.max(0, x - gap) };
+}
+
+// Both rows sized to the screen: the recent row as the strip below, the stack row a little over
+// half its height, shrinking on its own when many apps would not fit the width.
+export function switcherLayout(session, options = {}) {
+    const application = !session || session.mode === 'application';
+    const groups = application ? { recent: session?.candidates || [], stacks: [] } : switcherGroups(session.candidates);
+    const recent = fitSwitcherStrip(groups.recent, options);
+    const availableWidth = positive(options.availableWidth, Infinity);
+    const rowOptions = { gap: options.gap, padding: options.padding, inset: options.inset, openApp: session?.openApp || '' };
+    const tallest = Math.max(48, Math.round(recent.height * 0.55));
+    const lowest = Math.min(tallest, 64);
+    const at = height => switcherStackRow(groups.stacks, Object.assign({ height }, rowOptions));
+    let stacks = at(tallest);
+    if (stacks.contentWidth > availableWidth) {
+        let low = lowest, high = tallest - 1;
+        stacks = at(low);
+        while (low < high) {
+            const mid = Math.ceil((low + high) / 2);
+            const candidate = at(mid);
+            if (candidate.contentWidth <= availableWidth) { low = mid; stacks = candidate; } else high = mid - 1;
+        }
+    }
+    if (!groups.stacks.length) stacks = Object.assign({}, stacks, { height: 0 });
+    return { recentClients: groups.recent, recent, stacks };
 }
 
 // The strip sized to the screen. Pictures start at about a quarter of the screen height, so the

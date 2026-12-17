@@ -57,6 +57,10 @@ Variants {
                     window.navigation.activateSelected(); event.accepted = true;
                 } else if (window.navigation.mode !== 'overview' && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
                     window.navigation.stepSwitcher(event.key === Qt.Key_Left ? -1 : 1); event.accepted = true;
+                } else if (window.navigation.mode !== 'overview' && event.key === Qt.Key_Down) {
+                    window.navigation.openSwitcherStack(); event.accepted = true;
+                } else if (window.navigation.mode !== 'overview' && event.key === Qt.Key_Up) {
+                    window.navigation.foldSwitcherStack(); event.accepted = true;
                 }
             }
             // Without Hyprland's key observers the switcher itself sees Alt let go: it holds the keyboard.
