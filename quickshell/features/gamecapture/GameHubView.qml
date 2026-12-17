@@ -342,14 +342,6 @@ Item {
                     checked: root.settingsOpen
                     onClicked: root.settingsOpen = !root.settingsOpen
                 }
-                HubButtonHint {
-                    family: root.padFamily
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.padConnected
-                    button: 'menu'
-                    zoom: stage.zoom
-                    onClicked: root.command('settings')
-                }
             }
             Row {
                 anchors.right: parent.right
@@ -485,6 +477,17 @@ Item {
                 onClicked: root.command('secondary')
                 label: root.settingsOpen ? '' : root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
+            }
+            // The pad's menu key opens the settings; told here with the other keys, not beside the
+            // settings button, where it read as a second settings button.
+            HubButtonHint {
+                family: root.padFamily
+                anchors.verticalCenter: parent.verticalCenter
+                button: 'menu'
+                zoom: stage.zoom
+                label: root.t('Settings')
+                visible: !root.settingsOpen && !root.capture.editing
+                onClicked: root.command('settings')
             }
             HubButtonHint {
                 family: root.padFamily

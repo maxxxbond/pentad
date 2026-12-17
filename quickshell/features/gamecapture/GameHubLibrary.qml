@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import qs.theme
 import qs.components
 import "../../logic/game-library.mjs" as Library
@@ -43,7 +44,11 @@ HubTab {
     readonly property string cutoutPath: cutouts && cutout && cutout.cutout ? cutout.cutout : ''
     readonly property string appId: Library.steamAppId(shown)
     readonly property var steamAchievements: appId !== '' && launcher && launcher.achievements[appId] ? launcher.achievements[appId] : null
-    readonly property var quests: Library.achievementRows(steamAchievements)
+    // The trophy shelf: as many pictures as fit across the card.
+    readonly property int trophySize: Metrics.space6 + Metrics.space2
+    readonly property int trophyGap: Metrics.space2 + Metrics.space1
+    readonly property int shelfCount: Math.max(0, Math.floor((leftWidth - 2 * questInset + trophyGap) / (trophySize + trophyGap)))
+    readonly property var showcase: Library.achievementShowcase(steamAchievements, shelfCount)
     // How it starts here and how it runs for others (tools/pentad_launch_advice.py): two more facts
     // and, when it needs one, a tip.
     readonly property var launchAdvice: Library.launchAdvice(appId !== '' && launcher && launcher.advice ? launcher.advice[appId] : null)
@@ -53,17 +58,6 @@ HubTab {
     function askArt() {
         if (presented && shown && launcher && typeof launcher.requestArt === 'function')
             launcher.requestArt(shown, cutouts);
-    }
-    function questLabel(quest) {
-        return quest.kind === 'achievements' ? t('Unlocked') : quest.name;
-    }
-    function questValue(quest) {
-        return String(quest.value);
-    }
-    function questGoal(quest) {
-        if (quest.kind === 'achievements' && quest.value >= quest.goal)
-            return t('of {goal} · all done', { goal: quest.goal });
-        return t('of {goal}', { goal: quest.goal });
     }
     readonly property string problem: launcher ? Library.anticheatMissing(services.i18n, shown, launcher.anticheat) : ''
     readonly property bool blocked: problem !== ''
@@ -585,7 +579,79 @@ HubTab {
         }
     }
 
-    // ---- Steam achievements: only what Steam records ----
+    // ---- Steam achievements, as a trophy shelf: only what Steam records ----
+    // A ring of how many are unlocked; the rarest one unlocked (with the share of players who have
+    // it) and the last one unlocked; under them the pictures, unlocked in colour newest first, then
+    // the locked ones most players have, in grey.
+    component Trophy: Item {
+        id: trophy
+        property string source: ''
+        property int size: root.trophySize
+        width: size
+        height: size
+        Image {
+            id: trophyPicture
+            anchors.fill: parent
+            source: trophy.source ? 'file://' + trophy.source : ''
+            sourceSize.width: Math.ceil(trophy.size * root.zoom)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            visible: false
+        }
+        Rectangle {
+            id: trophyMask
+            anchors.fill: parent
+            radius: Math.round(trophy.size * 0.22)
+            layer.enabled: true
+            visible: false
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: trophyPicture
+            maskEnabled: true
+            maskSource: trophyMask
+            visible: trophyPicture.status === Image.Ready
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: trophyMask.radius
+            visible: trophyPicture.status !== Image.Ready
+            color: root.tokens.layerWell
+        }
+    }
+    component Highlight: Row {
+        id: highlight
+        property var entry: null
+        property string label: ''
+        spacing: Metrics.space3
+        Trophy {
+            anchors.verticalCenter: parent.verticalCenter
+            source: highlight.entry ? highlight.entry.icon : ''
+            size: Metrics.space6 + Metrics.space4
+        }
+        Column {
+            anchors.verticalCenter: parent.verticalCenter
+            width: highlight.width - Metrics.space6 - Metrics.space4 - Metrics.space3
+            spacing: Metrics.space1 / 2
+            PentadText {
+                width: parent.width
+                solid: true
+                elide: Text.ElideRight
+                font.pixelSize: Metrics.textSection
+                color: Qt.alpha(root.tokens.accent, 1)
+                text: highlight.label
+            }
+            PentadText {
+                width: parent.width
+                solid: true
+                elide: Text.ElideRight
+                font.pixelSize: Metrics.textSection + Metrics.space1 / 2
+                font.weight: Font.Medium
+                color: Qt.alpha(root.tokens.textStrong, 0.95)
+                text: highlight.entry ? highlight.entry.name : ''
+            }
+        }
+    }
     ContinuousSurface {
         id: questCard
         objectName: 'game-hub-achievements'
@@ -593,20 +659,20 @@ HubTab {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         width: root.leftWidth
-        // It hugs its rows and stands on the clips' bottom line. The title's line box starts above its
-        // capitals (about a fifth of the size); the inset is measured from the capitals, so that the
-        // gap above the title matches the sides and the bottom.
+        // It hugs its content and stands on the clips' bottom line. The title's line box starts above
+        // its capitals (about a fifth of the size); the inset is measured from the capitals, so that
+        // the gap above the title matches the sides and the bottom.
         readonly property int titleLead: Math.round(questTitle.font.pixelSize * 0.2)
         height: questColumn.implicitHeight + 2 * root.questInset - titleLead
         extent: Metrics.radiusLarge * 2
         fill: Qt.alpha(root.tokens.accent, 0.08)
-        visible: !!root.shown && root.quests.length > 0
+        visible: !!root.shown && !!root.showcase
         Column {
             id: questColumn
-            x: Metrics.space5 + Metrics.space1
+            x: root.questInset
             y: root.questInset - questCard.titleLead
             width: parent.width - 2 * x
-            spacing: Metrics.space3
+            spacing: Metrics.space4
             Item {
                 width: parent.width
                 height: questTitle.implicitHeight
@@ -627,74 +693,71 @@ HubTab {
                     text: root.t('from Steam')
                 }
             }
-            Repeater {
-                model: root.quests
-                delegate: Column {
-                    id: quest
-                    required property var modelData
-                    width: questColumn.width
-                    spacing: Metrics.space2 + Metrics.space1 / 2
-                    Item {
-                        width: parent.width
-                        height: questName.implicitHeight
+            Row {
+                width: parent.width
+                spacing: Metrics.space5
+                // How many of all are unlocked.
+                Item {
+                    id: tally
+                    width: Metrics.space6 * 3
+                    height: width
+                    PentadProgressRing {
+                        anchors.fill: parent
+                        running: false
+                        progress: root.showcase ? root.showcase.share : 0
+                        lineWidth: Metrics.space2
+                        color: root.tokens.accent
+                    }
+                    Column {
+                        anchors.centerIn: parent
                         PentadText {
-                            id: questName
-                            width: parent.width - (questNumbers.visible ? questNumbers.implicitWidth + Metrics.space4 : 0)
+                            anchors.horizontalCenter: parent.horizontalCenter
                             solid: true
-                            elide: Text.ElideRight
-                            font.pixelSize: Metrics.textSection + Metrics.space1 / 2
-                            font.weight: Font.Medium
-                            color: Qt.alpha(root.tokens.textStrong, 0.95)
-                            text: root.questLabel(quest.modelData)
+                            font.pixelSize: Metrics.textTitle * 1.5
+                            font.weight: Font.Bold
+                            font.features: { 'tnum': 1 }
+                            color: Qt.alpha(root.tokens.textStrong, 1)
+                            text: root.showcase ? String(root.showcase.unlocked) : ''
                         }
-                        // The number reached, strong, then what it heads for, muted.
-                        Row {
-                            id: questNumbers
-                            visible: quest.modelData.kind !== 'locked'
-                            // A Row has no baseline of its own; its texts share the name's size, so their tops line up.
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            spacing: Metrics.space1 + Metrics.space1 / 2
-                            PentadText {
-                                solid: true
-                                font.pixelSize: Metrics.textSection + Metrics.space1 / 2
-                                font.weight: Font.DemiBold
-                                font.features: { 'tnum': 1 }
-                                color: Qt.alpha(root.tokens.textStrong, 1)
-                                text: root.questValue(quest.modelData)
-                            }
-                            PentadText {
-                                solid: true
-                                font.pixelSize: Metrics.textSection + Metrics.space1 / 2
-                                font.features: { 'tnum': 1 }
-                                color: Qt.alpha(root.tokens.textStrong, 0.6)
-                                text: root.questGoal(quest.modelData)
-                            }
+                        PentadText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            solid: true
+                            font.pixelSize: Metrics.textSection
+                            font.features: { 'tnum': 1 }
+                            color: Qt.alpha(root.tokens.textStrong, 0.6)
+                            text: root.showcase ? root.t('of {goal}', { goal: root.showcase.total }) : ''
                         }
                     }
-                    // One Steam keeps no count for: what it asks for, in place of a bar.
-                    PentadText {
+                }
+                Column {
+                    anchors.verticalCenter: tally.verticalCenter
+                    width: parent.width - tally.width - parent.spacing
+                    spacing: Metrics.space4
+                    Highlight {
                         width: parent.width
-                        visible: quest.modelData.kind === 'locked' && text !== ''
-                        solid: true
-                        elide: Text.ElideRight
-                        font.pixelSize: Metrics.textSection
-                        color: Qt.alpha(root.tokens.textStrong, 0.6)
-                        text: quest.modelData.description || ''
+                        visible: !!entry
+                        entry: root.showcase ? root.showcase.rarest : null
+                        label: entry ? root.t('Rarest · {percent} of players', { percent: Library.percentText(root.services.i18n, entry.percent) }) : ''
                     }
-                    Rectangle {
-                        visible: quest.modelData.kind !== 'locked'
+                    Highlight {
                         width: parent.width
-                        height: Metrics.space2 + Metrics.space1 / 2
-                        radius: height / 2
-                        color: Qt.alpha(root.tokens.accent, 0.2)
-                        Rectangle {
-                            height: parent.height
-                            radius: height / 2
-                            width: Math.max(height, parent.width * Library.achievementShare(quest.modelData))
-                            visible: Library.achievementShare(quest.modelData) > 0
-                            color: root.tokens.accent
-                        }
+                        visible: !!entry && (!root.showcase.rarest || entry.name !== root.showcase.rarest.name)
+                        entry: root.showcase ? root.showcase.latest : null
+                        label: entry ? root.t('Latest · {when}', { when: Library.clipWhen(root.services.i18n, entry.time, Date.now()) }) : ''
+                    }
+                }
+            }
+            // The pictures: unlocked in colour, locked in grey and dimmed.
+            Row {
+                // The gaps share what is left, so the row ends on the card's right inset.
+                spacing: root.shelfCount > 1 ? (parent.width - root.shelfCount * root.trophySize) / (root.shelfCount - 1) : 0
+                visible: !!root.showcase && root.showcase.shelf.length > 0
+                Repeater {
+                    model: root.showcase ? root.showcase.shelf : []
+                    delegate: Trophy {
+                        required property var modelData
+                        source: modelData.unlocked ? modelData.icon : modelData.gray
+                        opacity: modelData.unlocked ? 1 : 0.55
                     }
                 }
             }

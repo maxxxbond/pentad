@@ -10,7 +10,7 @@
 // A gamepad, the arrow keys or the mouse move one focus through a tab: `moveFocus` walks rows of
 // different lengths, so a row of buttons above a grid of tiles works the same way as the grid.
 
-import { formatDate, orEnglish, weekdayNames } from './i18n.mjs';
+import { decimal, formatDate, orEnglish, weekdayNames } from './i18n.mjs';
 import { formatBytes } from './instant-replay.mjs';
 
 export const HUB_TABS = Object.freeze(['now', 'games', 'replays', 'stats']);
@@ -453,34 +453,49 @@ export function steamAppId(game) {
 }
 
 // A game's Steam achievements for the hub's Games page, only what Steam itself records (no goals of
-// Pentad's own): the count unlocked of all, then up to three locked ones, first those whose progress
-// Steam tracks (nearest to done first, with a bar), then those it keeps no count for (in the game's
-// order, with their description and no bar). Rows:
-//   { kind: 'achievements', name: '', value, goal }
-//   { kind: 'achievement', name, value, goal }      progress that Steam tracks
-//   { kind: 'locked', name, description }            no progress to show
-// `achievements` is tools/pentad_game_art.py achievements output, or null; a game without Steam
-// achievements gets [].
-export function achievementRows(achievements) {
+// Pentad's own). `achievements` is tools/pentad_game_art.py achievements output:
+//   { total, unlocked, items: [{ name, description, icon, gray, unlocked, time, percent, hidden }] }
+// with `icon`/`gray` the cached pictures (colour/grey), `time` the unlock in ms (0 when Steam keeps
+// none), `percent` the share of all players that have it (-1 when unknown). Returns
+//   { total, unlocked, share, rarest, latest, shelf }
+// rarest: the unlocked one fewest players have (or null); latest: the last one unlocked (or null);
+// shelf: up to `count` pictures, half the newest unlocked, then the locked ones most players have
+// (the nearest to get); a hidden locked one keeps its secret, as in Steam, and is left out.
+// A game without Steam achievements gets null.
+export function achievementShowcase(achievements, count = 12) {
   const steam = isObject(achievements) && whole(achievements.total) > 0 ? achievements : null;
-  if (!steam) return [];
-  const rows = [{ kind: 'achievements', name: '', value: Math.min(whole(steam.unlocked), whole(steam.total)), goal: whole(steam.total) }];
-  for (const entry of Array.isArray(steam.progress) ? steam.progress : []) {
-    if (rows.length >= 4) break;
-    if (isObject(entry) && text(entry.name, 120) && whole(entry.max) > 0)
-      rows.push({ kind: 'achievement', name: text(entry.name, 120), value: Math.min(whole(entry.value), whole(entry.max)), goal: whole(entry.max) });
-  }
-  for (const entry of Array.isArray(steam.locked) ? steam.locked : []) {
-    if (rows.length >= 4) break;
-    if (isObject(entry) && text(entry.name, 120))
-      rows.push({ kind: 'locked', name: text(entry.name, 120), description: text(entry.description, 200) });
-  }
-  return rows;
+  if (!steam) return null;
+  const total = whole(steam.total);
+  const unlocked = Math.min(whole(steam.unlocked), total);
+  const items = (Array.isArray(steam.items) ? steam.items : []).filter(item => isObject(item) && text(item.name, 120))
+    .map(item => ({ name: text(item.name, 120), description: text(item.description, 200), icon: text(item.icon, 400), gray: text(item.gray, 400),
+      unlocked: !!item.unlocked, time: whole(item.time), percent: Number.isFinite(Number(item.percent)) ? Number(item.percent) : -1, hidden: !!item.hidden }));
+  const open = items.filter(item => item.unlocked);
+  const known = open.filter(item => item.percent >= 0).sort((x, y) => x.percent - y.percent);
+  const timed = open.filter(item => item.time > 0).sort((x, y) => y.time - x.time);
+  const locked = items.filter(item => !item.unlocked && !item.hidden).sort((x, y) => y.percent - x.percent);
+  const newest = open.slice().sort((x, y) => y.time - x.time);
+  return {
+    total, unlocked, share: unlocked / total,
+    rarest: known.length ? known[0] : null,
+    latest: timed.length ? timed[0] : null,
+    shelf: shelfOf(newest, locked, Math.max(0, count)),
+  };
 }
 
-// How full a row's bar is, 0..1.
-export function achievementShare(row) {
-  return isObject(row) && whole(row.goal) > 0 ? Math.min(1, whole(row.value) / whole(row.goal)) : 0;
+// Half the shelf for the newest unlocked, the rest for the nearest locked; a side with too few
+// leaves its places to the other.
+function shelfOf(unlocked, locked, count) {
+  const lockedPart = Math.min(locked.length, Math.max(count - Math.ceil(count / 2), count - unlocked.length));
+  const unlockedPart = Math.min(unlocked.length, count - lockedPart);
+  return unlocked.slice(0, unlockedPart).concat(locked.slice(0, count - unlockedPart));
+}
+
+// "5.4%" with the locale's decimal sign, at most one decimal; under 0.1 says "<0.1%".
+export function percentText(tr, percent) {
+  if (!Number.isFinite(percent) || percent < 0) return '';
+  if (percent < 0.1) return '<0.1%';
+  return decimal(tr, String(Math.round(percent * 10) / 10)) + '%';
 }
 
 // --- The week card ---------------------------------------------------------------------------------
