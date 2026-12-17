@@ -16,6 +16,13 @@ DeviceBatteryList 1.0 DeviceBatteryList.qml
 QuickSettingsDetails 1.0 QuickSettingsDetails.qml
 SelectorOption 1.0 SelectorOption.qml
 SignalBars 1.0 SignalBars.qml
+WifiGlyph 1.0 WifiGlyph.qml
+NetworkSparkline 1.0 NetworkSparkline.qml
+NetworkInstrument 1.0 NetworkInstrument.qml
+NetworkMoreRow 1.0 NetworkMoreRow.qml
+NetworkFactRow 1.0 NetworkFactRow.qml
+PrivateNetworkPage 1.0 PrivateNetworkPage.qml
+NetworkDetailsPage 1.0 NetworkDetailsPage.qml
 ApplicationMixer 1.0 ApplicationMixer.qml
 QuickSettingsEditChip 1.0 QuickSettingsEditChip.qml
 QuickSettingsEditBar 1.0 QuickSettingsEditBar.qml

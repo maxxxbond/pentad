@@ -53,6 +53,8 @@ QtObject {
     property var quickSettings
     property var systemSettings
     property var networkSettings
+    property var networkRate
+    property var privateNetworks
     property var displays
     property var inputSettings
     property var calendars
