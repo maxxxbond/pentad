@@ -202,6 +202,7 @@ Item {
             MouseArea {
                 id: arrowPointer
                 anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
                 onClicked: root.toggleDrawer(false)
             }

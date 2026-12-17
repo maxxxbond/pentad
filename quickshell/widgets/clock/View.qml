@@ -48,7 +48,7 @@ Item {
 
     implicitWidth: inMenu ? menuFace.implicitWidth : Math.ceil(stacked ? clockColumn.implicitWidth : clockRow.implicitWidth)
     implicitHeight: inMenu ? menuFace.implicitHeight : Math.ceil(stacked ? clockColumn.implicitHeight : clockRow.implicitHeight)
-    MouseArea { anchors.fill: parent; enabled: !root.inMenu; onPressed: root.actionRequested(root.context && root.context.placementZone === 'left' ? 'left' : 'right') }
+    MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; enabled: !root.inMenu; onPressed: root.actionRequested(root.context && root.context.placementZone === 'left' ? 'left' : 'right') }
 
     PentadWidgetFace {
         id: menuFace

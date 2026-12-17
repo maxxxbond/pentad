@@ -580,6 +580,7 @@ Item {
         width: root.mainWidth
         height: root.height
         MouseArea {
+            cursorShape: Qt.PointingHandCursor
             anchors.fill: parent
             objectName: 'island-menu-trigger'
             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -869,6 +870,7 @@ Item {
             visible: active
         }
         MouseArea {
+            cursorShape: Qt.PointingHandCursor
             anchors.fill: parent
             objectName: 'island-side-trigger'
             enabled: !!root.sideActivity
@@ -913,6 +915,7 @@ Item {
             hidden: root.importantHidden
         }
         MouseArea {
+            cursorShape: Qt.PointingHandCursor
             anchors.fill: parent
             objectName: 'island-important-trigger'
             enabled: root.lightProgress > 0
@@ -1003,6 +1006,7 @@ Item {
                 }
             }
             MouseArea {
+                cursorShape: Qt.PointingHandCursor
                 anchors.fill: parent
                 objectName: 'island-expanded-menu-trigger'
                 enabled: root.expanded
@@ -1085,6 +1089,7 @@ Item {
             }
             HoverHandler { id: dropHover; blocking: false }
             MouseArea {
+                cursorShape: Qt.PointingHandCursor
                 anchors.fill: parent
                 objectName: 'island-drop-trigger'
                 acceptedButtons: Qt.LeftButton | Qt.RightButton

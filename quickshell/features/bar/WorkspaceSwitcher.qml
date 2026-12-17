@@ -263,6 +263,7 @@ Item {
                             id: workspaceMouse
                             objectName: "workspace-focus-target-" + modelData.id
                             anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
                             hoverEnabled: true
                             activeFocusOnTab: true
                             onContainsMouseChanged: {
@@ -427,6 +428,7 @@ Item {
         MouseArea {
             id: capsuleMouse
             anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
             enabled: !root.expanded
             onClicked: if (root.active) root.activate(root.active.id)

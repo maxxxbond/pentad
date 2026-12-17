@@ -66,6 +66,7 @@ Item {
         id: pointer
         objectName: "bar-updates-pointer"
         anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
         onClicked: { root.feedback = ""; menu.toggle(); }
     }
