@@ -18,7 +18,14 @@ HubTab {
     readonly property var games: Library.captureGames(capture.captures)
     readonly property var shownCaptures: Library.capturesOf(capture.captures, game)
     // One tile per clip: its trimmed, vertical, 10 MB and GIF versions fold into it (Rules.groupVersions).
-    readonly property var shownGroups: Rules.groupVersions(shownCaptures)
+    readonly property var gameGroups: Rules.groupVersions(shownCaptures)
+    // What game adapters caught ('3 kills', 'Ace'): a tag on the tile and a second row of chips that
+    // keeps the clips with one of them ('' for all).
+    property string tag: ''
+    readonly property var moments: capture.moments || ({})
+    readonly property var tags: Library.captureTags(gameGroups, moments)
+    readonly property string shownTag: tags.some(item => item.tag === tag) ? tag : ''
+    readonly property var shownGroups: Library.groupsTagged(gameGroups, moments, shownTag)
     // The versions of the open clip, for the editor's switcher.
     readonly property var editingVersions: editingPath ? Rules.versionsOf(capture.captures, editingPath) : []
     readonly property string editingPath: capture.editing
@@ -34,6 +41,12 @@ HubTab {
         for (let index = 0; index < chips.count; index++)
             list.push(chips.itemAt(index));
         return [allChip].concat(list.filter(Boolean));
+    }
+    readonly property var tagItems: {
+        const list = [];
+        for (let index = 0; index < tagChips.count; index++)
+            list.push(tagChips.itemAt(index));
+        return list.filter(Boolean);
     }
     readonly property var tileItems: {
         const list = [];
@@ -93,7 +106,7 @@ HubTab {
         game = found ? found.game : '';
     }
 
-    rows: editingPath ? (viewer && viewer.rows ? viewer.rows : []) : [chipItems, [reelButton, folderButton]].concat(Library.gridRows(tileItems.length, columns).map((length, row) => tileItems.slice(row * columns, row * columns + length)))
+    rows: editingPath ? (viewer && viewer.rows ? viewer.rows : []) : [chipItems].concat(tagItems.length ? [tagItems] : []).concat([[reelButton, folderButton]]).concat(Library.gridRows(tileItems.length, columns).map((length, row) => tileItems.slice(row * columns, row * columns + length)))
     focusRow: 2
     backHandler: function () {
         if (!root.editingPath)
@@ -118,6 +131,7 @@ HubTab {
     onFocusedItemChanged: if (focusedItem && focusedItem.capture)
         grid.reveal(focusedItem)
     onGameChanged: grid.contentY = 0
+    onShownTagChanged: grid.contentY = 0
 
     // ---- the list ----
     Item {
@@ -151,6 +165,39 @@ HubTab {
                 }
             }
         }
+        // The moments caught in these clips, most common first.
+        Row {
+            id: tagRow
+            anchors.left: parent.left
+            anchors.right: actions.left
+            anchors.rightMargin: Metrics.space4
+            anchors.top: filters.bottom
+            anchors.topMargin: visible ? Metrics.space2 : 0
+            height: visible ? Metrics.controlSmall + 2 * Metrics.space1 : 0
+            visible: root.tags.length > 0
+            spacing: Metrics.space2
+            PentadIcon {
+                rasterScale: root.zoom
+                anchors.verticalCenter: parent.verticalCenter
+                source: root.icon('activity/trophy')
+                pixelSize: Metrics.panelIcon
+                color: Theme.tokens.textMuted
+            }
+            Repeater {
+                id: tagChips
+                model: root.tags
+                delegate: PentadChip {
+                    id: tagChip
+                    required property var modelData
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    text: modelData.tag
+                    checked: root.shownTag === modelData.tag
+                    count: modelData.count
+                    onToggled: root.tag = root.shownTag === tagChip.modelData.tag ? '' : tagChip.modelData.tag
+                    HubFocusRing { shown: root.focusedItem === tagChip }
+                }
+            }
+        }
         Row {
             id: actions
             anchors.right: parent.right
@@ -180,7 +227,7 @@ HubTab {
             }
         }
         PentadText {
-            anchors.top: filters.bottom
+            anchors.top: tagRow.bottom
             anchors.topMargin: Metrics.space6
             visible: root.shownCaptures.length === 0
             width: parent.width
@@ -190,7 +237,7 @@ HubTab {
         }
         Flickable {
             id: grid
-            anchors.top: filters.bottom
+            anchors.top: tagRow.bottom
             anchors.topMargin: Metrics.space5
             anchors.left: parent.left
             anchors.right: parent.right
@@ -224,12 +271,13 @@ HubTab {
                         required property var modelData
                         readonly property var capture: modelData.lead
                         readonly property int versionCount: modelData.versions.length
+                        readonly property string tag: Library.tagOf(modelData, root.moments)
                         signal clicked
                         width: tileFlow.tileWidth
                         height: picture.height + Metrics.space2 + label.height
                         onClicked: root.openCapture(tile.capture)
                         Accessible.role: Accessible.Button
-                        Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified) + (tile.versionCount > 1 ? ', ' + root.plural(tile.versionCount, '{count} version', '{count} versions') : '')
+                        Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified) + (tile.tag ? ', ' + tile.tag : '') + (tile.versionCount > 1 ? ', ' + root.plural(tile.versionCount, '{count} version', '{count} versions') : '')
                         ContinuousSurface {
                             rasterScale: root.zoom
                             id: picture
@@ -271,6 +319,41 @@ HubTab {
                                     solid: true
                                     color: Theme.tokens.onGlass
                                     text: root.madeLabel(tile.capture.path)
+                                    wrapMode: Text.NoWrap
+                                }
+                            }
+                            // What a game adapter caught in it.
+                            Rectangle {
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: Metrics.space2
+                                visible: tile.tag !== ''
+                                width: Math.min(tagText.implicitWidth + Metrics.panelIcon + Metrics.space1 + 2 * Metrics.space3, parent.width / 2)
+                                height: Metrics.controlSmall
+                                radius: height / 2
+                                color: Theme.tokens.glass
+                                PentadIcon {
+                                    id: tagIcon
+                                    rasterScale: root.zoom
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Metrics.space3 - 2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    source: root.icon('activity/trophy')
+                                    pixelSize: Metrics.panelIcon
+                                    color: Theme.tokens.onGlass
+                                }
+                                PentadText {
+                                    id: tagText
+                                    anchors.left: tagIcon.right
+                                    anchors.leftMargin: Metrics.space1
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Metrics.space3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    role: 'caption'
+                                    solid: true
+                                    color: Theme.tokens.onGlass
+                                    text: tile.tag
+                                    elide: Text.ElideRight
                                     wrapMode: Text.NoWrap
                                 }
                             }

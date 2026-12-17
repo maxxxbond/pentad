@@ -980,4 +980,103 @@ QtObject {
             }
         }
     }
+
+    // ---- moment tags ----
+    // What game adapters caught in clips ('3 kills'), by file name (tools/pentad_clip_brand.py note), for
+    // the tags and the filter in the Replays tab. Read again each time the list of captures is.
+    property var moments: ({})
+    onCapturesChanged: if (live) momentsFile.reload()
+    property FileView momentsFile: FileView {
+        path: root.live ? (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/pentad/clip-moments.json" : ""
+        printErrors: false
+        watchChanges: false
+        onLoaded: root.moments = Library.parseMoments(text())
+        onLoadFailed: root.moments = ({})
+    }
+
+    // ---- phone link (tools/pentad_lan_share.py) ----
+    // One file at a time lent to the network at a secret link, shown as a QR code (qrencode) in the
+    // clip editor; it stops after ten minutes, on Stop or when another file is lent.
+    readonly property string linkHelper: helpersDir ? helpersDir + "/pentad_lan_share.py" : ""
+    property string linkPath: ""
+    property string linkUrl: ""
+    property double linkUntil: 0
+    property string linkSvg: ""
+    // "", "starting", "missing", "no-network", "failed" or "missing-qrencode".
+    property string linkState: ""
+    // A file asked for while another is still lent: started once the old server has gone.
+    property string linkNext: ""
+    function shareLink(path) {
+        if (!root.live || !root.linkHelper || !path) return false;
+        const running = root.linkServer.running;
+        root.stopLink();
+        if (running) {
+            root.linkNext = String(path);
+            root.linkPath = root.linkNext;
+            root.linkState = "starting";
+            return true;
+        }
+        root.startLink(String(path));
+        return true;
+    }
+    function startLink(path) {
+        root.linkPath = path;
+        root.linkState = "starting";
+        root.linkServer.command = ["python3", root.linkHelper, "serve", path, "--minutes", "10"];
+        root.linkServer.running = true;
+    }
+    function stopLink() {
+        if (root.linkServer.running) root.linkServer.running = false;
+        root.linkNext = "";
+        root.linkPath = "";
+        root.linkUrl = "";
+        root.linkUntil = 0;
+        root.linkSvg = "";
+        root.linkState = "";
+    }
+    function linkLine(line) {
+        let reply = null;
+        try { reply = JSON.parse(line); } catch (error) {}
+        if (!reply || typeof reply !== "object") return;
+        if (reply.ok !== true || typeof reply.url !== "string" || !/^http:\/\/[0-9.]+:\d+\//.test(reply.url)) {
+            root.linkState = ["missing", "no-network"].indexOf(reply.reason) >= 0 ? reply.reason : "failed";
+            return;
+        }
+        root.linkUrl = reply.url;
+        root.linkUntil = Number(reply.until) || 0;
+        root.linkState = "";
+        root.linkQr.began = false;
+        root.linkQr.command = ["qrencode", "-t", "SVG", "-m", "1", "-o", "-", "--", root.linkUrl];
+        root.linkQr.running = true;
+    }
+    property Process linkServer: Process {
+        stdout: SplitParser { onRead: data => root.linkLine(data) }
+        stderr: StdioCollector {}
+        onExited: {
+            if (root.linkNext !== "") {
+                const next = root.linkNext;
+                root.linkNext = "";
+                root.startLink(next);
+                return;
+            }
+            if (root.linkState === "starting") root.linkState = "failed";
+            if (root.linkState === "") {
+                root.linkPath = "";
+                root.linkUrl = "";
+                root.linkSvg = "";
+            }
+        }
+    }
+    property Process linkQr: Process {
+        property bool began: false
+        onStarted: began = true
+        onRunningChanged: if (!running && !began && root.linkUrl !== "") root.linkState = "missing-qrencode"
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const svg = text || "";
+                if (/<svg\b/.test(svg) && svg.length < 262144) root.linkSvg = svg;
+            }
+        }
+        stderr: StdioCollector {}
+    }
 }
