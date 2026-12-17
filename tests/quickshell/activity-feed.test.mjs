@@ -58,3 +58,67 @@ test('in chat order each day heading follows its rows, for a list laid out botto
   assert.deepEqual(chatOrder(rows).map(row => row.key), ['a', 'now', 'b', 'c', 'today']);
   assert.deepEqual(chatOrder([]), []);
 });
+
+const run = (id, action, at, state = 'done') => Object.assign(job(id, state, at), { actionId: action, label: action });
+const journal = (jobs, changes, options) => Feed.journalRows(Feed.feedRows({ now, jobs, changes: { entries: changes || [] } }), Object.assign({ now }, options));
+
+test('journal: runs of one action fold into a row, the newest result stays its own', () => {
+  const jobs = [1, 2, 3, 4].map(n => run('a' + n, 'image.compress', now - n * HOUR));
+  const rows = journal(jobs);
+  assert.deepEqual(rows.map(row => row.kind), ['day', 'job', 'fold']);
+  assert.equal(rows[1].job.id, 'a1');
+  assert.equal(rows[2].count, 3);
+  assert.equal(rows[2].title, 'image.compress · 3 files');
+  const open = journal(jobs, [], { open: { [rows[2].key]: true } });
+  assert.deepEqual(open.map(row => row.kind), ['day', 'job', 'fold', 'job', 'job', 'job']);
+  assert.ok(open.slice(3).every(row => row.nested));
+});
+
+test('journal: a stopped run never folds and breaks the run around it', () => {
+  const jobs = [run('a1', 'x', now - HOUR), run('a2', 'x', now - 2 * HOUR), run('a3', 'x', now - 3 * HOUR),
+    run('bad', 'x', now - 4 * HOUR, 'failed'), run('a4', 'x', now - 5 * HOUR), run('a5', 'x', now - 6 * HOUR)];
+  jobs[3].finishedAt = now - 4 * HOUR;
+  assert.deepEqual(journal(jobs).map(row => row.kind + (row.job ? ':' + row.job.id : '')),
+    ['day', 'job:a1', 'job:a2', 'job:a3', 'job:bad', 'job:a4', 'job:a5']);
+});
+
+test('journal: settings changed in a row fold, with the count in the plural', () => {
+  const rows = journal([run('new', 'x', now - HOUR)], [2, 3, 4].map(n => entry('c' + n, now - n * HOUR)));
+  assert.deepEqual(rows.map(row => row.kind), ['day', 'job', 'fold']);
+  assert.equal(rows[2].title, '3 settings changed');
+});
+
+test('journal: a day before yesterday waits behind its heading, what stopped stays in sight', () => {
+  const old = now - 3 * 24 * HOUR;
+  const failed = Object.assign(run('bad', 'x', old - HOUR, 'failed'), { finishedAt: old - HOUR });
+  const jobs = [run('new', 'x', now - HOUR), run('o1', 'x', old), failed, run('o2', 'y', old - 2 * HOUR)];
+  const rows = journal(jobs);
+  assert.deepEqual(rows.map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['day', 'job:new', 'day', 'job:bad']);
+  assert.equal(rows[2].folded, true);
+  assert.equal(rows[2].count, 2);
+  const open = journal(jobs, [], { open: { [rows[2].key]: true } });
+  assert.deepEqual(open.slice(2).map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['day', 'job:o1', 'job:bad', 'job:o2']);
+});
+
+test('journal: a filter keeps its kind and drops empty days', () => {
+  const failed = Object.assign(run('bad', 'x', now - 30 * HOUR, 'failed'), { finishedAt: now - 30 * HOUR });
+  const jobs = [run('a1', 'x', now - HOUR), failed, run('live', 'x', now, 'running')];
+  const all = Feed.feedRows({ now, jobs });
+  assert.deepEqual(Feed.filterCounts(all), { all: 3, needs: 1, errors: 1, results: 1 });
+  assert.deepEqual(Feed.journalRows(all, { now, filter: 'errors' }).map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['day', 'job:bad']);
+  assert.deepEqual(Feed.journalRows(all, { now, filter: 'needs' }).map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['day', 'job:live']);
+});
+
+test('in chat order an unfolded row stands above its members', () => {
+  const jobs = [1, 2, 3, 4].map(n => run('a' + n, 'x', now - n * HOUR));
+  const fold = journal(jobs)[2];
+  const order = Feed.chatOrder(journal(jobs, [], { open: { [fold.key]: true } }));
+  assert.deepEqual(order.map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['job:a1', 'job:a2', 'job:a3', 'job:a4', 'fold', 'day']);
+});
+
+test('short times for the edge of a row', () => {
+  assert.equal(Feed.shortAgo(20000), 'now');
+  assert.equal(Feed.shortAgo(9 * 60000), '9m');
+  assert.equal(Feed.shortAgo(3 * HOUR), '3h');
+  assert.equal(Feed.shortAgo(50 * HOUR), '2d');
+});

@@ -283,6 +283,11 @@ function doneDetail(job, plural) {
   return job.summary;
 }
 
+// What a finished job made, without when: "12 MB → 4 MB", "3 files". For rows that show the time apart.
+export function jobFacts(job, plural = englishPlural) {
+  return job && job.state === 'done' ? doneDetail(job, plural) || '' : '';
+}
+
 // The row the Activity list draws for a job: its title, the state word with its tone (success,
 // error or plain), the quieter detail after it, and the one action at the trailing edge
 // (cancel, show, copy or retry). `text` and `plural` translate; names and sizes pass through.

@@ -68,6 +68,11 @@
       "sha256": "a7440c6a23f1990fb5b1966e6e26b34291c4d4c0350e209f7ee801dfaf6659f8"
     },
     {
+      "file": "filter-list-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/filter_list/materialsymbolsrounded/filter_list_fill1_20px.svg",
+      "sha256": "a085d86d671d9a4e067ff9b45abaeb7fec95782e399b3e87372357f18e1517c4"
+    },
+    {
       "file": "fingerprint-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/fingerprint/materialsymbolsrounded/fingerprint_fill1_20px.svg",
       "sha256": "b3b1793cf7aba38f6b1e20c09ea9f15d5fa95c98f6f6d458c29cfd48f0060151"
