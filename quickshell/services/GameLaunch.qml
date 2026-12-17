@@ -36,10 +36,13 @@ QtObject {
     readonly property string anticheatPath: helperPath.replace(/pentad_play\.py$/, "pentad_anticheat.py")
     readonly property string storesPath: helperPath.replace(/pentad_play\.py$/, "pentad_stores.py")
     readonly property string artPath: helperPath.replace(/pentad_play\.py$/, "pentad_game_art.py")
+    readonly property string advicePath: helperPath.replace(/pentad_play\.py$/, "pentad_launch_advice.py")
     // Picture path → { cutout: "/cache/….png" | "", reason: "missing"|"poor"|"failed"|"" }.
     property var art: ({})
     // Steam app id → { total, unlocked, progress: [{ name, value, max }] } or {}.
     property var achievements: ({})
+    // How each Steam game starts (tools/pentad_launch_advice.py): appid → { tool, toolDefault, options, rating }.
+    property var advice: ({})
     // Whether the cut-out model is downloaded; null while unknown.
     property var cutoutsReady: null
     readonly property bool installingCutouts: cutoutInstaller.running
@@ -140,8 +143,10 @@ QtObject {
         if (cutouts && hero.startsWith("/") && root.art[hero] === undefined && !queue.some(entry => entry.value === hero))
             queue.push({ kind: "cutout", value: hero });
         const match = /^steam-(\d{1,12})$/.exec(String(game.key || ""));
-        if (match && root.achievements[match[1]] === undefined && !queue.some(entry => entry.value === match[1]))
+        if (match && root.achievements[match[1]] === undefined && !queue.some(entry => entry.kind === "achievements" && entry.value === match[1]))
             queue.unshift({ kind: "achievements", value: match[1] });
+        if (match && root.advice[match[1]] === undefined && !queue.some(entry => entry.kind === "advice" && entry.value === match[1]))
+            queue.push({ kind: "advice", value: match[1] });
         root.artQueue = queue;
         root.nextArt();
     }
@@ -151,7 +156,7 @@ QtObject {
         const entry = root.artQueue[0];
         root.artQueue = root.artQueue.slice(1);
         artReader.entry = entry;
-        artReader.command = ["python3", root.artPath, entry.kind, entry.value];
+        artReader.command = entry.kind === "advice" ? ["python3", root.advicePath, entry.value] : ["python3", root.artPath, entry.kind, entry.value];
         artReader.running = true;
     }
     function checkCutouts() {
@@ -351,6 +356,8 @@ QtObject {
                 const result = reply && typeof reply.cutout === "string" ? { cutout: reply.cutout, reason: String(reply.reason || "") } : { cutout: "", reason: "failed" };
                 // A missing model is asked again once it is downloaded.
                 root.art = Object.assign({}, root.art, { [asked.value]: result });
+            } else if (asked && asked.kind === "advice") {
+                root.advice = Object.assign({}, root.advice, { [asked.value]: reply && typeof reply === "object" ? reply : {} });
             } else if (asked) {
                 root.achievements = Object.assign({}, root.achievements, { [asked.value]: reply && typeof reply === "object" ? reply : {} });
             }

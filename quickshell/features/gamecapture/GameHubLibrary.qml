@@ -45,6 +45,9 @@ HubTab {
     readonly property string appId: Library.steamAppId(shown)
     readonly property var steamAchievements: appId !== '' && launcher && launcher.achievements[appId] ? launcher.achievements[appId] : null
     readonly property var quests: Library.achievementRows(steamAchievements)
+    // How it starts here and how it runs for others (tools/pentad_launch_advice.py): two more facts
+    // and, when it needs one, a tip.
+    readonly property var launchAdvice: Library.launchAdvice(appId !== '' && launcher && launcher.advice ? launcher.advice[appId] : null)
     onShownChanged: askArt()
     onPresentedChanged: askArt()
     onCutoutsChanged: askArt()
@@ -378,14 +381,16 @@ HubTab {
             height: Metrics.space5 + Metrics.space1
         }
         // Its numbers: this week, all the time, clips.
-        Row {
+        // Wraps to a second line where the column is too narrow for every fact.
+        Flow {
+            width: parent.width
             spacing: Metrics.space6 + Metrics.space2
             Repeater {
                 model: !root.shown ? [] : [
                     { value: root.shown.week >= 60 ? root.duration(root.shown.week) : '—', label: root.t('this week') },
                     { value: root.shown.total >= 60 ? root.duration(root.shown.total) : '—', label: root.t('in all') },
                     { value: String(root.shown.clips || 0), label: root.t('clips') }
-                ]
+                ].concat(root.launchAdvice.facts.map(item => ({ value: root.t(item.value), label: root.t(item.label) })))
                 delegate: Column {
                     id: fact
                     required property var modelData
@@ -406,6 +411,18 @@ HubTab {
                     }
                 }
             }
+        }
+        // What to try when it runs poorly for others, and its own launch options.
+        PentadText {
+            objectName: 'game-hub-launch-tip'
+            visible: text !== ''
+            width: parent.width
+            topPadding: Metrics.space4
+            font.pixelSize: Metrics.textSection
+            color: Qt.alpha(root.tokens.textStrong, 0.7)
+            wrapMode: Text.WordWrap
+            text: [root.launchAdvice.tip ? root.t(root.launchAdvice.tip) : '',
+                root.launchAdvice.options ? root.t('Launch options: {options}', { options: root.launchAdvice.options }) : ''].filter(Boolean).join('  ·  ')
         }
         Item {
             width: 1

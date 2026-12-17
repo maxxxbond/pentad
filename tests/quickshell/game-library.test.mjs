@@ -190,3 +190,19 @@ test('moment tags come from the clip-moments file and follow a clip to its expor
   assert.equal(groupsTagged(groups, moments, 'Ace').length, 1);
   assert.equal(groupsTagged(groups, moments, '').length, 4);
 });
+
+test('the launch advice turns the helper answer into facts and a tip', async () => {
+  const { launchAdvice, toolName } = await import('../../quickshell/logic/game-library.mjs');
+  assert.deepEqual(['proton_9', 'proton_experimental', 'GE-Proton9-20', 'proton_hotfix'].map(toolName), ['9.0', 'Experimental', 'GE 9-20', 'Hotfix']);
+  const good = launchAdvice({ tool: '', toolDefault: 'proton_9', options: '', rating: { tier: 'platinum', trending: 'platinum', total: 900 } });
+  assert.deepEqual(good.facts.map(fact => [fact.value, fact.label]), [['Platinum', 'on ProtonDB'], ['9.0', 'Proton']]);
+  assert.equal(good.tip, '');
+  const own = launchAdvice({ tool: 'GE-Proton9-20', toolDefault: 'proton_9', options: '%command% -novid', rating: null });
+  assert.deepEqual(own.facts, [{ value: 'GE 9-20', label: 'Proton for it' }]);
+  assert.equal(own.options, '%command% -novid');
+  assert.match(launchAdvice({ rating: { tier: 'bronze' } }).tip, /GE-Proton/);
+  assert.match(launchAdvice({ rating: { tier: 'borked' } }).tip, /does not start/);
+  assert.match(launchAdvice({ rating: { tier: 'platinum', trending: 'silver' } }).tip, /Recent reports/);
+  assert.deepEqual(launchAdvice({ rating: { tier: 'pending' } }).facts, []);
+  assert.deepEqual(launchAdvice(null), { facts: [], tip: '', options: '' });
+});
