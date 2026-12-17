@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as Rules from '../../quickshell/logic/quick-settings.mjs';
+import * as LiveLists from '../../quickshell/logic/live-lists.mjs';
 import * as NetworkLogic from '../../quickshell/logic/network.mjs';
 import * as AudioLogic from '../../quickshell/logic/audio.mjs';
 import * as SoundMix from '../../quickshell/logic/sound-mix.mjs';
@@ -34,7 +35,7 @@ const tailscale = { uuid: 'tailscale', kind: 'tailscale', name: 'Tailscale', act
 
 function quick() {
   const ctx = service('QuickSettings', {
-    Rules, process: null, jobs: [], generation: 0, missingTools: {}, airplane: false, restoreRadios: null, commandWorker: { createObject: worker },
+    Rules, LiveLists, process: null, jobs: [], generation: 0, missingTools: {}, airplane: false, restoreRadios: null, commandWorker: { createObject: worker },
     bluetoothDeadline: timer(), pairDeadline: timer(), bluetoothDeviceTarget: null,
     vpnAvailable: true, vpnProfiles: [profile, tailscale], adapter: { enabled: true, devices: { values: [] } },
   });

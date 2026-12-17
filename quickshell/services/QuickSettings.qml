@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import qs.components
 import "../logic/quick-settings.mjs" as Rules
+import "../logic/live-lists.mjs" as LiveLists
 
 QtObject {
     id: root
@@ -256,7 +257,9 @@ QtObject {
             const tailscale = Rules.tailscaleProfile(Rules.parseTailscaleStatus(outputs[5]));
             const profilesKnown = outputs[0] !== null && outputs[1] !== null;
             const profiles = profilesKnown ? Rules.parseVpnProfiles(outputs[0], outputs[1]) : [];
-            vpnProfiles = Rules.mergeVpnProfiles(profiles, tailscale);
+            const merged = Rules.mergeVpnProfiles(profiles, tailscale);
+            // The same answer every 5 s keeps the old list, so the tiles and pages built from it stay put.
+            if (LiveLists.signature(merged) !== LiveLists.signature(vpnProfiles)) vpnProfiles = merged;
             vpnAvailable = (profilesKnown && outputs[0] !== "") || !!tailscale;
             radioState = Rules.parseRadioState(outputs[2]);
             airplaneKnown = radioState !== null;
