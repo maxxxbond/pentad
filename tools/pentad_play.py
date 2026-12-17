@@ -50,6 +50,7 @@ QUALITIES = ('ultra', 'quality', 'balanced', 'performance')
 RATIOS = dict(ultra=1.3, quality=1.5, balanced=1.7, performance=2.0)
 FPS_LIMITS = (0, 30, 40, 45, 60, 72, 90, 120, 144, 165, 240)
 REPLAY_LENGTHS = (15, 30, 60, 120, 300, 600, 1200)
+REPLAY_QUALITIES = ('standard', 'high', 'ultra')
 REFRESH_RATES = (60, 75, 100, 120, 144, 165, 180, 240, 280, 360)
 MIX_LEVELS = (0, 10, 25, 50, 75, 100)
 DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False,
@@ -87,7 +88,9 @@ def valid_profile(profile):
         if field == 'lowLatency' and isinstance(value, bool):
             continue
         # Fields the shell applies itself while the game is open (quickshell/logic/game-graphics.mjs).
-        if field == 'replayLength' and is_int(value) and value in REPLAY_LENGTHS:
+        if field == 'replayLength' and (value == 'off' or is_int(value) and value in REPLAY_LENGTHS):
+            continue
+        if field == 'replayQuality' and value in REPLAY_QUALITIES:
             continue
         if field == 'refresh' and (value == 'max' or is_int(value) and value in REFRESH_RATES):
             continue

@@ -48,9 +48,13 @@ QtObject {
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var baseSettings: Rules.replaySettings(documentValue)
-    // A game's own replay length (Settings → Games → Each game, services/GameHub.qml) while it is open.
+    // A game's own replay length and quality (Settings → Games → Each game, services/GameHub.qml) while
+    // it is open. A length of -1 is "Don't record": the buffer stays stopped for that game, and the
+    // record key still records it on purpose.
     property int gameLength: 0
-    readonly property var settings: gameLength > 0 && gameOpen ? Object.assign({}, baseSettings, { seconds: gameLength }) : baseSettings
+    property string gameQuality: ""
+    readonly property bool gameSkipped: gameLength < 0 && gameOpen
+    readonly property var settings: gameOpen ? Rules.gameSettings(baseSettings, gameLength, gameQuality) : baseSettings
     // Blurs popups and password prompts out of captures (services/GameHub.qml redactionsFor()).
     property var privacy: null
     // services.sounds: a saved capture makes its sound when interface.replaySound says so.
@@ -67,7 +71,7 @@ QtObject {
     // A game counts while it is open, on screen or waiting in the background.
     readonly property bool gameOpen: !!gameMode && (gameMode.playing === true || (gameMode.games || []).length > 0)
     // A recording of its own holds the screen; the buffer waits until it ends.
-    readonly property bool wanted: enabled && Rules.shouldRecord(settings, gameOpen) && !soloRecorder.running
+    readonly property bool wanted: enabled && !gameSkipped && Rules.shouldRecord(settings, gameOpen) && !soloRecorder.running
     // Whether the buffer is filling now.
     readonly property bool active: recorder.running && started && !stopping
     property string directory: ""
@@ -300,11 +304,11 @@ QtObject {
     function saveLast(seconds, label) {
         if (saving) return false;
         if (label && !active) return false;
-        const state = Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
+        const state = gameSkipped && enabled ? "skipped" : Rules.saveState({ settings: enabled ? settings : null, gameOpen: gameOpen,
             available: available, running: active, failed: failed });
         if (state !== "save") {
             const reasons = { off: "replay-off", waiting: "replay-waiting", missing: "missing-recorder",
-                starting: "replay-starting", failed: "replay-failed" };
+                starting: "replay-starting", failed: "replay-failed", skipped: "replay-game-off" };
             finish("replay", { ok: false, reason: reasons[state] || "replay-failed", message: "" });
             return false;
         }
