@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HUB_TABS, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
-  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, gameQuests, questShare, steamAppId, HOUR_MARKS }
+  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementRows, achievementShare, steamAppId }
   from '../../quickshell/logic/game-library.mjs';
 
 test('the hub opens on what runs now during a game, else on the library; LB and RB wrap', () => {
@@ -45,7 +45,7 @@ test('the library joins the games source, game shortcuts, hours and clips', () =
   assert.equal(games.length, 2);
   assert.deepEqual(games[0], { id: 'steam-730', key: 'steam-730', title: 'Counter-Strike 2', store: 'Steam',
     cover: '/c/730.jpg', hero: '/c/header.jpg', logo: '/c/730/logo.png', image: '/c/header.jpg', icon: '/c/icon.jpg', iconName: '',
-    launch: { kind: 'open', target: 'steam://rungameid/730' }, total: 4200, week: 600, today: 600, usual: 900, clips: 2 });
+    launch: { kind: 'open', target: 'steam://rungameid/730' }, total: 4200, week: 600, today: 600, clips: 2 });
   assert.equal(games[1].store, '');
   assert.equal(games[1].logo, '', 'a desktop entry has no logo: the hub shows its name');
   assert.equal(games[1].week, 120);
@@ -156,26 +156,20 @@ test('Fortnite names what Easy Anti-Cheat misses, Secure Boot first', async () =
   assert.equal(anticheatProblem(null, fortnite, many), "Fortnite can't start yet. Missing: secure-boot, uefi, tpm +2 more");
 });
 
-test('quests: the next hour mark, the usual week, the nearest Steam achievement and the count', () => {
-  const game = { key: 'steam-730', total: 308 * 3600 + 13 * 60, week: 9600, usual: 15000 };
-  assert.equal(steamAppId(game), '730');
+test('achievements: only what Steam records, the count first, then tracked progress', () => {
+  assert.equal(steamAppId({ key: 'steam-730' }), '730');
   assert.equal(steamAppId({ key: 'heroic-x' }), '');
-  assert.deepEqual(gameQuests(game, null), [
-    { kind: 'hours', value: 308 * 3600 + 13 * 60, goal: 400 * 3600 },
-    { kind: 'week', value: 9600, goal: 15000 },
-  ]);
-  const steam = { total: 52, unlocked: 23, progress: [{ name: 'Fifty runs', value: 34, max: 50 }] };
-  const quests = gameQuests(game, steam);
-  assert.equal(quests.length, 3, 'at most three bars');
-  assert.deepEqual(quests[2], { kind: 'achievement', name: 'Fifty runs', value: 34, goal: 50 });
-  assert.deepEqual(gameQuests({ total: 0, week: 0, usual: 0 }, steam).map(quest => quest.kind), ['achievement', 'achievements']);
-  assert.deepEqual(gameQuests({ total: 30 }, { total: 0 }), [], 'nothing played, no achievements');
-  assert.equal(gameQuests({ total: 3 * 3600 }, null)[0].goal, 5 * 3600);
-  assert.equal(gameQuests({ total: 20000 * 3600 }, null)[0].goal > 20000 * 3600, true);
-  assert.equal(HOUR_MARKS[0], 1);
-  assert.equal(questShare({ value: 34, goal: 50 }), 0.68);
-  assert.equal(questShare({ value: 9, goal: 5 }), 1);
-  assert.equal(questShare({ value: 1, goal: 0 }), 0);
+  assert.deepEqual(achievementRows(null), []);
+  assert.deepEqual(achievementRows({ total: 0, unlocked: 0, progress: [] }), [], 'a game without achievements');
+  assert.deepEqual(achievementRows({ total: 1, unlocked: 1, progress: [] }), [{ kind: 'achievements', name: '', value: 1, goal: 1 }]);
+  const steam = { total: 52, unlocked: 23, progress: [{ name: 'Fifty runs', value: 34, max: 50 }, { name: 'Ten', value: 2, max: 10 },
+    { name: 'Third', value: 1, max: 9 }, { name: '', value: 1, max: 2 }] };
+  const rows = achievementRows(steam);
+  assert.equal(rows.length, 3, 'the count and at most two in progress');
+  assert.deepEqual(rows[1], { kind: 'achievement', name: 'Fifty runs', value: 34, goal: 50 });
+  assert.equal(achievementShare({ value: 34, goal: 50 }), 0.68);
+  assert.equal(achievementShare({ value: 9, goal: 5 }), 1);
+  assert.equal(achievementShare({ value: 1, goal: 0 }), 0);
 });
 
 test('moment tags come from the clip-moments file and follow a clip to its exports', async () => {

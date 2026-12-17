@@ -135,15 +135,12 @@ function playFor(playTime, key, title, today) {
   }
   const days = entry && isObject(entry.days) ? entry.days : {};
   const from = shiftDay(today, -6);
-  // The four weeks before this one, for the usual week.
-  const before = shiftDay(today, -34);
-  let total = 0, week = 0, earlier = 0;
+  let total = 0, week = 0;
   for (const [day, seconds] of Object.entries(days)) {
     total += whole(seconds);
     if (day >= from && day <= today) week += whole(seconds);
-    else if (day >= before && day < from) earlier += whole(seconds);
   }
-  return { total, week, today: whole(days[today]), usual: Math.round(earlier / 4) };
+  return { total, week, today: whole(days[today]) };
 }
 
 function clipsFor(captures, title) {
@@ -154,8 +151,7 @@ function clipsFor(captures, title) {
 // The library: the games source's items (last played first) and then the game desktop entries
 // (`apps`, logic/spotlight-sources.mjs gameApps), each as
 //   { id, key, title, store, cover, hero, icon, iconName, launch: { kind: 'open', target } |
-//     { kind: 'app', desktopId }, total, week, today, usual, clips }; `usual` is the average week of
-//     the four weeks before this one.
+//     { kind: 'app', desktopId }, total, week, today, clips }.
 // `store` is '' for a desktop entry; the view names it.
 export function libraryGames(items, apps, playTime, captures, today) {
   const games = [];
@@ -415,42 +411,31 @@ export function durationParts(seconds) {
 // --- Quests --------------------------------------------------------------------------------------
 
 // Hour marks a game's total heads for, in hours.
-export const HOUR_MARKS = Object.freeze([1, 5, 10, 25, 50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000]);
-
 // The Steam app id of a library game (its key is steam-<id>), or ''.
 export function steamAppId(game) {
   const match = /^steam-(\d{1,12})$/.exec(isObject(game) ? String(game.key || '') : '');
   return match ? match[1] : '';
 }
 
-// What is left to the next marks of a game, for the quest bars of the hub's Games page, at most three:
-//   { kind: 'hours', value, goal }            seconds played in all and the next hour mark, in seconds;
-//   { kind: 'week', value, goal }             this week against the usual week (only after earlier weeks);
-//   { kind: 'achievement', name, value, goal } the locked Steam achievement nearest to its number;
-//   { kind: 'achievements', value, goal }     Steam achievements unlocked of all.
-// `achievements` is tools/pentad_game_art.py achievements output, or null. Nothing played and no
-// achievements: [].
-export function gameQuests(game, achievements) {
-  if (!isObject(game)) return [];
-  const quests = [];
-  const total = whole(game.total);
-  if (total >= 60) {
-    const hours = total / 3600;
-    const mark = HOUR_MARKS.find(value => value > hours) || Math.ceil(hours / 5000 + 1) * 5000;
-    quests.push({ kind: 'hours', value: total, goal: mark * 3600 });
-  }
-  if (whole(game.usual) >= 600)
-    quests.push({ kind: 'week', value: whole(game.week), goal: whole(game.usual) });
+// A game's Steam achievements for the hub's Games page, only what Steam itself records (no goals of
+// Pentad's own): the count unlocked of all, then up to two locked achievements whose progress Steam
+// tracks, nearest to done first. Each row is { kind: 'achievements' | 'achievement', name, value, goal }.
+// `achievements` is tools/pentad_game_art.py achievements output, or null; a game without Steam
+// achievements gets [].
+export function achievementRows(achievements) {
   const steam = isObject(achievements) && whole(achievements.total) > 0 ? achievements : null;
-  const next = steam && Array.isArray(steam.progress) ? steam.progress.find(entry => isObject(entry) && text(entry.name, 120) && whole(entry.max) > 0) : null;
-  if (next)
-    quests.push({ kind: 'achievement', name: text(next.name, 120), value: Math.min(whole(next.value), whole(next.max)), goal: whole(next.max) });
-  if (steam)
-    quests.push({ kind: 'achievements', value: Math.min(whole(steam.unlocked), whole(steam.total)), goal: whole(steam.total) });
-  return quests.slice(0, 3);
+  if (!steam) return [];
+  const rows = [{ kind: 'achievements', name: '', value: Math.min(whole(steam.unlocked), whole(steam.total)), goal: whole(steam.total) }];
+  const progress = Array.isArray(steam.progress) ? steam.progress : [];
+  for (const entry of progress) {
+    if (rows.length >= 3) break;
+    if (isObject(entry) && text(entry.name, 120) && whole(entry.max) > 0)
+      rows.push({ kind: 'achievement', name: text(entry.name, 120), value: Math.min(whole(entry.value), whole(entry.max)), goal: whole(entry.max) });
+  }
+  return rows;
 }
 
-// How full a quest's bar is, 0..1.
-export function questShare(quest) {
-  return isObject(quest) && whole(quest.goal) > 0 ? Math.min(1, whole(quest.value) / whole(quest.goal)) : 0;
+// How full a row's bar is, 0..1.
+export function achievementShare(row) {
+  return isObject(row) && whole(row.goal) > 0 ? Math.min(1, whole(row.value) / whole(row.goal)) : 0;
 }
