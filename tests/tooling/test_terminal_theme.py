@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -111,6 +112,99 @@ class TerminalThemeTests(unittest.TestCase):
         self.assertIn(str(target), result["kept"])
         data["fastfetch"] = "{}\n"
         self.assertFalse(terminal.valid(data))
+
+    def tui(self, tag="a"):
+        data = files(tag)
+        data["btop"] = f"{MARK}\ntheme[main_fg]=\"#{tag * 6}\"\n"
+        data["lazygit"] = f"{MARK}\ngui:\n  theme:\n    defaultFgColor: [\"#{tag * 6}\"]\n"
+        data["yazi"] = {name: f"{MARK}\n[mgr]\ncwd = {{ fg = \"#{tag * 6}\" }}\n# {name}\n" for name in ("dark", "light")}
+        return data
+
+    def test_btop_gets_pentads_theme_and_takes_it_while_btop_conf_names_its_default(self):
+        btop = self.config / "btop"
+        btop.mkdir()
+        reloads = []
+        apply = lambda data: terminal.apply(data, self.env, signal_kitty=self.signals.append, find_kitty=lambda: [],
+                                            signal_btop=reloads.append, find_btop=lambda: [77])
+        apply(self.tui())
+        self.assertEqual((btop / "themes/pentad.theme").read_text(), self.tui()["btop"])
+        # No btop.conf yet: btop fills in the rest itself at its first start.
+        self.assertEqual((btop / "btop.conf").read_text(), 'color_theme = "pentad"\n')
+        self.assertEqual(reloads, [[77]])
+        conf = '#? Config file for btop v. 1.4.5\n\ncolor_theme = "Default"\n\ntheme_background = True\n'
+        (btop / "btop.conf").write_text(conf)
+        reloads.clear()
+        apply(self.tui())
+        self.assertEqual((btop / "btop.conf").read_text(), conf.replace('"Default"', '"pentad"'))
+        self.assertEqual(reloads, [[77]])
+        reloads.clear()
+        result = apply(self.tui())
+        self.assertEqual(result["written"], [])
+        self.assertEqual(reloads, [])
+        # A theme the user picked in btop stays; Pentad's own file still follows the palette.
+        picked = conf.replace('"Default"', '"/usr/share/btop/themes/nord.theme"')
+        (btop / "btop.conf").write_text(picked)
+        result = apply(self.tui("b"))
+        self.assertEqual((btop / "btop.conf").read_text(), picked)
+        self.assertIn(str(btop / "btop.conf"), result["kept"])
+        self.assertIn(str(btop / "themes/pentad.theme"), result["written"])
+
+    def test_btop_is_only_signalled_when_it_reloads_on_sigusr2(self):
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        fake = bin_dir / "btop"
+        env = dict(self.env, PATH=str(bin_dir))
+        for version, reloads in (("1.3.0", False), ("1.3.1", True), ("1.4.6", True)):
+            fake.write_text(f"#!/bin/sh\necho 'btop version: {version}'\n")
+            fake.chmod(0o755)
+            self.assertEqual(terminal.btop_reloads(env), reloads, version)
+        fake.write_text("#!/bin/sh\nexit 1\n")
+        self.assertFalse(terminal.btop_reloads(env))
+        self.assertFalse(terminal.btop_reloads(self.env))
+
+    def test_lazygit_gets_a_config_when_there_is_none_and_a_layered_theme_under_the_users_own(self):
+        lazygit = self.config / "lazygit"
+        lazygit.mkdir()
+        self.apply(self.tui())
+        self.assertEqual((lazygit / "config.yml").read_text(), self.tui()["lazygit"])
+        self.assertFalse((lazygit / "pentad-theme.yml").exists())
+        hook = (self.config / "fish/conf.d/pentad-lazygit.fish").read_text()
+        self.assertIn("not set -q LG_CONFIG_FILE", hook)
+        self.assertIn('$lazygit/pentad-theme.yml,$lazygit/config.yml', hook)
+        own = "gui:\n  showIcons: true\n"
+        (lazygit / "config.yml").write_text(own)
+        result = self.apply(self.tui("b"))
+        self.assertEqual((lazygit / "config.yml").read_text(), own)
+        self.assertIn(str(lazygit / "config.yml"), result["kept"])
+        self.assertEqual((lazygit / "pentad-theme.yml").read_text(), self.tui("b")["lazygit"])
+
+    def test_yazi_gets_both_flavors_and_a_theme_that_picks_them_unless_it_has_its_own(self):
+        yazi = self.config / "yazi"
+        yazi.mkdir()
+        self.apply(self.tui())
+        for name in ("dark", "light"):
+            self.assertEqual((yazi / f"flavors/pentad-{name}.yazi/flavor.toml").read_text(), self.tui()["yazi"][name])
+        theme = tomllib.loads((yazi / "theme.toml").read_text())
+        self.assertEqual(theme, {"flavor": {"dark": "pentad-dark", "light": "pentad-light"}})
+        (yazi / "theme.toml").write_text('[flavor]\ndark = "dracula"\n')
+        result = self.apply(self.tui("b"))
+        self.assertEqual((yazi / "theme.toml").read_text(), '[flavor]\ndark = "dracula"\n')
+        self.assertIn(str(yazi / "theme.toml"), result["kept"])
+        self.assertIn(str(yazi / "flavors/pentad-dark.yazi/flavor.toml"), result["written"])
+
+    def test_tui_apps_that_are_neither_installed_nor_configured_get_nothing(self):
+        self.apply(self.tui())
+        for name in ("btop", "lazygit", "yazi"):
+            self.assertFalse((self.config / name).exists(), name)
+        self.assertFalse((self.config / "fish/conf.d/pentad-lazygit.fish").exists())
+
+    def test_rejects_tui_themes_without_the_mark(self):
+        self.assertTrue(terminal.valid(self.tui()))
+        for name, value in (("btop", "theme[main_fg]=\"#fff\"\n"), ("lazygit", "gui: {}\n"), ("yazi", "x"),
+                            ("yazi", {"dark": f"{MARK}\n"})):
+            broken = self.tui()
+            broken[name] = value
+            self.assertFalse(terminal.valid(broken), name)
 
 
 if __name__ == "__main__":

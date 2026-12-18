@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contrastLc, contrastLevels } from '../../quickshell/logic/theme.mjs';
 import { asciiLogoColours } from '../../quickshell/logic/ascii-logo.mjs';
-import { fastfetchMark, fishTheme, generatedMark, kittyTheme, terminalPalettes, terminalThemeFiles } from '../../quickshell/logic/terminal-theme.mjs';
+import { btopTheme, fastfetchMark, fishTheme, generatedMark, kittyTheme, lazygitConfig, terminalPalettes, terminalThemeFiles, yaziFlavor } from '../../quickshell/logic/terminal-theme.mjs';
 
 const theme = { appearance: 'auto', accent: '#869677', fontFamily: 'Geist', reducedMotion: false };
 const hex = /^#[0-9A-F]{6}$/;
@@ -68,4 +68,55 @@ test('fastfetch shows the mark in text with its emerald facets and the keys in t
   const light = JSON.parse(terminalThemeFiles(theme, 'light').fastfetch.split('\n').filter(line => !line.startsWith('//')).join('\n'));
   const last = String(asciiLogoColours.length);
   assert.ok(contrastLc(light.logo.color[last], terminalPalettes(theme).light.background) >= contrastLevels.secondary - 1);
+});
+
+test('btop gets one theme in the appearance in effect, on the terminal background', () => {
+  const palettes = terminalPalettes(theme);
+  const dark = terminalThemeFiles(theme, 'dark').btop;
+  assert.ok(dark.startsWith(generatedMark + '\n'));
+  assert.equal(dark, btopTheme(palettes.dark));
+  assert.equal(terminalThemeFiles(theme, 'light').btop, btopTheme(palettes.light));
+  const entries = dark.split('\n').filter(line => line.startsWith('theme['));
+  const names = entries.map(line => line.match(/^theme\[(\w+)\]="(#[0-9A-F]{6})?"$/)?.[1]);
+  names.forEach((name, index) => assert.ok(name, entries[index]));
+  assert.equal(new Set(names).size, names.length);
+  // An empty main_bg lets btop draw on the terminal's own, translucent background.
+  assert.match(dark, /^theme\[main_bg\]=""$/m);
+  assert.match(dark, new RegExp(`^theme\\[hi_fg\\]="${palettes.dark.accent}"$`, 'm'));
+  for (const name of ['main_fg', 'title', 'cpu_box', 'temp_start', 'cpu_end', 'download_end', 'process_start'])
+    assert.ok(names.includes(name), name);
+});
+
+test('lazygit gets the appearance in effect as its theme and both variants for newer lazygit', () => {
+  const palettes = terminalPalettes(theme);
+  const text = terminalThemeFiles(theme, 'light').lazygit;
+  assert.ok(text.startsWith(generatedMark + '\n'));
+  assert.equal(text, lazygitConfig(palettes, 'light'));
+  const block = name => text.split(`  ${name}:\n`)[1].split(/\n  \w/)[0].trimEnd();
+  assert.equal(block('theme'), block('lightTheme'));
+  assert.notEqual(block('darkTheme'), block('lightTheme'));
+  assert.match(block('darkTheme'), new RegExp(`activeBorderColor: \\["${palettes.dark.accent}", "bold"\\]`));
+  assert.match(block('lightTheme'), new RegExp(`selectedLineBgColor: \\["${palettes.light.selectionBackground}"\\]`));
+  for (const line of text.split('\n').filter(line => line.startsWith('    ')))
+    assert.match(line, /^    [a-zA-Z]+: \["#[0-9A-F]{6}"(, "bold")?\]$/);
+});
+
+test('yazi gets a dark and a light flavor that follow the accent', () => {
+  const files = terminalThemeFiles(theme, 'dark');
+  const palettes = terminalPalettes(theme);
+  assert.equal(files.yazi.dark, yaziFlavor(palettes.dark));
+  assert.equal(files.yazi.light, yaziFlavor(palettes.light));
+  // Both flavors are written whatever the appearance: yazi picks one from the terminal's background.
+  assert.deepEqual(terminalThemeFiles(theme, 'light').yazi, files.yazi);
+  for (const text of Object.values(files.yazi)) {
+    assert.ok(text.startsWith(generatedMark + '\n'));
+    const sections = text.split('\n').filter(line => line.startsWith('['));
+    assert.equal(new Set(sections).size, sections.length);
+    for (const line of text.split('\n').filter(line => line.includes(' = {')))
+      assert.match(line, /^\w+ = \{ (\w+ = ("#[0-9A-F]{6}"|true)(, )?)+ \}$/);
+  }
+  assert.match(files.yazi.dark, new RegExp(`^cwd = \\{ fg = "${palettes.dark.accent}" \\}$`, 'm'));
+  const red = terminalThemeFiles(Object.assign({}, theme, { accent: '#C2563A', palette: 'wallpaper' }), 'dark');
+  assert.notEqual(red.yazi.dark, files.yazi.dark);
+  assert.notEqual(red.btop, files.btop);
 });
