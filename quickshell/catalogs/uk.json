@@ -1678,7 +1678,7 @@
     "Recent": "Нещодавні",
     "Recognition languages": "Мови розпізнавання",
     "Recognize text": "Розпізнати текст",
-    "Recolors the image toward the theme and follows theme changes. Needs ImageMagick.": "Перефарбовує зображення в кольори теми й оновлює його разом з темою. Потрібен ImageMagick.",
+    "Recolors the image toward the theme and follows theme changes. Dot matrix draws it as dots in the same colors. Needs ImageMagick.": "Перефарбовує зображення в кольори теми й оновлює його разом з темою. «Точки» малюють його крапками тих самих кольорів. Потрібен ImageMagick.",
     "Recommended": "Рекомендовано",
     "Record": "Записати",
     "Record the screen": "Запис екрана",

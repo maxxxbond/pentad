@@ -3,9 +3,9 @@ import test from "node:test";
 import {
   animatedTransitions, availableImages, builtinDefault, collapseHome, displayName, expandHome, fileUrlToPath, isImagePath, parseWallpaper, pickRandom,
   pickTransition, rotateIntervals, rotateSeconds, shaderTransitions, stepWallpaper, transitionOrigin, transitions,
-  wallpaperDefaults, wallpaperFor, withWallpaper,
+  tintMakesCopy, tints, wallpaperDefaults, wallpaperFor, withWallpaper,
 } from "../../quickshell/logic/wallpaper.mjs";
-import { accentCandidates, contrastRatio, recolorStops, stopsArgument } from "../../quickshell/logic/wallpaper-palette.mjs";
+import { accentCandidates, contrastRatio, dotBackground, recolorStops, stopsArgument } from "../../quickshell/logic/wallpaper-palette.mjs";
 import { parseDocument } from "../../quickshell/logic/config.mjs";
 
 test("an empty wallpaper document resolves to defaults", () => {
@@ -190,4 +190,15 @@ test("the picker shows the user's folder, or the shipped wallpapers while it is 
   assert.deepEqual(availableImages(["/home/u/Pictures/Wallpapers/a.png", "/home/u/notes.txt"], shipped),
     ["/home/u/Pictures/Wallpapers/a.png"]);
   assert.deepEqual(availableImages([], undefined), []);
+});
+
+test("the dot-matrix tint makes a recoloured copy drawn on the theme's surface", () => {
+  assert.ok(tints.includes("dots"));
+  assert.equal(parseWallpaper({ tint: "dots" }).tint, "dots");
+  assert.equal(tintMakesCopy("dots"), true);
+  assert.equal(tintMakesCopy("theme"), true);
+  assert.equal(tintMakesCopy("none"), false);
+  // The dots sit on the surface: the darkest stop on dark, the lightest on light.
+  assert.equal(dotBackground({ appearance: "dark", accent: "#869677" }), recolorStops({ appearance: "dark", accent: "#869677" })[0][1]);
+  assert.equal(dotBackground({ appearance: "light", accent: "#3E4A37" }), recolorStops({ appearance: "light", accent: "#3E4A37" })[4][1]);
 });
