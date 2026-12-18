@@ -17,6 +17,7 @@
     "Limits older messages sent with new requests, not the model’s token window.": "Обмежує історію в нових запитах, а не вікно токенів моделі.",
     "Enter selects. Left arrow goes back.": "Enter вибирає. Стрілка ліворуч повертає назад.",
     "No models available.": "Немає доступних моделей.",
+    "For the next chat.": "Для наступної розмови.",
     "Choose a model for Chat": "Виберіть модель для чату",
     "Asking the provider for models…": "Отримуємо список моделей…",
     "The provider or your privacy settings blocked the model list.": "Провайдер або налаштування приватності заблокували список моделей.",

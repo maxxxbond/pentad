@@ -37,13 +37,15 @@ Item {
     readonly property int feedCount: activityFeed.count
     // The assistant takes a question when it runs; the row offers setting up a model when none is.
     readonly property bool canAsk: !!assistant && assistant.active
-    // Which model answers in the panel: the chat role of the models document, switched from the
-    // field without opening Settings. The lists are read only while the picker is open.
+    // A one-shot choice for the first message; opening or using the picker does not make a thread.
+    property string nextChatModel: ''
+    readonly property var nextChatResponse: nextChatModel ? ({ model: nextChatModel }) : ({})
+    readonly property bool showFeedModel: canAsk && !!modelSettings && !threadShown && !state.pendingInput && !dragging
     readonly property var modelSettings: sidebar.services.modelSettings || null
     readonly property var modelsDocument: modelSettings ? modelSettings.document : null
     readonly property var chatModel: ModelRules.currentChoice(modelsDocument, 'chat', modelSettings ? modelSettings.lists : ({}))
     readonly property bool hasProviders: !!modelsDocument && Array.isArray(modelsDocument.providers) && modelsDocument.providers.length > 0
-    readonly property bool modelReady: canAsk && assistant.modelReady()
+    readonly property bool modelReady: canAsk && assistant.modelReady(nextChatResponse)
     // Settings that match the search, the way the Settings window finds them.
     // The search can become a question: the last row offers it whenever the assistant runs.
     readonly property bool askOffered: canAsk && !!state.searchQuery.trim() && !state.pendingInput
@@ -52,6 +54,7 @@ Item {
     readonly property var unseenJobs: jobsService ? jobsService.jobs.filter(job => (job.state === 'done' || job.state === 'failed') && job.finishedAt > jobsService.seenAt) : []
     readonly property var peek: sidebar.sheetRests ? Feed.restingPeek(canAsk ? assistant.threads : [], unseenJobs) : null
     onCanAskChanged: if (!canAsk && threadShown) leaveThread()
+    onShowFeedModelChanged: if (!showFeedModel) feedResponsePanel.close()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
@@ -71,6 +74,7 @@ Item {
     objectName: 'sidebar-catalog'
 
     function collapse() {
+        feedResponsePanel.close();
         expanded = false;
         page = 'feed';
         threadId = '';
@@ -122,26 +126,30 @@ Item {
         expanded = true;
     }
     function openThread(id) {
+        feedResponsePanel.close();
         threadId = id;
         page = 'thread';
         expanded = true;
     }
     function showThreads() {
+        feedResponsePanel.close();
         page = 'chats';
         expanded = true;
     }
     // Starts a thread with the search text as its first message.
     function ask() {
         const words = state.searchQuery.trim();
-        if (!words || !canAsk)
+        if (!words || !canAsk || feedResponsePanel.opened)
             return;
         if (!modelReady) {
             if (sidebar.services.settings)
                 sidebar.services.settings.openPage('models');
             return;
         }
-        const id = assistant.start();
-        assistant.send(id, words, false);
+        const id = assistant.start(nextChatResponse);
+        if (!id || !assistant.send(id, words, false))
+            return;
+        nextChatModel = '';
         state.searchQuery = '';
         // The question and its answer show in the feed, as in a chat.
         showFeed();
@@ -158,6 +166,7 @@ Item {
     // with the arrow keys; Ctrl+Enter always asks. Without a model Enter opens the first tool.
     readonly property bool enterAsks: modelReady && !keyboardSelection && !state.pendingInput
     function submit(event) {
+        if (feedResponsePanel.opened) return;
         if (canAsk && state.searchQuery.trim() && (event.modifiers & Qt.ControlModifier || enterAsks))
             ask();
         else
@@ -204,10 +213,16 @@ Item {
     }
     function description(manifest) { return t(sidebar.toolPurpose(manifest)); }
     function symbol(id) { return sidebar.toolSymbol(id); }
-    onVisibleChanged: if (visible) Qt.callLater(function() {
-        results.contentY = Math.max(results.originY, Math.min(results.originY + state.catalogScrollY,
-            results.originY + Math.max(0, results.contentHeight - results.height)));
-    });
+    onVisibleChanged: {
+        if (!visible) {
+            feedResponsePanel.close();
+            return;
+        }
+        Qt.callLater(function() {
+            results.contentY = Math.max(results.originY, Math.min(results.originY + state.catalogScrollY,
+                results.originY + Math.max(0, results.contentHeight - results.height)));
+        });
+    }
     Shortcut {
         sequence: 'Ctrl+F'
         enabled: root.visible
@@ -420,7 +435,7 @@ Item {
                 }
             }
         }
-        PentadTextField {
+        AssistantComposerField {
             id: search
             objectName: 'sidebar-tool-search'
             // The input sits at the bottom of the sheet, where a chat's reply field is too.
@@ -428,35 +443,67 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             placeholderText: root.canAsk ? root.t('Ask Pentad or find a tool…') : root.t('Find a tool or action…')
             accessibleName: root.canAsk ? root.t('Message Pentad, or search tools by name, category or keyword') : root.t('Search tools by name, category or keyword')
-            leftPadding: 48; rightPadding: text ? 40 : Metrics.space2
-            background: ContinuousSurface {
-                objectName: 'sidebar-search-surface'
-                // On the card the field rests in the tiles' wash and lifts while typing.
-                fill: search.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
-                extent: Metrics.radiusSmall
-                Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-            }
+            leftPadding: 48
+            rightPadding: Metrics.space2 + (feedModelButton.visible ? feedModelButton.width + Metrics.space2 : 0) + (text ? 36 : 0)
+            surfaceName: 'sidebar-search-surface'
             text: root.state.searchQuery
             onTextChanged: root.state.searchQuery = text
             // A message to Pentad first, a search second: the loupe stays only where there is no chat.
             Glyph { objectName: 'sidebar-field-mark'; x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search' }
             SidebarButton {
                 visible: !!search.text
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
+                anchors { right: feedModelButton.visible ? feedModelButton.left : parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
                 width: 32; text: ''; accessibleName: root.t('Clear search')
                 background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusTag }
                 Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
                 onClicked: { root.state.searchQuery = ''; search.forceActiveFocus(); }
+            }
+            PentadButton {
+                id: feedModelButton
+                objectName: 'sidebar-start-model-picker'
+                anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
+                visible: root.showFeedModel
+                width: Math.min(implicitWidth, search.width * 0.44)
+                controlHeight: Metrics.controlSmall
+                variant: 'quiet'
+                text: feedResponsePanel.currentChoice ? feedResponsePanel.currentChoice.model : root.t('Choose a model')
+                accessibleName: feedResponsePanel.currentChoice ? root.t('Model: {model}. Choose another', { model: feedResponsePanel.currentChoice.model }) : text
+                function showModels() {
+                    if (root.hasProviders) feedResponsePanel.open('model');
+                    else if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
+                }
+                onClicked: showModels()
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) showModels(); }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) showModels(); }
             }
             Keys.onDownPressed: root.moveSelection(1)
             Keys.onUpPressed: root.moveSelection(-1)
             Keys.onReturnPressed: function(event) { root.submit(event); }
             Keys.onEnterPressed: function(event) { root.submit(event); }
             Keys.onEscapePressed: function(event) {
-                if (text) root.state.searchQuery = '';
+                if (feedResponsePanel.opened) feedResponsePanel.back();
+                else if (text) root.state.searchQuery = '';
                 else if (root.sidebar.sheetRests && root.open) root.collapse();
                 else event.accepted = false;
             }
+        }
+        ThreadResponsePanel {
+            id: feedResponsePanel
+            objectName: 'sidebar-start-model-menu'
+            z: 20
+            anchors { left: parent.left; right: parent.right; bottom: search.top; bottomMargin: Metrics.space2 }
+            height: Math.max(0, Math.min(implicitHeight, search.y - sheetTop.height - Metrics.space2))
+            services: root.sidebar.services
+            standalone: true
+            sections: [{ key: 'model', label: root.t('Model') }]
+            choices: ({})
+            selectedModel: root.nextChatModel
+            onApplied: (key, value) => {
+                if (key !== 'model') return;
+                root.nextChatModel = value;
+                notice = root.t('For the next chat.');
+            }
+            onDismissed: if (search.visible && root.visible && root.showFeedModel) search.forceActiveFocus(Qt.TabFocusReason)
         }
         // Open: filters, the list and the file chooser.
         Item {
@@ -1104,8 +1151,7 @@ Item {
                         text: root.hasProviders ? root.t('Choose a model') : root.t('Add a model provider')
                         onClicked: {
                             if (root.hasProviders) {
-                                root.newThread();
-                                Qt.callLater(() => threadView.openResponse('model'));
+                                feedResponsePanel.open('model');
                             }
                             else if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
                         }
@@ -1114,6 +1160,8 @@ Item {
                 // Things to write, set as quoted words and not as buttons: a tap puts them in the
                 // field, where they can be changed before they are sent.
                 Column {
+                    id: writingIdeas
+                    property Item focusedIdea: null
                     width: parent.width
                     visible: root.modelReady
                     spacing: 0
@@ -1137,19 +1185,23 @@ Item {
                             activeFocusOnTab: true
                             Accessible.role: Accessible.Button
                             Accessible.name: root.t('Write “{words}” in the field', { words: modelData })
-                            readonly property bool lit: ideaHover.hovered || idea.activeFocus
+                            readonly property bool lit: writingIdeas.focusedIdea ? idea.activeFocus : ideaHover.hovered
+                            onActiveFocusChanged: {
+                                if (activeFocus) writingIdeas.focusedIdea = idea;
+                                else if (writingIdeas.focusedIdea === idea) writingIdeas.focusedIdea = null;
+                            }
                             function use() {
                                 root.state.searchQuery = modelData;
                                 search.forceActiveFocus();
                                 search.cursorPosition = search.text.length;
                             }
                             Keys.onReturnPressed: use()
+                            Keys.onEnterPressed: use()
                             Keys.onSpacePressed: use()
                             ContinuousSurface {
                                 anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; bottomMargin: Metrics.space1 }
                                 fill: idea.lit ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
                                 extent: Metrics.radiusSmall
-                                Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                             }
                             Glyph {
                                 id: ideaMark
