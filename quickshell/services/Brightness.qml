@@ -37,21 +37,6 @@ QtObject {
         failureReason = "output-unavailable";
         if (active && outputId) read();
     }
-    // The output went away: nothing learned about its hardware holds when it returns.
-    function forget() {
-        cancelOperation("output-changed");
-        desiredValue = null;
-        resolvedTarget = null;
-        brightnessValue = null;
-        failureReason = "output-unavailable";
-        forgotten = true;
-    }
-    property bool forgotten: false
-    function refresh() {
-        if (!forgotten) return;
-        forgotten = false;
-        if (initialized && active && outputId && !operation) read();
-    }
     onPreviewChanged: {
         if (initialized && !preview && outputId && brightnessValue === null) read();
     }
