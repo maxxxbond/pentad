@@ -185,16 +185,13 @@ Item {
     }
     property var transientActivity: null
     property double activityNow: Date.now()
-    readonly property var liveActivities: IslandLogic.islandActivities({ now: activityNow, transient: transientActivity,
-        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
-        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports, elsewhere: kindsElsewhere })
-    // The island's panel lists every process, also those a bar widget shows (logic/center-panel.mjs
-    // centerProcesses picks and orders them); passing notices stay on the island.
-    readonly property var panelActivities: IslandLogic.islandActivities({ now: activityNow,
+    // Build the processes once per island. Only a recording needs the clock here; passing notices
+    // and widget placement affect the compact island, not the processes published to the panel.
+    readonly property var panelActivities: IslandLogic.islandProcesses({ now: recording ? activityNow : 0,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
+    readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere)
     function publishProcesses() {
         if (services.activity && services.activity.processes !== undefined)
             services.activity.processes = panelActivities;

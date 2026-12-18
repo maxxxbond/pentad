@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -182,6 +182,24 @@ test('every contender is listed in the island order', () => {
   assert.deepEqual(list.map(item => item.kind), ['recording', 'screen-share', 'timer', 'file-jobs']);
   assert.deepEqual(islandActivities({}), []);
   assert.deepEqual(islandActivities({ jobs: { count: 1, title: 'a' }, fileJobs: 3 }).map(item => item.kind), ['file-jobs']);
+});
+
+test('passing notices and widget placement change the compact island without editing the panel', () => {
+  const notice = { kind: 'charging', until: 11 };
+  const report = { kind: 'game-crash', id: 'report' };
+  const hidden = kindsElsewhere([{ moduleId: 'pentad.focus' }]);
+  const all = islandProcesses({ now: 10, transient: notice, reports: [report], timerVisible: true, elsewhere: hidden });
+  Object.freeze(all);
+  const kinds = rows => rows.map(item => item.kind);
+  assert.deepEqual(kinds(all), ['game-crash', 'timer']);
+  assert.deepEqual(kinds(compactIslandActivities(all, notice, 10, hidden)), ['charging', 'game-crash']);
+  assert.deepEqual(kinds(compactIslandActivities(all, notice, 11, hidden)), ['game-crash']);
+  assert.deepEqual(kinds(compactIslandActivities(all, notice, 10, ['charging'])), ['game-crash', 'timer']);
+  const unchanged = compactIslandActivities(all, null, 11);
+  assert.notStrictEqual(unchanged, all);
+  unchanged.pop();
+  assert.deepEqual(kinds(all), ['game-crash', 'timer']);
+  assert.deepEqual(compactIslandActivities([], null), []);
 });
 
 test('music keeps the main island and the first activity becomes the bubble', () => {

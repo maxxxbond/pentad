@@ -153,21 +153,18 @@ export function opensActivity(activity) {
   return !!activity && (activity.kind === 'file-jobs' || (activity.kind === 'tool-result' && activity.source === 'jobs'));
 }
 
-// What the island shows besides music, most important first: a passing event for a moment, then a
-// screen recording, a desktop tool at work (`tool` names it, such as 'ocr'), new colours still on their
-// way after a wallpaper or accent change (`recoloring`, shown only once it lasts), screen sharing, a meeting
+// The steady activities, most important first: a screen recording, a desktop tool at work (`tool`
+// names it, such as 'ocr'), new colours on their way after a theme change (`recoloring`), screen sharing, a meeting
 // about to start or just started (`meeting`: logic/meetings.mjs nextMeeting in its 'live' phase), a focus
 // session or its break, a game waiting in the background, what waited while a game had the screen
 // (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
 // without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
 // leaves the island to the player or the idle logo.
-// `elsewhere` lists the kinds a bar widget of their own shows (widgetKinds), so the island leaves them out.
-export function islandActivities({ now = 0, transient = null, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
+export function islandProcesses({ now = 0, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
   recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
-  downloads = null, reports = [], elsewhere = [] } = {}) {
+  downloads = null, reports = [] } = {}) {
   const list = [];
-  if (transient && transient.until > now) list.push(transient);
   // A game that crashed or stuttered (logic/game-diagnostics.mjs reportCards), until it is dismissed.
   for (const card of Array.isArray(reports) ? reports : [])
     if (card && (card.kind === 'game-crash' || card.kind === 'game-lag') && card.id) list.push(card);
@@ -215,7 +212,20 @@ export function islandActivities({ now = 0, transient = null, recording = false,
     list.push({ kind: 'file-jobs', count: Math.floor(jobs.count), title: String(jobs.title || ''), detail: String(jobs.detail || ''),
       progress: Number.isFinite(jobs.progress) ? Math.max(0, Math.min(1, jobs.progress)) : null });
   else if (fileJobs > 0) list.push({ kind: 'file-jobs', count: Math.floor(fileJobs) });
-  return Array.isArray(elsewhere) && elsewhere.length ? list.filter(item => elsewhere.indexOf(item.kind) < 0) : list;
+  return list;
+}
+
+// The compact island reads the same process rows as the panel. Give it its own array: it can omit
+// kinds shown by other widgets and put an unexpired notice first without changing the panel's list.
+export function compactIslandActivities(processes, transient, now = 0, elsewhere = []) {
+  const hidden = Array.isArray(elsewhere) && elsewhere.length ? elsewhere : null;
+  const list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
+  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) list.unshift(transient);
+  return list;
+}
+
+export function islandActivities(input = {}) {
+  return compactIslandActivities(islandProcesses(input), input.transient, input.now, input.elsewhere);
 }
 
 // Things that last get bar widgets of their own, which take them off the island while they are placed:
@@ -238,7 +248,7 @@ export function kindsElsewhere(placements) {
 // What one of those widgets shows: the activities of its kinds, most important first.
 export function widgetActivities(moduleId, input = {}) {
   const own = widgetKinds[moduleId] || [];
-  return islandActivities(Object.assign({}, input, { transient: null, elsewhere: [] })).filter(item => own.indexOf(item.kind) >= 0);
+  return islandProcesses(input).filter(item => own.indexOf(item.kind) >= 0);
 }
 
 // The most important activity besides music, or `null`.

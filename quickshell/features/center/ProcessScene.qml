@@ -168,7 +168,11 @@ Item {
                 readonly property bool live: root.visible && root.layout === "row" && !!root.scene && root.scene.wave && !!root.visualizer
                 // Never below zero: the row can be narrower than nothing while it is laid out.
                 readonly property int count: Math.max(0, Math.floor(width / (Metrics.space1 * 1.5)))
+                // Keep the live lease so the analyzer can start, but sample only real frames.
+                readonly property bool sampling: live && count > 0 && !Theme.tokens.reducedMotion
+                    && root.visualizer.state?.kind === "ready"
                 property var levels: []
+                onSamplingChanged: if (!sampling && levels.length) levels = []
                 property string consumer: ""
                 visible: live
                 width: parent.width
@@ -195,9 +199,9 @@ Item {
                     return values.length ? Math.min(1, Math.sqrt(sum / values.length) * 1.6) : 0;
                 }
                 Timer {
-                    interval: Theme.tokens.reducedMotion ? 400 : 90
+                    interval: 90
                     repeat: true
-                    running: wave.live
+                    running: wave.sampling
                     onTriggered: {
                         const next = wave.levels.slice(Math.max(0, wave.levels.length - wave.count + 1));
                         next.push(wave.level());

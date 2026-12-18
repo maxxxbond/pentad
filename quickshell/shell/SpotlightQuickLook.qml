@@ -64,6 +64,7 @@ Item {
             visible: picture.status !== Image.Ready
             text: !preview.reply || picture.status === Image.Loading ? sheet.services.text('Loading…')
                 : preview.reply.reason === 'too-large' ? sheet.services.text('This file is too large to preview.')
+                : preview.reply.reason === 'unsupported-format' ? sheet.services.text('This file format cannot be previewed.')
                 : sheet.services.text('Preview unavailable')
         }
     }

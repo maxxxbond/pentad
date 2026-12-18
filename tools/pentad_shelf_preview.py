@@ -251,7 +251,7 @@ def quick_look(uri):
                     return {'available': True}
                 _, png = picture.save_to_bufferv('png', [], [])
             else:
-                return {'available': True}
+                return {'available': True, 'reason': 'unsupported-format'}
         except (ImportError, OSError, ValueError, subprocess.SubprocessError):
             return {'available': True}
         if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png) > 3 * 1024 * 1024:
