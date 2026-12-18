@@ -79,12 +79,7 @@ Loader {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             onClosed: host.suspended = true
             // Opens on the focused output and stays there for as long as the submap is active.
-            Component.onCompleted: window.screen = window.focusedScreen()
-
-            function focusedScreen() {
-                const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
-                return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
-            }
+            Component.onCompleted: window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens)
 
             Item {
                 id: card

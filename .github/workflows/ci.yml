@@ -34,6 +34,10 @@ jobs:
         run: timeout 300 node --test tests/quickshell/*.test.mjs
       - name: Live ISO smoke harness tests
         run: timeout 30 python3 -m unittest discover -s tests/tooling -p test_live_smoke.py -q
+      - name: Release tarball and installer rollback
+        run: |
+          timeout 120 node --test tests/tooling/package-release.test.mjs
+          timeout 30 python3 -m unittest discover -s tests/tooling -p test_packaging_install.py -k failed_runtime_swap -q
       - name: Python helpers compile
         run: python3 -m py_compile tools/*.py
       - name: Python tests

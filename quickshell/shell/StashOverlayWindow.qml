@@ -41,12 +41,7 @@ PanelWindow {
     // The compositor closed the surface, for example because its output went away.
     onClosed: window.stash.hide()
     // Opens on the focused output and stays there when the pointer moves to another one.
-    Component.onCompleted: window.screen = window.focusedScreen()
-
-    function focusedScreen() {
-        const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
-        return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
-    }
+    Component.onCompleted: window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens)
 
     MouseArea {
         anchors.fill: parent

@@ -98,7 +98,14 @@ fi
 
 staging=
 work=$(mktemp -d "${TMPDIR:-/tmp}/pentad-install.XXXXXX")
-trap 'rm -rf "$work" ${staging:+"$staging"}' EXIT
+clean_install() {
+  if [ -n "$staging" ] && [ -e "$staging.old" ] && [ ! -e "$share/quickshell" ]; then
+    mv -T "$staging.old" "$share/quickshell" ||
+      printf 'Could not restore the previous runtime; it is still at %s.\n' "$staging.old" >&2
+  fi
+  rm -rf "$work" ${staging:+"$staging"}
+}
+trap clean_install EXIT
 trap 'exit 130' INT TERM
 if [ -z "$runtime" ]; then
   if [ -f "$script_dir/runtime/shell.qml" ]; then
@@ -133,7 +140,7 @@ chmod -R u+rwX,go+rX,go-w "$staging"
 if [ -e "$share/quickshell" ]; then
   mv "$share/quickshell" "$staging.old"
 fi
-mv "$staging" "$share/quickshell"
+mv -T "$staging" "$share/quickshell" || fail 'Could not put the new runtime in place.'
 rm -rf "$staging.old"
 install -Dm755 "$script_dir/scripts/pentad" "$launcher"
 remove_legacy_helper

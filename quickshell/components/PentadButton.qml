@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import qs.theme
@@ -7,6 +9,22 @@ Button {
     property string accessibleName: text
     property bool pending: false
     property bool error: false
+    // Operation feedback is supplied by the owner; pressed/checked remain Qt input states.
+    property string feedbackDescription: ""
+    // A real 0..1 measurement is optional; unknown length uses the indeterminate ring.
+    property real pendingProgress: -1
+    property bool keepPendingLabel: false
+    readonly property bool pendingWithLabel: pending && keepPendingLabel && !glyph
+    readonly property real iconGap: iconSize + Metrics.space1
+    readonly property Component pendingIndicator: Component {
+        PentadProgressRing {
+            color: control.pendingInk
+            progress: control.pendingProgress
+            running: visible
+            Accessible.ignored: true
+        }
+    }
+    property color pendingInk: Theme.tokens.textMuted
     property bool requestedEnabled: true
     property int controlHeight: Metrics.controlMedium
     property url iconSource: ""
@@ -51,9 +69,9 @@ Button {
     implicitWidth: Math.max(controlHeight, contentItem.implicitWidth + (quiet ? 2 * Metrics.space2 : 24))
     Accessible.name: accessibleName
     Accessible.role: Accessible.Button
-    Accessible.description: pending ? "In progress" : error ? "Error" : ""
+    Accessible.description: feedbackDescription || (pending ? "In progress" : error ? "Error" : "")
     contentItem: Item {
-        implicitWidth: control.glyph ? control.iconSize : label.implicitWidth + (control.hasLeading ? leading.width + Metrics.space1 : 0)
+        implicitWidth: control.glyph ? control.iconSize : label.implicitWidth + (control.pendingWithLabel ? control.iconGap : control.hasLeading ? leading.width + Metrics.space1 : 0)
         implicitHeight: control.glyph ? control.iconSize : label.implicitHeight
         PentadIcon {
             id: leading
@@ -69,9 +87,9 @@ Button {
         Text {
             id: label
             anchors.fill: parent
-            anchors.leftMargin: leading.visible ? leading.width + Metrics.space1 : 0
-            visible: control.pending || !control.glyph
-            text: control.pending ? "…" : control.text
+            anchors.leftMargin: control.pendingWithLabel ? control.iconGap : leading.visible ? leading.width + Metrics.space1 : 0
+            visible: !control.glyph && (!control.pending || control.pendingWithLabel)
+            text: control.text
             textFormat: Text.PlainText
             color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             font.family: Theme.tokens.fontFamily
@@ -89,6 +107,16 @@ Button {
             rasterScale: control.iconRasterScale
             color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
             Accessible.ignored: true
+        }
+        Loader {
+            objectName: "pentad-button-progress"
+            x: control.pendingWithLabel ? 0 : (parent.width - width) / 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: control.iconSize
+            height: width
+            active: control.visible && control.pending
+            visible: active
+            sourceComponent: control.pendingIndicator
         }
         PentadChevron {
             anchors.centerIn: parent

@@ -632,22 +632,23 @@ class Tail:
         if self.handle is None or now - self.looked >= 2:
             self.looked = now
             found = resolve_file(self.source["paths"], self.manifest, self.env)
-            if found is not None and (found != self.path or self.changed(found)):
+            if found is not None and (self.handle is None or found != self.path or self.changed(found)):
                 self.open(found)
         if self.handle is None:
             return
         try:
-            info = os.fstat(self.handle.fileno())
-            if os.stat(self.path).st_ino != info.st_ino or os.stat(self.path).st_size < self.position:
+            info = os.stat(self.path)
+            if (info.st_dev, info.st_ino) != self.identity or info.st_size < self.position:
                 self.open(self.path, fresh=True)
+                return
+            self.read(catch_up=False)
         except OSError:
             self.close()
-            return
-        self.read(catch_up=False)
 
     def changed(self, path):
         try:
-            return self.identity != os.stat(path).st_ino
+            info = os.stat(path)
+            return self.identity != (info.st_dev, info.st_ino)
         except OSError:
             return True
 
@@ -657,9 +658,9 @@ class Tail:
             self.handle = open(path, "rb")
             info = os.fstat(self.handle.fileno())
         except OSError:
-            self.handle = None
+            self.close()
             return
-        self.path, self.identity, self.pending = path, info.st_ino, ""
+        self.path, self.identity, self.pending = path, (info.st_dev, info.st_ino), ""
         self.decoder = codecs.getincrementaldecoder(self.source.get("encoding", "utf-8"))(errors="replace")
         # The first file holds what happened before Pentad listened; a file that turns up later is
         # the game's new session and counts from its first line.
@@ -778,6 +779,9 @@ def run(adapter_id: str, record: str = "", env=os.environ, stdout=sys.stdout, st
     except KeyboardInterrupt:
         pass
     finally:
+        for poller in pollers:
+            if isinstance(poller, Tail):
+                poller.close()
         for server in servers:
             server.shutdown()
             server.server_close()

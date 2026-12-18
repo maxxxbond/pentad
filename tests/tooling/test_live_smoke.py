@@ -233,6 +233,62 @@ class LiveSmokeTest(unittest.TestCase):
                 self.assertEqual((summary["installer"], summary["ready"]), ("yes" if opens else "no", opens))
                 self.vm.terminate.assert_called_once()
 
+    def test_entry_point_does_not_pass_for_a_failed_installer_launch(self):
+        with tempfile.TemporaryDirectory() as out:
+            def fake_guest(path, script, timeout):
+                if script == smoke.STATE:
+                    return SESSION
+                if script == smoke.PING:
+                    return 0, json.dumps(LIVE), ""
+                if script == smoke.INSTALLER_START:
+                    return 1, "", "no Wayland display"
+                if script == smoke.INSTALLER_CHECK:
+                    return 0, "installer=yes\n", ""  # An unrelated process cannot make a failed launch pass.
+                return 0, "diagnostic fixture\n", ""
+
+            with patch.object(smoke.sys, "argv", [str(SOURCE), "read-only.iso", out]), \
+                 patch.object(smoke.shutil, "which", return_value="/fake-qemu"), \
+                 patch.object(smoke.subprocess, "Popen", return_value=self.vm), patch.object(smoke, "screenshot"), \
+                 patch.object(smoke, "guest_alive", return_value=True), \
+                 patch.object(smoke, "guest_run", side_effect=fake_guest) as guest:
+                self.assertEqual(smoke.main(), 1)
+            summary = json.loads(Path(out, "summary.json").read_text())
+            self.assertEqual((summary["installer"], summary["ready"]), ("no", False))
+            self.assertNotIn(smoke.INSTALLER_CHECK, [args.args[1] for args in guest.call_args_list])
+            self.vm.terminate.assert_called_once()
+
+    def test_release_iso_requires_the_package_version_from_its_tag(self):
+        for result, installed in (
+            ((0, "pentad 0.3.3-1\n", ""), "0.3.3"),
+            ((0, "pentad 0.3.4-1\n", ""), "0.3.4"),
+            ((1, "pentad 0.3.3-1\n", "query failed"), None),
+            ((0, "pentad-quickshell 0.3.3-1\n", ""), None),
+        ):
+            good = installed == "0.3.3"
+            with self.subTest(result=result), tempfile.TemporaryDirectory() as out:
+                self.clock.seconds = 0.0
+                self.vm.reset_mock()
+
+                def fake_guest(path, script, timeout):
+                    if script == smoke.STATE:
+                        return SESSION
+                    if script == smoke.PING:
+                        return 0, json.dumps(LIVE), ""
+                    if script == smoke.CHECK_PACKAGE:
+                        return result
+                    return 0, "", ""
+
+                with patch.object(smoke.sys, "argv",
+                                  [str(SOURCE), "read-only.iso", out, "--expected-version", "0.3.3"]), \
+                     patch.object(smoke.shutil, "which", return_value="/fake-qemu"), \
+                     patch.object(smoke.subprocess, "Popen", return_value=self.vm), patch.object(smoke, "screenshot"), \
+                     patch.object(smoke, "guest_alive", return_value=True), patch.object(smoke, "guest_run", side_effect=fake_guest):
+                    self.assertEqual(smoke.main(), 0 if good else 1)
+                summary = json.loads(Path(out, "summary.json").read_text())
+                self.assertEqual((summary["expectedVersion"], summary["installedVersion"], summary["ready"]),
+                                 ("0.3.3", installed, good))
+                self.vm.terminate.assert_called_once()
+
     def test_entry_point_cleans_up_when_interrupted(self):
         with tempfile.TemporaryDirectory() as out, \
              patch.object(smoke.sys, "argv", [str(SOURCE), "read-only.iso", out]), \

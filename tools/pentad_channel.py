@@ -2,7 +2,7 @@
 """Pentad's channels: the installed package (stable) or a test build that follows a git branch (dev).
 
   pentad channel                 which channel runs and, for dev, which commit
-  pentad channel dev [--manual]  build the dev branch for this user, switch to it, update it every 10 minutes
+  pentad channel dev [--manual]  build main for this user, switch to it, update it every 10 minutes
   pentad channel stable          switch back to the installed package; the dev build stays for a quick return
   pentad update                  on dev: fetch the branch, rebuild when it moved, restart the shell
 
@@ -16,7 +16,7 @@ The shell is restarted through Hyprland (`hyprctl dispatch`), so it keeps the co
 outlives the terminal or timer that asked for it. An automatic update never restarts the shell while a game
 runs or while ~/.cache/pentad-focus exists; it tries again on the next run.
 
-Environment: PENTAD_DEV_REPO (default the project's GitHub repository), PENTAD_DEV_BRANCH (default dev),
+Environment: PENTAD_DEV_REPO (default the project's GitHub repository), PENTAD_DEV_BRANCH (default main),
 PENTAD_LAUNCHER (the launcher that ran this helper, set by `pentad`).
 """
 
@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_REPO = "https://github.com/maxxxbond/pentad.git"
-DEFAULT_BRANCH = "dev"
+DEFAULT_BRANCH = "main"
 CHANNELS = ("stable", "dev")
 MARKER = ".pentad-channel.json"
 TIMER_NAME = "pentad-dev-update"
@@ -125,9 +125,12 @@ def stable_root() -> Path | None:
 
 def installed_build() -> dict | None:
     try:
-        return json.loads((dev_root() / MARKER).read_text(encoding="utf-8"))
+        marker = json.loads((dev_root() / MARKER).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    if isinstance(marker, dict) and isinstance(marker.get("commit"), str) and marker["commit"]:
+        return marker
+    return None
 
 
 def run(argv: list[str], log, cwd: Path | None = None, timeout: int = GIT_TIMEOUT, env: dict | None = None) -> str:
@@ -179,16 +182,20 @@ def build(commit: str, subject: str, log) -> Path:
     if not shutil.which("node"):
         raise ChannelError("The dev channel builds Pentad from source and needs Node.js; install nodejs.")
     work = Path(tempfile.mkdtemp(prefix="build-", dir=dev_dir()))
-    runtime = work / "runtime"
-    run(["node", "scripts/build-quickshell.mjs", "--output", str(runtime)], log, cwd=source, timeout=BUILD_TIMEOUT)
-    # pentad-find is optional: without cargo, Spotlight falls back to plocate or fd, as in any install.
-    env = dict(os.environ, CARGO_TARGET_DIR=str(dev_dir() / "cargo-target"))
-    run(["sh", "scripts/build-native.sh", str(runtime / "helpers")], log, cwd=source, timeout=BUILD_TIMEOUT, env=env)
-    repo, branch = repo_settings()
-    marker = {"channel": "dev", "repository": repo, "branch": branch, "commit": commit, "subject": subject,
-              "built": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    (runtime / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
-    return work
+    try:
+        runtime = work / "runtime"
+        run(["node", "scripts/build-quickshell.mjs", "--output", str(runtime)], log, cwd=source, timeout=BUILD_TIMEOUT)
+        # pentad-find is optional: without cargo, Spotlight falls back to plocate or fd, as in any install.
+        env = dict(os.environ, CARGO_TARGET_DIR=str(dev_dir() / "cargo-target"))
+        run(["sh", "scripts/build-native.sh", str(runtime / "helpers")], log, cwd=source, timeout=BUILD_TIMEOUT, env=env)
+        repo, branch = repo_settings()
+        marker = {"channel": "dev", "repository": repo, "branch": branch, "commit": commit, "subject": subject,
+                  "built": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        (runtime / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+        return work
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
 
 
 def qs_running(root: Path) -> bool:
@@ -375,7 +382,7 @@ def status(out) -> int:
     if channel == "dev" or build_info:
         out(f"Dev build: {describe(build_info)}")
         if build_info:
-            out(f"Built: {build_info.get('built', '?')} from {build_info.get('branch', DEFAULT_BRANCH)}")
+            out(f"Built: {build_info.get('built', '?')} from {build_info.get('branch', '?')}")
         out(f"Automatic updates: {'on' if timer_paths()[1].exists() else 'off'}")
     return 0
 

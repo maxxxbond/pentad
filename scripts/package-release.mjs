@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { createWriteStream } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -26,6 +30,32 @@ function run(command, commandArgs) {
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status}`);
 }
 
+async function writeArchive(work, archive) {
+  const tar = spawn('tar', ['--create', '--file', '-', '--directory', work, '--sort=name', '--owner=0', '--group=0',
+    '--numeric-owner', `--mtime=@${epoch}`, '--mode=u+rwX,go+rX,go-w', '--format=posix',
+    '--pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime', name],
+  { stdio: ['ignore', 'pipe', 'inherit'] });
+  const finished = once(tar, 'close').then(([status, signal]) => {
+    if (status !== 0) throw new Error(`tar exited with ${signal || status}`);
+  });
+  const hash = createHash('sha256');
+  const checksum = new Transform({
+    transform(chunk, encoding, callback) {
+      hash.update(chunk);
+      callback(null, chunk);
+    },
+  });
+  const written = pipeline(tar.stdout, createGzip({ level: 9 }), checksum, createWriteStream(archive));
+  try {
+    await Promise.all([finished, written]);
+  } catch (error) {
+    if (tar.exitCode === null && tar.signalCode === null) tar.kill();
+    await Promise.allSettled([finished, written]);
+    throw error;
+  }
+  return hash.digest('hex');
+}
+
 const work = await mkdtemp(path.join(tmpdir(), 'pentad-release-'));
 try {
   const root = path.join(work, name);
@@ -35,15 +65,20 @@ try {
     'native/pentad-find/Cargo.toml', 'native/pentad-find/Cargo.lock', 'native/pentad-find/src']) {
     await cp(path.join(repo, file), path.join(root, file), { recursive: true });
   }
-  const tarball = path.join(work, `${name}.tar`);
-  run('tar', ['--create', '--file', tarball, '--directory', work, '--sort=name', '--owner=0', '--group=0',
-    '--numeric-owner', `--mtime=@${epoch}`, '--mode=u+rwX,go+rX,go-w', '--format=posix',
-    '--pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime', name]);
-  const archive = gzipSync(await readFile(tarball), { level: 9 });
+  // Stage in the output directory so final publication is a rename on the same filesystem.
   await mkdir(output, { recursive: true });
-  const target = path.join(output, `${name}.tar.gz`);
-  await writeFile(target, archive);
-  await writeFile(`${target}.sha256`, `${createHash('sha256').update(archive).digest('hex')}  ${name}.tar.gz\n`);
+  const staged = await mkdtemp(path.join(output, '.pentad-release-'));
+  const filename = `${name}.tar.gz`;
+  const target = path.join(output, filename);
+  try {
+    const archive = path.join(staged, filename);
+    const digest = await writeArchive(work, archive);
+    await writeFile(`${archive}.sha256`, `${digest}  ${filename}\n`);
+    await rename(archive, target);
+    await rename(`${archive}.sha256`, `${target}.sha256`);
+  } finally {
+    await rm(staged, { recursive: true, force: true });
+  }
   console.log(`Packaged ${target}`);
 } finally {
   await rm(work, { recursive: true, force: true });

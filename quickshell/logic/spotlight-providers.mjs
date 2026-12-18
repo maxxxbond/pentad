@@ -15,8 +15,13 @@ const action = (id, label, shortcut = 'Enter', data = undefined) => {
   return result;
 };
 
+const normalizedQuery = query => String(query).toLowerCase().trim().slice(0, MAX_QUERY);
+
 export function fuzzyScore(query, target) {
-  const q = String(query).toLowerCase().trim().slice(0, MAX_QUERY);
+  return fuzzyScoreNormalized(normalizedQuery(query), target);
+}
+
+function fuzzyScoreNormalized(q, target) {
   const t = String(target).toLowerCase().trim().slice(0, 512);
   if (!q || !t) return 0;
   if (q === t) return 100;
@@ -40,7 +45,10 @@ export function fuzzyScore(query, target) {
 // A description or keyword counts only where one of its words begins with the query: letters
 // scattered across a long sentence ("text chat for gamers" for "ter") are not a match.
 export function wordStartScore(query, target) {
-  const q = String(query).toLowerCase().trim().slice(0, MAX_QUERY);
+  return wordStartScoreNormalized(normalizedQuery(query), target);
+}
+
+function wordStartScoreNormalized(q, target) {
   const t = String(target).toLowerCase().trim().slice(0, 512);
   if (!q || !t) return 0;
   if (q === t) return 100;
@@ -70,21 +78,29 @@ export function localMatchOrder(a, b) {
 export function searchIndexedApps(query, apps, layoutQueries = []) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!Array.isArray(apps)) return [];
+  const normalized = normalizedQuery(clean);
   const scored = [];
-  for (const app of apps.slice(0, MAX_APPS)) {
+  for (let i = 0; i < Math.min(apps.length, MAX_APPS); i++) {
+    const app = apps[i];
     if (!app || typeof app.id !== 'string' || typeof app.name !== 'string') continue;
-    const nameScore = fuzzyScore(clean, app.name) * 1.5;
-    const commentScore = app.comment ? wordStartScore(clean, app.comment) * 0.8 : 0;
-    const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, wordStartScore(clean, keyword)), 0) : 0;
+    if (!clean) {
+      // Home uses only the first 500 apps, then ranks them by history. Every text score is zero.
+      scored.push({ app, score: 0 });
+      if (scored.length === 500) break;
+      continue;
+    }
+    const nameScore = fuzzyScoreNormalized(normalized, app.name) * 1.5;
+    const commentScore = app.comment ? wordStartScoreNormalized(normalized, app.comment) * 0.8 : 0;
+    const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, wordStartScoreNormalized(normalized, keyword)), 0) : 0;
     const score = Math.round(Math.max(nameScore, commentScore, keywordScore));
-    if (score > 15 || !clean) scored.push({ app, score });
+    if (score > 15) scored.push({ app, score });
     else if (layoutQueries.length) {
       const match = layoutMatch(layoutQueries, app.name);
       if (match) scored.push({ app, score: match.score * 1.5, layoutQuery: match.layoutQuery });
     }
   }
-  scored.sort(localMatchOrder);
-  return scored.slice(0, clean ? 40 : 500).map(({ app, score, layoutQuery }) => ({
+  if (clean) scored.sort(localMatchOrder);
+  return (clean ? scored.slice(0, 40) : scored).map(({ app, score, layoutQuery }) => ({
     id: `app-${app.id}`, category: 'app', title: app.name, subtitle: app.comment || app.exec || '',
     icon: app.iconName || 'application-x-executable', score, layoutQuery,
     actions: [action('launch-app', `Launch ${app.name}`, 'Enter', { desktopId: app.id })],

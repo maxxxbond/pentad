@@ -99,7 +99,7 @@ A request's timeout counts from the moment the worker reads it, so time spent qu
 
 ### Cancellation
 
-A `cancel` for a queued request answers `cancelled` at once. For a running one, the job's child process groups are killed and its HTTP connection is closed; the job answers `cancelled` when it unwinds. A job that has not unwound 2 s later is answered anyway and finishes in the background. A timeout works the same way with the reason `timeout`. A cancel for an unknown or finished id is ignored. On the host side, `WorkerClient.cancel` settles a request that was never sent immediately, without involving the worker.
+A `cancel` for a queued request answers `cancelled` and releases its queue entry at once. For a running one, the job's child process groups are killed and its HTTP connection is closed; the job answers `cancelled` when it unwinds. A job that has not unwound 2 s later is answered anyway and finishes in the background. A timeout works the same way with the reason `timeout`. A cancel for an unknown or finished id is ignored. On the host side, `WorkerClient.cancel` settles a request that was never sent immediately, without involving the worker.
 
 ## The result cache
 

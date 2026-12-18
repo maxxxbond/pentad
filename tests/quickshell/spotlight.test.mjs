@@ -122,6 +122,86 @@ test('app fuzzy matching preserves acronym, prefix and bounded browse behavior',
   assert.equal(createAppsProvider([]).matches('  '), false);
 });
 
+test('home app browsing stops after filling its slice without scoring unseen entries', () => {
+  let scannedTail = false;
+  const entries = Array.from({ length: 501 }, (_, index) => ({ id: String(index), name: `App ${index}` }));
+  Object.defineProperty(entries[500], 'name', { get() { scannedTail = true; return 'Unseen'; } });
+  const result = searchIndexedApps('   ', [null, ...entries]);
+  assert.equal(result.length, 500);
+  assert.equal(result[499].id, 'app-499');
+  assert.equal(result[499].score, 0);
+  assert.equal(scannedTail, false);
+});
+
+const spotlightQml = readFileSync(new URL('../../quickshell/services/Spotlight.qml', import.meta.url), 'utf8');
+function spotlightFunction(name, context) {
+  const match = spotlightQml.match(new RegExp(`    function ${name}\\(([^)]*)\\) \\{(.*?)\\n    \\}`, 's'));
+  return vm.runInNewContext(`(function ${name}(${match[1]}) {${match[2]}})`, context);
+}
+
+test('Spotlight focuses windows through the active compositor', () => {
+  const calls = [];
+  const services = {
+    compositor: { hyprland: false, focusWindow(address) { calls.push(['foreign', address]); return true; } },
+    hyprland: { dispatch(lua, legacy) { calls.push(['hyprland', legacy]); } },
+  };
+  const focusWindow = spotlightFunction('focusWindow', { services });
+  assert.equal(focusWindow('0xa'), true);
+  assert.equal(focusWindow('invalid'), false);
+  assert.deepEqual(calls, [['foreign', '0xa']]);
+  services.compositor.hyprland = true;
+  assert.equal(focusWindow('0xb'), true);
+  assert.deepEqual(calls[1], ['hyprland', 'focuswindow address:0xb']);
+});
+
+test('Spotlight foreign sessions still exclude the focused window without advertising paste', () => {
+  const active = { address: '0xa', class: 'editor' };
+  const context = vm.createContext({
+    visible: false, Workspaces: { focusedOutput: () => ({ name: 'DP-1' }) },
+    Quickshell: { screens: [{ name: 'DP-1' }] },
+    services: {
+      compositor: { hyprland: false }, preview: true,
+      hyprland: { activeWindow: () => active },
+      navigation: { cancel() {} }, popups: { close() {} },
+    },
+    resetTimer: {}, pasteTimer: { stop() {} }, windowsEnabled: true,
+    session: { open() {} }, search() {}, loadHistory() {}, loadSources() {}, fileIndexAvailable: false,
+    currentWindows: () => [active, { address: '0xb' }], steamIconsRequested: true,
+  });
+  const toggle = spotlightFunction('toggle', context);
+  toggle();
+  assert.equal(context.pasteTarget, null);
+  assert.deepEqual(Array.from(context.windows, row => row.address), ['0xb']);
+  context.visible = false;
+  context.services.compositor.hyprland = true;
+  toggle();
+  assert.equal(context.pasteTarget, active);
+});
+
+test('a late unavailable index reply does not retry the old query or lose the current fallback', () => {
+  const index = [], fallback = [], accepted = [];
+  const context = vm.createContext({
+    fileIndexAvailable: true, services: {},
+    session: { current: token => token === 'current' },
+    fileIndex: { request(payload, reply) { index.push({ payload, reply }); } },
+    requestLatest(key, payload, reply) { fallback.push({ key, payload, reply }); },
+    accept(token) { accepted.push(token); },
+  });
+  const findFiles = spotlightFunction('findFiles', context);
+  findFiles('old', 'old');
+  findFiles('new', 'current');
+  index[0].reply({ ok: false, reason: 'unavailable' });
+  assert.equal(fallback.length, 0);
+  // An overlapping status probe may mark the live index unavailable first.
+  context.fileIndexAvailable = false;
+  index[1].reply({ ok: false, reason: 'unavailable' });
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].payload.query, 'new');
+  fallback[0].reply({ ok: true, files: ['/sample'] });
+  assert.deepEqual(context.files, ['/sample']);
+  assert.deepEqual(accepted, ['current']);
+});
+
 test('app search ignores letters scattered through descriptions and keywords', () => {
   const apps = [
     { id: 'discord.desktop', name: 'Discord', comment: 'All-in-one cross-platform voice and text chat for gamers', keywords: ['chat'] },

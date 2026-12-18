@@ -13,6 +13,7 @@ ContinuousSurface {
     property bool horizontal: true
     property bool busy: false
     property string pendingAction: ''
+    property string failedAction: ''
     property bool copied: false
     readonly property int padding: Metrics.space2 - 2
     readonly property real thickness: Metrics.controlSmall + 2 * padding
@@ -124,6 +125,9 @@ ContinuousSurface {
                     helpText: slot.primary ? root.help(accessibleName, 'accept') : slot.modelData.id === 'save' ? root.help(accessibleName, 'save') : accessibleName
                     checked: root.activeAction === slot.modelData.id
                     pending: root.busy && root.pendingAction === slot.modelData.id
+                    error: root.failedAction === slot.modelData.id
+                    feedbackDescription: pending ? root.services.text(slot.primary ? 'Copying…' : 'In progress')
+                        : error ? root.services.text('Error') : confirmed ? root.services.text('Copied') : ''
                     requestedEnabled: !root.busy
                     onClicked: root.actionChosen(slot.modelData.id)
                 }

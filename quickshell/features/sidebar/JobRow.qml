@@ -160,18 +160,14 @@ Item {
     }
     Row {
         id: extraButtons
-        anchors { right: action.left; rightMargin: row.extras ? Metrics.space1 : 0; verticalCenter: parent.verticalCenter }
+        anchors { right: action.left; rightMargin: row.extras || stashButton.feedbackActive ? Metrics.space1 : 0; verticalCenter: parent.verticalCenter }
         spacing: Metrics.space1
-        PentadButton {
+        KeepInStashButton {
+            id: stashButton
             objectName: 'activity-keep-in-stash'
-            visible: row.extras && !!row.services.shelf
-            controlHeight: Metrics.controlSmall
-            width: Metrics.controlSmall
-            iconSource: row.icon('stash/push-pin')
-            iconSize: Metrics.panelIcon
-            accessibleName: row.t('Keep in Stash')
-            onClicked: row.services.shelf.addUris(row.job.outputs.map(item => item.uri))
-            PentadToolTip { visible: parent.hovered; text: parent.accessibleName }
+            visible: (row.extras || feedbackActive) && !!row.services.shelf
+            services: row.services
+            uris: row.hasFiles ? row.job.outputs.map(item => item.uri) : []
         }
         PentadButton {
             objectName: 'activity-use-in-tool'

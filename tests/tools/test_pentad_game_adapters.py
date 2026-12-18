@@ -10,6 +10,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 sys.path.insert(0, str(TOOLS))
@@ -394,6 +395,42 @@ class RunTests(Fixture):
             handle.write("[CHAT] Steve has reached the goal [Ünïcode]\n".encode("utf-16-le"))
         found = self.lines(out, 2)
         self.assertEqual(found[1]["event"]["label"], "Ünïcode")
+
+    def test_an_unchanged_open_log_only_stats_the_path_once(self):
+        path = self.base / "test.log"
+        path.write_text("first line\n")
+        manifest = rules.validate(log_manifest())
+        with patch.object(adapters, "resolve_file", return_value=path):
+            tail = adapters.Tail(manifest["sources"][0], manifest, adapters.Inbox(), self.env)
+            self.addCleanup(tail.close)
+            tail.poll()
+            with patch.object(adapters.os, "stat", wraps=adapters.os.stat) as stat, \
+                    patch.object(adapters.os, "fstat", wraps=adapters.os.fstat) as fstat:
+                tail.poll()
+            stat.assert_called_once_with(path)
+            fstat.assert_not_called()
+
+    def test_shutdown_closes_the_active_log_handle(self):
+        path = self.base / "home" / "game" / "logs" / "latest.log"
+        path.parent.mkdir(parents=True)
+        path.write_text("Setting user: Steve\n")
+        local = self.base / "data" / "pentad" / "adapters" / "someone.minecraft"
+        local.mkdir(parents=True)
+        (local / "manifest.json").write_text(json.dumps(log_manifest()))
+        stop = threading.Event()
+        poll = adapters.Tail.poll
+        handles = []
+
+        def poll_once(tail):
+            poll(tail)
+            handles.append(tail.handle)
+            stop.set()
+
+        with patch.object(adapters.Tail, "poll", poll_once):
+            self.assertEqual(adapters.run("someone.minecraft", env=self.env, stdout=io.StringIO(), stop=stop), 0)
+        self.assertEqual(len(handles), 1)
+        self.addCleanup(handles[0].close)
+        self.assertTrue(handles[0].closed)
 
     def test_a_changed_adapter_does_not_run(self):
         self.install()

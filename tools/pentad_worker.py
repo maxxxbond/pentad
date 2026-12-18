@@ -78,7 +78,6 @@ import importlib
 import json
 import mimetypes
 import os
-import queue
 import re
 import signal
 import stat
@@ -87,6 +86,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections import deque
 from pathlib import Path
 
 # Sibling modules live next to this file. `python3 -I` leaves the script directory off
@@ -293,7 +293,7 @@ class Server:
         self.changed = threading.Condition(self.lock)
         self.pending = {}
         self.live = set()
-        self.jobs = queue.SimpleQueue()
+        self.jobs = deque()  # Protected by self.lock, alongside pending.
         self.reading = False
         self.stopping = False
         self.finished = False
@@ -340,6 +340,11 @@ class Server:
         with self.lock:
             if self.pending.get(request.id) is request:
                 del self.pending[request.id]
+            # A request cancelled before it starts should not hold its payload until a slot frees.
+            try:
+                self.jobs.remove(request)
+            except ValueError:
+                pass  # The worker already took it.
             if result.get('ok'):
                 self.counts['completed'] += 1
                 if result.get('cached'):
@@ -379,9 +384,13 @@ class Server:
 
     def _job_loop(self):
         while True:
-            request = self.jobs.get()
-            if request is None:
-                return
+            request = None  # Release the previous job's payload before waiting.
+            with self.lock:
+                while not self.jobs and not self.finished:
+                    self.changed.wait()
+                if self.finished:
+                    return
+                request = self.jobs.popleft()
             if self.stopping:
                 request.stop('service-stopped')
                 continue
@@ -560,11 +569,11 @@ class Server:
             else:
                 request = Request(self, ident, op, handler, payload, timeout_s)
                 self.pending[ident] = request
+                self.jobs.append(request)
                 self.changed.notify_all()
         if request is None:
             self.write_result(ident, failure('busy', 'The worker queue is full'))
             return
-        self.jobs.put(request)
 
     # --- lifetime -------------------------------------------------------------
 
@@ -586,8 +595,6 @@ class Server:
             request.scope.kill_children()
         if stuck:
             log(f'{len(stuck)} job(s) did not stop in time')
-        for _ in range(MAX_RUNNING):
-            self.jobs.put(None)
         with self.lock:
             self.finished = True
             self.changed.notify_all()

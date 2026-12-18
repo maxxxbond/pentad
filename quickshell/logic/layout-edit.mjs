@@ -51,14 +51,23 @@ export function sections(widgets, catalog) {
 // The tray: every widget that can be placed, tools excluded (they live in the tools sheet).
 // Each entry: moduleId, name, icon, purpose, zones (where it may go), placed (where it is now).
 export function trayEntries(widgets, catalog) {
-  const list = listOf(widgets);
+  const placements = new Map();
+  for (const placement of listOf(widgets)) {
+    if (placement?.enabled !== true) continue;
+    const id = placement.moduleId;
+    const manifest = manifestOf(catalog, id);
+    if (!manifest || manifest.tool) continue;
+    if (!placements.has(id)) placements.set(id, new Set());
+    const zones = placements.get(id);
+    for (const slot of occupiedSlots(manifest, placement)) zones.add(slot.zone);
+  }
   const result = [];
   for (const id of Object.keys(isObject(catalog) ? catalog : {}).sort()) {
     const manifest = manifestOf(catalog, id);
     if (!manifest || manifest.tool) continue;
     const meta = widgetMeta(manifest);
-    const placed = zoneIds.filter(zone => list.some(placement => placement && placement.enabled === true && placement.moduleId === id
-      && occupiedSlots(manifest, placement).some(item => item.zone === zone)));
+    const zones = placements.get(id);
+    const placed = zones ? zoneIds.filter(zone => zones.has(zone)) : [];
     result.push({ moduleId: id, name: manifest.name, icon: meta.icon, purpose: meta.purpose, zones: allowedZones(manifest), placed });
   }
   return result;

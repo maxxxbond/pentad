@@ -41,12 +41,7 @@ Loader {
                     services.navigation.cancel();
                 if (services.spotlight && services.spotlight.visible)
                     services.spotlight.close();
-                window.screen = window.focusedScreen();
-            }
-
-            function focusedScreen() {
-                const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
-                return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
+                window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens);
             }
 
             // The game shows through faintly, so the hub reads as a layer over it. The surface color is

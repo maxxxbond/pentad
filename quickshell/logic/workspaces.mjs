@@ -32,6 +32,13 @@ export function focusedOutput(state) {
     }) || null;
 }
 
+// A surface that follows focus must not appear on an unrelated screen if its output
+// disappears. Callers with an explicit target or a first-screen fallback decide that separately.
+export function focusedScreen(state, screens) {
+    const output = focusedOutput(state);
+    return screens.find(screen => !!output && screen.name === output.name) || null;
+}
+
 export function workspacesForOutput(state, outputId) {
     var output = state.outputs.find(function(item) {
         return item.id === String(outputId) || item.name === String(outputId);

@@ -234,23 +234,42 @@ def expand(start, rule: str, until_limit, local, since=None) -> list:
         return to_datetime(moment, local) > until_limit
 
     step = 0
-    while len(results) < MAX_INSTANCES and step < 50000:
+    week_start = None
+    if freq == "WEEKLY":
+        week_start = start - timedelta(days=start.weekday())
+        days = sorted({weekday for _, weekday in byday}) or [start.weekday()]
+    if since is not None and freq in ("DAILY", "WEEKLY"):
+        # Whole periods before the window cannot overlap it; `since` already includes the
+        # event duration. Use the event's calendar days, not elapsed 24-hour spans across DST.
+        viewing_day = since.astimezone(local if is_date else start.tzinfo).date()
+        if freq == "DAILY":
+            start_day = start if is_date else start.date()
+            step = max(0, (viewing_day - start_day).days // interval)
+            seen = step
+        else:
+            week_day = week_start if is_date else week_start.date()
+            step = max(0, (viewing_day - week_day).days // (7 * interval))
+            if step:
+                seen = sum(day >= start.weekday() for day in days) + (step - 1) * len(days)
+        if step and count is not None and seen >= count:
+            return []
+    last_step = step + 50000
+    while len(results) < MAX_INSTANCES and step < last_step:
         if freq == "DAILY":
             moment = start + timedelta(days=step * interval)
             if beyond(moment) or not accept(moment):
                 break
         elif freq == "WEEKLY":
-            week_start = start - timedelta(days=start.weekday()) + timedelta(weeks=step * interval)
-            days = sorted({weekday for _, weekday in byday}) or [start.weekday()]
+            week = week_start + timedelta(weeks=step * interval)
             stop = False
             for weekday in days:
-                moment = week_start + timedelta(days=weekday)
+                moment = week + timedelta(days=weekday)
                 if moment < start:
                     continue
                 if beyond(moment) or not accept(moment):
                     stop = True
                     break
-            if stop or beyond(week_start):
+            if stop or beyond(week):
                 break
         elif freq in ("MONTHLY", "YEARLY"):
             months = step * interval * (12 if freq == "YEARLY" else 1)

@@ -49,10 +49,11 @@ HubTab {
     readonly property var phoneService: services.phone || null
     readonly property var phone: phoneService ? phoneService.primary : null
     rows: recap ? [[saveWeek].concat(phoneWeek.visible ? [phoneWeek] : [])] : []
-    // The picture saved last ('' before), and what the buttons say: '', 'saving', 'saved', 'failed',
-    // 'sending', 'sent' or 'not-sent'.
+    // The originating action owns the feedback even when sending first needs to render the card.
     property string weekPicture: ''
     property string weekState: ''
+    property string weekAction: ''
+    readonly property bool weekBusy: weekState === 'saving' || weekState === 'sending'
     function holdPhone() {
         if (!phoneService)
             return;
@@ -75,27 +76,41 @@ HubTab {
     // Draws the card at twice its size into the clips folder; `then(path)` runs once it is written.
     function saveCard(then) {
         const folder = replay && replay.directory ? String(replay.directory) : '';
-        if (!recap || !folder || weekState === 'saving') {
-            if (!folder) weekState = 'failed';
-            return;
+        if (weekBusy) return false;
+        weekAction = typeof then === 'function' ? 'phone' : 'save';
+        weekPicture = '';
+        if (!recap || !folder) {
+            weekState = 'failed';
+            return false;
         }
         const path = folder + '/week-' + recap.from + '.png';
         weekState = 'saving';
-        weekCard.grabToImage(function (result) {
-            const ok = result.saveToFile(path);
+        const started = weekCard.grabToImage(function (result) {
+            const ok = !!result && result.saveToFile(path);
             root.weekPicture = ok ? path : '';
             root.weekState = ok ? 'saved' : 'failed';
-            if (ok && typeof root.replay.refreshCaptures === 'function') root.replay.refreshCaptures();
+            if (ok && root.replay && typeof root.replay.refreshCaptures === 'function') root.replay.refreshCaptures();
             if (ok && typeof then === 'function') then(path);
         }, Qt.size(weekCard.width * 2, weekCard.height * 2));
+        if (!started) weekState = 'failed';
+        return started;
     }
     function sendCard() {
-        if (!PhoneLogic.can(phone, 'share') || weekState === 'saving' || weekState === 'sending')
-            return;
-        saveCard(function (path) {
+        if (weekBusy || !PhoneLogic.can(phone, 'share') || !phoneService)
+            return false;
+        const service = phoneService;
+        const deviceId = phone.id;
+        return saveCard(function (path) {
+            const target = service.state?.devices?.find(item => item.id === deviceId)
+                || (root.phone?.id === deviceId ? root.phone : null);
+            if (!PhoneLogic.can(target, 'share')) {
+                root.weekState = 'not-sent';
+                return;
+            }
             root.weekState = 'sending';
-            root.phoneService.share(root.phone.id, [Rules.fileUri(path)], function (result) {
-                root.weekState = result && result.ok ? 'sent' : 'not-sent';
+            service.share(deviceId, [Rules.fileUri(path)], function (result) {
+                // The KDE Connect acknowledgement says it accepted the request, not that it arrived.
+                root.weekState = result && result.ok ? 'requested' : 'not-sent';
             });
         });
     }
@@ -294,8 +309,12 @@ HubTab {
                 iconRasterScale: root.zoom
                 variant: 'primary'
                 leadingIcon: Qt.resolvedUrl('../../assets/icons/material/screenshot/save-symbolic.svg')
-                text: root.weekState === 'saving' ? root.t('Saving…') : root.weekState === 'saved' ? root.t('Saved to clips') : root.weekState === 'failed' ? root.t('Not saved') : root.t('Save picture')
-                enabled: root.weekState !== 'saving' && root.weekState !== 'sending'
+                text: root.weekAction === 'save' && root.weekState === 'saved' ? root.t('Saved to clips')
+                    : error ? root.t('Not saved') : root.t('Save picture')
+                pending: root.weekAction === 'save' && root.weekBusy
+                error: root.weekAction === 'save' && root.weekState === 'failed'
+                requestedEnabled: !root.weekBusy
+                Accessible.description: pending ? root.t('Saving…') : error ? root.t('Not saved') : ''
                 onClicked: root.saveCard(null)
                 HubFocusRing { shown: root.focusedItem === saveWeek }
             }
@@ -303,17 +322,21 @@ HubTab {
                 id: phoneWeek
                 iconRasterScale: root.zoom
                 variant: 'quiet'
-                visible: PhoneLogic.can(root.phone, 'share')
+                visible: PhoneLogic.can(root.phone, 'share') || (root.weekAction === 'phone' && root.weekState !== '')
                 leadingIcon: Qt.resolvedUrl('../../assets/icons/material/devices/smartphone-symbolic.svg')
-                text: root.weekState === 'sending' ? root.t('Sending…') : root.weekState === 'sent' ? root.t('Sent') : root.weekState === 'not-sent' ? root.t('Not sent') : root.t('To phone')
-                accessibleName: root.t('Send this file to {name}', { name: root.phone ? root.phone.name : '' })
-                enabled: root.weekState !== 'saving' && root.weekState !== 'sending'
+                text: root.weekState === 'requested' ? root.t('Share requested') : error ? root.t('Not sent') : root.t('To phone')
+                accessibleName: root.phone ? root.t('Send this file to {name}', { name: root.phone.name }) : root.t('To phone')
+                pending: root.weekAction === 'phone' && root.weekBusy
+                error: root.weekAction === 'phone' && (root.weekState === 'failed' || root.weekState === 'not-sent')
+                requestedEnabled: !root.weekBusy && PhoneLogic.can(root.phone, 'share')
+                Accessible.description: pending ? root.t('Sending…') : error ? root.t('Not sent')
+                    : root.weekState === 'requested' ? root.t('Share requested') : ''
                 onClicked: root.sendCard()
                 HubFocusRing { shown: root.focusedItem === phoneWeek }
             }
         }
         Timer {
-            running: root.weekState === 'saved' || root.weekState === 'failed' || root.weekState === 'sent' || root.weekState === 'not-sent'
+            running: root.presented && (root.weekState === 'saved' || root.weekState === 'failed' || root.weekState === 'requested' || root.weekState === 'not-sent')
             interval: 3000
             onTriggered: root.weekState = ''
         }
