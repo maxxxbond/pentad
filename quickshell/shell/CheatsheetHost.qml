@@ -56,7 +56,7 @@ Loader {
                     services.navigation.cancel();
                 if (services.spotlight && services.spotlight.visible)
                     services.spotlight.close();
-                window.screen = window.focusedScreen();
+                window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens);
                 if (services.popups && typeof services.popups.hostVisibility === 'function')
                     services.popups.hostVisibility('cheatsheet', true);
             }
@@ -64,11 +64,6 @@ Loader {
                 const popups = window.services.popups;
                 if (popups && typeof popups.hostVisibility === 'function')
                     popups.hostVisibility('cheatsheet', false);
-            }
-
-            function focusedScreen() {
-                const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
-                return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
             }
 
             MouseArea {

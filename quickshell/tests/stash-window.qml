@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.services
 import qs.features.shelf
+import qs.features.sidebar
 import qs.shell
 import qs.theme
 import "../logic/stash-view.mjs" as StashLogic
@@ -113,6 +114,9 @@ ShellRoot {
     property FakeConfig hostConfig: FakeConfig { seed: root.hostSeed }
     property FakeServices hostServices: FakeServices { config: root.hostConfig }
     property var hostStart: ({})
+    property FakeConfig feedbackConfig: FakeConfig {}
+    property FakeServices feedbackServices: FakeServices { config: root.feedbackConfig }
+    property var feedbackUris: [file('/Documents/first.txt')]
 
     StashHost { id: host; services: root.hostServices }
 
@@ -129,6 +133,14 @@ ShellRoot {
             onCloseRequested: root.closes++
         }
         StashView { id: emptyView; x: 540; width: 520; height: 420; services: root.emptyServices; framed: true }
+        KeepInStashButton {
+            id: keepFeedback
+            x: 540
+            y: 460
+            visible: root.phase >= 25
+            services: root.feedbackServices
+            uris: root.feedbackUris
+        }
     }
 
     function find(item, name) {
@@ -516,6 +528,38 @@ ShellRoot {
                 root.hostServices.stash.dragging = true;
                 root.hostServices.stash.hide();
                 root.check('hide-ends-export', !root.hostServices.stash.exporting && !root.hostServices.stash.dragging && !host.item);
+                root.phase = 25;
+            } else if (root.phase === 25 && root.settled(root.feedbackServices.shelf.ready)) {
+                const started = keepFeedback.keep();
+                root.feedbackServices.shelf.commandFinished('unrelated-request', { ok: true });
+                root.check('keep-shows-only-its-own-pending-and-refuses-repeat', started && keepFeedback.pending
+                    && !keepFeedback.enabled && !keepFeedback.kept && !keepFeedback.keep() && root.feedbackConfig.saves === 1);
+                root.phase = 26;
+            } else if (root.phase === 26 && root.settled(!keepFeedback.pending)) {
+                const stored = root.feedbackServices.shelf.entries.some(entry => entry.uri === root.feedbackUris[0]);
+                root.check('keep-confirms-after-write-ack', keepFeedback.kept && !keepFeedback.error && stored);
+                keepFeedback.keep();
+                root.phase = 27;
+            } else if (root.phase === 27 && root.settled(!keepFeedback.pending)) {
+                root.check('keep-already-in-stash-confirms-without-write', keepFeedback.kept && root.feedbackConfig.saves === 1);
+                root.feedbackUris = [root.file('/Documents/second.txt')];
+                root.feedbackConfig.failSaves = 1;
+                keepFeedback.keep();
+                root.phase = 28;
+            } else if (root.phase === 28 && root.settled(!keepFeedback.pending)) {
+                root.check('keep-failure-is-not-success-and-can-retry', keepFeedback.error && !keepFeedback.kept && keepFeedback.enabled
+                    && !root.feedbackServices.shelf.entries.some(entry => entry.uri === root.feedbackUris[0]));
+                keepFeedback.keep();
+                root.check('keep-retry-clears-error-before-ack', keepFeedback.pending && !keepFeedback.error);
+                root.phase = 29;
+            } else if (root.phase === 29 && root.settled(!keepFeedback.pending)) {
+                root.check('keep-retry-presents-real-success', keepFeedback.kept && !keepFeedback.error);
+                root.feedbackUris = [root.file('/Documents/third.txt')];
+                keepFeedback.keep();
+                const oldId = keepFeedback.requestId;
+                root.feedbackUris = [root.file('/Documents/fourth.txt')];
+                root.feedbackServices.shelf.commandFinished(oldId, { ok: true });
+                root.check('keep-retargeting-ignores-previous-ack', !!oldId && !keepFeedback.pending && !keepFeedback.kept);
                 root.finish();
                 stop();
             }

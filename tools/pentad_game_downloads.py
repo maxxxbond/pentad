@@ -31,20 +31,37 @@ SHADER_PROCESS = 'fossilize_repla'  # comm is cut at 15 characters
 SHADER_CACHE = re.compile(r'/shadercache/(\d{1,12})(?:/|$)')
 
 
-def steam_running(proc=Path('/proc')):
+def steam_processes(proc):
+    """Read each process name once and inspect cmdline only for shader workers."""
+    running, workers = False, []
     try:
-        entries = list(proc.iterdir())
+        for entry in proc.iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                name = (entry / 'comm').read_text(errors='replace').strip()
+            except OSError:
+                continue  # The process can exit between listing and reading it.
+            if name in STEAM_NAMES:
+                running = True
+            elif name == SHADER_PROCESS:
+                workers.append(entry)
     except OSError:
-        return False
-    for entry in entries:
-        if not entry.name.isdigit():
-            continue
+        return False, []
+    if not running:
+        return False, []
+    appids = []
+    for worker in workers:
         try:
-            if (entry / 'comm').read_text(errors='replace').strip() in STEAM_NAMES:
-                return True
+            command = (worker / 'cmdline').read_bytes().replace(b'\0', b' ').decode('utf-8', 'replace')
         except OSError:
             continue
-    return False
+        match = SHADER_CACHE.search(command)
+        if match and match.group(1) not in appids:
+            appids.append(match.group(1))
+            if len(appids) == 8:
+                break
+    return True, appids
 
 
 def libraries():
@@ -63,7 +80,8 @@ def libraries():
             folders = vdf(listing.read_text(errors='replace')) if listing.is_file() else {}
         except OSError:
             folders = {}
-        for entry in (folders.get('libraryfolders') or {}).values():
+        entries = folders.get('libraryfolders')
+        for entry in entries.values() if isinstance(entries, dict) else ():
             if isinstance(entry, dict) and isinstance(entry.get('path'), str) and entry['path'].startswith('/'):
                 found.append(Path(entry['path']))
     unique, seen = [], set()
@@ -78,8 +96,9 @@ def libraries():
     return unique
 
 
-def downloading():
-    games = []
+def library_activity(shader_appids):
+    """Use the same manifest snapshot for download progress and shader titles."""
+    games, shader_titles = [], dict.fromkeys(shader_appids)
     for library in libraries():
         try:
             manifests = sorted((library / 'steamapps').glob('appmanifest_*.acf'))[:4096]
@@ -87,15 +106,22 @@ def downloading():
             continue
         for manifest in manifests:
             try:
-                state = vdf(manifest.read_text(errors='replace')).get('AppState') or {}
+                state = vdf(manifest.read_text(errors='replace')).get('AppState')
             except OSError:
-                continue
-            appid, title = str(state.get('appid', '')), str(state.get('name', '')).strip()
-            flags = int(state['StateFlags']) if str(state.get('StateFlags', '')).isdigit() else 0
+                state = None
+            if not isinstance(state, dict):
+                state = {}
+            title = str(state.get('name', '')).strip()
+            if shader_titles:
+                manifest_id = manifest.stem.removeprefix('appmanifest_')
+                # Keep the first library's answer, including a missing or unreadable title.
+                if manifest_id in shader_titles and shader_titles[manifest_id] is None:
+                    shader_titles[manifest_id] = title
+            appid, flags = str(state.get('appid', '')), number(state, 'StateFlags')
             if not appid.isdigit() or STEAM_TOOLS.match(title) or flags & UPDATE_PAUSED or not flags & BUSY:
                 continue
             games.append(dict(appid=appid, title=title, art=art(appid), **progress(state, flags)))
-    return games
+    return games, [dict(appid=appid, title=title or '') for appid, title in shader_titles.items()]
 
 
 def art(appid):
@@ -115,7 +141,10 @@ def art(appid):
 
 def number(state, key):
     value = str(state.get(key, ''))
-    return int(value) if value.isdigit() else 0
+    try:
+        return int(value) if value.isdecimal() else 0
+    except ValueError:
+        return 0
 
 
 def progress(state, flags):
@@ -130,57 +159,10 @@ def progress(state, flags):
     return dict(done=min(done, total), total=total, phase=phase)
 
 
-def titles():
-    found = {}
-    for library in libraries():
-        try:
-            manifests = sorted((library / 'steamapps').glob('appmanifest_*.acf'))[:4096]
-        except OSError:
-            continue
-        for manifest in manifests:
-            appid = manifest.stem.removeprefix('appmanifest_')
-            if appid.isdigit() and appid not in found:
-                found[appid] = manifest
-    return found
-
-
-def shaders(proc=Path('/proc'), manifests=None):
-    """Games whose shaders Steam is processing now: fossilize_replay runs on their shader cache."""
-    appids = []
-    try:
-        entries = list(proc.iterdir())
-    except OSError:
-        return []
-    for entry in entries:
-        if not entry.name.isdigit():
-            continue
-        try:
-            if (entry / 'comm').read_text(errors='replace').strip() != SHADER_PROCESS:
-                continue
-            command = (entry / 'cmdline').read_bytes().replace(b'\0', b' ').decode('utf-8', 'replace')
-        except OSError:
-            continue
-        match = SHADER_CACHE.search(command)
-        if match and match.group(1) not in appids:
-            appids.append(match.group(1))
-    if not appids:
-        return []
-    manifests = titles() if manifests is None else manifests
-    games = []
-    for appid in appids[:8]:
-        title = ''
-        try:
-            if appid in manifests:
-                title = str((vdf(manifests[appid].read_text(errors='replace')).get('AppState') or {}).get('name', '')).strip()
-        except OSError:
-            pass
-        games.append(dict(appid=appid, title=title))
-    return games
-
-
-def main():
-    running = steam_running()
-    print(json.dumps(dict(steam=running, downloading=downloading() if running else [], shaders=shaders() if running else [])))
+def main(proc=Path('/proc')):
+    running, shader_appids = steam_processes(proc)
+    downloads, shaders = library_activity(shader_appids) if running else ([], [])
+    print(json.dumps(dict(steam=running, downloading=downloads, shaders=shaders)))
     return 0
 
 

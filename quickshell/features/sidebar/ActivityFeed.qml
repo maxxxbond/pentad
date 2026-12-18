@@ -500,6 +500,7 @@ Item {
                     // What a run saved or made is its result: the one fact in the colour of success.
                     factColor: parts.lead !== '' || job.text ? Theme.tokens.success : Theme.tokens.textMuted
                     at: job.finishedAt
+                    pinEdge: stashButton.feedbackActive
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
                     mark: Rectangle {
@@ -525,12 +526,12 @@ Item {
                         onActivated: Qt.openUrlExternally(done.job.outputs[0].uri)
                     }
                     edge: [
-                        EdgeButton {
+                        KeepInStashButton {
+                            id: stashButton
                             objectName: 'activity-keep-in-stash'
                             visible: done.hasFiles && !!root.services.shelf
-                            symbol: 'stash/push-pin'
-                            accessibleName: root.t('Keep in Stash')
-                            onClicked: root.services.shelf.addUris(done.job.outputs.map(item => item.uri))
+                            services: root.services
+                            uris: done.hasFiles ? done.job.outputs.map(item => item.uri) : []
                         },
                         EdgeButton {
                             objectName: 'activity-show'

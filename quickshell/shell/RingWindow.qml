@@ -46,7 +46,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     onClosed: window.ring.close()
     Component.onCompleted: {
-        window.screen = window.focusedScreen();
+        window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens);
         window.openedAt = Date.now();
         if (pointer.containsMouse)
             window.place(pointer.mouseX, pointer.mouseY);
@@ -55,10 +55,6 @@ PanelWindow {
         placeFallback.start();
     }
 
-    function focusedScreen() {
-        const focused = Workspaces.focusedOutput(window.services.hyprland ? window.services.hyprland.state : null);
-        return Quickshell.screens.find(screen => !!focused && screen.name === focused.name) || null;
-    }
     function place(x, y) {
         if (window.placed)
             return;

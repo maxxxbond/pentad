@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     focusedOutput,
+    focusedScreen,
     isPlayChoice,
     workspaceChoiceAtSlot,
     workspaceChoicesForOutput,
@@ -135,6 +136,20 @@ test('the focused output is read from a ready desktop only', () => {
     assert.equal(focusedOutput({ kind: 'ready', value: { outputs: [], focusedOutputId: '' } }), null);
     assert.equal(focusedOutput({ kind: 'loading' }), null);
     assert.equal(focusedOutput(null), null);
+});
+
+test('focused surfaces select the first screen matching the output name, never an unrelated fallback', () => {
+    const display = { name: 'HDMI-A-1', width: 1920 };
+    const duplicate = { name: display.name, width: 1080 };
+    const other = { name: 'DP-1' };
+    const ready = { kind: 'ready', value: { ...state, focusedOutputId: '1' } };
+    assert.equal(focusedScreen(ready, [other, display, duplicate]), display);
+    assert.equal(focusedScreen(ready, [other, duplicate, display]), duplicate);
+    assert.equal(focusedScreen(ready, [other]), null, 'the focused output disappeared from the screen list');
+    assert.equal(focusedScreen(ready, []), null);
+    assert.equal(focusedScreen({ kind: 'loading' }, [other]), null);
+    assert.equal(focusedScreen(undefined, [other]), null);
+    assert.equal(focusedScreen({ kind: 'ready', value: { ...state, focusedOutputId: 'missing' } }, [other]), null);
 });
 
 test('the bar names the focused window, or the desktop when the visible workspace is empty', async () => {

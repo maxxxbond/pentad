@@ -205,16 +205,11 @@ Item {
                     onClicked: Qt.openUrlExternally(Files.parentUri(root.first.uri))
                     PentadToolTip { visible: parent.hovered; text: parent.accessibleName }
                 }
-                PentadButton {
+                KeepInStashButton {
                     visible: !!root.services.shelf
-                    controlHeight: Metrics.controlSmall
-                    width: Metrics.controlSmall
+                    services: root.services
+                    uris: root.outputs.map(item => item.uri)
                     restFill: root.glass
-                    iconSource: root.icon('stash/push-pin')
-                    iconSize: Metrics.panelIcon
-                    accessibleName: root.t('Keep in Stash')
-                    onClicked: root.services.shelf.addUris(root.outputs.map(item => item.uri))
-                    PentadToolTip { visible: parent.hovered; text: parent.accessibleName }
                 }
                 PentadButton {
                     visible: root.handoffTargets.length > 0

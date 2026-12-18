@@ -111,6 +111,28 @@ class RecurrenceTests(unittest.TestCase):
                          ["2026-12-%02d" % day for day in range(1, 8)])
         self.assertEqual({event["title"] for event in events}, {"Standup"})
 
+    def test_daily_rule_older_than_scan_limit_still_reaches_the_window(self):
+        starts = self.starts("UID:old\nDTSTART;VALUE=DATE:18800101\nRRULE:FREQ=DAILY\nSUMMARY:Historic",
+                             start="2026-12-01", days=3)
+        self.assertEqual(starts, ["2026-12-01", "2026-12-02", "2026-12-03"])
+
+    def test_daily_fast_forward_preserves_count_and_overlapping_events(self):
+        text = ics(
+            "UID:interval\nDTSTART;VALUE=DATE:20001202\nDURATION:P2D\n"
+            "RRULE:FREQ=DAILY;INTERVAL=2;COUNT=4749\nSUMMARY:Shift",
+            "UID:ended\nDTSTART;VALUE=DATE:20001201\nDURATION:P2D\n"
+            "RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20001209\nSUMMARY:Ended",
+        )
+        events = calendar.events_from_ics(text, *window(days=9), LOCAL)
+        self.assertEqual([(event["uid"], event["start"]) for event in events],
+                         [("interval", "2026-11-30"), ("interval", "2026-12-02")])
+
+    def test_weekly_fast_forward_counts_only_valid_days_in_the_first_week(self):
+        starts = self.starts("UID:w\nDTSTART:20200103T220000Z\nDURATION:PT1H\n"
+                             "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR;COUNT=5\nSUMMARY:Late call",
+                             start="2020-02-01", days=29)
+        self.assertEqual(starts, ["2020-02-01T00:00:00+02:00"])
+
     def test_a_broken_event_does_not_take_the_calendar_down(self):
         text = ics(
             "UID:mixed\nDTSTART;VALUE=DATE:20261203\nDTEND:20261203T100000Z\nSUMMARY:Mixed",

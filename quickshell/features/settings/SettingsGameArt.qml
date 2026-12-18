@@ -53,6 +53,9 @@ Item {
                 anchors.right: parent ? parent.right : undefined
                 controlHeight: Metrics.controlSmall
                 pending: root.installing
+                pendingProgress: root.installing && root.launch.cutoutProgress > 0 ? root.launch.cutoutProgress : -1
+                keepPendingLabel: true
+                feedbackDescription: root.installing ? text : ""
                 requestedEnabled: !root.installing && !root.services.preview
                 text: root.buttonText()
                 onClicked: root.launch.installCutouts()

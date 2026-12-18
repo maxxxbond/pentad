@@ -40,7 +40,9 @@ class GameDownloadsTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_lists_running_downloads_in_every_library_but_not_paused_ones_or_tools(self):
-        titles = sorted(game['title'] for game in downloads.downloading())
+        games, shaders = downloads.library_activity([])
+        titles = sorted(game['title'] for game in games)
+        self.assertEqual(shaders, [])
         self.assertEqual(titles, ['Counter-Strike 2', 'Dota 2'])
 
     def test_reads_the_library_only_while_steam_runs(self):
@@ -48,14 +50,12 @@ class GameDownloadsTest(unittest.TestCase):
         (proc / '12').mkdir(parents=True)
         (proc / '12' / 'comm').write_text('bash\n')
         (proc / 'self').mkdir()
-        self.assertFalse(downloads.steam_running(proc))
-        (proc / '34').mkdir()
-        (proc / '34' / 'comm').write_text('steamwebhelper\n')
-        self.assertTrue(downloads.steam_running(proc))
-        self.assertFalse(downloads.steam_running(self.home / 'missing'))
-        with patch.object(downloads, 'steam_running', return_value=False), \
+        self.assertEqual(downloads.steam_processes(proc), (False, []))
+        self.assertEqual(downloads.steam_processes(self.home / 'missing'), (False, []))
+        with patch.object(downloads, 'libraries') as libraries, \
                 patch('sys.stdout', new_callable=io.StringIO) as out:
-            downloads.main()
+            downloads.main(proc)
+            libraries.assert_not_called()
         self.assertEqual(json.loads(out.getvalue()), {'steam': False, 'downloading': [], 'shaders': []})
 
     def test_reports_how_far_a_download_and_its_install_are(self):
@@ -67,15 +67,34 @@ class GameDownloadsTest(unittest.TestCase):
 
     def test_finds_the_games_whose_shaders_steam_processes(self):
         proc = self.home / 'proc'
-        for pid, comm, command in (('5', 'fossilize_repla', '/steam/fossilize_replay --foo /lib/steamapps/shadercache/730/fozpipelinesv6/x.foz'),
-                                   ('6', 'fossilize_repla', '/steam/fossilize_replay /lib/steamapps/shadercache/730/y.foz'),
-                                   ('7', 'bash', '/steamapps/shadercache/570/')):
+        for pid, comm, command in (
+                ('4', 'steamwebhelper', ''),
+                ('5', 'fossilize_repla', '/steam/fossilize_replay --foo /lib/steamapps/shadercache/730/fozpipelinesv6/x.foz'),
+                ('6', 'fossilize_repla', '/steam/fossilize_replay /lib/steamapps/shadercache/730/y.foz'),
+                ('7', 'bash', '/steamapps/shadercache/570/'),
+                ('8', 'fossilize_repla', '/steam/fossilize_replay /lib/steamapps/shadercache/9999/y.foz')):
             (proc / pid).mkdir(parents=True)
             (proc / pid / 'comm').write_text(comm + '\n')
             (proc / pid / 'cmdline').write_bytes(command.replace(' ', '\0').encode())
+        (proc / '9').mkdir()  # A PID that disappeared before its name was read.
+        with patch.object(downloads, 'libraries', wraps=downloads.libraries) as libraries, \
+                patch('sys.stdout', new_callable=io.StringIO) as out:
+            downloads.main(proc)
+            libraries.assert_called_once_with()
+        state = json.loads(out.getvalue())
+        self.assertTrue(state['steam'])
+        self.assertCountEqual(state['shaders'], [
+            {'appid': '730', 'title': 'Counter-Strike 2'},
+            {'appid': '9999', 'title': ''},
+        ])
+        self.assertEqual({game['appid'] for game in state['downloading']}, {'730', '570'})
+
+    def test_partial_manifest_cannot_hide_valid_downloads(self):
         apps = self.home / '.local/share/Steam/steamapps'
-        self.assertEqual(downloads.shaders(proc, {'730': apps / 'appmanifest_730.acf'}), [{'appid': '730', 'title': 'Counter-Strike 2'}])
-        self.assertEqual(downloads.shaders(self.home / 'missing'), [])
+        (apps / 'appmanifest_999.acf').write_text('"AppState" "incomplete"')
+        games, shaders = downloads.library_activity(['999', '730'])
+        self.assertEqual({game['appid'] for game in games}, {'730', '570'})
+        self.assertEqual(shaders, [{'appid': '999', 'title': ''}, {'appid': '730', 'title': 'Counter-Strike 2'}])
 
 
 if __name__ == '__main__':

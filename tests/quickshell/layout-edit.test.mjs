@@ -40,6 +40,22 @@ test('the tray lists widgets, not tools, with where each may go', () => {
   assert.ok(tray.every(entry => entry.icon && entry.name));
 });
 
+test('the widget tray visits active placements once and lists all of a widget’s zones', () => {
+  let reads = 0;
+  const widgets = [
+    { get moduleId() { reads++; return 'pentad.weather'; }, instanceId: 'w1', enabled: true,
+      slot: 'left-menu', settings: { _zones: ['right', 'left-menu'] } },
+    { moduleId: 'pentad.weather', instanceId: 'w2', enabled: true,
+      slot: 'right-menu', settings: { _zones: ['right-menu'] } },
+    { moduleId: 'pentad.weather', instanceId: 'w3', enabled: false,
+      slot: 'left', settings: { _zones: ['left'] } },
+    { moduleId: 'example.missing', instanceId: 'unknown', enabled: true, slot: 'left' },
+  ];
+  const weather = trayEntries(widgets, catalog).find(entry => entry.moduleId === 'pentad.weather');
+  assert.deepEqual(weather.placed, ['left-menu', 'right', 'right-menu']);
+  assert.equal(reads, 1);
+});
+
 test('a widget moves to another section and keeps a valid document', () => {
   const moved = move(fresh(), catalog, 'weather-main', 'left-menu', 'right', 0);
   assert.deepEqual(names(moved, 'left-menu'), ['workspaces', 'chat']);

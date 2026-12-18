@@ -1,17 +1,17 @@
-# Channels: testing the dev branch
+# Channels: testing changes from main
 
-Work lands on the `dev` branch first. `main` takes `dev` once the result has been tried on a real desktop, and releases are cut from `main` (see [releasing](releasing.md)). A channel decides which of the two a machine runs.
+Work lands on `main`, and releases are cut from there (see [releasing](releasing.md)). Choose the stable package or test changes from `main` using the `dev` channel. The old `dev` branch remains a mirror for earlier installed packages.
 
 | Channel | What runs | Updates |
 | --- | --- | --- |
 | `stable` (default) | the installed package (`pentad` or `pentad-git` from pacman) | with the system, `pacman -Syu` |
-| `dev` | a build of the `dev` branch in the user's data folder | `pentad update`, or by itself every 10 minutes |
+| `dev` | a build of the `main` branch in the user's data folder | `pentad update`, or by itself every 10 minutes |
 
 ## Commands
 
 ```sh
 pentad channel                 # which channel runs and, on dev, which commit
-pentad channel dev             # build dev, switch to it, turn on automatic updates
+pentad channel dev             # build main, switch to it, turn on automatic updates
 pentad channel dev --manual    # the same without automatic updates
 pentad update                  # dev: fetch, rebuild if the branch moved, restart the shell
 pentad update --force          # rebuild even if it did not move

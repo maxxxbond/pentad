@@ -11,9 +11,10 @@ PentadButton {
     // The tip clears the toolbar edge: the toolbar padding plus a 6 px gap.
     property bool tipBeside: false
     property real tipOffset: 12
-    readonly property color stateAccent: confirmed ? Theme.tokens.success : error ? Theme.tokens.error : Theme.tokens.accent
+    readonly property color stateAccent: error ? Theme.tokens.error : confirmed ? Theme.tokens.success : Theme.tokens.accent
+    pendingInk: stateAccent
     property color foreground: confirmed || error || checked || emphasized ? stateAccent : visualFocus ? Theme.tokens.text : hovered || down ? Theme.tokens.textStrong : Theme.tokens.textMuted
-    readonly property color stateFill: visualFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateAccent, 0.24)) : down ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateAccent, 0.18)) : checked || emphasized || confirmed ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(stateAccent, hovered ? 0.18 : 0.10)) : hovered ? Theme.tokens.surfaceOverlay : 'transparent'
+    readonly property color stateFill: visualFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateAccent, 0.24)) : down ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateAccent, 0.18)) : checked || emphasized || confirmed || error ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(stateAccent, hovered ? 0.18 : 0.10)) : hovered ? Theme.tokens.surfaceOverlay : 'transparent'
     controlHeight: Metrics.controlSmall
     implicitWidth: text ? buttonContent.implicitWidth + 16 : controlHeight
     scale: down && !Theme.tokens.reducedMotion ? 0.97 : 1
@@ -30,10 +31,23 @@ PentadButton {
         Row {
             anchors.centerIn: parent
             spacing: Metrics.space2
-            PentadIcon {
-                source: control.iconSource
-                pixelSize: Metrics.exposedIcon
-                color: control.foreground
+            Item {
+                width: Metrics.exposedIcon
+                height: width
+                PentadIcon {
+                    anchors.centerIn: parent
+                    visible: !control.pending
+                    source: control.error ? Qt.resolvedUrl('../../assets/icons/material/screenshot/error-symbolic.svg') : control.iconSource
+                    pixelSize: parent.width
+                    color: control.foreground
+                }
+                Loader {
+                    objectName: 'screenshot-action-progress'
+                    anchors.fill: parent
+                    active: control.visible && control.pending
+                    visible: active
+                    sourceComponent: control.pendingIndicator
+                }
             }
             PentadText {
                 id: label
@@ -41,28 +55,6 @@ PentadButton {
                 text: control.text
                 color: control.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
                 wrapMode: Text.NoWrap
-            }
-        }
-        Rectangle {
-            visible: control.pending
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Metrics.exposedIcon
-            height: 2
-            color: control.stateAccent
-            SequentialAnimation on opacity {
-                running: control.pending && !Theme.tokens.reducedMotion
-                loops: Animation.Infinite
-                NumberAnimation {
-                    from: 0.35
-                    to: 1
-                    duration: 800
-                }
-                NumberAnimation {
-                    from: 1
-                    to: 0.35
-                    duration: 800
-                }
             }
         }
     }

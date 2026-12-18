@@ -168,26 +168,41 @@ export function unprojectPoint(point, workarea, tile) {
     return { x: workarea.x + x, y: workarea.y + y };
 }
 
+function nearestTiledClient(clients, movedAddress, workspaceId, point) {
+    if (!Array.isArray(clients) || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+    const workspace = String(workspaceId);
+    let target = null;
+    let nearest = Infinity;
+    for (const client of clients) {
+        if (!client || client.address === movedAddress || String(client.workspaceId) !== workspace
+                || client.mapped === false || client.hidden || client.pinned || client.floating || client.fullscreen
+                || !Number.isFinite(client.x) || !Number.isFinite(client.y)
+                || !Number.isFinite(client.width) || !Number.isFinite(client.height)
+                || client.width <= 0 || client.height <= 0) continue;
+        const dx = Math.max(client.x - point.x, 0, point.x - (client.x + client.width));
+        const dy = Math.max(client.y - point.y, 0, point.y - (client.y + client.height));
+        const distance = dx * dx + dy * dy;
+        // Ties keep the first client, just as a stable sort would.
+        if (!target || distance < nearest) {
+            nearest = distance;
+            target = client;
+            if (distance === 0) break;
+        }
+    }
+    return target;
+}
+
+function dropDirection(target, point) {
+    const nx = (point.x - (target.x + target.width / 2)) / target.width;
+    const ny = (point.y - (target.y + target.height / 2)) / target.height;
+    return Math.abs(nx) >= Math.abs(ny) ? (nx < 0 ? 'l' : 'r') : (ny < 0 ? 'u' : 'd');
+}
+
 // Where a dropped tiled window should land: next to the tiled window under the drop point
 // (or the nearest one), on the side of that window the point is closest to.
 export function dropPlacement(clients, movedAddress, workspaceId, point) {
-    if (!Array.isArray(clients) || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
-    const candidates = clients.filter(client => client && client.address !== movedAddress
-        && String(client.workspaceId) === String(workspaceId) && client.mapped !== false && !client.hidden
-        && !client.floating && !client.fullscreen
-        && [client.x, client.y, client.width, client.height].every(Number.isFinite)
-        && client.width > 0 && client.height > 0);
-    if (!candidates.length) return null;
-    const distance = client => {
-        const dx = Math.max(client.x - point.x, 0, point.x - (client.x + client.width));
-        const dy = Math.max(client.y - point.y, 0, point.y - (client.y + client.height));
-        return dx * dx + dy * dy;
-    };
-    const target = candidates.slice().sort((a, b) => distance(a) - distance(b))[0];
-    const nx = (point.x - (target.x + target.width / 2)) / target.width;
-    const ny = (point.y - (target.y + target.height / 2)) / target.height;
-    const direction = Math.abs(nx) >= Math.abs(ny) ? (nx < 0 ? 'l' : 'r') : (ny < 0 ? 'u' : 'd');
-    return { target: target.address, direction };
+    const target = nearestTiledClient(clients, movedAddress, workspaceId, point);
+    return target ? { target: target.address, direction: dropDirection(target, point) } : null;
 }
 
 // Where a dragged window will land on a workspace, in global coordinates, so the card can show it
@@ -196,12 +211,10 @@ export function dropPlacement(clients, movedAddress, workspaceId, point) {
 export function dropGhost(clients, movedAddress, workspaceId, point, workarea) {
     const area = workarea && [workarea.x, workarea.y, workarea.width, workarea.height].every(Number.isFinite)
         ? { x: workarea.x, y: workarea.y, width: workarea.width, height: workarea.height } : null;
-    const placement = dropPlacement(clients, movedAddress, workspaceId, point);
-    if (!placement) return area;
-    const target = clients.find(client => client && client.address === placement.target);
+    const target = nearestTiledClient(clients, movedAddress, workspaceId, point);
     if (!target) return area;
     const halfWidth = Math.round(target.width / 2), halfHeight = Math.round(target.height / 2);
-    switch (placement.direction) {
+    switch (dropDirection(target, point)) {
     case 'l': return { x: target.x, y: target.y, width: halfWidth, height: target.height };
     case 'r': return { x: target.x + target.width - halfWidth, y: target.y, width: halfWidth, height: target.height };
     case 'u': return { x: target.x, y: target.y, width: target.width, height: halfHeight };

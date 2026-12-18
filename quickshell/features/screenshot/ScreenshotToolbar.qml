@@ -12,6 +12,7 @@ ContinuousSurface {
     property bool layersOpen: false
     property bool busy: false
     property string pendingAction: ''
+    property string failedAction: ''
     property bool copied: false
     property bool canUndo: false
     property bool canRedo: false
@@ -264,17 +265,23 @@ ContinuousSurface {
             accessibleName: root.services.text('Save')
             helpText: root.help(accessibleName, 'save')
             pending: root.busy && root.pendingAction === 'save'
+            error: root.failedAction === 'save'
+            feedbackDescription: pending ? root.services.text('Saving…') : error ? root.services.text('Error') : ''
             requestedEnabled: !root.busy
             onClicked: root.saveRequested()
         }
         ScreenshotIconButton {
             tipBeside: !root.horizontal
+            objectName: 'screenshot-copy-action'
             emphasized: true
             confirmed: root.copied
             iconSource: root.icon(root.copied ? 'check' : 'content-copy')
             accessibleName: root.services.text('Copy')
             helpText: root.help(accessibleName, 'copy')
             pending: root.busy && root.pendingAction === 'copy'
+            error: root.failedAction === 'copy'
+            feedbackDescription: pending ? root.services.text('Copying…')
+                : error ? root.services.text('Error') : confirmed ? root.services.text('Copied') : ''
             requestedEnabled: !root.busy
             onClicked: root.copyRequested()
         }

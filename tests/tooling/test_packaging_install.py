@@ -41,7 +41,7 @@ class InstallPackagingTests(unittest.TestCase):
 
     def install(self, *args, check=True, **env):
         return subprocess.run([str(INSTALL), *args], cwd=self.temp, env={**self.env, **env},
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True, check=check)
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, check=check, timeout=60)
 
     def install_on_terminal(self, answer: bytes, **env) -> str:
         main, terminal = pty.openpty()
@@ -138,6 +138,36 @@ class InstallPackagingTests(unittest.TestCase):
         self.install("--prefix", "/opt/pentad", "--runtime", str(destdir / "usr/share/pentad/quickshell"),
                      DESTDIR=str(again))
         self.assertTrue((again / "opt/pentad/share/pentad/quickshell/builtin-registry.json").is_file())
+
+    def test_failed_runtime_swap_restores_previous_installation(self):
+        destdir = self.temp / "root"
+        share = destdir / "usr/share/pentad"
+        original_runtime = share / "quickshell"
+        original_runtime.mkdir(parents=True)
+        (original_runtime / "shell.qml").write_text("previous runtime\n", encoding="utf-8")
+        new_runtime = self.temp / "new"
+        new_runtime.mkdir()
+        (new_runtime / "shell.qml").write_text("new runtime\n", encoding="utf-8")
+        launcher = destdir / "usr/bin/pentad"
+        launcher.parent.mkdir(parents=True)
+        launcher.write_text("previous launcher\n", encoding="utf-8")
+
+        mv = shutil.which("mv")
+        self.assertIsNotNone(mv)
+        fake = self.temp / "fake-bin/mv"
+        fake.write_text(
+            "#!/bin/sh\n"
+            'case "$1" in -T) source=$2;; *) source=$1;; esac\n'
+            'case "$source" in *.old) ;; */.quickshell-new.*) exit 77;; esac\n'
+            f'exec "{mv}" "$@"\n', encoding="utf-8")
+        fake.chmod(0o755)
+        result = self.install("--runtime", str(new_runtime), DESTDIR=str(destdir), PREFIX="/usr", check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(original_runtime.is_dir(), "the previous runtime must still be addressable by the launcher")
+        self.assertEqual((original_runtime / "shell.qml").read_text(encoding="utf-8"), "previous runtime\n")
+        self.assertEqual(launcher.read_text(encoding="utf-8"), "previous launcher\n")
+        self.assertEqual(list(share.iterdir()), [original_runtime])
 
     def test_uninstall_leaves_a_foreign_launcher_alone(self):
         foreign = self.temp / "home/.local/bin/pentad"

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Boot the live ISO in QEMU and check that the live session comes up.
 
-    packaging/live/smoke-test.py ISO OUT_DIR [--timeout SECONDS]
+    packaging/live/smoke-test.py ISO OUT_DIR [--timeout SECONDS] [--expected-version VERSION]
 
 It talks to the guest through the QEMU guest agent (qemu-guest-agent is on the image), so nothing has to be
 typed into the VM. OUT_DIR gets screenshots, the session log, the journal and a summary. The VM has a plain
 virtio GPU without 3D, so Hyprland renders in software there; on real hardware it is faster.
 Exit status: 0 when the live user is logged in, Hyprland runs, Pentad answers its IPC ping
 in normal mode through a short warm-up, and the installer (Calamares) opens in the session and is still
-running after a while. This does not test individual widgets or an installation.
+running after a while. Release runs also check the installed Pentad version against the tag.
+This does not test individual widgets or an installation.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import base64
 import json
 import math
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -142,6 +144,8 @@ exec runuser -u liveuser -- env XDG_RUNTIME_DIR="/run/user/$uid" WAYLAND_DISPLAY
   timeout --kill-after=1s 5s /usr/bin/pentad ping --path /usr/share/pentad/quickshell
 """
 
+CHECK_PACKAGE = "LC_ALL=C pacman -Q pentad"
+
 INSTALLER_START = r"""
 uid=$(id -u liveuser) || exit 1
 display=$(cd "/run/user/$uid" && ls wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1)
@@ -221,6 +225,13 @@ def probe_session(qga_path: Path, deadline: float) -> dict[str, str]:
     return state
 
 
+def guest_package_version(qga_path: Path) -> str | None:
+    code, stdout, _ = try_guest_run(qga_path, CHECK_PACKAGE, timeout=PROBE_TIMEOUT)
+    # pacman reports full versions such as "pentad 0.3.3-1"; the tag has no package release suffix.
+    match = re.fullmatch(r"pentad ([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+(?:\.[0-9]+)?", stdout.strip())
+    return match.group(1) if code == 0 and match else None
+
+
 def wait_session(vm: subprocess.Popen, qga_path: Path, deadline: float) -> tuple[dict[str, str], bool, bool]:
     booted = False
     state = dict(EMPTY_STATE)
@@ -263,7 +274,10 @@ def main() -> int:
     parser.add_argument("iso", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--timeout", type=float, default=600.0, help="seconds to wait for the session")
+    parser.add_argument("--expected-version", help="Pentad package version required for a release ISO (X.Y.Z)")
     args = parser.parse_args()
+    if args.expected_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.expected_version):
+        parser.error("--expected-version must be X.Y.Z")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be a positive finite number")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -289,6 +303,7 @@ def main() -> int:
         vm = subprocess.Popen(command)
         started = time.monotonic()
         deadline = started + args.timeout
+        installed_version = None
         try:
             # Screenshots of the boot menu and the boot, whatever happens later.
             time.sleep(min(8.0, args.timeout))
@@ -297,17 +312,23 @@ def main() -> int:
                 screenshot(qmp_path, args.out / "1-boot-menu.png", min(10.0, remaining))
             state, booted, ready = wait_session(vm, qga_path, deadline)
             screenshot(qmp_path, args.out / "2-session.png")
+            if args.expected_version and booted:
+                installed_version = guest_package_version(qga_path)
+                if installed_version != args.expected_version:
+                    print(f"Expected Pentad {args.expected_version}, guest reported {installed_version or 'no version'}.")
+                    ready = False
             state["installer"] = "no"
             # The installer is tried whenever the session is up, so its screenshot exists even when
             # Pentad's ping failed; the result still needs both.
             if booted and state["login"] == state["hyprland"] == "yes":
                 code, output, error = try_guest_run(qga_path, INSTALLER_START, timeout=30)
                 print(output + error)
-                # Calamares checks the disks and the network before it shows its first page.
-                time.sleep(INSTALLER_WAIT)
-                code, output, error = try_guest_run(qga_path, INSTALLER_CHECK, timeout=30)
-                print(output + error)
-                state["installer"] = "yes" if code == 0 else "no"
+                if code == 0:
+                    # Calamares checks the disks and the network before it shows its first page.
+                    time.sleep(INSTALLER_WAIT)
+                    code, output, error = try_guest_run(qga_path, INSTALLER_CHECK, timeout=30)
+                    print(output + error)
+                    state["installer"] = "yes" if code == 0 else "no"
                 screenshot(qmp_path, args.out / "3-installer.png")
                 ready = ready and state["installer"] == "yes"
             if booted:
@@ -320,6 +341,8 @@ def main() -> int:
             stop_vm(vm)
 
     summary = {**state, "ready": ready, "seconds": round(time.monotonic() - started)}
+    if args.expected_version:
+        summary.update(expectedVersion=args.expected_version, installedVersion=installed_version)
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary))
     return 0 if ready else 1

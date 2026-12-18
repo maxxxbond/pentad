@@ -53,7 +53,22 @@ ShellRoot {
         function clearLiveText() { liveText = { state: 'idle', words: [], rect: null, message: '' }; }
         signal exported(bool closeAfter)
         function chooseOutput(output) { return true; }
-        function exportImage(document, action, closeAfter) { return true; }
+        property int exports: 0
+        function exportImage(document, action, closeAfter) {
+            exports++;
+            lastExport = null;
+            error = '';
+            phase = 'exporting';
+            busy = true;
+            return true;
+        }
+        function finishExport(ok) {
+            lastExport = { copied: ok };
+            busy = false;
+            phase = ok ? 'editing' : 'error';
+            if (ok) exported(false);
+            else error = 'Fixture: clipboard unavailable';
+        }
         function close() {}
     }
 
@@ -262,6 +277,33 @@ ShellRoot {
                 const swatch = inspector ? root.inspectorSwatch(inspector) : null;
                 root.check('inspector-shows-arrow-properties', !!inspector && inspector.visible && !!swatch && inspector.hasLineStyle);
                 root.capture('.inspector.png', function () {
+                    const copy = root.find(toolbar, 'screenshot-copy-action');
+                    const progress = root.find(copy, 'screenshot-action-progress');
+                    if (!copy || !progress) {
+                        root.check('copy-control-and-progress-found', false);
+                        root.finish();
+                        return;
+                    }
+                    const idleWidth = copy.width;
+                    root.check('copy-idle-is-enabled-without-a-progress-item', copy.enabled && !progress.active);
+                    copy.clicked();
+                    root.check('copy-shows-progress-in-its-icon-slot-while-exporting',
+                        copy.pending && !copy.enabled && progress.active && copy.width === idleWidth
+                        && copy.feedbackDescription === 'Copying…');
+                    editor.exportAction('copy', false);
+                    root.check('pending-copy-cannot-start-a-second-export', root.screenshot.exports === 1);
+                    root.screenshot.finishExport(true);
+                    root.check('successful-copy-shows-confirmation-and-unloads-progress',
+                        copy.confirmed && !progress.active && copy.enabled && copy.feedbackDescription === 'Copied');
+                    root.screenshot.busy = true;
+                    root.check('other-screenshot-work-does-not-show-copy-progress', !copy.pending && !progress.active);
+                    root.screenshot.busy = false;
+                    copy.clicked();
+                    root.screenshot.finishExport(false);
+                    root.check('failed-copy-shows-error-and-can-retry', copy.error && !copy.confirmed && copy.enabled && !progress.active);
+                    copy.clicked();
+                    root.check('retry-clears-old-error', copy.pending && !copy.error);
+                    root.screenshot.finishExport(true);
                     root.finish();
                 }, inspector);
             }

@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+import weakref
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
@@ -577,6 +578,29 @@ class LifetimeTests(WorkerTestCase):
 
 
 class InProcessTests(unittest.TestCase):
+    def test_cancelled_waiting_jobs_release_their_requests_without_a_worker_slot(self):
+        class Payload(dict):
+            pass
+
+        def handler(payload, context):
+            self.fail("A waiting request cannot run without a worker")
+        output = io.BytesIO()
+        server = worker.Server({'image.ocr': handler}, None, output)
+        first = Payload(uri='file:///missing-first.png')
+        second = Payload(uri='file:///missing-second.png')
+        refs = [weakref.ref(first), weakref.ref(second)]
+        server.accept(1, 'image.ocr', first, None)
+        server.accept(2, 'image.ocr', second, None)
+        del first, second
+        for request_id in (2, 1):
+            server.handle(worker.encode(dict(type='cancel', id=request_id)))
+        replies = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual([(reply['id'], reply['result']['reason']) for reply in replies],
+                         [(2, 'cancelled'), (1, 'cancelled')])
+        self.assertEqual(server.pending, {})
+        self.assertEqual([ref() for ref in refs], [None, None])
+
+
     def tearDown(self):
         core.set_threaded(False)
 

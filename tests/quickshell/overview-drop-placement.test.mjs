@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dropPlacement, projectWindow, unprojectPoint } from '../../quickshell/logic/overview-layout.mjs';
+import { dropGhost, dropPlacement, projectWindow, unprojectPoint } from '../../quickshell/logic/overview-layout.mjs';
 import { placementPlan } from '../../quickshell/logic/overview.mjs';
 
 const workarea = { x: 1920, y: 40, width: 1920, height: 1040 };
@@ -27,6 +27,16 @@ test('the dropped window lands beside the window under the point, on the nearer 
     assert.deepEqual(dropPlacement(clients, '0xc', '4', { x: 3360, y: 1060 }), { target: '0xb', direction: 'd' });
     assert.equal(dropPlacement([moved], '0xc', '4', { x: 2000, y: 500 }), null);
     assert.equal(dropPlacement([client('0xf', 1920, 40, 400, 300, { floating: true })], '0xc', '4', { x: 2000, y: 100 }), null);
+});
+
+test('drop and ghost ignore pinned windows and retain ordering when split targets tie', () => {
+    const pinned = client('0xd', 2080, 40, 100, 100, { pinned: true });
+    const overlap = client('0xe', 2080, 40, 200, 1040);
+    const point = { x: 2090, y: 80 };
+    assert.deepEqual(dropPlacement([pinned, overlap, left], moved.address, '4', point),
+        dropPlacement([overlap, left], moved.address, '4', point));
+    assert.equal(dropPlacement([pinned, overlap, left], moved.address, 4, point).target, overlap.address);
+    assert.deepEqual(dropGhost([pinned], moved.address, '4', point, workarea), workarea);
 });
 
 test('placement focuses the neighbour, then gives back the monitor workspace and the original focus', () => {

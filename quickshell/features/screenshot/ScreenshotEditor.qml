@@ -50,6 +50,8 @@ Item {
         return item.id === canvas.selectedId;
     }) || null
     property string lastAction: ''
+    property string failedAction: ''
+    property bool awaitingExport: false
     property bool lastCloseAfter: false
     // The next saved picture also goes into Stash.
     property bool stashNext: false
@@ -140,6 +142,9 @@ Item {
         canvas.resetView();
         savedState = JSON.stringify(Model.exportDocument(document));
         localError = '';
+        failedAction = '';
+        awaitingExport = false;
+        copied = false;
         confirmDiscard = false;
         forceActiveFocus();
     }
@@ -184,8 +189,13 @@ Item {
         localError = '';
         statusMessage = '';
         copied = false;
-        if (!screenshot.exportImage(Model.exportDocument(document), action, closeAfter))
+        failedAction = '';
+        awaitingExport = true;
+        if (!screenshot.exportImage(Model.exportDocument(document), action, closeAfter)) {
+            awaitingExport = false;
+            failedAction = lastAction;
             localError = services.text('Could not start export. Try again.');
+        }
     }
     function retry() {
         if (lastAction)
@@ -371,7 +381,15 @@ Item {
     }
     Connections {
         target: root.screenshot
+        function onPhaseChanged() {
+            if (!root.awaitingExport || root.screenshot.phase === 'exporting')
+                return;
+            root.awaitingExport = false;
+            if (root.screenshot.phase === 'error')
+                root.failedAction = root.lastAction;
+        }
         function onExported(closeAfter) {
+            root.awaitingExport = false;
             root.localError = '';
             const result = root.screenshot.lastExport || {};
             root.statusMessage = result.saved ? root.services.text('Saved: ') + result.path : '';
@@ -518,7 +536,8 @@ Item {
             root.layersOpen = !root.layersOpen;
             root.forceActiveFocus();
         }
-        pendingAction: root.lastAction
+        pendingAction: root.screenshot.phase === 'exporting' ? root.lastAction : ''
+        failedAction: root.failedAction
         copied: root.copied
         busy: root.busy
         canUndo: root.document.history.length > 0
@@ -659,7 +678,8 @@ Item {
         objectName: 'screenshot-action-bar'
         visible: !canvas.selecting && root.choosingAction
         services: root.services
-        pendingAction: root.lastAction
+        pendingAction: root.screenshot.phase === 'exporting' ? root.lastAction : ''
+        failedAction: root.failedAction
         copied: root.copied
         busy: root.busy
         horizontal: root.actionBarPlacement.horizontal

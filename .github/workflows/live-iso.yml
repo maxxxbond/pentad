@@ -72,11 +72,15 @@ jobs:
           if [ "$size" -ge 2147483648 ]; then echo "::error::$iso is $((size / 1048576)) MiB, over the 2 GiB release asset limit"; exit 1; fi
           if [ "$size" -ge 1992294400 ]; then echo "::warning::$iso is $((size / 1048576)) MiB, close to the 2 GiB release asset limit"; fi
       - name: Boot it in QEMU
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86
           sudo chmod 666 /dev/kvm || true
-          python3 packaging/live/smoke-test.py "$ISO" smoke
+          version_check=()
+          [ -z "$TAG" ] || version_check=(--expected-version "${TAG#v}")
+          python3 packaging/live/smoke-test.py "$ISO" smoke "${version_check[@]}"
       - name: Show what the guest reported
         if: always()
         run: |

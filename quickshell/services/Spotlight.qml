@@ -286,11 +286,13 @@ QtObject {
         error = ''; status = ''; previewImage = '';
         layoutsLoaded = false;
         outputName = screen.name;
-        pasteTarget = typeof services.hyprland?.activeWindow === 'function' ? services.hyprland.activeWindow() : null;
+        const active = typeof services.hyprland?.activeWindow === 'function' ? services.hyprland.activeWindow() : null;
+        // The targeted paste shortcut is only available on Hyprland; copy still works elsewhere.
+        pasteTarget = services.compositor?.hyprland === false ? null : active;
         pendingPaste = null; pasteTimer.stop();
         pointerSeen = false;
         openWindows = currentWindows();
-        windows = windowsEnabled ? openWindows.filter(row => row.address !== pasteTarget?.address) : [];
+        windows = windowsEnabled ? openWindows.filter(row => row.address !== active?.address) : [];
         session.open(); visible = true; search();
         loadHistory();
         loadSources();
@@ -330,6 +332,7 @@ QtObject {
     }
     function focusWindow(address) {
         if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
+        if (services.compositor?.hyprland === false) return services.compositor.focusWindow(address);
         services.hyprland.dispatch('hl.dsp.focus({ window = ' + JSON.stringify('address:' + address) + ' })',
             'focuswindow address:' + address);
         return true;
@@ -492,18 +495,20 @@ QtObject {
     }
     // The live index answers when installed; plocate and fd (through the Python helper) otherwise.
     function findFiles(text, token) {
+        const liveIndex = fileIndexAvailable && !services.preview && !services.safeMode;
         const done = reply => {
-            if (reply.reason === 'unavailable' && fileIndexAvailable) {
+            if (!session.current(token)) return;
+            if (reply.reason === 'unavailable' && liveIndex) {
                 fileIndexAvailable = false;
                 findFiles(text, token);
                 return;
             }
-            if (!session.current(token) || !reply.ok) return;
+            if (!reply.ok) return;
             files = reply.files;
             filesQuery = text;
             accept(token);
         };
-        if (fileIndexAvailable && !services.preview && !services.safeMode)
+        if (liveIndex)
             fileIndex.request({ operation: 'files', query: text }, done, 'files');
         else requestLatest('files', { operation: 'files', query: text }, done);
     }
