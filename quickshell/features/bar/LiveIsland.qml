@@ -308,8 +308,8 @@ Item {
     readonly property alias overhangRegion: contourRegion
     // 0 is the resting pill, 1 the karaoke overhang. One value drives the island width, the overhang
     // depth and the cross-fade, so the island and the overhang grow as one shape.
-    property real expandProgress: expanded ? 1 : 0
-    Behavior on expandProgress { PentadSpatialAnimation {} }
+    readonly property real expandProgress: expandProgressEase.value
+    PentadEasedValue { id: expandProgressEase; to: root.expanded ? 1 : 0 }
     // Karaoke is a small notch: the song's item in the bar is a tab, and a card hangs from it with the
     // line being sung and the next one, in the cover's colour, inside the bar's colour (the same two
     // layers and outline as the centre's notch, continuous-corners.mjs notchGeometry).
@@ -363,8 +363,8 @@ Item {
         }
         event.accepted = true;
     }
-    property real hoverProgress: mainHovered ? 1 : 0
-    Behavior on hoverProgress { PentadEffectsAnimation {} }
+    readonly property real hoverProgress: hoverProgressEase.value
+    PentadEasedValue { id: hoverProgressEase; kind: "effects"; to: root.mainHovered ? 1 : 0 }
     readonly property real renderedHeight: implicitHeight
     // Where the island sits in its window. Reading every ancestor's position makes this follow the bar's
     // relayout: expanding widens the island and the bar recentres it.
@@ -408,8 +408,8 @@ Item {
         }
     }
     property string shownDropKey: ''
-    property real dropProgress: dropView ? 1 : 0
-    Behavior on dropProgress { PentadSpatialAnimation {} }
+    readonly property real dropProgress: dropProgressEase.value
+    PentadEasedValue { id: dropProgressEase; to: root.dropView ? 1 : 0 }
     onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
     // Where the card hangs from: the middle and width of its place in the island.
     readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
@@ -489,11 +489,11 @@ Item {
     PentadSpringValue { id: restWidthSpring; to: root.player ? 240 : root.activity ? root.activityWidth : Metrics.logo; rest: 0.05 }
     // Under a transparent bar the island sits in its capsule one layer padding in from the edge, at
     // the height of every inner capsule on that bar (the logo's, the telemetry's, the tools').
-    property real restHeight: pill && services.config.documents.layout.barTransparent !== true ? Metrics.space6 : Metrics.logo
-    Behavior on restHeight { PentadSpatialAnimation { speed: 'fast' } }
+    readonly property real restHeight: restHeightEase.value
+    PentadEasedValue { id: restHeightEase; speed: 'fast'; to: root.pill && root.services.config.documents.layout.barTransparent !== true ? Metrics.space6 : Metrics.logo }
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
-    property real pillShown: pill ? 1 : 0
-    Behavior on pillShown { PentadEffectsAnimation {} }
+    readonly property real pillShown: pillShownEase.value
+    PentadEasedValue { id: pillShownEase; kind: "effects"; to: root.pill ? 1 : 0 }
     readonly property real pillWidth: restWidth + (expandedWidth - restWidth) * expandProgress
     readonly property real mainWidth: pillWidth + (Math.max(pillWidth, notchWidth) - pillWidth) * notchProgress
     // The bubble sits to the right of the main island and the pair is centred in the bar together, so the
@@ -613,8 +613,8 @@ Item {
     }
     // Everything the island draws in the bar. While a change waits under the pointer the face swells and
     // trembles a little, like a bubble about to burst; it never changes size for the layout.
-    property real pressure: changeWaiting ? 1 : 0
-    Behavior on pressure { PentadSpatialAnimation { speed: 'fast' } }
+    readonly property real pressure: pressureEase.value
+    PentadEasedValue { id: pressureEase; speed: 'fast'; to: root.changeWaiting ? 1 : 0 }
     property real trembling: 0
     NumberAnimation on trembling {
         running: root.changeWaiting && root.visible && !Motion.reducedMotion

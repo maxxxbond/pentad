@@ -35,3 +35,11 @@ export function curvePeak(curve, samples = 400) {
   for (let i = 0; i <= samples; ++i) peak = Math.max(peak, sampleCurve(curve, i / samples));
   return peak;
 }
+
+// A number on its way from `from` to `to` along a curve: where it is `elapsed` ms into `duration` ms.
+// `done` once the time is up (or there is none), and then the value is `to` exactly.
+export function easedValue(from, to, elapsed, duration, curve) {
+  if (!(duration > 0) || !(elapsed < duration)) return { value: to, done: true };
+  if (!(elapsed > 0)) return { value: from, done: false };
+  return { value: from + (to - from) * sampleCurve(curve, elapsed / duration), done: false };
+}
