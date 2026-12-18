@@ -2,7 +2,8 @@
 """Write terminal themes in the Pentad palette: `pentad_terminal_theme.py '<json>'`.
 
 The JSON is logic/terminal-theme.mjs terminalThemeFiles(): {"kitty": {"dark", "light", "no-preference"},
-"fish": text, "starship": text (optional), "fastfetch": text (optional)}. Written when the program is installed or already configured:
+"fish": text, "starship": text (optional), "fastfetch": text (optional),
+"foot": {"theme": text, "appearance": "dark" | "light"} (optional)}. Written when the program is installed or already configured:
 
 - kitty: dark-theme.auto.conf, light-theme.auto.conf and no-preference-theme.auto.conf in its config
   directory. kitty 0.38 and newer read them on their own and follow the desktop's light or dark setting.
@@ -16,6 +17,10 @@ The JSON is logic/terminal-theme.mjs terminalThemeFiles(): {"kitty": {"dark", "l
 - starship: starship.toml with Pentad's capsule prompt in the theme's colours, when starship is installed.
 - fastfetch: fastfetch/config.jsonc with the Pentad mark drawn in text characters (its mark is a //
   comment, as JSONC has no # comments), when fastfetch is installed or configured.
+- foot: foot/pentad-theme.ini with [colors-dark] and [colors-light] and the theme a new window starts
+  with. A foot.ini with Pentad's look that includes it is written when there is none; with their own
+  foot.ini, people add the include line themselves. foot does not follow the desktop's colour scheme,
+  so running foots are told to switch (SIGUSR1 dark, SIGUSR2 light) when the theme file changed.
 - kitty.conf starts fish when fish is installed, so the prompt above is what a new kitty shows.
 
 A file is replaced only when it is missing or still starts with Pentad's mark: a theme the user wrote, or
@@ -85,6 +90,32 @@ KITTY_CONF = (
     "map ctrl+0 change_font_size all 0\n"
     "map ctrl+kp_0 change_font_size all 0\n"
 )
+# foot's look next to kitty's: font, padding, a translucent background and a beam cursor. Colours come
+# from pentad-theme.ini, included last so they stay Pentad's.
+FOOT_CONF = (
+    MARK + "\n"
+    "# Pentad's foot. Colours come from pentad-theme.ini, which follows Pentad's light or dark theme.\n"
+    "# To change anything here, delete the first line and edit away.\n"
+    "\n"
+    "[main]\n"
+    "font=JetBrainsMono Nerd Font:size=11\n"
+    "pad=22x22\n"
+    "initial-window-size-chars=96x26\n"
+    "\n"
+    "[cursor]\n"
+    "style=beam\n"
+    "beam-thickness=1.6\n"
+    "\n"
+    "[colors-dark]\n"
+    "alpha=0.92\n"
+    "\n"
+    "[colors-light]\n"
+    "alpha=0.92\n"
+    "\n"
+    "[main]\n"
+    "include=~/.config/foot/pentad-theme.ini\n"
+)
+FOOT_APPEARANCES = ("dark", "light")
 # Only kitty starts fish (the login shell stays as it is), and only while fish is installed.
 KITTY_FISH = "\n# fish with Pentad's prompt; remove to get your login shell.\nshell fish\n"
 PROMPT_HOOK = (
@@ -162,18 +193,32 @@ def write(path: Path, text: str, written: list, kept: list) -> bool:
 
 def kitty_processes(proc: Path = Path("/proc")) -> list[int]:
     """The user's own kitty processes."""
+    return program_processes("kitty", proc)
+
+
+def program_processes(name: str, proc: Path = Path("/proc")) -> list[int]:
+    """The user's own processes whose command name is `name`."""
     uid = os.getuid()
     found = []
     for entry in proc.iterdir():
         if not entry.name.isdigit():
             continue
         try:
-            if entry.stat().st_uid != uid or (entry / "comm").read_text().strip() != "kitty":
+            if entry.stat().st_uid != uid or (entry / "comm").read_text().strip() != name:
                 continue
         except OSError:
             continue
         found.append(int(entry.name))
     return found
+
+
+def switch_foot(pids: list[int], appearance: str) -> None:
+    signum = signal.SIGUSR2 if appearance == "light" else signal.SIGUSR1
+    for pid in pids:
+        try:
+            os.kill(pid, signum)
+        except OSError:
+            pass
 
 
 def reload_kitty(pids: list[int]) -> None:
@@ -193,10 +238,16 @@ def valid(files) -> bool:
     if "fastfetch" in files and not (isinstance(files["fastfetch"], str) and files["fastfetch"].startswith(JSON_MARK + "\n")
                                      and len(files["fastfetch"]) <= MAX_TEXT):
         return False
+    if "foot" in files:
+        foot = files["foot"]
+        if not isinstance(foot, dict) or foot.get("appearance") not in FOOT_APPEARANCES:
+            return False
+        texts.append(foot.get("theme"))
     return all(isinstance(text, str) and text.startswith(MARK + "\n") and len(text) <= MAX_TEXT for text in texts)
 
 
-def apply(files: dict, env, signal_kitty=reload_kitty, find_kitty=kitty_processes) -> dict:
+def apply(files: dict, env, signal_kitty=reload_kitty, find_kitty=kitty_processes,
+          signal_foot=switch_foot, find_foot=lambda: program_processes("foot")) -> dict:
     written: list[str] = []
     kept: list[str] = []
     root = config_home(env)
@@ -217,6 +268,11 @@ def apply(files: dict, env, signal_kitty=reload_kitty, find_kitty=kitty_processe
         write(root / "starship.toml", files["starship"], written, kept)
     if isinstance(files.get("fastfetch"), str) and wanted("fastfetch", root / "fastfetch", env):
         write(root / "fastfetch" / "config.jsonc", files["fastfetch"], written, kept)
+    foot = root / "foot"
+    if isinstance(files.get("foot"), dict) and wanted("foot", foot, env):
+        write(foot / "foot.ini", FOOT_CONF, written, kept)
+        if write(foot / "pentad-theme.ini", files["foot"]["theme"], written, kept):
+            signal_foot(find_foot(), files["foot"]["appearance"])
     return {"ok": True, "written": written, "kept": kept, "reason": ""}
 
 

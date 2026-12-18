@@ -251,7 +251,34 @@ export function fastfetchConfig(palette) {
     JSON.stringify(config, null, 2)].join("\n") + "\n";
 }
 
-// What the helper writes, as one JSON-ready object: kitty's three automatic theme files and the fish theme.
+// foot's colours: a [colors-dark] and a [colors-light] section and the theme a new window starts with.
+// foot does not watch the desktop's colour scheme, so the helper also tells running foots to switch
+// (SIGUSR1 for dark, SIGUSR2 for light). foot takes colours without "#".
+function footSection(palette) {
+  const c = hex => bare(hex);
+  const lines = [
+    `[colors-${palette.appearance}]`,
+    `foreground=${c(palette.foreground)}`,
+    `background=${c(palette.background)}`,
+    `selection-foreground=${c(palette.selectionForeground)}`,
+    `selection-background=${c(palette.selectionBackground)}`,
+    `cursor=${c(palette.cursorText)} ${c(palette.cursor)}`,
+    `urls=${c(palette.accent)}`,
+  ];
+  palette.ansi.forEach((hex, index) => lines.push(`${index < 8 ? "regular" : "bright"}${index % 8}=${c(hex)}`));
+  return lines;
+}
+
+export function footTheme(palettes, appearance = "dark") {
+  const current = appearance === "light" ? "light" : "dark";
+  return [generatedMark,
+    "# Pentad's colours for foot, both variants. foot.ini includes this file; to use it with your own",
+    "# foot.ini, add include=~/.config/foot/pentad-theme.ini at its end.",
+    `initial-color-theme=${current}`, "", ...footSection(palettes.dark), "", ...footSection(palettes.light)].join("\n") + "\n";
+}
+
+// What the helper writes, as one JSON-ready object: kitty's three automatic theme files, the fish theme,
+// starship, fastfetch and foot's theme with the appearance in effect.
 // kitty takes the no-preference file whenever nothing tells it the desktop's color scheme, as on a
 // Hyprland without the Settings portal, and GNOME reports its light style that way too: it carries the
 // appearance Pentad has now, so it changes at every switch.
@@ -267,5 +294,6 @@ export function terminalThemeFiles(themeDocument, appearance) {
     fish: fishTheme(palettes, current),
     starship: starshipConfig(palettes[current]),
     fastfetch: fastfetchConfig(palettes[current]),
+    foot: { theme: footTheme(palettes, current), appearance: current },
   };
 }
