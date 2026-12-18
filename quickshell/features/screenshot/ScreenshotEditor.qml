@@ -651,9 +651,7 @@ Item {
         services: root.services
         view: canvas
         liveText: root.screenshot.liveText
-        onCopyRequested: function (text) {
-            root.screenshot.copyText(text);
-        }
+        writeText: function (text, done) { return root.screenshot.copyText(text, done); }
         onRedactRequested: function (boxes) {
             let next = root.document;
             for (const box of boxes)

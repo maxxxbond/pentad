@@ -22,10 +22,13 @@ Item {
     function t(source, args) {
         return services.text(source, args);
     }
-    function buttonText() {
-        if (installing)
-            return launch.cutoutProgress > 0 ? t("Downloading… {percent}%", { percent: Math.round(launch.cutoutProgress * 100) }) : t("Downloading…");
-        return error !== "" ? t("Try again") : t("Download");
+    // The helper reports three completed steps, not transferred bytes. Keep the button's name
+    // and width steady and describe the actual stage alongside, without inventing a percentage.
+    function stageText() {
+        if (launch.cutoutProgress >= 1) return t("Checking installation…");
+        if (launch.cutoutProgress >= 0.7) return t("Downloading the model…");
+        if (launch.cutoutProgress >= 0.1) return t("Installing image tools…");
+        return t("Preparing the local environment…");
     }
 
     Column {
@@ -36,7 +39,7 @@ Item {
             objectName: "settings-game-art-model"
             width: column.width
             label: root.t("Cut-out model")
-            helpText: root.t("Finds the characters in a game's art, on this PC. About 400 MB, downloaded once.")
+            helpText: root.installing ? root.stageText() : root.t("Finds the characters in a game's art, on this PC. About 400 MB, downloaded once.")
             error: root.error !== ""
             errorText: root.error === "network" ? root.t("The download could not start. Check the connection and try again.")
                 : root.error !== "" ? root.t("The model was not installed. Try again.") : ""
@@ -53,11 +56,12 @@ Item {
                 anchors.right: parent ? parent.right : undefined
                 controlHeight: Metrics.controlSmall
                 pending: root.installing
-                pendingProgress: root.installing && root.launch.cutoutProgress > 0 ? root.launch.cutoutProgress : -1
-                keepPendingLabel: true
-                feedbackDescription: root.installing ? text : ""
-                requestedEnabled: !root.installing && !root.services.preview
-                text: root.buttonText()
+                actionFeedback: true
+                leadingIcon: Qt.resolvedUrl("../../assets/icons/material/activity/download-symbolic.svg")
+                error: !pending && root.error !== ""
+                feedbackDescription: pending ? root.stageText() : error ? root.t("The model was not installed. Try again.") : ""
+                requestedEnabled: !root.installing && !root.services.preview && !root.services.safeMode
+                text: root.t("Download")
                 onClicked: root.launch.installCutouts()
             }
         }

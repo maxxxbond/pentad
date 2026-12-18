@@ -268,6 +268,13 @@ QtObject {
         if (services.preview || services.safeMode) { Qt.callLater(() => done({ ok: false, reason: 'denied' })); return; }
         helper.request(payload, done, key);
     }
+    // Other surfaces may also use this writer. The helper sends the text through stdin and
+    // waits for wl-copy's parent process. It neither opens Spotlight nor records the text.
+    function copyPlainText(value, done) {
+        if (services.preview || services.safeMode || typeof value !== 'string' || !value) return false;
+        request({ operation: 'copy-text', text: value }, done || function() {});
+        return true;
+    }
     // For requests made per keystroke or per selection: one runs at a time per key and only the
     // newest waits; a skipped one settles as { ok: false, reason: 'superseded' }.
     function requestLatest(key, payload, done) { request(payload, done, key); }

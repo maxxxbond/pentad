@@ -20,14 +20,13 @@ Item {
             message: ''
         })
     property var range: null
-    property bool copied: false
+    required property var writeText
     readonly property var words: liveText && liveText.words ? liveText.words : []
     readonly property bool ready: liveText && liveText.state === 'ready'
     readonly property var areaView: view.viewRect(liveText ? liveText.rect : null)
     readonly property var lines: LiveText.lineBoxes(words)
     readonly property var chosen: LiveText.selectionBoxes(words, range)
     readonly property string selectedText: LiveText.selectionText(words, range)
-    signal copyRequested(string text)
     signal redactRequested(var boxes)
     signal closeRequested
 
@@ -35,12 +34,9 @@ Item {
         range = LiveText.allRange(words);
     }
     function copySelection() {
-        const text = selectedText || LiveText.selectionText(words, LiveText.allRange(words));
-        if (!text)
-            return false;
-        copyRequested(text);
-        copied = true;
-        copiedTimer.restart();
+        if (!copyReceipt.value) return false;
+        // Consume Ctrl+C during a write too. Falling through would copy the image instead.
+        if (!services.preview && !services.safeMode) copyReceipt.copy();
         return true;
     }
     function redactSelection() {
@@ -56,10 +52,10 @@ Item {
     }
     onWordsChanged: range = null
 
-    Timer {
-        id: copiedTimer
-        interval: 1800
-        onTriggered: root.copied = false
+    TextCopyFeedback {
+        id: copyReceipt
+        value: root.selectedText || LiveText.selectionText(root.words, LiveText.allRange(root.words))
+        writeText: root.writeText
     }
 
     // The lit lines and the selection, in view coordinates.
@@ -162,12 +158,16 @@ Item {
             spacing: Metrics.space1 / 2
             ScreenshotIconButton {
                 objectName: 'live-text-copy'
-                text: root.services.text(root.copied ? 'Copied' : 'Copy text')
-                iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/' + (root.copied ? 'check-symbolic.svg' : 'content-copy-symbolic.svg'))
+                text: root.services.text('Copy text')
+                iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/content-copy-symbolic.svg')
                 accessibleName: root.services.text('Copy text')
                 helpText: accessibleName + ' · Ctrl+C'
                 emphasized: true
-                confirmed: root.copied
+                pending: copyReceipt.phase === 'pending'
+                confirmed: copyReceipt.phase === 'success'
+                error: copyReceipt.phase === 'error'
+                feedbackDescription: pending ? root.services.text('Copying…') : error ? root.services.text('Error') : confirmed ? root.services.text('Copied') : ''
+                requestedEnabled: !root.services.preview && !root.services.safeMode
                 onClicked: root.copySelection()
             }
             ScreenshotIconButton {

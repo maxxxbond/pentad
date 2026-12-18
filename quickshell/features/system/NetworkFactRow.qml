@@ -11,8 +11,6 @@ Item {
     property bool copyable: true
     // "ok", "warn" or "fail" draws a dot before the value; "" draws none.
     property string status: ""
-    readonly property bool justCopied: copyable && !!services.privateNetworks
-        && services.privateNetworks.copied === value && value !== ""
     implicitHeight: 40
     Accessible.role: Accessible.StaticText
     Accessible.name: label + ": " + value
@@ -41,21 +39,16 @@ Item {
         PentadText {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, root.width * 0.62)
-            text: root.justCopied ? root.services.text("Copied") : root.value
-            color: root.justCopied ? Theme.tokens.accent : Theme.tokens.text
+            text: root.value
+            color: Theme.tokens.text
             elide: Text.ElideMiddle
             font.features: { "tnum": 1 }
         }
-        PentadButton {
+        NetworkCopyButton {
             visible: root.copyable
-            width: 36
-            controlHeight: 36
-            restFill: "transparent"
-            iconSource: Qt.resolvedUrl("../../assets/icons/material/screenshot/content-copy-symbolic.svg")
-            iconSize: Metrics.panelIcon
-            ink: Theme.tokens.textMuted
+            services: root.services
+            value: root.value
             accessibleName: root.services.text("Copy {name}", { name: root.label })
-            onPressed: root.services.privateNetworks.copyText(root.value)
         }
     }
 }

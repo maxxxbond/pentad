@@ -83,10 +83,15 @@ Column {
         width: root.width
         controlHeight: 36
         restFill: Theme.tokens.surfaceOverlay
-        text: root.privateNetworks && root.privateNetworks.checking ? root.services.text("Checking…") : root.services.text("Check again")
+        objectName: "network-check-again"
+        text: root.services.text("Check again")
+        actionFeedback: true
+        leadingIcon: Qt.resolvedUrl("../../assets/icons/material/activity/sync-symbolic.svg")
+        error: !pending && !!root.privateNetworks && root.privateNetworks.checkResult?.failed === true
+        feedbackDescription: pending ? root.services.text("Checking…") : error ? root.services.text("The check could not run.") : ""
         pending: !!root.privateNetworks && root.privateNetworks.checking
         requestedEnabled: !!root.privateNetworks && !root.privateNetworks.checking && !root.privateNetworks.preview
-        onPressed: root.privateNetworks.check()
+        onClicked: root.privateNetworks.check()
     }
     Caption {
         topPadding: Metrics.space2

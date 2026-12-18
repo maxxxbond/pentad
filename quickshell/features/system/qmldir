@@ -36,3 +36,4 @@ RecordOverlay 1.0 RecordOverlay.qml
 SoundMix 1.0 SoundMix.qml
 QuickTiles 1.0 QuickTiles.qml
 PhoneDevice 1.0 PhoneDevice.qml
+NetworkCopyButton 1.0 NetworkCopyButton.qml

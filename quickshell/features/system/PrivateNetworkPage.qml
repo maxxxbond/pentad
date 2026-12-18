@@ -84,30 +84,22 @@ Column {
             PentadText {
                 id: detail
                 width: parent.width
-                text: root.privateNetworks.copied !== "" && root.privateNetworks.copied === peer.modelData.ip
-                    ? root.services.text("Copied")
-                    : Instrument.peerDetail(peer.modelData, root.now, root.services.text, root.services.plural)
+                text: Instrument.peerDetail(peer.modelData, root.now, root.services.text, root.services.plural)
                 role: "caption"
                 solid: true
-                color: root.privateNetworks.copied === peer.modelData.ip && peer.modelData.ip !== ""
-                    ? Theme.tokens.accent : Theme.tokens.textMuted
+                color: Theme.tokens.textMuted
                 elide: Text.ElideRight
                 font.features: { "tnum": 1 }
             }
         }
-        PentadButton {
+        NetworkCopyButton {
             id: copy
             x: parent.width - width - 6
             anchors.verticalCenter: parent.verticalCenter
             visible: peer.modelData.ip !== ""
-            width: 36
-            controlHeight: 36
-            restFill: "transparent"
-            iconSource: Qt.resolvedUrl("../../assets/icons/material/screenshot/content-copy-symbolic.svg")
-            iconSize: Metrics.panelIcon
-            ink: Theme.tokens.textMuted
+            services: root.services
+            value: peer.modelData.ip
             accessibleName: root.services.text("Copy the address of {name}", { name: peer.modelData.name })
-            onPressed: root.privateNetworks.copyText(peer.modelData.ip)
         }
     }
 

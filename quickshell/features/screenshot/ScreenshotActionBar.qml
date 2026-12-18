@@ -117,10 +117,10 @@ ContinuousSurface {
                     objectName: 'capture-action-' + slot.modelData.id
                     tipBeside: !root.horizontal
                     emphasized: slot.primary
-                    confirmed: slot.primary && root.copied
+                    confirmed: slot.primary && root.copied && !root.busy
                     // The main action carries its name while the bar lies flat.
                     text: slot.primary && root.horizontal ? root.services.text(slot.modelData.label) : ''
-                    iconSource: Qt.resolvedUrl('../../assets/icons/material/' + (slot.primary && root.copied ? 'screenshot/check-symbolic.svg' : slot.modelData.icon))
+                    iconSource: Qt.resolvedUrl('../../assets/icons/material/' + slot.modelData.icon)
                     accessibleName: root.services.text(slot.modelData.label)
                     helpText: slot.primary ? root.help(accessibleName, 'accept') : slot.modelData.id === 'save' ? root.help(accessibleName, 'save') : accessibleName
                     checked: root.activeAction === slot.modelData.id
