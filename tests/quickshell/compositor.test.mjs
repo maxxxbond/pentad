@@ -208,3 +208,76 @@ test('hotkeys become compositor binds that run the launcher', () => {
   assert.equal(Binds.configFileName('sway'), 'sway-binds.conf');
   assert.deepEqual(Binds.bindEntries([{ id: 'bad id', label: 'x' }], {}), []);
 });
+
+const niriCast = (id, fields = {}) => ({ stream_id: id, session_id: 50, kind: 'PipeWire',
+  target: { Output: { name: 'DP-1' } }, is_dynamic_target: false, is_active: true,
+  pid: null, pw_node_id: null, ...fields });
+const applyCast = (state, event) => Niri.reduce(state, JSON.stringify(event)).state;
+
+test('Niri tracks simultaneous streams independently of the session', () => {
+  let state = applyCast(Niri.initialState(), { CastStartedOrChanged: { cast: niriCast(1) } });
+  state = applyCast(state, { CastStartedOrChanged: { cast: niriCast(2) } });
+  assert.equal(state.casts, 2);
+  state = applyCast(state, { CastStopped: { stream_id: 1 } });
+  assert.equal(state.casts, 1);
+  assert.equal(applyCast(state, { CastStopped: { stream_id: 99 } }), state);
+  assert.equal(applyCast(state, { CastStopped: { stream_id: 2 } }).casts, 0);
+});
+
+test('Niri ignores repeated start, follows resume, and replaces the snapshot', () => {
+  let state = applyCast(Niri.initialState(), { CastsChanged: { casts: [niriCast(0), niriCast(0)] } });
+  assert.deepEqual(state.castStreams, [{ id: 0, sharing: true }]);
+  state = applyCast(state, { CastStartedOrChanged: { cast: niriCast(0, { is_active: false }) } });
+  assert.equal(state.casts, 0);
+  state = applyCast(state, { CastStartedOrChanged: { cast: niriCast(0) } });
+  assert.equal(state.casts, 1);
+  assert.equal(applyCast(state, { CastsChanged: { casts: [] } }).casts, 0);
+});
+
+test('Niri ignores non-content streams, but keeps unfamiliar active kinds conservative', () => {
+  const casts = [
+    niriCast(1), niriCast(2, { kind: 'ExtImageCopyCaptureCursor' }),
+    niriCast(3, { target: { Nothing: {} } }), niriCast(4, { is_active: false }),
+    niriCast(5, { kind: 'FutureKind', target: { Window: { id: 3 } } }),
+  ];
+  const state = applyCast(Niri.initialState(), { CastsChanged: { casts } });
+  assert.equal(state.castStreams.length, 5);
+  assert.equal(state.casts, 2);
+});
+
+test('Niri malformed cast updates cannot clear a known active stream', () => {
+  const state = applyCast(Niri.initialState(), { CastStartedOrChanged: { cast: niriCast(1) } });
+  for (const input of [
+    { CastsChanged: { casts: null } },
+    { CastsChanged: { casts: [niriCast(2), {}] } },
+    { CastStartedOrChanged: { cast: {} } },
+    { CastStartedOrChanged: { cast: niriCast(1, { is_active: 'false' }) } },
+    { CastStartedOrChanged: { cast: niriCast(1, { target: { Output: {} } }) } },
+    { CastStopped: { stream_id: '1' } },
+  ]) assert.equal(applyCast(state, input), state);
+  assert.equal(state.casts, 1);
+});
+
+test('Niri active casts match the independent stream map through 1000 events', () => {
+  let state = Niri.initialState();
+  const expected = new Map();
+  let seed = 49211;
+  for (let i = 0; i < 1000; i++) {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    const id = seed % 13;
+    if (seed % 7 === 0) {
+      state = applyCast(state, { CastStopped: { stream_id: id } });
+      expected.delete(id);
+    } else if (seed % 11 === 0) {
+      state = applyCast(state, { CastsChanged: { casts: [] } });
+      expected.clear();
+    } else {
+      const active = seed % 3 !== 0;
+      const cursor = seed % 5 === 0;
+      state = applyCast(state, { CastStartedOrChanged: { cast: niriCast(id,
+        { is_active: active, kind: cursor ? 'ExtImageCopyCaptureCursor' : 'PipeWire' }) } });
+      expected.set(id, active && !cursor);
+    }
+    assert.equal(state.casts, [...expected.values()].filter(Boolean).length, 'event ' + i);
+  }
+});

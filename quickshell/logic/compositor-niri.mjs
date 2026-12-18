@@ -6,12 +6,32 @@ export const STREAM_COMMAND = Object.freeze(['niri', 'msg', '--json', 'event-str
 export const OUTPUTS_COMMAND = Object.freeze(['niri', 'msg', '--json', 'outputs']);
 
 export function initialState() {
-    return { workspaces: [], windows: [], outputs: [], layouts: { names: [], current: 0 }, casts: 0,
+    return { workspaces: [], windows: [], outputs: [], layouts: { names: [], current: 0 }, casts: 0, castStreams: [],
         overview: false, ready: false };
 }
 
 function isObject(value) {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// A session may own several streams. Do not clear sharing when one of them stops.
+function castEntry(cast) {
+    if (!isObject(cast) || !Number.isSafeInteger(cast.stream_id) || cast.stream_id < 0
+        || typeof cast.is_active !== 'boolean' || typeof cast.kind !== 'string'
+        || !cast.kind.trim() || !isObject(cast.target)) return null;
+    const targets = Object.keys(cast.target);
+    if (targets.length !== 1 || !isObject(cast.target[targets[0]])) return null;
+    const target = targets[0];
+    const value = cast.target[target];
+    if (target === 'Output' && (typeof value.name !== 'string' || !value.name.trim())) return null;
+    if (target === 'Window' && (!Number.isSafeInteger(value.id) || value.id < 0)) return null;
+    // Keep active future kinds conservative; only a known non-content cast turns protection off.
+    return { id: cast.stream_id, sharing: cast.is_active && target !== 'Nothing'
+        && cast.kind !== 'ExtImageCopyCaptureCursor' };
+}
+
+function activeCasts(streams) {
+    return streams.filter(item => item.sharing).length;
 }
 
 function replaceWindow(windows, window) {
@@ -105,14 +125,32 @@ export function reduce(state, line) {
     case 'OverviewOpenedOrClosed':
         next.overview = data.is_open === true;
         break;
-    case 'CastsChanged':
-        next.casts = Array.isArray(data.casts) ? data.casts.length : 0;
+    case 'CastsChanged': {
+        if (!Array.isArray(data.casts)) return { state, outputsStale: false, changed: false };
+        const streams = new Map();
+        for (const cast of data.casts) {
+            const entry = castEntry(cast);
+            // An unreadable snapshot must not turn off protection for a known active stream.
+            if (!entry) return { state, outputsStale: false, changed: false };
+            streams.set(entry.id, entry);
+        }
+        next.castStreams = Array.from(streams.values());
+        next.casts = activeCasts(next.castStreams);
         break;
-    case 'CastStartedOrChanged':
-        next.casts = Math.max(1, state.casts);
+    }
+    case 'CastStartedOrChanged': {
+        const entry = castEntry(data.cast);
+        if (!entry) return { state, outputsStale: false, changed: false };
+        next.castStreams = state.castStreams.filter(item => item.id !== entry.id).concat([entry]);
+        next.casts = activeCasts(next.castStreams);
         break;
+    }
     case 'CastStopped':
-        next.casts = Math.max(0, state.casts - 1);
+        if (!Number.isSafeInteger(data.stream_id) || data.stream_id < 0
+            || !state.castStreams.some(item => item.id === data.stream_id))
+            return { state, outputsStale: false, changed: false };
+        next.castStreams = state.castStreams.filter(item => item.id !== data.stream_id);
+        next.casts = activeCasts(next.castStreams);
         break;
     case 'ConfigLoaded':
         outputsStale = true;
