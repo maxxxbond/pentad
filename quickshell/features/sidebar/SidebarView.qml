@@ -10,6 +10,7 @@ import '../../logic/tool-catalog.mjs' as ToolLogic
 import '../../logic/drag-drop.mjs' as DropLogic
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/drop-plan.mjs' as Plan
+import '../../logic/i18n.mjs' as I18n
 
 Item {
     id: root
@@ -100,7 +101,7 @@ Item {
         onDropped: function(drop) { root.dropOnTile(drop, null, entry); }
     }
 
-    function tr(source, args) { return typeof root.services.text === 'function' ? root.services.text(source, args) : source; }
+    function tr(source, args) { return typeof root.services.text === 'function' ? root.services.text(source, args) : I18n.english.text(source, args); }
     function offer(drag, accepted) {
         drag.accepted = accepted;
         if (accepted) drag.accept(Qt.CopyAction);
@@ -391,8 +392,8 @@ Item {
     function chooseFiles(targetId, filters, choice) {
         const picker = root.services.filePicker;
         if (!picker) { fileDialog.open(); return; }
-        picker.pick({ title: targetId ? 'Choose files for ' + toolName(targetId) : 'Choose files', multiple: true,
-            filters: filters || [], targetId: targetId || '', choice: choice || '', outputId: root.outputId });
+        picker.pick({ title: targetId ? root.tr('Choose files for {tool}', { tool: root.tr(toolName(targetId)) }) : root.tr('Choose files'), multiple: true,
+            filters: (filters || []).map(filter => root.tr(filter)), targetId: targetId || '', choice: choice || '', outputId: root.outputId });
     }
     function consumePicked() {
         const picked = root.toolState.picked;
@@ -414,7 +415,7 @@ Item {
     }
     FileDialog {
         id: fileDialog
-        title: 'Choose files for a sidebar tool'
+        title: root.tr('Choose files for a sidebar tool')
         fileMode: FileDialog.OpenFiles
         onAccepted: {
             const parsed = ToolLogic.parseUriList(Array.from(selectedFiles).map(value => String(value)).join('\n'));

@@ -1,3 +1,4 @@
+import { english } from './i18n.mjs';
 import { mimeMatches } from './tool-catalog.mjs';
 
 // Declarative actions for the sidebar file tools. Each action names an operation of
@@ -248,10 +249,12 @@ export function outcome(action, options, items, pixels) {
   return result;
 }
 
-export function runLabel(action, count) {
-  if (!action) return 'Run';
+export function runLabel(action, count, text = english.text) {
+  if (!action) return text('Run');
+  const context = action.id === 'archive.extract' ? 'archive action' : action.id === 'pdf.extract' ? 'pdf action' : '';
+  const verb = text(action.verb, context ? { context } : undefined);
   return count > 1 && (action.max || 100) > 1 && action.id !== 'pdf.merge' && action.id !== 'image.pdf'
-    && action.id !== 'archive.create' ? `${action.verb} ${count} files` : action.verb;
+    && action.id !== 'archive.create' ? text('{action} {count} files', { action: verb, count }) : verb;
 }
 
 // Published outputs become hand-off items for other tools; folders stay openable only.

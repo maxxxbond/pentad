@@ -33,6 +33,7 @@ Item {
     implicitHeight: (first ? stage.height + Metrics.space3 : 0) + dial.implicitHeight
 
     function icon(symbol) { return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg'); }
+    function tr(source, args) { return root.services && typeof root.services.text === 'function' ? root.services.text(source, args) : source; }
     function request() { if (first && services && services.toolPreviews) services.toolPreviews.want([first.uri]); }
     onFirstChanged: request()
     Component.onCompleted: request()
@@ -114,9 +115,9 @@ Item {
         id: dial
         objectName: 'action-dial'
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        accessibleName: 'Action'
+        accessibleName: root.tr('Action')
         interactive: root.interactive
-        modes: root.actions.map(item => ({ id: item.id, label: item.label, symbol: Files.actionSymbol(item) }))
+        modes: root.actions.map(item => ({ id: item.id, label: root.tr(item.label, item.id === 'archive.extract' ? { context: 'archive action' } : undefined), symbol: Files.actionSymbol(item) }))
         current: root.actionId
         onPicked: function(id) { root.picked(id); }
     }
