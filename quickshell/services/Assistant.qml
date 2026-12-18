@@ -74,9 +74,9 @@ QtObject {
     }
 
     // Whether a question can go to a model now. Reads the models document so a binding follows it.
-    function modelReady() {
+    function modelReady(response) {
         const models = config && config.documents ? config.documents.models : null;
-        return active && !!models && availability().available === true;
+        return active && !!models && availability(response).available === true;
     }
 
     function load() {

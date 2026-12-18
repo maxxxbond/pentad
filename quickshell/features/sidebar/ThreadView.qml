@@ -6,7 +6,6 @@ import qs.theme
 import '../../logic/assistant-conversation.mjs' as Talk
 import '../../logic/assistant-threads.mjs' as Threads
 import '../../logic/assistant-response.mjs' as Response
-import '../../logic/models-settings.mjs' as ModelRules
 
 // One assistant thread: the person's messages, the answers, and the cards the shell draws for what
 // the assistant did or wants to do. A change card has its own Undo (a display change counts down
@@ -17,15 +16,10 @@ Item {
     id: root
     required property var services
     property string threadId: ''
-    readonly property var modelSettings: services.modelSettings || null
-    readonly property var modelDocument: modelSettings && modelSettings.document ? modelSettings.document : null
-    readonly property var modelLists: modelSettings && modelSettings.lists ? modelSettings.lists : ({})
+    readonly property var modelSettings: responsePanel.modelSettings
     readonly property var response: Response.cleanResponse(conversation ? conversation.response : null)
-    readonly property var defaultChoice: ModelRules.currentChoice(modelDocument, 'chat', modelLists)
-    readonly property var responseRoute: Response.resolveResponse(modelDocument, 'chat', response)
-    readonly property var currentChoice: response.model
-        ? ModelRules.currentChoice({ providers: modelDocument ? modelDocument.providers : [], roles: { chat: response.model } }, 'chat', modelLists)
-        : defaultChoice
+    readonly property var responseRoute: Response.resolveResponse(responsePanel.modelDocument, 'chat', response)
+    readonly property var currentChoice: responsePanel.currentChoice
     readonly property bool thinkingAvailable: !!currentChoice && responseRoute.ok && responseRoute.provider.kind === 'ollama'
         && currentChoice.chips.includes('thinking')
     readonly property bool thinking: responseRoute.ok && responseRoute.roleOptions.think === true
@@ -39,53 +33,18 @@ Item {
         key: 'manage', label: t('Manage providers'), detail: ''
     }])
     readonly property var responseChoices: ({
-        model: modelRows(),
         thinking: [{ key: 'off', label: t('Off'), selected: !thinking },
             { key: 'on', label: t('On'), selected: thinking }],
         history: Response.responseHistoryModes.map(mode => ({ key: mode, label: historyLabel(mode),
             detail: t('Up to {count} messages', { count: Response.responseHistoryLimits[mode] }),
             selected: mode === (response.history || 'full') }))
     })
-    property var leasedModels: null
-    property string visibilitySaveThread: ''
-    Connections {
-        target: root.modelSettings
-        ignoreUnknownSignals: true
-        function onFinished(action, result) {
-            if (action !== 'chat-model-visibility' || root.visibilitySaveThread !== root.threadId
-                || responsePanel.page !== 'model' || !responsePanel.editingModels)
-                return;
-            responsePanel.notice = result.ok ? '' : root.t('Could not save model visibility. Try again.');
-        }
-    }
-
     function historyLabel(mode) {
         return t(mode === 'recent' ? 'Recent' : mode === 'standard' ? 'Balanced' : 'Full available history');
     }
-    function modelRows() {
-        const editing = responsePanel.editingModels;
-        const rows = ModelRules.chatPickerChoices(modelDocument, modelLists, currentChoice, defaultChoice, editing)
-            .map(item => ({ key: item.value, label: item.model, detail: item.providerName + ' · ' + t(item.cloud ? 'Cloud' : 'Local'),
-                selected: response.model === item.value, locked: item.locked, hidden: item.hidden }));
-        const localOnly = modelDocument && modelDocument.privacy && modelDocument.privacy.localOnly === true;
-        if (!editing && defaultChoice && !defaultChoice.missing && (!localOnly || !defaultChoice.cloud))
-            rows.unshift({ key: '', label: t('Default model'), detail: defaultChoice.model, selected: !response.model });
-        return rows;
-    }
     function openResponse(page) {
-        if (responsePanel.page === '' && modelSettings) {
-            leasedModels = modelSettings;
-            leasedModels.acquire();
-        }
         responsePanel.open(page);
     }
-    function releaseModels() {
-        if (!leasedModels) return;
-        const lease = leasedModels;
-        leasedModels = null;
-        lease.release();
-    }
-    Component.onDestruction: releaseModels()
     onVisibleChanged: if (!visible && responsePanel.opened) responsePanel.close()
     function applyResponse(key, value) {
         if (busy) {
@@ -470,7 +429,7 @@ Item {
         }
     }
 
-    PentadTextField {
+    AssistantComposerField {
         id: composer
         objectName: 'thread-reply'
         anchors {
@@ -482,17 +441,6 @@ Item {
         accessibleName: root.t('Reply in this chat')
         rightPadding: Metrics.space6 + Metrics.space4
         enabled: !!root.assistant
-        // The same field as the panel's search: it rests in the tiles' wash and lifts while typing.
-        background: ContinuousSurface {
-            fill: composer.activeFocus ? Theme.tokens.surfaceOverlay : Theme.tokens.layerWash
-            extent: Metrics.radiusSmall
-            Behavior on fill {
-                enabled: !Theme.tokens.reducedMotion
-                ColorAnimation {
-                    duration: Motion.short
-                }
-            }
-        }
         Keys.onReturnPressed: function (event) {
             if (event.modifiers & Qt.ShiftModifier) {
                 event.accepted = false;
@@ -562,19 +510,9 @@ Item {
         services: root.services
         sections: root.responseSections
         choices: root.responseChoices
-        emptyModelsText: Object.keys(root.modelLists).some(id => root.modelLists[id].state === "loading")
-            ? root.t("Asking the providers…") : root.t("No models available.")
-        modelVisibilityBusy: !!root.modelSettings && !!root.modelSettings.busy
-        canEditModels: !!root.modelSettings && typeof root.modelSettings.setChatModelHidden === 'function'
-        onModelVisibilityRequested: (value, hidden) => {
-            if (!canEditModels || modelVisibilityBusy)
-                return;
-            root.visibilitySaveThread = root.threadId;
-            root.modelSettings.setChatModelHidden(value, hidden);
-        }
+        selectedModel: root.response.model || ""
         onApplied: (key, value) => root.applyResponse(key, value)
         onDismissed: {
-            root.releaseModels();
             if (root.visible) composer.forceActiveFocus(Qt.TabFocusReason);
         }
         onManageRequested: if (root.services.settings) root.services.settings.openPage('models')

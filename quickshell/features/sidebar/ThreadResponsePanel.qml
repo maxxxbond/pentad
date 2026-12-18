@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
+import "../../logic/models-settings.mjs" as ModelRules
 
 FocusScope {
     id: root
@@ -15,9 +16,45 @@ FocusScope {
     property int currentIndex: 0
     property string notice: ""
     property bool editingModels: false
-    property bool canEditModels: false
-    property bool modelVisibilityBusy: false
-    signal modelVisibilityRequested(string value, bool hidden)
+    property bool standalone: false
+    property string selectedModel: ""
+    readonly property var modelSettings: services.modelSettings || null
+    readonly property var modelDocument: modelSettings && modelSettings.document ? modelSettings.document : null
+    readonly property var modelLists: modelSettings && modelSettings.lists ? modelSettings.lists : ({})
+    readonly property var defaultChoice: ModelRules.currentChoice(modelDocument, "chat", modelLists)
+    readonly property var currentChoice: selectedModel
+        ? ModelRules.currentChoice({ providers: modelDocument ? modelDocument.providers : [], roles: { chat: selectedModel } }, "chat", modelLists)
+        : defaultChoice
+    readonly property bool canEditModels: !!modelSettings && typeof modelSettings.setChatModelHidden === "function"
+    readonly property bool modelVisibilityBusy: !!modelSettings && !!modelSettings.busy
+    property var leasedModels: null
+    property bool savingVisibility: false
+
+    function modelRows() {
+        const rows = ModelRules.chatPickerChoices(modelDocument, modelLists, currentChoice, defaultChoice, editingModels)
+            .map(item => ({ key: item.value, label: item.model, detail: item.providerName + " · " + t(item.cloud ? "Cloud" : "Local"),
+                selected: selectedModel === item.value, locked: item.locked, hidden: item.hidden }));
+        const localOnly = modelDocument && modelDocument.privacy && modelDocument.privacy.localOnly === true;
+        if (!editingModels && defaultChoice && !defaultChoice.missing && (!localOnly || !defaultChoice.cloud))
+            rows.unshift({ key: "", label: t("Default model"), detail: defaultChoice.model, selected: !selectedModel });
+        return rows;
+    }
+    function releaseModels() {
+        const lease = leasedModels;
+        leasedModels = null;
+        if (lease) lease.release();
+    }
+    Component.onDestruction: releaseModels()
+    Connections {
+        target: root.modelSettings
+        ignoreUnknownSignals: true
+        function onFinished(action, result) {
+            if (action !== "chat-model-visibility" || !root.savingVisibility) return;
+            root.savingVisibility = false;
+            if (root.opened && root.editingModels)
+                root.notice = result.ok ? "" : root.t("Could not save model visibility. Try again.");
+        }
+    }
 
     function toggleModelEditing() {
         if (page !== "model" || !canEditModels || modelVisibilityBusy)
@@ -30,10 +67,11 @@ FocusScope {
         Qt.callLater(focusRow);
     }
     onPageChanged: if (page !== "model") editingModels = false
-    property string emptyModelsText: t("No models available.")
+    readonly property string emptyModelsText: Object.keys(modelLists).some(id => modelLists[id].state === "loading")
+        ? t("Asking the providers…") : t("No models available.")
     property bool backward: false
     property real slide: 0
-    readonly property var rows: page === "settings" ? sections : choices[page] || []
+    readonly property var rows: page === "settings" ? sections : page === "model" ? modelRows() : choices[page] || []
     readonly property bool opened: page !== ""
     readonly property string sectionName: {
         const section = sections.find(item => item.key === page);
@@ -58,6 +96,10 @@ FocusScope {
     }
     function open(target) {
         if (page === target) { close(); return; }
+        if (!opened && modelSettings) {
+            leasedModels = modelSettings;
+            leasedModels.acquire();
+        }
         parentKey = target === "settings" ? "model" : target;
         page = target;
         notice = "";
@@ -67,12 +109,15 @@ FocusScope {
         Qt.callLater(focusRow);
     }
     function close() {
+        if (!opened) return;
+        releaseModels();
+        savingVisibility = false;
         page = "";
         notice = "";
         dismissed();
     }
     function back() {
-        if (page === "settings") { close(); return; }
+        if (standalone || page === "settings") { close(); return; }
         page = "settings";
         currentIndex = Math.max(0, rows.findIndex(row => row.key === parentKey));
         notice = "";
@@ -101,7 +146,10 @@ FocusScope {
             animate(false);
         } else if (page === "model" && editingModels) {
             if (row.locked) notice = t("The current and default models stay visible.");
-            else if (!modelVisibilityBusy) modelVisibilityRequested(row.key, !row.hidden);
+            else if (canEditModels && !modelVisibilityBusy) {
+                savingVisibility = true;
+                modelSettings.setChatModelHidden(row.key, !row.hidden);
+            }
         } else {
             applied(page, row.key);
         }
@@ -154,7 +202,7 @@ FocusScope {
                 width: Metrics.controlSmall
                 controlHeight: Metrics.controlSmall
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/media/arrow-back-symbolic.svg")
-                accessibleName: root.editingModels ? root.t("Done") : root.page === "settings" ? root.t("Close") : root.t("Back")
+                accessibleName: root.editingModels ? root.t("Done") : (root.standalone || root.page === "settings") ? root.t("Close") : root.t("Back")
                 objectName: "thread-response-back"
                 onClicked: root.editingModels ? root.toggleModelEditing() : root.back()
             }
