@@ -104,7 +104,6 @@ PanelWindow {
     // ---- keyboard (Settings → Shortcuts → Focus the bar, Super+F2) ----
     // The bar takes the keyboard until Escape, an activation, a click elsewhere or a menu opening.
     property bool keyboardActive: false
-    onGameHiddenChanged: if (window.gameHidden) window.leaveKeyboard()
     function enterKeyboard() {
         if (window.services.preview || window.gameHidden) return;
         window.keyboardActive = true;
@@ -166,15 +165,23 @@ PanelWindow {
         power.setProfile(state.value.actual === "power-saver" ? balanced : "power-saver");
     }
     anchors { top: true; left: true; right: true }
-    // The centre's notch is drawn in this window (ActivityStage below): the window grows down once to
-    // hold it, before it opens where the pointer gives it away, and shrinks back once it has closed.
-    // The space reserved for the bar stays the bar's, so nothing on the desktop moves.
+    // The centre's notch is drawn in this window (ActivityStage below): the window grows down to hold
+    // it, before it opens where the pointer gives it away. The space reserved for the bar stays the
+    // bar's, so nothing on the desktop moves.
     // At rest the window is one clear row taller than the bar. When it grows, the compositor shows
     // the old picture in the new size for a frame and fills the new room with the picture's last row:
     // under a filled bar that was a flash of the bar's colour down the screen.
-    implicitHeight: surface.open || surface.primed
+    // The window only ever grows. A layer whose height changes is shown for one frame with its old
+    // picture squeezed into the new height: a shorter card after a longer one, or the window shrinking
+    // back some seconds after the pointer left, flattened the whole bar for a frame. So the room once
+    // taken is kept (it is clear and takes no pointer), until the bar is hidden for a game.
+    readonly property real wantedHeight: surface.open || surface.primed
         ? Math.max(bar.renderedHeight, window.services.config.documents.layout.barHeight + surface.height)
         : bar.renderedHeight + 1
+    property real keptHeight: 0
+    onWantedHeightChanged: if (wantedHeight > keptHeight) keptHeight = wantedHeight
+    implicitHeight: window.gameHidden ? wantedHeight : Math.max(wantedHeight, keptHeight)
+    onGameHiddenChanged: if (window.gameHidden) window.leaveKeyboard()
     margins.top: 0
     exclusiveZone: Behaviour.reservedHeight(window.autoHide, window.services.config.documents.layout.barHeight, window.services.preview)
     color: "transparent"

@@ -313,7 +313,7 @@ Item {
         tabHeight: root.tabHeight
         outerPath: root.outerShape.path || ""
         outerOrigin: Qt.point(-root.outerPad, -root.capsulePad)
-        rowShown: root.revealHeight >= 0 ? CenterLogic.rowShare(root.shownHeight, root.height) : 1
+        rowShown: root.revealHeight < 0 ? 1 : root.travelShown >= 0 ? CenterLogic.rowShare(root.travelShown, 1) : CenterLogic.rowShare(root.shownHeight, root.height)
         y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise - crownClip.y
         width: root.width
         height: implicitHeight
@@ -525,7 +525,11 @@ Item {
     // cut off at the card's top, instead of being uncovered in place.
     readonly property real contentShift: shownHeight - height
     // The notch's start, ahead of the card. The island of this output follows it (LiveIsland notchProgress).
+    // From the host: how far the notch has travelled, 0..1 (-1: no host says). The lead follows it and
+    // not the shown height, which never falls under the card's corners and so began with a jump.
+    property real travelShown: -1
     readonly property real lead: !presented ? 0 : revealHeight < 0 || height <= 0 ? 1
+        : travelShown >= 0 ? CenterLogic.notchLead(travelShown, 1)
         : CenterLogic.notchLead(Math.max(0, headShown) + shownHeight, notchHead + height)
     // The notch unrolls from its tab's top (shell/ActivityStage.qml): how tall the part on the bar is,
     // and how much of it shows so far (-1: all).
