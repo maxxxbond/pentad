@@ -127,6 +127,7 @@ Item {
                     padding: 0
                     horizontalPadding: 0
                     Accessible.name: [thread.title, status.text, thread.summary].filter(Boolean).join(', ')
+                    PentadButtonCursor {}
                     onClicked: root.openThread(thread.id)
                     background: ContinuousSurface {
                         fill: row.down ? Theme.tokens.layerPressed : row.hovered || row.visualFocus ? Theme.tokens.layerHover : 'transparent'

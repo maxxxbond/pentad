@@ -31,6 +31,7 @@ AbstractButton {
     topPadding: 0
     bottomPadding: 0
     hoverEnabled: true
+    PentadButtonCursor {}
     focusPolicy: Qt.StrongFocus
     LayoutMirroring.childrenInherit: true
     Accessible.role: Accessible.CheckBox

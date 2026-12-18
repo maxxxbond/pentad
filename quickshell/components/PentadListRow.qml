@@ -38,6 +38,7 @@ AbstractButton {
     topPadding: 0
     bottomPadding: 0
     hoverEnabled: true
+    readonly property HoverHandler buttonCursor: PentadButtonCursor { parent: root }
     focusPolicy: Qt.StrongFocus
     // Children follow the row's direction, so a mirrored row puts the icon on the right and the trailing content on the left.
     LayoutMirroring.childrenInherit: true

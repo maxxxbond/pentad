@@ -16,6 +16,7 @@ Switch {
     property bool error: false
     property bool requestedEnabled: true
     enabled: requestedEnabled && !pending
+    PentadButtonCursor {}
     implicitHeight: 36
     implicitWidth: Math.max(indicator.width, contentItem.implicitWidth)
     padding: 0
