@@ -104,6 +104,12 @@ export function recolorStops(theme) {
   ];
 }
 
+// The colour between a dot-matrix wallpaper's dots: the theme's surface, so the dots sit on the
+// same ground as the panels, light or dark.
+export function dotBackground(theme) {
+  return resolveTheme(Object.assign({ appearance: 'dark', accent: '#869677', fontFamily: 'Geist', reducedMotion: false }, theme)).surface;
+}
+
 export function stopsArgument(stops) {
   return stops.map(([position, hex]) => position + ':' + hex).join(',');
 }

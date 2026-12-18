@@ -9,8 +9,9 @@ import '../logic/theme.mjs' as ThemeRules
 import qs.theme
 
 // Pentad's own wallpaper: which image each screen shows, the folder the picker browses,
-// accent candidates sampled from the shared image and, when the tint is "theme", copies of
-// the images recolored toward the current theme (cached, rebuilt when the theme changes).
+// accent candidates sampled from the shared image and, when the tint is "theme" or "dots", copies of
+// the images recolored toward the current theme, as dot-matrix art for "dots" (cached, rebuilt when
+// the theme changes).
 // The background windows only render; this object decides.
 QtObject {
     id: root
@@ -50,7 +51,7 @@ QtObject {
     // What a screen actually draws: the recolored copy while one is ready, else the original.
     function displayPathFor(output) {
         const original = pathFor(output);
-        if (!original || document.tint !== 'theme') return original;
+        if (!original || !Rules.tintMakesCopy(document.tint)) return original;
         return tinted[original] || original;
     }
 
@@ -203,13 +204,13 @@ QtObject {
     }
     // True while a recoloured copy of `original` in the colours to come is still being made.
     function tintComing(original) {
-        if (document.tint !== 'theme' || !original) return false;
+        if (!Rules.tintMakesCopy(document.tint) || !original) return false;
         if (tintProcess.running && tintProcess.job && tintProcess.job.original === original) return true;
         return tintQueue.some(function(job) { return job.original === original; });
     }
     // True while the colours a recoloured wallpaper needs are not known yet: a new image is being
     // sampled for its accent, or that accent is being saved. A screen keeps its picture meanwhile.
-    readonly property bool colorsComing: document.tint === 'theme' && !preview && !safeMode
+    readonly property bool colorsComing: Rules.tintMakesCopy(document.tint) && !preview && !safeMode
         && ((sampling && accentFromWallpaper) || pendingAccent !== '')
     // True while the colours are still on their way after a change: a new image being sampled for its
     // accent, the accent being saved, or a recoloured copy of the wallpaper being made. The island says so
@@ -223,15 +224,19 @@ QtObject {
     property var tintQueue: []
     property string tintError: ''
     readonly property var wantedTints: {
-        if (document.tint !== 'theme') return [];
+        if (!Rules.tintMakesCopy(document.tint)) return [];
         const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
             .filter(function(path) { return path; })
             .map(function(path) { return Rules.expandHome(path, root.home); });
         return paths.filter(function(path, index) { return paths.indexOf(path) === index; });
     }
     onWantedTintsChanged: refreshTint()
+    // The dot-matrix background, or '' for a plain recoloured copy.
+    function dotsArgument(): string {
+        return document.tint === 'dots' ? Palette.dotBackground(look) : '';
+    }
     function tintTarget(original) {
-        const stops = Palette.stopsArgument(Palette.recolorStops(look));
+        const stops = Palette.stopsArgument(Palette.recolorStops(look)) + (document.tint === 'dots' ? '|dots:' + dotsArgument() : '');
         const stem = original.split('/').pop().replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-').slice(0, 48);
         return cacheRoot + '/' + Qt.md5(original).slice(0, 12) + '-' + Qt.md5(stops).slice(0, 8) + '-' + stem + '.jpg';
     }
@@ -256,8 +261,9 @@ QtObject {
         tintQueue = tintQueue.slice(1);
         tintProcess.job = job;
         // An existing copy from an earlier session is reused; the helper only runs when missing.
-        tintProcess.command = ['sh', '-c', 'mkdir -p "$1" && { [ -s "$3" ] || { python3 -I "$0" "$2" "$3.part.jpg" --stops "$4" && mv -f "$3.part.jpg" "$3"; }; }',
-            root.helperPath, root.cacheRoot, job.original, job.target, Palette.stopsArgument(Palette.recolorStops(root.look))];
+        // "$5", when set, is the dot-matrix background.
+        tintProcess.command = ['sh', '-c', 'mkdir -p "$1" && { [ -s "$3" ] || { python3 -I "$0" "$2" "$3.part.jpg" --stops "$4" ${5:+--dots "$5"} && mv -f "$3.part.jpg" "$3"; }; }',
+            root.helperPath, root.cacheRoot, job.original, job.target, Palette.stopsArgument(Palette.recolorStops(root.look)), root.dotsArgument()];
         tintProcess.running = true;
     }
     property Process tintProcess: Process {
