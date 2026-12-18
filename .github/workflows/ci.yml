@@ -29,24 +29,29 @@ jobs:
         with:
           python-version: "3.13"
       - run: pnpm install --frozen-lockfile
-      - run: python3 -m pip install fonttools  # the 3D emoji converter's tests build and convert a font
+      - name: Install Python test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcairo2-dev pkg-config
+          python3 -m pip install fonttools numpy pycairo pyyaml
       - name: Logic tests
         run: timeout 300 node --test tests/quickshell/*.test.mjs
-      - name: Live ISO smoke harness tests
-        run: timeout 30 python3 -m unittest discover -s tests/tooling -p test_live_smoke.py -q
       - name: Release tarball and installer rollback
-        run: |
-          timeout 120 node --test tests/tooling/package-release.test.mjs
-          timeout 30 python3 -m unittest discover -s tests/tooling -p test_packaging_install.py -k failed_runtime_swap -q
+        run: timeout 120 node --test tests/tooling/package-release.test.mjs
       - name: Build runtime rollback
         run: timeout 90 node --test tests/tooling/build-swap.test.mjs
       - name: Python helpers compile
         run: python3 -m py_compile tools/*.py
-      - name: Python tests
+      - name: Discover and run Python tests
         run: |
-          timeout 120 python3 -m unittest discover -s tests/files -q
-          cd tests/tooling
-          timeout 300 python3 -m unittest test_doctor test_setup test_lua test_spotlight test_spotlight_sources test_packaging_aur test_packaging_pacman test_emoji test_terminal_theme test_channel -q
+          # These suites are not Python packages; discovering from tests/ skips them.
+          status=0
+          for suite in files tooling tools; do
+            echo "::group::Python tests: tests/$suite"
+            timeout 300 python3 -m unittest discover -s "tests/$suite" -p 'test_*.py' -v || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
 
   native:
     runs-on: ubuntu-latest
