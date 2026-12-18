@@ -249,7 +249,7 @@ Item {
             text: root.fullText
             shown: primary.hovered && (root.presentation === "icon" || (root.textTruncated && !root.rowToggleDetails))
         }
-        HoverHandler { cursorShape: primary.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        PentadButtonCursor {}
         background: Item {
             ContinuousSurface {
                 anchors.fill: parent
@@ -415,7 +415,7 @@ Item {
             text: root.fullText
             shown: details.hovered && root.textTruncated && root.rowToggleDetails
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        PentadButtonCursor {}
         background: Item {
             ContinuousSurface {
                 anchors.fill: parent
@@ -516,6 +516,7 @@ Item {
         height: Metrics.controlMedium
         Accessible.name: root.label + " selection"
         Accessible.role: Accessible.Button
+        PentadButtonCursor {}
         onPressed: choiceMenu.open()
         background: ContinuousSurface {
             fill: choiceButton.down || choiceButton.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised

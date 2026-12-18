@@ -50,6 +50,7 @@ Button {
     implicitHeight: Metrics.controlMedium + 4
     implicitWidth: 208
     hoverEnabled: true
+    PentadButtonCursor { actionable: root.enabled && !root.landed }
     scale: morphSpring.value
 
     onPressedChanged: {

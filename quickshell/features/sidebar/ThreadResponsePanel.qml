@@ -243,6 +243,9 @@ FocusScope {
                 height: Metrics.controlMedium
                 objectName: "thread-response-row-" + index
                 hoverEnabled: true
+                PentadButtonCursor {
+                    actionable: row.enabled && (!root.editingModels || (!row.modelData.locked && !root.modelVisibilityBusy))
+                }
                 activeFocusOnTab: index === root.currentIndex
                 readonly property bool chosen: modelData.selected === true
                 readonly property string rowDetail: !root.editingModels ? (modelData.detail || "")

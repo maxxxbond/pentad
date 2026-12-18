@@ -71,6 +71,7 @@ Button {
     readonly property bool glyph: iconSource.toString() !== "" || chevron !== ""
     readonly property bool hasLeading: leadingIcon.toString() !== "" && !glyph
     enabled: requestedEnabled && !pending
+    PentadButtonCursor {}
     implicitHeight: controlHeight
     implicitWidth: Math.max(controlHeight, contentItem.implicitWidth + (quiet ? 2 * Metrics.space2 : 24))
     Accessible.name: accessibleName
