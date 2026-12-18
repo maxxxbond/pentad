@@ -1,0 +1,51 @@
+# Assistant, change journal and the Activity feed
+
+The left panel is where a person talks to Pentad and sees what was done from it. Three parts work together:
+
+- the **change journal** records every settings save, from any place, so it can be rolled back;
+- the **assistant** answers in the panel and may only act through a fixed list of typed actions;
+- the **Activity feed** shows tool jobs, settings changes and chats as one journal.
+
+The assistant is optional. Settings → Widgets → Left panel → **Chat with Pentad** (`interface.assistantChat`, on by default) turns it off: then nothing typed in the panel goes to a model, the panel opens on the tool catalog, and the feed lists only tool jobs. Without a model for the `llm.chat` role (see [models](models.md)) the panel offers to set one up; when a local Ollama answers, it offers to use it in one click.
+
+## Change journal
+
+`services/ChangeJournal.qml` (`services.changeJournal`) keeps the `changes` state document; the rules are in `logic/change-journal.mjs`.
+
+- Every save of the `theme`, `layout`, `interface`, `spotlight`, `screenshots`, `wallpaper`, `displays`, `input`, `calendars` and `hotkeys` documents becomes one entry with the old and new value of each top-level key that changed, and its source (`settings`, `assistant`, `undo`, `other`). `models`, `session`, plugin state and state documents are not recorded.
+- Saves of the same keys by the same source within 3 s are one entry, so a slider drag is one change.
+- Limits: 300 entries and 512 KB; a single value over 64 KB stays listed but cannot be rolled back.
+- Undo rolls entries back newest first. A key that someone changed again since the entry is a conflict and keeps its newer value; the entry's other keys still go back.
+- A risky change can be held (`hold`): it rolls back by itself after 15 s unless the person keeps it. Display changes use this.
+
+## Assistant
+
+`services/Assistant.qml` (`services.assistant`) is the broker; the pure rules are in `logic/assistant-tools.mjs`, `assistant-conversation.mjs`, `assistant-threads.mjs` and `assistant-cases.mjs`.
+
+The model never touches the system. It answers with a JSON envelope that names actions from the registry in `assistant-tools.mjs`, and every action has a tier:
+
+| Tier | Meaning | Actions |
+| --- | --- | --- |
+| `read` | runs at once, changes nothing | `settings.search`, `settings.open`, `system.status`, `processes.top`, `case.open` |
+| `change` | runs at once through the config store, is journaled and can be undone | `settings.set` |
+| `confirm` | waits for a click on a card the shell builds from the action, never from the model's words | `process.stop`, `session.reboot` |
+
+- Anything outside the registry (a shell, files, the network, keys) does not exist for the model. `models` and the assistant's own settings are out of its reach, and settings that weaken a protection (`guardedSettings`) always wait for a click.
+- Text from outside the conversation (process names, a file, a notification) taints the conversation for good; after that every change waits for a click.
+- At most 6 actions per answer, 4 rounds per question, and 20 changes per conversation in 10 minutes; past that every change waits.
+- `processes.top` and `process.stop` run `tools/pentad_processes.py`, which reads `/proc` and stops only the person's own unprotected processes.
+- The model call goes through `services.capabilities` (`llm.chat`) like every other model call.
+
+Conversations are threads in the `threads` state document (30 threads, 640 KB). After a restart a held change counts as applied, and an unanswered stop or restart question expires. Troubleshooting attempts and the person's verdicts are kept in the `cases` document (50 cases): an attempt that did not help is rolled back, and a solved case is offered again for a similar problem. Everything stays on this computer.
+
+## The Activity feed
+
+`features/sidebar/ActivityFeed.qml` draws the journal; `logic/activity-feed.mjs` merges its three sources (tool jobs from `services.jobs`, settings changes from the journal made outside a chat, and assistant threads) and folds them (`journalRows`):
+
+- three or more runs of the same tool action in a row become one line ("Compress image · 8 files"), three or more settings changes become "3 settings changed", and days before yesterday fold under a heading with their count; a click unfolds them in place;
+- a running, waiting or stopped job, every chat and the newest finished row never fold;
+- one job is a `JobRow.qml`, a chat with a waiting question shows the same `ActionCard.qml` as the chat view (`ThreadView.qml`); `ThreadList.qml` lists the chats.
+
+The island, the bar's activity widget, the island panel's job card and the **Tool activity** shortcut call `services.toolWorkspace.showActivity()`. It counts a new `activityRequest`, and every `ToolCatalog.qml` turns its sheet to the feed; a panel that the same request builds takes it when it appears.
+
+Tests: `activity-feed`, `assistant-tools`, `assistant-conversation`, `assistant-threads`, `assistant-cases` and `change-journal` in `tests/quickshell/`, `tests/tools/test_pentad_processes.py`.

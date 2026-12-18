@@ -22,7 +22,7 @@ Steam downloads and file jobs). While one is placed and on, the island leaves it
 with nothing to show takes no room in the bar; switched off, its activities return to the island. Both
 are `features/bar/ActivityWidget.qml`, drawn like the island's row: a disc whose rim shows how far (a
 countdown, the progress ring) and one fact; the tooltip says the rest. Pressing Downloads and tasks opens
-the Activity list; Focus and timer opens the menu the clock opens.
+the Activity feed; Focus and timer opens the menu the clock opens.
 
 On hover the island grows a capsule out of the bar under it with only what the island does not say
 (`more`: a game's name, the saved file, the apps that wrote) and the one action; an activity with
