@@ -5,7 +5,7 @@ import "../logic/assistant-conversation.mjs" as Talk
 import "../logic/assistant-cases.mjs" as Cases
 import "../logic/assistant-threads.mjs" as Threads
 import "../logic/chat.mjs" as ChatLogic
-import "../logic/models.mjs" as Models
+import "../logic/assistant-response.mjs" as Response
 
 // The assistant broker. The model only answers with actions from the registry in
 // logic/assistant-tools.mjs; this service decides what each may do: reads run at once, settings
@@ -62,26 +62,14 @@ QtObject {
         return Date.now();
     }
     // { available, reason, disclosure }: whether a model is set up for the assistant.
-    function availability() {
+    function availability(response) {
         if (!capabilities)
             return {
                 available: false,
                 reason: 'service-missing'
             };
         return capabilities.available('llm.chat', instanceId, {
-            role: 'chat'
-        });
-    }
-
-    // The chat model a local Ollama would give Pentad, '' when there is none or Ollama does not
-    // answer. Asked only while no model is set, so the panel can offer it in one click.
-    property string localChat: ''
-    function probeLocal() {
-        if (!active || !capabilities || typeof capabilities.listModels !== 'function')
-            return;
-        capabilities.listModels(instanceId, Models.localOllama, function (result) {
-            const models = result.ok && result.value && Array.isArray(result.value.models) ? result.value.models : [];
-            root.localChat = Models.chooseLocalRoles(models).chat;
+            role: 'chat', assistantResponse: Response.cleanResponse(response)
         });
     }
 
@@ -127,10 +115,16 @@ QtObject {
         config.save('threads', store);
     }
 
-    function start() {
+    function start(response) {
         const id = 'a' + now().toString(36) + '-' + (++serial).toString(36);
-        put(Talk.newConversation(id, now()));
+        put(Object.assign(Talk.newConversation(id, now()), { response: Response.cleanResponse(response) }));
         return id;
+    }
+    function setResponse(id, response) {
+        const current = conversation(id);
+        if (!current || busy[id]) return false;
+        put(Object.assign({}, current, { response: Response.cleanResponse(response) }));
+        return true;
     }
     function conversation(id) {
         return Object.prototype.hasOwnProperty.call(conversations, id) ? conversations[id] : null;
@@ -173,7 +167,7 @@ QtObject {
             put(Talk.addNote(conversation(id), text(preview ? 'Chat does not run in preview.' : 'Chat is off in safe mode.')));
             return true;
         }
-        const ready = availability();
+        const ready = availability(current.response);
         if (!ready.available) {
             put(Talk.addNote(conversation(id), ChatLogic.chatFailureMessage(ready, root.text)));
             return true;
@@ -189,7 +183,7 @@ QtObject {
             messages: Talk.modelMessages(current)
         }, {
             instanceId: instanceId,
-            role: 'chat'
+            role: 'chat', assistantResponse: Response.cleanResponse(current.response)
         });
         const next = Object.assign({}, streams);
         next[requestId] = {

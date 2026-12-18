@@ -26,6 +26,11 @@ FocusScope {
     property var draft: editing ? Rules.draftFor(provider) : Rules.draftFor(null, presetId)
     // Shown under the fields after a failed save.
     property string failure: ""
+    property string addedProviderId: ""
+    readonly property var addedList: addedProviderId && ms ? ms.lists[addedProviderId] : null
+    readonly property var addedChoices: addedProviderId && ms ? Rules.roleChoices(ms.document, "chat", ms.lists, addedProviderId) : []
+    readonly property bool choosingModel: addedProviderId !== ""
+    readonly property bool savingModel: choosingModel && ms.busy === "role:chat"
     property bool touched: false
     readonly property var checked: Rules.draftErrors(draft)
     readonly property bool busy: ms ? ms.busy === "add-provider" || ms.busy === "edit-provider" : false
@@ -79,9 +84,14 @@ FocusScope {
     Connections {
         target: root.ms
         function onFinished(action, result) {
-            if (action !== "add-provider" && action !== "edit-provider") return;
-            if (result.ok) root.dismiss();
-            else root.failure = root.failureText(result);
+            if (action === "add-provider" && result.ok && result.providerId) {
+                root.failure = "";
+                root.addedProviderId = result.providerId;
+                modelStep.forceActiveFocus(Qt.TabFocusReason);
+            } else if (action === "edit-provider" || action === "add-provider" || (root.choosingModel && action === "role:chat")) {
+                if (result.ok) root.dismiss();
+                else root.failure = root.failureText(result);
+            }
         }
     }
 
@@ -138,7 +148,8 @@ FocusScope {
                     anchors.rightMargin: Metrics.space3
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property string providerName: root.editing ? root.provider.name || root.provider.id : ""
-                    text: root.editing ? root.t("Edit “{name}”", { name: providerName }) : root.t("New provider")
+                    text: root.choosingModel ? root.t("Choose a model for Chat")
+                        : root.editing ? root.t("Edit “{name}”", { name: providerName }) : root.t("New provider")
                     textFormat: Text.PlainText
                     role: "section"
                     font.weight: Font.DemiBold
@@ -161,6 +172,7 @@ FocusScope {
                 }
             }
             Flow {
+                visible: !root.choosingModel
                 width: parent.width
                 spacing: Metrics.space2
                 Repeater {
@@ -176,6 +188,7 @@ FocusScope {
                 }
             }
             Column {
+                visible: !root.choosingModel
                 width: parent.width
                 spacing: Metrics.space1
                 SettingsSheetRow {
@@ -277,6 +290,37 @@ FocusScope {
                     }
                 }
             }
+            Column {
+                id: modelStep
+                objectName: "settings-provider-model-step"
+                visible: root.choosingModel
+                width: parent.width
+                spacing: Metrics.space2
+                PentadText {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    text: !root.addedList || root.addedList.state === "loading" ? root.t("Asking the provider for models…")
+                        : root.addedList.state === "error" ? (root.addedList.reason === "denied"
+                            ? root.t("The provider or your privacy settings blocked the model list.")
+                            : root.t("Could not load models. Retry or type a model name."))
+                        : !root.addedChoices.length ? root.t("No chat models were listed. You can type a model name.")
+                        : root.t("Choose which model Pentad will use to answer.")
+                }
+                SettingsModelPicker {
+                    width: parent.width
+                    services: root.services
+                    role: "chat"
+                    providerFilter: root.addedProviderId
+                }
+                PentadButton {
+                    visible: !!root.addedList && root.addedList.state === "error"
+                    text: root.t("Retry")
+                    requestedEnabled: root.ms.busy === ""
+                    onClicked: root.ms.refreshProvider(root.addedProviderId)
+                }
+            }
             PentadText {
                 objectName: "settings-provider-failure"
                 visible: root.failure !== ""
@@ -294,12 +338,14 @@ FocusScope {
                     spacing: Metrics.space2
                     PentadButton {
                         objectName: "settings-provider-cancel"
-                        text: root.t("Cancel")
+                        text: root.choosingModel ? root.t("Choose later") : root.t("Cancel")
+                        requestedEnabled: !root.savingModel
                         variant: "quiet"
                         onClicked: root.dismiss()
                     }
                     PentadButton {
                         objectName: "settings-provider-save"
+                        visible: !root.choosingModel
                         text: root.editing ? root.t("Save") : root.t("Add")
                         variant: "primary"
                         pending: root.busy

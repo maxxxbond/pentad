@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseModels } from '../../quickshell/logic/models.mjs';
 import {
-  addProvider, binaryText, bytesText, currentChoice, draftErrors, draftFor, endpointCaption, formatBytes, grantRows, heroSummary, hue,
+  addProvider, chatPickerChoices, hiddenChatModels, setChatModelHidden, binaryText, bytesText, currentChoice, draftErrors, draftFor, endpointCaption, formatBytes, grantRows, heroSummary, hue,
   idleMinutes, installedModels, keyRef, minutesUntil, modelChips, presetFor, providerPresets, removeProvider, roleAccepts,
   roleChoices, roleHue, rolesUsing, secondsText, setGrant, setIdleMinutes, setRole, suggestProviderId, updateProvider, vramMeter,
 } from '../../quickshell/logic/models-settings.mjs';
@@ -211,4 +211,61 @@ test('grant rows list external widgets that declare capabilities, and orphaned r
     { moduleId: 'example.gone', name: 'example.gone', capabilities: [], remote: true, installed: false },
   ]);
   assert.deepEqual(grantRows(null, parseModels({})), []);
+});
+
+test('the setup step lists only the newly added provider while Chat can switch among all providers', () => {
+  const existing = doc({ roles: { chat: 'local/qwen3.5:9b' } });
+  const added = addProvider(existing, draftFor(null, 'anthropic'));
+  assert.equal(added.ok, true);
+  assert.equal(added.value.roles.chat, 'local/qwen3.5:9b');
+  const id = added.providerId;
+  assert.deepEqual(roleChoices(added.value, 'chat', lists, id), []);
+  const available = { ...lists, [id]: { state: 'ready', models: [{ name: 'claude-example' }] } };
+  const choices = roleChoices(added.value, 'chat', available, id);
+  assert.deepEqual(choices.map(row => [row.providerId, row.model, row.cloud]), [[id, 'claude-example', true]]);
+  assert.ok(roleChoices(added.value, 'chat', available).some(row => row.providerId === 'local'));
+  const selected = setRole(added.value, 'chat', choices[0].providerId, choices[0].model);
+  assert.equal(currentChoice(selected.value, 'chat', available).value, id + '/claude-example');
+  assert.equal(currentChoice(added.value, 'chat', available).value, 'local/qwen3.5:9b');
+});
+
+test('chat visibility survives saving and refreshing without changing routing, keys or other pickers', () => {
+  const model = 'openrouter/openai/gpt-5-mini';
+  const base = doc({ roles: { chat: 'local/qwen3.5:9b', fast: model }, extraField: true });
+  const result = setChatModelHidden(base, model, true);
+  assert.equal(result.ok, true);
+  const saved = parseModels(JSON.parse(JSON.stringify(result.value)));
+  assert.deepEqual(saved.providers, base.providers);
+  assert.deepEqual(saved.roles, base.roles);
+  assert.equal(saved.extraField, true);
+  assert.deepEqual(hiddenChatModels(saved), [model]);
+  assert.equal(roleChoices(saved, 'chat', lists).some(choice => choice.value === model), true);
+  assert.equal(chatPickerChoices(saved, lists, null, null, false).some(choice => choice.value === model), false);
+  assert.equal(chatPickerChoices(saved, lists, null, null, true).find(choice => choice.value === model).hidden, true);
+
+  const otherId = 'other';
+  const sameName = doc({ providers: [router, Object.assign({}, router, { id: otherId })], hiddenChatModels: [model] });
+  const refreshed = Object.assign({}, lists, { [otherId]: lists.openrouter });
+  assert.equal(chatPickerChoices(sameName, refreshed, null, null, false).some(choice => choice.value === 'other/openai/gpt-5-mini'), true);
+  const restored = setChatModelHidden(saved, model, false);
+  assert.equal(restored.ok, true);
+  assert.equal(chatPickerChoices(restored.value, lists, null, null, false).some(choice => choice.value === model), true);
+});
+
+test('the chat picker preserves in-use models, local-only filtering and old configs', () => {
+  const model = 'openrouter/openai/gpt-5-mini';
+  const ordinary = doc({ roles: { chat: model } });
+  assert.deepEqual(hiddenChatModels(ordinary), []);
+  assert.equal(setChatModelHidden(ordinary, model, true).reason, 'active-model');
+  assert.equal(setChatModelHidden(ordinary, 'ghost/x', true).reason, 'unknown-provider');
+  assert.equal(setChatModelHidden(ordinary, 'invalid', true).reason, 'invalid-input');
+  const saved = doc({ hiddenChatModels: [null, {}, model, model, 'invalid'] });
+  assert.deepEqual(hiddenChatModels(saved), [model]);
+  const choice = currentChoice(ordinary, 'chat', lists);
+  for (const [current, fallback] of [[choice, null], [null, choice]]) {
+    const row = chatPickerChoices(saved, lists, current, fallback, false).find(item => item.value === model);
+    assert.equal(row.locked, true);
+    assert.equal(row.hidden, false);
+  }
+  assert.equal(chatPickerChoices(doc({ privacy: { localOnly: true } }), lists, choice, choice, true).some(item => item.cloud), false);
 });

@@ -1,6 +1,7 @@
 import QtQuick
 import "../logic/capabilities.mjs" as Rules
 import "../logic/models.mjs" as Models
+import "../logic/assistant-response.mjs" as AssistantResponse
 
 // services.capabilities (widget API v1): shared capabilities over the model registry and the
 // resident worker. Policy lives in logic/capabilities.mjs; this adapter binds loaded views and
@@ -54,6 +55,20 @@ QtObject {
     // disclosed and consented like a role (privacy.localOnly applies). External widgets get
     // `denied`: a provider they could name would receive the user's key references.
     function registryFor(binding, options) {
+        if (options && options.assistantResponse !== undefined) {
+            if (!binding || !binding.builtin || binding.manifest.id !== 'pentad.assistant' || options.provider !== undefined)
+                return failure('denied', 'Only the assistant can use thread options');
+            const document = root.models;
+            const response = AssistantResponse.cleanResponse(options.assistantResponse);
+            return {
+                ok: true,
+                registry: {
+                    resolveRole: role => AssistantResponse.resolveResponse(document, role, response),
+                    providerDisclosure: Models.providerDisclosure,
+                    models: document
+                }
+            };
+        }
         if (!options || options.provider === undefined)
             return {
                 ok: true,

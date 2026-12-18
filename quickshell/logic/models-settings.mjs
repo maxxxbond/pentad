@@ -199,6 +199,48 @@ export function setRole(document, role, providerId, model) {
   return result.ok ? { ok: true, value: result.value, changed: true } : result;
 }
 
+// Visibility affects only the chat picker. Role resolution, provider lists and keys are unchanged.
+export function hiddenChatModels(document) {
+  const values = source(document).hiddenChatModels;
+  if (!Array.isArray(values)) return [];
+  return Array.from(new Set(values.filter(value => {
+    const binding = parseRole(value);
+    return binding && value === `${binding.providerId}/${binding.model}`;
+  })));
+}
+
+export function setChatModelHidden(document, value, hidden) {
+  const current = source(document);
+  const binding = parseRole(value);
+  if (!binding || value !== `${binding.providerId}/${binding.model}`)
+    return fail('invalid-input', 'The model name is invalid');
+  const list = hiddenChatModels(current);
+  const had = list.includes(value);
+  if (had === hidden) return { ok: true, value: current, changed: false };
+  if (hidden && !providersOf(current).some(provider => provider.id === binding.providerId))
+    return fail('unknown-provider', 'The provider is unavailable');
+  if (hidden && current.roles && current.roles.chat === value)
+    return fail('active-model', 'The default chat model stays visible');
+  const next = hidden ? list.concat(value) : list.filter(entry => entry !== value);
+  const result = parsed(Object.assign({}, current, { hiddenChatModels: next }));
+  return result.ok ? { ok: true, value: result.value, changed: true } : result;
+}
+
+export function chatPickerChoices(document, lists, current, fallback, editing) {
+  const choices = roleChoices(document, 'chat', lists);
+  for (const choice of [current, fallback]) {
+    if (choice && !choice.missing && !choices.some(item => item.value === choice.value))
+      choices.unshift(choice);
+  }
+  const hidden = new Set(hiddenChatModels(document));
+  const localOnly = document && document.privacy && document.privacy.localOnly === true;
+  return choices.filter(item => !localOnly || !item.cloud)
+    .map(item => {
+      const locked = [current, fallback].some(choice => choice && choice.value === item.value);
+      return Object.assign({}, item, { locked, hidden: !locked && hidden.has(item.value) });
+    }).filter(item => editing || !item.hidden);
+}
+
 // grants[moduleId].remote; other keys of that grant are kept.
 export function setGrant(document, moduleId, remote) {
   const current = source(document);
@@ -252,10 +294,10 @@ export function roleAccepts(role, model) {
 // lists: { [providerId]: { state: 'ready' | 'loading' | 'error', models: [...] } }.
 // -> [{ value: "<providerId>/<model>", providerId, providerName, model, sizeBytes, chips, local, cloud }]
 // Local providers first (document order), then remote ones; inside a provider the largest model first.
-export function roleChoices(document, role, lists) {
+export function roleChoices(document, role, lists, providerId = '') {
   const all = [];
   const listed = object(lists) ? lists : {};
-  const providers = providersOf(document);
+  const providers = providersOf(document).filter(item => !providerId || item.id === providerId);
   const ordered = providers.filter(item => providerDisclosure(item, '').execution === 'local')
     .concat(providers.filter(item => providerDisclosure(item, '').execution !== 'local'));
   for (const provider of ordered) {

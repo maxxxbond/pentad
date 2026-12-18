@@ -5,6 +5,8 @@ import qs.components
 import qs.theme
 import '../../logic/assistant-conversation.mjs' as Talk
 import '../../logic/assistant-threads.mjs' as Threads
+import '../../logic/assistant-response.mjs' as Response
+import '../../logic/models-settings.mjs' as ModelRules
 
 // One assistant thread: the person's messages, the answers, and the cards the shell draws for what
 // the assistant did or wants to do. A change card has its own Undo (a display change counts down
@@ -15,6 +17,96 @@ Item {
     id: root
     required property var services
     property string threadId: ''
+    readonly property var modelSettings: services.modelSettings || null
+    readonly property var modelDocument: modelSettings && modelSettings.document ? modelSettings.document : null
+    readonly property var modelLists: modelSettings && modelSettings.lists ? modelSettings.lists : ({})
+    readonly property var response: Response.cleanResponse(conversation ? conversation.response : null)
+    readonly property var defaultChoice: ModelRules.currentChoice(modelDocument, 'chat', modelLists)
+    readonly property var responseRoute: Response.resolveResponse(modelDocument, 'chat', response)
+    readonly property var currentChoice: response.model
+        ? ModelRules.currentChoice({ providers: modelDocument ? modelDocument.providers : [], roles: { chat: response.model } }, 'chat', modelLists)
+        : defaultChoice
+    readonly property bool thinkingAvailable: !!currentChoice && responseRoute.ok && responseRoute.provider.kind === 'ollama'
+        && currentChoice.chips.includes('thinking')
+    readonly property bool thinking: responseRoute.ok && responseRoute.roleOptions.think === true
+    readonly property var responseSections: [{
+        key: 'model', label: t('Model'), detail: currentChoice ? currentChoice.model : t('Choose a model')
+    }].concat(thinkingAvailable ? [{
+        key: 'thinking', label: t('Thinking effort'), detail: t(thinking ? 'On' : 'Off')
+    }] : [], [{
+        key: 'history', label: t('Conversation context'), detail: historyLabel(response.history || 'full')
+    }, {
+        key: 'manage', label: t('Manage providers'), detail: ''
+    }])
+    readonly property var responseChoices: ({
+        model: modelRows(),
+        thinking: [{ key: 'off', label: t('Off'), selected: !thinking },
+            { key: 'on', label: t('On'), selected: thinking }],
+        history: Response.responseHistoryModes.map(mode => ({ key: mode, label: historyLabel(mode),
+            detail: t('Up to {count} messages', { count: Response.responseHistoryLimits[mode] }),
+            selected: mode === (response.history || 'full') }))
+    })
+    property var leasedModels: null
+    property string visibilitySaveThread: ''
+    Connections {
+        target: root.modelSettings
+        ignoreUnknownSignals: true
+        function onFinished(action, result) {
+            if (action !== 'chat-model-visibility' || root.visibilitySaveThread !== root.threadId
+                || responsePanel.page !== 'model' || !responsePanel.editingModels)
+                return;
+            responsePanel.notice = result.ok ? '' : root.t('Could not save model visibility. Try again.');
+        }
+    }
+
+    function historyLabel(mode) {
+        return t(mode === 'recent' ? 'Recent' : mode === 'standard' ? 'Balanced' : 'Full available history');
+    }
+    function modelRows() {
+        const editing = responsePanel.editingModels;
+        const rows = ModelRules.chatPickerChoices(modelDocument, modelLists, currentChoice, defaultChoice, editing)
+            .map(item => ({ key: item.value, label: item.model, detail: item.providerName + ' · ' + t(item.cloud ? 'Cloud' : 'Local'),
+                selected: response.model === item.value, locked: item.locked, hidden: item.hidden }));
+        const localOnly = modelDocument && modelDocument.privacy && modelDocument.privacy.localOnly === true;
+        if (!editing && defaultChoice && !defaultChoice.missing && (!localOnly || !defaultChoice.cloud))
+            rows.unshift({ key: '', label: t('Default model'), detail: defaultChoice.model, selected: !response.model });
+        return rows;
+    }
+    function openResponse(page) {
+        if (responsePanel.page === '' && modelSettings) {
+            leasedModels = modelSettings;
+            leasedModels.acquire();
+        }
+        responsePanel.open(page);
+    }
+    function releaseModels() {
+        if (!leasedModels) return;
+        const lease = leasedModels;
+        leasedModels = null;
+        lease.release();
+    }
+    Component.onDestruction: releaseModels()
+    onVisibleChanged: if (!visible && responsePanel.opened) responsePanel.close()
+    function applyResponse(key, value) {
+        if (busy) {
+            responsePanel.notice = t('Wait for the current response to finish.');
+            return;
+        }
+        const next = Object.assign({}, response);
+        if (key === 'model') {
+            if (next.model !== value) {
+                delete next.think;
+                delete next.thinkModel;
+            }
+            next.model = value;
+        } else if (key === 'thinking' && thinkingAvailable) {
+            next.thinkModel = currentChoice.value;
+            next.think = value === 'on';
+        } else if (key === 'history') next.history = value;
+        else return;
+        if (assistant && assistant.setResponse(threadId, next))
+            responsePanel.notice = t('Saved for this thread.');
+    }
     property real now: Date.now()
     readonly property var assistant: services.assistant || null
     readonly property var conversation: assistant && threadId ? assistant.conversations[threadId] || null : null
@@ -38,7 +130,7 @@ Item {
     }
     function send() {
         const words = composer.text.trim();
-        if (!words || !assistant || busy)
+        if (!words || !assistant || busy || responsePanel.opened)
             return;
         if (assistant.send(threadId, words, outsideDraft)) {
             composer.text = '';
@@ -52,6 +144,7 @@ Item {
         messages.positionViewAtEnd();
     })
     onThreadIdChanged: {
+        if (responsePanel.opened) responsePanel.close();
         composer.text = '';
         outsideDraft = false;
     }
@@ -383,7 +476,7 @@ Item {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: parent.bottom
+            bottom: responseButtons.top
         }
         placeholderText: root.outsideDraft ? root.t('Say what to do with it…') : root.t('Reply…')
         accessibleName: root.t('Reply in this chat')
@@ -408,8 +501,12 @@ Item {
             root.send();
         }
         Keys.onEnterPressed: root.send()
-        Keys.onEscapePressed: root.back()
+        Keys.onEscapePressed: {
+            if (responsePanel.opened) responsePanel.back();
+            else root.back();
+        }
         PentadButton {
+            id: sendButton
             objectName: 'thread-send'
             // Equal room right and above, so the circle sits concentric in the field's end.
             anchors {
@@ -423,9 +520,64 @@ Item {
             iconSource: root.icon('notifications/send')
             iconSize: Metrics.panelIcon
             accessibleName: root.t('Send')
-            requestedEnabled: composer.text.trim().length > 0 && !root.busy
+            requestedEnabled: composer.text.trim().length > 0 && !root.busy && !responsePanel.opened
             onClicked: root.send()
         }
+    }
+
+    Row {
+        id: responseButtons
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: visible ? Metrics.controlSmall : 0
+        visible: !!root.modelSettings && !!root.assistant
+        spacing: Metrics.space1
+        PentadButton {
+            objectName: 'thread-model-picker'
+            width: Math.min(implicitWidth, responseButtons.width * 0.6)
+            controlHeight: Metrics.controlSmall
+            variant: 'quiet'
+            text: root.currentChoice ? root.currentChoice.model : root.t('Choose a model')
+            accessibleName: root.currentChoice ? root.t('Model: {model}. Choose another', { model: root.currentChoice.model }) : text
+            onClicked: root.openResponse('model')
+            Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('model'); }
+            Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('model'); }
+        }
+        PentadButton {
+            objectName: 'thread-response-settings'
+            width: Math.min(implicitWidth, Math.max(Metrics.controlSmall, responseButtons.width * 0.4 - Metrics.space1))
+            controlHeight: Metrics.controlSmall
+            variant: 'quiet'
+            text: root.thinkingAvailable ? root.t(root.thinking ? 'Thinking on' : 'Thinking off') : root.t('Response settings')
+            accessibleName: root.t('Response settings')
+            onClicked: root.openResponse('settings')
+            Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('settings'); }
+            Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('settings'); }
+        }
+    }
+    ThreadResponsePanel {
+        id: responsePanel
+        z: 10
+        anchors { left: parent.left; right: parent.right; bottom: composer.top; bottomMargin: Metrics.space2 }
+        height: Math.max(0, Math.min(implicitHeight, composer.y - topBar.height - Metrics.space2))
+        services: root.services
+        sections: root.responseSections
+        choices: root.responseChoices
+        emptyModelsText: Object.keys(root.modelLists).some(id => root.modelLists[id].state === "loading")
+            ? root.t("Asking the providers…") : root.t("No models available.")
+        modelVisibilityBusy: !!root.modelSettings && !!root.modelSettings.busy
+        canEditModels: !!root.modelSettings && typeof root.modelSettings.setChatModelHidden === 'function'
+        onModelVisibilityRequested: (value, hidden) => {
+            if (!canEditModels || modelVisibilityBusy)
+                return;
+            root.visibilitySaveThread = root.threadId;
+            root.modelSettings.setChatModelHidden(value, hidden);
+        }
+        onApplied: (key, value) => root.applyResponse(key, value)
+        onDismissed: {
+            root.releaseModels();
+            if (root.visible) composer.forceActiveFocus(Qt.TabFocusReason);
+        }
+        onManageRequested: if (root.services.settings) root.services.settings.openPage('models')
     }
 
     // Text, links or files dropped on the thread go into the reply as outside text.

@@ -6,6 +6,7 @@
 //   { kind: 'verdict', id, caseId, attemptId, label, state: 'pending' | 'helped' | 'no-change' | 'worse' }
 // Pure rules; services/Assistant.qml keeps the conversations.
 import { systemPrompt } from './assistant-tools.mjs';
+import { cleanResponse, responseHistoryLimits } from './assistant-response.mjs';
 
 export const MAX_ITEMS = 200;
 export const MAX_HISTORY = 24;
@@ -83,7 +84,8 @@ export function noteChange(conversation, now) {
 export function modelMessages(conversation) {
   const kept = [];
   let size = 0;
-  for (let index = conversation.history.length - 1; index >= 0 && kept.length < MAX_HISTORY; index--) {
+  const limit = responseHistoryLimits[cleanResponse(conversation.response).history || 'full'];
+  for (let index = conversation.history.length - 1; index >= 0 && kept.length < limit; index--) {
     const message = conversation.history[index];
     size += message.content.length;
     if (size > MAX_HISTORY_CHARS && kept.length) break;
