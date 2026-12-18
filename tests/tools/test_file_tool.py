@@ -371,6 +371,8 @@ class ProcessTests(unittest.TestCase):
             if process.poll() is None:
                 process.kill()
                 process.wait()
+            process.stdout.close()
+            process.stdin.close()
         self.assertTrue(result['cancelled'])
         with self.assertRaises(ProcessLookupError):
             os.kill(child, 0)

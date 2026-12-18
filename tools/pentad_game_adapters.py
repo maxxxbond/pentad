@@ -735,27 +735,28 @@ def run(adapter_id: str, record: str = "", env=os.environ, stdout=sys.stdout, st
         return 3
     inbox, pollers, servers = Inbox(), [], []
     state = read_state(adapter_id, env)
-    for source in checked["sources"]:
-        if source["type"] == "valve-gsi":
-            if not isinstance(state.get("port"), int) or not state.get("token"):
-                emit({"problem": "not-prepared", "id": adapter_id}, stdout)
-                return 3
-            try:
-                server = gsi_server(state["port"], state["token"], source["id"], inbox)
-            except OSError:
-                emit({"problem": "port-busy", "port": state["port"], "id": adapter_id}, stdout)
-                return 3
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            servers.append(server)
-        elif source["type"] == "log":
-            pollers.append(Tail(source, checked, inbox, env))
-        else:
-            pollers.append(Watch(source, checked, inbox, env))
-    recording = open(record, "a", encoding="utf-8") if record else None
-    started = time.monotonic()
-    emit({"status": "listening", "id": adapter_id}, stdout)
-    last_poll = 0.0
+    recording = None
     try:
+        for source in checked["sources"]:
+            if source["type"] == "valve-gsi":
+                if not isinstance(state.get("port"), int) or not state.get("token"):
+                    emit({"problem": "not-prepared", "id": adapter_id}, stdout)
+                    return 3
+                try:
+                    server = gsi_server(state["port"], state["token"], source["id"], inbox)
+                except OSError:
+                    emit({"problem": "port-busy", "port": state["port"], "id": adapter_id}, stdout)
+                    return 3
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                servers.append(server)
+            elif source["type"] == "log":
+                pollers.append(Tail(source, checked, inbox, env))
+            else:
+                pollers.append(Watch(source, checked, inbox, env))
+        recording = open(record, "a", encoding="utf-8") if record else None
+        started = time.monotonic()
+        emit({"status": "listening", "id": adapter_id}, stdout)
+        last_poll = 0.0
         while stop is None or not stop.is_set():
             if time.monotonic() - last_poll >= 0.5:
                 last_poll = time.monotonic()

@@ -32,8 +32,9 @@ Item {
             if (merged.reason === 'too-large') root.message = root.services.text('Combined input is limited to 256 KiB.');
             return false;
         }
-        source.text = merged.value;
         root.message = '';
+        if (source.text === merged.value) root.format();
+        else source.text = merged.value;
         return true;
     }
     function format() {

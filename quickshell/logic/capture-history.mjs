@@ -61,11 +61,18 @@ export function removeEntry(history, path) {
   return { version: HISTORY_VERSION, entries: history.entries.filter(item => item.path !== path) };
 }
 
-// Keep only the captures whose files still exist.
-export function keepExisting(history, paths) {
-  const known = new Set(paths);
-  if (history.entries.every(item => known.has(item.path))) return history;
-  return { version: HISTORY_VERSION, entries: history.entries.filter(item => known.has(item.path)) };
+// A probe only owns the immutable entries it started with. A file may be saved for the first
+// time, or replaced under the same path, while the check is running. Never prune those entries.
+export function pruneMissing(history, checked, output) {
+  const rows = String(output || '').trim();
+  if (!rows) return history;
+  const missing = new Set();
+  for (const row of rows.split('\n')) {
+    if (!/^(0|[1-9]\d*)$/.test(row) || Number(row) >= checked.length) return history;
+    missing.add(checked[Number(row)]);
+  }
+  const entries = history.entries.filter(item => !missing.has(item));
+  return entries.length === history.entries.length ? history : { version: HISTORY_VERSION, entries };
 }
 
 // Captures still waiting for recognition, newest first.

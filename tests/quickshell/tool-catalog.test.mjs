@@ -53,6 +53,20 @@ test('matches wildcard MIME types and filters mixed payloads, item counts, and b
   assert.equal(compatibleTools([files], [{ kind: 'file', mimeType: 'video/mp4', uri: 'file:///' + 'a'.repeat(80) }]).length, 0);
 });
 
+test('measures one selection once without scanning it for entries that reject its item count', () => {
+  const textTool = (id, maxBytes, maxItems = 1) => ({
+    manifest: { id, tool: { maxBytes, maxItems, accepts: ['text/*'] } },
+  });
+  let reads = 0;
+  const item = { mimeType: 'text/plain', get value() { reads++; return 'ї😀'; } };
+  assert.deepEqual(compatibleTools([textTool('reject-count', 6, 0)], item), []);
+  assert.equal(reads, 0);
+  const six = textTool('six', 6);
+  const eight = textTool('eight', 8);
+  assert.deepEqual(compatibleTools([textTool('five', 5), six, eight], item), [six, eight]);
+  assert.equal(reads, 1);
+});
+
 test('requires explicit replace or append for existing drafts', () => {
   assert.deepEqual(mergeDraft('', 'next'), { ok: true, value: 'next' });
   assert.equal(mergeDraft('old', 'new').ok, false);

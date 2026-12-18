@@ -30,11 +30,12 @@ import os
 import re
 import sys
 import tarfile
+import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pentad_sources import HOME, STEAM_ROOTS, vdf  # noqa: E402
+from pentad_sources import HOME, steam_roots, vdf  # noqa: E402
 
 KEEP = 5
 FILE_LIMIT = 256 * 1024 * 1024
@@ -54,19 +55,6 @@ def say(value) -> None:
 def backup_root() -> Path:
     data = os.environ.get('XDG_DATA_HOME') or str(HOME / '.local' / 'share')
     return Path(data) / 'pentad' / 'save-backups'
-
-
-def steam_roots() -> list[Path]:
-    roots, seen = [], set()
-    for name in STEAM_ROOTS:
-        try:
-            real = (HOME / name).resolve(strict=True)
-        except OSError:
-            continue
-        if real not in seen:
-            seen.add(real)
-            roots.append(real)
-    return roots
 
 
 def libraries(roots: list[Path]) -> list[Path]:
@@ -158,21 +146,17 @@ def backup(appid: str, reason: str, roots: list[Path] | None = None, root: Path 
         return {'ok': False, 'reason': 'no-saves'}
     folder = root / appid
     target = folder / (time.strftime('%Y-%m-%d_%H-%M-%S', time.localtime(now)) + '_' + reason + '.tar.gz')
-    partial = target.with_name(target.name + '.part')
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(partial, 'w:gz', compresslevel=6) as archive:
-            for path, name in chosen:
-                try:
+        # Separate staging areas also keep concurrent attempts from truncating each other's
+        # output. Never publish a partly readable snapshot over a previous good one.
+        with tempfile.TemporaryDirectory(dir=folder, prefix='.backup-') as staging:
+            partial = Path(staging) / target.name
+            with tarfile.open(partial, 'w:gz', compresslevel=6) as archive:
+                for path, name in chosen:
                     archive.add(path, arcname=name, recursive=False)
-                except OSError:
-                    continue
-        os.replace(partial, target)
+            os.replace(partial, target)
     except OSError:
-        try:
-            partial.unlink()
-        except OSError:
-            pass
         return {'ok': False, 'reason': 'failed'}
     for old in backups(appid, root)[KEEP:]:
         try:

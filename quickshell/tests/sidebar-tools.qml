@@ -113,6 +113,13 @@ ShellRoot {
                     root.finish(false, [{ name: 'targeted-drop-delivers-compatible-data', passed: false, detail: JSON.stringify({ accepted: drop.accepted, text: source ? source.text : null }) }]);
                     return;
                 }
+                const invalid = root.fakeDrop('text/plain', '[broken');
+                sidebar.handleDrop(invalid, 'pentad.json');
+                if (root.fakeServices.toolWorkspace.pendingInput) sidebar.applyIncoming('replace');
+                if (!invalid.accepted || source.text !== '[broken' || !host.view.message || host.view.result) {
+                    root.finish(false, [{ name: 'invalid-json-drop-keeps-parse-feedback', passed: false, detail: host.view.message }]);
+                    return;
+                }
                 source.text = '{ "preserved": true }';
                 root.fakeServices.toolWorkspace.selectTool('pentad.text-cleaner');
             }

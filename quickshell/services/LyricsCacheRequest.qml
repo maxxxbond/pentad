@@ -23,7 +23,8 @@ Process {
         }
     }
     onExited: function(code, status) {
-        if (settled) return;
+        // The deadline may have reported timeout while termination was still in flight.
+        if (settled) { destroy(); return; }
         settled = true;
         var result = null;
         try { result = JSON.parse(stdout.text); }

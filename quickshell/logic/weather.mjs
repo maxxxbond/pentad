@@ -177,46 +177,44 @@ export function createWeatherManager(dependencies) {
     entry.state = entry.value
       ? { status: 'stale', value: entry.value, message: 'Refreshing weather…' }
       : { status: 'loading', value: null, message: '' };
-    publish(entry);
+    const ownsRequest = () => !disposed && entry.cancellation === cancellation && !cancellation.isCancelled() && entry.generation === generation && entry.references > 0;
     const request = Promise.resolve().then(() => {
-      if (disposed || cancellation.isCancelled() || entry.generation !== generation || entry.references === 0) return;
+      if (!ownsRequest()) return;
       return dependencies.fetchJson(forecastUrl(entry.config), cancellation);
     }).then(raw => {
-      if (disposed || cancellation.isCancelled() || entry.generation !== generation || entry.references === 0) return;
+      if (!ownsRequest()) return;
       const value = parseForecast(raw, dependencies.now());
       entry.value = value;
       entry.updatedAt = value.updatedAt;
       entry.state = { status: 'ready', value, message: '' };
-      publish(entry);
       entry.retryAttempt = 0;
-      if (entry.cancellation === cancellation) {
-        entry.cancellation = null;
-        entry.request = null;
-      }
+      entry.cancellation = null;
+      entry.request = null;
       stopTimer(entry);
       schedule(entry, REFRESH_MS);
-    }).catch(error => {
-      if (!disposed && !cancellation.isCancelled() && entry.generation === generation) {
-        const age = entry.value ? dependencies.now() - entry.updatedAt : Infinity;
-        if (entry.value && age >= 0 && age <= CACHE_MS) {
-          entry.state = { status: 'stale', value: entry.value, message: 'Weather service is offline; showing cached data.' };
-        } else {
-          entry.value = null;
-          entry.updatedAt = 0;
-          entry.state = { status: 'unavailable', value: null, message: 'Weather is currently unavailable.' };
-        }
-        publish(entry);
+      publish(entry);
+    }).catch(() => {
+      // A cancelled transport can reject after the same city has been reopened. Its timer and
+      // retry budget belong to the new request, just as its displayed state does.
+      if (!ownsRequest()) return;
+      const age = entry.value ? dependencies.now() - entry.updatedAt : Infinity;
+      if (entry.value && age >= 0 && age <= CACHE_MS) {
+        entry.state = { status: 'stale', value: entry.value, message: 'Weather service is offline; showing cached data.' };
+      } else {
+        entry.value = null;
+        entry.updatedAt = 0;
+        entry.state = { status: 'unavailable', value: null, message: 'Weather is currently unavailable.' };
       }
       const delay = RETRY_MS[Math.min(entry.retryAttempt, RETRY_MS.length - 1)];
       entry.retryAttempt = Math.min(entry.retryAttempt + 1, RETRY_MS.length - 1);
-      if (entry.cancellation === cancellation) {
-        entry.cancellation = null;
-        entry.request = null;
-      }
+      entry.cancellation = null;
+      entry.request = null;
       stopTimer(entry);
       schedule(entry, delay);
+      publish(entry);
     });
     entry.request = request;
+    publish(entry);
     return request;
   };
   function schedule(entry, milliseconds = REFRESH_MS) {

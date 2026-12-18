@@ -19,6 +19,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pentad_nmcli import split_terse  # noqa: E402
+
 NM = ['nmcli', '-t', '-e', 'yes']
 UUID = re.compile(r'^[0-9a-fA-F-]{36}$')
 MAC = re.compile(r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
@@ -52,24 +55,6 @@ def run(argv, timeout=10, stdin=None):
     return subprocess.run(argv, input=stdin, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT if stdin is not None else subprocess.PIPE,
                           text=True, timeout=timeout, check=True, env=env).stdout
-
-
-def split_terse(line):
-    """Split one `nmcli -t -e yes` tabular line on ':' while honouring `\\:` and `\\\\`."""
-    fields, current, escaped = [], [], False
-    for char in line:
-        if escaped:
-            current.append(char)
-            escaped = False
-        elif char == '\\':
-            escaped = True
-        elif char == ':':
-            fields.append(''.join(current))
-            current = []
-        else:
-            current.append(char)
-    fields.append(''.join(current))
-    return fields
 
 
 def rows(text, width):

@@ -421,6 +421,18 @@ ShellRoot {
             const tool = root.view();
             if (!tool || tool.running) return false;
             root.check('yaml-converts-to-json', /"a":\s*1/.test(tool.result), tool.result || tool.message);
+            tool.pick('yaml');
+            root.check('yaml-new-mode-clears-copyable-result', tool.result === '', tool.result);
+            tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: '{"b":2}' }], 'replace');
+            tool.convert();
+            return true;
+        },
+        function() {
+            const tool = root.view();
+            if (!tool || tool.running) return false;
+            root.check('yaml-converts-current-mode', /b:\s*2/.test(tool.result) && tool.resultMime === 'text/yaml', tool.result || tool.message);
+            tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: '{"c":3}' }], 'replace');
+            root.check('yaml-edit-clears-copyable-result-before-debounce', tool.result === '', tool.result);
             return root.finish();
         },
     ]

@@ -257,3 +257,15 @@ for (const action of ['close', 'change-track', 'remove-player']) {
     }
   });
 }
+
+test('a timed-out cache helper is destroyed when its asynchronous exit arrives, without a second reply', () => {
+  const source = readFileSync(new URL('../../quickshell/services/LyricsCacheRequest.qml', import.meta.url), 'utf8');
+  const exit = /onExited: function\(code, status\) \{(.*?)\n    \}/s.exec(source)[1];
+  let releases = 0, replies = 0;
+  // The deadline already reported timeout and asked the process to stop; the kernel's exit follows later.
+  const ctx = vm.createContext({ settled: true, stdout: { text: '' },
+    destroy: () => { releases++; }, finished: () => { replies++; } });
+  vm.runInContext('(function(code, status){' + exit + '})(137, 1)', ctx, { timeout: 1000 });
+  assert.equal(releases, 1);
+  assert.equal(replies, 0);
+});

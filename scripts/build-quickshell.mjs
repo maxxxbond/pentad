@@ -29,10 +29,7 @@ async function copyTree(source, destination) {
     const from = path.join(source, entry.name);
     const to = path.join(destination, entry.name);
     if (entry.isDirectory()) await copyTree(from, to);
-    else if (entry.isFile()) {
-      await mkdir(path.dirname(to), { recursive: true });
-      await copyFile(from, to);
-    }
+    else if (entry.isFile()) await copyFile(from, to); // destination already exists for this directory
   }
 }
 
@@ -73,7 +70,7 @@ if (missing.length) {
   if (new Set(manifests.map(({ id }) => id)).size !== manifests.length) throw new Error('Built-in widget manifest IDs must be unique.');
 
   await mkdir(path.dirname(output), { recursive: true });
-  // Staged next to the output so the swap is a rename: a running shell never sees a missing tree.
+  // Stage on the same filesystem. Keep the previous tree until the staged tree is in place.
   const staging = await mkdtemp(path.join(path.dirname(output), '.pentad-quickshell-build-'));
   const previous = `${staging}-old`;
   try {
@@ -85,11 +82,24 @@ if (missing.length) {
     await copyTree(path.join(repo, 'LICENSES'), path.join(staging, 'LICENSES'));
     await writeFile(path.join(staging, 'builtin-registry.json'), `${JSON.stringify(manifests, null, 2)}\n`);
 
-    await rename(output, previous).catch(error => { if (error.code !== 'ENOENT') throw error; });
-    await rename(staging, output);
+    const moved = await rename(output, previous).then(() => true, error => {
+      if (error.code !== 'ENOENT') throw error;
+      return false;
+    });
+    try {
+      await rename(staging, output);
+    } catch (error) {
+      if (moved) {
+        try { await rename(previous, output); }
+        catch (restoreError) {
+          throw new AggregateError([error, restoreError], `Build failed; previous runtime kept at ${previous}`);
+        }
+      }
+      throw error;
+    }
+    if (moved) await rm(previous, { recursive: true, force: true });
     console.log(`Built ${output} (${manifests.length} built-in widgets)`);
   } finally {
     await rm(staging, { recursive: true, force: true });
-    await rm(previous, { recursive: true, force: true });
   }
 }

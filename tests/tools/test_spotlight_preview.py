@@ -58,7 +58,8 @@ class SpotlightPreview(unittest.TestCase):
     def test_large_deleted_and_malformed(self):
         item = self.here / 'gallery.jpg'
         item.write_bytes(b'not a picture')
-        self.assertEqual(self.run_job(item.as_uri()), {'available': True})
+        # A .jpg suffix does not make these bytes a supported image.
+        self.assertEqual(self.run_job(item.as_uri()), {'available': True, 'reason': 'unsupported-format'})
         with item.open('wb') as stream:
             stream.truncate(64_000_000)
         self.assertEqual(self.run_job(item.as_uri()), {'available': True, 'reason': 'too-large'})
