@@ -286,6 +286,29 @@ ShellRoot {
             } else if (step === 15) {
                 root.check('reduced-motion-activity-closes-without-reserving-space', !bar.popup.open
                     && bar.exclusiveZone === bar.services.config.documents.layout.barHeight);
+                Theme.resolve(Object.assign({}, Theme.config, { reducedMotion: false }));
+                const trigger = root.findNamed(bar.barFace, 'island-menu-trigger');
+                root.check('island-trigger-opens-from-the-bar', !!trigger && root.pointer.mouseClick(trigger,
+                    trigger.width / 2, trigger.height / 2, Qt.RightButton, Qt.NoModifier, 0));
+                settleBeforeNextStep(() => !bar.activityPopup.surfaceMoving);
+            } else if (step === 16) {
+                const stats = root.findNamed(bar.barFace, 'telemetry-widget');
+                const capsule = stats?.capsuleItem;
+                root.check('bar-telemetry-replaces-the-open-island-on-click', bar.activityPopup.open && !!capsule
+                    && root.pointer.mouseClick(capsule, capsule.width / 2, capsule.height / 2, Qt.LeftButton, Qt.NoModifier, 0)
+                    && stats.detailsOpen && !bar.activityPopup.open && !root.services.popups.isOpen('activity', bar.outputId));
+                root.check('replaced-island-releases-the-input-mask', !bar.outsideExempt.length
+                    && !bar.mask.regions.includes(bar.activityPopup.inputRegion));
+            } else if (step === 17) {
+                const trigger = root.findNamed(bar.barFace, 'island-menu-trigger');
+                const stats = root.findNamed(bar.barFace, 'telemetry-widget');
+                root.check('bar-island-replaces-telemetry-on-click', !!trigger && !!stats && stats.detailsOpen
+                    && root.pointer.mouseClick(trigger, trigger.width / 2, trigger.height / 2, Qt.RightButton, Qt.NoModifier, 0)
+                    && !stats.detailsOpen && bar.activityPopup.open);
+                settleBeforeNextStep(() => !bar.activityPopup.surfaceMoving);
+            } else if (step === 18) {
+                root.check('replacement-island-owns-keyboard-focus', bar.activityPopup.focusItem.activeFocus);
+                root.services.popups.close();
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

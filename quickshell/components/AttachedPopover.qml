@@ -135,7 +135,8 @@ Item {
         pointerIntent.trace("popup-closed", root.closeReason || "native-popup-dismissal");
         wasOpened = false;
         const generation = ++focusGeneration;
-        const restore = focusRequestedForOpen;
+        // Switching between bar menus and the inline activity hands focus to the new surface.
+        const restore = focusRequestedForOpen && closeReason !== "bar-handoff";
         focusRequestedForOpen = false;
         if (manager && typeof manager.unregisterChild === "function") manager.unregisterChild(root);
         const target = focusBeforeOpen;

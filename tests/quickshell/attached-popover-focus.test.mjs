@@ -81,3 +81,12 @@ test('moving the previous control to a different window while a menu is open pre
   p.open(); flush(); p.close(); flush();
   assert.equal(calls.filter(call => call === 'restore').length, 1);
 });
+
+test('switching directly to the player does not return focus to the previous bar control', () => {
+  const { p, calls, flush } = fixture(true);
+  p.open(); flush(); p.close('bar-handoff'); flush();
+  assert.equal(calls.filter(call => call === 'closed').length, 1);
+  assert.equal(calls.includes('restore'), false);
+  p.open(); flush(); p.close('escape'); flush();
+  assert.equal(calls.filter(call => call === 'restore').length, 1);
+});
