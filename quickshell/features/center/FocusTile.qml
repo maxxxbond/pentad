@@ -15,6 +15,11 @@ CenterCard {
     required property var text
     readonly property string phase: sessions ? sessions.phase : "idle"
     readonly property bool running: phase !== "idle"
+    // A timer can stand still part way; a focus session never does.
+    readonly property bool paused: running && !!sessions && sessions.paused === true
+    // The way out of a running timer: the knob only pauses it, so a quiet Stop stands in the header.
+    property bool stoppable: false
+    signal stopRequested
     readonly property int usualMinutes: sessions ? sessions.focusLength : 25
     // The minutes under the knob while it is pulled, 0 otherwise.
     readonly property int pulled: pull.active ? CenterLogic.pullMinutes(pull.distance, band.travel) : 0
@@ -25,10 +30,13 @@ CenterCard {
     readonly property string shownTime: running ? FocusLogic.clock(sessions.remaining) : text("{count} min", {
         count: pulled > 0 ? pulled : usualMinutes
     })
-    readonly property string hint: phase === "break" ? text("Break") : running ? (sessionMinutes > 0 ? text("left of {count}", {
+    readonly property string hint: phase === "break" ? text("Break") : paused ? text("paused") : running ? (sessionMinutes > 0 ? text("left of {count}", {
             count: sessionMinutes
         }) : "") : pulled > 0 ? text("release to start") : text("pull to set")
-    pressable: !!sessions
+    // On the sheet the whole cell is the button; as the notch's Focus item only the knob is, so a press
+    // that only looks around the scene starts nothing.
+    property bool pressAnywhere: true
+    pressable: !!sessions && pressAnywhere
     accessibleName: running ? text("End focus") : text("Start focus")
     onActivated: sessions.toggle()
 
@@ -37,6 +45,18 @@ CenterCard {
     title: text("Focus")
     lineValue: shownTime
 
+    PentadButton {
+        objectName: "center-focus-stop"
+        visible: root.stoppable && root.running && !root.line
+        anchors.right: parent.right
+        anchors.rightMargin: root.padding - Metrics.space2
+        y: root.topPadding + Math.round((root.headerHeight - height) / 2)
+        controlHeight: Metrics.controlSmall
+        variant: "quiet"
+        text: root.text("Stop")
+        leadingIcon: Qt.resolvedUrl("../../assets/icons/material/activity/stop-circle-symbolic.svg")
+        onClicked: root.stopRequested()
+    }
     Row {
         visible: !root.line
         x: root.padding
@@ -136,9 +156,18 @@ CenterCard {
                     duration: Motion.stateDuration
                 }
             }
+            HoverHandler {
+                enabled: !root.pressAnywhere && !!root.sessions
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                enabled: !root.pressAnywhere && !!root.sessions
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                onTapped: root.sessions.toggle()
+            }
             PentadIcon {
                 anchors.centerIn: parent
-                source: Qt.resolvedUrl("../../assets/icons/material/media/" + (root.running ? "pause" : "play-arrow") + "-symbolic.svg")
+                source: Qt.resolvedUrl("../../assets/icons/material/media/" + (root.running && !root.paused ? "pause" : "play-arrow") + "-symbolic.svg")
                 pixelSize: Metrics.statusIcon
                 color: pull.active ? Theme.tokens.onAccent : Theme.tokens.text
             }
