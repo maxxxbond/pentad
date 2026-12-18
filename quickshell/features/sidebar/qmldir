@@ -1,4 +1,5 @@
 SidebarView 1.0 SidebarView.qml
+StashCurtain 1.0 StashCurtain.qml
 ToolCatalog 1.0 ToolCatalog.qml
 SidebarButton 1.0 SidebarButton.qml
 FileToolView 1.0 FileToolView.qml
@@ -20,3 +21,4 @@ ThreadList 1.0 ThreadList.qml
 ActionCard 1.0 ActionCard.qml
 ThreadResponsePanel 1.0 ThreadResponsePanel.qml
 AssistantComposerField 1.0 AssistantComposerField.qml
+AssistantComposerRail 1.0 AssistantComposerRail.qml

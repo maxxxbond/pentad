@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
+import "../../logic/assistant-threads.mjs" as Threads
 
 // Every assistant thread: the open ones (working or waiting for a click) first, then the finished
 // ones, newest first. A row opens its thread; the bin on hover deletes it.
@@ -11,10 +12,11 @@ Item {
     required property var services
     readonly property var assistant: services.assistant || null
     readonly property var threads: assistant ? assistant.threads : []
-    readonly property var open: threads.filter(thread => thread.status === 'needs' || thread.status === 'working')
-    readonly property var finished: threads.filter(thread => thread.status !== 'needs' && thread.status !== 'working')
-    readonly property var rows: (open.length ? [{ heading: t('Open', { context: 'open chats' }) }].concat(open) : [])
-        .concat(finished.length ? [{ heading: t('Finished', { context: 'finished chats' }) }].concat(finished) : [])
+    property bool fromThread: false
+    readonly property var groups: Threads.groupThreadRows(threads)
+    readonly property var rows: (groups.needs.length ? [{ heading: t('Needs you') }].concat(groups.needs) : [])
+        .concat(groups.working.length ? [{ heading: t('Working') }].concat(groups.working) : [],
+            groups.done.length ? [{ heading: t('Finished', { context: 'finished chats' }) }].concat(groups.done) : [])
     signal back
     signal openThread(string id)
     signal newThread
@@ -56,7 +58,7 @@ Item {
             x: Metrics.space5 - width / 2
             anchors.verticalCenter: parent.verticalCenter
             symbol: 'media/arrow-back'
-            accessibleName: root.t('Back to Activity')
+            accessibleName: root.t(root.fromThread ? 'Back to chat' : 'Back to Activity')
             onClicked: root.back()
         }
         PentadText {
@@ -65,7 +67,7 @@ Item {
                 leftMargin: Metrics.space6 + Metrics.space4
                 verticalCenter: parent.verticalCenter
             }
-            text: root.t('Chats')
+            text: root.t('Threads')
             role: 'section'
             font.weight: Font.Medium
         }
@@ -81,6 +83,13 @@ Item {
             accessibleName: root.t('New chat')
             onClicked: root.newThread()
         }
+    }
+    PentadText {
+        anchors.centerIn: parent
+        visible: !root.rows.length
+        text: root.t('No chats yet.')
+        color: Theme.tokens.textMuted
+        role: 'caption'
     }
     ListView {
         id: list
@@ -122,6 +131,7 @@ Item {
                 AbstractButton {
                     id: row
                     readonly property var thread: slot.modelData
+                    objectName: "thread-branch-" + thread.id
                     height: Math.max(56, words.implicitHeight + 2 * Metrics.space3)
                     hoverEnabled: true
                     padding: 0

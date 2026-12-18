@@ -77,6 +77,7 @@ Item {
     property bool outsideDraft: false
     readonly property alias field: composer
     signal back
+    signal browseThreads
     signal removed
 
     function t(source, args) {
@@ -211,7 +212,7 @@ Item {
             right: parent.right
             top: topBar.bottom
             topMargin: Metrics.space3
-            bottom: composer.top
+            bottom: responseButtons.visible ? responseButtons.top : composer.top
             bottomMargin: Metrics.space3
         }
         clip: true
@@ -435,11 +436,16 @@ Item {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: responseButtons.top
+            bottom: parent.bottom
         }
         placeholderText: root.outsideDraft ? root.t('Say what to do with it…') : root.t('Reply…')
         accessibleName: root.t('Reply in this chat')
-        rightPadding: Metrics.space6 + Metrics.space4
+        rightPadding: actionInset + Metrics.space2
+        actionMode: 'send'
+        actionName: root.t('Send')
+        actionObjectName: 'thread-send'
+        actionEnabled: text.trim().length > 0 && !root.busy && !responsePanel.opened
+        onPrimaryAction: root.send()
         enabled: !!root.assistant
         Keys.onReturnPressed: function (event) {
             if (event.modifiers & Qt.ShiftModifier) {
@@ -453,60 +459,27 @@ Item {
             if (responsePanel.opened) responsePanel.back();
             else root.back();
         }
-        PentadButton {
-            id: sendButton
-            objectName: 'thread-send'
-            // Equal room right and above, so the circle sits concentric in the field's end.
-            anchors {
-                right: parent.right
-                rightMargin: (composer.height - height) / 2
-                verticalCenter: parent.verticalCenter
-            }
-            width: Metrics.controlSmall
-            controlHeight: Metrics.controlSmall
-            variant: 'primary'
-            iconSource: root.icon('notifications/send')
-            iconSize: Metrics.panelIcon
-            accessibleName: root.t('Send')
-            requestedEnabled: composer.text.trim().length > 0 && !root.busy && !responsePanel.opened
-            onClicked: root.send()
-        }
     }
 
-    Row {
+    AssistantComposerRail {
         id: responseButtons
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: visible ? Metrics.controlSmall : 0
-        visible: !!root.modelSettings && !!root.assistant
-        spacing: Metrics.space1
-        PentadButton {
-            objectName: 'thread-model-picker'
-            width: Math.min(implicitWidth, responseButtons.width * 0.6)
-            controlHeight: Metrics.controlSmall
-            variant: 'quiet'
-            text: root.currentChoice ? root.currentChoice.model : root.t('Choose a model')
-            accessibleName: root.currentChoice ? root.t('Model: {model}. Choose another', { model: root.currentChoice.model }) : text
-            onClicked: root.openResponse('model')
-            Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('model'); }
-            Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('model'); }
-        }
-        PentadButton {
-            objectName: 'thread-response-settings'
-            width: Math.min(implicitWidth, Math.max(Metrics.controlSmall, responseButtons.width * 0.4 - Metrics.space1))
-            controlHeight: Metrics.controlSmall
-            variant: 'quiet'
-            text: root.thinkingAvailable ? root.t(root.thinking ? 'Thinking on' : 'Thinking off') : root.t('Response settings')
-            accessibleName: root.t('Response settings')
-            onClicked: root.openResponse('settings')
-            Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('settings'); }
-            Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) root.openResponse('settings'); }
-        }
+        anchors { left: parent.left; right: parent.right; bottom: composer.top; bottomMargin: visible ? Metrics.space1 : 0 }
+        visible: !!root.assistant
+        services: root.services
+        modelName: root.currentChoice ? root.currentChoice.model : ''
+        modelObjectName: 'thread-model-picker'
+        threadsObjectName: 'thread-show-chats'
+        showModel: !!root.modelSettings
+        showResponseSettings: !!root.modelSettings
+        onPickModel: root.openResponse('model')
+        onShowSettings: root.openResponse('settings')
+        onBrowseThreads: root.browseThreads()
     }
     ThreadResponsePanel {
         id: responsePanel
         z: 10
-        anchors { left: parent.left; right: parent.right; bottom: composer.top; bottomMargin: Metrics.space2 }
-        height: Math.max(0, Math.min(implicitHeight, composer.y - topBar.height - Metrics.space2))
+        anchors { left: parent.left; right: parent.right; bottom: responseButtons.visible ? responseButtons.top : composer.top; bottomMargin: Metrics.space2 }
+        height: Math.max(0, Math.min(implicitHeight, (responseButtons.visible ? responseButtons.y : composer.y) - topBar.height - Metrics.space2))
         services: root.services
         sections: root.responseSections
         choices: root.responseChoices

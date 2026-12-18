@@ -39,6 +39,17 @@ Item {
     readonly property var photos: latest.filter(entry => root.isPhoto(entry)).slice(0, 6)
     readonly property var rows: latest.filter(entry => !root.isPhoto(entry)).slice(0, 3)
     signal closeRequested
+    // The left panel presents the full view in place. Other hosts retain their normal window.
+    property bool openInline: false
+    signal expandRequested()
+    function openAll() {
+        if (openInline) {
+            expandRequested();
+            return;
+        }
+        stash.show();
+        closeRequested();
+    }
     // On the island's sheet the Stash is a shelf: one row of the newest things, photos as bare
     // thumbnails and the rest as capsules, and a count that opens the whole Stash.
     property bool strip: false
@@ -98,8 +109,7 @@ Item {
             return false;
         if (entry.kind === 'text') {
             stash.selectOnly(entry.id);
-            stash.show();
-            root.closeRequested();
+            root.openAll();
             return true;
         }
         const local = ShelfLogic.shelfLocalUri(entry);
@@ -165,10 +175,7 @@ Item {
                 padding: 0
                 horizontalPadding: 0
                 Accessible.name: root.services.text('All of Stash · ') + root.entries.length
-                onClicked: {
-                    root.stash.show();
-                    root.closeRequested();
-                }
+                onClicked: root.openAll()
                 background: ContinuousSurface {
                     capsule: true
                     fill: openAll.down ? Theme.tokens.layerPressed : openAll.hovered || openAll.visualFocus ? Theme.tokens.layerHover : 'transparent'
@@ -284,10 +291,7 @@ Item {
             visible: !root.headed
             width: parent.width
             text: root.services.text('All of Stash · ') + root.entries.length
-            onClicked: {
-                root.stash.show();
-                root.closeRequested();
-            }
+            onClicked: root.openAll()
         }
     }
     Row {
@@ -381,10 +385,7 @@ Item {
         Accessible.onPressAction: open()
         Keys.onReturnPressed: open()
         Keys.onSpacePressed: open()
-        function open() {
-            root.stash.show();
-            root.closeRequested();
-        }
+        function open() { root.openAll(); }
         HoverHandler {
             id: moreHover
             cursorShape: Qt.PointingHandCursor

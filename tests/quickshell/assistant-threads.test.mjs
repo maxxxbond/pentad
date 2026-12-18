@@ -105,3 +105,19 @@ test('the pending card gives the feed row its buttons', () => {
   assert.equal(Talk.confirmVerb({ name: 'process.stop', args: { force: true } }), 'Force quit');
   assert.equal(Threads.threadRows({ p1: c }, {})[0].pending.cardId, pending.cardId);
 });
+
+test('thread badge groups count one row per thread and keep needs ahead of working', () => {
+  const attention = Talk.addCard(conversation('attention'), {
+    kind: 'confirm', action: { name: 'settings.set', args: {} }, title: 'Choose a setting', state: 'waiting',
+  });
+  const held = Talk.addCard(conversation('held'), { kind: 'change', label: 'Rate', state: 'held' });
+  const items = Object.assign({}, {
+    attention, held, active: conversation('active'), finished: conversation('finished'),
+    draft: Talk.newConversation('draft', 0),
+  });
+  const grouped = Threads.groupThreadRows(Threads.threadRows(items, { attention: 'reply', active: 'reply', draft: 'reply' }));
+  assert.deepEqual(grouped.needs.map(row => row.id), ['attention', 'held']);
+  assert.deepEqual(grouped.working.map(row => row.id), ['active']);
+  assert.deepEqual(grouped.done.map(row => row.id), ['finished']);
+  assert.deepEqual(Threads.groupThreadRows(null), { needs: [], working: [], done: [] });
+});

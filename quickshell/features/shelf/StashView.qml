@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
@@ -17,6 +19,10 @@ FocusScope {
     required property var services
     // True in the overlay, which has no frame of its own; the toplevel window draws the surface.
     property bool framed: false
+    // In the left panel the strip is already the header. It owns closing, and must never
+    // hide or raise the user's independent Stash window.
+    property string sidebarOutput: ''
+    readonly property bool inSidebar: sidebarOutput !== ''
     readonly property var stash: services.stash
     readonly property var shelf: services.shelf
     readonly property bool writable: shelf.ready && shelf.writable
@@ -136,7 +142,7 @@ FocusScope {
     // Something opened in another app: the overlay would stay on top of it and keep the keyboard,
     // so it hides. A normal window stays where it is.
     function handedOver(opened) {
-        if (opened && stash.mode === 'overlay') stash.hide();
+        if (opened && !inSidebar && stash.mode === 'overlay') stash.hide();
         return opened;
     }
     function pinSelected() {
@@ -195,7 +201,7 @@ FocusScope {
     function handleKey(event) {
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         if (event.key === Qt.Key_Escape) {
-            if (stash.query) stash.query = '';
+            if (stash.query && !inSidebar) stash.query = '';
             else root.closeRequested();
         } else if ((event.key === Qt.Key_Down || event.key === Qt.Key_Up) && !composer.input.activeFocus) {
             navigate(event.key === Qt.Key_Down ? 1 : -1, event.modifiers);
@@ -219,7 +225,7 @@ FocusScope {
         id: dayTimer
         interval: 60000
         repeat: true
-        running: root.visible && root.stash.visible
+        running: root.visible && (root.inSidebar || root.stash.visible)
         onTriggered: if (new Date().toDateString() !== root.now.toDateString()) root.now = new Date()
     }
     Connections {
@@ -263,7 +269,8 @@ FocusScope {
 
     Item {
         id: header
-        x: 12; y: 12; width: root.width - 24; height: 32
+        visible: !root.inSidebar
+        x: 12; y: visible ? 12 : 0; width: root.width - 24; height: visible ? 32 : 0
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.space2
@@ -307,9 +314,11 @@ FocusScope {
             color: Theme.tokens.textMuted
         }
     }
-    Row {
+    // In a narrow sidebar or with longer translations the last chip wraps instead
+    // of becoming an unreachable control beyond the right edge.
+    Flow {
         id: filters
-        x: 12; y: search.y + search.height + 8; height: 28
+        x: 12; y: search.y + search.height + 8; width: root.width - 24
         spacing: Metrics.space1
         Repeater {
             model: [{ id: 'all', label: 'All' }, { id: 'file', label: 'Files' }, { id: 'photo', label: 'Photos' },
@@ -321,7 +330,7 @@ FocusScope {
                 readonly property int count: root.counts[modelData.id] || 0
                 objectName: 'stash-filter-' + modelData.id
                 height: 28
-                leftPadding: Metrics.space3; rightPadding: Metrics.space3
+                leftPadding: root.inSidebar ? Metrics.space2 : Metrics.space3; rightPadding: leftPadding
                 focusPolicy: Qt.TabFocus
                 text: root.services.text(modelData.label)
                 Accessible.name: text + ' ' + count
@@ -449,7 +458,7 @@ FocusScope {
             text: root.message
             role: 'caption'; color: Theme.tokens.error; maximumLineCount: 2; elide: Text.ElideRight
         }
-        StashComposer { id: composer; objectName: 'stash-composer'; width: parent.width; services: root.services }
+        StashComposer { id: composer; objectName: 'stash-composer'; width: parent.width; services: root.services; sidebarOutput: root.sidebarOutput }
     }
     // The held item trails the pointer over the Stash, above the list, and sinks in on the drop.
     DragFollower {
