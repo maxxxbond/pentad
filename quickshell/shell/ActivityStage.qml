@@ -250,6 +250,12 @@ Item {
                     value: Math.max(0, reveal.height - scroller.y)
                 }
                 Binding {
+                    when: stage.ownSurface && !!body.item && body.item.travelShown !== undefined
+                    target: body.item
+                    property: "travelShown"
+                    value: stage.travel
+                }
+                Binding {
                     when: stage.ownSurface && !!body.item && body.item.headShown !== undefined
                     target: body.item
                     property: "headShown"
