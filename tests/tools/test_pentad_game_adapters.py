@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -380,6 +381,26 @@ class RunTests(Fixture):
         latest.write_text("Setting user: Steve\n[CHAT] Steve has reached the goal [Into the Nether]\n")
         found = self.lines(out, 3)
         self.assertEqual(found[2]["event"]["label"], "Into the Nether")
+
+    def test_stopping_a_log_adapter_closes_its_open_file(self):
+        logs = self.base / "home" / "game" / "logs"
+        logs.mkdir(parents=True)
+        (logs / "latest.log").write_text("Setting user: Steve\n")
+        local = self.base / "data" / "pentad" / "adapters" / "someone.minecraft"
+        local.mkdir(parents=True)
+        (local / "manifest.json").write_text(json.dumps(log_manifest()))
+        # Retain an independent reference: GC after run() must not masquerade as cleanup.
+        stop, handles = threading.Event(), []
+        original = adapters.Tail.poll
+        def stop_after_first_poll(tail):
+            original(tail)
+            handles.append(tail.handle)
+            stop.set()
+        with patch.object(adapters.Tail, "poll", stop_after_first_poll):
+            self.assertEqual(adapters.run("someone.minecraft", env=self.env, stdout=io.StringIO(), stop=stop), 0)
+        self.assertEqual(len(handles), 1)
+        self.addCleanup(handles[0].close)
+        self.assertTrue(handles[0].closed)
 
     def test_utf16_logs(self):
         logs = self.base / "home" / "game" / "logs"

@@ -1,4 +1,8 @@
 import importlib.util
+import io
+import json
+from contextlib import redirect_stdout
+from unittest.mock import patch
 import os
 import tarfile
 import tempfile
@@ -42,6 +46,40 @@ class SaveBackupTest(unittest.TestCase):
         self.assertEqual(names, ["proton-steamuser/Documents/My Games/Portal/save1.sav", "steam-userdata/123/remote/cloud.sav"])
         listed = saves.backups("620", self.out)
         self.assertEqual([item["reason"] for item in listed], ["update"])
+
+    def test_cli_does_not_replace_good_backup_if_one_save_disappears(self):
+        # Exercise the user's `backup` CLI, including its JSON and exit code.
+        def cli():
+            stream = io.StringIO()
+            with redirect_stdout(stream):
+                rc = saves.main(["backup", "620"])
+            return rc, json.loads(stream.getvalue())
+
+        with patch.object(saves, "steam_roots", return_value=[self.steam]), \
+                patch.object(saves, "backup_root", return_value=self.out), \
+                patch.object(saves.time, "time", return_value=1700000000):
+            rc, good = cli()
+            self.assertEqual(rc, 0)
+            original = Path(good["path"]).read_bytes()
+            real_add, attempted = tarfile.TarFile.add, []
+
+            def disappearing(archive, path, **kwargs):
+                attempted.append(path)
+                if len(attempted) == 2:
+                    raise FileNotFoundError(path)
+                return real_add(archive, path, **kwargs)
+
+            with patch.object(tarfile.TarFile, "add", disappearing):
+                rc, result = cli()
+            self.assertEqual(len(attempted), 2)
+            self.assertEqual((rc, result), (1, {"ok": False, "reason": "failed"}))
+            self.assertEqual(Path(good["path"]).read_bytes(), original)
+            self.assertEqual(list((self.out / "620").iterdir()), [Path(good["path"])])
+            rc, retried = cli()
+            self.assertEqual(rc, 0)
+            with tarfile.open(retried["path"]) as archive:
+                self.assertEqual(len(archive.getnames()), retried["files"])
+                self.assertEqual(sorted(archive.extractfile(m).read() for m in archive), [b"cloud", b"save"])
 
     def test_keeps_the_newest_few(self):
         now = time.time()

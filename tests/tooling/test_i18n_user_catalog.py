@@ -18,6 +18,22 @@ def write(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
+class ShippedCatalogKeysTest(unittest.TestCase):
+    def test_each_object_key_is_unique_before_the_catalog_is_loaded(self):
+        # Ordinary JSON decoding silently discards an earlier translation with the same key.
+        for path in sorted((ROOT / "quickshell/catalogs").glob("*.json")):
+            with self.subTest(catalog=path.name):
+                def unique(pairs):
+                    result = {}
+                    for key, value in pairs:
+                        if key in result:
+                            self.fail(f"duplicate catalog key: {key!r}")
+                        result[key] = value
+                    return result
+
+                json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+
+
 class UserCatalogTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

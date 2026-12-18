@@ -137,10 +137,12 @@ export function mimeMatches(accepted, actual) {
 export function compatibleTools(entries, input) {
   const items = Array.isArray(input) ? input : [input];
   if (!items.length) return [];
+  let size;
   return (entries || []).filter(entry => {
     const tool = entry?.manifest?.tool;
     if (!tool || items.length > tool.maxItems || items.length > 1 && !tool.multiple) return false;
-    const size = inputBytes(items);
+    // The UTF-8 size is the same for every candidate tool.
+    if (size === undefined) size = inputBytes(items);
     return size <= tool.maxBytes && items.every(item =>
       (item.compatibleTypes || [item.mimeType]).some(type => mimeMatches(tool.accepts, type)));
   });

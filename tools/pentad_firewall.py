@@ -41,6 +41,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pentad_nmcli import split_terse  # noqa: E402
 
 TIMEOUT = 8
 # A write may wait on the polkit password dialog.
@@ -99,24 +103,6 @@ def firewall(*args: str, timeout: int = TIMEOUT) -> str:
 
 def words(text: str) -> list[str]:
     return [word for word in text.split() if word]
-
-
-def split_terse(line: str) -> list[str]:
-    """nmcli -g output: fields split by ':' with '\\:' kept inside a field."""
-    fields, current, escaped = [], '', False
-    for char in line:
-        if escaped:
-            current += char
-            escaped = False
-        elif char == '\\':
-            escaped = True
-        elif char == ':':
-            fields.append(current)
-            current = ''
-        else:
-            current += char
-    fields.append(current)
-    return fields
 
 
 def default_device() -> str:

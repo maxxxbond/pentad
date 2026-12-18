@@ -17,6 +17,9 @@ Item {
     property string result: ''
     property string resultMime: 'application/json'
     property string pendingMime: 'application/json'
+    property string pendingText: ''
+    property int inputRevision: 0
+    property int pendingRevision: -1
     property string message: ''
     property bool startedOnce: false
     property bool running: false
@@ -38,22 +41,36 @@ Item {
             if (merged.reason === 'too-large') root.message = root.services.text('Combined input is limited to 256 KiB.');
             return false;
         }
-        source.text = merged.value;
-        root.message = '';
+        if (source.text === merged.value) {
+            if (root.message) root.inputChanged();
+        } else {
+            root.message = '';
+            source.text = merged.value;
+        }
         return true;
     }
     function pick(id) {
+        if (mode === id) return;
         mode = id;
         root.services.toolWorkspace.setDraft('pentad.yaml#mode', id);
+        inputChanged();
+    }
+    // Invalid immediately: the old output must not be copyable during the debounce.
+    function inputChanged() {
+        inputRevision++;
+        again = false;
+        result = ''; message = '';
         settle.restart();
     }
     function convert() {
-        if (running) { again = true; return; }
+        if (running) { if (pendingRevision !== inputRevision) again = true; return; }
         result = ''; message = '';
         if (!source.text.trim() || tooLarge) return;
         const toJson = mode === 'json';
         process.command = toJson ? ['yq', '-p', 'yaml', '-o', 'json', '-'] : ['yq', '-p', 'json', '-o', 'yaml', '-'];
         pendingMime = toJson ? 'application/json' : 'text/yaml';
+        pendingRevision = inputRevision;
+        pendingText = source.text;
         startedOnce = false; again = false;
         process.stdinEnabled = true; running = true; process.running = true;
     }
@@ -70,11 +87,16 @@ Item {
         stdinEnabled: true
         stdout: StdioCollector { }
         stderr: StdioCollector { }
-        onStarted: { root.startedOnce = true; write(source.text); stdinEnabled = false; }
-        onRunningChanged: if (!running && !root.startedOnce) { root.running = false; root.message = 'Conversion is unavailable: yq could not start.'; }
+        onStarted: { root.startedOnce = true; write(root.pendingText); stdinEnabled = false; }
+        onRunningChanged: if (!running && !root.startedOnce) {
+            root.running = false;
+            if (root.pendingRevision === root.inputRevision) root.message = 'Conversion is unavailable: yq could not start.';
+            else if (root.again) settle.restart();
+        }
         onExited: function(code, status) {
             root.running = false;
             if (root.again) { root.convert(); return; }
+            if (root.pendingRevision !== root.inputRevision) return;
             if (code !== 0 || status !== 0) {
                 root.message = root.startedOnce ? (root.firstLine(process.stderr.text) || 'Conversion failed.') : 'Conversion is unavailable: yq could not start.';
                 return;
@@ -94,7 +116,7 @@ Item {
             placeholderText: root.services.text('Paste or drop YAML or JSON')
             Component.onCompleted: text = root.services.toolWorkspace.draftFor('pentad.yaml')
             error: root.tooLarge || !!root.message
-            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.yaml', text); settle.restart(); }
+            onTextChanged: { root.services.toolWorkspace.setDraft('pentad.yaml', text); root.inputChanged(); }
         }
         PentadTextStage {
             id: stage; objectName: 'yaml-tool-stage'; width: parent.width

@@ -23,6 +23,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
@@ -92,11 +93,16 @@ def ssh():
 EDITORS = (('Code', 'code'), ('Code - OSS', 'code-oss'), ('VSCodium', 'codium'), ('Cursor', 'cursor'))
 
 
-def recent_paths(database):
-    # Read-only and immutable: the editor may hold the database open; a lock must never block it.
+def readonly_database(database):
+    # SQLite connection context managers commit or roll back, but do not close.
+    # Read-only, immutable, and short-lived: never take a lock in the owner's app.
     uri = 'file:' + quote(str(database)) + '?mode=ro&immutable=1'
+    return closing(sqlite3.connect(uri, uri=True, timeout=1))
+
+
+def recent_paths(database):
     try:
-        with sqlite3.connect(uri, uri=True, timeout=1) as connection:
+        with readonly_database(database) as connection:
             row = connection.execute("SELECT value FROM ItemTable WHERE key = 'history.recentlyOpenedPathsList'").fetchone()
     except sqlite3.Error:
         return []
@@ -293,20 +299,29 @@ def steam_art(cache, appid):
     return wide, icon or first_file(cache / f'{appid}_icon.jpg'), cover, hero, logo
 
 
-def steam(roots=STEAM_ROOTS):
-    games, seen_roots = [], set()
-    for name in roots:
-        root = HOME / name
+def steam_roots(names=STEAM_ROOTS) -> list[Path]:
+    """Existing Steam installations in preference order, resolving native/Flatpak aliases."""
+    roots, seen = [], set()
+    for name in names:
         try:
-            real = root.resolve(strict=True)
+            real = (HOME / name).resolve(strict=True)
         except OSError:
             continue
-        if real in seen_roots:
-            continue
-        seen_roots.add(real)
+        if real not in seen:
+            seen.add(real)
+            roots.append(real)
+    return roots
+
+
+
+def steam(roots=STEAM_ROOTS):
+    games = []
+    for real in steam_roots(roots):
         libraries = [real]
-        folders = vdf(Path(real / 'steamapps' / 'libraryfolders.vdf').read_text(errors='replace')) \
-            if (real / 'steamapps' / 'libraryfolders.vdf').is_file() else {}
+        try:
+            folders = vdf((real / 'steamapps' / 'libraryfolders.vdf').read_text(errors='replace'))
+        except OSError:
+            folders = {}
         for entry in (folders.get('libraryfolders') or {}).values():
             if isinstance(entry, dict) and isinstance(entry.get('path'), str) and entry['path'].startswith('/'):
                 libraries.append(Path(entry['path']))
@@ -315,10 +330,10 @@ def steam(roots=STEAM_ROOTS):
         for library in libraries[:32]:
             try:
                 library = library.resolve(strict=True)
+                if library in seen_libraries:
+                    continue
                 manifests = sorted((library / 'steamapps').glob('appmanifest_*.acf'))[:4096]
             except OSError:
-                continue
-            if library in seen_libraries:
                 continue
             seen_libraries.add(library)
             for manifest in manifests:
@@ -438,9 +453,8 @@ def epic():
 
 
 def lutris_rows(database):
-    uri = 'file:' + quote(str(database)) + '?mode=ro&immutable=1'
     try:
-        with sqlite3.connect(uri, uri=True, timeout=1) as connection:
+        with readonly_database(database) as connection:
             columns = {row[1] for row in connection.execute('PRAGMA table_info(games)')}
             hidden = ' AND (hidden IS NULL OR hidden = 0)' if 'hidden' in columns else ''
             played = 'lastplayed' if 'lastplayed' in columns else '0'

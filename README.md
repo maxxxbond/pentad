@@ -149,7 +149,7 @@ Most of a working day is moving something from where it is to where it needs to 
 - **Wallpaper.** A gallery picker with fit modes, per-monitor choices and animated transitions, and it can rotate through your folder on a schedule. Pentad can take its accent color, or the whole shell palette, from the wallpaper, and keeps text contrast when it does.
 - **Keyboard.** Panels and Settings work from the keyboard with a visible focus ring, down to arranging displays and the capture history; Escape closes every surface, and reduced motion calms every animation.
 - **Drag motion (experimental).** A dragged file leans and trails the pointer with its speed. Over Pentad's own surfaces it always does; Settings → System → Experimental turns it on in every app through a small Hyprland plugin.
-- **Widgets.** 25 built-in widgets use the same manifest format your own widgets use.
+- **Widgets.** Built-in widgets use the same manifest format your own widgets use.
 
 </details>
 

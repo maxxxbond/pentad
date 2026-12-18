@@ -215,3 +215,39 @@ test('network failure uses a cache younger than 24 hours and drops expired data'
   manager.release(third);
   manager.dispose();
 });
+
+for (const outcome of ['ready', 'unavailable']) {
+  test('late failure from a released view cannot reschedule a ' + outcome + ' replacement', async () => {
+    const pending = [], timers = new Set();
+    const manager = createWeatherManager({
+      now: () => 1000, changed: () => {},
+      fetchJson: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
+      every: delay => {
+        const timer = { delay };
+        timers.add(timer);
+        return () => timers.delete(timer);
+      },
+    });
+    const first = manager.acquire(config);
+    await flush();
+    manager.release(first);
+    const second = manager.acquire(config);
+    await flush();
+    assert.equal(pending.length, 2);
+    if (outcome === 'ready') {
+      pending[1].resolve(forecast());
+      await flush();
+    }
+    pending[0].reject(new Error('old request cancelled'));
+    await flush();
+    if (outcome === 'unavailable') {
+      pending[1].reject(new Error('new request offline'));
+      await flush();
+    }
+    assert.equal(manager.read(second).status, outcome);
+    assert.deepEqual([...timers].map(timer => timer.delay), [outcome === 'ready' ? 900000 : 60000]);
+    manager.release(second);
+    assert.equal(timers.size, 0);
+    manager.dispose();
+  });
+}

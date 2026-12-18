@@ -2,6 +2,7 @@ import io
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -110,7 +111,7 @@ class BuiltinSourcesTest(unittest.TestCase):
         project.mkdir(parents=True)
         storage = self.home / '.config' / 'Code' / 'User' / 'globalStorage'
         storage.mkdir(parents=True)
-        with sqlite3.connect(storage / 'state.vscdb') as connection:
+        with closing(sqlite3.connect(storage / 'state.vscdb')) as connection, connection:
             connection.execute('CREATE TABLE ItemTable (key TEXT, value TEXT)')
             entries = {'entries': [{'folderUri': project.as_uri()}, {'folderUri': 'vscode-remote://x/y'},
                                    {'fileUri': (self.home / 'a.txt').as_uri()}]}
@@ -179,6 +180,49 @@ class BuiltinSourcesTest(unittest.TestCase):
         (self.home / '.steam' / 'steam').symlink_to(steam)
         return steam, other
 
+    def test_readers_close_the_database_even_if_the_table_is_missing(self):
+        db = self.home / 'empty.sqlite'
+        with closing(sqlite3.connect(db)):
+            pass
+        real_connect, handles = sqlite3.connect, []
+        def observed(*args, **kwargs):
+            connection = real_connect(*args, **kwargs)
+            handles.append(connection)
+            self.addCleanup(connection.close)
+            return connection
+        with patch.object(sources.sqlite3, 'connect', side_effect=observed):
+            self.assertEqual(sources.recent_paths(db), [])
+            self.assertEqual(sources.lutris_rows(db), [])
+        self.assertEqual(len(handles), 2)
+        for handle in handles:
+            with self.assertRaises(sqlite3.ProgrammingError):
+                handle.execute("SELECT 1")
+
+    def test_steam_enumerates_manifests_once_per_library(self):
+        steam, other = self.steam_library()
+        # Steam often lists the default library in its own inventory as well.
+        (steam / 'steamapps/libraryfolders.vdf').write_text(
+            f'"libraryfolders" {{ "0" {{ "path" "{steam}" }} "1" {{ "path" "{other}" }} }}')
+        real_glob, scanned = Path.glob, []
+        def count(path, pattern):
+            if pattern == 'appmanifest_*.acf':
+                scanned.append(path)
+            return real_glob(path, pattern)
+        with patch.object(Path, 'glob', count):
+            items = sources.games()
+        self.assertCountEqual([item['title'] for item in items], ['Counter-Strike 2', 'Hollow Knight'])
+        self.assertCountEqual(scanned, [steam / 'steamapps', other / 'steamapps'])
+
+    def test_a_disappearing_library_list_keeps_games_from_the_default_folder(self):
+        steam, _ = self.steam_library()
+        original = Path.read_text
+        def disappearing(path, *args, **kwargs):
+            if path == steam / 'steamapps/libraryfolders.vdf':
+                raise FileNotFoundError(path)
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'read_text', disappearing):
+            self.assertIn('Counter-Strike 2', [item['title'] for item in sources.games()])
+
     def test_games_lists_installed_steam_games_with_art_and_skips_tools(self):
         steam, other = self.steam_library()
         items = sources.games()
@@ -242,7 +286,7 @@ class BuiltinSourcesTest(unittest.TestCase):
         icons = self.home / '.local/share/icons/hicolor/128x128/apps'
         icons.mkdir(parents=True)
         (icons / 'lutris_osu.png').write_bytes(b'\x89PNG\r\n\x1a\n')
-        with sqlite3.connect(data / 'pga.db') as connection:
+        with closing(sqlite3.connect(data / 'pga.db')) as connection, connection:
             connection.execute('CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, slug TEXT, runner TEXT, directory TEXT, '
                                'lastplayed INTEGER, installed INTEGER, hidden INTEGER)')
             connection.executemany('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [

@@ -13,6 +13,7 @@ QtObject {
     required property var services
     property var history: History.emptyHistory()
     property bool loaded: false
+    property var checkedEntries: []
     // Path being read now, and paths that failed in this session and are not retried until the next.
     property string recognizing: ''
     property var failed: ({})
@@ -66,8 +67,10 @@ QtObject {
     function refresh() {
         if (!enabled || !loaded || !settled || existing.running) return;
         if (!history.entries.length) return;
-        existing.command = ['sh', '-c', 'for f; do [ -f "$f" ] && printf \'%s\\n\' "$f"; done; :', 'pentad']
-            .concat(history.entries.map(item => item.path));
+        checkedEntries = history.entries;
+        // Print indices, not file names: a valid local path can contain a newline.
+        existing.command = ['sh', '-c', 'i=0; for f; do [ -f "$f" ] || printf \'%d\\n\' "$i"; i=$((i+1)); done', 'pentad']
+            .concat(checkedEntries.map(item => item.path));
         existing.running = true;
     }
 
@@ -118,15 +121,19 @@ QtObject {
     }
 
     property Process existing: Process {
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const next = History.keepExisting(root.history, this.text.split('\n').filter(line => !!line));
+        stdout: StdioCollector { id: probeOutput }
+        onExited: function(code, status) {
+            const checked = root.checkedEntries;
+            root.checkedEntries = [];
+            // Partial output on failure says nothing about unchecked files.
+            if (code === 0 && status === 0 && root.enabled) {
+                const next = History.pruneMissing(root.history, checked, probeOutput.text);
                 if (next !== root.history) {
                     root.history = next;
                     root.save();
                 }
-                root.recognizeNext();
             }
+            root.recognizeNext();
         }
     }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_ENTRIES, MAX_TEXT_LENGTH, addEntry, emptyHistory, keepExisting, parseHistory, pendingText, queryTokens,
+import { MAX_ENTRIES, MAX_TEXT_LENGTH, addEntry, emptyHistory, parseHistory, pruneMissing, pendingText, queryTokens,
   removeEntry, searchHistory, setText, snippet } from '../../quickshell/logic/capture-history.mjs';
 
 const entry = (name, time, text) => Object.assign({ path: `/pictures/${name}.png`, time, width: 800, height: 500 },
@@ -44,8 +44,18 @@ test('entries leave with their files', () => {
   const history = addEntry(addEntry(emptyHistory(), entry('a', 10)), entry('b', 20));
   assert.deepEqual(removeEntry(history, '/pictures/a.png').entries.map(item => item.path), ['/pictures/b.png']);
   assert.equal(removeEntry(history, '/missing.png'), history);
-  assert.deepEqual(keepExisting(history, ['/pictures/a.png']).entries.map(item => item.path), ['/pictures/a.png']);
-  assert.equal(keepExisting(history, ['/pictures/a.png', '/pictures/b.png', '/other.png']), history);
+  assert.deepEqual(pruneMissing(history, history.entries, '0\n').entries.map(item => item.path), ['/pictures/a.png']);
+  assert.equal(pruneMissing(history, history.entries, ''), history);
+});
+
+test('a late probe cannot prune a new or re-saved capture, even in the same millisecond', () => {
+  let history = addEntry(addEntry(emptyHistory(), entry('old', 7)), entry('gone', 8));
+  const checked = history.entries;
+  history = addEntry(addEntry(history, entry('new', 7)), entry('old', 7));
+  assert.equal(pruneMissing(history, checked, '1\n'), history);
+  assert.deepEqual(pruneMissing(history, checked, '0\n1\n').entries.map(item => item.path),
+    ['/pictures/old.png', '/pictures/new.png']);
+  for (const bad of ['0\nnot an index\n', '-1', '2']) assert.equal(pruneMissing(history, checked, bad), history);
 });
 
 test('search needs every word, ignores case and also reads the file name', () => {

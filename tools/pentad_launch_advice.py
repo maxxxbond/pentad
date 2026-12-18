@@ -28,26 +28,13 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pentad_sources import HOME, STEAM_ROOTS, vdf  # noqa: E402
+from pentad_sources import HOME, steam_roots, vdf  # noqa: E402
 
 APPID = re.compile(r'^\d{1,12}$')
 TIERS = ('platinum', 'gold', 'silver', 'bronze', 'borked', 'native', 'pending')
 SUMMARY = 'https://www.protondb.com/api/v1/reports/summaries/{appid}.json'
 CACHE_SECONDS = 7 * 24 * 3600
 TIMEOUT = 5
-
-
-def steam_roots() -> list[Path]:
-    roots, seen = [], set()
-    for name in STEAM_ROOTS:
-        try:
-            real = (HOME / name).resolve(strict=True)
-        except OSError:
-            continue
-        if real not in seen:
-            seen.add(real)
-            roots.append(real)
-    return roots
 
 
 def child(tree, *names):

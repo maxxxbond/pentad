@@ -22,6 +22,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pentad_nmcli import split_terse  # noqa: E402
+
 TAILSCALE_STATES = {'Running': 'running', 'Stopped': 'stopped', 'Starting': 'starting',
                     'NeedsLogin': 'needs-login', 'NeedsMachineAuth': 'needs-login'}
 MAX_PEERS = 64
@@ -240,23 +243,6 @@ def action(request):
 
 
 # --- check ----------------------------------------------------------------------------------------------
-
-def split_terse(line):
-    fields, current, escaped = [], '', False
-    for char in line:
-        if escaped:
-            current += char
-            escaped = False
-        elif char == '\\':
-            escaped = True
-        elif char == ':':
-            fields.append(current)
-            current = ''
-        else:
-            current += char
-    fields.append(current)
-    return fields
-
 
 def primary_device():
     """The connected Wi-Fi or Ethernet device that carries the default route, else the first connected one."""
