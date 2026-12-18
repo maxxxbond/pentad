@@ -7,7 +7,7 @@ import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/jobs.mjs' as Jobs
 
 // One tool job as a row: what it works on, how far it is, and its result to open, drag out, keep in
-// Stash or hand to another tool. Used by the Activity list and the Activity feed.
+// Stash or hand to another tool. Used by the Activity feed.
 Item {
     id: row
     required property var services

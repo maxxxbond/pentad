@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 
 // Pentad's polkit authentication agent: the password dialog for administrator actions (a time
 // zone change, a mount, a system service started by an app). The agent itself lives in

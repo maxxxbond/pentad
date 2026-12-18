@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
@@ -49,7 +48,7 @@ Item {
         ? services.calendars.meeting : null
     readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
     // Sidebar tool jobs (services.jobs): the island names the job and fills its ring, and shows the
-    // result for a moment when one ends. Pressing it opens the Activity list.
+    // result for a moment when one ends. Pressing it opens the Activity feed.
     readonly property var jobs: services.jobs || null
     readonly property var jobsActivity: jobs ? JobsLogic.islandJobs(jobs.jobs, jobs.progress, text, plural) : null
     Connections {
@@ -76,7 +75,7 @@ Item {
         if (jobs) jobs.markSeen();
     }
     // Finished results nobody looked at: a dot on the idle logo, "!" while one failed. Opening the
-    // Tools panel on its Activity list counts as looking.
+    // Tools panel on its Activity feed counts as looking.
     readonly property var unseen: jobs && jobs.unseen ? jobs.unseen : ({ count: 0, failed: 0 })
     readonly property bool activityInView: !!services.popups && services.popups.isOpen('left', outputId)
         && !!services.toolWorkspace && services.toolWorkspace.selectedTool === ''

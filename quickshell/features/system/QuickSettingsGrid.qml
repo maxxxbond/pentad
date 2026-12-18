@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
-import "../../logic/quick-settings.mjs" as Rules
 import "../../logic/control-model.mjs" as Controls
 
 Item {

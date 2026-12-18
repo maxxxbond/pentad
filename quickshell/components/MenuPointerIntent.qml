@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
-import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../logic/menu-aim.mjs" as MenuAim

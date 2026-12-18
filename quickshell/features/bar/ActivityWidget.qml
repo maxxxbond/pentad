@@ -98,7 +98,7 @@ Item {
             ? root.plural(root.activities.length - 1, '{count} more', '{count} more') : ''].filter(Boolean).join(' · ') : ''
     }
 
-    // Work opens the Activity list in the left menu; focus and the timer open the menu with the clock.
+    // Work opens the Activity feed in the left menu; focus and the timer open the menu with the clock.
     function open() {
         if (root.moduleId === 'pentad.work') {
             if (services.toolWorkspace) services.toolWorkspace.showActivity();

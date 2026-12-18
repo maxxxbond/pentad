@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
-import Quickshell
 import Quickshell.Io
 import "../logic/window-mode.mjs" as Rules
 

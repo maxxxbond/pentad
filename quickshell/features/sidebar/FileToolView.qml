@@ -33,11 +33,11 @@ Item {
     property string readRequestId: ''
     property string languageJob: ''
     // With the jobs service the run is a job of its own (services/Jobs.qml): it goes on in the
-    // Activity list while this view takes the next files. Without it the view owns the request.
+    // Activity feed while this view takes the next files. Without it the view owns the request.
     readonly property var jobs: services.jobs || null
     readonly property var job: jobs && jobId ? jobs.jobs.find(item => item.id === jobId) || null : null
     readonly property bool running: jobs ? Jobs.isActive(job) : !!jobId
-    // What the running job is doing, in the Activity list's words: Waiting, Working…, Working… 42%.
+    // What the running job is doing, in the Activity feed's words: Waiting, Working…, Working… 42%.
     readonly property string status: {
         if (!running) return '';
         if (!job) return 'Working…';
@@ -59,7 +59,7 @@ Item {
 
     function acceptInput(items, choice) {
         if (running && !jobs) { message = 'Wait for the current job or cancel it.'; return false; }
-        // New files while a job runs start over: the job stays in the Activity list.
+        // New files while a job runs start over: the job stays in the Activity feed.
         const fresh = running;
         const merged = Files.mergeFiles(fresh ? [] : files, items, accepts, fresh ? '' : choice || '');
         if (!merged.ok) {

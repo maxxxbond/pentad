@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import qs.components
 import qs.features.media
-import qs.features.shelf
 import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic

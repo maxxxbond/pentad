@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import QtQml.Models
-import Quickshell
 import Quickshell.Io
 import "../logic/game-adapters.mjs" as Rules
 import "../logic/game-identification.mjs" as Identification

@@ -1,5 +1,4 @@
 import QtQuick
-import qs.theme
 import qs.components
 
 // One line of text in the game hub set level by its ink, not by the font's line box: the box keeps
