@@ -165,16 +165,18 @@ PanelWindow {
     // At rest the window is one clear row taller than the bar. When it grows, the compositor shows
     // the old picture in the new size for a frame and fills the new room with the picture's last row:
     // under a filled bar that was a flash of the bar's colour down the screen.
-    // The window only ever grows. A layer whose height changes is shown for one frame with its old
-    // picture squeezed into the new height: a shorter card after a longer one, or the window shrinking
-    // back some seconds after the pointer left, flattened the whole bar for a frame. So the room once
-    // taken is kept (it is clear and takes no pointer), until the bar is hidden for a game.
+    // The window only ever grows (PentadSteadySize): a shorter card after a longer one, or the window
+    // shrinking back some seconds after the pointer left, flattened the whole bar for a frame. The room
+    // once taken is kept (it is clear and takes no pointer), until the bar is hidden for a game.
     readonly property real wantedHeight: surface.open || surface.primed
         ? Math.max(bar.renderedHeight, window.services.config.documents.layout.barHeight + surface.height)
         : bar.renderedHeight + 1
-    property real keptHeight: 0
-    onWantedHeightChanged: if (wantedHeight > keptHeight) keptHeight = wantedHeight
-    implicitHeight: window.gameHidden ? wantedHeight : Math.max(wantedHeight, keptHeight)
+    PentadSteadySize {
+        id: steadyHeight
+        wanted: window.wantedHeight
+        hold: !window.gameHidden
+    }
+    implicitHeight: steadyHeight.value
     onGameHiddenChanged: if (window.gameHidden) window.leaveKeyboard()
     margins.top: 0
     exclusiveZone: Behaviour.reservedHeight(window.autoHide, window.services.config.documents.layout.barHeight, window.services.preview)
@@ -208,16 +210,17 @@ PanelWindow {
         id: stage
         anchors { left: parent.left; right: parent.right }
         height: bar.renderedHeight
-        y: window.barHidden && window.autoHide && !Theme.tokens.reducedMotion ? -bar.renderedHeight : 0
+        y: slide.value
+        PentadEasedValue {
+            id: slide
+            to: window.barHidden && window.autoHide && !Theme.tokens.reducedMotion ? -bar.renderedHeight : 0
+            animated: window.autoHide
+        }
         // Reduced motion fades in place instead of sliding.
         opacity: window.barHidden && window.autoHide && Theme.tokens.reducedMotion ? 0 : 1
         // Out of sight it draws nothing and does no work.
         visible: !window.gameHidden && !(window.barHidden && (y <= -height + 0.5 || opacity === 0))
         HoverHandler { id: stageHover; enabled: window.autoHide }
-        Behavior on y {
-            enabled: window.autoHide
-            PentadSpatialAnimation {}
-        }
         Behavior on opacity {
             enabled: window.autoHide
             NumberAnimation { duration: Motion.state; easing.type: Motion.easeStandard }

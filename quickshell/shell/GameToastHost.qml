@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
+import qs.components
 import qs.features.gamecapture
 import "../logic/tool-feedback.mjs" as Feedback
 import "../logic/jobs.mjs" as JobsLogic
@@ -80,8 +81,18 @@ Loader {
                 top: Metrics.space5
                 right: Metrics.space5
             }
-            implicitWidth: view.implicitWidth + 2 * Metrics.overlayShadowRoom
-            implicitHeight: view.implicitHeight + 2 * Metrics.overlayShadowRoom
+            // A shorter toast after a longer one leaves the window as large as it was (PentadSteadySize);
+            // the toast stays in the corner the window is anchored by.
+            PentadSteadySize {
+                id: steadyWidth
+                wanted: view.implicitWidth + 2 * Metrics.overlayShadowRoom
+            }
+            PentadSteadySize {
+                id: steadyHeight
+                wanted: view.implicitHeight + 2 * Metrics.overlayShadowRoom
+            }
+            implicitWidth: steadyWidth.value
+            implicitHeight: steadyHeight.value
             exclusionMode: ExclusionMode.Ignore
             color: 'transparent'
             // No input region: the game keeps every click.
@@ -92,7 +103,7 @@ Loader {
 
             GameToast {
                 id: view
-                x: Metrics.overlayShadowRoom
+                x: window.width - Metrics.overlayShadowRoom - width
                 y: Metrics.overlayShadowRoom
                 width: implicitWidth
                 height: implicitHeight

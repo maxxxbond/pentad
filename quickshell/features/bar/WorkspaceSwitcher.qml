@@ -46,11 +46,11 @@ Item {
     readonly property real contentWidth: expanded
         ? Math.max(restingWidth, Math.min(300, maximumWidth, choices.length * slotStride - slotGap + 4)) : restingWidth
 
-    width: contentWidth
+    width: widthEase.value
     height: 40
     implicitWidth: width
     implicitHeight: height
-    Behavior on width { PentadSpatialAnimation {} }
+    PentadEasedValue { id: widthEase; to: root.contentWidth }
 
     function activate(id) {
         if (!hyprland || !id) return;
@@ -290,8 +290,14 @@ Item {
             Rectangle {
                 id: hoverIndicator
                 objectName: "hover-workspace-indicator"
-                x: root.lastHoveredIndex * root.slotStride + root.circleInset
+                x: hoverX.value
                 y: root.circleInset
+                PentadEasedValue {
+                    id: hoverX
+                    speed: "fast"
+                    animated: hoverIndicator.seen && !Theme.tokens.reducedMotion
+                    to: root.lastHoveredIndex * root.slotStride + root.circleInset
+                }
                 width: root.circleSize
                 height: root.circleSize
                 radius: Metrics.radiusPill
@@ -299,10 +305,6 @@ Item {
                 opacity: root.hoveredIndex >= 0 && root.hoveredIndex !== root.activeIndex ? 1 : 0
                 z: 0
                 property bool seen: false
-                Behavior on x {
-                    enabled: hoverIndicator.seen && !Theme.tokens.reducedMotion
-                    PentadSpatialAnimation { speed: "fast" }
-                }
                 Behavior on opacity { PentadEffectsAnimation { speed: "fast" } }
                 onOpacityChanged: seen = opacity > 0
             }

@@ -70,7 +70,12 @@ Loader {
             // Reserves no space, and a bottom bar's exclusive zone still lifts it clear of that bar.
             exclusionMode: ExclusionMode.Normal
             // The card sits Metrics.overlayShadowRoom above the bottom edge; the room also keeps its shadow.
-            implicitHeight: card.height + 2 * Metrics.overlayShadowRoom
+            // Shorter hints after longer ones leave the window as tall as it was (PentadSteadySize).
+            PentadSteadySize {
+                id: steadyHeight
+                wanted: card.height + 2 * Metrics.overlayShadowRoom
+            }
+            implicitHeight: steadyHeight.value
             color: 'transparent'
             // No input region: every click and scroll goes to what is underneath.
             mask: Region {}
@@ -93,7 +98,7 @@ Loader {
                     easing.type: Motion.easeEnter
                 }
                 x: Math.round((window.width - width) / 2)
-                y: Metrics.overlayShadowRoom + Math.round((1 - reveal) * Metrics.space2)
+                y: window.height - Metrics.overlayShadowRoom - height + Math.round((1 - reveal) * Metrics.space2)
                 width: Math.max(1, Math.min(hintView.implicitWidth, window.maxWidth))
                 height: Math.max(1, hintView.implicitHeight)
                 opacity: reveal
