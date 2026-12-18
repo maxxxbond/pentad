@@ -79,15 +79,18 @@ QtObject {
             if (!adapter) return null;
             brightnessAdapters = Object.assign({}, brightnessAdapters, { [outputId]: adapter });
         }
+        // An output that came back (a monitor switched off and on, a cable put back) reads its level anew.
+        else if (brightnessAdapters[outputId].forgotten) {
+            brightnessAdapters[outputId].refresh();
+        }
         return brightnessAdapters[outputId];
     }
+    // An output's adapter lives as long as the shell: a panel that outlives its bar (the control center,
+    // Settings) holds the same object, and a destroyed one left its brightness control dead after the
+    // monitor came back. Releasing only forgets what was learned about the hardware.
     function releaseBrightness(outputId) {
         var adapter = brightnessAdapters[outputId];
-        if (!adapter) return;
-        var next = Object.assign({}, brightnessAdapters);
-        delete next[outputId];
-        brightnessAdapters = next;
-        adapter.destroy();
+        if (adapter) adapter.forget();
     }
     readonly property Desktop desktop: Desktop {
         compositor: container.compositor
