@@ -25,6 +25,31 @@ Item {
     }
     // services.visualizer for a recording's live sound; null leaves the wave out.
     property var visualizer: null
+    // services.focusSessions, or null: the Focus item draws its band from it.
+    property var sessions: null
+    // services.activity, or null: the timer's band reads and drives the timer through it.
+    property var timer: null
+    // Which band a band scene draws: "focus" (a session, its break, its starter) or "timer".
+    readonly property string bandKind: activity && (activity.kind === "timer" || activity.start === "timer") ? "timer" : "focus"
+    // The timer as the band reads a focus session: its phase, its usual length, what is left.
+    QtObject {
+        id: timerSource
+        readonly property var state: root.activity && root.activity.kind === "timer" ? root.activity : null
+        readonly property string phase: state && (state.status === "running" || state.status === "paused") ? "focus" : "idle"
+        readonly property bool paused: !!state && state.status === "paused"
+        readonly property int focusLength: Math.max(1, Math.round((root.timer && root.timer.timerSeconds > 0 ? root.timer.timerSeconds : 1500) / 60))
+        readonly property real remaining: state ? Math.max(0, Number(state.remainingSeconds) || 0) : 0
+        readonly property var session: state && state.totalSeconds > 0 ? {
+            startedAt: 0,
+            endsAt: state.totalSeconds * 1000
+        } : null
+        function toggle() {
+            root.actionRequested(phase === "idle" ? "start-timer" : paused ? "timer-resume" : "timer-pause");
+        }
+        function start(minutes) {
+            root.actionRequested("start-timer:" + minutes * 60);
+        }
+    }
     signal actionRequested(string id)
 
     readonly property var view: IslandLogic.activityPresentation(activity, text, plural)
@@ -57,7 +82,7 @@ Item {
         id: card
         objectName: "center-process-card"
         width: parent.width
-        height: (root.layout === "ring" ? ringBody.implicitHeight : root.layout === "centre" ? centreBody.implicitHeight : rowBody.implicitHeight) + 2 * Metrics.space4
+        height: root.layout === "band" ? CenterLogic.SMALL_HEIGHT : (root.layout === "centre" ? centreBody.implicitHeight : rowBody.implicitHeight) + 2 * Metrics.space4
         extent: Metrics.radiusBlock
         // No fill of its own: the notch is the card.
         fill: "transparent"
@@ -243,68 +268,25 @@ Item {
             }
         }
 
-        // ---- a ring: the timer ----
-        Row {
-            id: ringBody
-            visible: root.layout === "ring"
-            x: Metrics.space4
-            y: Metrics.space4
-            width: parent.width - 2 * Metrics.space4
-            spacing: Metrics.space5
-            Item {
-                id: ringBox
-                width: 3 * Metrics.controlLarge
-                height: width
-                PentadProgressRing {
-                    anchors.fill: parent
-                    // What is left: the ring empties as the time runs out.
-                    progress: root.hasProgress ? 1 - root.scene.progress : 1
-                    lineWidth: Metrics.space2
-                    color: root.toneColor
-                }
-                PentadText {
-                    anchors.centerIn: parent
-                    text: root.heroText
-                    role: "display"
-                    font.weight: Font.DemiBold
-                    font.features: ({
-                            "tnum": 1
-                        })
-                    color: root.heroColor
-                }
-            }
-            Column {
-                width: parent.width - ringBox.width - parent.spacing
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Metrics.space1
-                PentadText {
-                    width: parent.width
-                    text: root.titleText
-                    role: "title"
-                    font.weight: Font.DemiBold
-                    color: Theme.tokens.textStrong
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
-                }
-                PentadText {
-                    width: parent.width
-                    visible: text !== ""
-                    text: root.activity && root.activity.totalSeconds > 0 ? root.text((root.activity.start || root.activity.kind) === "timer" ? "{minutes} min timer" : (root.activity.start || root.activity.kind) === "focus" ? "{minutes} min session" : "{minutes} min break", {
-                        minutes: Math.round(root.activity.totalSeconds / 60)
-                    }) + (root.activity.status === "paused" ? " · " + root.text("paused") : "") : ""
-                    role: "caption"
-                    color: Theme.tokens.textMuted
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
-                }
-                Item {
-                    width: 1
-                    height: Metrics.space2
-                }
-                ActionRow {
-                    id: ringActions
-                }
-            }
+        // ---- a band: focus or the timer, the band the sheet's Focus widget had ----
+        FocusTile {
+            objectName: "center-process-band"
+            visible: root.layout === "band"
+            box: visible ? {
+                x: 0,
+                y: 0,
+                width: card.width,
+                height: card.height
+            } : null
+            pressAnywhere: false
+            readonly property bool timer: root.bandKind === "timer"
+            sessions: timer ? (root.timer ? timerSource : null) : root.sessions
+            text: root.text
+            icon: Qt.resolvedUrl("../../assets/icons/material/activity/timer-symbolic.svg")
+            title: timer ? root.text("Timer") : root.text("Focus")
+            accessibleName: timer ? (running ? root.text("Pause") : root.text("Start")) : running ? root.text("End focus") : root.text("Start focus")
+            stoppable: timer
+            onStopRequested: root.actionRequested("timer-reset")
         }
 
         // ---- the middle: a game ----

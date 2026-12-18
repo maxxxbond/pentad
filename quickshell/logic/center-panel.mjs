@@ -414,7 +414,7 @@ const percent = value => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`
 // { id, label, icon, tone } with tone 'primary', 'danger' or ''. `can` says which services are there:
 // { replay, resume, stopRecording, timer, activity, notifications, steam }. Labels are English source
 // text; `title` and `detail` (translated through `text`) replace the island's when set; `layout` is
-// 'row', 'ring' (a timer) or 'centre' (a game); `art` a picture on disk; `wave` the live sound;
+// 'row', 'band' (focus or a timer, set and run down on a band) or 'centre' (a game); `art` a picture on disk; `wave` the live sound;
 // `note` a line or two of small print under the row (a crash's line from the game's log).
 export function sceneView(activity, can = {}, text = sceneEnglish) {
   if (!activity) return null;
@@ -464,8 +464,8 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       if (can.notifications) actions.push({ id: 'show-notifications', label: 'Show notifications', icon: 'notifications', tone: 'primary' });
       break;
     case 'timer': {
-      // A large ring that empties as the time runs out, the time inside it.
-      layout = 'ring';
+      // The same band as focus: the time left lights it and runs down with it, the knob pauses it.
+      layout = 'band';
       hero = formatTimer(activity.remainingSeconds);
       const total = Number(activity.totalSeconds);
       if (total > 0) progress = 1 - Math.max(0, Number(activity.remainingSeconds) || 0) / total;
@@ -476,8 +476,8 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
     }
     case 'focus':
     case 'focus-break': {
-      // The timer's own ring: a session is time running out too, with one way to end it.
-      layout = 'ring';
+      // Focus keeps its own band: the time left lights it and runs down with it, the knob ends it.
+      layout = 'band';
       hero = formatTimer(activity.remainingSeconds);
       const total = Number(activity.totalSeconds);
       if (total > 0) progress = 1 - Math.max(0, Number(activity.remainingSeconds) || 0) / total;
@@ -485,8 +485,8 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
       break;
     }
     case 'start': {
-      // Something the notch can start, shown before it starts: its length on the timer's ring, or
-      // what a recording will do, and one button that starts it.
+      // Something the notch can start, shown before it starts: its length on a band, or what a
+      // recording will do, and one button that starts it.
       const name = { focus: 'Focus', timer: 'Timer', recording: 'Record the screen' }[activity.start];
       if (!name) return null;
       title = text(name);
@@ -494,7 +494,8 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
         if (can.recording) actions.push({ id: 'start-recording', label: 'Record', icon: 'radio-button-checked', tone: 'primary' });
         break;
       }
-      layout = 'ring';
+      // Set on a band: pull the knob to a length and let go to start, or press it for the usual length.
+      layout = 'band';
       hero = formatTimer(Math.max(0, Number(activity.totalSeconds) || 0));
       progress = 0;
       if (can[activity.start]) actions.push({ id: `start-${activity.start}`, label: 'Start', icon: 'media/play-arrow', tone: 'primary' });

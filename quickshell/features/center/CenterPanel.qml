@@ -235,6 +235,15 @@ Item {
         if (services.activity)
             services.activity.scene = key;
     }
+    // Focus starts from its own band (the knob, or a pull to a length): the notch then follows the
+    // session to its own item, as the starter's Start button does.
+    Connections {
+        target: root.focusSessions
+        function onPhaseChanged() {
+            if (root.requestedScene === "start-focus" && root.focusSessions.phase === "focus")
+                root.pickScene("focus");
+        }
+    }
     implicitWidth: contentWidth
     // The island widens to the notch, or under a transparent bar only to the row it holds.
     readonly property real notchWidth: presented ? (floatsFree ? rowWidth : implicitWidth) : 0
@@ -352,14 +361,18 @@ Item {
         })
     // A starter's Start: focus and the timer then show as their own items; a
     // recording first picks what to record, so the notch steps out of its way.
+    // "timer:900" starts the timer for a length pulled on its band.
     function startFromRow(what) {
         if (readOnly)
             return;
+        const pulledSeconds = what.indexOf("timer:") === 0 ? Number(what.slice(6)) || 0 : 0;
+        if (pulledSeconds > 0)
+            what = "timer";
         if (what === "focus" && focusSessions) {
             focusSessions.start();
             pickScene("focus");
         } else if (what === "timer" && services.activity) {
-            services.activity.timerCommand("start");
+            services.activity.timerCommand("start", pulledSeconds);
             pickScene("timer");
         } else if (what === "recording" && stashServices.desktop) {
             pickScene("recording");
@@ -562,6 +575,8 @@ Item {
         activity: root.sceneActivity
         can: root.sceneAbilities
         visualizer: root.services.visualizer || null
+        sessions: root.readOnly ? null : root.focusSessions
+        timer: root.readOnly ? null : root.services.activity || null
         text: root.tr
         plural: function (count, one, other) {
             return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);

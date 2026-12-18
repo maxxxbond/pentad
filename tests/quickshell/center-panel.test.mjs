@@ -341,7 +341,7 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.deepEqual(logic.sceneView({ kind: 'downloads', count: 1, title: 'X', progress: 0.1 }, { steam: true }).actions.map(a => a.id), ['open-steam-downloads']);
   const timer = logic.sceneView({ kind: 'timer', status: 'paused', remainingSeconds: 300, totalSeconds: 600 }, { timer: true });
   assert.equal(timer.progress, 0.5);
-  assert.equal(timer.layout, 'ring');
+  assert.equal(timer.layout, 'band');
   assert.deepEqual(timer.actions.map(action => action.id), ['timer-resume', 'timer-reset']);
   const game = logic.sceneView({ kind: 'game', elapsedSeconds: 3725 }, { replay: true, resume: true });
   assert.equal(game.hero, '01:02:05');
@@ -352,7 +352,7 @@ test('the notch lists what runs now, music first, and shows one scene with its a
   assert.equal(logic.nowSheet().band.includes('now'), false);
 });
 
-test('a focus session is a row item with its own ring, not a card beside the player', async () => {
+test('a focus session is a row item with its own band, not a card beside the player', async () => {
   const Panel = await import('../../quickshell/logic/center-panel.mjs');
   const focus = { kind: 'focus', remainingSeconds: 1498, totalSeconds: 1500 };
   const tabs = Panel.notchTabs([focus], true, null);
@@ -360,7 +360,7 @@ test('a focus session is a row item with its own ring, not a card beside the pla
   const row = Panel.withStarters(tabs, { focus: true, timer: true, recording: true }, { focus: true });
   assert.ok(!row.some(tab => tab.key === 'start-focus'), 'no starter while the session runs');
   const view = Panel.sceneView(focus, { focus: true });
-  assert.equal(view.layout, 'ring');
+  assert.equal(view.layout, 'band');
   assert.equal(view.hero, '24:58');
   assert.deepEqual(view.actions.map(action => action.id), ['end-focus']);
   assert.equal(Panel.sceneView({ kind: 'focus-break', remainingSeconds: 60, totalSeconds: 300 }, { focus: true }).actions[0].label, 'End break');
@@ -376,6 +376,9 @@ test('a starter in the row opens its scene with a Start button instead of starti
   assert.equal(timer.title, 'Timer');
   assert.equal(timer.hero, '10:00');
   assert.deepEqual(timer.actions.map(action => action.id), ['start-timer']);
+  assert.equal(timer.layout, 'band');
+  assert.equal(Panel.sceneView(Object.assign({}, row[1].activity, { totalSeconds: 1500 }), { focus: true }).layout, 'band',
+    'focus is set on its band too');
   const record = Panel.sceneView(row[3].activity, { recording: true });
   assert.deepEqual(record.actions.map(action => action.id), ['start-recording']);
 });

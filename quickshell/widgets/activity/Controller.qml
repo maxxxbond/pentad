@@ -90,9 +90,9 @@ QtObject {
         target: root.timerController
         function onTimerStateChanged() { root.syncTimerStatus(); }
     }
-    function timerCommand(action) {
+    function timerCommand(action, seconds) {
         if (!timerController) return '';
-        var duration = timerController.settings.defaultDurationSeconds || 1500;
+        var duration = seconds > 0 ? seconds : timerController.settings.defaultDurationSeconds || 1500;
         return timerController.timerCommand(action, duration);
     }
     readonly property QtObject activity: QtObject {
@@ -114,7 +114,8 @@ QtObject {
         readonly property var timerState: root.timerState
         // The length a timer starts with, so the notch can show it before it starts.
         readonly property int timerSeconds: root.timerController ? root.timerController.settings.defaultDurationSeconds || 1500 : 0
-        function timerCommand(action) { return root.timerCommand(action); }
+        // `seconds` sets a start's length; without it the timer's own default is used.
+        function timerCommand(action, seconds) { return root.timerCommand(action, seconds); }
     }
     readonly property QtObject serviceFacade: QtObject {
         readonly property var media: root.media
