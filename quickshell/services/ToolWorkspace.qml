@@ -27,8 +27,14 @@ QtObject {
         return value;
     }
 
-    // Back to the resting catalog, scrolled to the top, where the Activity list is.
+    // Counts showActivity() requests: every left panel turns to its Activity feed on a new one. A panel
+    // built just after the request (the popup opens it) reads activityRequestedAt instead.
+    property int activityRequest: 0
+    property real activityRequestedAt: 0
+    // Leaves the open tool and any search, and asks the left panel to show its Activity feed.
     function showActivity() {
+        activityRequestedAt = Date.now();
+        activityRequest++;
         selectedTool = '';
         searchQuery = '';
         catalogView = 'all';
