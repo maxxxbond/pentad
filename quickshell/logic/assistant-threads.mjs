@@ -3,6 +3,8 @@
 // last changed. What a thread shows in the Activity feed (its title, state and one line) is worked
 // out here too. Pure rules; services/Assistant.qml stores them.
 
+import { cleanResponse } from './assistant-response.mjs';
+
 export const threadsDefaults = Object.freeze({ schemaVersion: 1, threads: Object.freeze([]) });
 export const MAX_THREADS = 30;
 // One thread on disk: its newest items and model turns, within this many characters.
@@ -135,13 +137,16 @@ function cleanThread(thread) {
   const history = (Array.isArray(thread.history) ? thread.history : [])
     .filter(turn => isObject(turn) && roles.includes(turn.role) && typeof turn.content === 'string')
     .map(turn => ({ role: turn.role, content: turn.content.slice(0, MAX_TEXT) }));
-  return {
+  const result = {
     id: thread.id, started: time(thread.started), updated: time(thread.updated), items, history,
     tainted: thread.tainted === true,
     changes: (Array.isArray(thread.changes) ? thread.changes : []).filter(Number.isFinite).slice(-50),
     caseId: typeof thread.caseId === 'string' && idPattern.test(thread.caseId) ? thread.caseId : '',
     serial: Number.isInteger(thread.serial) && thread.serial >= items.length ? thread.serial : items.length + 1,
   };
+  const response = cleanResponse(thread.response);
+  if (Object.keys(response).length) result.response = response;
+  return result;
 }
 
 // Reads a stored document; threads that do not fit the shape are dropped one by one.

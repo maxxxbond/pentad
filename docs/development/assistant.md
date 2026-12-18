@@ -6,7 +6,7 @@ The left panel is where a person talks to Pentad and sees what was done from it.
 - the **assistant** answers in the panel and may only act through a fixed list of typed actions;
 - the **Activity feed** shows tool jobs, settings changes and chats as one journal.
 
-The assistant is optional. Settings → Widgets → Left panel → **Chat with Pentad** (`interface.assistantChat`, on by default) turns it off: then nothing typed in the panel goes to a model, the panel opens on the tool catalog, and the feed lists only tool jobs. Without a model for the `llm.chat` role (see [models](models.md)) the panel offers to set one up; when a local Ollama answers, it offers to use it in one click.
+The assistant is optional. Settings → Widgets → Left panel → **Chat with Pentad** (`interface.assistantChat`, on by default) turns it off: then nothing typed in the panel goes to a model, the panel opens on the tool catalog, and the feed lists only tool jobs. The panel uses one model registry for local and cloud providers (see [models](models.md)). After adding a provider, choose one of its listed models for Chat or leave the active model unchanged. Inside a conversation, the model picker and adjacent response menu override the default for that thread, without editing the model registry. The response menu limits how many recent messages Pentad sends (4, 12, or up to the existing 24-message/48 Ki-character budget); it does not change the provider model’s token window. Ollama models advertising thinking can separately toggle it. Arrow keys move between rows, Enter applies without closing, and Left or Escape return one level at a time.
 
 ## Change journal
 

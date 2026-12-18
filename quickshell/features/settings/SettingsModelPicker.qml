@@ -13,18 +13,23 @@ Item {
     id: root
     required property var services
     required property string role
+    property string providerFilter: ""
     readonly property var ms: services ? services.modelSettings : null
     readonly property var document: ms ? ms.document : null
     readonly property var tr: services.i18n
-    readonly property var providers: document && Array.isArray(document.providers) ? document.providers : []
-    readonly property var choices: ms ? Rules.roleChoices(document, role, ms.lists) : []
-    readonly property var current: ms ? Rules.currentChoice(document, role, ms.lists) : null
+    readonly property var providers: document && Array.isArray(document.providers)
+        ? document.providers.filter(provider => !providerFilter || provider.id === providerFilter) : []
+    readonly property var choices: ms ? Rules.roleChoices(document, role, ms.lists, providerFilter) : []
+    readonly property var current: {
+        const choice = ms ? Rules.currentChoice(document, role, ms.lists) : null;
+        return choice && (!providerFilter || choice.providerId === providerFilter) ? choice : null;
+    }
     readonly property bool writable: !!ms && ms.writableState.ok
     readonly property bool busy: !!ms && ms.busy === "role:" + role
     readonly property var cloudInk: Rules.hue(Theme.config.appearance, "cloud")
     property bool manual: false
     readonly property var entries: {
-        const list = [{ value: "", label: t("None"), chips: [], sizeBytes: 0, cloud: false, providerName: "" }];
+        const list = [{ value: "", label: providerFilter ? t("Choose a model") : t("None"), chips: [], sizeBytes: 0, cloud: false, providerName: "" }];
         const known = current ? choices.some(function(choice) { return choice.value === current.value; }) : true;
         if (current && !known) list.push(Object.assign({ label: current.model }, current));
         for (const choice of choices) list.push(Object.assign({ label: choice.model }, choice));
@@ -69,7 +74,7 @@ Item {
     function commitManual() {
         const provider = providers[Math.max(0, manualProvider.currentIndex)];
         if (!provider || manualField.text.trim() === "") return;
-        if (ms.setRole(role, provider.id, manualField.text.trim())) manual = false;
+        if (ms.busy === "" && ms.setRole(role, provider.id, manualField.text.trim())) manual = false;
     }
 
     PentadComboBox {
@@ -83,7 +88,7 @@ Item {
         valueRole: "value"
         currentIndex: root.currentIndex
         accessibleName: root.t("Model")
-        enabled: root.writable && !root.busy
+        enabled: root.writable && root.ms.busy === ""
         rightPadding: wellSize + wellInset + Metrics.space2 + (overlay.width > 0 ? overlay.width + Metrics.space2 : 0)
         onActivated: function(index) {
             root.pick(index);

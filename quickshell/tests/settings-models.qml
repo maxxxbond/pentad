@@ -360,7 +360,13 @@ ShellRoot {
                 wait(300);
                 const afterAdd = root.lastModels();
                 root.check("ollama-provider-saved", !!afterAdd && afterAdd.providers.length === 1 && afterAdd.providers[0].id === "local"
-                    && afterAdd.providers[0].credential === "" && sheetLoader.item === null && controller.flow === "", afterAdd);
+                    && afterAdd.providers[0].credential === "" && sheetPopup.choosingModel === true, afterAdd);
+                const setupPicker = root.findNamed(sheetPopup, "settings-model-picker-chat");
+                const setupValues = setupPicker.entries.map(entry => entry.value);
+                root.check("setup-shows-the-saved-providers-models", setupValues.includes("local/qwen3.5:9b") && afterAdd.roles.chat === "", setupValues);
+                setupPicker.pick(setupValues.indexOf("local/qwen3.5:9b"));
+                wait(150);
+                root.check("setup-selection-saves-chat-and-finishes", controller.flow === "" && root.lastModels().roles.chat === "local/qwen3.5:9b");
                 wait(150);
                 root.check("ollama-models-listed", modelState.lists.local && modelState.lists.local.state === "ready"
                     && modelState.lists.local.models.length === 5);
@@ -468,7 +474,13 @@ ShellRoot {
                     .indexOf(root.secretValue) < 0);
                 const routerDoc = root.lastModels().providers.find(function(provider) { return provider.id === "openrouter"; });
                 root.check("provider-references-the-keyring", !!routerDoc && routerDoc.credential === "secret://pentad/providers/openrouter"
-                    && sheetLoader.item === null, routerDoc);
+                    && sheetPopup.choosingModel === true, routerDoc);
+                const routerPicker = root.findNamed(sheetPopup, "settings-model-picker-chat");
+                const routerOptions = routerPicker.entries.filter(entry => !!entry.providerId);
+                root.check("only-new-cloud-provider-in-setup", routerOptions.length > 0
+                    && routerOptions.every(entry => entry.providerId === "openrouter" && entry.cloud));
+                root.click(root.findNamed(sheetPopup, "settings-provider-cancel"));
+                root.check("choose-later-preserves-chat-binding", controller.flow === "" && root.lastModels().roles.chat === "local/qwen3.5:9b");
                 wait(100);
                 root.check("key-status-stored", root.named("settings-provider-key-openrouter").text === "key in the keyring",
                     root.named("settings-provider-key-openrouter").text);

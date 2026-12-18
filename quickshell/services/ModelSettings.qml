@@ -257,6 +257,9 @@ QtObject {
     function setRole(role, providerId, model) {
         return run('role:' + role, current => Rules.setRole(current, role, providerId, model));
     }
+    function setChatModelHidden(value, hidden) {
+        return run('chat-model-visibility', current => Rules.setChatModelHidden(current, value, hidden));
+    }
     function setGrant(moduleId, remote) {
         return run('grant:' + moduleId, current => Rules.setGrant(current, moduleId, remote));
     }
