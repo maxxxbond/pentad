@@ -315,8 +315,16 @@ ShellRoot {
                     return item.instanceId === 'weather-fixture' && item.settings.city === 'Berlin';
                 });
                 if (!root.weatherSearchSaved || !root.weatherStaleResponseIgnored || !root.weatherDisposedResponseIgnored) return;
+                // The island and the activity shortcut ask for the Activity feed: a resting sheet that
+                // shows the catalog opens on the feed in every output's panel.
+                var catalogs = [root.findNamed(sidebarPrimary, 'sidebar-catalog'), root.findNamed(sidebarSecondary, 'sidebar-catalog')];
+                catalogs.forEach(function(catalog) { if (catalog) { catalog.page = 'catalog'; catalog.expanded = false; } });
+                root.fakeServices.toolWorkspace.showActivity();
+                var activityOpens = catalogs.every(function(catalog) { return !!catalog && catalog.page === 'feed' && catalog.expanded; });
                 root.finish(ordered && workspaceMounted && weatherMounted && chatReady && weatherLocationSaved
-                    && root.weatherStaleResponseIgnored && root.weatherDisposedResponseIgnored, [
+                    && root.weatherStaleResponseIgnored && root.weatherDisposedResponseIgnored && activityOpens, [
+                    { name: 'show-activity-opens-the-feed-on-every-panel', passed: activityOpens,
+                        detail: JSON.stringify(catalogs.map(function(catalog) { return catalog ? { page: catalog.page, expanded: catalog.expanded } : null; })) },
                     { name: 'enabled-sidebar-placements-retain-layout-order', passed: ordered, detail: JSON.stringify(hostOrder) },
                     { name: 'workspace-plugin-host-mounts-live-output-data', passed: workspaceMounted,
                         detail: actualView ? JSON.stringify({ loaded: !!actualView.view, choices: actualView.view ? actualView.view.choices.length : 0 }) : 'Workspace host not found' },

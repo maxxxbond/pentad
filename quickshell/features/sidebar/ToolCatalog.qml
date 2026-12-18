@@ -15,7 +15,7 @@ Item {
     required property var sidebar
     readonly property var state: sidebar.toolState
     readonly property var entries: sidebar.visibleTools
-    // At rest the catalog reads as sections under pinned tiles and the Activity list; any filter flattens it.
+    // At rest the catalog reads as sections under pinned tiles; any filter flattens it.
     readonly property bool resting: !state.searchQuery && state.catalogView === 'all' && !state.catalogCategory && !state.pendingInput
     readonly property var rows: Tools.catalogRows(entries, { sectioned: resting })
     readonly property var pendingTiles: state.pendingInput ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
@@ -112,6 +112,17 @@ Item {
         page = 'feed';
         expanded = true;
     }
+    // The island, the activity widget, the panel's card and the shortcut ask for the feed through the
+    // tool workspace (showActivity). A panel built by that same request takes it when it appears.
+    function showRequestedFeed() {
+        threadId = '';
+        showFeed();
+    }
+    Connections {
+        target: root.state
+        function onActivityRequestChanged() { root.showRequestedFeed(); }
+    }
+    Component.onCompleted: if (state && state.activityRequest > 0 && Date.now() - state.activityRequestedAt < 2000) showRequestedFeed()
     function showCatalog() {
         page = 'catalog';
         expanded = true;
