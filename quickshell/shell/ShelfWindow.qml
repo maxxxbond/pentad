@@ -35,8 +35,18 @@ PanelWindow {
         top: window.placed && !window.spot.bottom ? window.spot.marginY : 0
         bottom: window.placed && window.spot.bottom ? window.spot.marginY : 0
     }
-    implicitWidth: card.width + 2 * window.room
-    implicitHeight: card.height + 2 * window.room
+    // The card changes size as it turns from a drop target into a stack or a list; the window keeps
+    // the largest size it took (PentadSteadySize) and the card stays in the corner it is anchored by.
+    PentadSteadySize {
+        id: steadyWidth
+        wanted: card.width + 2 * window.room
+    }
+    PentadSteadySize {
+        id: steadyHeight
+        wanted: card.height + 2 * window.room
+    }
+    implicitWidth: steadyWidth.value
+    implicitHeight: steadyHeight.value
     visible: window.placed
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -127,8 +137,8 @@ PanelWindow {
         PointerShelfCard {
             id: card
             // Held to the corner the window is anchored by, so it does not move as it changes size.
-            x: window.room
-            y: window.room
+            x: window.placed && window.spot.right ? window.width - window.room - width : window.room
+            y: window.placed && window.spot.bottom ? window.height - window.room - height : window.room
             width: implicitWidth
             height: implicitHeight
             services: window.services

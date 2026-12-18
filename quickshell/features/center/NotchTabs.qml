@@ -81,8 +81,20 @@ Item {
                 return list[i];
         return ({ key: key, kind: "", activity: null });
     }
-    property real litX: litItem ? row.x + litItem.x : 0
-    property real litWidth: litItem ? litItem.width : 0
+    readonly property real litX: litXEase.value
+    readonly property real litWidth: litWidthEase.value
+    PentadEasedValue {
+        id: litXEase
+        speed: "fast"
+        animated: root.switching
+        to: root.litItem ? row.x + root.litItem.x : 0
+    }
+    PentadEasedValue {
+        id: litWidthEase
+        speed: "fast"
+        animated: root.switching
+        to: root.litItem ? root.litItem.width : 0
+    }
     // The tab rises from the item that was pressed and stays under it while the notch widens; it
     // glides only from one item to another while the notch is open, never in from elsewhere.
     // Compared by key: the row's items are rebuilt whenever the list of what runs changes.
@@ -100,18 +112,6 @@ Item {
         id: switchDone
         interval: Motion.fastSpatial
         onTriggered: root.switching = false
-    }
-    Behavior on litX {
-        enabled: root.switching
-        PentadSpatialAnimation {
-            speed: "fast"
-        }
-    }
-    Behavior on litWidth {
-        enabled: root.switching
-        PentadSpatialAnimation {
-            speed: "fast"
-        }
     }
     readonly property var tabShape: CornerGeometry.notchGeometry(width, root.tabHeight + cardGap + 2 * Metrics.radiusBlock + 1,
         Metrics.radiusBlock, litX, Math.max(0, litWidth), root.tabHeight, cardGap)
