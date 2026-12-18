@@ -2,7 +2,8 @@
 """Write terminal themes in the Pentad palette: `pentad_terminal_theme.py '<json>'`.
 
 The JSON is logic/terminal-theme.mjs terminalThemeFiles(): {"kitty": {"dark", "light", "no-preference"},
-"fish": text, "starship": text (optional), "fastfetch": text (optional)}. Written when the program is installed or already configured:
+"fish": text, "starship": text (optional), "fastfetch": text (optional), "btop": text (optional), "lazygit": text
+(optional), "yazi": {"dark", "light"} (optional)}. Written when the program is installed or already configured:
 
 - kitty: dark-theme.auto.conf, light-theme.auto.conf and no-preference-theme.auto.conf in its config
   directory. kitty 0.38 and newer read them on their own and follow the desktop's light or dark setting.
@@ -17,6 +18,15 @@ The JSON is logic/terminal-theme.mjs terminalThemeFiles(): {"kitty": {"dark", "l
 - fastfetch: fastfetch/config.jsonc with the Pentad mark drawn in text characters (its mark is a //
   comment, as JSONC has no # comments), when fastfetch is installed or configured.
 - kitty.conf starts fish when fish is installed, so the prompt above is what a new kitty shows.
+- btop: themes/pentad.theme in the appearance in effect. btop.conf is btop's own file, so only its
+  color_theme line changes, and only while it still names btop's Default theme (or there is no btop.conf
+  yet): a theme the user picked stays. Running btops are asked to reload (SIGUSR2) when either changed,
+  if the installed btop is 1.3.1 or newer: older ones quit on that signal and take the theme at their next start.
+- lazygit: config.yml with the gui colours when there is none. A config.yml the user wrote is left alone;
+  the colours go to pentad-theme.yml next to it, and conf.d/pentad-lazygit.fish loads both in fish
+  (LG_CONFIG_FILE, Pentad's first, so everything the user set wins) unless LG_CONFIG_FILE is already set.
+- yazi: flavors/pentad-dark.yazi and flavors/pentad-light.yazi, and a theme.toml that picks them when
+  there is none; yazi takes the one that matches the terminal's background.
 
 A file is replaced only when it is missing or still starts with Pentad's mark: a theme the user wrote, or
 one they edited after deleting the mark, is left alone. Nothing is written when the text already matches.
@@ -27,8 +37,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -103,6 +115,30 @@ PROMPT_HOOK = (
     "    type -q eza; and alias ls 'eza --icons=auto --group-directories-first'\n"
     "end\n"
 )
+# Loads Pentad's lazygit colours under a config.yml the user wrote; a config.yml that is still Pentad's has
+# the colours itself. lazygit takes the later file's values, so the user's own wins.
+LAZYGIT_HOOK = (
+    MARK + "\n"
+    "# Pentad's colours for lazygit under your own lazygit/config.yml, which wins where it sets a colour.\n"
+    "if status is-interactive; and not set -q LG_CONFIG_FILE\n"
+    "    set -l lazygit (path dirname -- $__fish_config_dir)/lazygit\n"
+    "    if test -f $lazygit/pentad-theme.yml; and test -f $lazygit/config.yml\n"
+    "        read -l first < $lazygit/config.yml\n"
+    "        test \"$first\" = \"" + MARK + "\"; or set -gx LG_CONFIG_FILE \"$lazygit/pentad-theme.yml,$lazygit/config.yml\"\n"
+    "    end\n"
+    "end\n"
+)
+YAZI_THEME = (
+    MARK + "\n"
+    "# Pentad's flavors for yazi: it takes the dark or the light one to match the terminal's background.\n"
+    "# To use another flavor, delete the first line and name it here.\n"
+    "[flavor]\n"
+    "dark = \"pentad-dark\"\n"
+    "light = \"pentad-light\"\n"
+)
+BTOP_THEME_LINE = 'color_theme = "pentad"'
+# Values of color_theme that mean btop still shows its own theme.
+BTOP_STOCK_THEMES = ("", "default", "pentad", "pentad.theme")
 FISH_HOOK = (
     MARK + "\n"
     "# Pentad's colours for fish, light or dark like the terminal. Colours you set yourself win.\n"
@@ -144,6 +180,13 @@ def write(path: Path, text: str, written: list, kept: list) -> bool:
             return False
     except OSError:
         pass
+    store(path, text)
+    written.append(str(path))
+    return True
+
+
+def store(path: Path, text: str) -> None:
+    """Replaces `path` with `text` in one step."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=".pentad-", dir=path.parent)
     try:
@@ -156,19 +199,47 @@ def write(path: Path, text: str, written: list, kept: list) -> bool:
         except FileNotFoundError:
             pass
         raise
+
+
+def choose_btop_theme(path: Path, written: list, kept: list) -> bool:
+    """Points btop.conf at Pentad's theme while it still names btop's own one. True when it changed."""
+    try:
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            kept.append(str(path))
+            return False
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        kept.append(str(path))
+        return False
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        name, sep, value = line.partition("=")
+        if not sep or name.strip() != "color_theme":
+            continue
+        value = value.strip().strip('"').strip()
+        if value.lower() not in BTOP_STOCK_THEMES:
+            kept.append(str(path))
+            return False
+        if line == BTOP_THEME_LINE:
+            return False
+        lines[index] = BTOP_THEME_LINE
+        break
+    else:
+        lines.append(BTOP_THEME_LINE)
+    store(path, "\n".join(lines) + "\n")
     written.append(str(path))
     return True
 
 
-def kitty_processes(proc: Path = Path("/proc")) -> list[int]:
-    """The user's own kitty processes."""
+def processes(name: str, proc: Path = Path("/proc")) -> list[int]:
+    """The user's own processes called `name`."""
     uid = os.getuid()
     found = []
     for entry in proc.iterdir():
         if not entry.name.isdigit():
             continue
         try:
-            if entry.stat().st_uid != uid or (entry / "comm").read_text().strip() != "kitty":
+            if entry.stat().st_uid != uid or (entry / "comm").read_text().strip() != name:
                 continue
         except OSError:
             continue
@@ -176,12 +247,40 @@ def kitty_processes(proc: Path = Path("/proc")) -> list[int]:
     return found
 
 
-def reload_kitty(pids: list[int]) -> None:
+def kitty_processes(proc: Path = Path("/proc")) -> list[int]:
+    """The user's own kitty processes."""
+    return processes("kitty", proc)
+
+
+def send(pids: list[int], number: int) -> None:
     for pid in pids:
         try:
-            os.kill(pid, signal.SIGUSR1)
+            os.kill(pid, number)
         except OSError:
             pass
+
+
+def reload_kitty(pids: list[int]) -> None:
+    send(pids, signal.SIGUSR1)
+
+
+def reload_btop(pids: list[int]) -> None:
+    """btop 1.3.1 and newer read their config and theme again on SIGUSR2."""
+    send(pids, signal.SIGUSR2)
+
+
+def btop_reloads(env) -> bool:
+    """True when the installed btop reloads on SIGUSR2; an older one would quit on it."""
+    program = shutil.which("btop", path=env.get("PATH"))
+    if not program:
+        return False
+    try:
+        result = subprocess.run([program, "--version"], capture_output=True, text=True, timeout=2,
+                                stdin=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", result.stdout + result.stderr)
+    return bool(match) and tuple(int(part) for part in match.groups()) >= (1, 3, 1)
 
 
 def valid(files) -> bool:
@@ -193,10 +292,18 @@ def valid(files) -> bool:
     if "fastfetch" in files and not (isinstance(files["fastfetch"], str) and files["fastfetch"].startswith(JSON_MARK + "\n")
                                      and len(files["fastfetch"]) <= MAX_TEXT):
         return False
+    for name in ("btop", "lazygit"):
+        if name in files:
+            texts.append(files[name])
+    if "yazi" in files:
+        if not isinstance(files["yazi"], dict):
+            return False
+        texts += [files["yazi"].get("dark"), files["yazi"].get("light")]
     return all(isinstance(text, str) and text.startswith(MARK + "\n") and len(text) <= MAX_TEXT for text in texts)
 
 
-def apply(files: dict, env, signal_kitty=reload_kitty, find_kitty=kitty_processes) -> dict:
+def apply(files: dict, env, signal_kitty=reload_kitty, find_kitty=kitty_processes,
+          signal_btop=reload_btop, find_btop=None) -> dict:
     written: list[str] = []
     kept: list[str] = []
     root = config_home(env)
@@ -217,6 +324,27 @@ def apply(files: dict, env, signal_kitty=reload_kitty, find_kitty=kitty_processe
         write(root / "starship.toml", files["starship"], written, kept)
     if isinstance(files.get("fastfetch"), str) and wanted("fastfetch", root / "fastfetch", env):
         write(root / "fastfetch" / "config.jsonc", files["fastfetch"], written, kept)
+    btop = root / "btop"
+    if isinstance(files.get("btop"), str) and wanted("btop", btop, env):
+        changed = write(btop / "themes" / "pentad.theme", files["btop"], written, kept)
+        changed = choose_btop_theme(btop / "btop.conf", written, kept) or changed
+        if changed:
+            signal_btop(find_btop() if find_btop else (processes("btop") if btop_reloads(env) else []))
+    lazygit = root / "lazygit"
+    if isinstance(files.get("lazygit"), str) and wanted("lazygit", lazygit, env):
+        config = lazygit / "config.yml"
+        if ours(config):
+            write(config, files["lazygit"], written, kept)
+        else:
+            kept.append(str(config))
+            write(lazygit / "pentad-theme.yml", files["lazygit"], written, kept)
+        if wanted("fish", fish, env):
+            write(fish / "conf.d" / "pentad-lazygit.fish", LAZYGIT_HOOK, written, kept)
+    yazi = root / "yazi"
+    if isinstance(files.get("yazi"), dict) and wanted("yazi", yazi, env):
+        for name in ("dark", "light"):
+            write(yazi / "flavors" / f"pentad-{name}.yazi" / "flavor.toml", files["yazi"][name], written, kept)
+        write(yazi / "theme.toml", YAZI_THEME, written, kept)
     return {"ok": True, "written": written, "kept": kept, "reason": ""}
 
 
