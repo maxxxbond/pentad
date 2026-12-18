@@ -1,4 +1,5 @@
 import QtQuick
+import "../logic/status-reads.mjs" as StatusReads
 import "../logic/zram.mjs" as Rules
 
 // Compressed memory (zram swap) through tools/pentad_zram.py, for Settings → System → Memory.
@@ -13,7 +14,7 @@ QtObject {
     // Tests answer requests here instead of the helper: function(payload, done).
     property var backendOverride: null
     property var state: preview ? Rules.sampleState() : ({ kind: "unavailable", reason: "starting" })
-    property var consumers: ({})
+    property var consumers: Object.create(null)
     readonly property bool held: Object.keys(consumers).length > 0
     property int serial: 0
     // The id of the change on its way, so a second click waits for the first.
@@ -21,17 +22,14 @@ QtObject {
     signal commandFinished(string requestId, var result)
 
     function acquire(id) {
-        if (!id || consumers[id]) return;
-        const next = Object.assign({}, consumers);
-        next[id] = true;
+        const next = StatusReads.withConsumer(consumers, id);
+        if (next === consumers) return;
         consumers = next;
         refresh();
     }
     function release(id) {
-        if (!id || !consumers[id]) return;
-        const next = Object.assign({}, consumers);
-        delete next[id];
-        consumers = next;
+        const next = StatusReads.withoutConsumer(consumers, id);
+        if (next !== consumers) consumers = next;
     }
 
     function request(payload, timeout, done) {
@@ -54,16 +52,12 @@ QtObject {
     }
 
     // One status read at a time; a change that lands meanwhile asks for one more afterwards.
-    property bool reading: false
-    property bool readAgain: false
+    readonly property var readGate: StatusReads.createReadGate()
     function refresh() {
-        if (preview && !backendOverride) return;
-        if (reading) { readAgain = true; return; }
-        reading = true;
+        if ((preview && !backendOverride) || !readGate.begin()) return;
         request({ operation: "status" }, 15000, function(result) {
             root.state = Rules.parseStatus(result);
-            root.reading = false;
-            if (root.readAgain) { root.readAgain = false; root.refresh(); }
+            if (root.readGate.finish()) root.refresh();
         });
     }
 

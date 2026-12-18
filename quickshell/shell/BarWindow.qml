@@ -10,6 +10,7 @@ import '../features/sidebar'
 import qs.components
 import qs.theme
 import "../logic/bar-behaviour.mjs" as Behaviour
+import "../services/bar-action-effects.mjs" as BarEffects
 
 PanelWindow {
     id: window
@@ -157,13 +158,6 @@ PanelWindow {
         services.releaseBrightness(registeredOutput);
     }
     onOutputIdChanged: if (!registeredOutput && outputId) Qt.callLater(window.registerOutput)
-    function toggleSaver() {
-        const power = window.services.power;
-        const state = power.profileState;
-        if (state.kind !== "ready") return;
-        const balanced = state.value.profiles.indexOf("balanced") >= 0 ? "balanced" : state.value.profiles[0];
-        power.setProfile(state.value.actual === "power-saver" ? balanced : "power-saver");
-    }
     anchors { top: true; left: true; right: true }
     // The centre's notch is drawn in this window (ActivityStage below): the window grows down to hold
     // it, before it opens where the pointer gives it away. The space reserved for the bar stays the
@@ -256,23 +250,11 @@ PanelWindow {
         onActivityHovered: surface.prepareSide('activity')
         onActivityRequested: function(instanceId) { window.services.popups.toggle('activity', window.outputId, instanceId) }
         onActionRequested: function(action) {
-            if (action === "dnd") window.services.notifications.toggleDnd(!window.services.notifications.quiet);
-            else if (action === "screenshot") window.services.screenshot.open('capture', window.outputId);
+            if (BarEffects.dispatchSharedToggle(action, window.services)) return;
+            if (action === "screenshot") window.services.screenshot.open('capture', window.outputId);
             else if (action === "screenshot-copy") window.services.screenshot.open('copy', window.outputId);
             else if (action === "screenshot-settings") window.services.screenshot.openSettings();
-            else if (action === "night") window.services.quickSettings.toggleNight();
-            else if (action === "bluetooth") window.services.quickSettings.toggleBluetooth();
-            else if (action === "airplane") window.services.quickSettings.toggleAirplane();
-            else if (action === "saver") window.toggleSaver();
-            else if (action === "overnight") window.services.overnight.toggle();
             else if (action.startsWith("overnight:")) window.services.overnight.start(action.slice("overnight:".length));
-            else if (action === "privacy") window.services.notifications.privacy = !window.services.notifications.privacy;
-            else if (action === "focus") {
-                // Focus mode also silences notifications, matching the quiet-mode marker.
-                const entering = !window.services.desktop.state.value.focus;
-                window.services.desktop.command("focus");
-                window.services.notifications.setDnd(entering);
-            }
             else window.services.desktop.command(action);
         }
     }

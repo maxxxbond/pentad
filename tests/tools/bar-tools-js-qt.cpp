@@ -9,7 +9,8 @@ int main(int argc, char **argv) {
     QJSEngine engine;
     const QDir repo{QString::fromLocal8Bit(argv[1])};
     const char *modules[][2] = {{"Tools", "quickshell/logic/bar-tools.mjs"}, {"Config", "quickshell/logic/config.mjs"},
-        {"Catalog", "quickshell/logic/settings-catalog.mjs"}, {"I18n", "quickshell/logic/i18n.mjs"}};
+        {"Catalog", "quickshell/logic/settings-catalog.mjs"}, {"I18n", "quickshell/logic/i18n.mjs"},
+        {"BarEffects", "quickshell/services/bar-action-effects.mjs"}};
     for (const auto &entry : modules) {
         const auto module = engine.importModule(repo.filePath(QString::fromLatin1(entry[1])));
         if (module.isError()) { QTextStream(stderr) << entry[1] << ": " << module.toString(); return 1; }
@@ -17,6 +18,10 @@ int main(int argc, char **argv) {
     }
     const auto result = engine.evaluate(QStringLiteral(R"JS(
         function check(ok, message) { if (!ok) throw new Error(message); }
+        let toggles = 0;
+        const service = { quickSettings: { toggleNight() { toggles++; return false; } } };
+        check(BarEffects.dispatchSharedToggle('night', service) && toggles === 1, 'shared effect is dispatched once');
+        check(!BarEffects.dispatchSharedToggle('screenshot', service), 'capture stays with the surface');
         const shown = Tools.visibleTools(undefined);
         check(shown.toggles.length === 2 && shown.actions.length === 1, 'default tools');
         check(Tools.parseBarTools(undefined).search.mode === 'ask', 'default search mode');

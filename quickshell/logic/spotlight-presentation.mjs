@@ -1,0 +1,56 @@
+// Display text only. Keys, selection and icon resolution belong to the Spotlight host.
+// The translator is the host's { text, plural? }; keep its methods bound to their owner.
+export function kind(tr, result) {
+  switch (result?.category) {
+    case 'app': return tr.text('App') || '';
+    case 'calc': return tr.text('Calculation') || '';
+    case 'clipboard': return tr.text('Clipboard') || '';
+    case 'web': return tr.text('Web search') || '';
+    case 'window': return tr.text('Window') || '';
+    case 'command': return tr.text('Command') || '';
+    case 'file': return (result.preview?.kind === 'folder' ? tr.text('Folder') : tr.text('File')) || '';
+    case 'emoji': return 'Emoji';
+    case 'source': return result.group || '';
+    default: return '';
+  }
+}
+
+export function clipKind(tr, result) {
+  let label;
+  switch (result?.preview?.kind) {
+    case 'image': label = tr.text('Image'); break;
+    case 'link': label = tr.text('Link'); break;
+    case 'color': label = tr.text('Color'); break;
+    case 'path': label = tr.text('Path'); break;
+  }
+  return label || tr.text('Text');
+}
+
+// Fact rows under a clipboard preview: kind, then size, site or text length.
+export function clipFacts(tr, result, text) {
+  const preview = result?.preview || {};
+  const rows = [[tr.text('Kind'), clipKind(tr, result)]];
+  if (preview.kind === 'image') {
+    const parts = String(preview.content || '').match(/^(\w+) image \((\d+)x(\d+)(?:, (.+))?\)$/);
+    if (parts) rows.push([tr.text('Size'), parts[2] + ' × ' + parts[3]],
+      [tr.text('Format'), parts[1] + (parts[4] ? ' · ' + parts[4] : '')]);
+  } else if (preview.kind === 'link' && preview.host) rows.push([tr.text('Site'), preview.host]);
+  if (text && preview.kind !== 'image') {
+    rows.push([tr.text('Characters'), String(text.length)]);
+    if (text.lines > 1) rows.push([tr.text('Lines'), String(text.lines)]);
+  }
+  return rows;
+}
+
+// Count all windows, but show at most three distinct workspace names in their original order.
+export function windowsFact(tr, windows) {
+  const spaces = [];
+  for (const item of windows) {
+    if (item.workspace !== '' && item.workspace !== undefined && !spaces.includes(String(item.workspace)))
+      spaces.push(String(item.workspace));
+  }
+  const count = typeof tr.plural === 'function' ? tr.plural(windows.length, '{count} window', '{count} windows', { count: windows.length })
+    : windows.length + ' windows';
+  if (!spaces.length) return count;
+  return count + ' · ' + tr.text('workspace {list}', { list: spaces.slice(0, 3).join(', ') });
+}
