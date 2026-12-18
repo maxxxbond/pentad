@@ -205,6 +205,17 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    // Internal source shared by the game island and the independent stay-on/hold policy.
+    readonly property SteamDownloads steamDownloads: SteamDownloads {
+        helperPath: container.config.helperPath
+        preview: container.preview
+        safeMode: container.safeMode
+        careWanted: !!container.gameMode && container.gameMode.downloadsWanted
+        islandWanted: !!container.gameHub && container.gameHub.downloadsWanted
+        islandBusy: !!container.gameHub && !!container.gameHub.downloadActivity
+        onCareSample: text => container.gameMode.acceptDownloadSample(text)
+        onIslandSample: text => container.gameHub.acceptDownloadSample(text)
+    }
     readonly property GameMode gameMode: GameMode {
         compositor: container.compositor
         config: container.config

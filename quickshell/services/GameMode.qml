@@ -455,25 +455,12 @@ QtObject {
         interval: 8000
         onTriggered: root.reminding = false
     }
-    // Steam downloads, read while something would use the answer.
-    property Timer downloadsTimer: Timer {
-        interval: 60000
-        repeat: true
-        triggeredOnStart: true
-        running: root.enabled && root.helpersDir !== "" && (root.settings.stayOn || root.settings.holdBackground)
-        onTriggered: if (!root.downloadsReader.running) root.downloadsReader.running = true
-        onRunningChanged: if (!running) root.downloads = { steam: false, downloading: [] }
-    }
-    property Process downloadsReader: Process {
-        command: ["python3", root.helpersDir + "/pentad_game_downloads.py"]
-        stdout: StdioCollector {
-            id: downloadsOut
-        }
-        stderr: StdioCollector {}
-        onExited: function (code) {
-            const next = code === 0 ? Care.parseDownloads(downloadsOut.text) : { steam: false, downloading: [] };
-            if (JSON.stringify(next) !== JSON.stringify(root.downloads)) root.downloads = next;
-        }
+    // The independent stay-on/hold subscription (Services.qml shares the read with the island).
+    readonly property bool downloadsWanted: enabled && helpersDir !== "" && (settings.stayOn || settings.holdBackground)
+    onDownloadsWantedChanged: if (!downloadsWanted) downloads = { steam: false, downloading: [] }
+    function acceptDownloadSample(text) {
+        const next = Care.parseDownloads(text);
+        if (JSON.stringify(next) !== JSON.stringify(downloads)) downloads = next;
     }
     // Keeps the computer from going to sleep while a game is open or Steam downloads.
     property Process sleepBlock: Process {

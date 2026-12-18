@@ -45,6 +45,10 @@ function replaceWindow(windows, window) {
     return next;
 }
 
+function snapshotRows(items) {
+    return Array.isArray(items) && items.every(item => isObject(item) && Number.isSafeInteger(item.id) && item.id >= 0);
+}
+
 // One line of the event stream. Returns the next state and whether the outputs must be read again:
 // Niri sends no event of its own for a display that came, went or changed.
 export function reduce(state, line) {
@@ -59,8 +63,10 @@ export function reduce(state, line) {
     let outputsStale = false;
     switch (name) {
     case 'WorkspacesChanged':
-        next.workspaces = Array.isArray(data.workspaces) ? data.workspaces.filter(isObject) : [];
-        next.ready = true;
+        if (!snapshotRows(data.workspaces))
+            return { state, outputsStale: false, changed: false };
+        next.workspaces = data.workspaces;
+        next.ready = true; // Full workspace list, including an explicit empty one.
         outputsStale = true;
         break;
     case 'WorkspaceActivated': {
@@ -84,7 +90,10 @@ export function reduce(state, line) {
             ? Object.assign({}, item, { is_urgent: data.urgent === true }) : item);
         break;
     case 'WindowsChanged':
-        next.windows = Array.isArray(data.windows) ? data.windows.filter(isObject) : [];
+        if (!snapshotRows(data.windows))
+            return { state, outputsStale: false, changed: false };
+        next.windows = data.windows;
+        next.windowsReady = true;
         break;
     case 'WindowOpenedOrChanged':
         if (!isObject(data.window)) return { state, outputsStale: false, changed: false };
@@ -169,13 +178,19 @@ export function parseOutputs(text) {
         try { raw = JSON.parse(text); } catch (error) { return null; }
     }
     if (!isObject(raw)) return null;
-    return Object.keys(raw).sort().map(name => {
-        const logical = isObject(raw[name]) && isObject(raw[name].logical) ? raw[name].logical : null;
-        if (!logical) return null;
-        return { name, x: Number(logical.x) || 0, y: Number(logical.y) || 0, width: Number(logical.width) || 0,
-            height: Number(logical.height) || 0, scale: Number(logical.scale) || 1, transform: logical.transform,
-            vrr: raw[name].vrr_enabled === true };
-    }).filter(Boolean);
+    const outputs = [];
+    for (const name of Object.keys(raw).sort()) {
+        const output = raw[name];
+        if (!isObject(output)) return null;
+        if (output.logical === null) continue; // Connected but disabled.
+        const logical = output.logical;
+        if (!isObject(logical) || !Number.isFinite(logical.width) || !Number.isFinite(logical.height))
+            return null;
+        outputs.push({ name, x: Number(logical.x) || 0, y: Number(logical.y) || 0, width: logical.width,
+            height: logical.height, scale: Number(logical.scale) || 1, transform: logical.transform,
+            vrr: output.vrr_enabled === true });
+    }
+    return outputs;
 }
 
 function seconds(timestamp) {

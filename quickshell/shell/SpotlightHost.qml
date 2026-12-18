@@ -9,6 +9,7 @@ import qs.features.sidebar as Sidebar
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-apps.mjs' as Apps
 import '../logic/spotlight-sources.mjs' as Sources
+import '../logic/spotlight-presentation.mjs' as Presentation
 
 PanelWindow {
     id: window
@@ -289,47 +290,14 @@ PanelWindow {
         return String(shortcut || '').split('+').map(key => ({ Enter: '↵', Shift: '⇧', Delete: 'Del' })[key] || key).join(' ')
             .replace('⇧ ↵', '⇧↵');
     }
-    // Where an app's windows are: "2 windows · workspace 2 and 4".
-    function windowsFact(windows) {
-        const spaces = [];
-        for (const item of windows) if (item.workspace !== '' && item.workspace !== undefined && !spaces.includes(String(item.workspace)))
-            spaces.push(String(item.workspace));
-        const count = typeof services.plural === 'function' ? services.plural(windows.length, '{count} window', '{count} windows', { count: windows.length })
-            : windows.length + ' windows';
-        if (!spaces.length) return count;
-        return count + ' · ' + services.text('workspace {list}', { list: spaces.slice(0, 3).join(', ') });
-    }
-    function kind(result) {
-        return ({ app: services.text('App'), calc: services.text('Calculation'),
-            clipboard: services.text('Clipboard'), emoji: 'Emoji', web: services.text('Web search'),
-            window: services.text('Window'), command: services.text('Command'), source: result?.group || '',
-            file: result?.preview?.kind === 'folder' ? services.text('Folder') : services.text('File') })[result?.category] || '';
-    }
-    // What a clipboard entry holds, named for the preview facts.
-    function clipKind(result) {
-        return ({ image: services.text('Image'), link: services.text('Link'),
-            color: services.text('Color'), path: services.text('Path') })[result?.preview?.kind]
-            || services.text('Text');
-    }
+    function windowsFact(windows) { return Presentation.windowsFact(services, windows); }
+    function kind(result) { return Presentation.kind(services, result); }
+    function clipKind(result) { return Presentation.clipKind(services, result); }
     function clipGlyph(kind) {
         return Qt.resolvedUrl('../assets/icons/' + (({ image: 'spotlight/image.svg', link: 'material/stash/link-symbolic.svg',
             path: 'spotlight/folder.svg' })[kind] || 'material/screenshot/text-fields-symbolic.svg'));
     }
-    // Fact rows under a clipboard preview: kind, then size, site or text length.
-    function clipFacts(result, text) {
-        const preview = result?.preview || {};
-        const rows = [[services.text('Kind'), clipKind(result)]];
-        if (preview.kind === 'image') {
-            const parts = String(preview.content || '').match(/^(\w+) image \((\d+)x(\d+)(?:, (.+))?\)$/);
-            if (parts) rows.push([services.text('Size'), parts[2] + ' × ' + parts[3]],
-                [services.text('Format'), parts[1] + (parts[4] ? ' · ' + parts[4] : '')]);
-        } else if (preview.kind === 'link' && preview.host) rows.push([services.text('Site'), preview.host]);
-        if (text && preview.kind !== 'image') {
-            rows.push([services.text('Characters'), String(text.length)]);
-            if (text.lines > 1) rows.push([services.text('Lines'), String(text.lines)]);
-        }
-        return rows;
-    }
+    function clipFacts(result, text) { return Presentation.clipFacts(services, result, text); }
     // The theme's full-colour mime icon, or '' when the theme has none and a bundled glyph stands in.
     function fileIcon(name) { return name ? Quickshell.iconPath(name, true) : ''; }
     function kindGlyph(kind) {

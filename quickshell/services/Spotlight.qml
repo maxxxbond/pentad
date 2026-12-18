@@ -7,6 +7,7 @@ import '../logic/spotlight-dispatch.mjs' as Dispatch
 import '../logic/spotlight-sources.mjs' as Sources
 import '../logic/settings-catalog.mjs' as SettingsCatalog
 import '../logic/bar-tools.mjs' as BarTools
+import './bar-action-effects.mjs' as BarEffects
 import '../logic/workspaces.mjs' as Workspaces
 
 QtObject {
@@ -716,24 +717,10 @@ QtObject {
         else if (run.kind === 'shell') request({ operation: 'spawn', argv: run.argv, terminal: run.terminal === true }, reportFailure);
         else if (run.kind === 'bar') runBarAction(run.action, output);
     }
-    // The bar's own dispatch (BarWindow.onActionRequested) for the tools Spotlight offers as commands.
+    // Spotlight closes before dispatch. Its screenshot command opens the editor, not the bar's capture chooser.
     function runBarAction(action, output) {
-        if (action === 'dnd') services.notifications.toggleDnd(!services.notifications.quiet);
-        else if (action === 'screenshot') services.screenshot.open('edit', output);
-        else if (action === 'night') services.quickSettings.toggleNight();
-        else if (action === 'bluetooth') services.quickSettings.toggleBluetooth();
-        else if (action === 'airplane') services.quickSettings.toggleAirplane();
-        else if (action === 'overnight') services.overnight.toggle();
-        else if (action === 'privacy') services.notifications.privacy = !services.notifications.privacy;
-        else if (action === 'saver') {
-            const state = services.power.profileState;
-            if (state.kind !== 'ready') return;
-            const balanced = state.value.profiles.indexOf('balanced') >= 0 ? 'balanced' : state.value.profiles[0];
-            services.power.setProfile(state.value.actual === 'power-saver' ? balanced : 'power-saver');
-        } else if (action === 'focus') {
-            const entering = !services.desktop.state.value.focus;
-            services.desktop.command('focus');
-            services.notifications.setDnd(entering);
-        } else services.desktop.command(action);
+        if (BarEffects.dispatchSharedToggle(action, services)) return;
+        if (action === 'screenshot') services.screenshot.open('edit', output);
+        else services.desktop.command(action);
     }
 }

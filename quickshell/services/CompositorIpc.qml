@@ -38,6 +38,8 @@ QtObject {
     property string signature: ''
     property bool publishQueued: false
     property var niriState: Niri.initialState()
+    property int niriGeneration: 0
+    property string niriPhase: 'offline' // offline, syncing, ready
     property var mangoMonitors: null
     property var mangoClients: null
     property var mangoFocus: ({})
@@ -79,8 +81,12 @@ QtObject {
     function flushPublish() {
         root.publishQueued = false;
         if (root.niri) {
-            if (root.niriState.ready && root.niriState.outputs.length)
+            if (root.niriPhase !== 'offline' && root.niriState.ready && root.niriState.windowsReady
+                && Array.isArray(root.niriState.outputs)) {
                 root.publish(Niri.rows(root.niriState));
+                if (root.niriPhase === 'syncing')
+                    root.niriPhase = 'ready';
+            }
         } else if (root.mango && root.mangoMonitors) {
             root.publish(Mango.rows(root.mangoMonitors, root.mangoClients || [], root.mangoFocus));
         }
@@ -88,7 +94,35 @@ QtObject {
 
     // Niri
 
+    function beginNiriStream() {
+        if (!root.niri)
+            return;
+        ++root.niriGeneration;
+        root.niriPhase = 'syncing';
+        // Keep the published desktop (and independent cast/layout state). The new stream
+        // sends workspaces and windows separately; outputs come from another process.
+        // A reused address must also get a new native object for the Board's identity tracker.
+        root.model = CompositorLogic.createDesktopModel();
+        root.signature = '';
+        root.niriState = Object.assign({}, root.niriState, {
+            workspaces: [], windows: [], outputs: null, ready: false, windowsReady: false
+        });
+    }
+
+    function endNiriStream() {
+        if (root.niriPhase === 'offline')
+            return;
+        root.niriPhase = 'offline';
+        outputsRequest.again = false;
+        root.niriOutputsRetry.stop();
+        root.queue = []; // Unsent actions may refer to IDs reused by the next compositor.
+    }
+
+    onNiriChanged: if (!niri) root.endNiriStream()
+
     function niriLine(line) {
+        if (!root.niri || root.niriPhase === 'offline')
+            return;
         const result = Niri.reduce(root.niriState, line);
         if (!result.changed)
             return;
@@ -101,12 +135,38 @@ QtObject {
     }
 
     function readNiriOutputs() {
-        if (!root.niri)
+        if (!root.niri || root.niriPhase === 'offline')
             return;
-        if (niriOutputs.running)
-            niriOutputs.again = true;
-        else
-            niriOutputs.running = true;
+        root.niriOutputsRetry.stop();
+        outputsRequest.again = true;
+        root.drainNiriOutputs();
+    }
+
+    function drainNiriOutputs() {
+        if (!root.niri || root.niriPhase === 'offline' || !outputsRequest.again || outputsRequest.running)
+            return;
+        outputsRequest.again = false;
+        outputsRequest.generation = root.niriGeneration;
+        outputsRequest.running = true;
+    }
+
+    function acceptNiriOutputs(generation, text) {
+        if (!root.niri || root.niriPhase === 'offline' || generation !== root.niriGeneration)
+            return;
+        const outputs = Niri.parseOutputs(text);
+        if (outputs !== null) {
+            root.niriState = Object.assign({}, root.niriState, { outputs: outputs });
+            root.queuePublish();
+        }
+    }
+
+    function niriOutputsIdle() {
+        if (!root.niri || root.niriPhase === 'offline' || outputsRequest.running)
+            return;
+        if (outputsRequest.again)
+            root.drainNiriOutputs();
+        else if (root.niriState.outputs === null)
+            root.niriOutputsRetry.restart(); // No first snapshot yet, not a periodic poll.
     }
 
     property Process niriStream: Process {
@@ -118,31 +178,39 @@ QtObject {
             }
         }
         stderr: StdioCollector {}
+        onStarted: root.beginNiriStream()
         onRunningChanged: {
-            if (!running && root.niri)
-                root.restart.start();
+            if (!running) {
+                root.endNiriStream();
+                if (root.niri)
+                    root.restart.start();
+            }
         }
     }
 
     property Process niriOutputs: Process {
+        id: outputsRequest
         property bool again: false
+        property int generation: 0
         command: Niri.OUTPUTS_COMMAND
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const outputs = Niri.parseOutputs(text);
-                if (!outputs)
-                    return;
-                root.niriState = Object.assign({}, root.niriState, { outputs: outputs });
-                root.queuePublish();
-            }
-        }
+        stdout: StdioCollector { id: niriOutputsText }
         stderr: StdioCollector {}
-        onRunningChanged: {
-            if (!running && again) {
-                again = false;
-                Qt.callLater(root.readNiriOutputs);
-            }
+        onExited: function (code, status) {
+            if (code === 0 && status === 0)
+                root.acceptNiriOutputs(outputsRequest.generation, niriOutputsText.text);
         }
+        onRunningChanged: if (!running) Qt.callLater(root.niriOutputsIdle)
+        // A hung read from the retired generation cannot hold the next one forever.
+        property Timer deadline: Timer {
+            interval: 8000
+            running: outputsRequest.running
+            onTriggered: if (outputsRequest.running && outputsRequest.processId > 0) outputsRequest.signal(9)
+        }
+    }
+
+    property Timer niriOutputsRetry: Timer {
+        interval: 3000
+        onTriggered: root.readNiriOutputs()
     }
 
     // Sway
@@ -269,7 +337,8 @@ QtObject {
     // Commands
 
     function run(commands) {
-        if (!root.active || root.safeMode || !Array.isArray(commands) || !commands.length)
+        if (!root.active || root.safeMode || (root.niri && root.niriPhase !== 'ready')
+            || !Array.isArray(commands) || !commands.length)
             return false;
         root.queue = root.queue.concat(commands);
         if (!runner.running)
@@ -278,6 +347,10 @@ QtObject {
     }
 
     function runNext() {
+        if (root.kind === 'niri' && (!root.niri || root.niriPhase !== 'ready')) {
+            root.queue = [];
+            return;
+        }
         if (!root.queue.length || runner.running)
             return;
         const next = root.queue[0];
@@ -306,10 +379,10 @@ QtObject {
 
     // A workspace of the model by the id or name the shell uses for it, or the value itself.
     function workspaceTarget(workspace) {
-        if (workspace && typeof workspace === 'object')
-            return workspace;
-        const key = String(workspace);
         const values = root.workspaces.values;
+        if (workspace && typeof workspace === 'object')
+            return !root.niri || values.indexOf(workspace) !== -1 ? workspace : null;
+        const key = String(workspace);
         for (let i = 0; i < values.length; i++) {
             if (String(values[i].id) === key || (values[i].id < 0 && values[i].name === key))
                 return values[i];
@@ -319,7 +392,7 @@ QtObject {
 
     function focusWindow(address) {
         const library = root.library();
-        return !!library && root.run(library.focusWindowCommands(address));
+        return !!library && (!root.niri || !!root.findToplevel(address)) && root.run(library.focusWindowCommands(address));
     }
 
     function focusWorkspace(workspace) {
@@ -329,13 +402,15 @@ QtObject {
 
     function moveWindow(address, workspace) {
         const library = root.library();
-        return !!library && root.run(library.moveWindowCommands(address, root.workspaceTarget(workspace)));
+        return !!library && (!root.niri || !!root.findToplevel(address))
+            && root.run(library.moveWindowCommands(address, root.workspaceTarget(workspace)));
     }
 
     function windowAction(request, address) {
         const library = root.library();
         const toplevel = root.findToplevel(address);
-        return !!library && root.run(library.windowActionCommands(request, address, toplevel ? toplevel.lastIpcObject : null));
+        return !!library && (!root.niri || !!toplevel)
+            && root.run(library.windowActionCommands(request, address, toplevel ? toplevel.lastIpcObject : null));
     }
 
     function switchKeyboardLayout(index) {

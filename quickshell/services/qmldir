@@ -77,6 +77,7 @@ DeviceBatteries 1.0 DeviceBatteries.qml
 SessionRestore 1.0 SessionRestore.qml
 FocusSessions 1.0 FocusSessions.qml
 GameLaunch 1.0 GameLaunch.qml
+SteamDownloads 1.0 SteamDownloads.qml
 GameMode 1.0 GameMode.qml
 GameHub 1.0 GameHub.qml
 GameAdapters 1.0 GameAdapters.qml

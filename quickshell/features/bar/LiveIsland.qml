@@ -624,6 +624,10 @@ Item {
     Item {
         id: face
         objectName: 'island-face'
+        readonly property var stereoBands: {
+            const frame = root.services.visualizer && root.services.visualizer.state;
+            return frame && frame.kind === 'ready' && frame.value ? frame.value : ({});
+        }
         // Under the notch's row the island's own controls must not answer, though they are not seen.
         enabled: !root.notchOpen
         // The island's own face gives way in the first half of the notch's change and the row comes in
@@ -712,29 +716,16 @@ Item {
             height: parent.height
             opacity: 1 - root.expandProgress
             visible: !!root.player && opacity > 0
-            Row {
+            IslandChannelBars {
                 objectName: 'stereo-equalizer-left'
+                levels: face.stereoBands.left || []
+                restingHeights: [5, 9, 12, 7]
+                playing: root.playing
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
                 opacity: 1 - root.hoverProgress
                 visible: opacity > 0
                 transform: Translate { x: -6 * root.hoverProgress }
-                Repeater {
-                    model: 4
-                    Rectangle {
-                        required property int index
-                        readonly property var frame: root.services.visualizer.state
-                        readonly property var values: frame.kind === 'ready' ? frame.value.left || [] : []
-                        width: 3
-                        height: root.playing && values.length
-                            ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
-                            : [5, 9, 12, 7][index]
-                        radius: 1.5
-                        color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
             }
         }
         Item {
@@ -745,25 +736,12 @@ Item {
             height: parent.height
             opacity: (1 - root.hoverProgress) * (1 - root.expandProgress)
             visible: !!root.player && opacity > 0
-            Row {
+            IslandChannelBars {
                 objectName: 'stereo-equalizer-right'
+                levels: face.stereoBands.right || []
+                restingHeights: [7, 12, 9, 5]
+                playing: root.playing
                 anchors.centerIn: parent
-                spacing: 2
-                Repeater {
-                    model: 4
-                    Rectangle {
-                        required property int index
-                        readonly property var frame: root.services.visualizer.state
-                        readonly property var values: frame.kind === 'ready' ? frame.value.right || [] : []
-                        width: 3
-                        height: root.playing && values.length
-                            ? 5 + values[Math.floor((index + 1) * values.length / 5)] * 11
-                            : [7, 12, 9, 5][index]
-                        radius: 1.5
-                        color: root.playing ? Theme.tokens.textStrong : Theme.tokens.textMuted
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
             }
         }
         Row {

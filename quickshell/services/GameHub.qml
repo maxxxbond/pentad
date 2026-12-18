@@ -564,22 +564,12 @@ QtObject {
     // The last sample for the download speed (logic/game-hub.mjs downloadRate).
     property var downloadSample: null
     readonly property var downloadActivity: live && settings.downloads ? Hub.downloadActivity(downloadProgress, downloadSample ? downloadSample.rate : 0) : null
-    property Timer downloadTimer: Timer {
-        interval: root.downloadActivity ? 4000 : 30000
-        repeat: true
-        triggeredOnStart: true
-        running: root.live && root.settings.downloads && root.helpersDir !== ""
-        onTriggered: if (!root.downloadProbe.running) root.downloadProbe.running = true
-    }
-    property Process downloadProbe: Process {
-        command: ["python3", root.helpersDir + "/pentad_game_downloads.py"]
-        stdout: StdioCollector { id: downloadsOut }
-        stderr: StdioCollector {}
-        onExited: function(code) {
-            const next = code === 0 ? Hub.parseDownloadProgress(String(downloadsOut.text || "")) : ({ steam: false, downloading: [], shaders: [] });
-            root.downloadSample = Hub.downloadRate(root.downloadSample, next, Date.now());
-            if (JSON.stringify(next) !== JSON.stringify(root.downloadProgress)) root.downloadProgress = next;
-        }
+    // This feeds the island even when the hub panel itself is not visible.
+    readonly property bool downloadsWanted: live && settings.downloads && helpersDir !== ""
+    function acceptDownloadSample(text) {
+        const next = Hub.parseDownloadProgress(text);
+        downloadSample = Hub.downloadRate(downloadSample, next, Date.now());
+        if (JSON.stringify(next) !== JSON.stringify(downloadProgress)) downloadProgress = next;
     }
 
     // ---- highlights of the day ----
