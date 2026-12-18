@@ -274,8 +274,8 @@ ContinuousSurface {
             tipBeside: !root.horizontal
             objectName: 'screenshot-copy-action'
             emphasized: true
-            confirmed: root.copied
-            iconSource: root.icon(root.copied ? 'check' : 'content-copy')
+            confirmed: root.copied && !root.busy
+            iconSource: root.icon('content-copy')
             accessibleName: root.services.text('Copy')
             helpText: root.help(accessibleName, 'copy')
             pending: root.busy && root.pendingAction === 'copy'

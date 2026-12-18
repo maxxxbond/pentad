@@ -36,9 +36,11 @@ Item {
         : section === "bluetooth" ? quickValue.bluetoothAvailable === true && !services.quickSettings.safeMode
         : section === "vpn" ? !!activeVpn && !services.quickSettings.safeMode
         : !!audioDevice && services.audio.active && !services.audio.safeMode
-    readonly property bool actionPending: !!headerRequestId
-        || (section === "network" && !!services.network.operation)
-        || ((section === "bluetooth" || section === "vpn") && !!services.quickSettings.operation)
+    readonly property var headerOperation: section === "network" ? services.network.operation
+        : section === "bluetooth" || section === "vpn" ? services.quickSettings.operation : null
+    readonly property string headerKind: section === "network" ? "wifi" : section
+    readonly property bool actionPending: !!headerRequestId || (!!headerOperation && headerOperation.kind === headerKind)
+    readonly property bool actionBlocked: !!headerOperation && headerOperation.kind !== headerKind
     signal backRequested()
     signal trayscaleRequested()
     // A page opened from inside this one (the network page's VPN and details).
@@ -47,7 +49,7 @@ Item {
     implicitHeight: 360
 
     function toggleCurrent() {
-        if (!actionAvailable || actionPending) return;
+        if (!actionAvailable || actionPending || actionBlocked) return;
         let id = "";
         if (section === "network") id = services.network.setWifiEnabled(!actionOn);
         else if (section === "bluetooth") id = services.quickSettings.toggleBluetooth();
@@ -227,7 +229,7 @@ Item {
                     when: !headerAction.down && !root.actionPending
                     restoreMode: Binding.RestoreNone
                 }
-                requestedEnabled: root.actionAvailable && !root.actionPending
+                requestedEnabled: root.actionAvailable && !root.actionPending && !root.actionBlocked
                 pending: root.actionPending
                 onClicked: root.toggleCurrent()
             }

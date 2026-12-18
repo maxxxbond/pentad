@@ -533,11 +533,12 @@ ShellRoot {
                 const started = keepFeedback.keep();
                 root.feedbackServices.shelf.commandFinished('unrelated-request', { ok: true });
                 root.check('keep-shows-only-its-own-pending-and-refuses-repeat', started && keepFeedback.pending
+                    && keepFeedback.actionPhase === 'pending' && keepFeedback.width === keepFeedback.controlHeight
                     && !keepFeedback.enabled && !keepFeedback.kept && !keepFeedback.keep() && root.feedbackConfig.saves === 1);
                 root.phase = 26;
             } else if (root.phase === 26 && root.settled(!keepFeedback.pending)) {
                 const stored = root.feedbackServices.shelf.entries.some(entry => entry.uri === root.feedbackUris[0]);
-                root.check('keep-confirms-after-write-ack', keepFeedback.kept && !keepFeedback.error && stored);
+                root.check('keep-confirms-after-write-ack', keepFeedback.kept && !keepFeedback.error && keepFeedback.actionPhase === 'success' && stored);
                 keepFeedback.keep();
                 root.phase = 27;
             } else if (root.phase === 27 && root.settled(!keepFeedback.pending)) {
@@ -547,7 +548,7 @@ ShellRoot {
                 keepFeedback.keep();
                 root.phase = 28;
             } else if (root.phase === 28 && root.settled(!keepFeedback.pending)) {
-                root.check('keep-failure-is-not-success-and-can-retry', keepFeedback.error && !keepFeedback.kept && keepFeedback.enabled
+                root.check('keep-failure-is-not-success-and-can-retry', keepFeedback.error && !keepFeedback.kept && keepFeedback.enabled && keepFeedback.actionPhase === 'error'
                     && !root.feedbackServices.shelf.entries.some(entry => entry.uri === root.feedbackUris[0]));
                 keepFeedback.keep();
                 root.check('keep-retry-clears-error-before-ack', keepFeedback.pending && !keepFeedback.error);

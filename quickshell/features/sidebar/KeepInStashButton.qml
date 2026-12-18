@@ -23,8 +23,9 @@ PentadButton {
     width: controlHeight
     iconSize: Metrics.panelIcon
     restFill: Theme.tokens.surfaceOverlay
-    ink: kept ? Theme.tokens.success : error ? Theme.tokens.error : variantInk
-    iconSource: Qt.resolvedUrl('../../assets/icons/material/' + (kept ? 'screenshot/check' : error ? 'screenshot/error' : 'stash/push-pin') + '-symbolic.svg')
+    actionFeedback: true
+    confirmed: kept
+    iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/push-pin-symbolic.svg')
     accessibleName: services.text('Keep in Stash')
     Accessible.description: statusText
     requestedEnabled: !!shelf && shelf.writable !== false && !!uris && uris.length > 0

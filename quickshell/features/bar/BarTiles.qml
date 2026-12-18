@@ -4,6 +4,7 @@ import qs.components
 import qs.features.system
 import qs.theme
 import "../../logic/bar-tiles.mjs" as BarTilesLogic
+import "../../logic/control-model.mjs" as Controls
 
 // Control center tiles pinned to the bar (layout.barTiles, pinned from a tile's right-click menu). Each
 // is a round button drawn like the bar's tool toggles: a faint glyph when off, a tonal accent disc with
@@ -62,10 +63,12 @@ Row {
             height: 24
             anchors.verticalCenter: parent.verticalCenter
             opacity: modelData.available === true ? 1 : Metrics.stateDisabled
-            Accessible.role: Accessible.Button
-            Accessible.checkable: true
-            Accessible.checked: on
+            readonly property bool toggle: !!Controls.controlDefinition(key)?.capabilities?.toggle
+            Accessible.role: toggle ? Accessible.CheckBox : Accessible.Button
+            Accessible.checkable: toggle
+            Accessible.checked: toggle && on
             Accessible.name: modelData.title
+            Accessible.description: modelData.pending ? root.text("In progress") : (modelData.error || "")
             // Reached with the bar's keyboard (Focus the bar): Enter or Space switches the tile, the menu
             // key or Shift+F10 opens its menu.
             activeFocusOnTab: true
@@ -83,22 +86,24 @@ Row {
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
-                color: cell.on ? Qt.alpha(Theme.tokens.accent, pointer.containsMouse ? 0.28 : 0.2)
+                readonly property color baseFill: cell.on ? Qt.alpha(Theme.tokens.accent, pointer.containsMouse ? 0.28 : 0.2)
                     : pointer.containsMouse || menu.opened ? Theme.tokens.surfaceOverlay : "transparent"
+                color: receipt.visible ? Qt.tint(baseFill, receipt.wash) : baseFill
                 Behavior on color { PentadColorAnimation {} }
             }
             PentadIcon {
+                visible: !receipt.visible
                 anchors.centerIn: parent
                 source: Qt.resolvedUrl("../../assets/icons/material/" + cell.modelData.icon)
                 pixelSize: Metrics.panelIcon
                 color: cell.on ? Theme.tokens.accent : pointer.containsMouse ? Theme.tokens.textStrong : Theme.tokens.textMuted
             }
-            PentadProgressRing {
+            PentadActionFeedback {
+                id: receipt
                 anchors.centerIn: parent
-                width: parent.width + 2
-                height: parent.height + 2
-                visible: cell.modelData.pending === true
-                running: visible
+                width: Metrics.panelIcon
+                height: width
+                phase: cell.modelData.pending === true ? "pending" : cell.modelData.error ? "error" : "idle"
             }
             MouseArea {
                 id: pointer

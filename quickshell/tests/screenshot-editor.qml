@@ -285,22 +285,32 @@ ShellRoot {
                         return;
                     }
                     const idleWidth = copy.width;
+                    const idleHeight = copy.height;
+                    const idleLabel = copy.text;
+                    const sameGeometry = () => copy.text === idleLabel && copy.width === idleWidth
+                        && copy.height === idleHeight && copy.scale === 1;
+                    const idleSlot = progress.mapToItem(copy, 0, 0);
+                    const sameSlot = () => {
+                        const at = progress.mapToItem(copy, 0, 0);
+                        return Math.abs(idleSlot.x - at.x) < 0.01 && Math.abs(idleSlot.y - at.y) < 0.01;
+                    };
                     root.check('copy-idle-is-enabled-without-a-progress-item', copy.enabled && !progress.active);
                     copy.clicked();
                     root.check('copy-shows-progress-in-its-icon-slot-while-exporting',
-                        copy.pending && !copy.enabled && progress.active && copy.width === idleWidth
+                        copy.pending && !copy.enabled && progress.active && progress.phase === 'pending' && sameGeometry() && sameSlot()
                         && copy.feedbackDescription === 'Copying…');
                     editor.exportAction('copy', false);
                     root.check('pending-copy-cannot-start-a-second-export', root.screenshot.exports === 1);
                     root.screenshot.finishExport(true);
                     root.check('successful-copy-shows-confirmation-and-unloads-progress',
-                        copy.confirmed && !progress.active && copy.enabled && copy.feedbackDescription === 'Copied');
+                        copy.confirmed && progress.phase === 'success' && sameGeometry() && sameSlot()
+                        && copy.enabled && copy.feedbackDescription === 'Copied');
                     root.screenshot.busy = true;
                     root.check('other-screenshot-work-does-not-show-copy-progress', !copy.pending && !progress.active);
                     root.screenshot.busy = false;
                     copy.clicked();
                     root.screenshot.finishExport(false);
-                    root.check('failed-copy-shows-error-and-can-retry', copy.error && !copy.confirmed && copy.enabled && !progress.active);
+                    root.check('failed-copy-shows-error-and-can-retry', copy.error && !copy.confirmed && copy.enabled && progress.phase === 'error' && sameGeometry() && sameSlot());
                     copy.clicked();
                     root.check('retry-clears-old-error', copy.pending && !copy.error);
                     root.screenshot.finishExport(true);

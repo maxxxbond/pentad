@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import "../logic/live-lists.mjs" as LiveLists
 
 // Private networks (Tailscale with its devices and exit nodes, Mullvad, NetBird, Cloudflare WARP) and
@@ -24,6 +23,7 @@ QtObject {
     property var failure: null
     // The value last copied, shown as "Copied" for a moment.
     property string copied: ""
+    property var writeText: null
     property var consumers: []
     readonly property bool live: consumers.length > 0 && !preview
     signal commandFinished(string requestId, var result)
@@ -103,11 +103,15 @@ QtObject {
         });
     }
 
-    function copyText(value) {
-        if (!value || preview) return;
-        Quickshell.execDetached(["wl-copy", "--", String(value)]);
-        copied = String(value);
-        copiedReset.restart();
+    function copyText(value, done) {
+        if (!value || preview || safeMode || !writeText) return false;
+        return writeText(String(value), function(reply) {
+            if (reply && reply.ok === true) {
+                root.copied = String(value);
+                copiedReset.restart();
+            }
+            if (done) done(reply);
+        });
     }
     property Timer copiedReset: Timer {
         interval: 1600

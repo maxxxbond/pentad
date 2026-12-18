@@ -1,6 +1,8 @@
 PentadText 1.0 PentadText.qml
 PentadIcon 1.0 PentadIcon.qml
 PentadButton 1.0 PentadButton.qml
+PentadActionFeedback 1.0 PentadActionFeedback.qml
+TextCopyFeedback 1.0 TextCopyFeedback.qml
 PentadComboBox 1.0 PentadComboBox.qml
 PentadCard 1.0 PentadCard.qml
 PentadSlider 1.0 PentadSlider.qml

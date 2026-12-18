@@ -211,7 +211,10 @@ Item {
                         objectName: "updates-check"
                         controlHeight: Metrics.controlLarge
                         implicitWidth: implicitHeight
+                        actionFeedback: true
                         pending: !!root.updates && root.updates.checking
+                        error: !pending && !!root.updatesState?.error
+                        feedbackDescription: pending ? root.text("Checking…") : error ? root.text("Could not check for updates. This list may be out of date.") : ""
                         iconSource: Qt.resolvedUrl("../../assets/icons/material/activity/sync-symbolic.svg")
                         text: root.text("Check again")
                         onClicked: root.updates.check()

@@ -113,16 +113,15 @@ Item {
         hoverEnabled: true
         Accessible.name: text
         Accessible.role: Accessible.Button
-        scale: pressed ? 0.92 : 1
+        Accessible.description: busy ? root.services.text("In progress") : ""
         PentadHint {
             text: action.text
             shown: action.hovered || action.visualFocus
         }
-        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeStandard } }
         background: Rectangle {
             radius: height / 2
-            opacity: action.enabled ? 1 : Metrics.stateDisabled
-            color: action.selected ? Theme.tokens.accent
+            opacity: action.enabled || action.busy ? 1 : Metrics.stateDisabled
+            color: action.busy ? receipt.wash : action.selected ? Theme.tokens.accent
                 : action.pressed ? Theme.tokens.outline
                 : action.hovered || action.checked ? Theme.tokens.surfaceOverlay : "transparent"
             border.width: action.visualFocus ? Metrics.focusRing : 0
@@ -140,14 +139,13 @@ Item {
                 Behavior on color { ColorAnimation { duration: Motion.state } }
                 Accessible.ignored: true
             }
-            BusyIndicator {
-                visible: action.busy && !Theme.tokens.reducedMotion
-                running: visible
+            PentadActionFeedback {
+                id: receipt
+                objectName: "session-action-feedback"
+                phase: action.busy ? "pending" : "idle"
                 anchors.centerIn: parent
                 width: Metrics.statusIcon
-                height: Metrics.statusIcon
-                palette.dark: Theme.tokens.text
-                Accessible.ignored: true
+                height: width
             }
         }
     }

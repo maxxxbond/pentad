@@ -335,6 +335,7 @@ QtObject {
         preview: container.preview
     }
     readonly property PrivateNetworks privateNetworks: PrivateNetworks {
+        writeText: function(text, done) { return container.spotlight.copyPlainText(text, done); }
         config: container.config
         preview: container.preview
         safeMode: container.safeMode

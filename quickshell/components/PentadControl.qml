@@ -37,6 +37,10 @@ Item {
         && presentation === "tile"
     readonly property bool available: !controlState || controlState.available !== false
     readonly property bool pending: !!(controlState && controlState.pending)
+    // Ranges already own their readout. A tile keeps its confirmed on/off value; only the
+    // operation in flight replaces the glyph, never the main label or the details arrow.
+    readonly property string actionPhase: rangeControl.visible ? "idle" : pending ? "pending"
+        : controlState && controlState.error ? "error" : "idle"
     // Only the labels this presentation shows count; the hidden ones have no room and always elide.
     readonly property bool textTruncated: rowToggleDetails
         ? detailsTitle.truncated || (detailsSubtitle.visible && detailsSubtitle.truncated)
@@ -69,8 +73,6 @@ Item {
             + (capabilities.toggle ? Metrics.controlLarge : 0)
             + (hasDetails ? Metrics.controlLarge : 0) : Metrics.controlLarge
     visible: compatible
-    scale: (primary.down || details.down) && presentation !== "range-horizontal" && presentation !== "range-vertical" ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeStandard } }
     activeFocusOnTab: !primary.enabled && !details.visible
         && !(rangeControl.visible && rangeControl.slider.enabled)
     Accessible.role: Accessible.Grouping
@@ -298,10 +300,24 @@ Item {
                 opacity: primary.enabled ? 1 : Metrics.stateDisabled
                 Behavior on color { ColorAnimation { duration: Motion.state } }
             }
+            Rectangle {
+                anchors.fill: parent
+                radius: root.card ? Metrics.radiusLarge : height / 2
+                visible: operationGlyph.visible
+                color: operationGlyph.wash
+            }
         }
         contentItem: Item {
+            PentadActionFeedback {
+                id: operationGlyph
+                objectName: "controlOperationFeedback"
+                anchors.fill: mainIcon
+                phase: root.actionPhase
+                ink: root.active && (root.rowToggleDetails || root.discIndicator || root.presentation === "icon" || root.filledActive) ? Theme.tokens.onAccent : tone
+            }
             PentadIcon {
                 id: mainIcon
+                visible: root.actionPhase === "idle"
                 objectName: "controlIcon"
                 source: root.iconUrl()
                 pixelSize: Metrics.menuIcon
@@ -369,17 +385,6 @@ Item {
                     wrapMode: root.presentation === "tile" ? Text.WordWrap
                         : root.upright ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
                 }
-            }
-            Text {
-                textFormat: Text.PlainText
-                visible: !root.rowToggleDetails && (root.pending || !!(root.controlState && root.controlState.error))
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: Metrics.space2
-                text: root.controlState && root.controlState.error ? "!" : "…"
-                color: root.controlState && root.controlState.error ? Theme.tokens.error : Theme.tokens.textMuted
-                font.pixelSize: Metrics.textBody
-                Accessible.ignored: true
             }
         }
     }
@@ -474,16 +479,6 @@ Item {
                 anchors.rightMargin: Metrics.space3
                 anchors.verticalCenter: parent.verticalCenter
                 engaged: details.hovered || details.visualFocus || details.down
-            }
-            Text {
-                textFormat: Text.PlainText
-                visible: root.rowToggleDetails && (root.pending || !!(root.controlState && root.controlState.error))
-                anchors.right: parent.right
-                anchors.rightMargin: Metrics.space6
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.controlState && root.controlState.error ? "!" : "…"
-                color: root.controlState && root.controlState.error ? Theme.tokens.error : Theme.tokens.textMuted
-                font.pixelSize: Metrics.textBody
             }
             // On a row the arrow sits where the toggling rows keep theirs, in the same quiet ink.
             PentadChevron {

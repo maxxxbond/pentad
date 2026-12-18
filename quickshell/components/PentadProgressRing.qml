@@ -31,7 +31,7 @@ Item {
     readonly property var arcs: RingLogic.ringSegments(segments, split)
     // The filled part, animated on its own so a step of progress glides while the ring changes view.
     property real shownProgress: Math.max(0, Math.min(1, progress))
-    Behavior on shownProgress { enabled: root.measured; NumberAnimation { duration: Motion.state } }
+    Behavior on shownProgress { enabled: root.measured && !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
     property bool shine: false
     readonly property bool shining: shine && running && measured && !Theme.tokens.reducedMotion
     // The glint has to show on the faint track and on the filled arc alike: on dark surfaces it is the

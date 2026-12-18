@@ -15,6 +15,8 @@ ShellRoot {
     property TestEvent pointer: TestEvent {}
     property var checks: []
     property var commands: []
+    property bool testBluetoothPending: false
+    property string testBluetoothError: ""
     property int detailsCount: 0
     property int contextCount: 0
     property int comboActivations: 0
@@ -327,6 +329,7 @@ ShellRoot {
                             definition: ControlModel.controlDefinition("bluetooth")
                             presentation: "tile"
                             controlState: ({ available: root.bluetoothAvailable, active: root.bluetoothActive,
+                                pending: root.testBluetoothPending, error: root.testBluetoothError,
                                 subtitle: "2 paired devices", choices: [{ id: "headphones", label: "Headphones" }] })
                             onCommandRequested: function(action, value) {
                                 root.commands = root.commands.concat([{ control: "bluetooth", action: action, value: value }]);
@@ -825,6 +828,23 @@ ShellRoot {
                 const choiceRequest = root.audioRequests[root.audioRequests.length - 1];
                 root.check("audio-choice-routes-selected-device-id", choiceClicked && !!choiceRequest
                     && choiceRequest.kind === "select:output" && choiceRequest.id === "out-usb", JSON.stringify(choiceRequest));
+
+                // Right control centre: only the glyph changes, not the toggle value or the details arrow.
+                const ctrlIcon = root.findNamed(bluetooth, "controlIcon");
+                const receipt = root.findNamed(bluetooth, "controlOperationFeedback");
+                const wasOn = bluetooth.active, prevWidth = bluetooth.width, prevTitle = bluetooth.label;
+                const prevDetailsX = bluetooth.detailsButton.x, commandCount = root.commands.length;
+                root.testBluetoothPending = true;
+                bluetooth.activatePrimary();
+                root.check("tile-in-flight-keeps-state-label-and-slot", receipt && receipt.phase === "pending"
+                    && !ctrlIcon.visible && bluetooth.active === wasOn && bluetooth.label === prevTitle
+                    && bluetooth.width === prevWidth && bluetooth.detailsButton.x === prevDetailsX
+                    && receipt.x === ctrlIcon.x && receipt.y === ctrlIcon.y && root.commands.length === commandCount);
+                root.testBluetoothPending = false;
+                root.testBluetoothError = "Fixture: refused";
+                root.check("tile-failure-is-a-glyph-not-a-colour-only", receipt.phase === "error" && !ctrlIcon.visible);
+                root.testBluetoothError = "";
+                root.check("tile-keeps-its-actual-on-off-value-after-failure", receipt.phase === "idle" && ctrlIcon.visible && bluetooth.active === wasOn);
 
                 // A row without its own toggle draws its disc on the button background; the icon must sit in its centre.
                 const energyIcon = root.findNamed(energyRow, "controlIcon");

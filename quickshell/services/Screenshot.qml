@@ -119,10 +119,9 @@ QtObject {
         return true;
     }
     // Puts recognised text on the clipboard; the overlay stays open.
-    function copyText(text) {
-        if (services.preview || services.safeMode || typeof text !== 'string' || !text) return false;
-        Quickshell.execDetached(['wl-copy', '--', text]);
-        return true;
+    function copyText(text, done) {
+        if (services.preview || services.safeMode || typeof services.spotlight?.copyPlainText !== 'function') return false;
+        return services.spotlight.copyPlainText(text, done);
     }
     function clearLiveText() {
         liveTextSerial++;
