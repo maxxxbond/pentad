@@ -148,7 +148,7 @@ export function editablePath(activity) {
   return openablePath(activity) && activity.edit === true ? activity.path : '';
 }
 
-// Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity list.
+// Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity feed.
 export function opensActivity(activity) {
   return !!activity && (activity.kind === 'file-jobs' || (activity.kind === 'tool-result' && activity.source === 'jobs'));
 }
@@ -307,7 +307,7 @@ const englishPlural = (count, one, other, args) => english(count === 1 ? one : o
 // In the bar the island shows only the icon and `value`, one short fact (a time, a count); work with a
 // queue has no fact: its ring shows how far the running job is and, in turns, one segment per job
 // (`segments`, the running one included);
-// title and detail are for screen readers and the Activity list.
+// title and detail are for screen readers and the Activity feed.
 // `more` and `action` are for the capsule that grows out of the bar under the island on hover: only what
 // the island does not already say (a game's name, a file, the apps that wrote) and the one thing to do.
 // With neither, nothing grows. `rim` is the state the disc's rim draws (activityRim).

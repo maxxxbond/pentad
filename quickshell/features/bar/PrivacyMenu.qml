@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import '../../logic/privacy.mjs' as PrivacyLogic
 
 // The menu behind the bar's privacy dots: who uses the camera, the microphone and the screen, with

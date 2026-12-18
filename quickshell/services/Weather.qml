@@ -1,6 +1,5 @@
 import QtQuick
 import QtQml
-import Quickshell.Io
 import '../logic/weather.mjs' as WeatherLogic
 
 QtObject {

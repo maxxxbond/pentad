@@ -4,7 +4,6 @@ import Quickshell
 import '../../logic/app-menu.mjs' as AppMenuLogic
 import '../../logic/workspaces.mjs' as Workspaces
 import '../../logic/cheatsheets.mjs' as Cheatsheets
-import '../../logic/keybinds.mjs' as Keybinds
 
 // The menu behind the focused window's name on the bar (logic/app-menu.mjs): the app's own actions,
 // what Hyprland can do with the window, and closing it. It is the tray's menu with rows of its own,

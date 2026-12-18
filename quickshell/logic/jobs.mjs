@@ -1,7 +1,7 @@
 import { formatBytes } from './file-tools.mjs';
 
 // Tool jobs: one run of a tool action over a set of inputs. A job lives apart from the tool view
-// that started it, so the view is free for the next input while the Activity list shows what is
+// that started it, so the view is free for the next input while the Activity feed shows what is
 // working, what waits and what is ready. Jobs are kept oldest first.
 export const JOBS_VERSION = 1;
 export const MAX_FINISHED = 50;
@@ -180,7 +180,7 @@ export function islandJobs(jobs, progress = {}, text = english, plural = english
     detail: parts.filter(Boolean).join(' · '), progress: fraction };
 }
 
-// Results nobody has looked at yet: jobs that ended after `seenAt` (the last time the Activity list
+// Results nobody has looked at yet: jobs that ended after `seenAt` (the last time the Activity feed
 // was open). The island marks them on its logo, with "!" while one of them failed.
 export function unseenResults(jobs, seenAt) {
   const since = Number.isFinite(seenAt) ? seenAt : 0;
@@ -195,7 +195,7 @@ export function unseenResults(jobs, seenAt) {
 }
 
 // What to say when a job ends, as { tone, title, detail, body }, or null when there is nothing to
-// say: people cancel their own jobs, and an interrupted job is found in the Activity list. `detail`
+// say: people cancel their own jobs, and an interrupted job is found in the Activity feed. `detail`
 // is short enough for the island; `body` is the notification's text, with the whole reason.
 export function finishedNotice(job, text = english, plural = englishPlural) {
   if (!job || (job.state !== 'done' && job.state !== 'failed')) return null;
@@ -288,7 +288,7 @@ export function jobFacts(job, plural = englishPlural) {
   return job && job.state === 'done' ? doneDetail(job, plural) || '' : '';
 }
 
-// The row the Activity list draws for a job: its title, the state word with its tone (success,
+// The row the Activity feed draws for a job: its title, the state word with its tone (success,
 // error or plain), the quieter detail after it, and the one action at the trailing edge
 // (cancel, show, copy or retry). `text` and `plural` translate; names and sizes pass through.
 // `progress` is how far a running job is (0..1), when its helper can tell.
