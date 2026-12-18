@@ -112,6 +112,40 @@ class TerminalThemeTests(unittest.TestCase):
         data["fastfetch"] = "{}\n"
         self.assertFalse(terminal.valid(data))
 
+    def test_writes_foot_theme_and_conf_then_switches_running_foots(self):
+        (self.config / "foot").mkdir()
+        switched = []
+        data = files()
+        data["foot"] = {"theme": f"{MARK}\ninitial-color-theme=light\n", "appearance": "light"}
+        terminal.apply(data, self.env, signal_kitty=self.signals.append, find_kitty=lambda: [4242],
+                       signal_foot=lambda pids, look: switched.append((pids, look)), find_foot=lambda: [77])
+        self.assertEqual((self.config / "foot/pentad-theme.ini").read_text(), data["foot"]["theme"])
+        conf = (self.config / "foot/foot.ini").read_text()
+        self.assertTrue(conf.startswith(MARK + "\n"))
+        # The include comes last so Pentad's colours are not overridden by the alpha sections above it.
+        self.assertTrue(conf.rstrip().endswith("include=~/.config/foot/pentad-theme.ini"))
+        self.assertEqual(switched, [([77], "light")])
+        # Nothing changed: no signal. The user's own foot.ini stays.
+        own = self.config / "foot/foot.ini"
+        own.write_text("[main]\nfont=monospace:size=12\n")
+        switched.clear()
+        result = terminal.apply(data, self.env, signal_foot=lambda pids, look: switched.append(look), find_foot=lambda: [77],
+                                signal_kitty=lambda pids: None, find_kitty=lambda: [])
+        self.assertEqual(switched, [])
+        self.assertEqual(own.read_text(), "[main]\nfont=monospace:size=12\n")
+        self.assertIn(str(own), result["kept"])
+
+    def test_foot_is_skipped_when_absent_and_its_payload_is_checked(self):
+        data = files()
+        data["foot"] = {"theme": f"{MARK}\n", "appearance": "dark"}
+        self.apply(data)
+        self.assertFalse((self.config / "foot").exists())
+        self.assertTrue(terminal.valid(data))
+        data["foot"] = {"theme": f"{MARK}\n", "appearance": "auto"}
+        self.assertFalse(terminal.valid(data))
+        data["foot"] = {"theme": "initial-color-theme=dark\n", "appearance": "dark"}
+        self.assertFalse(terminal.valid(data))
+
 
 if __name__ == "__main__":
     unittest.main()
