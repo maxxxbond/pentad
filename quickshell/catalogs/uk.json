@@ -2039,6 +2039,7 @@
     "The word Super": "Слово Super",
     "Theme": "Тема",
     "Theme colors": "Під тему",
+    "Dot matrix": "Точки",
     "No shortcuts": "Прив’язок клавіш немає",
     "These files changed after pentad setup; its marked lines can be undone like this:": "Ці файли змінили після pentad setup; його позначені рядки можна скасувати так:",
     "These files may belong to another shell's own setup; its updates can bring the lines back. Run pentad doctor after updating it.": "Ці файли можуть належати до власного налаштування іншої оболонки, і її оновлення можуть повернути рядки. Після такого оновлення запустіть pentad doctor.",
