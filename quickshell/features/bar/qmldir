@@ -31,3 +31,7 @@ MeetingChip 1.0 MeetingChip.qml
 PrivacyMenu 1.0 PrivacyMenu.qml
 MeetingMenu 1.0 MeetingMenu.qml
 ImportantLight 1.0 ImportantLight.qml
+IslandSide 1.0 IslandSide.qml
+IslandImportant 1.0 IslandImportant.qml
+IslandOverhangWindow 1.0 IslandOverhangWindow.qml
+IslandDropWindow 1.0 IslandDropWindow.qml

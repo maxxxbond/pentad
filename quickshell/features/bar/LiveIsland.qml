@@ -300,8 +300,8 @@ Item {
     // no pointer below its 40 px, however tall the surface and its input mask were. It is not an
     // xdg popup, because Hyprland draws popups above every layer, the screenshot overlay included.
     readonly property var inputRegion: null
-    readonly property alias overhangSurface: expandedSurface
-    readonly property alias overhangRegion: contourRegion
+    readonly property alias overhangSurface: overhang.surface
+    readonly property alias overhangRegion: overhang.region
     // 0 is the resting pill, 1 the karaoke overhang. One value drives the island width, the overhang
     // depth and the cross-fade, so the island and the overhang grow as one shape.
     readonly property real expandProgress: expandProgressEase.value
@@ -315,12 +315,12 @@ Item {
     readonly property real karaokeTabTop: (barHeight - CenterLogic.TAB_HEIGHT) / 2
     readonly property real karaokeCardTop: karaokeTabTop + CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP
     // The card holds the two lines, and grows to hold the player while the pointer is on it.
-    readonly property real karaokeLinesHeight: karaokeNotch.linesHeight
-    readonly property real karaokeCardHeight: karaokeLinesHeight + (karaokeNotch.focusHeight - karaokeLinesHeight) * hoverProgress
+    readonly property real karaokeLinesHeight: overhang.notch.linesHeight
+    readonly property real karaokeCardHeight: karaokeLinesHeight + (overhang.notch.focusHeight - karaokeLinesHeight) * hoverProgress
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
-    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropHover.hovered || sideHover.hovered
+    readonly property bool pointerInside: hover.hovered || overhang.hovered || drop.hovered || sideArea.hovered
     property bool islandHovered: false
     onPointerInsideChanged: {
         if (pointerInside) { hoverGrace.stop(); islandHovered = true; }
@@ -331,8 +331,8 @@ Item {
     // Which place the pointer is on: 'main', 'side', or '' off the island. On the card below the bar it
     // stays with the place the card belongs to.
     property string hoverPart: ''
-    readonly property string pointerPart: sideHover.hovered ? 'side' : hover.hovered || expandedHover.hovered ? 'main'
-        : dropHover.hovered ? shownDropOwner : ''
+    readonly property string pointerPart: sideArea.hovered ? 'side' : hover.hovered || overhang.hovered ? 'main'
+        : drop.hovered ? shownDropOwner : ''
     onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
     // A place with the keyboard (the bar's Focus the bar, Super+F2) counts as one under the pointer,
     // so its card drops for the keyboard too.
@@ -369,7 +369,7 @@ Item {
         for (let item = root; item; item = item.parent) offsets += item.x + item.y;
         return isFinite(offsets) ? root.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
-    readonly property real overhangHeight: karaokeCardTop + Math.max(karaokeLinesHeight, karaokeNotch.focusHeight) + Metrics.activityPadding
+    readonly property real overhangHeight: karaokeCardTop + Math.max(karaokeLinesHeight, overhang.notch.focusHeight) + Metrics.activityPadding
     readonly property real karaokeShownHeight: karaokeCardTop + karaokeCardHeight + Metrics.activityPadding
     readonly property var playbackClock: PlaybackClock.createPlaybackClock()
     property double now: Date.now()
@@ -410,10 +410,10 @@ Item {
     // Where the card hangs from: the middle and width of its place in the island.
     readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
     readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : mainX + mainWidth / 2
-    readonly property real dropBodyHeight: dropCard.implicitHeight
+    readonly property real dropBodyHeight: drop.cardImplicitHeight
     // The capsule is a little wider than the island it grows from, so its shoulders reach past it.
     readonly property real dropShoulder: Metrics.space4
-    readonly property real dropSurfaceWidth: Math.max(dropCard.implicitWidth, dropAnchorWidth + 2 * Metrics.space3) + 2 * dropShoulder
+    readonly property real dropSurfaceWidth: Math.max(drop.cardImplicitWidth, dropAnchorWidth + 2 * Metrics.space3) + 2 * dropShoulder
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
@@ -500,7 +500,7 @@ Item {
         target: root
         property: 'sideRestWidth'
         when: !!root.sideView
-        value: Math.max(Metrics.space6, Math.min(sideRow.maximumWidth, sideRow.implicitWidth))
+        value: Math.max(Metrics.space6, Math.min(sideArea.rowMaximumWidth, sideArea.rowImplicitWidth))
         restoreMode: Binding.RestoreNone
     }
     readonly property real sideWidth: sideWidthSpring.value
@@ -516,7 +516,7 @@ Item {
     // The light stands after everything else, at the island's end; while the notch is open its row holds it.
     readonly property real lightProgress: lightSpring.value
     PentadSpringValue { id: lightSpring; to: !!root.importantLight && root.importantLight.visible && !root.notchOpen ? 1 : 0 }
-    readonly property real lightWidth: Math.max(Metrics.space6, lightCell.width + Metrics.space1 * 2)
+    readonly property real lightWidth: Math.max(Metrics.space6, lightArea.cellWidth + Metrics.space1 * 2)
     readonly property real lightRoom: (sideGap + lightWidth) * Math.min(lightProgress, Math.max(0, 1 - 3 * notchProgress))
     readonly property real lightX: mainX + mainWidth + sideRoom + sideGap
     implicitWidth: mainWidth + sideRoom + lightRoom
@@ -601,12 +601,6 @@ Item {
     // root, the parent of everything the island draws, so the player's buttons that appear under the
     // pointer never take the hover away from it. The bubble is told apart by its own handler.
     HoverHandler { id: hover; blocking: false }
-    HoverHandler {
-        id: expandedHover
-        parent: expandedSurface
-        enabled: root.expanded
-        blocking: false
-    }
     // Everything the island draws in the bar. While a change waits under the pointer the face swells and
     // trembles a little, like a bubble about to burst; it never changes size for the layout.
     readonly property real pressure: pressureEase.value
@@ -803,114 +797,10 @@ Item {
             }
         }
     }
-    // The bubble: a second activity beside the main island, drawn like the compact island. It grows out
-    // of the main island's edge, swells with it while a change waits, and has its own card below the bar.
-    Item {
-        id: sideArea
-        objectName: 'island-side'
-        x: root.sideX
-        width: root.sideWidth
-        height: Metrics.space6
-        anchors.verticalCenter: parent.verticalCenter
-        opacity: root.sideShown
-        visible: opacity > 0
-        transform: [
-            Scale {
-                origin.x: 0
-                origin.y: sideArea.height / 2
-                xScale: 0.6 + 0.4 * root.sideShown
-                yScale: 0.6 + 0.4 * root.sideShown
-            },
-            Scale {
-                origin.x: sideArea.width / 2
-                origin.y: sideArea.height / 2
-                xScale: 1 + root.pressure * (0.05 + 0.012 * Math.sin(root.trembling))
-                yScale: 1 + root.pressure * (0.08 - 0.02 * Math.sin(root.trembling))
-            }
-        ]
-        Rectangle {
-            objectName: 'island-side-capsule'
-            anchors.fill: parent
-            radius: Metrics.radiusPill
-            color: root.sideHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-            scale: root.sideTransient ? root.arrivalScale : 1
-            Behavior on color { ColorAnimation { duration: Motion.state } }
-        }
-        IslandActivity {
-            id: sideRow
-            objectName: 'island-side-activity'
-            anchors.fill: parent
-            clip: true
-            presentation: root.sideView
-            hovered: root.sideHovered
-            maximumWidth: 160
-            scale: root.sideTransient ? root.arrivalScale : 1
-            visible: active
-        }
-        MouseArea {
-            cursorShape: Qt.PointingHandCursor
-            anchors.fill: parent
-            objectName: 'island-side-trigger'
-            enabled: !!root.sideActivity
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            activeFocusOnTab: enabled
-            Accessible.role: Accessible.Button
-            Accessible.name: IslandLogic.spokenName(root.sideView, null, root.text)
-            Accessible.onPressAction: root.press(Qt.LeftButton, 'side')
-            Keys.onPressed: function(event) { root.keyPress(event, 'side') }
-            onActiveFocusChanged: root.keyFocus('side', activeFocus)
-            onPressed: function(mouse) { root.press(mouse.button, 'side') }
-            onWheel: function(wheel) { root.handleWheel(wheel, 'side') }
-        }
-        HoverHandler { id: sideHover; blocking: false; enabled: !!root.sideActivity }
-    }
-    // The light of important notifications: its own small capsule at the island's end, its own button.
-    Item {
-        id: lightArea
-        objectName: 'island-important'
-        x: root.lightX
-        width: root.lightWidth
-        height: Metrics.space6
-        anchors.verticalCenter: parent.verticalCenter
-        opacity: root.lightProgress
-        visible: opacity > 0
-        transform: Scale {
-            origin.x: 0
-            origin.y: lightArea.height / 2
-            xScale: 0.6 + 0.4 * root.lightProgress
-            yScale: 0.6 + 0.4 * root.lightProgress
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Metrics.radiusPill
-            color: lightHover.hovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
-            Behavior on color { ColorAnimation { duration: Motion.state } }
-        }
-        ImportantLight {
-            id: lightCell
-            anchors.centerIn: parent
-            light: root.importantLight
-            hidden: root.importantHidden
-        }
-        MouseArea {
-            cursorShape: Qt.PointingHandCursor
-            anchors.fill: parent
-            objectName: 'island-important-trigger'
-            enabled: root.lightProgress > 0
-            acceptedButtons: Qt.LeftButton
-            activeFocusOnTab: enabled
-            Keys.onPressed: function(event) {
-                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space) return;
-                root.openScene('important');
-                event.accepted = true;
-            }
-            Accessible.onPressAction: root.openScene('important')
-            Accessible.role: Accessible.Button
-            Accessible.name: root.importantLight ? root.plural(root.importantLight.count, '{count} important notification', '{count} important notifications') : ''
-            onPressed: root.openScene('important')
-        }
-        HoverHandler { id: lightHover; blocking: false; enabled: root.lightProgress > 0 }
-    }
+    // The bubble beside the main island (IslandSide.qml).
+    IslandSide { id: sideArea; island: root }
+    // The light of important notifications at the island's end (IslandImportant.qml).
+    IslandImportant { id: lightArea; island: root }
     // Under the open notch the island's own pill gives way to the bar's colour. The notch itself (the
     // row of what runs now, the tab that rises from it and the card under the bar) is one shape drawn
     // above the bar in the bar's window (shell/ActivityStage.qml, features/center/CenterPanel.qml); the
@@ -928,180 +818,8 @@ Item {
             : root.height / 2 * (1 - root.notchProgress)
         color: Theme.tokens.surface
     }
-    PanelWindow {
-        id: overhang
-        objectName: 'island-overhang-window'
-        readonly property var hostWindow: root.QsWindow.window
-        screen: hostWindow ? hostWindow.screen : null
-        visible: root.expandProgress > 0 && root.visible
-        color: 'transparent'
-        // The window spans the bar strip under the island and the overhang below it, at the island's
-        // full expanded width, so it never resizes while the island grows; the shape grows inside it.
-        anchors { top: true; left: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: 'pentad-island-overhang'
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        implicitWidth: Math.ceil(root.expandedWidth)
-        implicitHeight: Math.max(1, Math.ceil(root.overhangHeight))
-        // The bar window sits at the output's top left, so a point in it is a point on the output.
-        margins.left: Math.round(root.windowOrigin.x + root.mainX + (root.mainWidth - root.expandedWidth) / 2)
-        margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
-        mask: SurfaceRegion { id: contourRegion; surface: expandedSurface }
-        ContinuousSurface {
-            id: expandedSurface
-            objectName: 'island-outer-surface'
-            visible: root.expandProgress > 0
-            x: (overhang.width - width) / 2
-            y: 0
-            width: root.mainWidth
-            height: root.barHeight + (root.karaokeShownHeight - root.barHeight) * root.expandProgress
-            extent: Metrics.attachedRadius
-            concaveShoulder: Metrics.attachedShoulder
-            joinOffset: root.barHeight
-            // The full contour, bar strip included, keeps the pointer and the input mask; only the part
-            // below the bar is painted, so the shoulders leave the bar's bottom edge instead of laying a
-            // second strip over the bar.
-            fill: 'transparent'
-            clipContent: false
-            Item {
-                objectName: 'island-overhang-paint'
-                y: expandedSurface.joinOffset
-                width: parent.width
-                height: Math.max(0, parent.height - y)
-                clip: true
-                opacity: root.expandProgress
-                Shape {
-                    y: -expandedSurface.joinOffset
-                    width: expandedSurface.width
-                    height: expandedSurface.height
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: Theme.tokens.surface
-                        strokeColor: 'transparent'
-                        PathSvg { path: expandedSurface.contour || 'M 0 0' }
-                    }
-                }
-            }
-            MouseArea {
-                cursorShape: Qt.PointingHandCursor
-                anchors.fill: parent
-                objectName: 'island-expanded-menu-trigger'
-                enabled: root.expanded
-                acceptedButtons: Qt.LeftButton
-                onPressed: root.activated()
-                onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
-            }
-            // Layer 2: the song's item as a tab and the card under it, one shape in the cover's colour.
-            KaraokeNotch {
-                id: karaokeNotch
-                objectName: 'island-karaoke-notch'
-                x: (parent.width - width) / 2
-                y: root.karaokeTabTop
-                width: root.karaokeCardWidth
-                cardHeight: root.karaokeCardHeight
-                progress: root.expandProgress
-                hover: root.hoverProgress
-                services: root.services
-                player: root.player
-                consumerId: root.consumerId
-                lines: root.lines
-                lineIndex: root.lineIndex
-                gap: root.gap
-                position: root.position
-                text: root.text
-                plural: root.plural
-            }
-        }
-    }
-    PanelWindow {
-        id: drop
-        objectName: 'island-drop-window'
-        readonly property var hostWindow: root.QsWindow.window
-        screen: hostWindow ? hostWindow.screen : null
-        visible: root.dropProgress > 0 && root.visible
-        color: 'transparent'
-        // Like the karaoke overhang: one window over the bar strip and the card below it, at the card's
-        // full width, so only the shape grows inside it.
-        anchors { top: true; left: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: 'pentad-island-drop'
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        implicitWidth: Math.ceil(root.dropSurfaceWidth)
-        implicitHeight: Math.max(1, Math.ceil(root.barHeight + root.dropBodyHeight))
-        margins.left: Math.round(root.windowOrigin.x + root.dropAnchorCentre - root.dropSurfaceWidth / 2)
-        margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
-        // Only the island's own place in the bar and the card take the pointer; the shoulders and the
-        // bar beside the island stay the bar's.
-        mask: Region {
-            item: dropStripBox
-            regions: [ Region { item: dropBodyBox } ]
-        }
-        ContinuousSurface {
-            id: dropSurface
-            objectName: 'island-drop-surface'
-            readonly property real progress: Math.max(0, root.dropProgress)
-            x: (drop.width - width) / 2
-            y: 0
-            // Grows out of the island: as wide as the island at first, as wide as the capsule at the end.
-            width: root.dropAnchorWidth + (root.dropSurfaceWidth - root.dropAnchorWidth) * Math.min(1, progress)
-            height: root.barHeight + root.dropBodyHeight * progress
-            extent: root.dropBodyHeight / 2
-            concaveShoulder: root.dropShoulder
-            joinOffset: root.barHeight
-            fill: 'transparent'
-            clipContent: false
-            Item {
-                id: dropStripBox
-                x: (dropSurface.width - root.dropAnchorWidth) / 2
-                width: root.dropAnchorWidth
-                height: root.barHeight
-            }
-            Item {
-                id: dropBodyBox
-                x: dropSurface.cornerGeometry.shoulder
-                y: dropSurface.joinOffset
-                width: Math.max(0, dropSurface.width - 2 * x)
-                height: Math.max(0, dropSurface.height - y)
-            }
-            HoverHandler { id: dropHover; blocking: false }
-            MouseArea {
-                cursorShape: Qt.PointingHandCursor
-                anchors.fill: parent
-                objectName: 'island-drop-trigger'
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPressed: function(mouse) { root.press(mouse.button, root.shownDropOwner) }
-                onWheel: function(wheel) { root.handleWheel(wheel, root.shownDropOwner) }
-            }
-            Item {
-                objectName: 'island-drop-paint'
-                y: dropSurface.joinOffset
-                width: parent.width
-                height: Math.max(0, parent.height - y)
-                clip: true
-                Shape {
-                    y: -dropSurface.joinOffset
-                    width: dropSurface.width
-                    height: dropSurface.height
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: Theme.tokens.surface
-                        strokeColor: 'transparent'
-                        PathSvg { path: dropSurface.contour || 'M 0 0' }
-                    }
-                }
-                IslandCard {
-                    id: dropCard
-                    x: (parent.width - width) / 2
-                    y: root.dropBodyHeight * (dropSurface.progress - 1) * 0.35
-                    width: implicitWidth
-                    height: implicitHeight
-                    presentation: root.shownDrop
-                    opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
-                }
-            }
-        }
-    }
+    // The karaoke overhang (IslandOverhangWindow.qml) and the card an activity drops below the bar
+    // (IslandDropWindow.qml), each in its own layer surface.
+    IslandOverhangWindow { id: overhang; island: root; hostWindow: root.QsWindow.window }
+    IslandDropWindow { id: drop; island: root; hostWindow: root.QsWindow.window }
 }
