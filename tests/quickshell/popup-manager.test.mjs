@@ -41,6 +41,67 @@ test('left, right and activity stay open, including across outputs', () => {
   assert.equal(m.isOpen('activity', 'DP-1'), true);
 });
 
+function sharedBar(output) {
+  const bar = { barFace: {}, outputId: output, screen: { name: output } };
+  const activity = { barWindow: bar, hostWindow: bar, open: true, surfaceName: 'activity', outputId: output };
+  const telemetry = { ...child(bar), anchorItem: { parent: { parent: bar.barFace } }, window: {} };
+  return { bar, activity, telemetry };
+}
+
+test('clicking telemetry while the player is open replaces only that output’s activity', () => {
+  const { m } = fixture();
+  const { bar, activity, telemetry } = sharedBar('DP-1');
+  m.registerHost(activity);
+  m.open('left', 'DP-1'); m.open('right', 'DP-1'); m.open('activity', 'DP-2', 'music');
+  m.toggle('activity', 'DP-1', 'music');
+  const inside = { ...child(bar), anchorItem: { parent: activity } };
+  m.registerChild(inside);
+  m.registerChild(telemetry);
+  assert.equal(m.isOpen('activity', 'DP-1'), false);
+  assert.equal(inside.closed, 1, 'a submenu of the retired player is dismissed');
+  assert.equal(telemetry.closed, 0);
+  assert.equal(m.childSurface, telemetry);
+  assert.equal(m.isOpen('activity', 'DP-2'), true);
+  assert.equal(m.isOpen('left', 'DP-1') && m.isOpen('right', 'DP-1'), true);
+  m.closeSurface('activity', 'DP-1');
+  assert.equal(telemetry.closed, 0, 'the retiring inline host does not own telemetry');
+});
+
+test('opening the player dismisses a bar menu and descendants only on its own output', () => {
+  const { m } = fixture();
+  const { activity, telemetry } = sharedBar('eDP-1');
+  m.registerHost(activity);
+  m.registerChild(telemetry);
+  const nested = { ...child(telemetry.window), grabFocus: false };
+  m.registerChild(nested);
+  m.toggle('activity', 'HDMI-A-1', 'music');
+  m.open('right', 'eDP-1');
+  assert.equal(telemetry.closed + nested.closed, 0);
+  m.toggle('activity', 'eDP-1', 'music');
+  assert.equal(telemetry.closed, 1);
+  assert.equal(nested.closed, 1, 'dismiss the whole menu branch');
+  assert.equal(m.childSurface, null);
+  assert.equal(m.isOpen('activity', 'HDMI-A-1'), true);
+  assert.equal(m.isOpen('right', 'eDP-1'), true);
+});
+
+test('a passive bar tooltip and a menu inside the inline player do not replace the player', () => {
+  const { m } = fixture();
+  const { bar, activity, telemetry } = sharedBar('DP-1');
+  const tooltip = { ...telemetry, grabFocus: false };
+  const inside = { ...child(bar), anchorItem: { parent: activity } };
+  m.registerHost(activity);
+  m.toggle('activity', 'DP-1', 'music');
+  m.registerChild(tooltip); m.registerChild(inside);
+  assert.equal(m.isOpen('activity', 'DP-1'), true);
+  assert.equal(tooltip.closed + inside.closed, 0);
+  m.dismissTop('activity', 'DP-1');
+  assert.equal(inside.closed, 1);
+  assert.equal(m.isOpen('activity', 'DP-1'), true);
+  m.closeSurface('activity', 'DP-1');
+  assert.equal(tooltip.closed, 0, 'the inline stage does not adopt the independent bar tooltip');
+});
+
 test('reopening updates one instance without duplicating it or closing another menu', () => {
   const { m } = fixture();
   m.open('activity', 'DP-1', 'timer');

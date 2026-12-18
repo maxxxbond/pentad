@@ -102,6 +102,12 @@ Item {
             slideOut.stop();
             stage.open = false;
         }
+        function onChildrenChanged() {
+            // Do not leave an exiting card or its input mask over a newly opened bar menu.
+            // Escape and ordinary dismissal still play their normal exit animation.
+            if (stage.open && !stage.surface && stage.services.popups.children.some(entry =>
+                entry.name === 'bar' && entry.output === stage.outputId)) stage.open = false;
+        }
         function onChanged() {
             if (stage.surface) {
                 const continuing = stage.open && stage.shownSurface === stage.surface;

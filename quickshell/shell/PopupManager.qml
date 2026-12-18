@@ -119,6 +119,7 @@ QtObject {
         if (!['left', 'right', 'activity'].includes(name)) return false;
         capturePending = false;
         captureHolding = false;
+        if (name === 'activity') closeOwnedChildren('bar', output, 'bar-handoff');
         const previous = surfaces.find(item => item.name === name && item.output === output);
         if (previous && previous.instance !== (instance || '')) closeOwnedChildren(name, output);
         surfaces = surfaces.filter(item => item.name !== name || item.output !== output)
@@ -130,20 +131,20 @@ QtObject {
         if (isOpen(name, output) && instanceFor(name, output) === (instance || '')) closeSurface(name, output);
         else open(name, output, instance);
     }
-    function closeSurface(name, output) {
-        closeOwnedChildren(name, output);
+    function closeSurface(name, output, reason) {
+        closeOwnedChildren(name, output, reason);
         const next = surfaces.filter(item => item.name !== name || item.output !== output);
         if (next.length === surfaces.length) return;
         surfaces = next;
         changed();
     }
-    function closeMatchingChildren(matches) {
+    function closeMatchingChildren(matches, reason) {
         const pending = children.filter(matches);
         if (!pending.length) return;
         // Detach the whole branch before a close handler can re-enter unregisterChild(). Owners
         // register first, so reverse order lets each descendant finish while its anchor still exists.
         children = children.filter(entry => !matches(entry));
-        for (let i = pending.length - 1; i >= 0; --i) pending[i].child.close();
+        for (let i = pending.length - 1; i >= 0; --i) pending[i].child.close(reason);
     }
     function close() {
         closeMatchingChildren(() => true);
@@ -151,12 +152,26 @@ QtObject {
         surfaces = [];
         changed();
     }
+    // The activity card and bar face share a Wayland window, not a menu. The anchor's visual
+    // ancestry distinguishes a bar button from a control in the card (including its crown).
+    function isBarAnchor(child) {
+        const face = child.ownerWindow ? child.ownerWindow.barFace : null;
+        if (!face) return false;
+        for (let item = child.anchorItem; item; item = item.parent)
+            if (item === face) return true;
+        return false;
+    }
     function registerChild(child) {
         if (children.some(entry => entry.child === child)) return;
-        const host = hosts.find(item => item === child.ownerWindow)
-            || hosts.find(item => item.open && !!item.hostWindow && item.hostWindow === child.ownerWindow);
+        const bar = isBarAnchor(child);
+        const host = !bar && (hosts.find(item => item === child.ownerWindow)
+            || hosts.find(item => item.open && !!item.hostWindow && item.hostWindow === child.ownerWindow));
         const parent = children.find(entry => entry.child.window === child.ownerWindow
             || (entry.child.focusWindows && entry.child.focusWindows.includes(child.ownerWindow)));
+        const barMenu = bar && child.grabFocus !== false;
+        const output = host ? host.outputId : parent ? parent.output
+            : child.ownerWindow?.outputId || child.ownerWindow?.screen?.name || '';
+        if (barMenu && isOpen('activity', output)) closeSurface('activity', output, 'bar-handoff');
         // One interactive menu at a time: a new one closes the others, except the menus it opened from.
         const ancestors = [];
         for (let entry = parent; entry; entry = children.find(item => item.child === entry.parent))
@@ -165,9 +180,7 @@ QtObject {
             .filter(entry => entry.child.grabFocus !== false && !ancestors.includes(entry.child))
             .map(entry => entry.child);
         children = children.concat([{ child: child, parent: parent ? parent.child : null,
-            name: host ? host.surfaceName : parent ? parent.name : '',
-            output: host ? host.outputId : parent ? parent.output :
-                child.ownerWindow && child.ownerWindow.screen ? child.ownerWindow.screen.name : '' }]);
+            name: host ? host.surfaceName : parent ? parent.name : barMenu ? 'bar' : '', output: output }]);
         for (const rival of rivals) {
             if (!children.some(entry => entry.child === rival)) continue;
             unregisterChild(rival);
@@ -189,8 +202,8 @@ QtObject {
         child.close();
         return true;
     }
-    function closeOwnedChildren(name, output) {
-        closeMatchingChildren(entry => entry.name === name && entry.output === output);
+    function closeOwnedChildren(name, output, reason) {
+        closeMatchingChildren(entry => entry.name === name && entry.output === output, reason);
     }
     function dismissTop(name, output) {
         // A click can return focus to an older drawer without changing the order in surfaces.
