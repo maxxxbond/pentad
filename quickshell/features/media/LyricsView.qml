@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
 import "../../logic/lyrics.mjs" as LyricsLogic
+import "../../logic/i18n.mjs" as I18n
 import qs.components
 import qs.theme
 
@@ -23,7 +24,7 @@ Column {
     property real steadyHeight: 0
     readonly property bool steady: steadyHeight > 0
     readonly property bool hasText: lyricsMode === "synced" || lyricsMode === "plain"
-    function tr(source) { return services && typeof services.text === "function" ? services.text(source) : source; }
+    function tr(source, args) { return services && typeof services.text === "function" ? services.text(source, args) : I18n.english.text(source, args); }
     property bool singalong: false
     property bool following: true
     property bool programmaticScroll: false
@@ -152,14 +153,14 @@ Column {
         height: 36
         spacing: Metrics.space2
         MediaButton {
-            text: root.singalong ? "Switch to reading lyrics" : "Switch to sing-along lyrics"
+            text: root.singalong ? root.tr("Switch to reading lyrics") : root.tr("Switch to sing-along lyrics")
             glyph: root.singalong ? "mic_external_on" : "format_align_left"
             accent: root.accent
             diameter: 32
             onPressed: root.singalong = !root.singalong
         }
         MediaButton {
-            text: root.searching ? "Close lyrics search" : "Search lyrics"
+            text: root.searching ? root.tr("Close lyrics search") : root.tr("Search lyrics")
             glyph: root.searching ? "close" : "search"
             accent: root.accent
             diameter: 32
@@ -185,17 +186,17 @@ Column {
                 height: Metrics.controlSmall
                 capsule: true
                 fill: Theme.tokens.surfaceOverlay
-                placeholderText: "Search lyrics…"
-                accessibleName: "Search lyrics"
+                placeholderText: root.tr("Search lyrics…")
+                accessibleName: root.tr("Search lyrics")
                 onTextChanged: root.searchQuery = text
                 Keys.onEscapePressed: { clear(); root.searching = false; }
             }
         }
-        MediaButton { text: "Earlier by 250 milliseconds"; glyph: "remove"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.max(-10000, root.services.lyrics.offsetMs - 250) }
+        MediaButton { text: root.tr("Earlier by 250 milliseconds"); glyph: "remove"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.max(-10000, root.services.lyrics.offsetMs - 250) }
         Button {
             id: offsetReset
             text: root.offsetLabel()
-            Accessible.name: "Reset lyrics offset, currently " + text
+            Accessible.name: root.tr("Reset lyrics offset, currently {offset}", { offset: offsetReset.text })
             Accessible.role: Accessible.Button
             implicitWidth: 54
             implicitHeight: 28
@@ -203,14 +204,14 @@ Column {
             background: Rectangle { color: "transparent"; radius: Metrics.radiusSmall }
             onPressed: root.services.lyrics.offsetMs = 0
         }
-        MediaButton { text: "Later by 250 milliseconds"; glyph: "add"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.min(10000, root.services.lyrics.offsetMs + 250) }
+        MediaButton { text: root.tr("Later by 250 milliseconds"); glyph: "add"; accent: root.accent; diameter: 28; onPressed: root.services.lyrics.offsetMs = Math.min(10000, root.services.lyrics.offsetMs + 250) }
         Button {
             id: followButton
             visible: !root.following && root.lines.length > 0
             width: visible ? 96 : 0
             height: 28
             padding: 0
-            text: "Follow lyrics"
+            text: root.tr("Follow lyrics")
             Accessible.name: text
             onPressed: root.restoreFollow()
             contentItem: Text {

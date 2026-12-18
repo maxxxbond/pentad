@@ -7,6 +7,7 @@ import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/jobs.mjs' as Jobs
+import '../../logic/i18n.mjs' as I18n
 
 // Shared body of the sidebar file tools: files in, one action with options, results beside the originals.
 Item {
@@ -40,8 +41,8 @@ Item {
     // What the running job is doing, in the Activity feed's words: Waiting, Working…, Working… 42%.
     readonly property string status: {
         if (!running) return '';
-        if (!job) return 'Working…';
-        const view = Jobs.jobPresentation(job, jobs.jobs, Date.now(), undefined, undefined, jobs.progress ? jobs.progress[jobId] : undefined);
+        if (!job) return root.tr('Working…');
+        const view = Jobs.jobPresentation(job, jobs.jobs, Date.now(), root.tr, root.plural, jobs.progress ? jobs.progress[jobId] : undefined);
         return view.detail && job.state === 'running' ? view.state + ' ' + view.detail : view.state;
     }
     readonly property var actions: Files.availableActions(toolId, files)
@@ -57,6 +58,13 @@ Item {
     implicitWidth: 330
     implicitHeight: content.implicitHeight
 
+    function tr(source, args) {
+        return typeof root.services.text === 'function' ? root.services.text(source, args) : I18n.english.text(source, args);
+    }
+    function plural(count, one, other, args) {
+        return typeof root.services.plural === 'function' ? root.services.plural(count, one, other, args)
+            : I18n.english.plural(count, one, other, args);
+    }
     function acceptInput(items, choice) {
         if (running && !jobs) { message = 'Wait for the current job or cancel it.'; return false; }
         // New files while a job runs start over: the job stays in the Activity feed.
@@ -122,9 +130,10 @@ Item {
         else services.fileTools.cancel(jobId);
     }
     // The desktop chooser hides the drawer and delivers through the sidebar; Qt's dialog is the fallback.
+    function localizedFilters(filters) { return filters.map(filter => root.tr(filter)); }
     function chooseFiles() {
         if (services.filePicker && context && context.outputId) {
-            services.filePicker.pick({ title: 'Choose files', multiple: true, filters: Files.dialogFilters[toolId] || [],
+            services.filePicker.pick({ title: root.tr('Choose files'), multiple: true, filters: localizedFilters(Files.dialogFilters[toolId] || []),
                 targetId: toolId, choice: files.length ? 'append' : '', outputId: context.outputId });
         } else picker.open();
     }
@@ -193,9 +202,9 @@ Item {
     }
     FileDialog {
         id: picker
-        title: 'Choose files'
+        title: root.tr('Choose files')
         fileMode: FileDialog.OpenFiles
-        nameFilters: Files.dialogFilters[root.toolId] || ['All files (*)']
+        nameFilters: root.localizedFilters(Files.dialogFilters[root.toolId] || ['All files (*)'])
         onAccepted: {
             const uris = Array.from(selectedFiles).map(value => String(value)).filter(uri => uri.startsWith('file://'));
             if (uris.length && root.services.fileInput) root.readRequestId = root.services.fileInput.readUris(uris, 262144);
@@ -242,7 +251,7 @@ Item {
         Caption {
             id: size
             anchors { right: trailing.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
-            text: fileRow.entry.kind === 'folder' ? 'Folder · ' + Files.formatBytes(fileRow.entry.sizeBytes) : Files.formatBytes(fileRow.entry.sizeBytes)
+            text: fileRow.entry.kind === 'folder' ? root.tr('Folder · {size}', { size: Files.formatBytes(fileRow.entry.sizeBytes) }) : Files.formatBytes(fileRow.entry.sizeBytes)
             font.features: ({ tnum: 1 })
         }
         Row {
@@ -270,13 +279,13 @@ Item {
             }
             PentadText {
                 anchors { left: parent.left; leftMargin: 48; right: choose.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
-                text: 'Drop files here'; color: Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                text: root.tr('Drop files here'); color: Theme.tokens.textStrong; wrapMode: Text.NoWrap; elide: Text.ElideRight
             }
             PentadButton {
                 id: choose
                 objectName: root.toolId + '-choose'
                 anchors { right: parent.right; rightMargin: Metrics.space4; verticalCenter: parent.verticalCenter }
-                text: 'Choose'; pending: !!root.readRequestId || root.picking
+                text: root.tr('Choose'); pending: !!root.readRequestId || root.picking
                 onClicked: root.chooseFiles()
             }
         }
@@ -292,7 +301,7 @@ Item {
                     entry: modelData
                     IconButton {
                         symbol: 'media/close'
-                        accessibleName: 'Remove ' + inputRow.entry.name
+                        accessibleName: root.tr('Remove {name}', { name: inputRow.entry.name })
                         requestedEnabled: !root.running
                         background: ContinuousSurface { fill: parent.hovered || parent.visualFocus ? Theme.tokens.surfaceOverlay : 'transparent'; extent: height / 2 }
                         onClicked: root.removeFile(inputRow.entry.uri)
@@ -311,8 +320,8 @@ Item {
                 Row {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: Metrics.space1
-                    PentadButton { text: 'Add'; variant: 'quiet'; leadingIcon: Qt.resolvedUrl('../../assets/icons/material/media/add-symbolic.svg'); controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; pending: !!root.readRequestId || root.picking; onClicked: root.chooseFiles() }
-                    PentadButton { objectName: root.toolId + '-clear'; text: 'Clear'; variant: 'quiet'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; onClicked: root.setFiles([]) }
+                    PentadButton { text: root.tr('Add'); variant: 'quiet'; leadingIcon: Qt.resolvedUrl('../../assets/icons/material/media/add-symbolic.svg'); controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; pending: !!root.readRequestId || root.picking; onClicked: root.chooseFiles() }
+                    PentadButton { objectName: root.toolId + '-clear'; text: root.tr('Clear'); variant: 'quiet'; controlHeight: Metrics.controlSmall; requestedEnabled: !root.running; onClicked: root.setFiles([]) }
                 }
             }
         }
@@ -341,7 +350,7 @@ Item {
                 required property var modelData
                 width: content.width
                 spacing: Metrics.space1
-                Caption { text: optionBlock.modelData.label }
+                Caption { text: root.tr(optionBlock.modelData.label) }
                 PentadSegmented {
                     readonly property var choices: optionBlock.modelData.type === 'choice' ? root.choicesFor(optionBlock.modelData) : []
                     visible: choices.length > 0 && choices.length <= 6
@@ -350,8 +359,8 @@ Item {
                     segmentMinimumWidth: 40
                     fill: Theme.tokens.surfaceRaised
                     enabled: !root.running
-                    accessibleName: optionBlock.modelData.label
-                    options: choices.map(item => ({ value: item.id, label: item.text }))
+                    accessibleName: root.tr(optionBlock.modelData.label)
+                    options: choices.map(item => ({ value: item.id, label: root.tr(item.text) }))
                     value: root.options[optionBlock.modelData.id]
                     onActivated: function(value) { root.setOption(optionBlock.modelData.id, value); }
                 }
@@ -363,13 +372,13 @@ Item {
                     fill: Theme.tokens.surfaceRaised
                     enabled: !root.running
                     textRole: 'text'
-                    model: choices
+                    model: choices.map(item => ({ id: item.id, text: root.tr(item.text) }))
                     currentIndex: Math.max(0, choices.findIndex(item => item.id === root.options[optionBlock.modelData.id]))
                     onActivated: function(index) { if (choices[index]) root.setOption(optionBlock.modelData.id, choices[index].id); }
                 }
                 Caption {
                     visible: optionBlock.modelData.source === 'ocr-languages' && !root.languageCodes.length && !root.languageJob
-                    text: 'No OCR languages are installed'
+                    text: root.tr('No OCR languages are installed')
                     color: Theme.tokens.error
                 }
                 PentadTextField {
@@ -377,7 +386,7 @@ Item {
                     visible: optionBlock.modelData.type !== 'choice'
                     objectName: root.toolId + '-option-' + optionBlock.modelData.id
                     width: parent.width
-                    placeholderText: optionBlock.modelData.placeholder || ''
+                    placeholderText: optionBlock.modelData.placeholder ? root.tr(optionBlock.modelData.placeholder) : ''
                     echoMode: optionBlock.modelData.type === 'password' ? TextInput.Password : TextInput.Normal
                     enabled: !root.running
                     text: root.options[optionBlock.modelData.id] || ''
@@ -399,7 +408,7 @@ Item {
             PentadButton {
                 id: runButton
                 objectName: root.toolId + '-run'
-                text: root.running ? 'Cancel' : Files.runLabel(root.action, root.files.length)
+                text: root.running ? root.tr('Cancel') : Files.runLabel(root.action, root.files.length, root.tr)
                 requestedEnabled: root.running || root.check.ok
                 // The one primary of the panel while there is something to start. Once a result
                 // is shown its Open takes that place, and Cancel backs out quietly.
@@ -415,7 +424,7 @@ Item {
                 width: 24; height: 24
                 running: root.running
                 visible: running
-                Accessible.name: 'Working'
+                Accessible.name: root.tr('Working')
             }
             Caption {
                 objectName: root.toolId + '-status'
@@ -458,7 +467,7 @@ Item {
                     entry: modelData
                     draggable: true
                     IconButton {
-                        symbol: 'tools/folder-open'; accessibleName: 'Show in folder'
+                        symbol: 'tools/folder-open'; accessibleName: root.tr('Show in folder')
                         onClicked: Qt.openUrlExternally(Files.parentUri(outputRow.entry.uri))
                     }
                 }
@@ -518,9 +527,9 @@ Item {
             }
             Row {
                 spacing: Metrics.space2
-                PentadButton { text: 'Copy'; onClicked: { resultText.selectAll(); resultText.copy(); resultText.deselect(); } }
+                PentadButton { text: root.tr('Copy'); onClicked: { resultText.selectAll(); resultText.copy(); resultText.deselect(); } }
                 PentadButton {
-                    text: 'Use in another tool'
+                    text: root.tr('Use in another tool')
                     visible: root.textTargets.length > 0
                     onClicked: root.services.toolWorkspace.receive([root.textItem], root.textTargets, '')
                 }
@@ -530,7 +539,7 @@ Item {
             objectName: root.toolId + '-message'
             visible: !!root.message
             width: parent.width
-            text: root.message
+            text: root.message ? root.tr(root.message) : ''
             role: 'caption'
             color: root.message === 'Canceled' ? Theme.tokens.textMuted : Theme.tokens.error
             wrapMode: Text.Wrap
