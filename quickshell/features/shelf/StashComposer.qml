@@ -10,6 +10,7 @@ Item {
     id: root
     required property var services
     property string pendingId: ''
+    property string sidebarOutput: ''
     readonly property alias input: field
     readonly property alias scroller: scroll
     implicitHeight: Math.max(add.height, box.height)
@@ -24,12 +25,15 @@ Item {
     // The overlay is a layer above normal windows and would cover the portal chooser, so it
     // steps aside while the chooser is open. Locals keep the callback valid if this view is gone.
     function pickFiles() {
+        const picker = root.services.filePicker;
+        if (!picker || typeof picker.pick !== 'function' || picker.busy) return false;
         const stash = root.services.stash, shelf = root.services.shelf;
-        const overlay = stash.mode === 'overlay';
+        const overlay = !root.sidebarOutput && stash.mode === 'overlay';
         if (overlay) stash.hide();
-        const started = root.services.filePicker.pick({
+        const started = picker.pick({
             title: root.services.text('Add to Stash'),
             multiple: true,
+            outputId: root.sidebarOutput,
             done: function(result) {
                 if (overlay) stash.show();
                 if (result && result.ok && result.uris && result.uris.length)
@@ -113,7 +117,7 @@ Item {
         iconSize: Metrics.statusIcon
         iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/add-symbolic.svg')
         accessibleName: root.services.text('Add files')
-        requestedEnabled: !root.services.filePicker.busy
+        requestedEnabled: !!root.services.filePicker && !root.services.filePicker.busy
         onClicked: root.pickFiles()
     }
 }

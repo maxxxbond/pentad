@@ -37,6 +37,8 @@ Item {
     readonly property int feedCount: activityFeed.count
     // The assistant takes a question when it runs; the row offers setting up a model when none is.
     readonly property bool canAsk: !!assistant && assistant.active
+    readonly property bool showFeedRail: canAsk && !threadShown && !state.pendingInput && !dragging
+    readonly property Item fieldTop: feedRail.visible ? feedRail : search
     // A one-shot choice for the first message; opening or using the picker does not make a thread.
     property string nextChatModel: ''
     readonly property var nextChatResponse: nextChatModel ? ({ model: nextChatModel }) : ({})
@@ -66,11 +68,13 @@ Item {
     // The tools are a sheet under the info widgets. At rest it shows the search and the pinned
     // tiles; it opens over the widgets for the whole catalog, and stays open while it is in use.
     property bool expanded: false
-    readonly property bool open: !sidebar.sheetRests || expanded || !resting || search.activeFocus || !!search.text
+    // A keyboard-focused catalog stays in the same position while the Stash covers it.
+    property bool heldOpen: false
+    readonly property bool open: !sidebar.sheetRests || expanded || heldOpen || !resting || search.activeFocus || !!search.text
     // Over the widgets: the sheet is open or the drop plan is shown.
     readonly property bool covering: open || dragging
     // At rest: the grip and what waits on top, the pinned tools, and the field at the bottom.
-    readonly property real restingHeight: sidebar.sheetRests ? sheetTop.implicitHeight + restingTools.implicitHeight + Metrics.space3 + search.height : height
+    readonly property real restingHeight: sidebar.sheetRests ? sheetTop.implicitHeight + restingTools.implicitHeight + Metrics.space3 + search.height + (feedRail.visible ? feedRail.height + Metrics.space1 : 0) : height
     objectName: 'sidebar-catalog'
 
     function collapse() {
@@ -173,6 +177,15 @@ Item {
             openCurrent();
     }
     // Leaves a thread or the list of threads for the journal.
+    function backFromThreadList() {
+        if (threadId && assistant && assistant.conversations && assistant.conversations[threadId]) {
+            openThread(threadId);
+            Qt.callLater(() => threadView.field.forceActiveFocus(Qt.TabFocusReason));
+        } else {
+            leaveThread();
+            Qt.callLater(() => { if (search.visible) search.forceActiveFocus(Qt.TabFocusReason); });
+        }
+    }
     function leaveThread() {
         threadId = '';
         showFeed();
@@ -225,7 +238,7 @@ Item {
     }
     Shortcut {
         sequence: 'Ctrl+F'
-        enabled: root.visible
+        enabled: root.visible && root.enabled
         onActivated: { root.showCatalog(); search.forceActiveFocus(); search.selectAll(); }
     }
     // A round icon button with its name in a tooltip: the panel's quiet way to offer a place.
@@ -444,37 +457,26 @@ Item {
             placeholderText: root.canAsk ? root.t('Ask Pentad or find a tool…') : root.t('Find a tool or action…')
             accessibleName: root.canAsk ? root.t('Message Pentad, or search tools by name, category or keyword') : root.t('Search tools by name, category or keyword')
             leftPadding: 48
-            rightPadding: Metrics.space2 + (feedModelButton.visible ? feedModelButton.width + Metrics.space2 : 0) + (text ? 36 : 0)
+            rightPadding: Metrics.space2 + actionInset + (text ? 36 : 0)
+            readonly property bool canOpenTool: !!text.trim() && results.currentIndex >= 0
+                && !!root.rows[results.currentIndex] && !!root.rows[results.currentIndex].manifest
+            actionMode: !root.showFeedRail ? '' : (!text.trim() || root.enterAsks ? 'send' : canOpenTool ? 'open' : 'send')
+            actionName: actionMode === 'open' ? root.t('Open selected tool') : root.t('Send')
+            actionObjectName: 'sidebar-start-send'
+            actionEnabled: !feedResponsePanel.opened && !!text.trim() && (root.enterAsks || canOpenTool)
+            onPrimaryAction: if (actionMode === 'open') root.openCurrent(); else if (root.enterAsks) root.ask()
             surfaceName: 'sidebar-search-surface'
             text: root.state.searchQuery
             onTextChanged: root.state.searchQuery = text
-            // A message to Pentad first, a search second: the loupe stays only where there is no chat.
             Glyph { objectName: 'sidebar-field-mark'; x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search' }
             SidebarButton {
+                id: clearSearchButton
                 visible: !!search.text
-                anchors { right: feedModelButton.visible ? feedModelButton.left : parent.right; verticalCenter: parent.verticalCenter; rightMargin: Metrics.space1 }
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Math.max(Metrics.space1, search.actionInset) }
                 width: 32; text: ''; accessibleName: root.t('Clear search')
-                background: ContinuousSurface { fill: parent.visualFocus || parent.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusTag }
+                background: ContinuousSurface { fill: clearSearchButton.visualFocus || clearSearchButton.hovered ? Theme.tokens.surfaceOverlay : 'transparent'; extent: Metrics.radiusTag }
                 Glyph { anchors.centerIn: parent; symbol: 'media/close'; pixelSize: Metrics.panelIcon }
                 onClicked: { root.state.searchQuery = ''; search.forceActiveFocus(); }
-            }
-            PentadButton {
-                id: feedModelButton
-                objectName: 'sidebar-start-model-picker'
-                anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
-                visible: root.showFeedModel
-                width: Math.min(implicitWidth, search.width * 0.44)
-                controlHeight: Metrics.controlSmall
-                variant: 'quiet'
-                text: feedResponsePanel.currentChoice ? feedResponsePanel.currentChoice.model : root.t('Choose a model')
-                accessibleName: feedResponsePanel.currentChoice ? root.t('Model: {model}. Choose another', { model: feedResponsePanel.currentChoice.model }) : text
-                function showModels() {
-                    if (root.hasProviders) feedResponsePanel.open('model');
-                    else if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
-                }
-                onClicked: showModels()
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) showModels(); }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) showModels(); }
             }
             Keys.onDownPressed: root.moveSelection(1)
             Keys.onUpPressed: root.moveSelection(-1)
@@ -487,12 +489,27 @@ Item {
                 else event.accepted = false;
             }
         }
+        AssistantComposerRail {
+            id: feedRail
+            anchors { left: parent.left; right: parent.right; bottom: search.top; bottomMargin: visible ? Metrics.space1 : 0 }
+            visible: root.showFeedRail
+            services: root.sidebar.services
+            modelName: feedResponsePanel.currentChoice ? feedResponsePanel.currentChoice.model : ''
+            modelObjectName: 'sidebar-start-model-picker'
+            threadsObjectName: 'sidebar-show-chats'
+            showModel: root.showFeedModel
+            onPickModel: {
+                if (root.hasProviders) feedResponsePanel.open('model');
+                else if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
+            }
+            onBrowseThreads: root.showThreads()
+        }
         ThreadResponsePanel {
             id: feedResponsePanel
             objectName: 'sidebar-start-model-menu'
             z: 20
-            anchors { left: parent.left; right: parent.right; bottom: search.top; bottomMargin: Metrics.space2 }
-            height: Math.max(0, Math.min(implicitHeight, search.y - sheetTop.height - Metrics.space2))
+            anchors { left: parent.left; right: parent.right; bottom: root.fieldTop.top; bottomMargin: Metrics.space2 }
+            height: Math.max(0, Math.min(implicitHeight, root.fieldTop.y - sheetTop.height - Metrics.space2))
             services: root.sidebar.services
             standalone: true
             sections: [{ key: 'model', label: root.t('Model') }]
@@ -509,7 +526,7 @@ Item {
         Item {
             id: openTools
             objectName: 'sidebar-open-tools'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: search.top; bottomMargin: Metrics.space3 }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.fieldTop.top; bottomMargin: Metrics.space3 }
             readonly property bool shown: root.open && !root.feedShown && !root.threadShown
             opacity: shown ? 1 : 0
             visible: opacity > 0
@@ -1001,7 +1018,7 @@ Item {
         Item {
             id: feedPage
             objectName: 'sidebar-feed-page'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: search.top; bottomMargin: Metrics.space3 }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.fieldTop.top; bottomMargin: Metrics.space3 }
             opacity: root.feedShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
@@ -1080,20 +1097,6 @@ Item {
                             root.filtering = !root.filtering;
                             if (!root.filtering)
                                 activityFeed.filter = 'all';
-                        }
-                    }
-                    IconButton {
-                        objectName: 'sidebar-show-chats'
-                        visible: root.canAsk && root.threadCount > 0
-                        symbol: 'tools/chat-bubble'
-                        accessibleName: root.t('Chats · {count}', { count: root.threadCount })
-                        onClicked: root.showThreads()
-                        Rectangle {
-                            visible: root.peek && root.peek.kind === 'thread'
-                            x: parent.width / 2 + Metrics.space1
-                            y: Metrics.space2
-                            width: 8; height: 8; radius: Metrics.radiusPill
-                            color: Theme.tokens.warning
                         }
                     }
                     IconButton {
@@ -1242,12 +1245,14 @@ Item {
                 threadId: root.threadId
                 onBack: root.leaveThread()
                 onRemoved: root.leaveThread()
+                onBrowseThreads: root.showThreads()
             }
             ThreadList {
                 anchors.fill: parent
                 visible: root.page === 'chats'
                 services: root.sidebar.services
-                onBack: root.leaveThread()
+                fromThread: !!root.threadId
+                onBack: root.backFromThreadList()
                 onOpenThread: id => root.openThread(id)
                 onNewThread: root.newThread()
             }

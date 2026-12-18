@@ -197,3 +197,14 @@ export function threadRows(conversations, busy, text) {
     })
     .sort((a, b) => b.at - a.at);
 }
+
+// Partition the same feed rows for both the list and the composer badges. Each thread has one
+// status: threadStatus already gives waiting/held priority over an in-flight reply.
+export function groupThreadRows(threads) {
+  const groups = { needs: [], working: [], done: [] };
+  for (const row of Array.isArray(threads) ? threads : []) {
+    if (row && (row.status === 'needs' || row.status === 'working' || row.status === 'done'))
+      groups[row.status].push(row);
+  }
+  return groups;
+}

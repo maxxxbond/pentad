@@ -43,6 +43,12 @@ Shelf is now called Stash. Only the user-visible name changed; the widget id `pe
 
 In `window` mode the shortcut focuses the open window instead of hiding it.
 
+In the left panel, pull the short line under the Stash strip down to reveal the same list over
+the conversation. The line snaps shut, halfway or to the bottom. Click the line to peek or
+close, or use Up/Down, Home/End and Escape when it has focus. The strip's item count opens the
+full sheet in place. Closing returns to the same conversation and draft. This route does not
+change the global shortcut, the standalone window mode or the saved Stash settings.
+
 ### Overlay and window
 
 `interface.stashWindow` is `'overlay'` (default) or `'window'`; the header button detaches the overlay into a window or attaches it back. The query, filter, selection, unsent draft, scroll position and expanded days live in `services.stash` (`StashController`), so switching mode keeps them.
