@@ -11,6 +11,8 @@ import "../../logic/wallpaper.mjs" as Rules
 FocusScope {
     id: root
     property var images: []
+    // Frames of the videos among `images` (services.wallpaper.stills), shown in their place.
+    property var stills: ({})
     property string current: ""
     property var screens: []
     property string target: ""
@@ -147,7 +149,8 @@ FocusScope {
                         id: thumb
                         objectName: "wallpaperThumb"
                         anchors.fill: parent
-                        source: root.fileUrl(card.modelData)
+                        readonly property string still: Rules.isVideoPath(card.modelData) ? (root.stills[card.modelData] || "") : card.modelData
+                        source: still ? root.fileUrl(still) : ""
                         sourceSize: Qt.size(320, 200)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -159,8 +162,9 @@ FocusScope {
                     }
                     PentadIcon {
                         anchors.centerIn: parent
-                        visible: thumb.status === Image.Error
-                        source: Qt.resolvedUrl("../../assets/icons/tabler/photo-symbolic.svg")
+                        visible: thumb.status === Image.Error || thumb.still === ""
+                        source: Qt.resolvedUrl(Rules.isVideoPath(card.modelData) ? "../../assets/icons/tabler/video-symbolic.svg"
+                            : "../../assets/icons/tabler/photo-symbolic.svg")
                         pixelSize: Metrics.statusIcon
                         color: Theme.tokens.textMuted
                         Accessible.ignored: true
@@ -192,7 +196,27 @@ FocusScope {
                         }
                     }
                 }
+                // A live wallpaper (a video or a GIF) carries a play mark, since its still looks like any picture.
                 Rectangle {
+                    objectName: "wallpaperLiveMark"
+                    visible: Rules.isLivePath(card.modelData)
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.margins: checkMark.anchors.margins
+                    width: checkMark.width
+                    height: checkMark.height
+                    radius: width / 2
+                    color: Theme.tokens.surface
+                    PentadIcon {
+                        anchors.centerIn: parent
+                        source: Qt.resolvedUrl("../../assets/icons/material/media/play-arrow-symbolic.svg")
+                        pixelSize: Metrics.panelIcon
+                        color: Theme.tokens.textMuted
+                        Accessible.ignored: true
+                    }
+                }
+                Rectangle {
+                    id: checkMark
                     objectName: "wallpaperCheck"
                     visible: card.selected
                     anchors.top: parent.top

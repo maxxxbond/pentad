@@ -2490,7 +2490,7 @@
     "the file is outside the allowed folder": "файл лежить поза дозволеною текою",
     "The files written before it were restored.": "Файли, записані до того, відновлено.",
     "the folder is not writable": "тека недоступна для запису",
-    "The gallery, random and next wallpaper take images from here.": "Звідси беруться зображення для галереї, випадкових і наступних шпалер.",
+    "The gallery, random and next wallpaper take pictures from here, and also videos and GIFs, which play muted. A video pauses under a fullscreen window and during a game.": "Звідси галерея, випадкові й наступні шпалери беруть зображення, а також відео й GIF, які грають без звуку. Відео стає на паузу під вікном на весь екран і під час гри.",
     "the Hyprland config": "конфігурації Hyprland",
     "The keyring is off in safe mode.": "Сховище ключів вимкнене в безпечному режимі.",
     "The keyring is unavailable. It needs secret-tool and a Secret Service.": "Сховище ключів недоступне. Потрібні secret-tool і служба ключів.",

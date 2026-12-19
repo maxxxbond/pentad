@@ -621,6 +621,7 @@ SettingsRow {
             // choices made meanwhile are ignored instead.
             enabled: wallpaper !== null
             images: wallpaper ? wallpaper.images : []
+            stills: wallpaper ? wallpaper.stills : ({})
             // Every-screen choices go through the settings controller (pending, undo); a single
             // screen's choice edits the per-screen map directly.
             current: target === "" ? WallpaperRules.expandHome(String(field.displayed || ""), home)

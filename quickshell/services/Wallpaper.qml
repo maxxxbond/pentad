@@ -11,7 +11,9 @@ import qs.theme
 // Pentad's own wallpaper: which image each screen shows, the folder the picker browses,
 // accent candidates sampled from the shared image and, when the tint is "theme", copies of
 // the images recolored toward the current theme (cached, rebuilt when the theme changes).
-// The background windows only render; this object decides.
+// A video wallpaper is drawn as a still frame (taken once with ffmpeg and cached) wherever an image
+// is needed, and played over it by the background window; without ffmpeg it plays with no still,
+// and the accent stays as it was. The background windows only render; this object decides.
 QtObject {
     id: root
     required property var config
@@ -23,6 +25,7 @@ QtObject {
     property string helperPath: ''
     readonly property string home: Quickshell.env('HOME') || ''
     readonly property string cacheRoot: (Quickshell.env('XDG_CACHE_HOME') || home + '/.cache') + '/pentad/wallpapers'
+    readonly property string stillRoot: cacheRoot + '/stills'
     readonly property var document: config.documents.wallpaper || Rules.wallpaperDefaults
     readonly property var theme: config.documents.theme
     // The theme as it will look: an automatic appearance resolved to light or dark, and a palette change
@@ -47,11 +50,16 @@ QtObject {
 
     function pathFor(output) { return Rules.expandHome(Rules.wallpaperFor(document, output), home) || builtinPath; }
 
-    // What a screen actually draws: the recolored copy while one is ready, else the original.
+    // The picture that stands for a wallpaper: the file itself, or for a video its frame ('' until made).
+    function stillFor(path) { return Rules.isVideoPath(path) ? (stills[path] || '') : path; }
+    // The file a screen plays over the still: the video or GIF, '' for a plain picture.
+    function liveFor(path) { return Rules.isLivePath(path) ? path : ''; }
+
+    // What a screen actually draws: the recolored copy while one is ready, else the still.
     function displayPathFor(output) {
-        const original = pathFor(output);
-        if (!original || document.tint !== 'theme') return original;
-        return tinted[original] || original;
+        const still = stillFor(pathFor(output));
+        if (!still || document.tint !== 'theme') return still;
+        return tinted[still] || still;
     }
 
     function save(next) {
@@ -62,7 +70,7 @@ QtObject {
 
     function set(path, output) {
         const absolute = Rules.fileUrlToPath(path);
-        if (!absolute || !Rules.isImagePath(absolute)) { error = 'Not an image: ' + absolute; return ''; }
+        if (!absolute || !Rules.isWallpaperPath(absolute)) { error = 'Not a picture or a video: ' + absolute; return ''; }
         return save(Rules.withWallpaper(document, Rules.collapseHome(absolute, home), output || ''));
     }
     function step(action, output) {
@@ -74,7 +82,7 @@ QtObject {
     function chooseFile(output) {
         if (!filePicker) return false;
         return filePicker.pick({ title: 'Choose wallpaper', multiple: false,
-            filters: ['Images (' + Rules.imageExtensions.map(function(ext) { return '*.' + ext + ' *.' + ext.toUpperCase(); }).join(' ') + ')'],
+            filters: ['Pictures and videos (' + Rules.wallpaperExtensions.map(function(ext) { return '*.' + ext + ' *.' + ext.toUpperCase(); }).join(' ') + ')'],
             done: function(result) {
                 if (result.ok && result.uris && result.uris.length) root.set(result.uris[0], output || '');
                 else if (!result.ok && !result.cancelled) root.error = result.reason || 'The file chooser failed.';
@@ -83,7 +91,7 @@ QtObject {
 
     property FolderListModel folder: FolderListModel {
         folder: root.safeMode || !root.directory ? '' : 'file://' + root.directory
-        nameFilters: Rules.imageExtensions.concat(Rules.imageExtensions.map(function(ext) { return ext.toUpperCase(); }))
+        nameFilters: Rules.wallpaperExtensions.concat(Rules.wallpaperExtensions.map(function(ext) { return ext.toUpperCase(); }))
             .map(function(ext) { return '*.' + ext; })
         showDirs: false
         showDotAndDotDot: false
@@ -129,7 +137,7 @@ QtObject {
 
     // Accent candidates for the shared image. Median-cut buckets hold about equal pixel
     // counts, so the quantized colors stand in for an evenly weighted sample of the image.
-    readonly property string samplePath: sharedPath
+    readonly property string samplePath: stillFor(sharedPath)
     property string sampledPath: ''
     property var candidates: []
     property var lastPixels: null
@@ -203,9 +211,10 @@ QtObject {
     }
     // True while a recoloured copy of `original` in the colours to come is still being made.
     function tintComing(original) {
-        if (document.tint !== 'theme' || !original) return false;
-        if (tintProcess.running && tintProcess.job && tintProcess.job.original === original) return true;
-        return tintQueue.some(function(job) { return job.original === original; });
+        const still = stillFor(original);
+        if (document.tint !== 'theme' || !still) return false;
+        if (tintProcess.running && tintProcess.job && tintProcess.job.original === still) return true;
+        return tintQueue.some(function(job) { return job.original === still; });
     }
     // True while the colours a recoloured wallpaper needs are not known yet: a new image is being
     // sampled for its accent, or that accent is being saved. A screen keeps its picture meanwhile.
@@ -226,7 +235,8 @@ QtObject {
         if (document.tint !== 'theme') return [];
         const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
             .filter(function(path) { return path; })
-            .map(function(path) { return Rules.expandHome(path, root.home); });
+            .map(function(path) { return root.stillFor(Rules.expandHome(path, root.home)); })
+            .filter(function(path) { return path; });
         return paths.filter(function(path, index) { return paths.indexOf(path) === index; });
     }
     onWantedTintsChanged: refreshTint()
@@ -285,5 +295,56 @@ QtObject {
         pruneProcess.command = ['find', cacheRoot, '-maxdepth', '1', '-type', 'f', '-name', prefix + '-*',
             '!', '-name', job.target.split('/').pop(), '-delete'];
         pruneProcess.running = true;
+    }
+
+    // Frames of the videos in the folder and on the screens, made one at a time with ffmpeg into
+    // stillRoot and reused across sessions. A missing ffmpeg stops the queue for this session.
+    property var stills: ({})
+    property var stillQueue: []
+    property var stillFailed: ({})
+    property string stillError: ''
+    readonly property var wantedStills: preview || safeMode ? [] : Rules.videosNeedingStills(
+        [document.path].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
+            .filter(function(path) { return path; })
+            .map(function(path) { return Rules.expandHome(path, root.home); }), folderImages)
+    onWantedStillsChanged: refreshStills()
+    function refreshStills() {
+        if (stillError !== '') return;
+        const queue = wantedStills.filter(function(path) { return !root.stills[path] && !root.stillFailed[path]; });
+        stillQueue = queue;
+        if (!stillProcess.running) nextStill();
+    }
+    function nextStill() {
+        if (!stillQueue.length || stillError !== '') return;
+        const video = stillQueue[0];
+        stillQueue = stillQueue.slice(1);
+        const target = Rules.stillTarget(stillRoot, Qt.md5(video));
+        stillProcess.job = { video: video, target: target };
+        // A second in, past a fade from black; a clip shorter than that gives its first frame.
+        stillProcess.command = ['sh', '-c', 'command -v ffmpeg >/dev/null || exit 127; mkdir -p "$0" && { [ -s "$2" ] || { '
+            + 'ffmpeg -nostdin -loglevel error -y -ss 1 -i "$1" -frames:v 1 -vf "scale=1920:-2" "$2.part.jpg"; '
+            + '[ -s "$2.part.jpg" ] || ffmpeg -nostdin -loglevel error -y -i "$1" -frames:v 1 -vf "scale=1920:-2" "$2.part.jpg"; '
+            + '[ -s "$2.part.jpg" ] && mv -f "$2.part.jpg" "$2"; }; }', root.stillRoot, video, target];
+        stillProcess.running = true;
+    }
+    property Process stillProcess: Process {
+        property var job: null
+        stdout: StdioCollector {}
+        stderr: StdioCollector { id: stillErrors }
+        onExited: function(code) {
+            const job = stillProcess.job;
+            stillProcess.job = null;
+            if (job && code === 0) {
+                root.stills = Object.assign({}, root.stills, { [job.video]: job.target });
+            } else if (job && code === 127) {
+                root.stillError = 'ffmpeg is not installed.';
+                root.stillQueue = [];
+                return;
+            } else if (job) {
+                root.stillFailed = Object.assign({}, root.stillFailed, { [job.video]: true });
+                console.warn('Wallpaper: no frame from ' + job.video + ': ' + stillErrors.text.trim());
+            }
+            Qt.callLater(root.nextStill);
+        }
     }
 }
