@@ -2,108 +2,40 @@
 
 ## [0.4.0](https://github.com/maxxxbond/pentad/compare/v0.3.3...v0.4.0) (2026-12-19)
 
+### Highlights
 
-### Features
+* **Ask Pentad.** The left panel has a chat with Pentad. Ask it to change a setting, open a tool or run a file job: it can only use Pentad's own actions, shows what it is about to do, and anything that matters waits for your click. Every settings change, yours or its, goes into a journal you can undo. Use a local Ollama (one click when it runs) or any model you set up in Settings → Behavior → Models, and pick the model right from the chat field. Don't want a chat? Turn it off in Settings → Widgets → Left panel.
+* **A left panel that reads like a journal.** Tool jobs, results and chats sit in one Activity feed, older days fold behind their headings, and the Stash opens as a curtain from one line at the top.
+* **Games, start to finish.** A screen for games with always full screen, and full-screen games scan out directly. A game's page in the hub shows its art and colour, quests, Steam achievements, the ProtonDB rating, the Proton version and launch options. Pentad backs up saves before the first start after a game or Proton update, and explains crashes and stutters.
+* **Replays you want to watch.** Moments on the clip timeline with their own icons, a band of rounds and deaths, a killcam after a death a game adapter reports, buffers of one or two hours on disk, a friend's angle beside yours, per-game Don't record and quality, and clips sent to your phone through a QR code.
+* **Switch and move windows faster.** Alt+Tab shows recent windows and stacks of the same app, and the Board has big places to drop a window on. The Ring opens an action menu at the pointer, with a shelf for files and the clipboard beside it.
 
-* **appearance:** give btop, lazygit and yazi the Pentad palette ([#111](https://github.com/maxxxbond/pentad/issues/111)) ([8d36f03](https://github.com/maxxxbond/pentad/commit/8d36f039c347b4db97bc87e83b200dc527cbe5dd))
-* **assistant:** chat assistant with safe actions, Activity feed and chats in the left panel ([2563224](https://github.com/maxxxbond/pentad/commit/256322486acc5ae4b60ebc10abe32c2c68e2c2ef))
-* **assistant:** configure and curate chat models in the panel ([2472ce9](https://github.com/maxxxbond/pentad/commit/2472ce9a84bcd9ef9ae4188c67bdbe4cd6314470))
-* **assistant:** open Pentad tools and run confirmed local file jobs ([b14eb2e](https://github.com/maxxxbond/pentad/commit/b14eb2ecf526f6a9b6c87d01157cfd9d35e143b2))
-* **board:** move the selected window to this output ([c0e715f](https://github.com/maxxxbond/pentad/commit/c0e715fa41baafba0468624fb582de66980fc661))
-* **center:** offer Focus, Timer and Record in the notch row ([8d79993](https://github.com/maxxxbond/pentad/commit/8d79993373152f62caf56221cfb16143aeb8cfe5))
-* **center:** resume the last song and keep your own music sources ([4ba49a1](https://github.com/maxxxbond/pentad/commit/4ba49a1362678b0437c254184e6a9046cac14c63))
-* **compositor:** run on Niri, Sway and MangoWC through one compositor service ([be39e33](https://github.com/maxxxbond/pentad/commit/be39e33a10a3466f7186651c7bdff23a41f30084))
-* **control-center:** edit by dragging controls between panel and shelf ([8e0dd1a](https://github.com/maxxxbond/pentad/commit/8e0dd1a546acf74aeea99b8410ba0d5d201827e1))
-* **game-hub:** game page with art that steps out of its frame, the game's colour and quests ([73e3382](https://github.com/maxxxbond/pentad/commit/73e33824ead9560f3e4bd3908c3f4424f69eeeae))
-* **game-hub:** show Steam achievements without progress too ([c7ad222](https://github.com/maxxxbond/pentad/commit/c7ad2222047e8a7b69fecb54fcc09449cca9dc56))
-* **game-hub:** Steam achievements as a trophy shelf; pad settings key with the other hints ([28a8053](https://github.com/maxxxbond/pentad/commit/28a8053d99e051fa446f33dd1f4eef777d0aa5d9))
-* **games:** a screen for games and always full screen ([5d5cfd3](https://github.com/maxxxbond/pentad/commit/5d5cfd392769aa3b35a70125f73d1191f606b362))
-* **games:** back up saves before the first start after a game or Proton update ([6f792f1](https://github.com/maxxxbond/pentad/commit/6f792f1a6d9e98eb06dfdbe5dbb37a425223e4b7))
-* **games:** explain crashes and stutters ([4daab7d](https://github.com/maxxxbond/pentad/commit/4daab7d243267fe673fac595a26f62628a011e3b))
-* **games:** ProtonDB rating, Proton version and launch options on the game page ([4122d4e](https://github.com/maxxxbond/pentad/commit/4122d4e7a9eec4066891ced96c00fe2057aceb6f))
-* **games:** week in games card, break reminders between rounds, friends playing ([c6983e2](https://github.com/maxxxbond/pentad/commit/c6983e26ec3d05a967b42e1fa7a2c6abbc24a402))
-* **i18n:** update the Ukrainian translation ([360be40](https://github.com/maxxxbond/pentad/commit/360be4082f92e0e6ef2dfb90d770f619d3af6dcc))
-* **live:** graphical installer on the live ISO ([85d533e](https://github.com/maxxxbond/pentad/commit/85d533e0379e8b83773eef1b04e60d950cac2c94))
-* **network:** network page as an instrument, Tailscale and VPN pages, connection check ([667aa0a](https://github.com/maxxxbond/pentad/commit/667aa0abb3c718300626fa8bed11ec8bbd7d569a))
-* **replay:** clips to a phone, phone link with a QR code, moment tags in Replays ([bfb05e1](https://github.com/maxxxbond/pentad/commit/bfb05e1fb379ff46cc86a34417d362f856d33324))
-* **replay:** killcam after a death an adapter reports ([17ba1af](https://github.com/maxxxbond/pentad/commit/17ba1af02cb00b8f1370bbf02d80dc152220de71))
-* **replay:** moments on the clip timeline ([3a7f90c](https://github.com/maxxxbond/pentad/commit/3a7f90c64fd5b4a51b66e5da57df8e423fe0ea13))
-* **replay:** per-game Don't record and replay quality ([ec2e5d1](https://github.com/maxxxbond/pentad/commit/ec2e5d17d7b642297737bacc51c9e81ce80a261c))
-* **replay:** session-long buffers on disk, round and death band, a friend's angle ([10d74d4](https://github.com/maxxxbond/pentad/commit/10d74d4da2fa11c3bab811c6bf4417e453758095))
-* **settings:** live stand beside a widget's settings ([18fd08c](https://github.com/maxxxbond/pentad/commit/18fd08cbe6f925ec8fcaef4a1d2b370ecbea7707))
-* **sidebar:** Activity feed reads like a chat, no text is cut anywhere ([7508255](https://github.com/maxxxbond/pentad/commit/7508255fbb780a8f2169ac792b25b4f31fff2904))
-* **sidebar:** add an inline Stash curtain and chat composer rail ([b7476c6](https://github.com/maxxxbond/pentad/commit/b7476c6567d8435794e634dc09cfa42b44ce55f0))
-* **sidebar:** colour and weight in the journal ([2cefcc1](https://github.com/maxxxbond/pentad/commit/2cefcc1f7abe163578a7a0237efa1f6439dbc4e8))
-* **sidebar:** make the chat optional and the field read as a message ([129f626](https://github.com/maxxxbond/pentad/commit/129f626938929bb07bc37f0594781949a0fb0838))
-* **sidebar:** offer the local Ollama in one click when no model is set ([0a5d5f3](https://github.com/maxxxbond/pentad/commit/0a5d5f342a94f834b893ae50ca58e750a718fb7c))
-* **sidebar:** one-line Stash, panel opens on the Activity feed, field at the bottom ([4f9f02c](https://github.com/maxxxbond/pentad/commit/4f9f02c5d743af34204b13baac7a0e6eaa50ae21))
-* **sidebar:** quieter feed, no "Activity" header, places as icons ([beffe21](https://github.com/maxxxbond/pentad/commit/beffe21292d36a1e17ffe6a2d10f84b075f85190))
-* **sidebar:** switch the chat model from the field ([7a0318d](https://github.com/maxxxbond/pentad/commit/7a0318dad3802760772b7d33f55ba619c848e45c))
-* **sidebar:** the left panel reads as a journal ([d509019](https://github.com/maxxxbond/pentad/commit/d509019ae75cb74f79ae951f7d49bb5615d08f99))
-* **switching:** recent windows and app stacks in Alt+Tab, drop places in the Board ([0b9d3be](https://github.com/maxxxbond/pentad/commit/0b9d3be4feff100865b9b031444cea129c360202))
-* the Ring and a shelf at the pointer ([063eef8](https://github.com/maxxxbond/pentad/commit/063eef8ef79eaa86d261db34f2c76704e0e1b37f))
+### New
 
+* **Control center.** Edit mode lets you drag controls between the panel and a shelf of more controls.
+* **Network.** The network page shows the connection and its live speeds first, with pages for Tailscale and VPN and a connection check.
+* **Notch.** Focus, Timer and Record wait in the notch row, Focus and the timer use the focus band, and the idle player resumes your last song and keeps your own music sources.
+* **Settings.** A live stand shows the real widget beside its settings, and display edges snap while you drag them.
+* **Spotlight.** Quick Look for images and PDFs, several file results kept in the Stash at once, matches typed in another keyboard layout, and a search of Arch packages when nothing else matches. Spotlight opens at once and keeps your search when it reopens.
+* **Board.** Move the selected window to this screen, and save and reopen a work set without starting apps twice.
+* **Games.** A week in games card, break reminders between rounds, and friends who are playing.
+* **Other compositors.** Pentad also runs on Niri, Sway and MangoWC.
+* **Live ISO.** The live USB has a graphical installer.
+* **Terminal apps.** btop, lazygit and yazi take the Pentad palette.
+* **Translation.** The Ukrainian translation is up to date.
 
 ### Fixes
 
-* **assistant:** handle repeated catalog action envelopes ([ea79932](https://github.com/maxxxbond/pentad/commit/ea79932b98696947c459212c7e9bae065b8c6e24))
-* **assistant:** offer the model picker before the first message ([a15c6a3](https://github.com/maxxxbond/pentad/commit/a15c6a31b8d968a74a6e9aafe6164ace8feb314b))
-* **assistant:** undo only durable setting changes ([62fac8d](https://github.com/maxxxbond/pentad/commit/62fac8df22a4dc2ed625b6880d43c65a8599013d))
-* **bar:** no flash under the bar on hover, the island's neighbours stop overshooting ([21780d5](https://github.com/maxxxbond/pentad/commit/21780d557703a99db99bd94ea1dc11065175a2fa))
-* **bar:** overlays cover the bar again; even ends on the transparent bar ([283c7a2](https://github.com/maxxxbond/pentad/commit/283c7a253ac8bcf943538ca01bc2e3276272f5d2))
-* **bar:** prevent stats and player popups from overlapping ([0a53646](https://github.com/maxxxbond/pentad/commit/0a53646fdcb055ec5ea17509702e7dcd3d15a5ae))
-* **bar:** the bar no longer flattens for a frame when the notch's card gets shorter ([d210c81](https://github.com/maxxxbond/pentad/commit/d210c818a02b80ef27fe0f936eb251a0e954dfa0))
-* **catalogs:** clearer stop label for the phone link ([c0d5df2](https://github.com/maxxxbond/pentad/commit/c0d5df2c5d70855e59ea69c8dbd59eeb83c6ca4f))
-* **center:** cards beside the player keep off the notch's edge ([99fe706](https://github.com/maxxxbond/pentad/commit/99fe706ffa751f705d9ea1a3d6d5f27ee1957edc))
-* **center:** focus and the timer use the focus band in the notch again ([89a55a5](https://github.com/maxxxbond/pentad/commit/89a55a5d4f18ac3c37573604adb09ee4263ae0e2))
-* **center:** one style in the notch, focus as its own item ([cd54ae0](https://github.com/maxxxbond/pentad/commit/cd54ae035b8c29e00af78d9c6327e47601f54071))
-* **center:** starters in the notch row open, they no longer start ([7b29ff8](https://github.com/maxxxbond/pentad/commit/7b29ff806b525b75afe41b7d7b54e17b97d8870a))
-* **compositor:** keep MangoWC windows on a real tag and quiet the focus grab ([db01a71](https://github.com/maxxxbond/pentad/commit/db01a71a9f270cada207a5cc7cea2e9a02cea3e4))
-* **control-center:** keep pages responsive while devices are found ([1ab8fbe](https://github.com/maxxxbond/pentad/commit/1ab8fbe967e74f3dc1a78dded33201cd6eff4e78))
-* **control-center:** rest the probes of programs that are not installed ([bfb2097](https://github.com/maxxxbond/pentad/commit/bfb2097de01064378727f503ee529c8214e9e465))
-* **desktop:** stop Keep awake at once instead of after five seconds ([0d9754e](https://github.com/maxxxbond/pentad/commit/0d9754ebd485cebd4cd3087c0f8abbc343662105))
-* **game-hub:** no ring around the focused cover ([0f3e844](https://github.com/maxxxbond/pentad/commit/0f3e8446172298369bd0add5540aa432b3633c60))
-* **game-hub:** only Steam's own achievements on a game's page ([5750a6b](https://github.com/maxxxbond/pentad/commit/5750a6b8c7ec0bade967ae82a93b0aed1ae59606))
-* **game-hub:** quest numbers sat on their bar ([de45c97](https://github.com/maxxxbond/pentad/commit/de45c97c754502b00b8fd4ecfc8cce0683587366))
-* guard shell views found by the headless fixtures ([72ff72d](https://github.com/maxxxbond/pentad/commit/72ff72de94d02c1746c58cdb763d41d3d2c7a4ab))
-* keep the edit handle reachable and guard two teardown races ([c889778](https://github.com/maxxxbond/pentad/commit/c889778b7cfd8340739c330cf63abd4448c7a394))
-* **live:** larger first-start notice in the system's language, wait at most three minutes ([43e9588](https://github.com/maxxxbond/pentad/commit/43e95888078a99d388949e631f4381dcf8edad67))
-* **live:** start Pentad after the first-start update on installed systems ([6eb2898](https://github.com/maxxxbond/pentad/commit/6eb28987539a355add07b57c1f26562eb7820f57))
-* **menus:** close on leave where the compositor gives no cursor position ([e7eeb6d](https://github.com/maxxxbond/pentad/commit/e7eeb6d9fc90cf3e61ab26175b45667724340103))
-* **motion:** the opening spring starts from rest again ([815498e](https://github.com/maxxxbond/pentad/commit/815498e6dba27fb89c77fb52602f63698bc3047b))
-* **navigation:** a lost Super release no longer stops the tap from opening Spotlight ([97f7c18](https://github.com/maxxxbond/pentad/commit/97f7c18660b26a8143dc29608fe9c8b50c0c7dd0))
-* **pentad:** apply whole-repository audit fixes ([be05a43](https://github.com/maxxxbond/pentad/commit/be05a43a20f1af5a55dea8f3c75a1f50bb157a4b))
-* **pentad:** correct desktop status and add an opt-in baseline collector ([d8aee87](https://github.com/maxxxbond/pentad/commit/d8aee878e8ff508d2749b4fceb789120a25cd7a6))
-* **pentad:** harden common desktop actions and release tooling ([8fd78e4](https://github.com/maxxxbond/pentad/commit/8fd78e4db2a6dc7b0f6f388630b83db59c37ba72))
-* **pointer:** show the pointing hand over every bar, island, tray, workspace and list button ([1c039c5](https://github.com/maxxxbond/pentad/commit/1c039c56ddd2addb9af0b3c1d87c38ebf480a02a))
-* **popover:** open bar menus again ([75e12c0](https://github.com/maxxxbond/pentad/commit/75e12c0fbc3d3b00706cd2d0a33ddab2c74a9451))
-* **replay:** take a clip picture that is already in the cache ([6c07880](https://github.com/maxxxbond/pentad/commit/6c0788071a579e7e86007d42133d7a72423d07be))
-* **settings:** keep the final layout edit after closing ([79a9e8f](https://github.com/maxxxbond/pentad/commit/79a9e8f669cc288184c0bf8474b952d66753871b))
-* **settings:** show keyboard focus on the step scale and the day band ([b6c15a6](https://github.com/maxxxbond/pentad/commit/b6c15a6c38af906ded4ccf11264f102c13a3b5fe))
-* **shell:** keep notifications, tray and bar tiles from rebuilding ([2f72d5e](https://github.com/maxxxbond/pentad/commit/2f72d5ec92c4647deb965c2c080d4e2a84e9b7db))
-* **shell:** let fullscreen games scan out directly ([63fe491](https://github.com/maxxxbond/pentad/commit/63fe4914c3e11d02c4b1fd6d21d787610694808e))
-* **sidebar:** align the Activity feed, chat and chats list on the panel's lines ([8d7ae45](https://github.com/maxxxbond/pentad/commit/8d7ae4509246371e9f8ca582d1d5c5e2455806c0))
-* **sidebar:** keep a tall action card's words inside the card ([4fb355e](https://github.com/maxxxbond/pentad/commit/4fb355e8b79e433663e32afa26f7d2c891b64427))
-* **sidebar:** make the things to ask look tappable ([01c61fa](https://github.com/maxxxbond/pentad/commit/01c61fae80105061a04ba3e3806decbe1c4c651b))
-* **sidebar:** no model card error when the assistant is missing ([f7d877f](https://github.com/maxxxbond/pentad/commit/f7d877f72b29bd18a8cb64bd9ccad234f06396ca))
-* **sidebar:** open the left panel on the chat even when the journal is empty ([f4c0a21](https://github.com/maxxxbond/pentad/commit/f4c0a215d8394b2d21ea92a7ec2ab621203d9877))
-* **sidebar:** show the icon row's names above it, not over the field ([d4d9fe4](https://github.com/maxxxbond/pentad/commit/d4d9fe49393e8ee74f8ba618bc137306fa37e1b6))
-* **sidebar:** the island and Tool activity open the Activity feed again ([f290cb8](https://github.com/maxxxbond/pentad/commit/f290cb8c59aa8e4ab78817ba23d6aca866e0bf61))
-* **telemetry:** show incoming and outgoing rates separately ([55f6319](https://github.com/maxxxbond/pentad/commit/55f63198589ca8cb594b483e87d306f4cb49b9bc))
-* **tooltip:** plain label off the bar, no neck ([07284d0](https://github.com/maxxxbond/pentad/commit/07284d0e76f065576d204956aaad0f8cc7263222))
-* **ui:** keep action feedback in a stable button slot ([db47e3b](https://github.com/maxxxbond/pentad/commit/db47e3b268c881fb6c9982061ef640ec661327fa))
-* **ui:** restore pointer cues on clickable controls ([1b9a26f](https://github.com/maxxxbond/pentad/commit/1b9a26fbfd266d90fed620d4f912ae7348579534))
-
-
-### Performance
-
-* **config:** batch Shelf and Activities startup reads ([b962021](https://github.com/maxxxbond/pentad/commit/b9620211d4ba7326cee91a6645f42ba2d577981d))
-* **config:** batch Shelf and Activities startup reads ([28d16f7](https://github.com/maxxxbond/pentad/commit/28d16f7305f5eb8ceede11f9a777f70aa4b69a79))
-* **config:** batch Shelf and Activities startup reads (already applied as 588eed5) ([70cd3f9](https://github.com/maxxxbond/pentad/commit/70cd3f91ab42973159162c5d9d7dec6d50115ceb))
-* **island:** the island's widths and its bubble move with the screen's frames ([33515a5](https://github.com/maxxxbond/pentad/commit/33515a55ffbc429c0507eb3c61370b1569e51c47))
-* **motion:** an opening surface lands within a quarter of a second ([a8389ea](https://github.com/maxxxbond/pentad/commit/a8389ea54b388f63d34f64ab41e48dbf6ff13d3e))
-* **motion:** springs step with the screen, the notch spreads with the island ([b117aef](https://github.com/maxxxbond/pentad/commit/b117aef6219d7715394661d02d656f568cc27550))
-* **plugins:** stop watching the built-in widget manifests ([ecf1fe2](https://github.com/maxxxbond/pentad/commit/ecf1fe2cd921d159b07b9e62f651b39d4470abd6))
+* The island, the notch, the bar and menus move at your screen's own rate, an opening card lands within a quarter of a second, and the bar no longer flashes or flattens for a frame.
+* The pointing hand shows over every button on the bar, island, tray, workspaces and lists, and buttons keep their feedback in one place.
+* Control-center pages, Bluetooth included, stay responsive while devices are found, and probes rest for programs you don't have.
+* A tap on Super opens Spotlight again after a key release got lost.
+* Bar menus open again, overlays cover the transparent bar again, and the stats and player popups no longer overlap.
+* Keep awake stops at once instead of after five seconds.
+* Notifications, the tray and bar tiles no longer rebuild on every change, and the Shelf and Activities join the batched startup read (thanks to sarthakborse24).
+* The live session shows a larger first-start notice in your language and starts Pentad after its first update.
+* Network rates show incoming and outgoing traffic separately.
+* About 50 regressions fixed across the shell, tools, services and widgets, plus fixes from a review of the whole repository.
 
 ## [0.3.3](https://github.com/maxxxbond/pentad/compare/v0.3.2...v0.3.3) (2026-12-13)
 
