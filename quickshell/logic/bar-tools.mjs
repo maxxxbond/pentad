@@ -326,15 +326,16 @@ export function translateScript(options) {
   const ocr = recognize(options.languages);
   if (options.provider === 'google')
     return `${ocr}out=$(printf %s "$text" | trans -b :${target.slice(0, 2).toLowerCase()}) || exit 5; `
-      + 'printf %s "$out" | wl-copy; notify-send -a Pentad -- \'Translation copied\' "$out"';
-  // $1: the picked PNG, $2: the file holding the DeepL key.
+      + 'printf %s "$out" | wl-copy; printf %s "$out"';
+  // $1: the picked PNG, $2: the file holding the DeepL key. The translation goes to the clipboard and
+  // to stdout, which the shell draws over the picked area (shell/TranslationWindow.qml).
   return 'key=$(tr -d \'[:space:]\' < "$2" 2>/dev/null); [ -n "$key" ] || { notify-send -a Pentad \'DeepL\' \'Set an API key file in settings\'; exit 3; }; '
     + need(['curl', 'jq']) + ocr
     + 'case "$key" in *:fx) url=https://api-free.deepl.com/v2/translate;; *) url=https://api.deepl.com/v2/translate;; esac; '
     + 'out=$(printf \'header = "Authorization: DeepL-Auth-Key %s"\\n\' "$key" | '
     + `curl -sS --fail-with-body --max-time 20 -K - "$url" --data-urlencode "text=$text" -d target_lang=${target} | `
     + "jq -er '.translations[0].text') || { notify-send -a Pentad 'DeepL' 'Translation failed'; exit 5; }; "
-    + 'printf %s "$out" | wl-copy; notify-send -a Pentad -- \'Translation copied\' "$out"';
+    + 'printf %s "$out" | wl-copy; printf %s "$out"';
 }
 
 export function durationLabel(seconds, text) {

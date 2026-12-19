@@ -25,6 +25,9 @@ QtObject {
     property string scriptRequest: ""
     // Path of the enlarged capture shown by the magnifier window; empty when it is closed.
     property string magnifierSource: ""
+    // The last translation of a picked area, { text, area } with the area in compositor coordinates,
+    // shown over that area by shell/TranslationWindow.qml until closed; null otherwise.
+    property var translation: null
     readonly property string focusMarker: Tools.focusPath(Quickshell.env("HOME") || "")
     property bool telemetryEnabled: true
     property var cpuPrevious: null
@@ -648,6 +651,7 @@ QtObject {
                     root.closeMagnifier();
                     root.magnifierSource = output;
                 }
+                if (parts[1] === "translate" && output) root.translation = { text: output, area: root.toolArea };
                 commandFinished(requestId, { ok: true, reason: parts[1] === "capture" ? "choose" : "ok", message: output });
             }
             return;
@@ -730,6 +734,8 @@ QtObject {
             root.tailscaleEntry.execute();
         });
     }
+
+    function closeTranslation() { translation = null; }
 
     // Drop the enlarged capture and remove its file.
     function closeMagnifier() {
@@ -864,6 +870,7 @@ QtObject {
         } else if (kind === "qr-scan") {
             withFile(Tools.qrScript, [], "script:qr");
         } else if (kind === "translate") {
+            closeTranslation();
             const translate = config.translate || {};
             withFile(Tools.translateScript({ target: translate.target, provider: translate.provider, languages: languages }),
                 [Tools.expandHome(translate.keyFile || "", Quickshell.env("HOME") || "")], "script:translate");
