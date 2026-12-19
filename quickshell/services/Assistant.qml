@@ -238,7 +238,11 @@ QtObject {
 
     function handleReply(id, answer, round) {
         const reply = Tools.parseReply(answer);
-        let current = Talk.addAssistant(conversation(id), answer, reply.say);
+        if (reply.invalidEnvelope) {
+            put(Talk.addNote(conversation(id), text('The model sent an unreadable action. Nothing ran. Try again.')));
+            return;
+        }
+        let current = Talk.addAssistant(conversation(id), reply.canonical || answer, reply.say);
         put(current);
         const results = reply.rejected.map(entry => ({
                     action: entry.name,

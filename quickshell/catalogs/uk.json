@@ -2356,6 +2356,7 @@
     "{action} to {format}": "{action} у формат {format}",
     "Use attached files or choose them now. The originals stay unchanged.": "Використайте прикріплені файли або виберіть їх зараз. Оригінали не зміняться.",
     "Tool unavailable": "Інструмент недоступний",
+    "The model sent an unreadable action. Nothing ran. Try again.": "Модель надіслала нерозбірливу дію. Нічого не запущено. Спробуй ще раз.",
     "Could not start this tool.": "Не вдалося запустити інструмент.",
     "Could not read the chosen files.": "Не вдалося прочитати вибрані файли.",
     "These files do not match the selected tool, or could not be read.": "Ці файли не підходять для вибраного інструмента або їх не вдалося прочитати.",

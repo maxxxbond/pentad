@@ -228,25 +228,80 @@ function checkArgs(definition, args) {
   return { ok: true, args: out };
 }
 
-function envelopeText(text) {
-  const raw = String(text === undefined || text === null ? '' : text).trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(raw);
-  const body = fenced ? fenced[1] : raw;
-  const start = body.indexOf('{');
-  const end = body.lastIndexOf('}');
-  return start >= 0 && end > start ? body.slice(start, end + 1) : '';
+const MAX_ENVELOPE = 32 * 1024;
+const recoveredTools = new Set(['tools.find', 'tools.open', 'tools.run']);
+const looksLikeProtocol = /\{\s*"(?:say|actions)"\s*:/;
+
+function readEnvelope(text) {
+  try {
+    const value = JSON.parse(text);
+    return isObject(value) ? value : null;
+  } catch (error) {
+    return null;
+  }
 }
 
-// Reads the model's answer. Anything that is not a valid envelope is plain text with no actions.
-// Returns { say, actions: [{ name, args, tier }], rejected: [{ name, message }] }.
-export function parseReply(text) {
-  const plain = String(text === undefined || text === null ? '' : text).slice(0, MAX_SAY);
-  const body = envelopeText(text);
-  let envelope = null;
-  if (body) {
-    try { envelope = JSON.parse(body); } catch (error) { envelope = null; }
+// Find standalone objects even when a provider wraps its answer in prose or prints it twice.
+// A quote/escape-aware pass skips nested objects and braces inside strings.
+function objectEnd(raw, start) {
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  for (let i = start; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') quoted = false;
+    } else if (ch === '"') quoted = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i + 1;
   }
-  if (!isObject(envelope)) return { say: plain, actions: [], rejected: [] };
+  return -1;
+}
+
+function recoverEnvelope(raw) {
+  const starts = /^[ \t]*(?:\{|```[^\r\n]*)/gm;
+  let recovered = '';
+  let fence = '';
+  for (let match = starts.exec(raw); match; match = starts.exec(raw)) {
+    const line = match[0].trim();
+    if (line.startsWith('```')) {
+      if (!fence) fence = line.toLowerCase();
+      else if (line === '```') fence = '';
+      continue;
+    }
+    if (fence && fence !== '```' && fence !== '```json') return '';
+    const start = starts.lastIndex - 1;
+    const end = objectEnd(raw, start);
+    if (end < 0 || !/^[ \t]*(?:\r?\n|$)/.test(raw.slice(end))) return '';
+    starts.lastIndex = end;
+    const value = readEnvelope(raw.slice(start, end));
+    if (!value || typeof value.say !== 'string' || !Array.isArray(value.actions)) return '';
+    // Do not infer settings changes or other side effects from prose. Catalog execution always
+    // passes the same schema and native confirmation as a clean reply.
+    if (!value.actions.every(action => isObject(action) && recoveredTools.has(action.tool))) return '';
+    const candidate = JSON.stringify(value);
+    if (recovered && recovered !== candidate) return '';
+    recovered = candidate;
+  }
+  return fence ? '' : recovered;
+}
+
+// Returns display text and validated actions. Recover only one unambiguous catalog envelope.
+export function parseReply(text) {
+  const raw = String(text === undefined || text === null ? '' : text);
+  const plain = raw.slice(0, MAX_SAY);
+  const trimmed = raw.slice(0, MAX_ENVELOPE).trim();
+  const fenced = /^\`\`\`(?:json)?\s*([\s\S]*?)\s*\`\`\`$/i.exec(trimmed);
+  let envelope = raw.length <= MAX_ENVELOPE ? readEnvelope(fenced ? fenced[1] : trimmed) : null;
+  let recovered = '';
+  if (!envelope && looksLikeProtocol.test(trimmed)) {
+    recovered = raw.length <= MAX_ENVELOPE ? recoverEnvelope(trimmed) : '';
+    if (!recovered) return { say: '', actions: [], rejected: [], invalidEnvelope: true };
+    envelope = readEnvelope(recovered);
+  }
+  if (!envelope) return { say: plain, actions: [], rejected: [] };
   const say = typeof envelope.say === 'string' ? envelope.say.slice(0, MAX_SAY) : '';
   const list = Array.isArray(envelope.actions) ? envelope.actions : [];
   const out = [];
@@ -259,7 +314,7 @@ export function parseReply(text) {
     if (!checked.ok) { rejected.push({ name, message: checked.message }); continue; }
     out.push({ name, args: checked.args, tier: actions[name].tier });
   }
-  return { say, actions: out, rejected };
+  return Object.assign({ say, actions: out, rejected }, recovered ? { canonical: recovered } : null);
 }
 
 // The instructions sent with every request. English; the model answers in the person's language.
