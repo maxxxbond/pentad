@@ -8,6 +8,8 @@
 //   focusScreenShare    Do not disturb while the screen or a window is being shared.
 //   focusSchedule       Do not disturb every day between focusFrom and focusTo ("HH:MM", local time;
 //                       a range that passes midnight runs overnight).
+//   focusSummary        When automatic Do not disturb ends, one card counts the notifications it kept
+//                       off the screen (logic/notifications.mjs heldSummary).
 // A running focus session (services.focusSessions) is one more automatic reason, "focus-session", and
 // a game that has the screen (services.gameMode) is another, "game".
 //
@@ -25,6 +27,7 @@ export const focusDefaults = Object.freeze({
   focusSchedule: false,
   focusFrom: '22:00',
   focusTo: '07:00',
+  focusSummary: true,
 });
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -129,6 +132,7 @@ export function focusSettings(preferences) {
     schedule: flag('focusSchedule'),
     from: isTime(value.focusFrom) ? value.focusFrom : focusDefaults.focusFrom,
     to: isTime(value.focusTo) ? value.focusTo : focusDefaults.focusTo,
+    summary: flag('focusSummary'),
   };
 }
 

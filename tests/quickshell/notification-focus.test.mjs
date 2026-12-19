@@ -45,9 +45,10 @@ test('the settings list shows seen apps and apps with a rule once each, by name'
 });
 
 test('focus settings default to fullscreen and screen sharing, with an evening schedule off', () => {
-  assert.deepEqual(focusSettings({}), { fullscreen: true, screenShare: true, schedule: false, from: '22:00', to: '07:00' });
+  assert.deepEqual(focusSettings({}), { fullscreen: true, screenShare: true, schedule: false, from: '22:00', to: '07:00', summary: true });
+  assert.equal(focusSettings({ focusSummary: false }).summary, false);
   assert.deepEqual(focusSettings({ focusFullscreen: false, focusSchedule: true, focusFrom: '9:00', focusTo: '18:30' }),
-    { fullscreen: false, screenShare: true, schedule: true, from: '22:00', to: '18:30' });
+    { fullscreen: false, screenShare: true, schedule: true, from: '22:00', to: '18:30', summary: true });
   assert.equal(isTime('23:59'), true);
   assert.equal(isTime('24:00'), false);
   assert.equal(isTime('7:00'), false);

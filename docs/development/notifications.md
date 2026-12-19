@@ -28,6 +28,8 @@ Do not disturb also turns on by itself, without saving anything:
 
 Critical notifications still show their popup while automatic Do not disturb is active. The quick settings tile shows the reason. Turning the tile off snoozes only the current reason, so the next fullscreen window or the next evening starts it again. The rules live in `logic/notification-focus.mjs`.
 
+When automatic Do not disturb ends, `focusSummary` (on) shows one card for what it kept off the screen: why it was on ("While you played"), how many unread notifications arrived and the three apps that sent most of them. The card is written by the shell, never enters the center and opens the center when pressed; it is skipped when nothing was held, when everything was already read, and when the user's own switch is on. The controller marks such records `held` (never saved) and counts them with `heldSummary` in `logic/notifications.mjs`.
+
 ## Native API limits
 
 The pinned Quickshell 0.3.2 revision is `4f508be500dea6e5732cc3d50382a0048b17e7b1`. Its notification source passes timeout values in milliseconds despite a seconds comment in the public header; the adapter uses the observed milliseconds and the native expiry probe covers this.

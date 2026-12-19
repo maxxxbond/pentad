@@ -8,7 +8,9 @@ const REPEAT_WINDOW = 5 * 60 * 1000;
 const MAX_RETAINED = 24;
 const OFFLINE = { wireId: null, sender: null, actions: [], reply: null };
 // `focus` is automatic Do not disturb (logic/notification-focus.mjs): never saved, and critical
-// notifications still pop up while it holds.
+// notifications still pop up while it holds. A record it kept off the screen is marked `held`; when it
+// ends, effects.summary (optional) gets heldSummary() of the unread ones, and showSummary() puts one
+// card for them on screen.
 const EMPTY_STATE = { status: 'starting', dnd: false, focus: false, focusReason: '', history: [], popups: [], unread: 0 };
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const bounded = (value, max) => String(value || '').slice(0, max);
@@ -75,8 +77,24 @@ export function popupPolicy(preferences) {
   return { timeout: seconds * 1000, limit, style };
 }
 
+// The unread notifications automatic Do not disturb kept off the screen: how many, the apps that
+// sent the most of them (three at most) and how many other apps sent the rest.
+export function heldSummary(records) {
+  const held = (Array.isArray(records) ? records : []).filter((record) =>
+    isObject(record) && record.held === true && record.read !== true);
+  const counts = new Map();
+  held.forEach((record) => {
+    const app = String(record.app || '').trim() || 'Unknown app';
+    counts.set(app, (counts.get(app) || 0) + 1);
+  });
+  const apps = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map((entry) => entry[0]);
+  return { count: held.length, apps: apps.slice(0, 3), more: Math.max(0, apps.length - 3) };
+}
+
 export function createNotificationController(sessionId, scheduler, effects) {
   let state = Object.assign({}, EMPTY_STATE);
+  let summaryEnabled = true;
   let nextId = 1, disposed = false;
   const live = new Map(), ephemeral = new Map(), timers = new Map(), remaining = new Map(), deadlines = new Map();
   const generations = new Map(), presented = new Set(), hovered = new Set(), popupKeys = new Set();
@@ -163,6 +181,11 @@ export function createNotificationController(sessionId, scheduler, effects) {
   function quietNow(record) {
     return state.dnd || record.quiet === true || (state.focus && record.urgency !== 'critical' && record.through !== true);
   }
+  // Whether automatic Do not disturb, and nothing else, keeps this record off the screen.
+  function heldByFocus(record) {
+    return state.focus && !state.dnd && record.quiet !== true && record.urgency !== 'critical'
+      && record.through !== true && state.status === 'available' && openCenters.size === 0;
+  }
   function hasLivePopup(key) { return popupKeys.has(key); }
   function liveRecord(key) {
     const record = state.history.find((item) => item.key === key) || ephemeral.get(key);
@@ -227,6 +250,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
       }
       if (existing) ephemeral.delete(existing.key);
       const canPopup = state.status === 'available' && !quietNow(record) && openCenters.size === 0;
+      if (!canPopup && heldByFocus(record)) record.held = true;
       state = Object.assign({}, state, { history: [record].concat(state.history.filter((item) => item.key !== record.key)) });
       live.set(id, record);
       if (!canPopup) {
@@ -300,13 +324,46 @@ export function createNotificationController(sessionId, scheduler, effects) {
     setFocus: function(active, reason) {
       const focusReason = active ? String(reason || '') : '';
       if (state.focus === active && state.focusReason === focusReason) return;
-      const starting = active && !state.focus;
+      const starting = active && !state.focus, ending = !active && state.focus;
+      const endedReason = state.focusReason;
       state = Object.assign({}, state, { focus: active, focusReason });
+      if (ending) {
+        const summary = heldSummary(state.history);
+        if (state.history.some((record) => record.held))
+          state = Object.assign({}, state, { history: state.history.map((record) => {
+            if (!record.held) return record;
+            const copy = Object.assign({}, record); delete copy.held; return copy;
+          }) });
+        publish();
+        if (summaryEnabled && !state.dnd && summary.count > 0 && effects.summary)
+          effects.summary(Object.assign({ reason: endedReason }, summary));
+        return;
+      }
       if (!starting) { publish(); return; }
       const keys = Array.from(live.values()).filter((record) => popupKeys.has(record.key)
         && presented.has(record.key) && record.urgency !== 'critical').map((record) => record.key);
       keys.forEach((key) => retirePopup(key, 4));
       publish();
+    },
+    // Whether the end of automatic Do not disturb reports what it held (focusSummary).
+    setSummary: function(enabled) { summaryEnabled = enabled !== false; },
+    // One card the shell writes itself (the summary after automatic Do not disturb): it never enters
+    // the center, has no app behind it and replaces the previous one. Returns its key, or '' when
+    // popups cannot show now.
+    showSummary: function(input) {
+      if (disposed || state.status !== 'available' || state.dnd || state.focus || openCenters.size) return '';
+      ephemeral.forEach((record) => { if (record.summary) dropPopup(record.key, 4); });
+      const id = allocateId(), values = isObject(input) ? input : {};
+      const record = { key: String(sessionId) + '.summary.' + id, wireId: id, sender: null,
+        app: bounded(values.app || 'Pentad', 80), desktopEntry: '', category: '', icon: bounded(values.icon, 512),
+        image: '', title: bounded(values.title, 160), body: bounded(values.body, 4096), receivedAt: scheduler.wallNow(),
+        urgency: 'normal', transient: true, resident: false, read: true, actions: [], reply: null, repeat: 1,
+        summary: true };
+      ephemeral.set(record.key, record); live.set(id, record); presented.add(record.key); popupKeys.add(record.key);
+      remaining.set(record.key, popupTimeout);
+      const visible = state.history.filter((item) => popupKeys.has(item.key)).concat(Array.from(ephemeral.values()));
+      visible.slice(popupLimit).forEach((overflow) => { if (overflow.key !== record.key) retirePopup(overflow.key, 4); });
+      publish(); return record.key;
     },
     setCenterOpen: function(outputId, open) {
       if (open && openCenters.has(outputId)) return;
@@ -395,6 +452,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
           const copy = Object.assign({}, record, OFFLINE, { image: persistentImage(record.image) });
           delete copy.repeat;
           delete copy.quiet;
+          delete copy.held;
           return copy;
         }) };
     },

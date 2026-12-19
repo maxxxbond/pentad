@@ -74,6 +74,7 @@ export const defaults = {
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
+    focusSummary: focusDefaults.focusSummary,
     batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask',
     focusLength: 25, screenTime: true,
     gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
@@ -247,7 +248,7 @@ export function parseDocument(name, text) {
       if (value.welcomed !== undefined && typeof value.welcomed !== 'boolean') throw new Error('Invalid welcome flag');
       if (!validRules(value.notificationRules)) throw new Error('Invalid notification rules');
       if (!validImportant(value.importantNotifications)) throw new Error('Invalid important notification rules');
-      for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule'])
+      for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule', 'focusSummary'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');
       if (typeof value.batteryWarnings !== 'boolean') throw new Error('Invalid battery warnings toggle');
