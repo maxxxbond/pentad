@@ -80,6 +80,7 @@ Item {
     // Words dropped in from outside; sent with the next message, which then taints the thread.
     property bool outsideDraft: false
     readonly property alias field: replyField
+    readonly property alias responseMenuOpen: responsePanel.opened
     signal back
     signal browseThreads
     signal removed
@@ -490,6 +491,7 @@ Item {
         threadsObjectName: 'thread-show-chats'
         showModel: !!root.modelSettings
         showResponseSettings: !!root.modelSettings
+        modelMenuOpen: responsePanel.page === 'model'
         onPickModel: root.openResponse('model')
         onShowSettings: root.openResponse('settings')
         onBrowseThreads: root.browseThreads()

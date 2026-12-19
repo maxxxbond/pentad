@@ -84,6 +84,40 @@ ShellRoot {
                 stash.toggle();
                 root.check('global-shortcut-still-opens-standalone', !curtain.level && stash.visible);
                 stash.hide();
+                sidebar.services.assistant.active = false;
+                sidebar.services.plugins.catalog = [
+                    { manifest: { id: 'pentad.pdf', name: 'PDF tools', allowedSlots: ['sidebar-left'],
+                        tool: { category: 'Documents', execution: 'local', keywords: ['pdf'] } } },
+                    { manifest: { id: 'pentad.json', name: 'JSON formatter', allowedSlots: ['sidebar-left'],
+                        tool: { category: 'Data', execution: 'local', keywords: ['json'] } } },
+                    { manifest: { id: 'pentad.chat', name: 'Chat', allowedSlots: ['sidebar-left'],
+                        tool: { category: 'AI', execution: 'ai', keywords: ['assistant'] } } }
+                ];
+                sidebar.services.plugins.revision++;
+                catalog.searchField.text = 'Keep this draft';
+                const trigger = sidebar.get('sidebar-feed-tool-all');
+                root.check('tool-grid-is-available-with-a-draft-and-without-ai', trigger && trigger.visible);
+                if (trigger) {
+                    trigger.forceActiveFocus(Qt.TabFocusReason);
+                    root.pointer.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                }
+            } else if (root.step === 5) {
+                const palette = catalog.toolsPanel;
+                root.check('tool-grid-opens-the-full-grouped-drawer-without-ai-tools', palette.opened
+                    && palette.height === catalog.height && palette.width === catalog.width
+                    && palette.rows.length === 2 && palette.rows[0].section === 'Documents'
+                    && palette.rows[1].section === 'Data');
+                palette.searchField.text = 'json';
+                root.check('palette-search-keeps-the-chat-draft', palette.rows.length === 1
+                    && palette.rows[0].manifest.id === 'pentad.json' && catalog.searchField.text === 'Keep this draft');
+                root.pointer.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+            } else if (root.step === 6) {
+                root.check('enter-opens-the-matched-tool', sidebar.services.toolWorkspace.selectedTool === 'pentad.json'
+                    && !catalog.toolsPanel.opened);
+                const back = sidebar.get('sidebar-back-to-tools');
+                if (back) root.pointer.mouseClick(back, back.width / 2, back.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                root.check('tool-back-restores-the-untouched-draft', !sidebar.services.toolWorkspace.selectedTool
+                    && catalog.searchField.text === 'Keep this draft');
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(c => c.passed) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();
