@@ -32,12 +32,17 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   const Qt = { NoModifier: 0, ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
   for (const [, key] of handler.matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
   const moves = [];
-  const context = vm.createContext({ Qt, emojiMode: true, home: false, homeCount: 0, browseAll: false,
+  const context = vm.createContext({ Qt, emojiMode: true, home: false, homeTileCount: 0, browseAll: false,
+    activeContent: { resultList: { positionViewAtBeginning() {}, revealSelection() {} } },
     openMenu() { moves.push('menu'); },
     Search: { quickLookUri }, previewFile: null,
     resultKeys: { activeFocus: false, forceActiveFocus() { this.activeFocus = true; } },
     search: { cursorPosition: 3, length: 3, selectedText: '', forceActiveFocus() { context.resultKeys.activeFocus = false; } },
-    spotlight: { pending: false, page: 'results', move(delta) { moves.push(delta); }, showDetails() { moves.push('preview'); } },
+    spotlight: {
+      pending: false, page: 'results', results: Array.from({ length: 12 }, (_, i) => app(String(i))), selectedIndex: 0,
+      move(delta) { moves.push(delta); if (this.page === 'results') this.selectedIndex += delta; },
+      showDetails() { moves.push('preview'); },
+    },
     emojiGrid: { move(direction) { moves.push(direction); } },
   });
   function key(name, modifiers = 0) {
@@ -59,8 +64,8 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   context.spotlight.page = 'actions';
   key('Key_Down');
   assert.deepEqual(moves, ['down', 'right', 1], 'action-list navigation stays linear');
-  // Home: arrows walk the six tiles, ↓ drops to the rows, and ↓ on the last row opens all apps.
-  Object.assign(context, { home: true, homeCount: 9 });
+  // Home stays in the same list, including when crossing the old nine-item cutoff.
+  Object.assign(context, { home: true, homeTileCount: 6 });
   context.spotlight.page = 'results';
   context.spotlight.selectedIndex = 0;
   assert.equal(key('Key_Right'), true);
@@ -69,7 +74,16 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   assert.equal(context.spotlight.selectedIndex, 6, 'from the tiles ↓ goes to the first row');
   context.spotlight.selectedIndex = 8;
   key('Key_Down');
-  assert.equal(context.browseAll, true, '↓ past the last row lists all apps');
+  assert.equal(context.spotlight.selectedIndex, 9);
+  assert.equal(context.browseAll, false);
+  context.spotlight.selectedIndex = 11;
+  key('Key_Down');
+  assert.equal(context.spotlight.selectedIndex, 11, 'Down on the last result does not wrap');
+  context.spotlight.selectedIndex = 6;
+  key('Key_Up');
+  assert.equal(context.spotlight.selectedIndex, 0, 'Up returns to the tile header');
+  key('Key_Up');
+  assert.equal(context.spotlight.selectedIndex, 0, 'Up on the first tile does not wrap');
   assert.equal(key('Key_Tab'), true);
   assert.equal(moves.at(-1), 'menu', 'Tab opens the actions menu');
   context.home = false;

@@ -11,7 +11,6 @@ Item {
     required property var spotlight
     required property var services
     property bool pointerPicking: false
-    property color selectionEdge: Theme.tokens.textStrong
     readonly property bool emojiResults: spotlight.results.length > 0 && spotlight.results[0].category === 'emoji'
     readonly property bool wide: width >= 480
     readonly property bool showPreview: spotlight.selectedResult?.category === 'emoji' && height >= (wide ? 280 : 250)
@@ -95,7 +94,6 @@ Item {
                 extent: Metrics.radiusRow; clipContent: false
                 visible: cell.selected
                 fill: Theme.tokens.layerSelected
-                edge: root.selectionEdge; edgeWidth: Metrics.focusRing
             }
         }
         PentadText {

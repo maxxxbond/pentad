@@ -178,10 +178,10 @@ ShellRoot {
                     root.check('spotlight-section-label-is-not-a-result', root.spotlight.selectedIndex === 1);
                     const up = { key: Qt.Key_Up, modifiers: Qt.NoModifier, accepted: false };
                     host.handleKey(up);
-                    const one = root.find(host.contentItem, 'spotlight-outline-0');
-                    const two = root.find(host.contentItem, 'spotlight-outline-1');
-                    root.check('spotlight-up-outlines-only-current-row',
-                        up.accepted && root.spotlight.selectedIndex === 0 && !!one?.visible && one.edge.a > 0 && !two?.visible);
+                    const one = root.find(host.contentItem, 'spotlight-selected-fill-0');
+                    const two = root.find(host.contentItem, 'spotlight-selected-fill-1');
+                    root.check('spotlight-up-fills-only-current-row-without-a-border',
+                        up.accepted && root.spotlight.selectedIndex === 0 && !!one?.visible && one.edge.a === 0 && !two?.visible);
                 } else {
                     root.check('spotlight-fixture-has-result-rows', false);
                 }
@@ -227,9 +227,24 @@ ShellRoot {
                 ];
                 root.spotlight.selectedIndex = 0;
                 root.phase = 6; step.restart();
-            } else {
+            } else if (root.phase === 6) {
                 const pane = root.find(host.contentItem, 'spotlight-preview');
                 root.check('emoji-grid-keeps-its-own-preview', !!pane && !pane.visible);
+                root.spotlight.query = '';
+                root.spotlight.results = Array.from({ length: 28 }, (_, index) =>
+                    ({ id: 'app-' + index, category: 'app', title: 'App ' + index, icon: 'folder' }));
+                root.spotlight.history = { pinned: [], recent: root.spotlight.results.slice(0, 15) };
+                root.spotlight.selectedIndex = 0;
+                root.phase = 8; step.restart();
+            } else {
+                const heading = root.find(host.contentItem, 'spotlight-tile-heading');
+                const repeated = root.find(host.contentItem, 'spotlight-section-6');
+                root.check('spotlight-shows-one-recent-heading', heading?.visible && heading.text === 'Recent' && !repeated?.visible);
+                for (const index of [6, 7, 8, 9, 10]) {
+                    host.handleKey({ key: Qt.Key_Down, modifiers: Qt.NoModifier, accepted: false });
+                    root.check('spotlight-stays-in-home-on-down-to-' + index,
+                        root.spotlight.selectedIndex === index && !host.browseAll);
+                }
                 root.finish();
             }
         }
