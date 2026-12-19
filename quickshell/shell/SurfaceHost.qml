@@ -249,7 +249,9 @@ PanelWindow {
                         - popup.services.config.documents.layout.barHeight)
                 sourceComponent: popup.leftComponent
                 active: popup.leftPrepared && !!sourceComponent
-                asynchronous: !popup.buildAtOnce && !(popup.open && popup.shownSurface === 'left')
+                // Like the right drawer, keep the content synchronous. An interrupted incubation
+                // can leave this Loader in Error with its background still visible.
+                asynchronous: false
                 visible: popup.shownSurface === 'left'
             }
             Loader {
