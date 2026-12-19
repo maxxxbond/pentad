@@ -37,8 +37,9 @@ Item {
     readonly property bool showActivityFilter: showFeedControls && feedCount > 0
     // The assistant takes a question when it runs; the row offers setting up a model when none is.
     readonly property bool canAsk: !!assistant && assistant.active
-    readonly property bool showFeedRail: canAsk && !threadShown && !state.pendingInput && !dragging
+    readonly property bool showFeedRail: !threadShown && !state.pendingInput && !dragging && (canAsk || showFeedControls)
     readonly property Item fieldTop: feedRail.visible ? feedRail : search
+    readonly property Item composerTop: firstAttachments.visible ? firstAttachments : fieldTop
     // A one-shot choice for the first message; opening or using the picker does not make a thread.
     property string nextChatModel: ''
     readonly property var nextChatResponse: nextChatModel ? ({ model: nextChatModel }) : ({})
@@ -77,7 +78,11 @@ Item {
     // Over the widgets: the sheet is open or the drop plan is shown.
     readonly property bool covering: open || dragging
     // At rest: the grip and what waits on top, the pinned tools, and the field at the bottom.
-    readonly property real restingHeight: sidebar.sheetRests ? sheetTop.implicitHeight + restingTools.implicitHeight + Metrics.space3 + search.height + (feedRail.visible ? feedRail.height + Metrics.space1 : 0) : height
+    readonly property real restingHeight: sidebar.sheetRests
+        ? sheetTop.implicitHeight + restingTools.implicitHeight + Metrics.space3 + search.height
+            + (feedRail.visible ? feedRail.height + Metrics.space1 : 0)
+            + (firstAttachments.visible ? firstAttachments.height + Metrics.space1 : 0)
+        : height
     objectName: 'sidebar-catalog'
 
     function collapse() {
@@ -143,10 +148,12 @@ Item {
         page = 'chats';
         expanded = true;
     }
-    // Starts a thread with the search text as its first message.
+    // A first-message draft stays in the panel until the person sends it.
     function ask() {
-        const words = state.searchQuery.trim();
-        if (!words || !canAsk || feedResponsePanel.opened)
+        if (!canAsk || feedResponsePanel.opened || firstAttachments.menuOpened)
+            return;
+        const words = firstAttachments.outgoing(state.searchQuery);
+        if (!words)
             return;
         if (!modelReady) {
             if (sidebar.services.settings)
@@ -154,8 +161,19 @@ Item {
             return;
         }
         const id = assistant.start(nextChatResponse);
-        if (!id || !assistant.send(id, words, false))
+        if (!id)
             return;
+        const runner = firstAttachments.runner;
+        const files = firstAttachments.files;
+        if ((files.length && !runner.attach(id, files)) || !assistant.send(id, words, firstAttachments.links.length > 0)) {
+            assistant.forget(id);
+            if (files.length)
+                firstAttachments.notice = t('Could not attach the chosen files.');
+            return;
+        }
+        if (runner)
+            runner.discardDraft('');
+        firstAttachments.notice = '';
         nextChatModel = '';
         state.searchQuery = '';
         // The question and its answer show in the feed, as in a chat.
@@ -173,8 +191,8 @@ Item {
     // with the arrow keys; Ctrl+Enter always asks. Without a model Enter opens the first tool.
     readonly property bool enterAsks: modelReady && !keyboardSelection && !state.pendingInput
     function submit(event) {
-        if (feedResponsePanel.opened) return;
-        if (canAsk && state.searchQuery.trim() && (event.modifiers & Qt.ControlModifier || enterAsks))
+        if (feedResponsePanel.opened || firstAttachments.menuOpened) return;
+        if (canAsk && (state.searchQuery.trim() || firstAttachments.links.length) && (event.modifiers & Qt.ControlModifier || enterAsks))
             ask();
         else
             openCurrent();
@@ -255,6 +273,7 @@ Item {
         closeFeedMenus();
         if (wasOpen)
             return;
+        firstAttachments.close();
         feedResponsePanel.close();
         const point = button.mapToItem(sheet, button.alignEnd ? button.width - menu.width : 0, 0);
         menu.parent = sheet;
@@ -294,14 +313,25 @@ Item {
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.openFeedMenu(trigger); }
     }
     Component {
-        id: activityFilterButton
-        FeedMenuButton {
-            objectName: 'sidebar-journal-filter'
-            menu: filterMenu
-            alignEnd: true
-            symbol: 'tools/filter-list'
-            checked: activityFeed.filter !== 'all'
-            accessibleName: root.t('Filter activity')
+        id: feedAccessories
+        Row {
+            spacing: Metrics.space1
+            FeedMenuButton {
+                objectName: 'sidebar-feed-tool-all'
+                menu: quickToolsMenu
+                alignEnd: true
+                symbol: 'window/grid-view'
+                accessibleName: root.t('Tools')
+            }
+            FeedMenuButton {
+                objectName: 'sidebar-journal-filter'
+                visible: root.showActivityFilter
+                menu: filterMenu
+                alignEnd: true
+                symbol: 'tools/filter-list'
+                checked: activityFeed.filter !== 'all'
+                accessibleName: root.t('Filter activity')
+            }
         }
     }
     component Glyph: PentadIcon {
@@ -505,38 +535,25 @@ Item {
             accessibleName: root.canAsk ? root.t('Message Pentad, or search tools by name, category or keyword') : root.t('Search tools by name, category or keyword')
             leftPadding: 48
             rightPadding: Metrics.space2 + actionInset + (text ? 36 : 0)
+            attachments: firstAttachments
+            attachObjectName: 'sidebar-start-attach'
             readonly property bool canOpenTool: !!text.trim() && results.currentIndex >= 0
                 && !!root.rows[results.currentIndex] && !!root.rows[results.currentIndex].manifest
-            actionMode: !root.showFeedRail ? '' : (!text.trim() || root.enterAsks ? 'send' : canOpenTool ? 'open' : 'send')
+            actionMode: !root.canAsk || !root.showFeedRail ? '' : (!text.trim() || root.enterAsks ? 'send' : canOpenTool ? 'open' : 'send')
             actionName: actionMode === 'open' ? root.t('Open selected tool') : root.t('Send')
             actionObjectName: 'sidebar-start-send'
-            actionEnabled: !feedResponsePanel.opened && !!text.trim() && (root.enterAsks || canOpenTool)
+            actionEnabled: !feedResponsePanel.opened && !firstAttachments.menuOpened
+                && (canOpenTool || root.enterAsks && (!!text.trim() || firstAttachments.links.length > 0))
             onPrimaryAction: if (actionMode === 'open') root.openCurrent(); else if (root.enterAsks) root.ask()
             surfaceName: 'sidebar-search-surface'
             text: root.state.searchQuery
             onTextChanged: root.state.searchQuery = text
             Glyph {
                 objectName: 'sidebar-field-mark'
-                visible: !quickToolsButton.visible
+                visible: search.attachInset === 0
                 x: 14
                 anchors.verticalCenter: parent.verticalCenter
                 symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search'
-            }
-            FeedMenuButton {
-                id: quickToolsButton
-                objectName: 'sidebar-feed-tool-all'
-                visible: root.showFeedControls
-                x: Metrics.space2
-                anchors.verticalCenter: parent.verticalCenter
-                menu: quickToolsMenu
-                symbol: 'controls/add'
-                accessibleName: root.t('Tools')
-            }
-            // Activity still has filters if Chat is disabled and the model/Threads rail is absent.
-            Loader {
-                active: root.showActivityFilter && !feedRail.visible
-                sourceComponent: activityFilterButton
-                anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
             }
             SidebarButton {
                 id: clearSearchButton
@@ -552,7 +569,8 @@ Item {
             Keys.onReturnPressed: function(event) { root.submit(event); }
             Keys.onEnterPressed: function(event) { root.submit(event); }
             Keys.onEscapePressed: function(event) {
-                if (feedResponsePanel.opened) feedResponsePanel.back();
+                if (firstAttachments.menuOpened) firstAttachments.close();
+                else if (feedResponsePanel.opened) feedResponsePanel.back();
                 else if (text) root.state.searchQuery = '';
                 else if (root.sidebar.sheetRests && root.open) root.collapse();
                 else event.accepted = false;
@@ -567,13 +585,30 @@ Item {
             modelObjectName: 'sidebar-start-model-picker'
             threadsObjectName: 'sidebar-show-chats'
             showModel: root.showFeedModel
-            trailingControl: root.showActivityFilter && visible ? activityFilterButton : null
+            showThreads: root.canAsk
+            trailingControl: root.showFeedControls && visible ? feedAccessories : null
             onPickModel: {
+                firstAttachments.close();
                 root.closeFeedMenus();
                 if (root.hasProviders) feedResponsePanel.open('model');
                 else if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
             }
             onBrowseThreads: root.showThreads()
+        }
+        AssistantAttachments {
+            id: firstAttachments
+            objectName: 'sidebar-start-attachments'
+            anchors { left: parent.left; right: parent.right; bottom: root.fieldTop.top; bottomMargin: Metrics.space1 }
+            services: root.sidebar.services
+            composer: search
+            outputId: root.sidebar.outputId || ''
+            editable: root.enabled
+            allowed: root.canAsk && search.visible && root.visible && root.page === 'feed'
+                && !root.dragging && !root.state.pendingInput
+            onOpening: {
+                root.closeFeedMenus();
+                feedResponsePanel.close();
+            }
         }
         PentadMenu {
             id: quickToolsMenu
@@ -610,8 +645,8 @@ Item {
             id: feedResponsePanel
             objectName: 'sidebar-start-model-menu'
             z: 20
-            anchors { left: parent.left; right: parent.right; bottom: root.fieldTop.top; bottomMargin: Metrics.space2 }
-            height: Math.max(0, Math.min(implicitHeight, root.fieldTop.y - sheetTop.height - Metrics.space2))
+            anchors { left: parent.left; right: parent.right; bottom: root.composerTop.top; bottomMargin: Metrics.space2 }
+            height: Math.max(0, Math.min(implicitHeight, root.composerTop.y - sheetTop.height - Metrics.space2))
             services: root.sidebar.services
             standalone: true
             sections: [{ key: 'model', label: root.t('Model') }]
@@ -628,7 +663,7 @@ Item {
         Item {
             id: openTools
             objectName: 'sidebar-open-tools'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.fieldTop.top; bottomMargin: Metrics.space3 }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.composerTop.top; bottomMargin: Metrics.space3 }
             readonly property bool shown: root.open && !root.feedShown && !root.threadShown
             opacity: shown ? 1 : 0
             visible: opacity > 0
@@ -1120,7 +1155,7 @@ Item {
         Item {
             id: feedPage
             objectName: 'sidebar-feed-page'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.fieldTop.top; bottomMargin: Metrics.space3 }
+            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.composerTop.top; bottomMargin: Metrics.space3 }
             opacity: root.feedShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }

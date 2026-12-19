@@ -142,7 +142,7 @@ QtObject {
     // Removes a thread. Its changes stay in place and in the change journal.
     function forget(id) {
         cancel(id);
-        if (toolRunner) toolRunner.clear(id);
+        if (toolRunner) toolRunner.discardDraft(id);
         const all = Object.assign({}, conversations);
         delete all[id];
         conversations = all;
