@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.4.0](https://github.com/maxxxbond/pentad/compare/v0.3.3...v0.4.0) (2026-12-19)
+
+### Highlights
+
+* **Ask Pentad.** The left panel has a chat with Pentad. Ask it to change a setting, open a tool or run a file job: it can only use Pentad's own actions, shows what it is about to do, and anything that matters waits for your click. Every settings change, yours or its, goes into a journal you can undo. Use a local Ollama (one click when it runs) or any model you set up in Settings → Behavior → Models, and pick the model right from the chat field. Don't want a chat? Turn it off in Settings → Widgets → Left panel.
+* **A left panel that reads like a journal.** Tool jobs, results and chats sit in one Activity feed, older days fold behind their headings, and the Stash opens as a curtain from one line at the top.
+* **Games, start to finish.** A screen for games with always full screen, and full-screen games scan out directly. A game's page in the hub shows its art and colour, quests, Steam achievements, the ProtonDB rating, the Proton version and launch options. Pentad backs up saves before the first start after a game or Proton update, and explains crashes and stutters.
+* **Replays you want to watch.** Moments on the clip timeline with their own icons, a band of rounds and deaths, a killcam after a death a game adapter reports, buffers of one or two hours on disk, a friend's angle beside yours, per-game Don't record and quality, and clips sent to your phone through a QR code.
+* **Switch and move windows faster.** Alt+Tab shows recent windows and stacks of the same app, and the Board has big places to drop a window on. The Ring opens an action menu at the pointer, with a shelf for files and the clipboard beside it.
+
+### New
+
+* **Control center.** Edit mode lets you drag controls between the panel and a shelf of more controls.
+* **Network.** The network page shows the connection and its live speeds first, with pages for Tailscale and VPN and a connection check.
+* **Notch.** Focus, Timer and Record wait in the notch row, Focus and the timer use the focus band, and the idle player resumes your last song and keeps your own music sources.
+* **Settings.** A live stand shows the real widget beside its settings, and display edges snap while you drag them.
+* **Spotlight.** Quick Look for images and PDFs, several file results kept in the Stash at once, matches typed in another keyboard layout, and a search of Arch packages when nothing else matches. Spotlight opens at once and keeps your search when it reopens.
+* **Board.** Move the selected window to this screen, and save and reopen a work set without starting apps twice.
+* **Games.** A week in games card, break reminders between rounds, and friends who are playing.
+* **Other compositors.** Pentad also runs on Niri, Sway and MangoWC.
+* **Live ISO.** The live USB has a graphical installer.
+* **Terminal apps.** btop, lazygit and yazi take the Pentad palette.
+* **Translation.** The Ukrainian translation is up to date.
+
+### Fixes
+
+* The island, the notch, the bar and menus move at your screen's own rate, an opening card lands within a quarter of a second, and the bar no longer flashes or flattens for a frame.
+* The pointing hand shows over every button on the bar, island, tray, workspaces and lists, and buttons keep their feedback in one place.
+* Control-center pages, Bluetooth included, stay responsive while devices are found, and probes rest for programs you don't have.
+* A tap on Super opens Spotlight again after a key release got lost.
+* Bar menus open again, overlays cover the transparent bar again, and the stats and player popups no longer overlap.
+* Keep awake stops at once instead of after five seconds.
+* Notifications, the tray and bar tiles no longer rebuild on every change, and the Shelf and Activities join the batched startup read (thanks to sarthakborse24).
+* The live session shows a larger first-start notice in your language and starts Pentad after its first update.
+* Network rates show incoming and outgoing traffic separately.
+* About 50 regressions fixed across the shell, tools, services and widgets, plus fixes from a review of the whole repository.
+
 ## [0.3.3](https://github.com/maxxxbond/pentad/compare/v0.3.2...v0.3.3) (2026-12-13)
 
 ### Highlights
