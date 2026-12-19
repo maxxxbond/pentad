@@ -126,6 +126,7 @@ Item {
     onExpandedChanged: if (expanded) Qt.callLater(root.revealActiveWorkspace)
     onChoicesChanged: if (focusedWorkspaceId && !choices.some(function(item) { return String(item.id) === focusedWorkspaceId; })) focusedWorkspaceId = ""
 
+    readonly property alias attachmentPlate: capsule
     Rectangle {
         id: capsule
         objectName: "workspace-capsule"

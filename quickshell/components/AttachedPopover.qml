@@ -6,6 +6,7 @@ import QtQuick.Shapes
 import QtQuick.Window
 import qs.theme
 import "../logic/attached-popover.mjs" as PopoverGeometry
+import "../logic/bar-attachment.mjs" as BarAttachment
 import "../logic/continuous-corners.mjs" as CornerGeometry
 
 Item {
@@ -21,10 +22,13 @@ Item {
         return null;
     }
     readonly property Item decoratedBar: placement === "right" ? null : attachedBar
-    // On a transparent bar a menu does not grow out of the bar: it hangs under it as a card of its
-    // own, a small gap below the bar and away from the screen edges, rounded all round, no shoulders.
-    readonly property bool detached: !!decoratedBar && decoratedBar.transparent === true
+    // A filled strip keeps its wide shoulders, including when keyboard focus or karaoke
+    // temporarily fills a transparent bar. Without a strip, use a small join on the visible plate.
+    readonly property bool detached: !!decoratedBar && (decoratedBar.capsuleMode === true
+        || (decoratedBar.capsuleMode === undefined && decoratedBar.transparent === true))
     readonly property real detachedGap: Metrics.space2
+    readonly property var capsuleAttachment: opened && detached && typeof decoratedBar.attachmentFor === "function"
+        ? decoratedBar.attachmentFor(anchorItem) : null
     property color fill: Theme.tokens.surface
     property var manager: null
     property Item contentItem: defaultContent
@@ -238,7 +242,7 @@ Item {
         readonly property real surfaceWidth: Math.max(0, width - 2 * shadowRoom)
         readonly property real surfaceHeight: Math.max(0, height - topRoom - shadowRoom)
         readonly property real surfaceImplicitWidth: barAttachment
-            ? Math.min(availableBarWidth - (root.detached ? 2 * root.detachedGap : 0),
+            ? Math.min(Math.max(1, availableBarWidth - 2 * edgeGap),
                 barContentWidth + 2 * ((root.detached ? 0 : Metrics.attachedShoulder) + 16))
             : Math.min(availableBarWidth, Math.max(100, root.contentWidth + 24))
         implicitWidth: surfaceImplicitWidth + 2 * shadowRoom
@@ -246,7 +250,8 @@ Item {
             ? Math.max(48, barContentHeight + 24)
             : barAttachment
             ? Math.max(root.detached ? 2 * Metrics.attachedRadius : Metrics.attachedShoulder + Metrics.attachedRadius,
-                barContentHeight + 32)
+                barContentHeight + 32 + (root.capsuleAttachment
+                    ? root.capsuleAttachment.neckHeight + BarAttachment.barNeck.shoulder : 0))
             : Math.max(56, root.contentHeight + 48)
         readonly property real surfaceImplicitHeight: Math.min(preferredHeight, sourceScreen
             ? sidePlacement ? sourceScreen.height
@@ -268,6 +273,7 @@ Item {
         }
         readonly property real seamY: {
             if (!popup.visible) return 0;
+            if (popup.capsulePoint) return popup.capsulePoint.y;
             const edge = root.decoratedBar || root.barItem || root.anchorItem;
             if (!edge) return 0;
             let item = edge;
@@ -276,11 +282,29 @@ Item {
             return pointerIntent.globalPoint(edge, { x: 0, y: edge.height }).y
                 + (pointerIntent.coordinateItem ? pointerIntent.coordinateOrigin.y : 0) - root.seamOffset;
         }
-        readonly property real edgeGap: root.detached ? root.detachedGap : 0
-        readonly property var placementRect: PopoverGeometry.popoverPlacement(anchorRect,
+        readonly property var capsulePoint: {
+            if (!popup.visible || !root.capsuleAttachment) return null;
+            const offset = pointerIntent.coordinateItem ? pointerIntent.coordinateOrigin : { x: 0, y: 0 };
+            const point = pointerIntent.globalPoint(root.decoratedBar, {
+                x: root.capsuleAttachment.centerX, y: root.capsuleAttachment.seamY
+            });
+            return { centerX: point.x + offset.x, y: point.y + offset.y,
+                neckWidth: root.capsuleAttachment.neckWidth, neckHeight: root.capsuleAttachment.neckHeight };
+        }
+        readonly property real edgeGap: {
+            if (!root.detached) return 0;
+            const margin = Math.min(root.detachedGap, (availableBarWidth - 1) / 2);
+            if (!capsulePoint || !sourceScreen) return margin;
+            // Keep at least a pixel of body on both sides of an unusually edge-close trigger.
+            return Math.max(0, Math.min(margin, capsulePoint.centerX - sourceScreen.x - 1,
+                sourceScreen.x + availableBarWidth - capsulePoint.centerX - 1));
+        }
+        readonly property var placementAnchor: capsulePoint && root.placement !== "below-start"
+            ? Qt.rect(capsulePoint.centerX, anchorRect.y, 0, anchorRect.height) : anchorRect
+        readonly property var placementRect: PopoverGeometry.popoverPlacement(placementAnchor,
             { x: (sourceScreen ? sourceScreen.x : 0) + edgeGap, y: sourceScreen ? sourceScreen.y : 0,
                 width: availableBarWidth - 2 * edgeGap, height: sourceScreen ? sourceScreen.height : 1080 },
-            surfaceImplicitWidth, surfaceImplicitHeight, root.placement, seamY + edgeGap)
+            surfaceImplicitWidth, surfaceImplicitHeight, root.placement, seamY + (capsulePoint ? 0 : edgeGap))
         margins.left: placementRect.x - shadowRoom - (sourceScreen ? sourceScreen.x : 0)
         margins.top: placementRect.y - topRoom - (sourceScreen ? sourceScreen.y : 0) - (root.detached ? 0 : topReservation)
         mask: SurfaceRegion { surface: surfaceItem; active: popup.visible && surfaceItem.visible }
@@ -291,6 +315,7 @@ Item {
             const sourceTransform = root.anchorItem.Window.window.windowTransform;
             return anchorRect.x + anchorRect.width / 2 - placementRect.x;
         }
+        readonly property var capsuleNeck: BarAttachment.fitBarNeck(capsulePoint, placementRect.x, surfaceWidth)
         readonly property var geometry: {
             if (sidePlacement) {
                 const side = CornerGeometry.surfaceGeometry(surfaceWidth, surfaceHeight, Metrics.radiusLarge);
@@ -300,6 +325,12 @@ Item {
                 return PopoverGeometry.attachedPopoverGeometry(
                     surfaceWidth, surfaceHeight, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40,
                     root.neckHeight, 20, root.neckShoulder);
+            if (capsuleNeck) {
+                const join = PopoverGeometry.attachedPopoverGeometry(surfaceWidth, surfaceHeight,
+                    capsuleNeck.center, capsuleNeck.width, capsuleNeck.height,
+                    Metrics.attachedRadius, BarAttachment.barNeck.shoulder);
+                return { path: join.path, contentLeft: 0, contentRight: surfaceWidth, bodyTop: join.bodyTop };
+            }
             if (root.detached) {
                 const card = CornerGeometry.surfaceGeometry(surfaceWidth, surfaceHeight, Metrics.attachedRadius);
                 return { path: card.path, contentLeft: 0, contentRight: surfaceWidth, bodyTop: 0, radius: card.radius };

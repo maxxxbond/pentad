@@ -5,6 +5,9 @@ import Quickshell
 import QtQuick.Window
 import qs.theme
 import "../logic/bar-tooltip.mjs" as BarTooltipGeometry
+import "../logic/bar-attachment.mjs" as BarAttachment
+import "../logic/attached-popover.mjs" as PopoverGeometry
+import "../logic/continuous-corners.mjs" as CornerGeometry
 import "../logic/jelly.mjs" as JellyLogic
 
 Item {
@@ -59,6 +62,11 @@ Item {
         }
         return null;
     }
+
+    readonly property bool capsuleMode: !!bar && bar.capsuleMode === true
+    readonly property var capsuleAttachment: capsuleMode && !sharedTooltip && (requested || exposure > 0)
+        && typeof bar.attachmentFor === "function"
+        ? bar.attachmentFor(anchorItem) : null
 
     function claim(source) {
         dismiss.stop();
@@ -190,9 +198,21 @@ Item {
                 currentTextMetrics.width, currentDetailMetrics.width,
                 previousTextMetrics.width, previousDetailMetrics.width))))
         // The bar tooltip's surface, which glides inside the window (see below).
-        readonly property var geometry: root.bar
-            ? BarTooltipGeometry.barTooltipGeometry(bubbleContent.width, bubbleContent.height, barShoulder)
-            : ({ path: "" })
+        readonly property var capsuleNeck: BarAttachment.fitBarNeck(root.capsuleAttachment,
+            bubbleContent.x + screenLeftInBar, bubbleContent.width)
+        readonly property real neckInset: root.capsuleAttachment
+            ? root.capsuleAttachment.neckHeight + BarAttachment.barNeck.shoulder : 0
+        readonly property var geometry: {
+            if (!root.bar) return { path: "" };
+            if (!root.capsuleMode)
+                return BarTooltipGeometry.barTooltipGeometry(bubbleContent.width, bubbleContent.height, barShoulder);
+            const height = Math.max(0, bubbleContent.height - neckInset);
+            const shape = capsuleNeck ? PopoverGeometry.attachedPopoverGeometry(bubbleContent.width,
+                bubbleContent.height, capsuleNeck.center, capsuleNeck.width, capsuleNeck.height,
+                Metrics.radiusSmall, BarAttachment.barNeck.shoulder)
+                : CornerGeometry.surfaceGeometry(bubbleContent.width, height, Metrics.radiusSmall);
+            return { path: shape.path, contentLeft: barShoulder, contentRight: bubbleContent.width - barShoulder };
+        }
         readonly property real targetWidth: root.bar
             ? Math.min(availableBarWidth, barPresetWidth)
             : Math.ceil(labelWidth) + 24
@@ -205,9 +225,13 @@ Item {
         // every frame makes the compositor place it late or only at the end, so the tooltip jumped
         // from icon to icon instead of travelling.
         implicitWidth: root.bar ? availableBarWidth : targetWidth
-        implicitHeight: root.bar ? Math.max(Metrics.barTooltipStatusHeight, targetHeight) : targetHeight
+        // On a transparent bar the stable window starts at the top. Only its drawing moves
+        // down to the actual capsule; switching sources never repositions the Wayland popup.
+        implicitHeight: root.bar ? Math.max(Metrics.barTooltipStatusHeight, targetHeight)
+            + (root.capsuleMode ? root.bar.height + BarAttachment.barNeck.inset : 0) : targetHeight
         anchor.item: root.bar || root.anchorItem
         property real animatedCenterX: {
+            if (root.capsuleAttachment) return root.capsuleAttachment.centerX;
             if (!root.anchorItem) return 0;
             let item = root.anchorItem;
             while (item && item !== root.bar) { item.x; item.width; item = item.parent; }
@@ -258,7 +282,7 @@ Item {
                 if (next.done) bubble.gliding = false;
             }
         }
-        anchor.rect.y: root.bar ? root.bar.height
+        anchor.rect.y: root.bar ? (root.capsuleMode ? 0 : root.bar.height)
             : root.above ? -root.plainGap : root.anchorItem ? root.anchorItem.height + root.plainGap - 1 : 0
         anchor.rect.width: 1
         anchor.rect.height: 1
@@ -323,8 +347,15 @@ Item {
             objectName: "pentad-tooltip-content"
             x: root.bar ? bubble.glide.left : 0
             width: root.bar ? Math.max(0, bubble.glide.right - bubble.glide.left) : parent.width
-            height: root.bar ? bubble.glide.height : parent.height
-            transform: Translate { y: root.bar ? -bubbleContent.height * (1 - root.exposure) : 0 }
+            y: !root.capsuleMode ? 0 : root.capsuleAttachment
+                ? root.capsuleAttachment.seamY : root.bar.height
+            height: root.bar ? bubble.glide.height + bubble.neckInset : parent.height
+            // A translucent hover hint fades in place so its body never crosses another
+            // capsule or paints above its owning seam during reveal/dismissal.
+            opacity: root.capsuleMode ? root.exposure : 1
+            transform: Translate {
+                y: root.bar && !root.capsuleMode ? -bubbleContent.height * (1 - root.exposure) : 0
+            }
             Rectangle {
                 objectName: "pentad-tooltip-plate"
                 visible: !root.bar
@@ -339,7 +370,7 @@ Item {
                 id: tooltipShape
                 visible: root.bar
                 anchors.fill: parent
-                opacity: 1
+                transform: Translate { y: !bubble.capsuleNeck ? bubble.neckInset : 0 }
                 containsMode: Shape.FillContains
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
@@ -350,11 +381,11 @@ Item {
             }
             Item {
                 x: root.bar ? bubble.geometry.contentLeft + bubble.barTextPadding : 12
-                y: root.bar ? bubble.barVerticalPadding : 6 + (root.above ? 2 : -2) * (1 - root.exposure)
+                y: root.bar ? bubble.barVerticalPadding + bubble.neckInset : 6 + (root.above ? 2 : -2) * (1 - root.exposure)
                 width: parent ? (root.bar
                     ? Math.max(0, bubble.geometry.contentRight - bubble.geometry.contentLeft - 2 * bubble.barTextPadding)
                     : Math.max(0, parent.width - 24)) : 0
-                height: parent ? (root.bar ? Math.max(0, parent.height - 2 * bubble.barVerticalPadding)
+                height: parent ? (root.bar ? Math.max(0, parent.height - bubble.neckInset - 2 * bubble.barVerticalPadding)
                     : parent.height - 12) : 0
                 clip: true
                 Item {

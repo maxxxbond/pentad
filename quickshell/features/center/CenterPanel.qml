@@ -9,6 +9,7 @@ import qs.features.system
 import qs.theme
 import "../../logic/center-panel.mjs" as CenterLogic
 import "../../logic/continuous-corners.mjs" as CornerGeometry
+import "../../logic/floating-notch.mjs" as FloatingGeometry
 import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/firewall.mjs" as FirewallLogic
 import "../../logic/phone.mjs" as PhoneLogic
@@ -194,26 +195,30 @@ Item {
     // Two layers and no more: the host wraps the panel in the bar's colour, and inside it one card
     // hangs from the row's lit item like a folder from its tab (continuous-corners.mjs notchGeometry).
     // The item, its joins and the card are one colour (`notchFill`), tinted by the cover or the
-    // process's state. The whole notch is drawn here, in the bar's own window
-    // (shell/ActivityStage.qml): the card and the tab's foot under the bar's edge, and the row with
-    // the tab's top on the bar, in `crownHost`. Both read the lit item's place from the row itself,
-    // so they are one outline on every frame. The row's items stand `NOTCH_GAP` apart and the card as
-    // far under their feet.
+    // process's state. Under a filled strip the tab meets the card at the bar seam. On a
+    // transparent bar FloatingNotch owns both fills from top to bottom; the crown holds only
+    // the row controls. Both variants read the lit item's live bounds from the row.
     readonly property bool drawsOwnSurface: true
     // From the host: the strip over the bar that the row stands in (as wide as this panel, the bar's
     // height, clipped at the bar's edge), the bar's height, and whether the notch is asked open.
     property Item crownHost: null
+    // Host at the inner card origin, in front of this output's bar and behind the content.
+    property var floatingHost: null
+    // The painted island plate, relative to floatingHost. Both items slide with the bar.
+    readonly property rect sourcePlate: floatingHost ? floatingHost.plateRect : Qt.rect(0, 0, 0, 0)
+    readonly property bool joined: floatsFree && !!floatingHost && sourcePlate.width > 0
+    readonly property Item floatingSurface: joined ? chrome : null
     property real barHeight: 0
     property bool notchShown: true
     // How far the tab's top stands above the bar's edge: the tab is centred in the bar's height.
-    readonly property real tabRise: barHeight > 0 ? (barHeight + tabHeight) / 2 : tabHeight + Metrics.space1
+    readonly property real tabRise: joined ? Math.max(0, -sourcePlate.y - capsulePad) : barHeight > 0 ? (barHeight + tabHeight) / 2 : tabHeight + Metrics.space1
     readonly property real rowWidth: Math.ceil(notchRow.implicitWidth)
     // The card's top under the bar's edge: the item's foot plus the gap, less what of it the bar holds.
     readonly property real neck: Math.max(0, tabHeight + cardGap - tabRise)
     // Under a transparent bar two layers flow (floatsFree): the island's capsule (as tall as the bar's
     // capsules, `capsuleHeight`) into an outer card in the bar's colour, `outerPad` round the inner
     // card, and the lit item into the inner card, which starts `outerPad` under the capsule's foot.
-    readonly property real capsuleHeight: barHeight > 4 ? Math.min(36, barHeight - 4) : 36
+    readonly property real capsuleHeight: joined ? sourcePlate.height : barHeight > 4 ? Math.min(36, barHeight - 4) : 36
     // One layer padding for both layers, in the capsule and round the card alike.
     readonly property real capsulePad: Metrics.space1
     readonly property real outerPad: capsulePad
@@ -224,9 +229,6 @@ Item {
     readonly property real cardGap: floatsFree ? capsuleHeight - capsulePad + outerGap + outerPad - tabHeight : CenterLogic.NOTCH_GAP
     // The outer layer, from the capsule's top (`outerTop` above the lit item's) to the outer card's foot.
     readonly property real outerTop: tabRise + capsulePad
-    readonly property var outerShape: !floatsFree ? ({ path: "" }) : CornerGeometry.notchGeometry(width + 2 * outerPad,
-        outerTop + shownHeight + outerPad, Metrics.radiusBlock + outerPad,
-        notchRow.rowX - capsulePad + outerPad, notchRow.rowWidth + 2 * capsulePad, capsuleHeight, outerGap)
     readonly property real tabsHeight: neck
     readonly property color notchFill: Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(musicScene ? musicPlayer.artAccent : importantScene ? importantView.toneColor : processScene.toneColor, 0.24))
     readonly property real contentWidth: Math.round(musicScene ? layout.width : Math.max(importantScene ? importantView.implicitWidth : processScene.implicitWidth, rowWidth))
@@ -255,14 +257,36 @@ Item {
     // its own corners, so it grows out of the bar instead of sliding.
     property real revealHeight: -1
     readonly property real shownHeight: revealHeight >= 0 ? Math.min(height, revealHeight) : height
-    readonly property var notchShape: CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
+    readonly property var notchShape: joined ? ({path: "", cardTop: 0}) : CornerGeometry.notchGeometry(width, tabRise + shownHeight, Metrics.radiusBlock,
         notchRow.litX, Math.max(0, notchRow.litWidth), tabHeight, cardGap)
-    // The outer layer is drawn on the bar by the row (NotchTabs) and under it, with its shadow, by the
-    // host (shell/ActivityStage.qml), which shows no wrapper of its own then.
-    readonly property bool floatsFree: !!(stashServices && stashServices.config && stashServices.config.documents.layout
+    // BarWindow supplies the effective mode: the keyboard and karaoke restore the filled strip.
+    readonly property bool floatsFree: floatingHost ? floatingHost.capsuleMode : !!(stashServices && stashServices.config && stashServices.config.documents.layout
         && stashServices.config.documents.layout.barTransparent === true)
+    FloatingNotch {
+        id: chrome
+        objectName: "center-floating-notch"
+        parent: root.floatingHost || root
+        visible: root.joined && root.visible
+        x: -root.outerPad
+        y: -root.outerTop
+        pad: root.outerPad
+        surfaceColor: Theme.tokens.surface
+        topColor: root.notchFill
+        bottomColor: Theme.tokens.surfaceRaised
+        gradientEnd: root.tabRise + root.height
+        tintOpacity: root.readOnly || root.revealHeight < 0 ? 1 : CenterLogic.rowFace(root.lead)
+        frame: FloatingGeometry.floatingNotchFrame({
+            width: chrome.visible ? root.width : 0,
+            shown: root.shownHeight, rise: root.tabRise, wipe: root.headShown,
+            pad: root.outerPad, capsule: root.capsuleHeight, gap: root.outerGap, radius: Metrics.radiusBlock,
+            sourceX: root.sourcePlate.x, sourceWidth: root.sourcePlate.width,
+            rowX: notchRow.rowX, rowWidth: notchRow.rowWidth,
+            tabX: notchRow.litX, tabWidth: notchRow.litWidth
+        })
+    }
     Shape {
         objectName: "center-notch-surface"
+        visible: !root.joined
         // From the tab's top. The host shows this from the bar's edge down; the row draws the part on
         // the bar.
         y: -root.tabRise
@@ -319,8 +343,7 @@ Item {
         floating: root.floatsFree
         cardGap: root.cardGap
         tabHeight: root.tabHeight
-        outerPath: root.outerShape.path || ""
-        outerOrigin: Qt.point(-root.outerPad, -root.capsulePad)
+        drawTab: !root.joined
         rowShown: root.revealHeight < 0 ? 1 : root.travelShown >= 0 ? CenterLogic.rowShare(root.travelShown, 1) : CenterLogic.rowShare(root.shownHeight, root.height)
         y: (root.crownHost ? root.crownHost.height : 0) - root.tabRise - crownClip.y
         width: root.width

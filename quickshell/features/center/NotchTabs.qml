@@ -36,17 +36,13 @@ Item {
     // The room between items, and between an item's foot and the card: one gap, so the tab's joins are
     // concentric with the next item's corners.
     readonly property real gap: CenterLogic.NOTCH_GAP
-    // Under a transparent bar there is no strip to hang from (CenterPanel floatsFree): two layers flow
-    // instead, the island's capsule into an outer card (`outerPath`, drawn here as far as the bar shows
-    // it) and the lit item into the inner card inside it, `cardGap` under the item's foot.
+    // A floating centre card draws the tab and card together; this row supplies only controls.
+    property bool drawTab: true
     property bool floating: false
     // The items' height: under a transparent bar they sit inside the island's capsule one layer
     // padding (4 px) in from its edge, as every inner capsule on that bar does.
     property real tabHeight: CenterLogic.TAB_HEIGHT
     property real cardGap: gap
-    property string outerPath: ""
-    property point outerOrigin: Qt.point(0, 0)
-    property color outerFill: Theme.tokens.surface
     readonly property real rowX: row.x
     readonly property real rowWidth: row.width
     // How far in from the notch's sides the row starts, so the outermost tab keeps whole joins.
@@ -113,7 +109,7 @@ Item {
         interval: Motion.fastSpatial
         onTriggered: root.switching = false
     }
-    readonly property var tabShape: CornerGeometry.notchGeometry(width, root.tabHeight + cardGap + 2 * Metrics.radiusBlock + 1,
+    readonly property var tabShape: !drawTab ? ({path: ""}) : CornerGeometry.notchGeometry(width, root.tabHeight + cardGap + 2 * Metrics.radiusBlock + 1,
         Metrics.radiusBlock, litX, Math.max(0, litWidth), root.tabHeight, cardGap)
 
     objectName: "center-notch-tabs"
@@ -137,7 +133,7 @@ Item {
         Shape {
             id: tabFace
             objectName: "center-notch-tab-shape"
-            visible: !!root.litItem
+            visible: root.drawTab && !!root.litItem
             width: root.width
             height: root.tabHeight + root.cardGap + 2 * Metrics.radiusBlock + 1
             preferredRendererType: Shape.CurveRenderer
@@ -148,19 +144,6 @@ Item {
                     path: root.tabShape.path || "M 0 0"
                 }
             }
-        }
-    }
-    Shape {
-        objectName: "center-notch-outer"
-        visible: root.floating && root.outerPath !== ""
-        z: -1
-        x: root.outerOrigin.x
-        y: root.outerOrigin.y
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            fillColor: root.outerFill
-            strokeColor: "transparent"
-            PathSvg { path: root.outerPath || "M 0 0" }
         }
     }
     Row {

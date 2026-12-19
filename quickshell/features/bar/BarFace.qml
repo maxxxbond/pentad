@@ -5,6 +5,7 @@ import qs.components
 import '../../logic/bar-density.mjs' as Density
 import '../../logic/workspaces.mjs' as Workspaces
 import '../../logic/bar-behaviour.mjs' as Behaviour
+import '../../logic/bar-attachment.mjs' as BarAttachment
 
 Item {
     id: root
@@ -16,15 +17,17 @@ Item {
     property bool workspaceHeld: false
     property var brightness: null
     readonly property var layout: services.config.documents.layout
+    property var islandState: services && services.activity ? services.activity : null
     // Settings → Bar → Transparent background: no strip at rest, so the wallpaper shows to the top edge.
     // The parts that sit on the strip (the window title, the status row) get capsules of the strip's
     // colour, and the capsules that are there anyway (workspaces, island, wings) stay as they are. The
     // strip fills in only while the bar has the keyboard and while karaoke hangs from the island,
-    // which flows out of the strip's lower edge. Menus do not need it: under a transparent bar each
-    // one is a card of its own a small gap below (AttachedPopover, SurfaceHost `detached`).
+    // which flows out of the strip's lower edge. At rest an anchored hint or menu uses the
+    // visible capsule of its owning control instead of the hidden strip.
     readonly property bool transparent: layout.barTransparent === true
     readonly property bool stripShown: !transparent || keyboardActive
-        || (!!services.activity && services.activity.karaoke === true)
+        || (!!islandState && islandState.karaoke === true)
+    readonly property bool capsuleMode: transparent && !stripShown
     property real stripOpacity: stripShown ? 1 : 0
     Behavior on stripOpacity { PentadEffectsAnimation {} }
     // A capsule is the workspace capsule's height, a hair inside the bar; its ends keep the same hair
@@ -99,6 +102,36 @@ Item {
     readonly property var desktopState: services.desktop.state
     readonly property color ink: Theme.tokens.textStrong
     readonly property string identityFont: Qt.fontFamilies().indexOf('Google Sans Flex') >= 0 ? 'Google Sans Flex' : Theme.tokens.fontFamily
+    // Map the actual owning plate, not an icon's box (which is often shorter than its capsule).
+    // Only the surveyed ancestors qualify; a control in an empty gutter has no painted join.
+    function attachmentFor(control) {
+        if (!capsuleMode || !control || control === root || !control.visible || control.width <= 0)
+            return null;
+        let plate = null;
+        for (let item = control; item && item !== root; item = item.parent) {
+            if (!plate && item.widgetAttachmentPlate && item.widgetAttachmentPlate.visible)
+                plate = item.widgetAttachmentPlate;
+            else if (!plate && item === activeTitle) plate = titlePlate;
+            else if (!plate && item === workspaces) plate = workspaces.attachmentPlate;
+            else if (!plate && item === telemetry) plate = telemetryPlate;
+            else if (!plate && item === tools) plate = toolsPlate;
+            else if (!plate && item === activity) plate = islandPlateItem;
+            else if (!plate && item === right) plate = rightPlate;
+            // Keep reading the scene transform of the trigger's chain: mapToItem by itself
+            // doesn't make QML re-evaluate when a row moves, scales, or is translated.
+            item.x; item.y; item.width; item.height; item.scale;
+        }
+        if (!plate || !plate.visible || plate.opacity <= 0 || plate.width <= 0 || plate.height <= 0)
+            return null;
+        for (let item = plate; item && item !== root; item = item.parent) {
+            item.x; item.y; item.width; item.height; item.scale;
+        }
+        const start = control.mapToItem(root, 0, 0), end = control.mapToItem(root, control.width, control.height);
+        const a = plate.mapToItem(root, 0, 0), b = plate.mapToItem(root, plate.width, plate.height);
+        return BarAttachment.plateAttachment({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y },
+            { x: start.x, width: end.x - start.x }, plate.radius);
+    }
+    readonly property alias islandPlate: islandPlateItem
     readonly property alias tooltip: sharedTooltip
     PentadToolTip {
         id: sharedTooltip
@@ -192,13 +225,15 @@ Item {
     // The island's capsule in the transparent bar: the idle island is the logo alone, which the
     // wallpaper would swallow; around a running island it is a thin ring of the strip's colour.
     Rectangle {
+        id: islandPlateItem
         objectName: "bar-island-plate"
-        visible: root.transparent && activity.width > 0 && opacity > 0
+        readonly property bool populated: activity.width > 0
+        visible: root.transparent && populated && opacity > 0
         // The open notch's row is its own capsule, which the card flows out of: the plate gives way.
         // It widens with the island and holds until the island has made all the row's room; the
         // capsule that takes its place then is the same shape, one layer padding wider.
-        readonly property real notchLead: root.services.activity && root.services.activity.notchOutput === root.outputId
-            ? Math.max(0, Math.min(1, root.services.activity.notchLead || 0)) : 0
+        readonly property real notchLead: root.islandState && root.islandState.notchOutput === root.outputId
+            ? Math.max(0, Math.min(1, root.islandState.notchLead || 0)) : 0
         opacity: notchLead < 1 ? 1 : 0
         width: Math.max(activity.width, root.plateHeight) + 2 * Metrics.space1 * notchLead
         height: root.plateHeight
@@ -208,23 +243,23 @@ Item {
         color: Theme.tokens.surface
     }
     // The telemetry's and the tools' plates: their own capsules sit inside, one padding in.
-    Repeater {
-        model: root.transparent ? [telemetry, tools] : []
-        delegate: Rectangle {
-            required property Item modelData
-            objectName: "bar-centre-plate"
-            visible: modelData.enabled && modelData.width > 0
-            opacity: modelData.opacity
-            x: center.x + modelData.x
-            width: modelData.width
-            height: root.plateHeight
-            anchors.verticalCenter: parent.verticalCenter
-            radius: height / 2
-            color: Theme.tokens.surface
-        }
+    component CentrePlate: Rectangle {
+        required property Item slotItem
+        objectName: "bar-centre-plate"
+        visible: root.transparent && slotItem.enabled && slotItem.width > 0
+        opacity: slotItem.opacity
+        x: center.x + slotItem.x
+        width: slotItem.width
+        height: root.plateHeight
+        anchors.verticalCenter: parent.verticalCenter
+        radius: height / 2
+        color: Theme.tokens.surface
     }
+    CentrePlate { id: telemetryPlate; slotItem: telemetry }
+    CentrePlate { id: toolsPlate; slotItem: tools }
     // The status row's capsule in the transparent bar (the title's own lives in the title).
     Rectangle {
+        id: rightPlate
         objectName: "bar-right-plate"
         visible: root.transparent && right.width > 0
         x: right.x - root.platePad
@@ -312,6 +347,7 @@ Item {
             height: parent.height
             clip: true
             Rectangle {
+                id: titlePlate
                 objectName: "active-window-title-plate"
                 visible: root.transparent
                 width: Math.min(parent.width, activeTitle.inkWidth + 2 * activeTitle.pad)

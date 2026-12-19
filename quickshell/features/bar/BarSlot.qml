@@ -83,7 +83,9 @@ Row {
             visible: !empty
             width: empty ? 0 : lead + host.implicitWidth + 8 + 2 * frameInset
             height: root.height || host.implicitHeight
+            readonly property alias widgetAttachmentPlate: widgetPlate
             WidgetSurface {
+                id: widgetPlate
                 kind: placement.modelData.frame.background
                 x: placement.lead + placement.modelData.frame.margin
                 y: placement.modelData.frame.margin
