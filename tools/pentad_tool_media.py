@@ -1,5 +1,6 @@
 """Video and audio operations of the sidebar file tools.
 """
+import json
 import math
 import re
 
@@ -122,6 +123,109 @@ def _brand(job, path, name, options, fit):
     return target if drawn else None
 
 
+# Replay inputs are self-contained local captures, never a playlist or network stream.
+REPLAY_INPUT = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm,flv']
+_AUDIO_ROLES = {'mic': 'mic', 'microphone': 'mic', 'devices: default input': 'mic',
+                'game': 'game', 'game audio': 'game', 'system': 'system', 'system audio': 'system',
+                'desktop audio': 'system', 'devices: default output': 'system'}
+
+
+def audio_source_id(path):
+    info = path.stat()
+    return ':'.join(str(n) for n in (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns))
+
+
+def check_audio_source(path, expected):
+    value = audio_source_id(path)
+    if expected is not None and expected != value:
+        raise ToolError('The clip changed. Reopen it before choosing its audio tracks.', reason='invalid-input')
+    return value
+
+
+def replay_tracks(name, work=None, *, cancel_fd=None):
+    """Keep the absolute stream index for FFmpeg and the audio ordinal for Qt; no role by order."""
+    _, data, _ = run(['ffprobe', '-v', 'error', *REPLAY_INPUT, '-select_streams', 'a', '-show_entries',
+                      'stream=index,codec_name,channels:stream_disposition=default:stream_tags=title,handler_name',
+                      '-of', 'json', '-i', str(name)], work, 30, cancel_fd=cancel_fd)
+    try:
+        streams = json.loads(data)['streams']
+        if not isinstance(streams, list) or len(streams) > 64:
+            raise ValueError()
+        rows, seen = [], set()
+        for stream in streams:
+            index = stream['index']
+            if type(index) is not int or index < 0 or index in seen:
+                raise ValueError()
+            seen.add(index)
+            tags = stream.get('tags') or {}
+            roles = {_AUDIO_ROLES[str(value).strip().lower()] for value in tags.values()
+                     if str(value).strip().lower() in _AUDIO_ROLES}
+            rows.append({'index': index, 'ordinal': len(rows), 'role': roles.pop() if len(roles) == 1 else '',
+                         'codec': str(stream.get('codec_name') or '')[:32], 'channels': int(stream.get('channels') or 0),
+                         'default': (stream.get('disposition') or {}).get('default') == 1})
+        return rows
+    except (TypeError, KeyError, ValueError, AttributeError) as error:
+        raise ToolError('Could not read the audio tracks', reason='invalid-response') from error
+
+
+def selected_audio_graph(selection, tracks):
+    """One selector shared by preview, precise trim, both vertical fits and chat export. Never
+    interpolate input strings or map a stale/video index. A missing row or zero gain means mute;
+    an explicit empty list has no audio stream, not FFmpeg's automatic default audio."""
+    if not isinstance(selection, list) or len(selection) > 64:
+        raise ToolError('Invalid audio mix', reason='invalid-input')
+    available = {track['index'] for track in tracks}
+    seen, graph, labels = set(), [], []
+    for row in selection:
+        if not isinstance(row, dict):
+            raise ToolError('Invalid audio mix', reason='invalid-input')
+        index, gain = row.get('index'), row.get('gain')
+        if type(index) is not int or index not in available or index in seen:
+            raise ToolError('An audio track is missing or selected twice. Reopen the clip.', reason='invalid-input')
+        if type(gain) not in (int, float) or not 0 <= gain <= 1:
+            raise ToolError('Audio volume must be between 0 and 1.', reason='invalid-input')
+        seen.add(index)
+        if gain == 0:
+            continue
+        label = f'[mix{len(labels)}]'
+        # Align the streams to the same media timeline, including a late-starting microphone.
+        graph.append(f'[0:{index}]aresample=48000:async=1:first_pts=0,'
+                     f'aformat=sample_fmts=fltp:channel_layouts=stereo,volume={gain:.9f}{label}')
+        labels.append(label)
+    if not labels:
+        return ''
+    if len(labels) == 1:
+        graph.append(labels[0] + 'anull[a]')
+    else:
+        # Do not attenuate the game just because a silent mic is selected, or clip loud peaks.
+        graph.append(''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:duration=longest,'
+                     'alimiter=limit=0.98:level=0:latency=1[a]')
+    return ';'.join(graph)
+
+
+def _clip_audio(job, name, options):
+    if 'audioMix' in options:
+        check_audio_source(job.work / name, options.get('audioSourceId'))
+        selection = options['audioMix']
+        if isinstance(selection, str):  # jobs.mjs persists primitive option values, not nested arrays
+            try:
+                if len(selection) > 8192:
+                    raise ValueError()
+                selection = json.loads(selection)
+            except ValueError:
+                raise ToolError('Invalid audio mix', reason='invalid-input') from None
+        return selected_audio_graph(selection, replay_tracks(name, job.work))
+    # General-purpose tools with no explicit mix keep their existing all-tracks behavior.
+    count = _audio_tracks(job, name)
+    if count <= 1:
+        return '[0:a:0]anull[a]' if count else ''
+    return ''.join(f'[0:a:{i}]' for i in range(count)) + f'amix=inputs={count}:normalize=0[a]'
+
+
+def _map_mix(graph):
+    return ['-filter_complex', graph, '-map', '[a]'] if graph else ['-an']
+
+
 def media_vertical(job, options):
     """A 9:16 video for phones and short-video apps, 1080 × 1920, with every audio track mixed into one,
     since those apps play only the first. `fit` is "crop" (the middle of a wide picture fills the
@@ -135,16 +239,17 @@ def media_vertical(job, options):
     for path in each(job.inputs):
         name = job.link(path)
         out = job.scratch(name + '.vertical.mp4')
-        tracks = _audio_tracks(job, name)
+        audio = _clip_audio(job, name, options)
         mark = _brand(job, path, name, options, fit)
         video = f'[0:v:0]{graph}[v]' if not mark else f'[0:v:0]{graph}[base];[base][1:v]overlay=0:0:format=auto[v]'
-        audio = ('' if tracks == 0 else ';[0:a:0]anull[a]' if tracks == 1 else
-                 ';' + ''.join(f'[0:a:{i}]' for i in range(tracks)) + f'amix=inputs={tracks}:normalize=0[a]')
-        inputs = ['-i', name] + (['-i', mark.name] if mark else [])
-        _ffmpeg(job, [*window, *inputs, '-filter_complex', video + audio, '-map', '[v]', *(['-map', '[a]'] if tracks else []),
+        inputs = (REPLAY_INPUT if 'audioMix' in options else []) + ['-i', name] + (['-i', mark.name] if mark else [])
+        _ffmpeg(job, [*window, *inputs, '-filter_complex', ';'.join(filter(None, (video, audio))),
+                      '-map', '[v]', *(['-map', '[a]'] if audio else ['-an']),
                       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k',
                       '-movflags', '+faststart', out.name],
                 source=None if window else name)
+        if 'audioSourceId' in options:
+            check_audio_source(path, options['audioSourceId'])
         job.publish(out, split_name(path.name)[0] + '-vertical', '.mp4')
     return {}
 
@@ -164,10 +269,9 @@ def media_fit(job, options):
         seconds = (min(end, whole) if end is not None and whole > 0 else end if end is not None else whole) - start
         if seconds <= 0:
             raise ToolError('Could not read the length of the video')
-        tracks = _audio_tracks(job, name)
-        audio_kbps = 96 if tracks else 0
-        audio = ([] if tracks == 0 else ['-map', '0:a:0'] if tracks == 1 else
-                 ['-filter_complex', f"amix=inputs={tracks}:normalize=0[a]", '-map', '[a]'])
+        graph = _clip_audio(job, name, options)
+        audio_kbps = 96 if graph else 0
+        audio = _map_mix(graph)
         out = job.scratch(name + '.fit.mp4')
         share = 0.94
         for _ in range(2):
@@ -176,7 +280,8 @@ def media_fit(job, options):
                 raise ToolError(f'Too long to fit in {size} MB; trim it first')
             height = 480 if video_kbps < 900 else 720 if video_kbps < 2500 else 1080
             fps = ['-r', '30'] if video_kbps < 2500 else []
-            video = [*window, '-i', name, '-map', '0:v:0', '-vf', f"scale=-2:'min(ih\\,{height})'", *fps,
+            clip_input = REPLAY_INPUT if 'audioMix' in options else []
+            video = [*window, *clip_input, '-i', name, '-map', '0:v:0', '-vf', f"scale=-2:'min(ih\\,{height})'", *fps,
                      '-c:v', 'libx264', '-preset', 'medium', '-b:v', f'{video_kbps}k', '-pix_fmt', 'yuv420p', '-passlogfile', 'fit']
             _ffmpeg(job, [*video, '-pass', '1', '-an', '-f', 'null', '-y', '/dev/null'])
             _ffmpeg(job, [*video, '-pass', '2', *audio, '-c:a', 'aac', '-b:a', f'{audio_kbps or 96}k', '-movflags', '+faststart',
@@ -186,6 +291,8 @@ def media_fit(job, options):
             share *= 0.85
         else:
             raise ToolError(f'Could not fit it in {size} MB; trim it first')
+        if 'audioSourceId' in options:
+            check_audio_source(path, options['audioSourceId'])
         job.publish(out, split_name(path.name)[0] + f'-{size}mb', '.mp4')
     return {}
 
@@ -321,7 +428,19 @@ def media_trim(job, options):
     suffix = split_name(path.name)[1].lower() or '.mp4'
     out = job.scratch(name + '.trim' + suffix)
     window = ['-ss', f'{start:.3f}'] + (['-to', f'{end:.3f}'] if end is not None else [])
-    if choice(options, 'precise', ('no', 'yes'), 'no') == 'yes':
+    precise = choice(options, 'precise', ('no', 'yes'), 'no')
+    if 'audioMix' in options:
+        graph = _clip_audio(job, name, options)
+        # A playable, frame-accurate edit with the chosen audible mix. The source keeps every stem.
+        out = job.scratch(name + '.mixed.mp4')
+        _ffmpeg(job, [*window, *REPLAY_INPUT, '-i', name, '-map', '0:v:0', *_map_mix(graph), '-c:v', 'libx264',
+                      '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k',
+                      '-movflags', '+faststart', out.name])
+        if 'audioSourceId' in options:
+            check_audio_source(path, options['audioSourceId'])
+        job.publish(out, split_name(path.name)[0] + '-trimmed', '.mp4')
+        return {}
+    if precise == 'yes':
         # To the frame: the picture is encoded again, every audio track is kept as it is.
         _ffmpeg(job, [*window, '-i', name, '-map', '0:v:0', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast',
                       '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', out.name])

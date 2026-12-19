@@ -444,6 +444,7 @@ HubTab {
             services: root.services
             zoom: root.zoom
             capture: root.editingCapture
+            presented: root.presented
             versions: root.editingVersions
             versionLabel: path => root.madeLabel(path) || (Rules.captureKind(path) === 'gif' ? root.t('GIF') : root.t('Original'))
             autoplay: root.capture.editingPlays
