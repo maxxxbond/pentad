@@ -79,3 +79,19 @@ test('the scanned area is drawn only on the output it is on, in that output\'s c
   assert.equal(areaOnScreen(null, left), null);
   assert.equal(areaOnScreen(area, null), null);
 });
+
+test('a translation card sits over the area it was read from, inside its screen', async () => {
+  const { cardPlacement, screenFor } = await import('../../quickshell/logic/tool-feedback.mjs');
+  const screens = [{ x: 0, y: 0, width: 1920, height: 1080 }, { x: 1920, y: 0, width: 2560, height: 1440 }];
+  assert.equal(screenFor({ x: 2000, y: 100, width: 400, height: 80 }, screens), 1);
+  assert.equal(screenFor({ x: 100, y: 100, width: 400, height: 80 }, screens), 0);
+  assert.equal(screenFor(null, screens), -1);
+  assert.equal(screenFor({ x: 9000, y: 9000, width: 10, height: 10 }, screens), -1);
+  assert.deepEqual(cardPlacement({ x: 2000, y: 100, width: 400, height: 80 }, screens[1], { height: 120 }), { x: 80, y: 100, width: 400 });
+  assert.deepEqual(cardPlacement({ x: 10, y: 1050, width: 60, height: 20 }, screens[0], { height: 200 }), { x: 16, y: 864, width: 280 },
+    'a narrow area near the bottom left gets a readable card moved up into the screen');
+  assert.deepEqual(cardPlacement({ x: 0, y: 0, width: 1900, height: 500 }, screens[0], { height: 100 }), { x: 16, y: 16, width: 560 });
+  assert.deepEqual(cardPlacement({ x: 0, y: 0, width: 200, height: 100 }, { x: 0, y: 0, width: 240, height: 400 }, { height: 50 }),
+    { x: 16, y: 16, width: 208 }, 'a screen narrower than the card leaves the margins');
+  assert.equal(cardPlacement(null, screens[0]), null);
+});

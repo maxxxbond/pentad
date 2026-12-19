@@ -40,6 +40,12 @@ ShellRoot {
         }
     }
     Loader {
+        active: root.services.desktop.translation !== null
+        sourceComponent: Component {
+            TranslationWindow { services: root.services }
+        }
+    }
+    Loader {
         active: root.services.settings.welcomeOpen
         sourceComponent: Component {
             WelcomeWindow { services: root.services }
