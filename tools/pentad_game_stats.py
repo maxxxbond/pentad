@@ -8,6 +8,9 @@
                                         the epoch) from MangoHud's hidden log, which `pentad play` asks
                                         for: {"fps": 240, "low1": 151, "samples": 81234}, or {} without
                                         a log. Logs older than a week are deleted.
+  pentad_game_stats.py sensors          the files quickshell/services/ResourceWatch.qml reads for its
+                                        warnings, as JSON: {"vramUsed", "vramTotal", "gpuTemp",
+                                        "cpuTemp"}, each a sysfs path or "" when the computer has none.
 
 The 1 % low is the frame rate of the 99th percentile frame time: the slowest frames, the ones felt
 as stutter. Nothing is changed outside Pentad's own frame log folder.
@@ -24,6 +27,10 @@ HOME = Path.home()
 STATE = Path(os.environ.get('XDG_STATE_HOME') or HOME / '.local/state')
 FRAMES = STATE / 'pentad' / 'frames'
 DRM = Path('/sys/class/drm')
+HWMON = Path('/sys/class/hwmon')
+# CPU temperature drivers and the label of their package sensor, in order of preference.
+CPU_SENSORS = (('k10temp', ('tctl', 'tdie')), ('zenpower', ('tdie', 'tctl')), ('coretemp', ('package id 0',)),
+               ('cpu_thermal', ()), ('acpitz', ()))
 KEEP_SECONDS = 7 * 24 * 3600
 MAX_LOG_BYTES = 256 * 1024 * 1024
 
@@ -63,6 +70,44 @@ def card_sensors(drm=DRM):
                 found.append((number(read(device / 'mem_info_vram_total')), chosen))
                 break
     return sorted(found, key=lambda item: -item[0])
+
+
+def cpu_sensor(hwmon=HWMON):
+    """The temperature input of the processor's package sensor, or None."""
+    try:
+        monitors = sorted(hwmon.iterdir())
+    except OSError:
+        return None
+    by_name = {}
+    for monitor in monitors:
+        by_name.setdefault(read(monitor / 'name').lower(), monitor)
+    for name, labels in CPU_SENSORS:
+        monitor = by_name.get(name)
+        if monitor is None:
+            continue
+        inputs = sorted(monitor.glob('temp*_input'))
+        labelled = next((path for label in labels for path in inputs
+                         if read(path.with_name(path.name.replace('_input', '_label'))).lower() == label), None)
+        chosen = labelled or (inputs[0] if inputs else None)
+        if chosen:
+            return chosen
+    return None
+
+
+def sensors(drm=DRM, hwmon=HWMON):
+    found = {'vramUsed': '', 'vramTotal': '', 'gpuTemp': '', 'cpuTemp': ''}
+    cards = card_sensors(drm)
+    if cards:
+        sensor = cards[0][1]
+        device = sensor.parent.parent.parent
+        found['gpuTemp'] = str(sensor)
+        if cards[0][0] > 0 and (device / 'mem_info_vram_used').exists():
+            found['vramUsed'] = str(device / 'mem_info_vram_used')
+            found['vramTotal'] = str(device / 'mem_info_vram_total')
+    cpu = cpu_sensor(hwmon)
+    if cpu:
+        found['cpuTemp'] = str(cpu)
+    return found
 
 
 def temperature(drm=DRM, run=subprocess.run):
@@ -136,6 +181,9 @@ def frames(since, folder=FRAMES, now=None):
 def main(argv):
     if argv == ['temperature']:
         print(json.dumps(temperature()))
+        return 0
+    if argv == ['sensors']:
+        print(json.dumps(sensors()))
         return 0
     if len(argv) == 2 and argv[0] == 'frames':
         try:
