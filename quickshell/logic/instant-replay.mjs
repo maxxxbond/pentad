@@ -259,6 +259,23 @@ function encodeArguments(settings, width, height, apps) {
   return command;
 }
 
+// Audio ordinals belong to this launch, not to today's preferences or a clip's filename. GSR
+// creates one stream per -a, in argument order; app:a|app:b is a single application mix.
+// An unrecognised capture argument must not acquire a guessed role.
+export function captureAudioRoles(argv) {
+  if (!Array.isArray(argv) || argv[0] !== RECORDER || argv.length % 2 !== 1) return [];
+  const roles = [];
+  for (let i = 1; i < argv.length; i += 2) {
+    if (argv[i] !== '-a') continue;
+    const source = argv[i + 1];
+    if (source === 'default_input') roles.push('mic');
+    else if (source === 'default_output') roles.push('system');
+    else if (typeof source === 'string' && source.split('|').every(part => /^app:[^|:]+$/.test(part))) roles.push('game');
+    else return [];
+  }
+  return roles;
+}
+
 function validSettings(settings) {
   return !!settings && LENGTHS.includes(settings.seconds) && FRAME_RATES.includes(settings.fps)
     && QUALITIES.includes(settings.quality) && CODECS.includes(settings.codec);
@@ -405,9 +422,10 @@ export function sortedPlace(path, directory, title) {
   return { folder: target, path: target + '/' + file.split('/').pop() };
 }
 
-// Moves a capture into its game's folder; never replaces a file that is already there.
+// mv -n can succeed without moving on a name collision. Only publish the new path if the
+// source actually moved; an older namesake must never acquire this capture's audio roles.
 export function moveCommand(path, folder) {
-  return ['sh', '-c', 'mkdir -p -- "$1" && mv -n -- "$2" "$1"/', 'pentad-clips', String(folder), String(path)];
+  return ['sh', '-c', 'mkdir -p -- "$1" && mv -n -- "$2" "$1"/ && [ ! -e "$2" ]', 'pentad-clips', String(folder), String(path)];
 }
 
 // A capture exactly as Pentad or the recorder named it; an edit (…-trimmed.mp4) or a renamed file is not.
@@ -663,10 +681,24 @@ function fileFromUri(uri) {
 // The job the editor hands to the file tools (services/Jobs.qml start()), or null. `brand` (BRANDS)
 // marks vertical exports; the capture's game names whose logo goes on them, and `title` (the person's
 // own words, up to TITLE_MAX characters) goes under the picture.
-export function exportJob(kind, capture, range, duration, brand, title) {
+export function exportJob(kind, capture, range, duration, brand, title, audioMix, audioSourceId) {
   if (!EXPORTS.includes(kind) || !capture || !capture.path || isPicture(capture.kind)) return null;
   const name = String(capture.path).split('/').pop();
   const options = {};
+  // Capture an independent snapshot for queued/retried exports; changing the editor next must
+  // not change which tracks the already-requested copy contains. GIF intentionally has no audio.
+  if (kind !== 'gif' && audioMix != null) {
+    if (!Array.isArray(audioMix) || audioMix.length > 64) return null;
+    const seen = new Set();
+    for (const track of audioMix) {
+      if (!track || !Number.isInteger(track.index) || track.index < 0 || seen.has(track.index)
+          || !Number.isFinite(track.gain) || track.gain < 0 || track.gain > 1) return null;
+      seen.add(track.index);
+    }
+    // The job queue sanitizes options to primitives before running or persisting them.
+    options.audioMix = JSON.stringify(audioMix.map(({ index, gain }) => ({ index, gain })));
+    if (audioSourceId) options.audioSourceId = String(audioSourceId);
+  }
   const whole = !range || !(duration > 0) || (range.start <= 0.05 && range.end >= duration - 0.05);
   if (!whole) {
     options.start = timeOption(range.start);

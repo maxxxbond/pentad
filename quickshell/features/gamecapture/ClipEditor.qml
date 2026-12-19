@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.theme
 import qs.components
+import "../../services" as ReplayServices
 import "../../logic/instant-replay.mjs" as Rules
 import "../../logic/timeline.mjs" as Timeline
 import "../../logic/phone.mjs" as PhoneLogic
@@ -24,6 +25,7 @@ Item {
     property var capture: null
     // Starts playing once the clip has loaded (Watch), instead of waiting at the trim handles.
     property bool autoplay: false
+    property bool presented: visible
     // Where autoplay starts, in seconds (the killcam's moment before a death).
     property real playFrom: 0
     // The game hub's focus (HubTab.focusedItem), to mark it.
@@ -50,7 +52,7 @@ Item {
     }
     readonly property var momentStops: marks.length ? [previousMoment, nextMoment].concat(aroundButton.visible ? [aroundButton] : []).concat(noteButton.visible ? [noteButton] : []) : []
     readonly property var angleStops: angle ? [angleButton].concat(angleOn ? [earlier, later] : []) : []
-    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle]]).concat(momentStops.length ? [momentStops] : []).concat(angleStops.length ? [angleStops] : []).concat([exportButtons]).concat(exports.stops)
+    readonly property var rows: [[back]].concat(versionChips.length > 1 ? [versionChips] : []).concat([[screen], [trim.startHandle, trim.endHandle]]).concat(audioControls.stops).concat(momentStops.length ? [momentStops] : []).concat(angleStops.length ? [angleStops] : []).concat([exportButtons]).concat(exports.stops)
     // Where the hub's focus starts: the picture for watching, the first handle for trimming.
     readonly property Item firstStop: autoplay ? screen : trim.startHandle
     // A line of help for the stop the gamepad is on.
@@ -135,6 +137,7 @@ Item {
     }
     onClipSpanChanged: Qt.callLater(askMarks)
     onVisibleChanged: {
+        if (!visible && player) player.pause();
         Qt.callLater(askMarks);
         holdPhone();
     }
@@ -154,7 +157,7 @@ Item {
             phoneService.release('clip-editor');
     }
     function sendToPhone() {
-        if (!PhoneLogic.can(phone, 'share') || path === '' || phoneState === 'sending')
+        if (!canShareSource || !PhoneLogic.can(phone, 'share') || path === '' || phoneState === 'sending')
             return;
         const sent = path;
         phoneState = 'sending';
@@ -165,7 +168,19 @@ Item {
         });
     }
     // The phone link (services/InstantReplay.qml shareLink()) while it lends the file shown now.
+    // These copy/share the actual source file, never the temporary playback mix.
+    readonly property bool needsAudioCopy: clipAudio.status === "ready" && clipAudio.audioMix.some(item => item.gain < 1)
+    readonly property bool canShareSource: clipAudio.status === "ready" && !needsAudioCopy
     readonly property var replay: services.instantReplay || null
+    ReplayServices.ClipAudioSession {
+        id: clipAudio
+        path: root.path
+        helpersDir: root.replay && root.replay.helpersDir ? root.replay.helpersDir : ""
+        enabled: root.presented && root.visible && root.previewDuration <= 0 && !!root.replay
+            && !root.replay.preview && !root.replay.safeMode
+        wantsPlayback: !!root.player && root.player.wantsPlay
+    }
+    onPresentedChanged: if (!presented && player) player.pause()
     readonly property bool linkShown: !!replay && replay.linkPath !== '' && replay.linkPath === path
     onLinkShownChanged: linkNow = Date.now()
     property double linkNow: Date.now()
@@ -236,17 +251,16 @@ Item {
         phoneState = '';
         angleOn = false;
         angleShift = 0;
-        if (player)
-            player.source = path ? 'file://' + path : '';
     }
     Connections {
         target: root.player
         ignoreUnknownSignals: true
+        function onMixRejected() { clipAudio.rejectMix(); }
         function onReadyChanged() {
             // A new clip as long as the last one leaves `duration` unchanged; take its range here.
             if (root.player.ready && root.end <= 0 && root.duration > 0)
                 root.end = root.duration;
-            if (root.autoplay && !root.started && root.player.ready) {
+            if (root.autoplay && root.presented && root.visible && !root.started && root.player.ready) {
                 root.started = true;
                 if (root.playFrom > 0 && root.duration > root.playFrom)
                     root.player.seek(root.playFrom);
@@ -269,6 +283,7 @@ Item {
     function togglePlay() {
         if (!player)
             return;
+        started = true;
         if (player.playing) {
             player.pause();
             return;
@@ -283,8 +298,8 @@ Item {
         const job = Rules.exportJob(kind, capture, {
             start: start,
             end: end
-        }, duration, replay && replay.settings ? replay.settings.brand : "", titleField.text);
-        if (!jobs || !job)
+        }, duration, replay && replay.settings ? replay.settings.brand : "", titleField.text, clipAudio.audioMix, clipAudio.sourceId);
+        if (!jobs || !job || (kind !== "gif" && clipAudio.status !== "ready"))
             return;
         if (player)
             player.pause();
@@ -431,7 +446,11 @@ Item {
                 active: !!root.capture && root.previewDuration <= 0
                 source: Qt.resolvedUrl('ClipPlayer.qml')
                 onLoaded: {
-                    item.source = 'file://' + root.path;
+                    item.source = Qt.binding(() => root.path ? Rules.fileUri(root.path) : "");
+                    item.mixSource = Qt.binding(() => clipAudio.mixUri);
+                    item.holdPlayback = Qt.binding(() => clipAudio.holding || !root.presented || !root.visible);
+                    item.audioOrdinal = Qt.binding(() => clipAudio.mixFailed ? -1 : clipAudio.route.ordinal);
+                    item.gain = Qt.binding(() => clipAudio.route.gain);
                     item.stopAt = Qt.binding(() => root.end);
                 }
             }
@@ -466,7 +485,7 @@ Item {
                     source: Qt.resolvedUrl('ClipPlayer.qml')
                     onLoaded: {
                         item.muted = true;
-                        item.source = 'file://' + root.angle.path;
+                        item.source = Qt.binding(() => root.angle ? Rules.fileUri(root.angle.path) : "");
                     }
                 }
                 Image {
@@ -576,6 +595,16 @@ Item {
                 color: Theme.tokens.textMuted
                 text: Rules.formatClock(root.end, true)
             }
+        }
+
+        ClipAudioControls {
+            id: audioControls
+            width: parent.width
+            session: clipAudio
+            trackUnavailable: !!root.player && root.player.trackUnavailable
+            textFor: (source, args) => root.t(source, args)
+            zoom: root.zoom
+            focusedItem: root.focusedItem
         }
 
         // The moment at the playhead: back and forward between moments, what it is, and the clip cut
@@ -768,7 +797,7 @@ Item {
                 variant: 'primary'
                 leadingIcon: root.icon('tools/content-cut')
                 text: root.t('Save trimmed')
-                enabled: root.length > 0 && !!root.services.jobs
+                enabled: root.length > 0 && !!root.services.jobs && clipAudio.status === "ready"
                 onClicked: root.exportAs('trim')
                 HubFocusRing { shown: root.focusedItem === saveButton }
             }
@@ -786,7 +815,7 @@ Item {
                 id: verticalButton
                 leadingIcon: root.icon('tools/aspect-ratio')
                 text: root.t('Vertical video')
-                enabled: root.length > 0 && !!root.services.jobs
+                enabled: root.length > 0 && !!root.services.jobs && clipAudio.status === "ready"
                 onClicked: root.exportAs('vertical')
                 HubFocusRing { shown: root.focusedItem === verticalButton }
             }
@@ -795,7 +824,7 @@ Item {
                 id: wholeButton
                 leadingIcon: root.icon('tools/aspect-ratio')
                 text: root.t('Vertical, whole picture')
-                enabled: root.length > 0 && !!root.services.jobs
+                enabled: root.length > 0 && !!root.services.jobs && clipAudio.status === "ready"
                 onClicked: root.exportAs('verticalWhole')
                 HubFocusRing { shown: root.focusedItem === wholeButton }
             }
@@ -805,7 +834,7 @@ Item {
                 leadingIcon: root.icon('tools/compress')
                 text: root.t('10 MB for chat')
                 accessibleName: root.t('Fit in 10 MB for Discord and other chats')
-                enabled: root.length > 0 && !!root.services.jobs
+                enabled: root.length > 0 && !!root.services.jobs && clipAudio.status === "ready"
                 onClicked: root.exportAs('share')
                 HubFocusRing { shown: root.focusedItem === shareButton }
             }
@@ -817,7 +846,7 @@ Item {
                 leadingIcon: root.icon('screenshot/content-copy')
                 text: copied ? root.t('Copied') : root.t('Copy')
                 accessibleName: root.t('Copy the whole clip')
-                enabled: !!root.capture && !!root.services.instantReplay
+                enabled: root.canShareSource && !!root.capture && !!root.services.instantReplay
                 onClicked: copied = root.services.instantReplay.copyCapture(root.capture.path)
                 HubFocusRing { shown: root.focusedItem === copy }
                 Timer {
@@ -836,7 +865,7 @@ Item {
                 accessibleName: root.t('Send this file to {name}', {
                     name: root.phone ? root.phone.name : ''
                 })
-                enabled: root.path !== '' && root.phoneState !== 'sending'
+                enabled: root.canShareSource && root.path !== '' && root.phoneState !== 'sending'
                 onClicked: root.sendToPhone()
                 HubFocusRing { shown: root.focusedItem === phoneButton }
                 Timer {
@@ -852,7 +881,7 @@ Item {
                 leadingIcon: root.icon('tools/qr-code-2')
                 text: root.t('Phone link')
                 accessibleName: root.t('Show a QR code that opens this file on a phone on the same network')
-                enabled: root.path !== '' && !!root.replay && root.replay.linkHelper !== ''
+                enabled: root.path !== '' && !!root.replay && root.replay.linkHelper !== '' && (root.linkShown || root.canShareSource)
                 onClicked: root.linkShown ? root.replay.stopLink() : root.replay.shareLink(root.path)
                 HubFocusRing { shown: root.focusedItem === linkButton }
             }
@@ -899,6 +928,15 @@ Item {
                     }
                 }
             }
+        }
+        PentadText {
+            width: parent.width
+            visible: root.needsAudioCopy
+            role: "caption"
+            color: Theme.tokens.textMuted
+            wrapMode: Text.Wrap
+            text: root.linkShown ? root.t("The current link still shares the original. Stop it, then save an edited copy to share this mix.")
+                                  : root.t("Save an edited copy to copy or share this mix without the original audio.")
         }
         // The phone link: a QR code for the file shown now, served on this network for ten minutes.
         Item {

@@ -230,7 +230,7 @@ def _die_with_parent():
         pass
 
 
-def _communicate_lines(process, stdin, timeout, on_line):
+def _communicate_lines(process, stdin, timeout, on_line, cancel_fd=None):
     """Read progress while draining both pipes. A stalled write or a descendant holding a
     pipe open after its parent exits must count against the same deadline as the CLI."""
     deadline = time.monotonic() + timeout
@@ -253,7 +253,11 @@ def _communicate_lines(process, stdin, timeout, on_line):
         # delivering buffered records if cancellation or the deadline won.
         remaining()
 
-    with selectors.DefaultSelector() as pipes:
+    # poll also handles a closed lease delivered as /dev/null, which epoll rejects.
+    selector = selectors.PollSelector if cancel_fd is not None else selectors.DefaultSelector
+    with selector() as pipes:
+        if cancel_fd is not None:
+            pipes.register(cancel_fd, selectors.EVENT_READ)
         pipes.register(process.stdout, selectors.EVENT_READ)
         pipes.register(process.stderr, selectors.EVENT_READ)
         if stdin:
@@ -262,8 +266,10 @@ def _communicate_lines(process, stdin, timeout, on_line):
             pipes.register(process.stdin, selectors.EVENT_WRITE)
         elif process.stdin:
             process.stdin.close()
-        while pipes.get_map():
+        while len(pipes.get_map()) > int(cancel_fd is not None):
             for key, _ in pipes.select(remaining()):
+                if key.fd == cancel_fd:
+                    raise Cancelled()  # closed stdin or explicit release; the preview has no commands
                 pipe = key.fileobj
                 if pipe is process.stdin:
                     try:
@@ -294,7 +300,7 @@ def _communicate_lines(process, stdin, timeout, on_line):
     return bytes(out), bytes(err)
 
 
-def run(argv, cwd, timeout, stdin=None, ok_codes=(0,), on_line=None):
+def run(argv, cwd, timeout, stdin=None, ok_codes=(0,), on_line=None, cancel_fd=None):
     """Run a CLI in its own process group; return (code, stdout, stderr). With `on_line`, every
     line the CLI writes to stdout is also passed to it while the CLI runs.
 
@@ -316,10 +322,10 @@ def run(argv, cwd, timeout, stdin=None, ok_codes=(0,), on_line=None):
     if scope is not None:
         scope.attach(process)
     try:
-        if on_line is None:
+        if on_line is None and cancel_fd is None:
             out, err = process.communicate(stdin, timeout=timeout)
         else:
-            out, err = _communicate_lines(process, stdin, timeout, on_line)
+            out, err = _communicate_lines(process, stdin, timeout, on_line or (lambda line: None), cancel_fd)
     except subprocess.TimeoutExpired:
         _kill(process)
         raise ToolError(f'{name} took longer than {timeout} s and was stopped', reason='timeout') from None

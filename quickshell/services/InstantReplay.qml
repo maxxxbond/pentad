@@ -216,6 +216,7 @@ QtObject {
         started = false;
         stopping = false;
         lastError = "";
+        recorder.audioRoles = Rules.captureAudioRoles(next);
         recorder.command = next;
         recorder.running = true;
     }
@@ -261,25 +262,40 @@ QtObject {
     function deliver(kind, result, title, span) {
         const boxes = result && result.ok && span && privacy && typeof privacy.redactionsFor === "function"
             ? privacy.redactionsFor(span.output, span.start, span.end) : [];
+        const roles = span && span.audioRoles ? span.audioRoles : [];
         if (boxes.length && helpersDir) {
-            const redactor = redactorComponent.createObject(root, { kind: kind, result: result, title: title || "",
+            const redactor = redactorComponent.createObject(root, { kind: kind, result: result, title: title || "", audioRoles: roles,
                 command: ["python3", helpersDir + "/pentad_redact.py", result.path, JSON.stringify(boxes)] });
             if (redactor) {
                 redactor.running = true;
                 return;
             }
         }
-        sortAndFinish(kind, result, title);
+        sortAndFinish(kind, result, title, roles);
     }
-    function sortAndFinish(kind, result, title) {
+    function sortAndFinish(kind, result, title, roles) {
         const place = result && result.ok && settings.perGame ? Rules.sortedPlace(result.path, directory, title) : null;
         if (!place) {
-            finish(kind, result);
+            finishCapture(kind, result, roles);
             return;
         }
-        const mover = moverComponent.createObject(root, { kind: kind, result: result, place: place });
+        const mover = moverComponent.createObject(root, { kind: kind, result: result, place: place, audioRoles: roles });
         if (mover) mover.running = true;
-        else finish(kind, result);
+        else finishCapture(kind, result, roles);
+    }
+
+    // Remember roles only after redaction/moving, when the final file identity is stable. This
+    // helper never changes the video; failing to store metadata must not fail the recording.
+    function finishCapture(kind, result, roles) {
+        if (root.live && root.helpersDir && result && result.ok && result.path && roles && roles.length) {
+            const writer = roleWriterComponent.createObject(root, { kind: kind, result: result,
+                command: ["python3", root.helpersDir + "/pentad_capture_audio_roles.py", result.path].concat(roles) });
+            if (writer) {
+                writer.running = true;
+                return;
+            }
+        }
+        finish(kind, result);
     }
 
     // What a game adapter caught ('3 kills'), kept by the clip's file name for the mark on its
@@ -367,6 +383,8 @@ QtObject {
         }
         soloPath = path;
         soloOutput = screen.name;
+        lastError = "";
+        soloRecorder.audioRoles = Rules.captureAudioRoles(next);
         soloRecorder.command = next;
         soloRecorder.running = true;
         return true;
@@ -394,7 +412,8 @@ QtObject {
         recordingDeadline.stop();
         recordingSince = 0;
         deliver("game-record", path ? { ok: true, reason: "ok", message: "", path: path }
-            : { ok: false, reason: "record-failed", message: "" }, gameTitle(), { output: bufferOutput, start: since, end: Date.now() });
+            : { ok: false, reason: "record-failed", message: "" }, gameTitle(),
+            { output: bufferOutput, start: since, end: Date.now(), audioRoles: recorder.audioRoles });
         Qt.callLater(reconcile);
     }
 
@@ -613,6 +632,7 @@ QtObject {
     }
 
     property Process recorder: Process {
+        property var audioRoles: []
         stdout: SplitParser {
             onRead: function(line) {
                 const path = Rules.savedClip(line, root.directory);
@@ -629,7 +649,8 @@ QtObject {
                 if (root.savingLabel) result.highlight = root.savingLabel;
                 // Still "saving" until it has moved, so a second press waits.
                 root.saveDeadline.stop();
-                root.deliver("replay", result, root.gameTitle(), { output: root.bufferOutput, start: now - seconds * 1000, end: now });
+                root.deliver("replay", result, root.gameTitle(),
+                    { output: root.bufferOutput, start: now - seconds * 1000, end: now, audioRoles: root.recorder.audioRoles });
             }
         }
         stderr: SplitParser {
@@ -662,6 +683,7 @@ QtObject {
     // A session recording while no buffer runs.
     property Process soloRecorder: Process {
         property bool began: false
+        property var audioRoles: []
         property double since: 0
         stdout: SplitParser {}
         stderr: SplitParser {
@@ -671,18 +693,20 @@ QtObject {
             }
         }
         onStarted: { began = true; since = Date.now(); root.recordingSince = since; }
-        onRunningChanged: {
-            if (running) return;
-            const ok = began && Date.now() - since > 1000;
-            const span = { output: root.soloOutput, start: since, end: Date.now() };
+        onExited: function(code, status) { complete(began && code === 0 && status === 0); }
+        onRunningChanged: if (!running && !began && root.soloPath) complete(false)
+        function complete(ok) {
+            if (!root.soloPath) return;
+            const path = root.soloPath;
+            root.soloPath = "";
+            const span = { output: root.soloOutput, start: since, end: Date.now(), audioRoles: audioRoles };
             if (!began) root.available = false;
             began = false;
             since = 0;
             root.recordingSince = 0;
-            root.deliver("game-record", ok ? { ok: true, reason: "ok", message: "", path: root.soloPath }
+            root.deliver("game-record", ok ? { ok: true, reason: "ok", message: "", path: path }
                 : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" }, root.gameTitle(), span);
             if (!ok && root.available) root.failure(root.lastError);
-            root.soloPath = "";
             Qt.callLater(root.reconcile);
         }
     }
@@ -713,13 +737,14 @@ QtObject {
             property string kind: ""
             property var result: null
             property string title: ""
+            property var audioRoles: []
             property bool done: false
             stdout: StdioCollector {}
             stderr: StdioCollector {}
             // Also when python never started: the capture goes on as it is.
             onRunningChanged: if (!running && !redactor.done) {
                 redactor.done = true;
-                root.sortAndFinish(redactor.kind, redactor.result, redactor.title);
+                root.sortAndFinish(redactor.kind, redactor.result, redactor.title, redactor.audioRoles);
                 redactor.destroy();
             }
         }
@@ -732,13 +757,30 @@ QtObject {
             property string kind: ""
             property var result: null
             property var place: null
+            property var audioRoles: []
             command: Rules.moveCommand(result.path, place.folder)
             stderr: StdioCollector {}
             onExited: function(code) {
                 const moved = Object.assign({}, mover.result);
                 if (code === 0) moved.path = mover.place.path;
-                root.finish(mover.kind, moved);
+                root.finishCapture(mover.kind, moved, mover.audioRoles);
                 mover.destroy();
+            }
+        }
+    }
+
+    property Component roleWriterComponent: Component {
+        Process {
+            id: roleWriter
+            property string kind: ""
+            property var result: null
+            property bool finished: false
+            stderr: StdioCollector {}
+            // Process exit or missing Python: either way the original stays playable.
+            onRunningChanged: if (!running && !finished) {
+                finished = true;
+                root.finish(roleWriter.kind, roleWriter.result);
+                roleWriter.destroy();
             }
         }
     }

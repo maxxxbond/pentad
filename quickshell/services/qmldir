@@ -31,6 +31,7 @@ CheatsheetController 1.0 CheatsheetController.qml
 Keybinds 1.0 Keybinds.qml
 Hotkeys 1.0 Hotkeys.qml
 InstantReplay 1.0 InstantReplay.qml
+ClipAudioSession 1.0 ClipAudioSession.qml
 InstantText 1.0 InstantText.qml
 SubmapState 1.0 SubmapState.qml
 Plugins 1.0 Plugins.qml
