@@ -17,11 +17,14 @@ PanelWindow {
     readonly property var spotlight: services.spotlight
     readonly property bool emojiMode: spotlight.page === 'results' && /^\s*:/.test(spotlight.query)
     property int focusGeneration: 0
-    // Hover picks a row only after the pointer itself moved. Rows scrolling or appearing under a
-    // resting cursor (typing, arrow keys, new results) must not steal the keyboard's selection.
-    property bool pointerSelects: false
-    readonly property point pointerPosition: pointer.point.position
-    onPointerPositionChanged: if (window.shown) window.pointerSelects = true
+    // Hit-test once per position change in the window, not per delegate hover-enter.
+    // Scrolling/rebuilding delegates under a resting pointer is not pointer input.
+    readonly property point pointerPosition: pointer.point.scenePosition
+    property bool pointerPicking: false
+    property bool keyboardOutline: true
+    readonly property color selectionEdge: keyboardOutline ? Theme.tokens.textStrong : Theme.tokens.textMuted
+    onPointerPositionChanged: if (shown && pointer.hovered && !dragOut && !spotlight.pending)
+        activeContent?.pickAt(pointerPosition)
     // The home screen (nothing typed): pinned apps as tiles, a few recent ones, prefix chips.
     // "All apps" (the apps button, a chip, or ↓ past the last row) lists every app instead.
     property bool browseAll: false
@@ -57,7 +60,7 @@ PanelWindow {
         fadeOut.stop();
         if (shown) {
             reveal = 1;
-            pointerSelects = false; browseAll = false;
+            keyboardOutline = true; browseAll = false;
             // A fast reopen reuses the loaded field, possibly with focus still on a row.
             search?.forceActiveFocus();
         } else {
@@ -100,7 +103,10 @@ PanelWindow {
     Component.onDestruction: services.popups.hostVisibility('spotlight', false)
     Connections {
         target: window.spotlight
-        function onQueryChanged() { if (window.spotlight.query.trim()) window.browseAll = false; }
+        function onQueryChanged() {
+            window.keyboardOutline = true;
+            if (window.spotlight.query.trim()) window.browseAll = false;
+        }
         function onPageChanged() {
             const result = window.spotlight.selectedResult;
             window.previewFile = window.spotlight.page === 'details' && Search.quickLookUri(result) ? result : null;
@@ -141,8 +147,8 @@ PanelWindow {
         const ctrl = !!(event.modifiers & Qt.ControlModifier);
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
-        pointerSelects = false;
         if (search?.inputMethodComposing) return;
+        keyboardOutline = true;
         const rowFocus = resultKeys?.activeFocus;
         const space = event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier;
         if (event.key === Qt.Key_Escape) {
@@ -330,6 +336,43 @@ PanelWindow {
                 readonly property alias quickLook: look.item
                 readonly property alias fileSelection: selectionBar
                 readonly property alias emojiPicker: emojiGrid
+                function childAtScene(item, point) {
+                    const local = item.mapFromItem(null, point);
+                    return item.contains(local) ? item.childAt(local.x, local.y) : null;
+                }
+                function rowIndexAt(item, point) { return item?.resultAtScene?.(point) ?? -1; }
+                function pickAt(point) {
+                    if (window.spotlight.page === 'actions') {
+                        const index = childAtScene(menuColumn, point)?.index;
+                        if (index !== undefined) {
+                            window.keyboardOutline = false;
+                            window.spotlight.actionIndex = index;
+                        }
+                        return;
+                    }
+                    if (window.spotlight.page !== 'results') return;
+                    let index = -1;
+                    if (window.emojiMode) {
+                        index = emojiGrid.indexAtScene(point);
+                    } else if (window.home) {
+                        index = childAtScene(tiles, point)?.index
+                            ?? rowIndexAt(childAtScene(homeView, point), point);
+                    } else if (list.visible && !list.moving) {
+                        const local = list.mapFromItem(null, point);
+                        if (!list.contains(local) || (listScrollBar.visible
+                            && listScrollBar.contains(listScrollBar.mapFromItem(null, point)))) return;
+                        const pos = list.contentItem.mapFromItem(null, point);
+                        index = rowIndexAt(list.itemAt(pos.x, pos.y), point);
+                    }
+                    if (index < 0 || index >= window.spotlight.results.length) return;
+                    window.keyboardOutline = false;
+                    if (index === window.spotlight.selectedIndex) return;
+                    // Hovering a partly visible row never scrolls it into view and moves the next
+                    // row under the pointer. Keyboard navigation still reveals the entire row.
+                    window.pointerPicking = true;
+                    window.spotlight.selectedIndex = index;
+                    window.pointerPicking = false;
+                }
                 MouseArea { anchors.fill: parent; onClicked: window.spotlight.close() }
                 // One result row, shared by the list and the home screen. modelData is the result's index.
                 Component {
@@ -338,6 +381,7 @@ PanelWindow {
                         id: entry
                         required property var modelData
                         readonly property int at: modelData
+                        function resultAtScene(point) { return row.contains(row.mapFromItem(null, point)) ? at : -1; }
                         readonly property var result: window.spotlight.results[at] || ({})
                         readonly property string group: window.spotlight.group(result)
                         readonly property bool section: group.length > 0 && (at === 0 || (window.home && at === 6)
@@ -375,7 +419,6 @@ PanelWindow {
                                 + (entry.result.subtitle || '')
                             leftPadding: Metrics.space2; rightPadding: Metrics.space2; topPadding: 0; bottomPadding: 0
                             onClicked: window.spotlight.activate(entry.at)
-                            onHoveredChanged: if (hovered && window.pointerSelects && !window.spotlight.pending) window.spotlight.selectedIndex = entry.at
                             // A file drags out into any app; a click without movement still opens it.
                             Loader {
                                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: parent.right; rightMargin: 72 }
@@ -519,8 +562,12 @@ PanelWindow {
                                 }
                             }
                             background: ContinuousSurface {
-                                extent: height / 2; clipContent: false
-                                fill: entry.selected && !entry.ListView.view ? Theme.tokens.surfaceOverlay : 'transparent'
+                                objectName: 'spotlight-outline-' + entry.at
+                                x: Metrics.focusRing; y: x; width: row.width - 2 * x; height: row.height - 2 * y
+                                extent: Metrics.radiusRow; clipContent: false
+                                visible: entry.selected
+                                fill: Theme.tokens.layerSelected
+                                edge: window.selectionEdge; edgeWidth: Metrics.focusRing
                             }
                         }
                     }
@@ -649,7 +696,8 @@ PanelWindow {
                                 visible: window.emojiMode && window.spotlight.page !== 'details'
                                 spotlight: window.spotlight
                                 services: window.services
-                                pointerSelects: window.pointerSelects
+                                pointerPicking: window.pointerPicking
+                                selectionEdge: window.selectionEdge
                             }
                             // Home: pinned apps as tiles, the next three as rows, then what can be typed.
                             Column {
@@ -680,7 +728,6 @@ PanelWindow {
                                             Accessible.name: result.title || ''
                                             padding: 0
                                             onClicked: window.spotlight.activate(index)
-                                            onHoveredChanged: if (hovered && window.pointerSelects && !window.spotlight.pending) window.spotlight.selectedIndex = index
                                             TapHandler {
                                                 acceptedButtons: Qt.RightButton
                                                 onTapped: (point) => {
@@ -690,8 +737,11 @@ PanelWindow {
                                                 }
                                             }
                                             background: ContinuousSurface {
+                                                x: Metrics.focusRing; y: x; width: tile.width - 2 * x; height: tile.height - 2 * y
                                                 extent: Metrics.attachedRadius - card.pad; clipContent: false
-                                                fill: tile.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                                                visible: tile.selected
+                                                fill: Theme.tokens.layerSelected
+                                                edge: window.selectionEdge; edgeWidth: Metrics.focusRing
                                             }
                                             contentItem: Item {
                                                 PentadIcon {
@@ -806,22 +856,13 @@ PanelWindow {
                                 model: useList && !(window.spotlight.searchPending && window.spotlight.rankedQuery === '')
                                     ? window.spotlight.results.length : 0
                                 currentIndex: window.spotlight.selectedIndex
-                                // One highlight glides from row to row instead of each row lighting up on its own.
-                                // A child of the ListView lives in its content item, under the rows (z 1).
-                                ContinuousSurface {
-                                    objectName: 'spotlight-highlight'
-                                    readonly property var item: list.currentItem
-                                    z: -1
-                                    width: list.width; height: 44
-                                    visible: !!item
-                                    y: item ? item.y + item.height - height : 0
-                                    extent: height / 2; clipContent: false
-                                    fill: Theme.tokens.surfaceOverlay
-                                    Behavior on y { enabled: window.settled; PentadSpatialAnimation { speed: 'fast' } }
-                                }
+                                highlightFollowsCurrentItem: false
                                 boundsBehavior: Flickable.StopAtBounds
-                                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-                                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                                onCurrentIndexChanged: {
+                                    if (!window.pointerPicking && currentIndex >= 0 && currentIndex < count)
+                                        positionViewAtIndex(currentIndex, ListView.Contain);
+                                }
+                                ScrollBar.vertical: ScrollBar { id: listScrollBar; policy: ScrollBar.AsNeeded }
                                 delegate: resultRow
                                 // An empty answer, or a first search still running, says so in the middle of the sheet.
                                 Column {
@@ -1258,7 +1299,6 @@ PanelWindow {
                                     enabled: !window.spotlight.pending
                                     leftPadding: 10; rightPadding: 8; topPadding: 0; bottomPadding: 0
                                     onClicked: { window.spotlight.runAction(modelData.id); search.forceActiveFocus(); }
-                                    onHoveredChanged: if (hovered && window.pointerSelects) window.spotlight.actionIndex = index
                                     contentItem: Item {
                                         PentadText {
                                             anchors.verticalCenter: parent.verticalCenter
@@ -1276,8 +1316,11 @@ PanelWindow {
                                         }
                                     }
                                     background: ContinuousSurface {
+                                        x: Metrics.focusRing; y: x; width: action.width - 2 * x; height: action.height - 2 * y
                                         extent: Metrics.radiusLarge - 6; clipContent: false
-                                        fill: action.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                                        visible: action.selected
+                                        fill: Theme.tokens.layerSelected
+                                        edge: window.selectionEdge; edgeWidth: Metrics.focusRing
                                     }
                                 }
                             }
