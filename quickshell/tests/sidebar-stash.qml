@@ -34,7 +34,13 @@ ShellRoot {
             const curtain = sidebar.get('sidebar-stash'), handle = sidebar.get('sidebar-stash-grip');
             const catalog = sidebar.get('sidebar-catalog'), field = sidebar.get('thread-reply');
             const messages = sidebar.get('thread-messages'), stash = sidebar.services.stash;
-            if (root.step === 0) sidebar.openConversation();
+            if (root.step === 0) {
+                const label = sidebar.get('stash-shelf-label');
+                const title = sidebar.get('stash-shelf-title');
+                root.check('inline-shelf-uses-icon-without-visible-title',
+                    label.visible && label.children[0].visible && !title.visible);
+                sidebar.openConversation();
+            }
             else if (root.step === 1) {
                 field.text = root.draft;
                 field.cursorPosition = 4;

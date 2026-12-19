@@ -306,6 +306,7 @@ Item {
         opacity: root.dropHeld ? 0.35 : 1
         Row {
             id: shelfLabel
+            objectName: 'stash-shelf-label'
             height: parent.height
             spacing: Metrics.space2
             rightPadding: Metrics.space2
@@ -314,8 +315,13 @@ Item {
                 source: Qt.resolvedUrl('../../assets/icons/material/screenshot/inventory-2-symbolic.svg')
                 pixelSize: Metrics.exposedIcon
                 color: Theme.tokens.textMuted
+                Accessible.ignored: !root.openInline
+                Accessible.role: Accessible.StaticText
+                Accessible.name: root.services.text('Stash')
             }
             PentadText {
+                objectName: 'stash-shelf-title'
+                visible: !root.openInline
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.services.text('Stash')
                 font.weight: Font.Medium
