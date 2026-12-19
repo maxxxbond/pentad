@@ -68,7 +68,7 @@ function geometryFixture() {
     get x() { reads++; return position; }, get y() { reads++; return position; } };
   const context = vm.createContext({
     root: { anchorItem: anchor, ownerWindow: null, decoratedBar: null, barItem: null, seamOffset: 0 },
-    popup: { visible: false },
+    popup: { visible: false, capsulePoint: null },
     pointerIntent: { coordinateItem: null, globalPoint(item, point) {
       return { x: item.x + point.x, y: item.y + point.y };
     } },
@@ -99,4 +99,16 @@ test('opening and reopening map the latest anchor while open menus follow motion
   f.context.popup.visible = true;
   assert.equal(f.anchor().x, 90);
   assert.equal(f.seam(), 118);
+});
+
+test('an attached capsule takes precedence over the invisible full strip and ordinary anchors', () => {
+  const f = geometryFixture();
+  f.context.popup.visible = true;
+  f.context.popup.capsulePoint = { centerX: 22, y: 36, neckWidth: 18 };
+  assert.equal(f.seam(), 36);
+  f.move(100);
+  assert.equal(f.seam(), 36);
+  assert.equal(f.reads(), 0, 'the capsule path does not track the ordinary trigger or the bar window edge');
+  f.context.popup.capsulePoint = null;
+  assert.equal(f.seam(), 128);
 });

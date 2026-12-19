@@ -14,6 +14,7 @@ ShellRoot {
     property var closingInputRows: []
     property var preparedRightContent: null
     property var preparedActivityContent: null
+    property Item testedFloatingSurface: null
     function findNamed(item, name) {
         if (!item) return null;
         if (item.objectName === name) return item;
@@ -308,6 +309,32 @@ ShellRoot {
                 settleBeforeNextStep(() => !bar.activityPopup.surfaceMoving);
             } else if (step === 18) {
                 root.check('replacement-island-owns-keyboard-focus', bar.activityPopup.focusItem.activeFocus);
+                // Only change this fixture's in-memory document; never touch a real user's layout.
+                const cfg = root.services.config;
+                cfg.documents = Object.assign({}, cfg.documents, {
+                    layout: Object.assign({}, cfg.documents.layout, {barTransparent: true})
+                });
+            } else if (step === 19) {
+                const chrome = bar.activityPopup.activityContent.floatingSurface;
+                root.testedFloatingSurface = chrome;
+                const plate = bar.barFace.islandPlate;
+                root.check('transparent-island-takes-input-on-its-painted-contour', !!chrome
+                    && bar.activityPopup.inputRegion.surface === chrome && bar.outsideExempt[0] === chrome);
+                root.check('island-chrome-starts-at-the-actual-plate', !!chrome && chrome.frame.outer !== ''
+                    && Math.abs(chrome.mapToItem(null, 0, 0).y - plate.mapToItem(null, 0, 0).y) < 0.1);
+                bar.keyboardActive = true;
+            } else if (step === 20) {
+                root.check('temporary-keyboard-strip-uses-the-attached-outline', !bar.activityPopup.activityContent.floatingSurface
+                    && bar.activityPopup.activitySurface !== root.testedFloatingSurface && !bar.barFace.capsuleMode);
+                bar.keyboardActive = false;
+                bar.activityServices.activity.karaoke = true;
+            } else if (step === 21) {
+                root.check('karaoke-strip-also-uses-the-attached-outline', !bar.activityPopup.activityContent.floatingSurface
+                    && bar.activityPopup.activitySurface !== root.testedFloatingSurface && !bar.barFace.capsuleMode);
+                bar.activityServices.activity.karaoke = false;
+            } else if (step === 22) {
+                root.check('removing-the-strip-restores-the-same-contour-owner', bar.barFace.capsuleMode
+                    && bar.activityPopup.activitySurface === root.testedFloatingSurface);
                 root.services.popups.close();
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();

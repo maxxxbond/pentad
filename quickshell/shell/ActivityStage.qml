@@ -1,7 +1,6 @@
 import QtQuick
 import qs.theme
 import qs.components
-import QtQuick.Shapes
 
 // What opens from the bar's centre, drawn in the bar's own window. A shape that touches the bar is
 // never split between two windows: the windows of a Wayland session are drawn and moved apart from
@@ -28,6 +27,8 @@ Item {
     // The strip over the bar that a body with its own card draws its top in (the notch's row and the
     // tab's top): as wide as the body and at its place across, as tall as the bar, cut at the bar's edge.
     property Item crownHost: null
+    // The paint layer shared by the floating card and the capsule of this output.
+    property Item floatingHost: null
     property real barHeight: 0
     // Where the body stands across this item, for the strip above.
     readonly property real contentLeft: outline.x + scroller.x
@@ -60,7 +61,10 @@ Item {
     property real slideVelocity: 0
     readonly property alias inputRegion: outlineRegion
     readonly property alias focusItem: keyOwner
-    readonly property alias activitySurface: outline
+    // Mask, outside-click routing and painting use the same floating contour. The strip has
+    // its original shoulder-shaped target. No extra hit box stretches across the monitor.
+    readonly property Item activitySurface: ownSurface && activityContent.floatingSurface
+        ? activityContent.floatingSurface : outline
     readonly property var activityContent: body.item
     readonly property alias activityContentStatus: body.status
     readonly property bool pointerHovered: open && surfaceHover.hovered
@@ -209,40 +213,10 @@ Item {
             neck: spread
             // Under a transparent bar there is no bar to wrap the body in: a body with its own card
             // shows that card alone, with its own shadow.
-            drawn: !(stage.ownSurface && stage.services.config.documents.layout.barTransparent === true)
+            drawn: stage.activitySurface === outline
             enabled: stage.surface !== ''
             // What of the content shows: all of it, or for a body with its own card, as much as the
             // surface has grown, less the inset under it; the body is told so its card ends there too.
-            // Under a transparent bar a body with its own card brings its outer layer too (CenterPanel
-            // floatsFree): the island's capsule flowing into a card round the body's own. The row draws
-            // it on the bar; here it is drawn from the bar's edge down, with the shadow.
-            Item {
-                id: outerLayer
-                readonly property bool casting: !outline.drawn && !!body.item && body.item.floatsFree === true
-                // Out of the outline's own clip, under it, so the shadow reaches the window's foot.
-                parent: outline.parent
-                z: -1
-                visible: casting
-                x: outline.x
-                y: outline.y + scroller.y
-                width: outline.width
-                height: Math.max(0, (parent ? parent.height : 0) - y)
-                clip: true
-                Shape {
-                    x: scroller.x - (parent.casting ? body.item.outerPad : 0)
-                    y: parent.casting ? -body.item.outerTop : 0
-                    width: parent.casting ? scroller.width + 2 * body.item.outerPad : 0
-                    height: parent.casting ? body.item.outerTop + body.item.shownHeight + body.item.outerPad : 0
-                    preferredRendererType: Shape.CurveRenderer
-                    layer.enabled: parent.casting
-                    layer.effect: OverlayShadowEffect {}
-                    ShapePath {
-                        fillColor: Theme.tokens.surface
-                        strokeColor: "transparent"
-                        PathSvg { path: outerLayer.casting ? body.item.outerShape.path || "M 0 0" : "M 0 0" }
-                    }
-                }
-            }
             Item {
                 id: reveal
                 width: parent.width
@@ -271,6 +245,12 @@ Item {
                     target: body.item
                     property: "crownHost"
                     value: stage.crownHost
+                }
+                Binding {
+                    when: !!stage.activityContent && stage.activityContent.floatingHost !== undefined
+                    target: stage.activityContent
+                    property: "floatingHost"
+                    value: stage.floatingHost
                 }
                 Binding {
                     when: !!body.item && body.item.barHeight !== undefined
@@ -312,7 +292,7 @@ Item {
     SurfaceRegion {
         id: outlineRegion
         // A parked surface takes no input at all.
-        surface: stage.parked ? null : outline
+        surface: stage.parked ? null : stage.activitySurface
         // While the surface moves, its whole box takes input; the outline is traced once it rests.
         approximate: stage.surfaceMoving
     }

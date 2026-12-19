@@ -8,3 +8,4 @@ ProcessScene 1.0 ProcessScene.qml
 NotchTabs 1.0 NotchTabs.qml
 ImportantScene 1.0 ImportantScene.qml
 IdlePlayer 1.0 IdlePlayer.qml
+FloatingNotch 1.0 FloatingNotch.qml

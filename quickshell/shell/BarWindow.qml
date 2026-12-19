@@ -229,6 +229,8 @@ PanelWindow {
     // bar is one scene with it (shell/ActivityStage.qml).
     ActivityStage {
         id: surface
+        // The transparent centre card's single backdrop is above the island but behind its controls.
+        z: floatingChrome.visible ? 2 : 0
         x: Math.round((parent.width - width) / 2)
         y: bar.height
         services: window.services
@@ -236,6 +238,7 @@ PanelWindow {
         outputId: window.outputId
         activityComponent: activityPanel
         crownHost: notchCrown
+        floatingHost: floatingChrome
         barHeight: bar.height
     }
     BarFace {
@@ -243,6 +246,7 @@ PanelWindow {
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: services.config.documents.layout.barHeight
         keyboardActive: window.keyboardActive
+        islandState: window.activityServices.activity
         onKeyboardLeaveRequested: window.leaveKeyboard()
         services: window.services
         outputId: window.outputId
@@ -261,10 +265,23 @@ PanelWindow {
             else window.services.desktop.command(action);
         }
     }
+    Item {
+        id: floatingChrome
+        z: 1
+        x: surface.x + surface.contentLeft
+        y: surface.y
+        width: surface.contentWidth
+        height: surface.height
+        readonly property bool capsuleMode: bar.capsuleMode && bar.islandPlate.populated
+        readonly property rect plateRect: Qt.rect(bar.x + bar.islandPlate.x - x, bar.y + bar.islandPlate.y - y,
+            bar.islandPlate.width, bar.islandPlate.height)
+        visible: surface.open && capsuleMode
+    }
     // The part of the notch that stands on the bar (its row and the tab's top), above the bar's own
     // face and cut at the bar's edge, where the part under the bar carries on.
     Item {
         id: notchCrown
+        z: 3
         x: surface.x + surface.contentLeft
         width: surface.contentWidth
         height: bar.height
