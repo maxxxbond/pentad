@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/maxxxbond/pentad/compare/v0.4.0...v0.4.1) (2026-12-19)
+
+
+### Fixes
+
+* **spotlight:** keep Recent in one borderless list ([d4bee6e](https://github.com/maxxxbond/pentad/commit/d4bee6eb39182872a76b89997ae98c2f527b34b1))
+* **spotlight:** keep result focus stable between mouse and keys ([bd56228](https://github.com/maxxxbond/pentad/commit/bd5622835c903d73d792275c377bf999a5c9a1e3))
+
 ## [0.4.0](https://github.com/maxxxbond/pentad/compare/v0.3.3...v0.4.0) (2026-12-19)
 
 ### Highlights
