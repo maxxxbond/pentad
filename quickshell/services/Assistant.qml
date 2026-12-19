@@ -22,6 +22,7 @@ QtObject {
     property var config: null
     property var journal: null
     property var settingsController: null
+    property var toolRunner: null
     property var localize: null
     readonly property string instanceId: 'pentad.assistant'
     readonly property var manifest: ({
@@ -141,6 +142,7 @@ QtObject {
     // Removes a thread. Its changes stay in place and in the change journal.
     function forget(id) {
         cancel(id);
+        if (toolRunner) toolRunner.clear(id);
         const all = Object.assign({}, conversations);
         delete all[id];
         conversations = all;
@@ -180,7 +182,7 @@ QtObject {
         if (!current)
             return;
         const requestId = capabilities.call('llm.chat', {
-            messages: Talk.modelMessages(current)
+            messages: Talk.modelMessages(current, { localFileCount: toolRunner && toolRunner.attachments[id] ? toolRunner.attachments[id].length : 0 })
         }, {
             instanceId: instanceId,
             role: 'chat', assistantResponse: Response.cleanResponse(current.response)
@@ -273,6 +275,20 @@ QtObject {
     // Runs one action: { result } at once, or { wait: Promise<result> }.
     function run(id, action) {
         const args = action.args;
+        if (action.name === 'tools.find')
+            return { result: { ok: !!toolRunner && toolRunner.available, tools: toolRunner ? toolRunner.find(args.query, args.id) : [] } };
+        if (action.name === 'tools.open' || action.name === 'tools.run') {
+            if (!toolRunner || !toolRunner.available) return { result: { ok: false, error: 'Tools unavailable' } };
+            const current = conversation(id);
+            if (!current) return { result: { ok: false } };
+            const entry = toolRunner.entry(args.id);
+            const plan = action.name === 'tools.run' ? toolRunner.plan(args) : null;
+            if (!entry || (action.name === 'tools.run' && !plan)) return { result: { ok: false, error: 'This action is not available from chat' } };
+            if (!current.items.some(item => item.kind === 'confirm' && item.state === 'waiting'
+                && item.action && item.action.name === action.name && JSON.stringify(item.action.args) === JSON.stringify(args)))
+                addConfirm(id, action, { tool: entry.manifest.name, label: plan ? plan.action.label : '', format: plan ? plan.options.format : '' });
+            return { result: { ok: true, waitingForClick: true } };
+        }
         if (action.name === 'settings.search')
             return {
                 result: {
@@ -457,7 +473,7 @@ QtObject {
     }
 
     // The person clicked the card's button. The action is checked again: values may have moved.
-    function confirm(id, cardId) {
+    function confirm(id, cardId, outputId) {
         const current = conversation(id);
         const card = current ? Talk.findCard(current, cardId) : null;
         if (!card || card.kind !== 'confirm' || card.state !== 'waiting' || !active)
@@ -473,16 +489,38 @@ QtObject {
             const ok = result && result.ok === true;
             let next = Talk.updateCard(latest, cardId, {
                 state: ok ? 'done' : 'failed',
-                message: ok ? '' : root.failureText(result)
+                message: ok ? String(result.message || '') : root.failureText(result)
             });
             next = Talk.addResults(next, Tools.resultsMessage([Object.assign({
                     action: action.name,
                     clicked: true
-                }, result || {
+                }, action.name === 'tools.run' ? { ok: ok } : result || {
                     ok: false
                 })]), false);
             root.put(next);
         };
+        if (action.name === 'tools.open') {
+            finish(toolRunner && toolRunner.open(action.args.id) ? { ok: true } : { ok: false, error: root.text('Tool unavailable') });
+            return true;
+        }
+        if (action.name === 'tools.run') {
+            const stillWaiting = function() {
+                const live = root.conversation(id);
+                const currentCard = live ? Talk.findCard(live, cardId) : null;
+                return root.active && currentCard && currentCard.state === 'running';
+            };
+            const onFileJob = function(result) {
+                if (!stillWaiting()) return;
+                if (result && result.cancelled) {
+                    root.put(Talk.updateCard(root.conversation(id), cardId, { state: 'waiting' }));
+                    return;
+                }
+                finish(result);
+            };
+            if (!toolRunner || !toolRunner.run(id, action.args, outputId || '', stillWaiting, onFileJob))
+                finish({ ok: false, error: root.text('Could not start this tool.') });
+            return true;
+        }
         if (action.name === 'settings.set') {
             const check = Tools.checkSettingChange(settingsList, config.documents, action.args.key, action.args.value);
             if (!check.ok) {

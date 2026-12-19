@@ -39,6 +39,7 @@ WeatherRequest 1.0 WeatherRequest.qml
 Chat 1.0 Chat.qml
 ChangeJournal 1.0 ChangeJournal.qml
 Assistant 1.0 Assistant.qml
+AssistantToolRunner 1.0 AssistantToolRunner.qml
 FileRequest 1.0 FileRequest.qml
 Hyprland 1.0 Hyprland.qml
 Compositor 1.0 Compositor.qml

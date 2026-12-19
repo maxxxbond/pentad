@@ -1023,6 +1023,7 @@ Item {
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
             ActivityFeed {
+                outputId: root.sidebar.outputId || ''
                 id: activityFeed
                 objectName: 'sidebar-activity'
                 anchors { left: parent.left; right: parent.right; top: parent.top; bottom: toolChips.top; bottomMargin: Metrics.space2 }
@@ -1243,6 +1244,7 @@ Item {
                 visible: root.page === 'thread'
                 services: root.sidebar.services
                 threadId: root.threadId
+                outputId: root.sidebar.outputId || ''
                 onBack: root.leaveThread()
                 onRemoved: root.leaveThread()
                 onBrowseThreads: root.showThreads()

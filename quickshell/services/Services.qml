@@ -52,6 +52,16 @@ QtObject {
         safeMode: container.safeMode
         config: container.config
     }
+    readonly property AssistantToolRunner assistantToolRunner: AssistantToolRunner {
+        preview: container.preview
+        safeMode: container.safeMode
+        workspace: container.toolWorkspace
+        plugins: container.plugins
+        fileInput: container.fileInput
+        filePicker: container.filePicker
+        jobService: container.jobs
+        localize: (source, args) => container.text(source, args)
+    }
     readonly property Assistant assistant: Assistant {
         preview: container.preview
         safeMode: container.safeMode
@@ -59,6 +69,7 @@ QtObject {
         config: container.config
         journal: container.changeJournal
         settingsController: container.settings
+        toolRunner: container.assistantToolRunner
         localize: function(source, args) { return container.text(source, args); }
     }
     readonly property Tray tray: Tray { services: container }

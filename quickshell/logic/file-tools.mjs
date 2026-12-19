@@ -72,7 +72,8 @@ const OCR_NAMES = { eng: 'English', ukr: 'Ukrainian', rus: 'Russian', deu: 'Germ
   ita: 'Italian', pol: 'Polish', por: 'Portuguese', ces: 'Czech', nld: 'Dutch', tur: 'Turkish', jpn: 'Japanese',
   chi_sim: 'Chinese', kor: 'Korean', ara: 'Arabic', afr: 'Afrikaans', bel: 'Belarusian', heb: 'Hebrew' };
 
-export function actionsFor(toolId) { return toolActions[toolId] || []; }
+export const fileToolIds = Object.freeze(Object.keys(toolActions));
+export function actionsFor(toolId) { return fileToolIds.includes(toolId) ? toolActions[toolId] : []; }
 
 function itemTypes(item) { return item.compatibleTypes || [item.mimeType]; }
 

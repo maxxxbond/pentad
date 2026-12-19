@@ -126,6 +126,7 @@ function cleanItem(item, conversationId) {
   if (next.kind === 'confirm') {
     if (!isObject(next.action) || typeof next.action.name !== 'string') return null;
     if (next.state === 'waiting' && perishable.includes(next.action.name)) next.state = 'expired';
+    if (next.state === 'running' && next.action.name === 'tools.run') next.state = 'expired';
   }
   return next;
 }

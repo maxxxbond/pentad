@@ -81,7 +81,7 @@ export function noteChange(conversation, now) {
 }
 
 // What the model is sent: the instructions and the newest turns that fit.
-export function modelMessages(conversation) {
+export function modelMessages(conversation, context = {}) {
   const kept = [];
   let size = 0;
   const limit = responseHistoryLimits[cleanResponse(conversation.response).history || 'full'];
@@ -93,13 +93,21 @@ export function modelMessages(conversation) {
   }
   // A conversation never starts with the model's own turn.
   while (kept.length && kept[0].role !== 'user') kept.shift();
-  return [{ role: 'system', content: systemPrompt({ tainted: conversation.tainted }) }].concat(kept);
+  return [{ role: 'system', content: systemPrompt({ tainted: conversation.tainted, localFileCount: context.localFileCount }) }].concat(kept);
 }
 
 // The card text for an action that waits for a click, built from the action itself.
 export function confirmText(action, context, text) {
   const t = typeof text === 'function' ? text : (source, args) => String(source).replace(/\{(\w+)\}/g, (_, key) => isObject(args) && key in args ? args[key] : '');
   const info = isObject(context) ? context : {};
+  if (action.name === 'tools.open')
+    return { title: t('Open {tool}', { tool: t(info.tool || 'Tool') }), detail: t('Open this tool in the left panel.') };
+  if (action.name === 'tools.run') {
+    const name = t(info.label || 'Run');
+    const format = info.format ? String(info.format).toUpperCase() : '';
+    return { title: format ? t('{action} to {format}', { action: name, format }) : name,
+      detail: t('Use attached files or choose them now. The originals stay unchanged.') };
+  }
   if (action.name === 'settings.set') {
     return { title: t('Change {label}', { label: t(info.label || action.args.key) }),
       detail: t('{before} → {after}', { before: shown(info.before, t), after: shown(action.args.value, t) }) };
@@ -123,6 +131,8 @@ export function shown(value, t) {
 export function confirmVerb(action, text) {
   const t = typeof text === 'function' ? text : source => String(source);
   if (!isObject(action)) return t('Allow');
+  if (action.name === 'tools.open') return t('Open');
+  if (action.name === 'tools.run') return t('Run');
   if (action.name === 'settings.set') return t('Change');
   if (action.name === 'process.stop') return isObject(action.args) && action.args.force ? t('Force quit') : t('Close', { context: 'close an app' });
   if (action.name === 'session.reboot') return t('Restart');

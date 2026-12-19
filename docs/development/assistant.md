@@ -8,6 +8,8 @@ The left panel is where a person talks to Pentad and sees what was done from it.
 
 The assistant is optional. Settings → Widgets → Left panel → **Chat with Pentad** (`interface.assistantChat`, on by default) turns it off: then nothing typed in the panel goes to a model, the panel opens on the tool catalog, and the feed lists only tool jobs. The panel uses one model registry for local and cloud providers (see [models](models.md)). After adding a provider, choose one of its listed models for Chat or leave the active model unchanged. Inside a conversation, the model picker and adjacent response menu override the default for that thread, without editing the model registry. The response menu limits how many recent messages Pentad sends (4, 12, or up to the existing 24-message/48 Ki-character budget); it does not change the provider model’s token window. Ollama models advertising thinking can separately toggle it. Arrow keys move between rows, Enter applies without closing, and Left or Escape return one level at a time.
 
+The assistant searches the installed sidebar catalog rather than inventing tools. A confirmation card can open any catalog tool. Built-in local file actions with fully specified, supported options can also run from the chat: choose files in the native chooser or drop local files onto the thread, then confirm. Results appear in Activity. The provider receives only the number of attached files, not their names, paths, or contents. Network tools, plugins' own actions, password prompts and dynamic options stay in their own views.
+
 ## Change journal
 
 `services/ChangeJournal.qml` (`services.changeJournal`) keeps the `changes` state document; the rules are in `logic/change-journal.mjs`.

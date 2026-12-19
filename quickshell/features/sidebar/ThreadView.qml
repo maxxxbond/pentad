@@ -16,6 +16,9 @@ Item {
     id: root
     required property var services
     property string threadId: ''
+    property string outputId: ''
+    readonly property var fileActions: assistant && assistant.toolRunner ? assistant.toolRunner : null
+    readonly property int attachedFileCount: fileActions && fileActions.attachments[threadId] ? fileActions.attachments[threadId].length : 0
     readonly property var modelSettings: responsePanel.modelSettings
     readonly property var response: Response.cleanResponse(conversation ? conversation.response : null)
     readonly property var responseRoute: Response.resolveResponse(responsePanel.modelDocument, 'chat', response)
@@ -212,7 +215,7 @@ Item {
             right: parent.right
             top: topBar.bottom
             topMargin: Metrics.space3
-            bottom: responseButtons.visible ? responseButtons.top : composer.top
+            bottom: attachmentRow.visible ? attachmentRow.top : responseButtons.visible ? responseButtons.top : composer.top
             bottomMargin: Metrics.space3
         }
         clip: true
@@ -378,7 +381,7 @@ Item {
                     wellFill: waiting ? Qt.alpha(Theme.tokens.warning, 0.18) : Theme.tokens.layerWell
                     ink: waiting ? Theme.tokens.warning : Theme.tokens.textMuted
                     title: item.title
-                    detail: waiting ? item.detail : item.state === 'done' ? root.t('Done') : item.state === 'declined' ? root.t('Skipped') : item.state === 'expired' ? root.t('No longer possible: Pentad restarted since.') : root.t('Did not work')
+                    detail: waiting ? item.detail : item.state === 'running' ? root.t('Working…') : item.state === 'done' ? root.t('Done') : item.state === 'declined' ? root.t('Skipped') : item.state === 'expired' ? root.t('No longer possible: Pentad restarted since.') : root.t('Did not work')
                     note: item.message || ''
                     dim: !waiting
                     SmallButton {
@@ -394,7 +397,7 @@ Item {
                         variant: 'primary'
                         text: Talk.confirmVerb(confirmCard.item.action, root.t)
                         accessibleName: confirmCard.item.title
-                        onClicked: root.assistant.confirm(root.threadId, confirmCard.item.id)
+                        onClicked: root.assistant.confirm(root.threadId, confirmCard.item.id, root.outputId)
                     }
                 }
             }
@@ -475,11 +478,31 @@ Item {
         onShowSettings: root.openResponse('settings')
         onBrowseThreads: root.browseThreads()
     }
+    Row {
+        id: attachmentRow
+        anchors { left: parent.left; right: parent.right; bottom: responseButtons.top; bottomMargin: Metrics.space1 }
+        height: visible ? Metrics.controlSmall : 0
+        spacing: Metrics.space2
+        visible: root.attachedFileCount > 0
+        PentadText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.t('Files attached locally: {count}', { count: root.attachedFileCount })
+            role: 'caption'
+            color: Theme.tokens.textMuted
+        }
+        PentadButton {
+            variant: 'quiet'
+            controlHeight: Metrics.controlSmall
+            iconSource: root.icon('media/close')
+            accessibleName: root.t('Remove file attachments')
+            onClicked: if (root.fileActions) root.fileActions.clear(root.threadId)
+        }
+    }
     ThreadResponsePanel {
         id: responsePanel
         z: 10
-        anchors { left: parent.left; right: parent.right; bottom: responseButtons.visible ? responseButtons.top : composer.top; bottomMargin: Metrics.space2 }
-        height: Math.max(0, Math.min(implicitHeight, (responseButtons.visible ? responseButtons.y : composer.y) - topBar.height - Metrics.space2))
+        anchors { left: parent.left; right: parent.right; bottom: attachmentRow.visible ? attachmentRow.top : responseButtons.visible ? responseButtons.top : composer.top; bottomMargin: Metrics.space2 }
+        height: Math.max(0, Math.min(implicitHeight, (attachmentRow.visible ? attachmentRow.y : responseButtons.visible ? responseButtons.y : composer.y) - topBar.height - Metrics.space2))
         services: root.services
         sections: root.responseSections
         choices: root.responseChoices
@@ -496,7 +519,15 @@ Item {
         anchors.fill: parent
         keys: ['text/plain', 'text/uri-list']
         onDropped: function (drop) {
-            const words = drop.hasUrls ? drop.urls.map(url => decodeURIComponent(String(url).replace(/^file:\/\//, ''))).join('\n') : drop.hasText ? drop.text : '';
+            const uris = drop.hasUrls ? drop.urls.map(url => String(url)) : [];
+            if (uris.length && root.fileActions && root.fileActions.attach(root.threadId, uris)) {
+                drop.accept(Qt.CopyAction);
+                composer.forceActiveFocus();
+                return;
+            }
+            // Never send a dropped local pathname as a chat message.
+            if (uris.some(uri => uri.startsWith('file:'))) return;
+            const words = uris.length ? uris.join('\n') : drop.hasText ? drop.text : '';
             if (!words)
                 return;
             composer.text = (composer.text ? composer.text + '\n' : '') + words.slice(0, 4000);

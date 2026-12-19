@@ -17,6 +17,7 @@ import '../../logic/jobs.mjs' as Jobs
 Item {
     id: root
     required property var services
+    property string outputId: ''
     property real now: Date.now()
     // The centre line of the marks, and the line the words start on.
     readonly property int rail: Metrics.space5
@@ -716,7 +717,7 @@ Item {
                                 variant: 'primary'
                                 text: thread.pending && thread.pending.kind === 'held' ? root.t('Keep') : Talk.confirmVerb(thread.pending ? thread.pending.action : null, root.t)
                                 accessibleName: thread.pending && thread.pending.kind === 'confirm' ? thread.pending.title : text
-                                onClicked: thread.pending.kind === 'held' ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId)
+                                onClicked: thread.pending.kind === 'held' ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId, root.outputId)
                             }
                         }
                     }
