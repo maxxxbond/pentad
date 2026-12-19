@@ -21,24 +21,20 @@ PanelWindow {
     // Scrolling/rebuilding delegates under a resting pointer is not pointer input.
     readonly property point pointerPosition: pointer.point.scenePosition
     property bool pointerPicking: false
-    property bool keyboardOutline: true
-    readonly property color selectionEdge: keyboardOutline ? Theme.tokens.textStrong : Theme.tokens.textMuted
     onPointerPositionChanged: if (shown && pointer.hovered && !dragOut && !spotlight.pending)
         activeContent?.pickAt(pointerPosition)
-    // The home screen (nothing typed): pinned apps as tiles, a few recent ones, prefix chips.
-    // "All apps" (the apps button, a chip, or ↓ past the last row) lists every app instead.
+    // The full apps button changes presentation. Moving through home never changes modes.
     property bool browseAll: false
     readonly property bool home: spotlight.page !== 'details' && !emojiMode && !browseAll
         && !spotlight.query.trim() && spotlight.results.length > 0
-    // Every state shares one sheet height, so typing, switching modes or an empty answer never
-    // makes the drop-down jump: eight rows and their section titles.
     readonly property int sheetHeight: 8 * 44 + 32
-    readonly property int homeCount: Math.min(9, spotlight.results.length)
-    // Result indices of the home screen's rows, after the six tiles.
-    readonly property var homeRows: {
-        const rows = [];
-        for (let index = 6; index < homeCount; index++) rows.push(index);
-        return rows;
+    readonly property int homeTileCount: Math.min(6, spotlight.results.length)
+    // A heading over the tiles describes them only if they all belong to that group.
+    readonly property string homeTileGroup: {
+        const firstGroup = spotlight.group(spotlight.results[0]);
+        for (let i = 1; i < homeTileCount; ++i)
+            if (spotlight.group(spotlight.results[i]) !== firstGroup) return '';
+        return firstGroup;
     }
     // Surfaces are frosted: translucent here, blurred by the compositor's layer rule for 'pentad-spotlight'.
     readonly property color glassFill: Qt.alpha(Theme.tokens.surfaceRaised, 0.9)
@@ -60,7 +56,7 @@ PanelWindow {
         fadeOut.stop();
         if (shown) {
             reveal = 1;
-            keyboardOutline = true; browseAll = false;
+            browseAll = false;
             // A fast reopen reuses the loaded field, possibly with focus still on a row.
             search?.forceActiveFocus();
         } else {
@@ -104,7 +100,6 @@ PanelWindow {
     Connections {
         target: window.spotlight
         function onQueryChanged() {
-            window.keyboardOutline = true;
             if (window.spotlight.query.trim()) window.browseAll = false;
         }
         function onPageChanged() {
@@ -148,7 +143,6 @@ PanelWindow {
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
         if (search?.inputMethodComposing) return;
-        keyboardOutline = true;
         const rowFocus = resultKeys?.activeFocus;
         const space = event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier;
         if (event.key === Qt.Key_Escape) {
@@ -191,22 +185,30 @@ PanelWindow {
             && search.cursorPosition === search.length
             && [Qt.Key_Left, Qt.Key_Right].includes(event.key))
             emojiGrid.move(event.key === Qt.Key_Left ? 'left' : 'right');
-        // Home: ←/→ walk the tiles, ↓ goes from the tiles to the rows and past the last row into all apps.
-        else if (home && spotlight.page === 'results' && !ctrl && !shift && !alt && spotlight.selectedIndex < 6
-            && [Qt.Key_Left, Qt.Key_Right].includes(event.key))
-            spotlight.selectedIndex = Math.max(0, Math.min(Math.min(6, homeCount) - 1,
-                spotlight.selectedIndex + (event.key === Qt.Key_Left ? -1 : 1)));
-        else if (home && spotlight.page === 'results' && (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N))) {
-            if (spotlight.selectedIndex < 6 && homeCount > 6) spotlight.selectedIndex = 6;
-            else if (spotlight.selectedIndex >= homeCount - 1) { browseAll = true; spotlight.move(1); }
-            else spotlight.move(1);
-        } else if (home && spotlight.page === 'results' && spotlight.selectedIndex === 6
-            && (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)))
-            spotlight.selectedIndex = 0;
-        else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up || (ctrl && [Qt.Key_N, Qt.Key_P].includes(event.key))) {
-            spotlight.move(event.key === Qt.Key_Down || event.key === Qt.Key_N ? 1 : -1);
-            if (spotlight.page === 'results' && !spotlight.pending && Search.quickLookUri(spotlight.selectedResult))
-                resultKeys.forceActiveFocus(Qt.TabFocusReason);
+        // The tiles and rows are in one scrollable sheet. Stop at its ends instead of wrapping.
+        else if (home && spotlight.page === 'results' && !ctrl && !shift && !alt && spotlight.selectedIndex < homeTileCount
+            && [Qt.Key_Left, Qt.Key_Right].includes(event.key)) {
+            if (!spotlight.pending) {
+                spotlight.selectedIndex = Math.max(0, Math.min(homeTileCount - 1,
+                    spotlight.selectedIndex + (event.key === Qt.Key_Left ? -1 : 1)));
+                activeContent?.resultList.positionViewAtBeginning();
+            }
+        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up || (ctrl && [Qt.Key_N, Qt.Key_P].includes(event.key))) {
+            const delta = event.key === Qt.Key_Down || event.key === Qt.Key_N ? 1 : -1;
+            if (spotlight.page !== 'results') spotlight.move(delta);
+            else if (!spotlight.pending) {
+                if (home && spotlight.selectedIndex < homeTileCount && delta > 0 && homeTileCount < spotlight.results.length)
+                    spotlight.selectedIndex = homeTileCount;
+                else if (home && spotlight.selectedIndex === homeTileCount && delta < 0 && homeTileCount > 0)
+                    spotlight.selectedIndex = 0;
+                else if (!(home && spotlight.selectedIndex < homeTileCount && spotlight.results.length > homeTileCount)
+                    && spotlight.selectedIndex + delta >= 0 && spotlight.selectedIndex + delta < spotlight.results.length)
+                    spotlight.move(delta);
+                if (home && spotlight.selectedIndex < homeTileCount)
+                    activeContent?.resultList.positionViewAtBeginning();
+                else activeContent?.resultList.revealSelection();
+                if (Search.quickLookUri(spotlight.selectedResult)) resultKeys.forceActiveFocus(Qt.TabFocusReason);
+            }
         }
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             // Shift+Enter runs the clipboard's other choice: copy when Enter pastes, paste when it copies.
@@ -336,36 +338,32 @@ PanelWindow {
                 readonly property alias quickLook: look.item
                 readonly property alias fileSelection: selectionBar
                 readonly property alias emojiPicker: emojiGrid
+                readonly property alias resultList: list
                 function childAtScene(item, point) {
                     const local = item.mapFromItem(null, point);
                     return item.contains(local) ? item.childAt(local.x, local.y) : null;
                 }
                 function rowIndexAt(item, point) { return item?.resultAtScene?.(point) ?? -1; }
+                function tileIndexAt(item, point) { return item?.tileAt?.(point); }
                 function pickAt(point) {
                     if (window.spotlight.page === 'actions') {
                         const index = childAtScene(menuColumn, point)?.index;
-                        if (index !== undefined) {
-                            window.keyboardOutline = false;
-                            window.spotlight.actionIndex = index;
-                        }
+                        if (index !== undefined) window.spotlight.actionIndex = index;
                         return;
                     }
                     if (window.spotlight.page !== 'results') return;
                     let index = -1;
                     if (window.emojiMode) {
                         index = emojiGrid.indexAtScene(point);
-                    } else if (window.home) {
-                        index = childAtScene(tiles, point)?.index
-                            ?? rowIndexAt(childAtScene(homeView, point), point);
                     } else if (list.visible && !list.moving) {
                         const local = list.mapFromItem(null, point);
                         if (!list.contains(local) || (listScrollBar.visible
                             && listScrollBar.contains(listScrollBar.mapFromItem(null, point)))) return;
                         const pos = list.contentItem.mapFromItem(null, point);
-                        index = rowIndexAt(list.itemAt(pos.x, pos.y), point);
+                        index = (window.home ? tileIndexAt(list.headerItem, point) : undefined)
+                            ?? rowIndexAt(list.itemAt(pos.x, pos.y), point);
                     }
                     if (index < 0 || index >= window.spotlight.results.length) return;
-                    window.keyboardOutline = false;
                     if (index === window.spotlight.selectedIndex) return;
                     // Hovering a partly visible row never scrolls it into view and moves the next
                     // row under the pointer. Keyboard navigation still reveals the entire row.
@@ -374,17 +372,18 @@ PanelWindow {
                     window.pointerPicking = false;
                 }
                 MouseArea { anchors.fill: parent; onClicked: window.spotlight.close() }
-                // One result row, shared by the list and the home screen. modelData is the result's index.
+                // The home tiles are a header; row indices start after those tiles in home mode.
                 Component {
                     id: resultRow
                     Item {
                         id: entry
                         required property var modelData
-                        readonly property int at: modelData
+                        readonly property int at: modelData + list.tileOffset
                         function resultAtScene(point) { return row.contains(row.mapFromItem(null, point)) ? at : -1; }
                         readonly property var result: window.spotlight.results[at] || ({})
                         readonly property string group: window.spotlight.group(result)
-                        readonly property bool section: group.length > 0 && (at === 0 || (window.home && at === 6)
+                        readonly property bool section: group.length > 0 && (at === 0
+                            || (list.tileOffset > 0 && at === list.tileOffset && group !== window.homeTileGroup)
                             || group !== window.spotlight.group(window.spotlight.results[at - 1]))
                         readonly property bool selected: at === window.spotlight.selectedIndex
                         readonly property string fileUri: Search.selectionUri(result)
@@ -400,6 +399,7 @@ PanelWindow {
                         height: 44 + (section ? header.height : 0)
                         PentadText {
                             id: header
+                            objectName: 'spotlight-section-' + entry.at
                             x: 12; width: parent.width - 24
                             height: visible ? (entry.at === 0 ? 24 : 32) : 0
                             visible: entry.section
@@ -562,12 +562,11 @@ PanelWindow {
                                 }
                             }
                             background: ContinuousSurface {
-                                objectName: 'spotlight-outline-' + entry.at
-                                x: Metrics.focusRing; y: x; width: row.width - 2 * x; height: row.height - 2 * y
+                                objectName: 'spotlight-selected-fill-' + entry.at
+                                x: Metrics.space1; y: x; width: row.width - 2 * x; height: row.height - 2 * y
                                 extent: Metrics.radiusRow; clipContent: false
                                 visible: entry.selected
                                 fill: Theme.tokens.layerSelected
-                                edge: window.selectionEdge; edgeWidth: Metrics.focusRing
                             }
                         }
                     }
@@ -697,82 +696,81 @@ PanelWindow {
                                 spotlight: window.spotlight
                                 services: window.services
                                 pointerPicking: window.pointerPicking
-                                selectionEdge: window.selectionEdge
                             }
-                            // Home: pinned apps as tiles, the next three as rows, then what can be typed.
-                            Column {
-                                id: homeView
-                                objectName: 'spotlight-home'
-                                width: parent.width
-                                visible: window.home
-                                PentadText {
-                                    x: 12; width: parent.width - 24; height: 24
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: window.spotlight.group(window.spotlight.results[0])
-                                    role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
-                                    textFormat: Text.PlainText; elide: Text.ElideRight
-                                }
-                                Row {
-                                    id: tiles
-                                    width: parent.width
-                                    Repeater {
-                                        model: window.home ? Math.min(6, window.homeCount) : 0
-                                        delegate: ItemDelegate {
-                                            id: tile
-                                            required property int index
-                                            readonly property var result: window.spotlight.results[index] || ({})
-                                            readonly property bool selected: index === window.spotlight.selectedIndex
-                                            objectName: 'spotlight-tile-' + index
-                                            width: tiles.width / 6; height: 92
-                                            hoverEnabled: true; focusPolicy: Qt.NoFocus
-                                            Accessible.name: result.title || ''
-                                            padding: 0
-                                            onClicked: window.spotlight.activate(index)
-                                            TapHandler {
-                                                acceptedButtons: Qt.RightButton
-                                                onTapped: (point) => {
-                                                    window.spotlight.selectedIndex = tile.index;
-                                                    window.openMenu(tile, point.position.x, point.position.y);
-                                                    search.forceActiveFocus();
+                            // The tile header scrolls with the recent and installed app rows.
+                            Component {
+                                id: tileHeader
+                                Column {
+                                    id: homeView
+                                    objectName: 'spotlight-home'
+                                    width: list.width
+                                    function tileAt(point) { return root.childAtScene(tiles, point)?.index; }
+                                    PentadText {
+                                        objectName: 'spotlight-tile-heading'
+                                        x: 12; width: parent.width - 24; height: visible ? 24 : 0
+                                        visible: text.length > 0
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: window.homeTileGroup
+                                        role: 'caption'; font.weight: Font.Medium; color: Theme.tokens.textMuted
+                                        textFormat: Text.PlainText; elide: Text.ElideRight
+                                    }
+                                    Row {
+                                        id: tiles
+                                        width: parent.width
+                                        Repeater {
+                                            model: window.homeTileCount
+                                            delegate: ItemDelegate {
+                                                id: tile
+                                                required property int index
+                                                readonly property var result: window.spotlight.results[index] || ({})
+                                                readonly property bool selected: index === window.spotlight.selectedIndex
+                                                objectName: 'spotlight-tile-' + index
+                                                width: tiles.width / 6; height: 92
+                                                hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                                Accessible.name: result.title || ''
+                                                padding: 0
+                                                onClicked: window.spotlight.activate(index)
+                                                TapHandler {
+                                                    acceptedButtons: Qt.RightButton
+                                                    onTapped: (point) => {
+                                                        window.spotlight.selectedIndex = tile.index;
+                                                        window.openMenu(tile, point.position.x, point.position.y);
+                                                        search.forceActiveFocus();
+                                                    }
                                                 }
-                                            }
-                                            background: ContinuousSurface {
-                                                x: Metrics.focusRing; y: x; width: tile.width - 2 * x; height: tile.height - 2 * y
-                                                extent: Metrics.attachedRadius - card.pad; clipContent: false
-                                                visible: tile.selected
-                                                fill: Theme.tokens.layerSelected
-                                                edge: window.selectionEdge; edgeWidth: Metrics.focusRing
-                                            }
-                                            contentItem: Item {
-                                                PentadIcon {
-                                                    id: tileIcon
-                                                    anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 14; pixelSize: 44
-                                                    symbolic: false
-                                                    source: window.iconSource(tile.result.icon)
+                                                background: ContinuousSurface {
+                                                    x: Metrics.space1; y: x; width: tile.width - 2 * x; height: tile.height - 2 * y
+                                                    extent: Metrics.attachedRadius - card.pad; clipContent: false
+                                                    visible: tile.selected
+                                                    fill: Theme.tokens.layerSelected
                                                 }
-                                                PentadText {
-                                                    x: 6; width: parent.width - 12; y: tileIcon.y + 44 + 8
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: tile.result.title || ''
-                                                    role: 'caption'
-                                                    font.weight: tile.selected ? Font.Medium : Font.Normal
-                                                    color: tile.selected ? Theme.tokens.text : Theme.tokens.textStrong
-                                                    textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                                contentItem: Item {
+                                                    PentadIcon {
+                                                        id: tileIcon
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        y: 14; pixelSize: 44
+                                                        symbolic: false
+                                                        source: window.iconSource(tile.result.icon)
+                                                    }
+                                                    PentadText {
+                                                        x: 6; width: parent.width - 12; y: tileIcon.y + 44 + 8
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        text: tile.result.title || ''
+                                                        role: 'caption'
+                                                        font.weight: tile.selected ? Font.Medium : Font.Normal
+                                                        color: tile.selected ? Theme.tokens.text : Theme.tokens.textStrong
+                                                        textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
-                                Repeater {
-                                    model: window.home ? window.homeRows : []
-                                    delegate: resultRow
-                                }
                             }
                             // What can be typed: a click starts that mode. It rests at the foot of the sheet.
                             Flow {
                                     id: chips
-                                    visible: homeView.visible
+                                    visible: window.home
                                     x: 6; width: parent.width - 12
                                     y: parent.height - height - Metrics.space2
                                     spacing: 6
@@ -817,7 +815,8 @@ PanelWindow {
                                     }
                             }
                             // This action never displaces a ranked result or competes with a batch.
-                            readonly property int footerHeight: selectionBar.visible ? selectionBar.height
+                            readonly property int footerHeight: chips.visible ? chips.height + 2 * Metrics.space2
+                                : selectionBar.visible ? selectionBar.height
                                 : packages.visible ? packages.height + Metrics.space2 : 0
                             PentadButton {
                                 id: packages
@@ -826,7 +825,7 @@ PanelWindow {
                                 x: Metrics.space1
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: Metrics.space1
-                                visible: list.visible && !selectionBar.count && !!window.spotlight.packageUrl
+                                visible: list.visible && !window.home && !selectionBar.count && !!window.spotlight.packageUrl
                                 focusPolicy: Qt.NoFocus
                                 variant: 'quiet'
                                 width: Math.min(implicitWidth, Math.max(0, list.width - 2 * Metrics.space1))
@@ -847,21 +846,23 @@ PanelWindow {
                                 width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
                                 height: Math.max(0, parent.height - body.footerHeight)
                                 clip: true
-                                onHeightChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-                                // Home and the emoji grid already render their own results. Keep
-                                // the list under Quick Look, though, so Escape restores its scroll.
-                                readonly property bool useList: !window.home && !window.emojiMode
-                                visible: useList && window.spotlight.page !== 'details'
-                                // The first keystroke must not inflate the old home results as rows.
-                                model: useList && !(window.spotlight.searchPending && window.spotlight.rankedQuery === '')
-                                    ? window.spotlight.results.length : 0
-                                currentIndex: window.spotlight.selectedIndex
-                                highlightFollowsCurrentItem: false
-                                boundsBehavior: Flickable.StopAtBounds
-                                onCurrentIndexChanged: {
-                                    if (!window.pointerPicking && currentIndex >= 0 && currentIndex < count)
+                                readonly property int tileOffset: window.home ? window.homeTileCount : 0
+                                function revealSelection() {
+                                    if (currentIndex >= 0 && currentIndex < count)
                                         positionViewAtIndex(currentIndex, ListView.Contain);
                                 }
+                                onHeightChanged: revealSelection()
+                                // Keep the list under Quick Look so Escape restores its scroll.
+                                visible: !window.emojiMode && window.spotlight.page !== 'details'
+                                header: window.home ? tileHeader : null
+                                // The first keystroke must not inflate the old home results as rows.
+                                model: !window.emojiMode && (window.home
+                                    || !(window.spotlight.searchPending && window.spotlight.rankedQuery === ''))
+                                    ? window.spotlight.results.length - tileOffset : 0
+                                currentIndex: window.emojiMode ? -1 : Math.max(-1, window.spotlight.selectedIndex - tileOffset)
+                                highlightFollowsCurrentItem: false
+                                boundsBehavior: Flickable.StopAtBounds
+                                onCurrentIndexChanged: if (!window.pointerPicking && !moving) revealSelection()
                                 ScrollBar.vertical: ScrollBar { id: listScrollBar; policy: ScrollBar.AsNeeded }
                                 delegate: resultRow
                                 // An empty answer, or a first search still running, says so in the middle of the sheet.
@@ -869,7 +870,7 @@ PanelWindow {
                                     objectName: 'spotlight-empty'
                                     anchors.centerIn: parent; width: parent.width - 48
                                     spacing: Metrics.space2
-                                    visible: list.count === 0
+                                    visible: list.count === 0 && !window.home
                                     ContinuousSurface {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         width: 48; height: 48; extent: height / 2
@@ -1316,12 +1317,11 @@ PanelWindow {
                                         }
                                     }
                                     background: ContinuousSurface {
-                                        x: Metrics.focusRing; y: x; width: action.width - 2 * x; height: action.height - 2 * y
+                                        x: Metrics.space1; y: x; width: action.width - 2 * x; height: action.height - 2 * y
                                         extent: Metrics.radiusLarge - 6; clipContent: false
                                         visible: action.selected
                                         fill: Theme.tokens.layerSelected
-                                        edge: window.selectionEdge; edgeWidth: Metrics.focusRing
-                                    }
+                                            }
                                 }
                             }
                         }
