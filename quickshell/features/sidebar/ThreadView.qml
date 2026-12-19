@@ -74,7 +74,8 @@ Item {
     readonly property var conversation: assistant && threadId ? assistant.conversations[threadId] || null : null
     readonly property var items: conversation ? conversation.items : []
     readonly property bool busy: !!(assistant && threadId && assistant.busy[threadId])
-    readonly property int undoable: items.filter(item => item.kind === 'change' && (item.state === 'applied' || item.state === 'held')).length
+    readonly property bool undoPending: !!(assistant && assistant.journal && assistant.journal.undoPending)
+    readonly property int undoable: items.filter(item => item.kind === 'change' && item.entries.length > 0 && (item.state === 'applied' || item.state === 'held')).length
     readonly property bool counting: items.some(item => item.kind === 'change' && item.state === 'held')
     // Words dropped in from outside; sent with the next message, which then taints the thread.
     property bool outsideDraft: false
@@ -187,6 +188,7 @@ Item {
             SmallButton {
                 objectName: 'thread-undo-all'
                 visible: root.undoable > 1
+                enabled: !root.undoPending
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.t('Undo all · {count}', {
                     count: root.undoable
@@ -358,6 +360,7 @@ Item {
                     SmallButton {
                         objectName: 'thread-change-undo'
                         visible: changeCard.item.state === 'applied' || changeCard.held
+                        enabled: changeCard.item.entries.length > 0 && !root.undoPending
                         text: root.t('Undo')
                         onClicked: root.assistant.undoCard(root.threadId, changeCard.item.id)
                     }

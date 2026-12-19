@@ -452,6 +452,7 @@ QtObject {
         const requestId = config.save(check.name, check.document, undefined, {
             source: 'assistant',
             conversation: id,
+            card: cardId,
             label: check.setting.label
         });
         expectSave(requestId, function (result) {
@@ -627,9 +628,8 @@ QtObject {
                 const current = root.conversation(entry.conversation);
                 if (!current)
                     continue;
-                const keys = entry.changes.map(change => change.key);
-                const card = current.items.slice().reverse().find(item => item.kind === 'change' && item.document === entry.document && keys.indexOf(item.field) >= 0 && item.entries.indexOf(entry.id) < 0 && item.state !== 'undone');
-                if (!card)
+                const card = entry.card ? Talk.findCard(current, entry.card) : null;
+                if (!card || card.kind !== 'change' || card.state === 'undone' || card.entries.includes(entry.id))
                     continue;
                 const patch = {
                     entries: card.entries.concat([entry.id])
@@ -644,11 +644,18 @@ QtObject {
                 root.recordAttempt(entry.conversation, card.label, [entry.id], null);
             }
         }
-        function onUndoFinished(token, result) {
-            if (token === 'timeout') {
-                root.markUndone(result, root.text('Went back by itself.'));
-                return;
+        function onRecordingFailed(records) {
+            for (const record of records) {
+                const meta = record.meta;
+                if (!meta || meta.source !== 'assistant' || !meta.card)
+                    continue;
+                const current = root.conversation(meta.conversation);
+                if (current)
+                    root.put(Talk.updateCard(current, meta.card, { message: root.text('Saved, but Undo is unavailable.') }));
             }
+        }
+        function onUndoFinished(token, result) {
+            root.markUndone(result, token === 'timeout' ? root.text('Went back by itself.') : '');
             const handler = root.undos[token];
             if (!handler)
                 return;
@@ -659,21 +666,23 @@ QtObject {
         }
     }
 
-    // Cards whose journal entries were rolled back outside a card's own Undo (a hold ran out).
+    // Undo from either view updates all affected cards, but only after its settings save succeeds.
     function markUndone(result, message) {
         if (!result || !Array.isArray(result.undone) || !result.undone.length)
             return;
         for (const id of Object.keys(conversations)) {
             let latest = conversations[id];
             let touched = false;
-            for (const item of latest.items)
-                if (item.kind === 'change' && item.entries.some(entryId => result.undone.indexOf(entryId) >= 0)) {
-                    latest = Talk.updateCard(latest, item.id, {
-                        state: 'undone',
-                        message: message
-                    });
-                    touched = true;
-                }
+            for (const item of latest.items) {
+                if (item.kind !== 'change' || !item.entries.some(entryId => result.undone.includes(entryId)))
+                    continue;
+                const partial = item.entries.some(entryId => !result.undone.includes(entryId) || (result.partial || []).includes(entryId));
+                latest = Talk.updateCard(latest, item.id, {
+                    state: 'undone',
+                    message: partial ? root.text('Only some values were restored.') : message
+                });
+                touched = true;
+            }
             if (touched)
                 put(latest);
         }
@@ -691,44 +700,39 @@ QtObject {
         }));
         return true;
     }
+    function undoFailureText(result) {
+        const reason = result ? result.reason : '';
+        if (reason === 'conflict')
+            return text('Changed again since, so it was left as it is.');
+        if (reason === 'nothing')
+            return text('There is no saved change to undo.');
+        return text('Could not undo the change. Try again.');
+    }
+
     // The change card's own Undo.
     function undoCard(id, cardId) {
         const current = conversation(id);
         const card = current ? Talk.findCard(current, cardId) : null;
-        if (!card || card.kind !== 'change' || (card.state !== 'applied' && card.state !== 'held') || !card.entries.length || !journal)
+        if (!card || card.kind !== 'change' || (card.state !== 'applied' && card.state !== 'held') || !card.entries.length || !journal || journal.undoPending)
             return false;
-        if (card.state === 'held')
-            journal.keep(card.entries);
         const token = 'card:' + cardId;
         expectUndo(token, function (result) {
             const latest = root.conversation(id);
-            if (!latest)
+            if (!latest || (result && (result.undone || []).some(entryId => card.entries.includes(entryId))))
                 return;
-            root.put(Talk.updateCard(latest, cardId, result && result.ok === true ? {
-                state: 'undone'
-            } : {
-                message: root.text('Changed again since, so it was left as it is.')
-            }));
+            root.put(Talk.updateCard(latest, cardId, { message: root.undoFailureText(result) }));
         });
-        journal.undo(card.entries, token);
-        return true;
+        return journal.undo(card.entries, token);
     }
     // Rolls back every change this conversation made.
     function undoAll(id) {
-        const current = conversation(id);
-        if (!current || !journal)
+        if (!conversation(id) || !journal || journal.undoPending)
             return false;
         const token = 'conversation:' + id;
         expectUndo(token, function (result) {
-            let latest = root.conversation(id);
-            if (!latest || !result || !Array.isArray(result.undone))
-                return;
-            for (const item of latest.items)
-                if (item.kind === 'change' && item.entries.some(entryId => result.undone.indexOf(entryId) >= 0))
-                    latest = Talk.updateCard(latest, item.id, {
-                        state: 'undone'
-                    });
-            root.put(latest);
+            const latest = root.conversation(id);
+            if (latest && (!result || !result.ok || !(result.undone || []).length))
+                root.put(Talk.addNote(latest, root.undoFailureText(result)));
         });
         return journal.undoConversation(id);
     }

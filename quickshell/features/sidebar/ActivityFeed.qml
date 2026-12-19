@@ -475,6 +475,7 @@ Item {
                     edge: SmallButton {
                         objectName: 'activity-undo-change'
                         visible: change.row.undoable && !!root.journal
+                        enabled: !!root.journal && !root.journal.undoPending
                         width: visible ? implicitWidth : 0
                         text: root.t('Undo')
                         accessibleName: root.t('Undo {label}', {
@@ -695,6 +696,7 @@ Item {
                         // The question that waits, as the card the chat draws, answered here
                         // without opening the chat.
                         ActionCard {
+                            id: pendingCard
                             readonly property bool held: !!thread.pending && thread.pending.kind === 'held'
                             width: parent.width
                             visible: thread.asks
@@ -708,6 +710,7 @@ Item {
                             }) : thread.pending.detail
                             SmallButton {
                                 objectName: 'activity-thread-decline'
+                                enabled: !pendingCard.held || !!root.journal && !root.journal.undoPending
                                 text: thread.pending && thread.pending.kind === 'held' ? root.t('Undo') : root.t('Not now')
                                 onClicked: thread.pending.kind === 'held' ? root.assistant.undoCard(thread.row.id, thread.pending.cardId) : root.assistant.decline(thread.row.id, thread.pending.cardId)
                             }

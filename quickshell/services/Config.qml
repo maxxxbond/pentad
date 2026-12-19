@@ -38,6 +38,24 @@ QtObject {
         if (!next[name]) delete next[name];
         writing = next;
     }
+    property var deferredWatchReads: ({})
+    function watchChanged(name) {
+        // The helper's own atomic rename can notify the watcher before its write reply.
+        // Reading at that point would supersede the write and hide documentSaved from listeners.
+        if (writing[name]) {
+            deferredWatchReads = Object.assign({}, deferredWatchReads, { [name]: true });
+            return;
+        }
+        reload(name);
+    }
+    function finishWatchRead(name) {
+        if (writing[name] || !deferredWatchReads[name])
+            return;
+        const next = Object.assign({}, deferredWatchReads);
+        delete next[name];
+        deferredWatchReads = next;
+        reload(name);
+    }
     signal documentChanged(string name)
     // A write went through: the document before and after it, and the `meta` the caller passed to
     // save() ({ source, conversation, label }). services/ChangeJournal.qml records it.
@@ -78,6 +96,7 @@ QtObject {
                 commandFinished(requestId, payload.operation === 'read'
                     ? { ok: false, reason: 'conflict', message: 'Superseded read' }
                     : result);
+                if (writes) store.finishWatchRead(payload.name);
                 return;
             }
             if (result.ok) {
@@ -109,6 +128,7 @@ QtObject {
                 } });
             if (!result.ok) lastError = result.message || result.reason;
             commandFinished(requestId, result);
+            if (writes) store.finishWatchRead(payload.name);
         });
         worker.running = true;
         return requestId;
@@ -211,7 +231,7 @@ QtObject {
                 path: (store.stateNames.includes(modelData) ? store.stateRoot : store.configRoot) + '/' + modelData + '.json'
                 watchChanges: true
                 printErrors: false
-                onFileChanged: store.reload(modelData)
+                onFileChanged: store.watchChanged(modelData)
             }
         }
     }

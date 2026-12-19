@@ -71,7 +71,7 @@ export function recordSave(journal, document, before, after, meta, now) {
   const entries = current.entries.slice();
   const last = entries[entries.length - 1];
   const keys = changes.map(change => change.key).join(',');
-  if (last && !last.undone && last.document === document && last.source === source && (last.conversation || '') === conversation
+  if (source !== 'assistant' && source !== 'undo' && last && !last.undone && last.document === document && last.source === source && (last.conversation || '') === conversation
       && at - last.at >= 0 && at - last.at <= COALESCE_MS && last.changes.map(change => change.key).join(',') === keys
       && !last.changes.some(change => change.tooLarge) && !changes.some(change => change.tooLarge)) {
     // Keep the first "before", take the newest "after".
@@ -90,6 +90,7 @@ export function recordSave(journal, document, before, after, meta, now) {
   while (taken.has(`c${at.toString(36)}-${serial.toString(36)}`)) serial++;
   const entry = { id: `c${at.toString(36)}-${serial.toString(36)}`, at, source, document, changes };
   if (conversation) entry.conversation = conversation;
+  if (source === 'assistant' && typeof info.card === 'string' && idPattern.test(info.card)) entry.card = info.card;
   const label = trimmedLabel(info.label);
   if (label) entry.label = label;
   entries.push(entry);
@@ -114,7 +115,8 @@ export function undoPlan(journal, ids, documents, options) {
   const undone = [];
   const conflicts = [];
   const skipped = [];
-  const entries = current.entries.filter(entry => wanted.has(entry.id)).sort((a, b) => b.at - a.at);
+  const partial = [];
+  const entries = current.entries.filter(entry => wanted.has(entry.id)).reverse().sort((a, b) => b.at - a.at);
   for (const entry of entries) {
     if (entry.undone || entry.changes.some(change => change.tooLarge)) { skipped.push(entry.id); continue; }
     const base = own(writes, entry.document) ? writes[entry.document]
@@ -134,10 +136,11 @@ export function undoPlan(journal, ids, documents, options) {
     }
     if (applied) {
       writes[entry.document] = next;
+      if (applied < entry.changes.length) partial.push(entry.id);
       undone.push(entry.id);
     } else skipped.push(entry.id);
   }
-  return { writes, undone, conflicts, skipped };
+  return { writes, undone, conflicts, skipped, partial };
 }
 
 export function markUndone(journal, ids, now) {
@@ -177,6 +180,7 @@ export function parseChanges(input) {
     && Number.isFinite(entry.at) && journaledDocuments.includes(entry.document) && sources.includes(entry.source)
     && Array.isArray(entry.changes) && entry.changes.length > 0 && entry.changes.every(validChange)
     && (entry.conversation === undefined || typeof entry.conversation === 'string' && idPattern.test(entry.conversation))
+    && (entry.card === undefined || typeof entry.card === 'string' && idPattern.test(entry.card))
     && (entry.label === undefined || typeof entry.label === 'string')
     && (entry.undone === undefined || Number.isFinite(entry.undone)));
   return bounded({ schemaVersion: 1, entries });

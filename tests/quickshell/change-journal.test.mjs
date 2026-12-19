@@ -88,3 +88,17 @@ test('a value too large to keep is listed but cannot be rolled back', () => {
   assert.equal(entry.changes[0].tooLarge, true);
   assert.deepEqual(undoPlan(journal, [entry.id], { layout: { widgets: [big] } }).skipped, [entry.id]);
 });
+
+test('two assistant cards on one field keep distinct entries and undo in reverse order even at the same time', () => {
+  const first = recordSave(changesDefaults, 'layout', { value: 1 }, { value: 2 },
+    { source: 'assistant', conversation: 'conv-1', card: 'conv-1-2' }, 1000);
+  const second = recordSave(first.journal, 'layout', { value: 2 }, { value: 3 },
+    { source: 'assistant', conversation: 'conv-1', card: 'conv-1-3' }, 1000);
+  const ids = [first.entry.id, second.entry.id];
+  assert.notEqual(ids[0], ids[1]);
+  assert.deepEqual(parseChanges(second.journal).entries.map(entry => entry.card), ['conv-1-2', 'conv-1-3']);
+  assert.deepEqual(undoPlan(second.journal, [ids[1]], { layout: { value: 3 } }).writes.layout, { value: 2 });
+  const result = undoPlan(second.journal, ids, { layout: { value: 3, keep: true } });
+  assert.deepEqual(result.writes.layout, { value: 1, keep: true });
+  assert.deepEqual(result.undone, ids.slice().reverse());
+});
