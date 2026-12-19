@@ -139,6 +139,7 @@ QtObject {
         focusSession: container.focusSessions.focusing
         gameMode: container.gameMode.holdingNotifications
         sounds: container.sounds
+        i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode
     }

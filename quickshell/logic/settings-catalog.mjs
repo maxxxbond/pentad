@@ -572,6 +572,9 @@ export const pages = [
           label: 'From', bandTo: 'focusTo', bandLabel: 'Quiet during', bandHelp: 'Drag either end, or focus it and use the arrow keys. Ranges can cross midnight.', help: 'Local time, 24-hour, for example 22:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
         { key: 'focusTo', kind: 'text', control: 'text', document: 'interface', path: 'focusTo', default: '07:00',
           label: 'Until', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'focusSchedule', equals: true } },
+        toggle('focusSummary', 'interface', 'focusSummary', 'Summary afterwards', true, {
+          keywords: ['summary', 'missed', 'game', 'fullscreen', 'catch up', 'held'],
+          help: 'When automatic Do not disturb ends, one card says how many notifications arrived meanwhile and from which apps. Press it to open the notification center.' }),
       ] },
       { id: 'focus-sessions', half: true, label: 'Focus sessions', items: [
         { key: 'focusLength', kind: 'select', control: 'steps', document: 'interface', path: 'focusLength', default: 25,
