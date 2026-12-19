@@ -35,6 +35,7 @@ QtObject {
     property var _superHeld: ({})
     property double _superPressedAt: 0
     readonly property int superTapMs: 400
+    readonly property int superStaleMs: 10000
     property int _tokenSerial: 0
     property var _pendingMoves: ({})
     property Timer revealTimer: Timer {
@@ -360,6 +361,12 @@ QtObject {
         if (key === 'Super_L' || key === 'Super_R') {
             var supers = Object.assign({}, _superHeld);
             if (pressed) {
+                // A release Hyprland never passed on (a game or a VM inhibiting shortcuts, focus moving
+                // mid-press) would leave a Super marked down for good, and no tap would open Spotlight
+                // again. A second press of the same key, or a press long after the held one, means the
+                // earlier release was lost: start over.
+                if (supers[key] || (Object.keys(supers).length > 0 && Date.now() - _superPressedAt > superStaleMs))
+                    supers = {};
                 if (Object.keys(supers).length === 0) _superPressedAt = Date.now();
                 supers[key] = true;
             }

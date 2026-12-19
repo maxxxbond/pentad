@@ -85,6 +85,18 @@ ShellRoot {
                 root.navigation._superPressedAt = Date.now() - root.navigation.superTapMs - 1;
                 root.navigation.modifier('Super_L', false);
                 root.checks.push({ name: 'long-super-hold-skips-search', passed: !root.navigation.bareSuperTap() });
+                // A lost release (no `false` for Super_L) must not block the next tap.
+                root.navigation.modifier('Super_L', true);
+                root.navigation.modifier('Super_L', true);
+                root.navigation.modifier('Super_L', false);
+                root.checks.push({ name: 'lost-super-release-still-taps', passed:
+                    root.navigation.bareSuperTap() && !root.fakeServices.workspaceHeld });
+                root.navigation.modifier('Super_R', true);
+                root.navigation._superPressedAt = Date.now() - root.navigation.superStaleMs - 1;
+                root.navigation.modifier('Super_L', true);
+                root.navigation.modifier('Super_L', false);
+                root.checks.push({ name: 'stale-other-super-still-taps', passed:
+                    root.navigation.bareSuperTap() && !root.fakeServices.workspaceHeld });
                 root.navigation.modifier('Alt_L', true);
                 root.navigation.modifier('Alt_L', false);
                 root.navigation.beginSwitcher('all', 1);
