@@ -11,7 +11,7 @@ import { cleanResponse, responseHistoryLimits } from './assistant-response.mjs';
 export const MAX_ITEMS = 200;
 export const MAX_HISTORY = 24;
 export const MAX_HISTORY_CHARS = 48 * 1024;
-const MAX_TEXT = 16 * 1024;
+export const MAX_TEXT = 16 * 1024;
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const clip = (value, limit) => String(value === undefined || value === null ? '' : value).slice(0, limit || MAX_TEXT);

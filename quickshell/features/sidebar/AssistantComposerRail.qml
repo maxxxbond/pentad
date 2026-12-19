@@ -15,6 +15,7 @@ RowLayout {
     property string threadsObjectName: ""
     property bool showModel: true
     property bool showResponseSettings: false
+    property bool showThreads: true
     property Component trailingControl: null
     readonly property var groups: Threads.groupThreadRows(services.assistant ? services.assistant.threads : [])
     signal pickModel
@@ -33,7 +34,7 @@ RowLayout {
         id: model
         objectName: root.modelObjectName
         visible: root.showModel
-        Layout.maximumWidth: Math.max(Metrics.controlSmall, root.width - threads.implicitWidth
+        Layout.maximumWidth: Math.max(Metrics.controlSmall, root.width - (threads.visible ? threads.implicitWidth : 0)
             - (settings.visible ? settings.width + root.spacing : 0)
             - (accessory.visible ? accessory.width + root.spacing : 0) - 2 * root.spacing)
         Layout.fillWidth: false
@@ -67,6 +68,7 @@ RowLayout {
     }
     PentadButton {
         id: threads
+        visible: root.showThreads
         objectName: root.threadsObjectName
         controlHeight: Metrics.controlSmall
         implicitWidth: badges.implicitWidth + 2 * Metrics.space2

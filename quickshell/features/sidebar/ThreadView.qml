@@ -18,7 +18,6 @@ Item {
     property string threadId: ''
     property string outputId: ''
     readonly property var fileActions: assistant && assistant.toolRunner ? assistant.toolRunner : null
-    readonly property int attachedFileCount: fileActions && fileActions.attachments[threadId] ? fileActions.attachments[threadId].length : 0
     readonly property var modelSettings: responsePanel.modelSettings
     readonly property var response: Response.cleanResponse(conversation ? conversation.response : null)
     readonly property var responseRoute: Response.resolveResponse(responsePanel.modelDocument, 'chat', response)
@@ -46,6 +45,7 @@ Item {
         return t(mode === 'recent' ? 'Recent' : mode === 'standard' ? 'Balanced' : 'Full available history');
     }
     function openResponse(page) {
+        attachmentRow.close();
         responsePanel.open(page);
     }
     onVisibleChanged: if (!visible && responsePanel.opened) responsePanel.close()
@@ -79,7 +79,7 @@ Item {
     readonly property bool counting: items.some(item => item.kind === 'change' && item.state === 'held')
     // Words dropped in from outside; sent with the next message, which then taints the thread.
     property bool outsideDraft: false
-    readonly property alias field: composer
+    readonly property alias field: replyField
     signal back
     signal browseThreads
     signal removed
@@ -93,11 +93,19 @@ Item {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
     }
     function send() {
-        const words = composer.text.trim();
-        if (!words || !assistant || busy || responsePanel.opened)
+        if (!assistant || busy || responsePanel.opened || attachmentRow.menuOpened)
             return;
-        if (assistant.send(threadId, words, outsideDraft)) {
-            composer.text = '';
+        const links = attachmentRow.links.length > 0;
+        const words = attachmentRow.outgoing(replyField.text);
+        if (!words)
+            return;
+        if (links && !assistant.modelReady(response)) {
+            attachmentRow.notice = t('Choose an available chat model to send the link.');
+            return;
+        }
+        if (assistant.send(threadId, words, outsideDraft || links)) {
+            attachmentRow.sent();
+            replyField.text = '';
             outsideDraft = false;
         }
     }
@@ -109,7 +117,7 @@ Item {
     })
     onThreadIdChanged: {
         if (responsePanel.opened) responsePanel.close();
-        composer.text = '';
+        replyField.text = '';
         outsideDraft = false;
     }
 
@@ -217,7 +225,7 @@ Item {
             right: parent.right
             top: topBar.bottom
             topMargin: Metrics.space3
-            bottom: attachmentRow.visible ? attachmentRow.top : responseButtons.visible ? responseButtons.top : composer.top
+            bottom: attachmentRow.visible ? attachmentRow.top : responseButtons.visible ? responseButtons.top : replyField.top
             bottomMargin: Metrics.space3
         }
         clip: true
@@ -437,20 +445,24 @@ Item {
     }
 
     AssistantComposerField {
-        id: composer
+        id: replyField
         objectName: 'thread-reply'
         anchors {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
         }
-        placeholderText: root.outsideDraft ? root.t('Say what to do with it…') : root.t('Reply…')
+        placeholderText: root.outsideDraft || attachmentRow.files.length > 0 ? root.t('Say what to do with it…') : root.t('Reply…')
+        attachments: attachmentRow
+        attachObjectName: 'thread-attach'
+        leftPadding: attachInset || Metrics.space3
         accessibleName: root.t('Reply in this chat')
         rightPadding: actionInset + Metrics.space2
         actionMode: 'send'
         actionName: root.t('Send')
         actionObjectName: 'thread-send'
-        actionEnabled: text.trim().length > 0 && !root.busy && !responsePanel.opened
+        actionEnabled: (text.trim().length > 0 || attachmentRow.links.length > 0)
+            && !root.busy && !responsePanel.opened && !attachmentRow.menuOpened
         onPrimaryAction: root.send()
         enabled: !!root.assistant
         Keys.onReturnPressed: function (event) {
@@ -462,14 +474,15 @@ Item {
         }
         Keys.onEnterPressed: root.send()
         Keys.onEscapePressed: {
-            if (responsePanel.opened) responsePanel.back();
+            if (attachmentRow.menuOpened) attachmentRow.close();
+            else if (responsePanel.opened) responsePanel.back();
             else root.back();
         }
     }
 
     AssistantComposerRail {
         id: responseButtons
-        anchors { left: parent.left; right: parent.right; bottom: composer.top; bottomMargin: visible ? Metrics.space1 : 0 }
+        anchors { left: parent.left; right: parent.right; bottom: replyField.top; bottomMargin: visible ? Metrics.space1 : 0 }
         visible: !!root.assistant
         services: root.services
         modelName: root.currentChoice ? root.currentChoice.model : ''
@@ -481,38 +494,30 @@ Item {
         onShowSettings: root.openResponse('settings')
         onBrowseThreads: root.browseThreads()
     }
-    Row {
+    AssistantAttachments {
         id: attachmentRow
+        objectName: 'thread-attachments'
         anchors { left: parent.left; right: parent.right; bottom: responseButtons.top; bottomMargin: Metrics.space1 }
-        height: visible ? Metrics.controlSmall : 0
-        spacing: Metrics.space2
-        visible: root.attachedFileCount > 0
-        PentadText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.t('Files attached locally: {count}', { count: root.attachedFileCount })
-            role: 'caption'
-            color: Theme.tokens.textMuted
-        }
-        PentadButton {
-            variant: 'quiet'
-            controlHeight: Metrics.controlSmall
-            iconSource: root.icon('media/close')
-            accessibleName: root.t('Remove file attachments')
-            onClicked: if (root.fileActions) root.fileActions.clear(root.threadId)
-        }
+        services: root.services
+        composer: replyField
+        outputId: root.outputId
+        threadId: root.threadId
+        allowed: root.visible && !!root.conversation
+        editable: root.enabled && !root.busy
+        onOpening: responsePanel.close()
     }
     ThreadResponsePanel {
         id: responsePanel
         z: 10
-        anchors { left: parent.left; right: parent.right; bottom: attachmentRow.visible ? attachmentRow.top : responseButtons.visible ? responseButtons.top : composer.top; bottomMargin: Metrics.space2 }
-        height: Math.max(0, Math.min(implicitHeight, (attachmentRow.visible ? attachmentRow.y : responseButtons.visible ? responseButtons.y : composer.y) - topBar.height - Metrics.space2))
+        anchors { left: parent.left; right: parent.right; bottom: attachmentRow.visible ? attachmentRow.top : responseButtons.visible ? responseButtons.top : replyField.top; bottomMargin: Metrics.space2 }
+        height: Math.max(0, Math.min(implicitHeight, (attachmentRow.visible ? attachmentRow.y : responseButtons.visible ? responseButtons.y : replyField.y) - topBar.height - Metrics.space2))
         services: root.services
         sections: root.responseSections
         choices: root.responseChoices
         selectedModel: root.response.model || ""
         onApplied: (key, value) => root.applyResponse(key, value)
         onDismissed: {
-            if (root.visible) composer.forceActiveFocus(Qt.TabFocusReason);
+            if (root.visible) replyField.forceActiveFocus(Qt.TabFocusReason);
         }
         onManageRequested: if (root.services.settings) root.services.settings.openPage('models')
     }
@@ -525,7 +530,7 @@ Item {
             const uris = drop.hasUrls ? drop.urls.map(url => String(url)) : [];
             if (uris.length && root.fileActions && root.fileActions.attach(root.threadId, uris)) {
                 drop.accept(Qt.CopyAction);
-                composer.forceActiveFocus();
+                replyField.forceActiveFocus();
                 return;
             }
             // Never send a dropped local pathname as a chat message.
@@ -533,9 +538,9 @@ Item {
             const words = uris.length ? uris.join('\n') : drop.hasText ? drop.text : '';
             if (!words)
                 return;
-            composer.text = (composer.text ? composer.text + '\n' : '') + words.slice(0, 4000);
+            replyField.text = (replyField.text ? replyField.text + '\n' : '') + words.slice(0, 4000);
             root.outsideDraft = true;
-            composer.forceActiveFocus();
+            replyField.forceActiveFocus();
             drop.acceptProposedAction();
         }
     }

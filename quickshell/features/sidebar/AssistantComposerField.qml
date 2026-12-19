@@ -12,9 +12,33 @@ PentadTextField {
     property string actionName: ""
     property string actionObjectName: ""
     property bool actionEnabled: false
+    property AssistantAttachments attachments: null
+    property string attachObjectName: "composer-attach"
+    readonly property real attachInset: attachButton.visible ? attachButton.width + 2 * Metrics.space2 : 0
     readonly property real actionInset: submitButton.visible ? submitButton.width + 2 * submitButton.anchors.rightMargin : 0
     signal primaryAction
 
+    PentadButton {
+        id: attachButton
+        objectName: root.attachObjectName
+        visible: !!root.attachments?.available
+        anchors { left: parent.left; leftMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+        width: Metrics.controlSmall
+        controlHeight: Metrics.controlSmall
+        restFill: "transparent"
+        iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
+        iconSize: Metrics.panelIcon
+        accessibleName: root.attachments ? root.attachments.t("Attach files or links") : ""
+        Accessible.expandable: true
+        Accessible.expanded: !!root.attachments?.menuOpened
+        onClicked: root.attachments.open(attachButton)
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.attachments.open(attachButton); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.attachments.open(attachButton); }
+        PentadToolTip {
+            visible: attachButton.hovered && !root.attachments?.menuOpened
+            text: attachButton.accessibleName
+        }
+    }
     PentadButton {
         id: submitButton
         objectName: root.actionObjectName

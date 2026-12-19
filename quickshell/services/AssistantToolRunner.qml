@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../logic/assistant-tool-runner.mjs" as Tools
 import "../logic/file-tools.mjs" as Files
+import "../logic/assistant-attachments.mjs" as Draft
 
 // Local tool handoff for confirmed chat actions. Only the picker/drop supplies URIs.
 QtObject {
@@ -16,6 +17,60 @@ QtObject {
     property var jobService: null
     property var localize: null
     property var attachments: ({})
+    property var draftLinks: ({})
+    property var draftPickerRequest: null
+    function draftKey(id) { return id || 'draft:first'; }
+
+    function addDraftLink(id, value) {
+        const key = draftKey(id);
+        const link = Draft.draftLink(value);
+        const links = draftLinks[key] || [];
+        if (!link || !available) return 'invalid';
+        if (links.includes(link)) return 'duplicate';
+        if (links.length >= Draft.MAX_DRAFT_LINKS) return 'full';
+        draftLinks = Object.assign({}, draftLinks, { [key]: links.concat(link) });
+        return 'added';
+    }
+    function removeDraftLink(id, link) {
+        const key = draftKey(id);
+        const next = Object.assign({}, draftLinks);
+        if (!next[key]) return;
+        const remaining = next[key].filter(value => value !== link);
+        if (remaining.length) next[key] = remaining;
+        else delete next[key];
+        draftLinks = next;
+    }
+    function clearDraftLinks(id) {
+        const next = Object.assign({}, draftLinks);
+        delete next[draftKey(id)];
+        draftLinks = next;
+    }
+    function discardDraft(id) {
+        clear(draftKey(id));
+        clearDraftLinks(id);
+        if (draftPickerRequest && draftPickerRequest.id === draftKey(id))
+            draftPickerRequest = null;
+    }
+    function pickDraftFiles(id, outputId, done) {
+        if (!available || !filePicker || filePicker.busy || !outputId) return false;
+        const request = { id: draftKey(id) };
+        draftPickerRequest = request;
+        const started = filePicker.pick({
+            title: t("Attach files"), multiple: true, outputId: outputId,
+            done: function(result) {
+                if (root.draftPickerRequest !== request) return;
+                root.draftPickerRequest = null;
+                if (result && result.cancelled) { done('cancelled'); return; }
+                const picked = Tools.selectedToolUris(result && result.ok ? result.uris : []);
+                if (!picked.length) { done('failed'); return; }
+                const all = Array.from(new Set((root.attachments[request.id] || []).concat(picked)));
+                if (all.length > 100) { done('full'); return; }
+                done(root.attach(request.id, all) ? 'added' : 'failed');
+            }
+        });
+        if (!started) draftPickerRequest = null;
+        return started;
+    }
     property var reads: ({})
     property var jobs: ({})
     readonly property bool available: !preview && !safeMode
