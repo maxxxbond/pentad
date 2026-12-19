@@ -67,7 +67,10 @@ ShellRoot {
         function activate(index) { return false; }
         function appWindowsFor(result) { return []; }
         function switchToWindow(result, address) { return false; }
-        function move(delta) {}
+        function move(delta) {
+            if (page === 'actions') actionIndex = Math.max(0, Math.min(actions.length - 1, actionIndex + delta));
+            else selectedIndex = Math.max(0, Math.min(results.length - 1, selectedIndex + delta));
+        }
         function pin() {}
         function close() {}
         function pointerHover(hovered) {}
@@ -162,6 +165,26 @@ ShellRoot {
                 const picture = root.find(host.contentItem, 'spotlight-preview');
                 root.check('file-preview-pane-visible', !!picture && picture.visible && picture.imageSource.startsWith('file://'),
                     picture?.imageSource);
+                const row = root.find(host.contentItem, 'spotlight-row-1');
+                const first = root.find(host.contentItem, 'spotlight-row-0');
+                if (row && first) {
+                    const point = row.mapToItem(null, row.width / 2, row.height / 2);
+                    const outside = first.mapToItem(null, row.width / 2, -2);
+                    const list = root.find(host.contentItem, 'spotlight-result-list');
+                    const scroll = list.contentY;
+                    host.activeContent.pickAt(point);
+                    root.check('spotlight-pointer-picks-row-without-scrolling', root.spotlight.selectedIndex === 1 && list.contentY === scroll);
+                    host.activeContent.pickAt(outside);
+                    root.check('spotlight-section-label-is-not-a-result', root.spotlight.selectedIndex === 1);
+                    const up = { key: Qt.Key_Up, modifiers: Qt.NoModifier, accepted: false };
+                    host.handleKey(up);
+                    const one = root.find(host.contentItem, 'spotlight-outline-0');
+                    const two = root.find(host.contentItem, 'spotlight-outline-1');
+                    root.check('spotlight-up-outlines-only-current-row',
+                        up.accepted && root.spotlight.selectedIndex === 0 && !!one?.visible && one.edge.a > 0 && !two?.visible);
+                } else {
+                    root.check('spotlight-fixture-has-result-rows', false);
+                }
                 root.spotlight.query = '';
                 root.spotlight.results = root.apps;
                 root.spotlight.page = 'actions';

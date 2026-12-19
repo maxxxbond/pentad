@@ -10,14 +10,22 @@ Item {
     objectName: 'spotlight-emoji-grid'
     required property var spotlight
     required property var services
-    // Set by the host: hover selects only after the pointer itself moved, not when cells move under it.
-    property bool pointerSelects: true
+    property bool pointerPicking: false
+    property color selectionEdge: Theme.tokens.textStrong
     readonly property bool emojiResults: spotlight.results.length > 0 && spotlight.results[0].category === 'emoji'
     readonly property bool wide: width >= 480
     readonly property bool showPreview: spotlight.selectedResult?.category === 'emoji' && height >= (wide ? 280 : 250)
     readonly property real previewWidth: wide && showPreview ? Math.min(192, width * 0.32) : 0
     readonly property int columns: Math.max(1, Math.floor(grid.width / 64))
     implicitHeight: wide ? 340 : 396
+
+    function indexAtScene(point) {
+        const local = grid.mapFromItem(null, point);
+        if (!grid.contains(local) || grid.moving
+            || (gridScrollBar.visible && gridScrollBar.contains(gridScrollBar.mapFromItem(null, point)))) return -1;
+        const pos = grid.contentItem.mapFromItem(null, point);
+        return grid.indexAt(pos.x, pos.y);
+    }
 
     function move(direction) {
         if (!spotlight.pending)
@@ -42,9 +50,13 @@ Item {
         model: root.emojiResults ? root.spotlight.results : []
         currentIndex: root.spotlight.selectedIndex
         boundsBehavior: Flickable.StopAtBounds
-        onCurrentIndexChanged: if (currentIndex >= 0 && currentIndex < count) positionViewAtIndex(currentIndex, GridView.Contain)
+        highlightFollowsCurrentItem: false
+        onCurrentIndexChanged: {
+            if (!root.pointerPicking && currentIndex >= 0 && currentIndex < count)
+                positionViewAtIndex(currentIndex, GridView.Contain);
+        }
         onWidthChanged: if (currentIndex >= 0 && currentIndex < count) positionViewAtIndex(currentIndex, GridView.Contain)
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        ScrollBar.vertical: ScrollBar { id: gridScrollBar; policy: ScrollBar.AsNeeded }
         delegate: ItemDelegate {
             id: cell
             objectName: 'spotlight-emoji-' + index
@@ -59,7 +71,6 @@ Item {
                 text: cell.modelData.subtitle || cell.modelData.title
                 shown: cell.hovered && !root.showPreview
             }
-            onHoveredChanged: if (hovered && root.pointerSelects && !root.spotlight.pending) root.spotlight.selectedIndex = index
             onClicked: root.spotlight.activate(index)
             TapHandler {
                 acceptedButtons: Qt.RightButton
@@ -82,7 +93,9 @@ Item {
             background: ContinuousSurface {
                 x: 3; y: 3; width: cell.width - 6; height: cell.height - 6
                 extent: Metrics.radiusRow; clipContent: false
-                fill: cell.selected ? Theme.tokens.surfaceOverlay : 'transparent'
+                visible: cell.selected
+                fill: Theme.tokens.layerSelected
+                edge: root.selectionEdge; edgeWidth: Metrics.focusRing
             }
         }
         PentadText {
