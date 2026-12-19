@@ -34,7 +34,7 @@ export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal', 
 // a screen share (not part of the widget API), and compressed memory, a system setting that asks
 // for the administrator password, the Ring, which runs the person's own commands and presses keys
 // in their windows, the shelf at the pointer, and the internal Steam download poller.
-export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'ring', 'pointerShelf', 'steamDownloads']);
+export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'ring', 'pointerShelf', 'steamDownloads', 'resourceWatch']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',

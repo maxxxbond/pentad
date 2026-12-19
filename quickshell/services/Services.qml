@@ -307,6 +307,12 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property ResourceWatch resourceWatch: ResourceWatch {
+        config: container.config
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property DeviceBatteries deviceBatteries: DeviceBatteries {
         config: container.config
         quickSettings: container.quickSettings
