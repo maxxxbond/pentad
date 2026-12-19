@@ -24,8 +24,6 @@ Item {
     // What the open sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
     // of threads. A search always shows the catalog's results.
     property string page: 'feed'
-    // The journal's filter marks stand in the pinned tools' place.
-    property bool filtering: false
     property string threadId: ''
     readonly property var assistant: sidebar.services.assistant || null
     readonly property var jobsService: sidebar.services.jobs || null
@@ -35,6 +33,8 @@ Item {
     readonly property bool threadShown: open && (page === 'thread' || page === 'chats')
     readonly property int threadCount: assistant ? assistant.threads.length : 0
     readonly property int feedCount: activityFeed.count
+    readonly property bool showFeedControls: feedShown && !dragging
+    readonly property bool showActivityFilter: showFeedControls && feedCount > 0
     // The assistant takes a question when it runs; the row offers setting up a model when none is.
     readonly property bool canAsk: !!assistant && assistant.active
     readonly property bool showFeedRail: canAsk && !threadShown && !state.pendingInput && !dragging
@@ -58,6 +58,9 @@ Item {
     onCanAskChanged: if (!canAsk && threadShown) leaveThread()
     onShowFeedModelChanged: if (!showFeedModel) feedResponsePanel.close()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
+    onShowFeedControlsChanged: if (!showFeedControls) closeFeedMenus()
+    onShowActivityFilterChanged: if (!showActivityFilter) filterMenu.close()
+    onEnabledChanged: if (!enabled) closeFeedMenus()
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
     readonly property alias searchField: search
@@ -229,6 +232,7 @@ Item {
     onVisibleChanged: {
         if (!visible) {
             feedResponsePanel.close();
+            closeFeedMenus();
             return;
         }
         Qt.callLater(function() {
@@ -241,6 +245,24 @@ Item {
         enabled: root.visible && root.enabled
         onActivated: { root.showCatalog(); search.forceActiveFocus(); search.selectAll(); }
     }
+    function closeFeedMenus() {
+        quickToolsMenu.close();
+        filterMenu.close();
+    }
+    function openFeedMenu(button) {
+        const menu = button.menu;
+        const wasOpen = menu.opened;
+        closeFeedMenus();
+        if (wasOpen)
+            return;
+        feedResponsePanel.close();
+        const point = button.mapToItem(sheet, button.alignEnd ? button.width - menu.width : 0, 0);
+        menu.parent = sheet;
+        menu.x = Math.max(0, Math.min(point.x, sheet.width - menu.width));
+        menu.y = Math.max(0, point.y - menu.implicitHeight - Metrics.space1);
+        menu.currentIndex = -1;
+        menu.open();
+    }
     // A round icon button with its name in a tooltip: the panel's quiet way to offer a place.
     component IconButton: PentadButton {
         property string symbol: ''
@@ -251,10 +273,35 @@ Item {
         iconSize: Metrics.statusIcon
         // The icon row sits right above the field: its names show above it.
         property bool tipAbove: true
+        property bool showTip: true
         PentadToolTip {
-            visible: parent.hovered
+            visible: parent.hovered && parent.showTip
             text: parent.accessibleName
             above: parent.tipAbove
+        }
+    }
+    component FeedMenuButton: IconButton {
+        id: trigger
+        required property Menu menu
+        property bool alignEnd: false
+        width: Metrics.controlSmall
+        controlHeight: Metrics.controlSmall
+        showTip: !menu.opened
+        Accessible.expandable: true
+        Accessible.expanded: menu.opened
+        onClicked: root.openFeedMenu(trigger)
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.openFeedMenu(trigger); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.openFeedMenu(trigger); }
+    }
+    Component {
+        id: activityFilterButton
+        FeedMenuButton {
+            objectName: 'sidebar-journal-filter'
+            menu: filterMenu
+            alignEnd: true
+            symbol: 'tools/filter-list'
+            checked: activityFeed.filter !== 'all'
+            accessibleName: root.t('Filter activity')
         }
     }
     component Glyph: PentadIcon {
@@ -468,7 +515,29 @@ Item {
             surfaceName: 'sidebar-search-surface'
             text: root.state.searchQuery
             onTextChanged: root.state.searchQuery = text
-            Glyph { objectName: 'sidebar-field-mark'; x: 14; anchors.verticalCenter: parent.verticalCenter; symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search' }
+            Glyph {
+                objectName: 'sidebar-field-mark'
+                visible: !quickToolsButton.visible
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                symbol: root.canAsk ? 'tools/chat-bubble' : 'media/search'
+            }
+            FeedMenuButton {
+                id: quickToolsButton
+                objectName: 'sidebar-feed-tool-all'
+                visible: root.showFeedControls
+                x: Metrics.space2
+                anchors.verticalCenter: parent.verticalCenter
+                menu: quickToolsMenu
+                symbol: 'controls/add'
+                accessibleName: root.t('Tools')
+            }
+            // Activity still has filters if Chat is disabled and the model/Threads rail is absent.
+            Loader {
+                active: root.showActivityFilter && !feedRail.visible
+                sourceComponent: activityFilterButton
+                anchors { right: parent.right; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
+            }
             SidebarButton {
                 id: clearSearchButton
                 visible: !!search.text
@@ -498,11 +567,44 @@ Item {
             modelObjectName: 'sidebar-start-model-picker'
             threadsObjectName: 'sidebar-show-chats'
             showModel: root.showFeedModel
+            trailingControl: root.showActivityFilter && visible ? activityFilterButton : null
             onPickModel: {
+                root.closeFeedMenus();
                 if (root.hasProviders) feedResponsePanel.open('model');
                 else if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models');
             }
             onBrowseThreads: root.showThreads()
+        }
+        PentadMenu {
+            id: quickToolsMenu
+            objectName: 'sidebar-feed-tools-menu'
+            pointerDismiss: false
+            popupType: Popup.Item
+            width: Math.min(search.width, 5 * Metrics.controlLarge)
+            entries: root.showFeedControls ? root.pinned.map(pin => ({ toolId: pin.toolId, text: pin.label, description: pin.purpose }))
+                .concat(root.pinned.length ? [{ separator: true }] : [], [{ text: root.t('All tools', { context: 'tool view' }) }]) : []
+            onActivated: entry => {
+                if (entry.toolId) {
+                    root.openTool(entry.toolId);
+                } else {
+                    root.showCatalog();
+                    search.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+        }
+        PentadMenu {
+            id: filterMenu
+            objectName: 'sidebar-journal-filter-menu'
+            pointerDismiss: false
+            popupType: Popup.Item
+            width: Math.min(search.width, 5 * Metrics.controlLarge)
+            entries: root.showActivityFilter ? [
+                { id: 'all', text: root.t('All activity') },
+                { id: 'needs', text: root.t('Needs you') + ' · ' + (activityFeed.counts.needs || 0) },
+                { id: 'errors', text: root.t('Stopped') + ' · ' + (activityFeed.counts.errors || 0) },
+                { id: 'results', text: root.t('Ready') + ' · ' + (activityFeed.counts.results || 0) }
+            ].map(entry => Object.assign(entry, { checkable: true, checked: activityFeed.filter === entry.id })) : []
+            onActivated: entry => activityFeed.filter = entry.id
         }
         ThreadResponsePanel {
             id: feedResponsePanel
@@ -1026,87 +1128,9 @@ Item {
                 outputId: root.sidebar.outputId || ''
                 id: activityFeed
                 objectName: 'sidebar-activity'
-                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: toolChips.top; bottomMargin: Metrics.space2 }
+                anchors.fill: parent
                 services: root.sidebar.services
                 onOpenThread: id => root.openThread(id)
-            }
-            // Under the feed, icons only: the pinned tools, then the chats and all tools. Names show
-            // on hover; a dot on the chats says one of them waits for you.
-            Item {
-                id: toolChips
-                objectName: 'sidebar-feed-tools'
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: Metrics.controlMedium
-                // The first icon sits on the journal's mark centre, 24 px in.
-                Row {
-                    visible: !root.filtering
-                    anchors { left: parent.left; leftMargin: Metrics.space2 + (Metrics.space6 - Metrics.controlMedium) / 2; right: places.left; rightMargin: Metrics.space2 }
-                    spacing: Metrics.space1
-                    clip: true
-                    Repeater {
-                        model: root.pinned.slice(0, 5)
-                        delegate: IconButton {
-                            required property var modelData
-                            objectName: 'sidebar-feed-tool-' + modelData.toolId
-                            symbol: modelData.symbol
-                            accessibleName: modelData.label
-                            onClicked: root.openTool(modelData.toolId)
-                        }
-                    }
-                }
-                // The journal's filter takes the pinned tools' place while it is open: what waits
-                // for you, what stopped, what is ready, each as a mark with its count.
-                Row {
-                    objectName: 'sidebar-journal-filters'
-                    visible: root.filtering
-                    anchors { left: parent.left; leftMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
-                    spacing: Metrics.space1
-                    Repeater {
-                        model: [
-                            { id: 'needs', symbol: 'activity/radio-button-checked', name: root.t('Needs you') },
-                            { id: 'errors', symbol: 'activity/error', name: root.t('Stopped') },
-                            { id: 'results', symbol: 'activity/check-circle', name: root.t('Ready') }
-                        ]
-                        delegate: PentadButton {
-                            id: filterChip
-                            required property var modelData
-                            objectName: 'sidebar-journal-filter-' + modelData.id
-                            controlHeight: Metrics.controlSmall
-                            restFill: Theme.tokens.surfaceOverlay
-                            checkable: true
-                            checked: activityFeed.filter === modelData.id
-                            filledChecked: true
-                            leadingIcon: Qt.resolvedUrl('../../assets/icons/material/' + modelData.symbol + '-symbolic.svg')
-                            text: String(activityFeed.counts[modelData.id] || 0)
-                            accessibleName: modelData.name + ' · ' + text
-                            onClicked: activityFeed.filter = activityFeed.filter === modelData.id ? 'all' : modelData.id
-                            PentadToolTip { visible: filterChip.hovered; text: filterChip.modelData.name; above: true }
-                        }
-                    }
-                }
-                Row {
-                    id: places
-                    anchors.right: parent.right
-                    spacing: Metrics.space1
-                    IconButton {
-                        objectName: 'sidebar-journal-filter'
-                        symbol: 'tools/filter-list'
-                        checkable: true
-                        checked: root.filtering
-                        accessibleName: root.t('Filter')
-                        onClicked: {
-                            root.filtering = !root.filtering;
-                            if (!root.filtering)
-                                activityFeed.filter = 'all';
-                        }
-                    }
-                    IconButton {
-                        objectName: 'sidebar-feed-tool-all'
-                        symbol: 'window/grid-view'
-                        accessibleName: root.t('All tools', { context: 'tool view' })
-                        onClicked: root.showCatalog()
-                    }
-                }
             }
             // Nothing done yet: the panel says what it is for, next to the field. Without a model
             // it offers the one step that is missing; with one, things to ask for.
@@ -1114,7 +1138,7 @@ Item {
                 id: welcome
                 objectName: 'sidebar-welcome'
                 visible: activityFeed.count === 0 && root.canAsk
-                anchors { left: parent.left; right: parent.right; bottom: toolChips.top; bottomMargin: Metrics.space4 }
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 spacing: Metrics.space3
                 readonly property var ideas: [root.t('Show seconds in the clock'), root.t('Make the bar transparent'), root.t('Hide the bar automatically')]
                 PentadText {

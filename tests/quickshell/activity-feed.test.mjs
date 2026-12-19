@@ -52,13 +52,6 @@ test('the resting peek: a waiting thread first, then the newest unseen result', 
   assert.equal(Feed.restingPeek([], []), null);
 });
 
-test('in chat order each day heading follows its rows, for a list laid out bottom to top', async () => {
-  const { chatOrder } = await import('../../quickshell/logic/activity-feed.mjs');
-  const rows = [{ kind: 'day', key: 'now' }, { kind: 'thread', key: 'a' }, { kind: 'day', key: 'today' }, { kind: 'job', key: 'b' }, { kind: 'job', key: 'c' }];
-  assert.deepEqual(chatOrder(rows).map(row => row.key), ['a', 'now', 'b', 'c', 'today']);
-  assert.deepEqual(chatOrder([]), []);
-});
-
 const run = (id, action, at, state = 'done') => Object.assign(job(id, state, at), { actionId: action, label: action });
 const journal = (jobs, changes, options) => Feed.journalRows(Feed.feedRows({ now, jobs, changes: { entries: changes || [] } }), Object.assign({ now }, options));
 
@@ -109,11 +102,22 @@ test('journal: a filter keeps its kind and drops empty days', () => {
   assert.deepEqual(Feed.journalRows(all, { now, filter: 'needs' }).map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['day', 'job:live']);
 });
 
-test('in chat order an unfolded row stands above its members', () => {
+test('overview: the latest active work and days start at the top, then each heading precedes its rows', () => {
   const jobs = [1, 2, 3, 4].map(n => run('a' + n, 'x', now - n * HOUR));
   const fold = journal(jobs)[2];
-  const order = Feed.chatOrder(journal(jobs, [], { open: { [fold.key]: true } }));
-  assert.deepEqual(order.map(row => row.kind + (row.job ? ':' + row.job.id : '')), ['job:a1', 'job:a2', 'job:a3', 'job:a4', 'fold', 'day']);
+  const order = journal(jobs.concat(run('live', 'x', now, 'running')), [], { open: { [fold.key]: true } });
+  assert.deepEqual(order.map(row => row.kind + (row.job ? ':' + row.job.id : '')),
+    ['day', 'job:live', 'day', 'job:a1', 'fold', 'job:a2', 'job:a3', 'job:a4']);
+});
+
+test('Ready and Stopped distinguish an actual thread action from idle narration', () => {
+  const thread = (id, status, state) => ({ id, status, at: now - HOUR,
+    journalAction: state ? { kind: 'change', state } : null });
+  const rows = Feed.feedRows({ now, threads: [thread('plain', 'done'), thread('failed', 'done', 'failed'),
+    thread('saved', 'done', 'applied'), thread('running', 'working', 'saving'), thread('undone', 'done', 'undone')] });
+  assert.deepEqual(Feed.filterCounts(rows), { all: 5, needs: 1, errors: 1, results: 1 });
+  assert.deepEqual(rows.filter(row => Feed.matchesFilter(row, 'results')).map(row => row.thread.id), ['saved']);
+  assert.deepEqual(rows.filter(row => Feed.matchesFilter(row, 'errors')).map(row => row.thread.id), ['failed']);
 });
 
 test('short times for the edge of a row', () => {

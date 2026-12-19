@@ -3502,6 +3502,8 @@
     "Interrupted": "Перервано",
     "the shell restarted": "оболонку перезапущено",
     "Stopped": "Зупинено",
+    "All activity": "Усі події",
+    "Filter activity": "Фільтрувати події",
     "just now": "щойно",
     "{count} min ago": "{count} хв тому",
     "{count} h ago": "{count} год тому",

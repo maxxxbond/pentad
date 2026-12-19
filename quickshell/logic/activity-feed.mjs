@@ -149,8 +149,12 @@ export function matchesFilter(row, filter) {
   if (!row || row.kind === 'day') return false;
   if (filter === 'needs') return row.kind === 'thread' ? row.thread.status === 'needs' || row.thread.status === 'working'
     : row.kind === 'job' && (row.job.state === 'queued' || row.job.state === 'running');
-  if (filter === 'errors') return row.kind === 'job' && (row.job.state === 'failed' || row.job.state === 'interrupted');
-  if (filter === 'results') return row.kind === 'job' ? row.job.state === 'done' : row.kind === 'thread' && row.thread.status === 'done';
+  // An idle conversation is neither a failed action nor a successful result on its own.
+  const action = row.kind === 'thread' && row.thread.status === 'done' ? row.thread.journalAction : null;
+  if (filter === 'errors') return row.kind === 'job' ? row.job.state === 'failed' || row.job.state === 'interrupted'
+    : !!action && (action.state === 'failed' || action.state === 'expired');
+  if (filter === 'results') return row.kind === 'job' ? row.job.state === 'done'
+    : !!action && action.kind === 'change' && action.state === 'applied';
   return true;
 }
 
@@ -261,35 +265,4 @@ export function restingPeek(threads, unseenJobs) {
   if (waiting) return { kind: 'thread', thread: waiting };
   const jobs = Array.isArray(unseenJobs) ? unseenJobs : [];
   return jobs.length ? { kind: 'job', job: jobs[jobs.length - 1], count: jobs.length } : null;
-}
-
-// The feed reads like a chat: the newest at the bottom, next to the field. A list laid out bottom
-// to top takes the rows newest first, so each day's heading moves after its rows (it then stands
-// above them on screen).
-export function chatOrder(rows) {
-  const out = [];
-  let heading = null;
-  let group = [];
-  const flush = () => {
-    out.push(...group);
-    if (heading) out.push(heading);
-    heading = null;
-    group = [];
-  };
-  for (const row of Array.isArray(rows) ? rows : []) {
-    if (row && row.kind === 'day') {
-      flush();
-      heading = row;
-    } else group.push(row);
-  }
-  flush();
-  // An unfolded row stands above its members the same way.
-  for (let at = 0; at < out.length; at++) {
-    if (!out[at] || out[at].kind !== 'fold' || !out[at].open) continue;
-    let end = at + 1;
-    while (end < out.length && out[end].nested) end++;
-    out.splice(end - 1, 0, out.splice(at, 1)[0]);
-    at = end - 1;
-  }
-  return out;
 }

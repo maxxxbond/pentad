@@ -18,6 +18,9 @@ FocusScope {
     readonly property bool engaged: visible && (level > 0 || grip.dragged)
     property int level: 0 // 0: strip; 1: halfway; 2: full panel.
     property real reveal: 0
+    // The grip's hit area can reach into the gap below the card; only its mark
+    // needs vertical space in the card itself.
+    readonly property int gripReserve: Metrics.space3
     readonly property real travel: Math.max(0, height - implicitHeight)
     readonly property real extent: Math.round(travel * reveal)
     property Item restoreItem: null
@@ -26,7 +29,7 @@ FocusScope {
     signal closed()
 
     visible: available
-    implicitHeight: quick.implicitHeight + handle.height
+    implicitHeight: quick.implicitHeight + gripReserve
 
     function rememberFocus() {
         if (restoreItem || engaged) return;
@@ -151,9 +154,9 @@ FocusScope {
             height: Metrics.controlSmall
             focusPolicy: Qt.TabFocus
             background: Rectangle {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
                 width: Metrics.controlLarge
-                height: Metrics.space4
+                height: root.gripReserve
                 radius: height / 2
                 color: "transparent"
                 border.width: Metrics.focusRing
@@ -185,7 +188,8 @@ FocusScope {
                 event.accepted = true;
             }
             Rectangle {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.round((root.gripReserve - height) / 2)
                 width: Metrics.controlSmall
                 height: 3
                 radius: height / 2

@@ -1,9 +1,10 @@
 // The `threads` state document: the assistant's conversations, kept so a thread is still there after
 // the shell restarts. Each thread is one conversation (assistant-conversation.mjs) plus the time it
-// last changed. What a thread shows in the Activity feed (its title, state and one line) is worked
-// out here too. Pure rules; services/Assistant.qml stores them.
+// last changed. The title, status and recorded action for Activity are derived here too.
+// Pure rules; services/Assistant.qml stores the conversations.
 
 import { cleanResponse } from './assistant-response.mjs';
+import { undoPlan } from './change-journal.mjs';
 
 export const threadsDefaults = Object.freeze({ schemaVersion: 1, threads: Object.freeze([]) });
 export const MAX_THREADS = 30;
@@ -37,14 +38,17 @@ export function threadTitle(conversation) {
   return first ? shorten(firstLine(first.text), MAX_TITLE) : '';
 }
 
+const actionInProgress = item => (item.kind === 'change' && item.state === 'saving')
+  || (item.kind === 'confirm' && item.state === 'running');
+
 // 'needs'   - a card waits for a click, or a held change counts down;
-// 'working' - the model is answering;
-// 'done'    - nothing to do; 'empty' - nothing said yet.
+// 'working' - an answer or action is in progress;
+// 'done'    - idle, not necessarily a successful action; 'empty' - nothing said yet.
 export function threadStatus(conversation, busy) {
   if (!isObject(conversation) || !Array.isArray(conversation.items) || !conversation.items.length) return busy ? 'working' : 'empty';
   if (conversation.items.some(item => item.kind === 'confirm' && item.state === 'waiting'
       || item.kind === 'change' && item.state === 'held')) return 'needs';
-  return busy ? 'working' : 'done';
+  return busy || conversation.items.some(actionInProgress) ? 'working' : 'done';
 }
 
 // The one line under the title: what waits, or the newest thing said.
@@ -73,7 +77,7 @@ export function pendingCard(conversation) {
     if (item.kind === 'confirm' && item.state === 'waiting')
       return { kind: 'confirm', cardId: item.id, action: item.action, title: String(item.title || ''), detail: String(item.detail || ''), label: '' };
     if (item.kind === 'change' && item.state === 'held')
-      return { kind: 'held', cardId: item.id, action: null, title: '', detail: '', label: String(item.label || ''), before: item.before, after: item.after, until: item.until || 0 };
+      return { kind: 'held', cardId: item.id, action: null, title: '', detail: '', label: String(item.label || ''), before: item.before, after: item.after, until: item.until || 0, entries: item.entries || [] };
   }
   return null;
 }
@@ -126,7 +130,7 @@ function cleanItem(item, conversationId) {
   if (next.kind === 'confirm') {
     if (!isObject(next.action) || typeof next.action.name !== 'string') return null;
     if (next.state === 'waiting' && perishable.includes(next.action.name)) next.state = 'expired';
-    if (next.state === 'running' && next.action.name === 'tools.run') next.state = 'expired';
+    if (next.state === 'running') next.state = 'expired';
   }
   return next;
 }
@@ -165,35 +169,62 @@ export function parseThreads(input) {
   return { schemaVersion: 1, threads: threads.slice(0, MAX_THREADS) };
 }
 
-// Rows for the thread list and the feed, newest first.
-function lastText(conversation, kinds, limit) {
-  for (let index = conversation.items.length - 1; index >= 0; index--) {
-    const item = conversation.items[index];
-    if (kinds.indexOf(item.kind) >= 0 && String(item.text || '').trim()) {
-      const words = String(item.text).trim();
-      return words.length > limit ? words.slice(0, limit - 1) + '…' : words;
+// Show one real action in the overview. A pending question or timed change has its own controls;
+// it takes precedence over this preview. A confirm form is not a receipt: settings.set is
+// acknowledged before its save finishes, jobs have their own journal rows, and a detached
+// system action can be dispatched without any confirmation that it completed.
+function journalAction(items) {
+  let latest = null;
+  for (let index = items.length - 1; index >= 0; index--) {
+    const item = items[index];
+    let action = null;
+    if (item.kind === 'change' && ['saving', 'applied', 'failed', 'undone'].includes(item.state)) {
+      action = { kind: 'change', cardId: item.id, state: item.state, label: shorten(item.label, 120),
+        before: item.before, after: item.after, entries: item.entries || [], note: shorten(item.message, 120) };
+    } else if (item.kind === 'confirm' && ['running', 'failed', 'declined', 'expired'].includes(item.state)) {
+      action = { kind: 'confirm', cardId: item.id, state: item.state, label: shorten(item.title, 120) };
     }
+    if (!action || !action.label) continue;
+    if (actionInProgress(item)) return action;
+    if (!latest) latest = action;
   }
-  return '';
+  return latest;
 }
 
+// Offer Undo only for the card's own surviving, reversible journal entries. Use the same
+// conflict check as a real Undo, limited to this card's entries rather than the whole journal.
+// A later edit must not be overwritten. The full view can handle a possible partial rollback.
+export function journalUndoAvailability(threadId, cardId, ids, documents) {
+  if (!threadId || !cardId || !Array.isArray(ids) || !ids.length
+      || !documents || !documents.changes || !Array.isArray(documents.changes.entries)) return 'unavailable';
+  const wanted = new Set(ids);
+  const journal = documents.changes;
+  const entries = journal.entries.filter(entry => entry && wanted.has(entry.id) && entry.source === 'assistant'
+    && entry.conversation === threadId && entry.card === cardId);
+  if (entries.length !== wanted.size) return 'unavailable';
+  const plan = undoPlan(Object.assign({}, journal, { entries }), ids, documents);
+  if (plan.conflicts.length) return 'conflict';
+  return plan.undone.length === wanted.size ? 'ready' : 'unavailable';
+}
+
+// Rows for the thread list and the feed, newest first.
 export function threadRows(conversations, busy, text) {
   const all = isObject(conversations) ? Object.keys(conversations).map(id => conversations[id]) : [];
   return all.filter(conversation => isObject(conversation) && Array.isArray(conversation.items) && conversation.items.length)
     .map(conversation => {
       const working = !!(isObject(busy) && busy[conversation.id]);
+      const status = threadStatus(conversation, working);
+      const action = journalAction(conversation.items);
       return {
         id: conversation.id,
         at: time(conversation.updated) || time(conversation.started),
         title: threadTitle(conversation),
-        status: threadStatus(conversation, working),
-        summary: working && threadStatus(conversation, working) === 'working' ? '' : threadSummary(conversation, text),
+        status,
+        summary: status === 'working' ? action ? action.label : '' : threadSummary(conversation, text),
         changes: appliedChanges(conversation),
         pending: pendingCard(conversation),
         tainted: conversation.tainted === true,
-        // For the feed, which shows a chat as a chat: the latest question and the latest answer, whole.
-        asked: lastText(conversation, ['user'], 600),
-        reply: lastText(conversation, ['assistant', 'note'], 1200),
+        journalAction: action,
       };
     })
     .sort((a, b) => b.at - a.at);
