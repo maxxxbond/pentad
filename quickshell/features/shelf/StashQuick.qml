@@ -56,15 +56,18 @@ Item {
     // In the left drawer the Stash is a card: a header with its name and the way into the whole
     // Stash takes the place of the full-width "All of Stash" capsule under the list.
     property bool headed: false
-    readonly property int stripPhotos: Math.min(photos.length, 4)
-    // The room left for capsules between the photos and the count, and how many fit there at the
-    // widest a capsule may be.
-    readonly property real stripRoom: width - shelfLabel.width - (stripPhotos > 0 ? stripPhotos * 48 + Metrics.space2 : 0) - 44 - 2 * Metrics.space2
-    readonly property int stripChips: Math.max(0, Math.min(latest.length - photos.length, Math.floor((stripRoom + Metrics.space2) / (44 + Metrics.space2))))
+    readonly property int stripSize: Metrics.controlLarge
+    readonly property int photoStride: stripSize + Metrics.space1
+    // Leave room for both the localized label and the whole-Stash button before laying out
+    // thumbnails. On narrower panels the button must not eat the last thumbnail.
+    readonly property real stripRoom: width - shelfLabel.width - stripSize - 2 * Metrics.space2
+    readonly property int stripPhotos: Math.max(0, Math.min(photos.length, 4, Math.floor(stripRoom / photoStride)))
+    readonly property real stripChipRoom: stripRoom - (stripPhotos > 0 ? stripPhotos * photoStride + Metrics.space2 : 0)
+    readonly property int stripChips: Math.max(0, Math.floor((stripChipRoom + Metrics.space2) / (stripSize + Metrics.space2)))
     readonly property var stripRows: latest.filter(entry => !root.isPhoto(entry)).slice(0, stripChips)
 
     implicitWidth: 392
-    implicitHeight: strip ? 44 : layout.implicitHeight
+    implicitHeight: strip ? stripSize : layout.implicitHeight
     onVisibleChanged: {
         if (visible)
             now = new Date();
@@ -298,7 +301,7 @@ Item {
         id: shelfRow
         objectName: 'stash-shelf'
         visible: root.strip
-        height: 44
+        height: root.stripSize
         spacing: Metrics.space2
         opacity: root.dropHeld ? 0.35 : 1
         Row {
@@ -318,24 +321,16 @@ Item {
                 font.weight: Font.Medium
                 renderType: Text.NativeRendering
             }
-            PentadText {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.entries.length > 0
-                text: root.entries.length
-                role: 'caption'
-                color: Theme.tokens.textMuted
-                renderType: Text.NativeRendering
-            }
         }
         StashPhotoStrip {
             objectName: 'stash-shelf-photos'
             anchors.verticalCenter: parent.verticalCenter
             visible: root.stripPhotos > 0
-            width: root.stripPhotos * 48
+            width: root.stripPhotos * root.photoStride
             services: root.services
             photos: root.photos.slice(0, root.stripPhotos)
             metadata: root.metadata
-            tileHeight: 44
+            tileHeight: root.stripSize
             tileFill: Theme.tokens.surfaceOverlay
             slots: Math.max(1, root.stripPhotos)
             onOpened: id => root.openEntry(id)
@@ -361,9 +356,12 @@ Item {
         PentadText {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.entries.length === 0
+            width: Math.max(0, root.width - shelfLabel.width - shelfRow.spacing)
             text: root.services.text('Drop files, links or text here')
             role: 'caption'
             color: Theme.tokens.textMuted
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
             renderType: Text.NativeRendering
         }
     }
@@ -381,9 +379,10 @@ Item {
         fill: moreHover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: root.services.text('All of Stash')
+        Accessible.name: root.services.text('All of Stash · ') + root.entries.length
         Accessible.onPressAction: open()
         Keys.onReturnPressed: open()
+        Keys.onEnterPressed: open()
         Keys.onSpacePressed: open()
         function open() { root.openAll(); }
         HoverHandler {
@@ -392,6 +391,10 @@ Item {
         }
         TapHandler {
             onTapped: moreButton.open()
+        }
+        PentadToolTip {
+            visible: moreHover.hovered
+            text: moreButton.Accessible.name
         }
         readonly property int rest: root.entries.length - root.stripPhotos - root.stripRows.length
         PentadText {

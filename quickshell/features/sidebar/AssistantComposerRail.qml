@@ -15,6 +15,7 @@ RowLayout {
     property string threadsObjectName: ""
     property bool showModel: true
     property bool showResponseSettings: false
+    property Component trailingControl: null
     readonly property var groups: Threads.groupThreadRows(services.assistant ? services.assistant.threads : [])
     signal pickModel
     signal showSettings
@@ -33,7 +34,8 @@ RowLayout {
         objectName: root.modelObjectName
         visible: root.showModel
         Layout.maximumWidth: Math.max(Metrics.controlSmall, root.width - threads.implicitWidth
-            - (settings.visible ? settings.width : 0) - 3 * root.spacing)
+            - (settings.visible ? settings.width + root.spacing : 0)
+            - (accessory.visible ? accessory.width + root.spacing : 0) - 2 * root.spacing)
         Layout.fillWidth: false
         controlHeight: Metrics.controlSmall
         restFill: Theme.tokens.surfaceOverlay
@@ -57,6 +59,12 @@ RowLayout {
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.showSettings(); }
     }
     Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+    Loader {
+        id: accessory
+        visible: active
+        active: root.trailingControl !== null
+        sourceComponent: root.trailingControl
+    }
     PentadButton {
         id: threads
         objectName: root.threadsObjectName

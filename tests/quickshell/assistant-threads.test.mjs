@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Talk from '../../quickshell/logic/assistant-conversation.mjs';
 import * as Threads from '../../quickshell/logic/assistant-threads.mjs';
+import { recordSave } from '../../quickshell/logic/change-journal.mjs';
 
 function conversation(id = 'a1') {
   let c = Talk.newConversation(id, 1000);
@@ -90,8 +91,9 @@ test('rows: newest first with status and summary', () => {
   assert.deepEqual(rows.map(row => row.id), ['b', 'a']);
   assert.equal(rows[1].status, 'working');
   assert.equal(rows[0].summary, 'Done, it turns dark at 19:00.');
-  assert.equal(rows[0].reply, 'Done, it turns dark at 19:00.');
-  assert.ok(rows[0].asked.length > 0);
+  assert.equal(rows[0].journalAction, null);
+  assert.equal(rows[0].reply, undefined);
+  assert.equal(rows[0].asked, undefined);
 });
 
 test('the pending card gives the feed row its buttons', () => {
@@ -120,4 +122,74 @@ test('thread badge groups count one row per thread and keep needs ahead of worki
   assert.deepEqual(grouped.working.map(row => row.id), ['active']);
   assert.deepEqual(grouped.done.map(row => row.id), ['finished']);
   assert.deepEqual(Threads.groupThreadRows(null), { needs: [], working: [], done: [] });
+});
+
+function settingCard(c, state, entries = []) {
+  return Talk.addCard(c, { kind: 'change', key: 'barTransparent', label: 'Transparent background',
+    before: false, after: true, state, entries });
+}
+
+const rowFor = c => Threads.threadRows({ [c.id]: c }, {})[0];
+
+test('an activity preview describes the real setting action, not the answer or the latest question', () => {
+  const c = settingCard(Talk.addUser(conversation(), 'Did that work?', false), 'applied', ['c1-1']);
+  const row = rowFor(c);
+  assert.equal(row.title, 'the screen is too bright at night');
+  assert.equal(row.changes, 1);
+  assert.deepEqual(row.journalAction, {
+    kind: 'change', cardId: c.items.at(-1).id, state: 'applied', label: 'Transparent background',
+    before: false, after: true, entries: ['c1-1'], note: '',
+  });
+  assert.equal(rowFor(settingCard(conversation(), 'applied')).journalAction.state, 'applied');
+  assert.equal(rowFor(settingCard(conversation(), 'failed')).journalAction.state, 'failed');
+  assert.equal(rowFor(settingCard(conversation(), 'undone')).journalAction.state, 'undone');
+});
+
+test('a saving setting or running tool is working even after the model replied', () => {
+  const c = settingCard(conversation(), 'saving');
+  const row = rowFor(c);
+  assert.equal(row.status, 'working');
+  assert.equal(row.changes, 0);
+  assert.equal(row.journalAction.state, 'saving');
+  const confirm = Talk.addCard(conversation(), {
+    kind: 'confirm', action: { name: 'tools.run', args: {} }, title: 'Convert to WEBP', state: 'running',
+  });
+  assert.equal(rowFor(confirm).status, 'working');
+  assert.equal(rowFor(confirm).journalAction.state, 'running');
+  const restarted = Threads.parseThreads(Threads.storeThread(null, confirm, 99)).threads[0];
+  assert.equal(rowFor(restarted).status, 'done');
+  assert.equal(rowFor(restarted).journalAction.state, 'expired');
+});
+
+test('an acknowledged request is not a successful save, and does not duplicate its actual change', () => {
+  const c = Talk.addCard(conversation(), {
+    kind: 'confirm', action: { name: 'settings.set', args: {} }, title: 'Change Transparent background', state: 'done',
+  });
+  assert.equal(rowFor(c).journalAction, null);
+  assert.equal(rowFor(settingCard(c, 'saving')).status, 'working');
+  assert.equal(rowFor(settingCard(c, 'failed')).journalAction.state, 'failed');
+  assert.equal(rowFor(settingCard(c, 'applied')).journalAction.label, 'Transparent background');
+  const opened = Talk.addCard(conversation(), {
+    kind: 'confirm', action: { name: 'session.reboot', args: {} }, title: 'Restart the computer', state: 'done',
+  });
+  assert.equal(rowFor(opened).journalAction, null);
+});
+
+test('Undo uses only still-reversible, confirmed journal records for the exact thread action', () => {
+  const c = settingCard(conversation(), 'applied');
+  const action = rowFor(c).journalAction;
+  const before = { barTransparent: false };
+  const after = { barTransparent: true };
+  const { journal, entry } = recordSave(null, 'layout', before, after, { source: 'assistant', conversation: c.id, card: action.cardId }, 1000);
+  const check = (args = [entry.id], docs = { changes: journal, layout: after }, id = c.id, cardId = action.cardId) =>
+    Threads.journalUndoAvailability(id, cardId, args, docs);
+  assert.equal(check(), 'ready');
+  assert.equal(check([]), 'unavailable');
+  assert.equal(check(['missing']), 'unavailable');
+  assert.equal(check([entry.id, 'missing']), 'unavailable');
+  assert.equal(check([entry.id], undefined, 'other'), 'unavailable');
+  assert.equal(check([entry.id], undefined, c.id, 'other-card'), 'unavailable');
+  assert.equal(check([entry.id], { changes: journal, layout: before }), 'conflict');
+  assert.equal(check([entry.id], { changes: { ...journal, entries: [{ ...entry, undone: 1200 }] }, layout: after }), 'unavailable');
+  assert.equal(check([entry.id], { changes: { ...journal, entries: [{ ...entry, changes: [{ key: 'barTransparent', tooLarge: true }] }] }, layout: after }), 'unavailable');
 });
