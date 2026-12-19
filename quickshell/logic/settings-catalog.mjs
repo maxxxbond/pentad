@@ -108,7 +108,7 @@ export const pages = [
           help: 'After the chosen time the wallpaper changes itself to a random image from the folder. Needs at least two images.' },
         { key: 'wallpaperFolder', kind: 'text', control: 'text', document: 'wallpaper', path: 'directory', default: '~/Pictures/Wallpapers',
           label: 'Folder',
-          help: 'The gallery, random and next wallpaper take images from here.' },
+          help: 'The gallery, random and next wallpaper take pictures from here, and also videos and GIFs, which play muted. A video pauses under a fullscreen window and during a game.' },
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
           label: 'Tint',
           options: [opt('none', 'Original'), opt('theme', 'Theme colors')],

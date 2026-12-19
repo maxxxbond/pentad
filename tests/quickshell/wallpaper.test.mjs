@@ -191,3 +191,35 @@ test("the picker shows the user's folder, or the shipped wallpapers while it is 
     ["/home/u/Pictures/Wallpapers/a.png"]);
   assert.deepEqual(availableImages([], undefined), []);
 });
+
+test("videos and GIFs are live wallpapers; videos join the folder, the rotation and the picker", async () => {
+  const rules = await import("../../quickshell/logic/wallpaper.mjs");
+  assert.equal(rules.isVideoPath("/w/clip.MP4"), true);
+  assert.equal(rules.isVideoPath("/w/a.gif"), false);
+  assert.equal(rules.isLivePath("/w/a.gif"), true);
+  assert.equal(rules.isLivePath("/w/clip.webm"), true);
+  assert.equal(rules.isLivePath("/w/a.png"), false);
+  assert.equal(rules.isWallpaperPath("/w/clip.mkv"), true);
+  assert.equal(rules.isWallpaperPath("/w/notes.txt"), false);
+  assert.deepEqual(rules.availableImages(["/w/a.png", "/w/clip.mp4", "/w/notes.txt"], ["/s/b.jpg"]), ["/w/a.png", "/w/clip.mp4"]);
+  assert.equal(rules.pickRandom(["/w/a.png", "/w/clip.mp4"], "/w/a.png", () => 0), "/w/clip.mp4");
+  assert.equal(rules.stepWallpaper(["/w/a.png", "/w/clip.mp4"], "/w/a.png", 1), "/w/clip.mp4");
+  assert.equal(rules.builtinDefault(["/s/emerald.mp4", "/s/emerald.jpg"], "dark"), "/s/emerald.jpg", "shipped defaults stay pictures");
+});
+
+test("video stills are wanted once per video, from the screens and the folder", async () => {
+  const rules = await import("../../quickshell/logic/wallpaper.mjs");
+  assert.deepEqual(rules.videosNeedingStills(["/w/a.mp4", "/w/b.png", "/w/a.mp4"], ["/w/c.webm", "/w/a.mp4", "/w/d.gif"]),
+    ["/w/a.mp4", "/w/c.webm"]);
+  assert.deepEqual(rules.videosNeedingStills(undefined, null), []);
+  assert.equal(rules.stillTarget("/c/stills/", "0123456789abcdef0123"), "/c/stills/0123456789abcdef.jpg");
+});
+
+test("a live wallpaper plays, pauses under a covering window or a game, and stays still with reduced motion", async () => {
+  const { livePlayback } = await import("../../quickshell/logic/wallpaper.mjs");
+  assert.equal(livePlayback({ live: "" }), "still");
+  assert.equal(livePlayback({ live: "/w/a.mp4" }), "playing");
+  assert.equal(livePlayback({ live: "/w/a.mp4", covered: true }), "paused");
+  assert.equal(livePlayback({ live: "/w/a.mp4", held: true }), "paused");
+  assert.equal(livePlayback({ live: "/w/a.mp4", reducedMotion: true, covered: true }), "still");
+});

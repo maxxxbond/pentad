@@ -1,7 +1,13 @@
 // The wallpaper document: one image for every screen, optional per-screen overrides,
 // the folder the picker browses and how the image fills a screen.
+//
+// A wallpaper can also be live: a video, or an animated GIF. The screen then draws a still of it
+// (the GIF itself, or a frame taken from the video) like any image, for the transitions, the accent
+// and the recoloured copy, and plays the live file over it (shell/WallpaperWindow.qml).
 
 export const imageExtensions = Object.freeze(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif', 'tif', 'tiff']);
+export const videoExtensions = Object.freeze(['mp4', 'webm', 'mkv', 'mov', 'm4v']);
+export const wallpaperExtensions = Object.freeze(imageExtensions.concat(videoExtensions));
 export const fillModes = Object.freeze(['crop', 'fit', 'stretch', 'center']);
 // Wipe, disc, pixelate and iris are drawn by a shader in WallpaperWindow during the change.
 export const shaderTransitions = Object.freeze(['wipe', 'disc', 'pixelate', 'iris']);
@@ -77,9 +83,48 @@ export function fileUrlToPath(url) {
   return decodeURIComponent(text.slice('file://'.length).replace(/^localhost/, ''));
 }
 
-export function isImagePath(path) {
+function extensionOf(path) {
   const match = /\.([a-z0-9]+)$/i.exec(String(path || ''));
-  return !!match && imageExtensions.includes(match[1].toLowerCase());
+  return match ? match[1].toLowerCase() : '';
+}
+
+export function isImagePath(path) {
+  return imageExtensions.includes(extensionOf(path));
+}
+
+export function isVideoPath(path) {
+  return videoExtensions.includes(extensionOf(path));
+}
+
+// A picture or a video: what the picker, the folder and the rotation offer.
+export function isWallpaperPath(path) {
+  return isImagePath(path) || isVideoPath(path);
+}
+
+// A wallpaper that moves: a video, or a GIF (which Image draws as its first frame).
+export function isLivePath(path) {
+  return isVideoPath(path) || extensionOf(path) === 'gif';
+}
+
+// The file of the frame taken from a video, under `folder`; `hash` is a short digest of the
+// video's path (Qt.md5 in QML), so the same video reuses its frame.
+export function stillTarget(folder, hash) {
+  return String(folder || '').replace(/\/+$/, '') + '/' + String(hash || '').slice(0, 16) + '.jpg';
+}
+
+// The videos whose frames are wanted: every video in the folder, plus the ones the document shows,
+// once each.
+export function videosNeedingStills(shown, folderPaths) {
+  const list = [].concat(Array.isArray(shown) ? shown : [], Array.isArray(folderPaths) ? folderPaths : [])
+    .filter(path => typeof path === 'string' && isVideoPath(path));
+  return list.filter((path, index) => list.indexOf(path) === index);
+}
+
+// How a screen draws a live wallpaper: still where the person asked for less motion, paused while
+// something covers the screen or a game holds background work, playing otherwise.
+export function livePlayback({ live = '', reducedMotion = false, held = false, covered = false } = {}) {
+  if (!live || reducedMotion) return 'still';
+  return held || covered ? 'paused' : 'playing';
 }
 
 export function wallpaperFor(document, output) {
@@ -101,7 +146,7 @@ export function withWallpaper(document, path, output) {
 
 // Next image for "random": never the one already shown when there is any other choice.
 export function pickRandom(paths, current, random = Math.random) {
-  const list = Array.isArray(paths) ? paths.filter(isImagePath) : [];
+  const list = Array.isArray(paths) ? paths.filter(isWallpaperPath) : [];
   const others = list.filter(path => path !== current);
   const pool = others.length ? others : list;
   if (!pool.length) return '';
@@ -129,7 +174,7 @@ export function transitionOrigin(random = Math.random) {
 
 // Next or previous image in folder order, wrapping around.
 export function stepWallpaper(paths, current, direction) {
-  const list = Array.isArray(paths) ? paths.filter(isImagePath) : [];
+  const list = Array.isArray(paths) ? paths.filter(isWallpaperPath) : [];
   if (!list.length) return '';
   const index = list.indexOf(current);
   if (index < 0) return direction < 0 ? list[list.length - 1] : list[0];
@@ -147,9 +192,10 @@ export function builtinDefault(paths, appearance) {
   return list.find(path => displayName(path) === wanted) || list[0] || '';
 }
 
-// The images the picker and the rotation use: the user's folder, or the shipped ones while it has none.
+// The pictures and videos the picker and the rotation use: the user's folder, or the shipped ones
+// while it has none.
 export function availableImages(folderImages, builtinImages) {
-  const own = Array.isArray(folderImages) ? folderImages.filter(isImagePath) : [];
+  const own = Array.isArray(folderImages) ? folderImages.filter(isWallpaperPath) : [];
   return own.length ? own : (Array.isArray(builtinImages) ? builtinImages.filter(isImagePath) : []);
 }
 
